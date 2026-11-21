@@ -478,6 +478,17 @@ describe("fonts.css and styles.css", () => {
     expect(css).toMatch(/orientation: landscape/);
   });
 
+  it("includes feathered start backdrop, single-row scrollable world filter, bedtime night chrome and mobile >=48px controls", () => {
+    expect(css).toMatch(/\.ww-start:not\(\.ww-boot\)\s*\{[^}]*rgba\(244,\s*239,\s*230,\s*0\.36\)/);
+    expect(css).toMatch(/\.high-contrast\s+\.ww-start:not\(\.ww-boot\)\s*\{\s*background:\s*#ffffff;/);
+    expect(css).toMatch(/\.ww-world-filter\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;[^}]*scrollbar-width:\s*none;/s);
+    expect(css).toMatch(/\.ww-world-filter::-webkit-scrollbar\s*\{\s*display:\s*none;\s*\}/);
+    expect(css).toMatch(/\.ww-world-pill\s*\{[^}]*flex-shrink:\s*0;/s);
+    expect(css).toMatch(/html:not\(\.high-contrast\)\s+\[data-world-tone="night"\]\s+\.ww-controls\s+\.ww-icon-button/);
+    expect(css).toMatch(/@media\s*\(max-width:\s*560px\)[\s\S]*\.ww-controls\s+\.ww-pill-button\s*\{[^}]*min-width:\s*var\(--ww-tap\);[^}]*min-height:\s*var\(--ww-tap\);/);
+    expect(css).toMatch(/\.reduced-motion\s+#ui\s+\.ww-start-face:hover/);
+  });
+
   it("has no flashing: looping animations are slow and nothing blinks or shakes", () => {
     expect(css).not.toMatch(/@keyframes\s+[\w-]*(flash|blink|strobe|shake|wiggle|pulse-fast)/i);
     for (const match of css.matchAll(/animation:\s*([\w-]+)\s+([\d.]+)(ms|s)[^;]*infinite/g)) {

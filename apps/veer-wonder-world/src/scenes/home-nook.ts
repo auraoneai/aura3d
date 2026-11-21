@@ -109,7 +109,7 @@ function buildBraidedConcentricRugNodes(): readonly AuraNodeBuilder<AuraSceneNod
     const ringRadii = [2.14, 1.94, 1.54, 1.24];
     for (const r of ringRadii) {
       parts.push({
-        geometry: torusSpec(r, 0.048, 12, 56),
+        geometry: torusSpec(r, 0.048, 64, 12),
         position: [0, -0.0014, 0],
         rotation: [Math.PI * 0.5, 0, 0],
         scale: [1, 0.715, 0.1]
@@ -123,7 +123,7 @@ function buildBraidedConcentricRugNodes(): readonly AuraNodeBuilder<AuraSceneNod
     const ringRadii = [2.04, 1.74, 1.39, 0.88, 0.54];
     for (const r of ringRadii) {
       parts.push({
-        geometry: torusSpec(r, 0.044, 12, 52),
+        geometry: torusSpec(r, 0.044, 60, 12),
         position: [0, -0.0008, 0],
         rotation: [Math.PI * 0.5, 0, 0],
         scale: [1, 0.715, 0.1]
@@ -132,32 +132,48 @@ function buildBraidedConcentricRugNodes(): readonly AuraNodeBuilder<AuraSceneNod
     return composeGeometry(parts);
   });
 
+  const rugDiscOuterSpec = cachedDioramaSpec("home-nook-rug-disc-outer", () =>
+    composeGeometry([
+      { geometry: cylinderSpec(2.21, 2.21, 0.008, 64, 0), scale: [1, 1, 3.16 / 4.42] }
+    ])
+  );
+  const rugDiscInnerSpec = cachedDioramaSpec("home-nook-rug-disc-inner", () =>
+    composeGeometry([
+      { geometry: cylinderSpec(1.83, 1.83, 0.008, 64, 0), scale: [1, 1, 2.56 / 3.66] }
+    ])
+  );
+  const rugDiscCenterSpec = cachedDioramaSpec("home-nook-rug-disc-center", () =>
+    composeGeometry([
+      { geometry: cylinderSpec(1.08, 1.08, 0.008, 60, 0), scale: [1, 1, 1.52 / 2.16] }
+    ])
+  );
+
   // Recessed stepped discs & stitch rings so the center rug top sits flush at y ≈ 0.002..0.004m.
   return [
-    primitives.cylinder({
-      name: "nook woven terracotta rug outer",
-      size: [4.42, 0.008, 3.16],
-      position: [0, -0.0024, 0.1],
-      material: feltMat("#E6A079", false),
-      castShadow: false,
-      receiveShadow: true
-    }),
-    primitives.cylinder({
-      name: "nook woven cream rug inner",
-      size: [3.66, 0.008, 2.56],
-      position: [0, -0.0018, 0.1],
-      material: feltMat("#F8E9D4", false),
-      castShadow: false,
-      receiveShadow: true
-    }),
-    primitives.cylinder({
-      name: "nook woven sage rug center",
-      size: [2.16, 0.008, 1.52],
-      position: [0, -0.0012, 0.1],
-      material: feltMat("#DCE5D0", false),
-      castShadow: false,
-      receiveShadow: true
-    }),
+    geometry
+      .custom(rugDiscOuterSpec, {
+        name: "nook woven terracotta rug outer",
+        material: feltMat("#E6A079", false),
+        castShadow: false,
+        receiveShadow: true
+      })
+      .position(0, -0.0024, 0.1),
+    geometry
+      .custom(rugDiscInnerSpec, {
+        name: "nook woven cream rug inner",
+        material: feltMat("#F8E9D4", false),
+        castShadow: false,
+        receiveShadow: true
+      })
+      .position(0, -0.0018, 0.1),
+    geometry
+      .custom(rugDiscCenterSpec, {
+        name: "nook woven sage rug center",
+        material: feltMat("#DCE5D0", false),
+        castShadow: false,
+        receiveShadow: true
+      })
+      .position(0, -0.0012, 0.1),
     geometry
       .custom(outerBraidSpec, {
         name: "nook braided rug terracotta rings",
@@ -268,7 +284,7 @@ function buildCarvedWallClock(animated: WorldAnimatedNodeSpec[]): readonly AuraN
   const clockPos: Vec3 = [0.42, 2.58, -4.22];
 
   const caseSpec = cachedDioramaSpec("home-nook-carved-clock-case", () => {
-    const outerRing = torusSpec(0.26, 0.042, 16, 40);
+    const outerRing = torusSpec(0.26, 0.042, 48, 14);
     const backing = cylinderSpec(0.27, 0.28, 0.06, 32);
     const pediment = roundedBoxSpec(0.36, 0.09, 0.075, 0.022);
     const finialProfile: ProceduralVec2[] = [
@@ -952,9 +968,9 @@ export function homeNookScene(
           .custom(
             cachedDioramaSpec("home-nook-shelf-tower", () =>
               composeGeometry([
-                { geometry: torusSpec(0.085, 0.028, 12, 24), position: [0, 0.03, 0], rotation: [Math.PI * 0.5, 0, 0] },
-                { geometry: torusSpec(0.068, 0.025, 12, 24), position: [0, 0.08, 0], rotation: [Math.PI * 0.5, 0, 0] },
-                { geometry: torusSpec(0.05, 0.022, 12, 24), position: [0, 0.125, 0], rotation: [Math.PI * 0.5, 0, 0] },
+                { geometry: torusSpec(0.085, 0.028, 28, 12), position: [0, 0.03, 0], rotation: [Math.PI * 0.5, 0, 0] },
+                { geometry: torusSpec(0.068, 0.025, 28, 12), position: [0, 0.08, 0], rotation: [Math.PI * 0.5, 0, 0] },
+                { geometry: torusSpec(0.05, 0.022, 28, 12), position: [0, 0.125, 0], rotation: [Math.PI * 0.5, 0, 0] },
                 { geometry: coneSpec(0.038, 0.09, 16, 0.012), position: [0, 0.19, 0] }
               ])
             ),

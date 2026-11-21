@@ -1,10 +1,10 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/veer-wonder-world/art/direction.ts",
-  "sourceSha256": "6c36fdaf0bbc8392fe4af42aec6e9c96752fae8fbd9d6754c3c4f6c55dd1f42f",
+  "sourceSha256": "7eacd31ed3f8556dfc7ee0c4ba979b28f25c2c8ce1c40f5956cb9102792bfcff",
   "id": "wonder-world",
   "genre": "maze-arcade",
-  "signatureEffect": "Warm storybook miniature felt-clay-and-beechwood diorama lighting: WebGPU-first live rendering, eight world-matched CC0 HDRI IBL skies and cozy amber bedtime interiors, 2048 PCSS key light, close-range contact shadows, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
+  "signatureEffect": "Warm storybook miniature felt-clay-and-beechwood diorama lighting on Aura3D 5.7.2: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, GPU stylized sky gradients, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS key light, close-range contact shadows, calm live-texture flipbook bursts, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
   "palette": {
     "primary": [
       "#FBF6EC",
@@ -49,10 +49,6 @@
         },
         "models": [],
         "materials": [
-          {
-            "node": "meadow sky dome",
-            "practical": false
-          },
           {
             "name": "felt",
             "node": "meadow felt island plinth",
@@ -446,10 +442,6 @@
         },
         "models": [],
         "materials": [
-          {
-            "node": "music-garden sky dome",
-            "practical": false
-          },
           {
             "name": "felt",
             "node": "music garden seafoam island plinth",
@@ -907,10 +899,6 @@
         },
         "models": [],
         "materials": [
-          {
-            "node": "peekaboo-barn sky dome",
-            "practical": false
-          },
           {
             "name": "felt",
             "node": "barn golden pasture island plinth",
@@ -1379,10 +1367,6 @@
         },
         "models": [],
         "materials": [
-          {
-            "node": "station sky dome",
-            "practical": false
-          },
           {
             "name": "felt",
             "node": "station sage island plinth",
@@ -1953,10 +1937,6 @@
         },
         "models": [],
         "materials": [
-          {
-            "node": "learning-cloud sky dome",
-            "practical": false
-          },
           {
             "name": "felt",
             "node": "learning cloud plush quilted island",
@@ -2789,7 +2769,6 @@
             "practical": false
           },
           {
-            "name": "glazed ceramic",
             "node": "mirror-body-mirrorDisc",
             "practical": false
           },
@@ -2900,6 +2879,16 @@
             "type": "hemisphere",
             "shadow": false,
             "intensity": 0.4
+          },
+          {
+            "type": "point",
+            "shadow": false,
+            "intensity": 0.72
+          },
+          {
+            "type": "point",
+            "shadow": false,
+            "intensity": 0.34
           },
           {
             "type": "point",
@@ -3516,10 +3505,6 @@
         },
         "models": [],
         "materials": [
-          {
-            "node": "starlight-cloud sky dome",
-            "practical": false
-          },
           {
             "name": "felt",
             "node": "starlight cloud quilted island",
@@ -4172,7 +4157,7 @@
         "variants": 1
       }
     ],
-    "signatureEffect": "Warm storybook miniature felt-clay-and-beechwood diorama lighting: WebGPU-first live rendering, eight world-matched CC0 HDRI IBL skies and cozy amber bedtime interiors, 2048 PCSS key light, close-range contact shadows, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
+    "signatureEffect": "Warm storybook miniature felt-clay-and-beechwood diorama lighting on Aura3D 5.7.2: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, GPU stylized sky gradients, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS key light, close-range contact shadows, calm live-texture flipbook bursts, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
     "criticalCategories": [
       "environment_world",
       "material_quality",

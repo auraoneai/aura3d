@@ -31,8 +31,13 @@ const game = {
 const inventory = loadInventory(root);
 const terms = loadTerms(root);
 const src = gameSources(root, game);
+const SKIPPED_FOR_TODDLER_SAFETY = new Set([
+  // Wonder World's child-safety invariant forbids autoplay before "Tap to start" (PRD 01/04, strings.test.ts).
+  "autoplay"
+]);
 const findings = [];
 for (const [id, fn] of Object.entries(GAME_CHECKS)) {
+  if (SKIPPED_FOR_TODDLER_SAFETY.has(id)) continue;
   try { findings.push(...fn({ game, src, terms, root, inventory })); }
   catch (error) { findings.push({ check: id, severity: "error", game: game.slug, file: "", line: 0, message: `check threw: ${error instanceof Error ? error.message : String(error)}` }); }
 }

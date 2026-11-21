@@ -724,8 +724,10 @@ export function tubeAlongSpline(options: TubeAlongSplineOptions): AuraNodeBuilde
 }
 
 /**
- * Counter-clockwise bevelled strap profile in `(N = up, B = T x N = -right)`
+ * Counter-clockwise bevelled strap profile in `(N = up, B = T x N = +right/+Z)`
  * for flat-topped winding garden paths, gravel ballast beds, and terraces.
+ * Winding is strictly CCW in `(u = N, v = B)` so `sweepGeometry` outward
+ * normals point `+N` (up) on the top face and outward on both bevelled flanks.
  */
 export function bevelledRibbonProfile(
   halfWidthBottom: number,
@@ -734,13 +736,14 @@ export function bevelledRibbonProfile(
   baseY = -0.02
 ): readonly ProceduralVec2[] {
   const bevel = Math.min(0.05, Math.abs(halfWidthBottom - halfWidthTop) * 0.35 + 0.012);
+  const topInner = Math.max(0, halfWidthTop - bevel);
   return path2d()
-    .moveTo(baseY, -halfWidthBottom)
-    .lineTo(baseY, halfWidthBottom)
-    .lineTo(height * 0.72, halfWidthTop + bevel)
-    .quadTo(height, halfWidthTop, height, Math.max(0, halfWidthTop - bevel))
-    .lineTo(height, -Math.max(0, halfWidthTop - bevel))
-    .quadTo(height, -halfWidthTop, height * 0.72, -(halfWidthTop + bevel))
+    .moveTo(baseY, halfWidthBottom)
+    .lineTo(baseY, -halfWidthBottom)
+    .lineTo(height * 0.72, -(halfWidthTop + bevel))
+    .quadTo(height, -halfWidthTop, height, -topInner)
+    .lineTo(height, topInner)
+    .quadTo(height, halfWidthTop, height * 0.72, halfWidthTop + bevel)
     .close()
     .points({ curveSegments: 2 });
 }

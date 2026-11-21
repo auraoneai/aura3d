@@ -12,15 +12,19 @@
 //   seed advances only when a burst fires).
 
 import {
+  effects,
   material,
   type AuraBurstOptions,
   type AuraEffectInstanceHandle,
   type AuraMaterialSpec,
+  type AuraNodeBuilder,
+  type AuraSceneNode,
   type AuraTrailHandle,
   type AuraTrailOptions,
   type AuraVec3,
   type AuraVfxEffectSpec
 } from "@aura3d/engine";
+import { createFlipbookAtlas, type FlipbookAtlasSpec, type FlipbookKind } from "@aura3d/engine/game";
 
 export const WONDER_VFX = {
   bubblePop: "soap-bubble-pop",
@@ -286,6 +290,121 @@ export const LUMI_RIBBON_TRAIL: AuraTrailOptions = {
   color: "#FFE89E",
   widthOverSpeed: [0.2, 2.2]
 };
+
+/** Calm storybook flipbook channels powered by Aura3D 5.7.0 `createFlipbookAtlas` + `effects.flipbook({ texture })`. */
+export type WonderFlipbookChannel = "ripple" | "sparks" | "dust";
+
+export const WONDER_FLIPBOOK_NODE_IDS: Readonly<Record<WonderFlipbookChannel, string>> = {
+  ripple: "ww-flipbook-ripple",
+  sparks: "ww-flipbook-sparks",
+  dust: "ww-flipbook-dust"
+};
+
+interface FlipbookChannelConfig {
+  readonly kind: FlipbookKind;
+  readonly tint: readonly [number, number, number];
+  readonly color: string;
+  readonly size: number;
+  readonly frameRate: number;
+  readonly intensity: number;
+  readonly durationSec: number;
+}
+
+const FLIPBOOK_CHANNELS: Readonly<Record<WonderFlipbookChannel, FlipbookChannelConfig>> = {
+  ripple: {
+    kind: "ripple",
+    tint: [224, 244, 255],
+    color: "#E0F4FF",
+    size: 0.56,
+    frameRate: 24,
+    intensity: 0.72,
+    durationSec: 0.75
+  },
+  sparks: {
+    kind: "sparks",
+    tint: [255, 232, 162],
+    color: "#FFE8A2",
+    size: 0.48,
+    frameRate: 22,
+    intensity: 0.78,
+    durationSec: 0.85
+  },
+  dust: {
+    kind: "dust",
+    tint: [248, 242, 230],
+    color: "#F8F2E6",
+    size: 0.54,
+    frameRate: 18,
+    intensity: 0.65,
+    durationSec: 0.9
+  }
+};
+
+const cachedFlipbookAtlases: Partial<Record<WonderFlipbookChannel, FlipbookAtlasSpec>> = {};
+
+/** Lazily constructs and caches each deterministic 8x4 procedural flipbook atlas (zero external images). */
+export function getWonderFlipbookAtlas(channel: WonderFlipbookChannel): FlipbookAtlasSpec {
+  const existing = cachedFlipbookAtlases[channel];
+  if (existing) return existing;
+  const cfg = FLIPBOOK_CHANNELS[channel];
+  const atlas = createFlipbookAtlas(cfg.kind, cfg.tint);
+  cachedFlipbookAtlases[channel] = atlas;
+  return atlas;
+}
+
+/** Maps a calm storybook VFX event to its live-texture flipbook channel (null when particle-only). */
+export function flipbookChannelForVfx(kind: WonderVfxKind): WonderFlipbookChannel | null {
+  switch (kind) {
+    case "bubblePop":
+    case "soapFoam":
+    case "waterDroplets":
+      return "ripple";
+    case "starDust":
+    case "musicNotes":
+    case "sleepyStars":
+      return "sparks";
+    case "steamPuff":
+    case "meadowPollen":
+    case "turfStep":
+      return "dust";
+    case "cookieCrumb":
+      return null;
+  }
+}
+
+export function flipbookDurationSec(channel: WonderFlipbookChannel): number {
+  return FLIPBOOK_CHANNELS[channel].durationSec;
+}
+
+/**
+ * Emits Aura3D 5.7.0 live-texture `effects.flipbook({ texture })` nodes (zero external images,
+ * alpha-blended so zero flash/strobe, parked hidden below the floor until triggered, and omitted
+ * entirely when `reducedMotion` is enabled).
+ */
+export function buildWonderFlipbookNodes(reducedMotion: boolean): readonly AuraNodeBuilder<AuraSceneNode>[] {
+  if (reducedMotion) return [];
+  const channels: readonly WonderFlipbookChannel[] = ["ripple", "sparks", "dust"];
+  return channels.map((channel) => {
+    const cfg = FLIPBOOK_CHANNELS[channel];
+    const atlas = getWonderFlipbookAtlas(channel);
+    const id = WONDER_FLIPBOOK_NODE_IDS[channel];
+    return effects
+      .flipbook({
+        name: id,
+        texture: atlas.texture,
+        spriteColumns: atlas.columns,
+        spriteRows: atlas.rows,
+        frameRate: cfg.frameRate,
+        size: cfg.size,
+        color: cfg.color,
+        intensity: cfg.intensity,
+        blend: "alpha",
+        loop: true,
+        position: [0, -10, 0]
+      })
+      .runtime({ id, tags: ["vfx-flipbook", channel], mutable: true });
+  });
+}
 
 export interface WonderEffectsLike {
   registerPreset(kind: string, spec: AuraVfxEffectSpec): void;

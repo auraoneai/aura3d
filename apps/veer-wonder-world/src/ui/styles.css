@@ -125,7 +125,9 @@ html.wind-down:not(.high-contrast) {
 }
 
 html.wind-down:not(.high-contrast) .ww-start:not(.ww-boot) {
-  background: rgba(20, 15, 32, 0.76);
+  background:
+    radial-gradient(ellipse 76% 68% at 50% 48%, rgba(20, 15, 32, 0.68) 0%, rgba(20, 15, 32, 0.52) 60%, rgba(20, 15, 32, 0.34) 100%),
+    rgba(20, 15, 32, 0.52);
 }
 
 html.wind-down:not(.high-contrast) .ww-start:not(.ww-boot) > .ww-start-inner {
@@ -869,11 +871,14 @@ b {
 }
 
 /*
- * When live (not the static index.html splash), let the live 3D Momo Meadow stage
- * shine through a warm sunlit veil behind the frosted storybook welcome card.
+ * When live (not the static index.html splash), feather the sunlit veil with a
+ * gentle radial scrim so the live 3D Meadow diorama and trees breathe clearly
+ * behind the centered welcome card. High contrast keeps a solid opaque white.
  */
 .ww-start:not(.ww-boot) {
-  background: rgba(251, 246, 236, 0.72);
+  background:
+    radial-gradient(ellipse 76% 68% at 50% 48%, rgba(244, 239, 230, 0.56) 0%, rgba(244, 239, 230, 0.36) 58%, rgba(244, 239, 230, 0.14) 100%),
+    rgba(244, 239, 230, 0.36);
 }
 
 .high-contrast .ww-start:not(.ww-boot) {
@@ -922,18 +927,18 @@ b {
 }
 
 .ww-start:not(.ww-boot) > .ww-start-inner {
-  padding: clamp(14px, 2.4vh, 24px) clamp(14px, 3vw, 28px);
+  padding: clamp(16px, 2.4vh, 26px) clamp(16px, 3vw, 28px);
   border: 1px solid rgba(209, 198, 226, 0.88);
   border-radius: 28px;
-  background: rgba(255, 252, 245, 0.97);
-  box-shadow: 0 18px 44px rgba(42, 38, 56, 0.12), 0 2px 6px rgba(42, 38, 56, 0.05);
+  background: rgba(255, 252, 245, 0.94);
+  box-shadow: 0 20px 48px rgba(42, 38, 56, 0.14), 0 2px 8px rgba(42, 38, 56, 0.06);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ww-start:not(.ww-boot) > .ww-start-inner {
-    background: rgba(255, 252, 245, 0.94);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    background: rgba(255, 252, 245, 0.9);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
 }
 
@@ -992,7 +997,8 @@ b {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: clamp(6px, 1.4vw, 12px);
+  gap: clamp(5px, 1.2vw, 11px);
+  padding-top: 6px;
 }
 
 .ww-start-face {
@@ -1000,13 +1006,16 @@ b {
   display: grid;
   flex: none;
   place-items: center;
-  width: clamp(44px, 10vw, 68px);
+  width: clamp(40px, 9.2vw, 66px);
   aspect-ratio: 1;
   overflow: hidden;
-  border: 4px solid var(--ww-dot, #d5d9e2);
+  border: 3.5px solid var(--ww-dot, #d5d9e2);
   border-radius: 50%;
   background: var(--ww-surface);
-  box-shadow: 0 6px 16px rgba(42, 38, 56, 0.12);
+  box-shadow:
+    0 0 0 2px rgba(255, 253, 249, 0.95),
+    0 7px 18px rgba(42, 38, 56, 0.14);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease;
   animation-name: ww-hello, ww-bob;
   animation-duration: 600ms, 3.6s;
   animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1), ease-in-out;
@@ -1015,12 +1024,24 @@ b {
   animation-fill-mode: both, none;
 }
 
+.ww-start-face:hover,
+.ww-start-face:focus-within {
+  transform: translateY(-4px) scale(1.05);
+  box-shadow:
+    0 0 0 2px rgba(255, 253, 249, 0.98),
+    0 10px 22px rgba(42, 38, 56, 0.2);
+}
+
 .ww-start-face:nth-child(2),
-.ww-start-face:nth-child(5) {
-  margin-bottom: 8px;
+.ww-start-face:nth-child(6) {
+  margin-bottom: 6px;
 }
 
 .ww-start-face:nth-child(3),
+.ww-start-face:nth-child(5) {
+  margin-bottom: 11px;
+}
+
 .ww-start-face:nth-child(4) {
   margin-bottom: 14px;
 }
@@ -1156,17 +1177,42 @@ b {
   border-radius: 999px;
 }
 
-/* Over the frosted card the chosen mode is filled in, with readable subtitle ink. */
+/* Over the frosted card the chosen mode is filled in, with crisp active hierarchy. */
+.ww-start .ww-segment-face {
+  border-width: 1.5px;
+  background: rgba(255, 253, 249, 0.88);
+  transition: border-color var(--ww-fade) ease, background-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
+}
+
+.ww-start .ww-segment-face:hover {
+  border-color: var(--ww-line-strong);
+}
+
 html:not(.high-contrast) .ww-start .ww-choice-input:checked + .ww-segment-face {
   border-color: var(--ww-primary);
   background: var(--ww-primary);
   color: var(--ww-on-primary);
+  box-shadow: 0 6px 16px rgba(91, 70, 163, 0.24);
 }
 
 html:not(.high-contrast) .ww-start .ww-choice-input:checked + .ww-segment-face .ww-mode-sub,
 .high-contrast .ww-choice-input:checked + .ww-segment-face .ww-mode-sub {
   color: var(--ww-on-primary);
   opacity: 0.92;
+}
+
+html.wind-down:not(.high-contrast) .ww-start .ww-segment-face {
+  background: rgba(36, 29, 52, 0.9);
+}
+
+html.wind-down:not(.high-contrast) .ww-start .ww-choice-input:checked + .ww-segment-face {
+  box-shadow: 0 6px 16px rgba(8, 5, 16, 0.42);
+}
+
+html.wind-down:not(.high-contrast) .ww-start-face {
+  box-shadow:
+    0 0 0 2px rgba(36, 29, 52, 0.96),
+    0 8px 18px rgba(8, 5, 16, 0.36);
 }
 
 .ww-start-button {
@@ -1402,21 +1448,55 @@ html.wind-down:not(.high-contrast) .ww-menu {
   line-height: 1.45;
 }
 
-/* Category tabs ("All", "Sleep & lullabies", "Songs", "Stories", "Games") + World filter strip. */
-.ww-category-tabs,
-.ww-world-filter {
+/* Category tabs ("All", "Stories", "Games", "Songs", "Sleep & lullabies"). */
+.ww-category-tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 2px 4px;
+}
+
+.ww-category-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* Single-row touch-scrollable world filter strip (no orphan wrap row). */
+.ww-world-filter {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 3px 16px 5px 2px;
+  -webkit-mask-image: linear-gradient(90deg, #000000 0%, #000000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000000 0%, #000000 calc(100% - 26px), transparent 100%);
+}
+
+.ww-world-filter::-webkit-scrollbar {
+  display: none;
+}
+
+.high-contrast .ww-world-filter {
+  padding-right: 2px;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .ww-category-pill {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 7px;
   min-height: 44px;
-  padding: 6px 16px;
+  padding: 6px 15px;
   border: 1.5px solid var(--ww-line);
   border-radius: 999px;
   background: var(--ww-surface);
@@ -1424,6 +1504,7 @@ html.wind-down:not(.high-contrast) .ww-menu {
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -1441,6 +1522,24 @@ html.wind-down:not(.high-contrast) .ww-menu {
   border-color: var(--ww-primary);
   background: var(--ww-primary);
   color: var(--ww-on-primary);
+}
+
+html:not(.high-contrast):not(.wind-down) .ww-category-pill[data-category="activities"].is-active {
+  border-color: #2f7a62;
+  background: #2f7a62;
+  color: #ffffff;
+}
+
+html:not(.high-contrast):not(.wind-down) .ww-category-pill[data-category="songs"].is-active {
+  border-color: #9c5221;
+  background: #9c5221;
+  color: #ffffff;
+}
+
+html:not(.high-contrast):not(.wind-down) .ww-category-pill[data-category="sleep"].is-active {
+  border-color: #3a2d66;
+  background: #3a2d66;
+  color: #f6ead4;
 }
 
 .high-contrast .ww-category-pill {
@@ -1478,17 +1577,18 @@ html.wind-down:not(.high-contrast) .ww-menu {
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  min-height: 132px;
+  min-height: 118px;
   padding: 0;
   overflow: hidden;
-  border: 2px solid var(--ww-line);
+  border: 1.5px solid #c3b3e2;
   border-radius: var(--ww-radius);
   background: var(--ww-surface);
   color: var(--ww-ink);
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 4px 14px rgba(42, 38, 56, 0.05);
+  box-shadow: 0 5px 16px rgba(91, 70, 163, 0.08);
+  transition: border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-song-card {
@@ -1496,26 +1596,62 @@ html.wind-down:not(.high-contrast) .ww-menu {
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  min-height: 124px;
+  min-height: 114px;
   padding: 0;
   overflow: hidden;
-  border: 2px solid var(--ww-line);
+  border: 1.5px solid #e7cfb4;
   border-radius: var(--ww-radius);
   background: var(--ww-surface);
   color: var(--ww-ink);
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
-  box-shadow: 0 4px 14px rgba(42, 38, 56, 0.05);
+  box-shadow: 0 4px 14px rgba(156, 82, 33, 0.06);
+  transition: border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-show-card:hover,
 .ww-song-card:hover {
   border-color: var(--ww-line-strong);
+  box-shadow: 0 8px 20px rgba(42, 38, 56, 0.1);
+}
+
+.ww-song-card[data-sleep="true"],
+.ww-card[data-sleep="true"],
+.ww-show-card[data-sleep="true"] {
+  border-color: #b7a8d9;
+}
+
+html:not(.high-contrast):not(.wind-down) .ww-song-card[data-sleep="true"],
+html:not(.high-contrast):not(.wind-down) .ww-card[data-sleep="true"],
+html:not(.high-contrast):not(.wind-down) .ww-show-card[data-sleep="true"] {
+  background: linear-gradient(180deg, #fffdf9 0%, #f5f1fb 100%);
+}
+
+html:not(.high-contrast):not(.wind-down) .ww-card[data-kind="activity"] {
+  border-color: #bfe0d3;
+  box-shadow: 0 4px 14px rgba(47, 122, 98, 0.06);
+}
+
+html:not(.high-contrast):not(.wind-down) .ww-card[data-kind="activity"]:hover {
+  border-color: #77b59e;
+}
+
+html:not(.high-contrast):not(.wind-down) .ww-song-card:not([data-sleep="true"]):hover {
+  border-color: #c99a6b;
+}
+
+html.wind-down:not(.high-contrast) .ww-show-card,
+html.wind-down:not(.high-contrast) .ww-song-card,
+html.wind-down:not(.high-contrast) .ww-card {
+  border-color: var(--ww-line);
+  background: var(--ww-surface);
+  box-shadow: 0 6px 18px rgba(8, 5, 16, 0.28);
 }
 
 .high-contrast .ww-show-card,
 .high-contrast .ww-song-card {
+  border: 2px solid #000000;
   box-shadow: none;
 }
 
@@ -1523,23 +1659,23 @@ html.wind-down:not(.high-contrast) .ww-menu {
   display: grid;
   flex: none;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--ww-dot, #d5d9e2);
   color: #2a2638;
 }
 
 .ww-show-badge {
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   overflow: hidden;
   position: relative;
 }
 
 .ww-song-badge .ww-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .high-contrast .ww-song-badge {
@@ -1550,6 +1686,7 @@ html.wind-down:not(.high-contrast) .ww-menu {
 
 .ww-world-pill {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 7px;
   min-height: 44px;
@@ -1561,12 +1698,19 @@ html.wind-down:not(.high-contrast) .ww-menu {
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
 }
 
 .ww-world-pill:hover {
   border-color: var(--ww-line-strong);
+}
+
+.ww-world-pill:focus-visible,
+.ww-category-pill:focus-visible {
+  outline: 3px solid var(--ww-focus);
+  outline-offset: 2px;
 }
 
 .ww-world-pill.is-active {
@@ -1600,18 +1744,18 @@ html.wind-down:not(.high-contrast) .ww-menu {
 }
 
 .ww-menu-heading {
-  margin-top: 6px;
+  margin-top: 4px;
   font-family: var(--font-display);
   font-size: 1.125rem;
-  font-weight: 500;
-  line-height: 1.3;
+  font-weight: 600;
+  line-height: 1.25;
   letter-spacing: -0.01em;
 }
 
 .ww-menu-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 12px;
   padding: 0;
   list-style: none;
 }
@@ -1633,10 +1777,10 @@ html.wind-down:not(.high-contrast) .ww-menu {
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  min-height: 132px;
+  min-height: 118px;
   padding: 0;
   overflow: hidden;
-  border: 2px solid var(--ww-line);
+  border: 1.5px solid var(--ww-line);
   border-radius: var(--ww-radius);
   background: var(--ww-surface);
   color: var(--ww-ink);
@@ -1644,13 +1788,16 @@ html.wind-down:not(.high-contrast) .ww-menu {
   cursor: pointer;
   touch-action: manipulation;
   box-shadow: 0 4px 14px rgba(42, 38, 56, 0.05);
+  transition: border-color var(--ww-fade) ease, box-shadow var(--ww-fade) ease;
 }
 
 .ww-card:hover {
   border-color: var(--ww-line-strong);
+  box-shadow: 0 8px 20px rgba(42, 38, 56, 0.1);
 }
 
 .high-contrast .ww-card {
+  border: 2px solid #000000;
   box-shadow: none;
 }
 
@@ -1658,13 +1805,27 @@ html.wind-down:not(.high-contrast) .ww-menu {
   position: relative;
   display: block;
   width: 100%;
-  height: 64px;
+  height: 54px;
   overflow: hidden;
-  border-bottom: 1px solid rgba(42, 38, 56, 0.08);
+  background: var(--ww-world-tint, var(--ww-sky));
+  border-bottom: 2px solid var(--ww-world-tint, rgba(42, 38, 56, 0.08));
+}
+
+.ww-card-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 -10px 14px rgba(42, 38, 56, 0.08);
 }
 
 .high-contrast .ww-card-scene {
+  background: #ffffff;
   border-bottom: 2px solid #000000;
+}
+
+.high-contrast .ww-card-scene::after {
+  display: none;
 }
 
 .high-contrast .ww-card-scene-svg {
@@ -1679,16 +1840,16 @@ html.wind-down:not(.high-contrast) .ww-menu {
 
 .ww-card-world-tag {
   position: absolute;
-  top: 8px;
-  left: 10px;
+  top: 7px;
+  left: 9px;
   padding: 2px 9px;
-  border: 1px solid rgba(42, 38, 56, 0.12);
+  border: 1px solid rgba(42, 38, 56, 0.14);
   border-radius: 999px;
-  background: rgba(255, 253, 249, 0.92);
+  background: rgba(255, 253, 249, 0.94);
   color: var(--ww-ink);
   font-size: 0.75rem;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .high-contrast .ww-card-world-tag {
@@ -1699,8 +1860,8 @@ html.wind-down:not(.high-contrast) .ww-menu {
 
 .ww-card-focus {
   position: absolute;
-  top: 8px;
-  right: 10px;
+  top: 7px;
+  right: 9px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1711,7 +1872,7 @@ html.wind-down:not(.high-contrast) .ww-menu {
   color: var(--ww-focus-ink);
   font-size: 0.75rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .high-contrast .ww-card-focus {
@@ -1728,8 +1889,8 @@ html.wind-down:not(.high-contrast) .ww-menu {
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 11px;
+  padding: 10px 12px;
 }
 
 .high-contrast .ww-card-badge,
@@ -1741,19 +1902,20 @@ html.wind-down:not(.high-contrast) .ww-menu {
   display: grid;
   flex: none;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--ww-dot, #d5d9e2);
   border-radius: 50%;
   background: var(--ww-dot, #d5d9e2);
   color: #2a2638;
   font-family: var(--font-metric);
-  font-size: 1.0625rem;
-  font-weight: 500;
+  font-size: 1rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 
-/* A host portrait fills the badge circle; the canonical number stays as a small tag. */
+/* A host portrait fills the badge circle; the canonical number stays as a crisp tabular tag. */
 .ww-card-badge.has-portrait {
   position: relative;
 }
@@ -1770,19 +1932,19 @@ html.wind-down:not(.high-contrast) .ww-menu {
 .ww-card-number {
   position: absolute;
   right: -5px;
-  bottom: -5px;
+  bottom: -4px;
   display: grid;
   place-items: center;
-  min-width: 24px;
-  height: 24px;
+  min-width: 23px;
+  height: 22px;
   padding: 0 5px;
-  border: 1px solid var(--ww-line-strong);
+  border: 1.5px solid var(--ww-line-strong);
   border-radius: 999px;
   background: var(--ww-surface);
   color: var(--ww-ink);
   font-family: var(--font-metric);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
@@ -1792,15 +1954,15 @@ html.wind-down:not(.high-contrast) .ww-menu {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
 .ww-card-title {
   font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.25;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.24;
 }
 
 .ww-card-meta {
@@ -1815,14 +1977,15 @@ html.wind-down:not(.high-contrast) .ww-menu {
   color: var(--ww-ink-soft);
   font-size: 0.8125rem;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .ww-card-duration {
   color: var(--ww-ink-soft);
+  font-family: var(--font-metric);
   font-size: 0.75rem;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
@@ -1856,6 +2019,54 @@ html.wind-down:not(.high-contrast) .ww-menu {
 
 .ww-controls button {
   pointer-events: auto;
+}
+
+/*
+ * Bedtime-aware corner chrome: when a nighttime world (`moonlit-nursery`,
+ * `starlight-cloud`) is active, top corner controls adopt a calm dusk indigo-plum
+ * translucent glass surface with warm-ivory ink/borders even when global Wind-down
+ * is off. Cleanly bypassed in high-contrast mode.
+ */
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-icon-button,
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-pill-button,
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-sleep-timer-badge {
+  border-color: rgba(214, 198, 240, 0.28);
+  background: rgba(30, 22, 48, 0.76);
+  color: #f4e8d4;
+  box-shadow: 0 4px 16px rgba(8, 5, 18, 0.34);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-icon-button:hover,
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-pill-button:hover {
+  border-color: rgba(235, 220, 252, 0.5);
+  background: rgba(42, 31, 66, 0.86);
+}
+
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-icon-button:disabled {
+  border-color: rgba(214, 198, 240, 0.2);
+  color: rgba(244, 232, 212, 0.58);
+}
+
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-icon-button.is-active,
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-auto-toggle.is-active,
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls .ww-wind-down-toggle.is-active {
+  border-color: #d8bff8;
+  background: #d8bff8;
+  color: #1c1529;
+}
+
+html:not(.high-contrast) [data-world-tone="night"] .ww-controls [data-control="confirm"]:not(:disabled) {
+  border-color: #d8bff8;
+}
+
+html:not(.high-contrast) [data-world-tone="night"] .ww-wait-track {
+  stroke: rgba(214, 198, 240, 0.26);
+}
+
+html:not(.high-contrast) [data-world-tone="night"] .ww-wait-arc {
+  stroke: #e6d1fa;
 }
 
 /*
@@ -2501,8 +2712,90 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
     font-size: 1.3125rem;
   }
 
+  .ww-menu-inner {
+    gap: 12px;
+  }
+
+  .ww-menu-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
   .ww-start-sun {
     opacity: 0.6;
+  }
+
+  /*
+   * Narrow portrait phones (e.g. 390x844): keep every top-bar control at a true
+   * >= 48x48 CSS px touch target (`--ww-tap: 48px`) without crowding or overlapping
+   * captions. Compact icon-only toggle circles for Wind-down / Auto play (with full
+   * aria-label/title preserved) and tighter pill padding on All done / Menu keep all
+   * controls clean and uncrowded inside 390px.
+   */
+  .ww-controls {
+    gap: 6px;
+    padding: calc(8px + var(--ww-safe-top)) calc(8px + var(--ww-safe-right)) 0 calc(8px + var(--ww-safe-left));
+  }
+
+  .ww-controls-group {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .ww-controls-group-end {
+    flex: 1 1 auto;
+    flex-shrink: 1;
+    min-width: 0;
+    row-gap: 6px;
+  }
+
+  .ww-controls .ww-pill-button {
+    min-width: var(--ww-tap);
+    min-height: var(--ww-tap);
+    padding: 0 11px 0 9px;
+    gap: 5px;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .ww-controls .ww-wind-down-toggle,
+  .ww-controls .ww-auto-toggle,
+  .ww-controls .ww-control-menu {
+    width: var(--ww-tap);
+    height: var(--ww-tap);
+    min-width: var(--ww-tap);
+    min-height: var(--ww-tap);
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .ww-controls .ww-wind-down-toggle .ww-control-label,
+  .ww-controls .ww-auto-toggle .ww-control-label,
+  .ww-controls .ww-control-menu .ww-control-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .ww-controls .ww-icon-button {
+    width: var(--ww-tap);
+    height: var(--ww-tap);
+    min-width: var(--ww-tap);
+    min-height: var(--ww-tap);
+  }
+
+  .ww-controls .ww-sleep-timer-badge {
+    min-height: var(--ww-tap);
+    padding: 0 10px;
+    font-size: 0.8125rem;
   }
 }
 
@@ -2525,18 +2818,22 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
   }
 
   .ww-start-face {
-    width: 38px;
+    width: 36px;
     border-width: 3px;
   }
 
   .ww-start-face:nth-child(2),
-  .ww-start-face:nth-child(5) {
+  .ww-start-face:nth-child(6) {
     margin-bottom: 4px;
   }
 
   .ww-start-face:nth-child(3),
+  .ww-start-face:nth-child(5) {
+    margin-bottom: 7px;
+  }
+
   .ww-start-face:nth-child(4) {
-    margin-bottom: 8px;
+    margin-bottom: 9px;
   }
 
   .ww-start-welcome {
@@ -2573,14 +2870,14 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
     gap: 6px;
   }
 
-  /* Six faces and their gaps fit a 320 px phone. */
+  /* Seven faces and their gaps fit a 320 px phone. */
   .ww-start-parade {
     gap: 4px;
   }
 
   .ww-start-face {
-    width: 38px;
-    border-width: 3px;
+    width: 34px;
+    border-width: 2.5px;
   }
 
   /* "Watch and sing" stays on one line in a 320 px phone's half-width segment. */
@@ -2663,13 +2960,17 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
   }
 
   .ww-start-face:nth-child(2),
-  .ww-start-face:nth-child(5) {
-    margin-bottom: 4px;
+  .ww-start-face:nth-child(6) {
+    margin-bottom: 3px;
   }
 
   .ww-start-face:nth-child(3),
+  .ww-start-face:nth-child(5) {
+    margin-bottom: 6px;
+  }
+
   .ww-start-face:nth-child(4) {
-    margin-bottom: 7px;
+    margin-bottom: 8px;
   }
 
   .ww-start-title {
@@ -2754,6 +3055,11 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
     scroll-behavior: auto !important;
   }
 
+  #ui .ww-start-face:hover,
+  #ui .ww-start-face:focus-within {
+    transform: none !important;
+  }
+
   #ui .ww-hold.is-holding .ww-hold-progress {
     transition: stroke-dashoffset 2s linear !important;
   }
@@ -2765,6 +3071,11 @@ html:not(.high-contrast) .ww-offline.is-sleep .ww-offline-done:hover {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+.reduced-motion #ui .ww-start-face:hover,
+.reduced-motion #ui .ww-start-face:focus-within {
+  transform: none !important;
 }
 
 .reduced-motion #ui .ww-hold.is-holding .ww-hold-progress {

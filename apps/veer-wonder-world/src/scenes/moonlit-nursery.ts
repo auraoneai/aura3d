@@ -88,7 +88,7 @@ function buildBraidedNurseryRugNodes(): readonly AuraNodeBuilder<AuraSceneNode>[
     const ringRadii = [2.18, 1.96, 1.56, 1.22];
     for (const r of ringRadii) {
       parts.push({
-        geometry: torusSpec(r, 0.044, 12, 52),
+        geometry: torusSpec(r, 0.044, 64, 12),
         position: [0, 0.001, 0],
         rotation: [Math.PI * 0.5, 0, 0],
         scale: [1, 0.72, 0.12]
@@ -102,7 +102,7 @@ function buildBraidedNurseryRugNodes(): readonly AuraNodeBuilder<AuraSceneNode>[
     const ringRadii = [2.06, 1.76, 1.38, 0.88, 0.52];
     for (const r of ringRadii) {
       parts.push({
-        geometry: torusSpec(r, 0.04, 12, 48),
+        geometry: torusSpec(r, 0.04, 60, 12),
         position: [0, 0.0015, 0],
         rotation: [Math.PI * 0.5, 0, 0],
         scale: [1, 0.72, 0.12]
@@ -111,32 +111,48 @@ function buildBraidedNurseryRugNodes(): readonly AuraNodeBuilder<AuraSceneNode>[
     return composeGeometry(parts);
   });
 
+  const rugDiscOuterSpec = cachedDioramaSpec("moonlit-nursery-rug-disc-outer", () =>
+    composeGeometry([
+      { geometry: cylinderSpec(2.28, 2.28, 0.008, 64, 0), scale: [1, 1, 3.28 / 4.56] }
+    ])
+  );
+  const rugDiscMiddleSpec = cachedDioramaSpec("moonlit-nursery-rug-disc-middle", () =>
+    composeGeometry([
+      { geometry: cylinderSpec(1.84, 1.84, 0.008, 64, 0), scale: [1, 1, 2.64 / 3.68] }
+    ])
+  );
+  const rugDiscCenterSpec = cachedDioramaSpec("moonlit-nursery-rug-disc-center", () =>
+    composeGeometry([
+      { geometry: cylinderSpec(1.18, 1.18, 0.008, 60, 0), scale: [1, 1, 1.68 / 2.36] }
+    ])
+  );
+
   // Recessed stepped discs so the active center rug sits flush at y === 0.000.
   return [
-    primitives.cylinder({
-      name: "nursery braided plum rug outer",
-      size: [4.56, 0.008, 3.28],
-      position: [0, -0.005, 0.1],
-      material: feltMat("#7D6084", false),
-      castShadow: false,
-      receiveShadow: true
-    }),
-    primitives.cylinder({
-      name: "nursery braided oatmeal rug middle",
-      size: [3.68, 0.008, 2.64],
-      position: [0, -0.0045, 0.1],
-      material: feltMat("#EADBC8", false),
-      castShadow: false,
-      receiveShadow: true
-    }),
-    primitives.cylinder({
-      name: "nursery braided lavender rug center",
-      size: [2.36, 0.008, 1.68],
-      position: [0, -0.004, 0.1],
-      material: feltMat("#CDBCE0", false),
-      castShadow: false,
-      receiveShadow: true
-    }),
+    geometry
+      .custom(rugDiscOuterSpec, {
+        name: "nursery braided plum rug outer",
+        material: feltMat("#7D6084", false),
+        castShadow: false,
+        receiveShadow: true
+      })
+      .position(0, -0.005, 0.1),
+    geometry
+      .custom(rugDiscMiddleSpec, {
+        name: "nursery braided oatmeal rug middle",
+        material: feltMat("#EADBC8", false),
+        castShadow: false,
+        receiveShadow: true
+      })
+      .position(0, -0.0045, 0.1),
+    geometry
+      .custom(rugDiscCenterSpec, {
+        name: "nursery braided lavender rug center",
+        material: feltMat("#CDBCE0", false),
+        castShadow: false,
+        receiveShadow: true
+      })
+      .position(0, -0.004, 0.1),
     geometry
       .custom(outerBraidSpec, {
         name: "nursery braided rug plum rings",
@@ -566,7 +582,7 @@ function buildOverheadStarMobile(
           .custom(starCharmSpec, {
             name: `nursery mobile felt star ${idx + 1}`,
             material: feltMat(drop.color, { color: "#FFF4DC", power: 2.4, intensity: 0.28 }),
-            castShadow: true,
+            castShadow: false,
             receiveShadow: false
           })
           .position(drop.pos[0], drop.pos[1], drop.pos[2])
@@ -785,16 +801,14 @@ export function buildMoonlitNurseryDiorama(
   );
 
   const archedCasingSpec = cachedDioramaSpec("moonlit-nursery-arched-casing", () => {
-    const pts: readonly ProceduralVec3[] = [
-      [-2.19, 0.96, -4.24],
-      [-2.19, 2.52, -4.24],
-      [-1.8, 2.94, -4.24],
-      [-1.15, 3.08, -4.24],
-      [-0.5, 2.94, -4.24],
-      [-0.11, 2.52, -4.24],
-      [-0.11, 0.96, -4.24]
-    ];
-    return sculptCurvedLimb(pts, 0.056, { steps: 38, radialSegments: 14 });
+    const pts: ProceduralVec3[] = [[-2.19, 0.96, -4.24], [-2.19, 2.5, -4.24]];
+    const archSteps = 12;
+    for (let i = 1; i < archSteps; i += 1) {
+      const a = Math.PI - (i / archSteps) * Math.PI;
+      pts.push([-1.15 + Math.cos(a) * 1.04, 2.5 + Math.sin(a) * 0.58, -4.24]);
+    }
+    pts.push([-0.11, 2.5, -4.24], [-0.11, 0.96, -4.24]);
+    return sculptCurvedLimb(pts, 0.056, { steps: 56, radialSegments: 16 });
   });
 
   const curtainRodSpec = cachedDioramaSpec("moonlit-nursery-curtain-rod", () => {
@@ -829,9 +843,25 @@ export function buildMoonlitNurseryDiorama(
       name: "nursery window clear glass pane",
       size: [2.06, 1.96, 0.02],
       position: [-1.15, 1.95, -4.34],
-      material: clearGlassMat("#F4E6D8"),
+      material: clearGlassMat("#BDD8FF"),
       castShadow: false,
       receiveShadow: false
+    }),
+    lights.point({
+      name: "nursery crescent window cool moonbeam",
+      position: [-1.15, 2.24, -3.45],
+      color: "#9EC6FF",
+      intensity: 0.72,
+      distance: 7.4,
+      decay: 1.75
+    }),
+    lights.point({
+      name: "nursery window moonbeam floor spill",
+      position: [-0.95, 1.15, -1.65],
+      color: "#A8CCFF",
+      intensity: 0.34,
+      distance: 5.6,
+      decay: 1.9
     }),
     primitives.box({
       name: "nursery window vertical mullion",

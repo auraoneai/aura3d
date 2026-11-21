@@ -62,6 +62,7 @@ export interface ProceduralLobeSpec {
   readonly tintTarget?: boolean;
   readonly castShadow?: boolean;
   readonly receiveShadow?: boolean;
+  readonly opacity?: number;
   readonly emissive?: AuraColor;
   readonly emissiveIntensity?: number;
 }
@@ -246,10 +247,10 @@ export function craftMaterial(
       const texPatch = opts.craftTexture ? { texture: getCraftTexture(opts.craftTexture) } : {};
       return material.lacquer({
         color,
-        roughness: opts.roughness ?? 0.11,
-        clearcoat: 0.96,
-        clearcoatRoughness: 0.025,
-        envMapIntensity: 1.18,
+        roughness: opts.roughness ?? 0.12,
+        clearcoat: 0.94,
+        clearcoatRoughness: 0.045,
+        envMapIntensity: 1.14,
         ...texPatch,
         ...emissivePatch
       });
@@ -306,18 +307,19 @@ export function craftMaterial(
       });
     }
     case "glassCoat": {
+      const opacity = opts.opacity ?? 0.36;
       return material.physical({
         color,
-        opacity: opts.opacity ?? 0.36,
-        alphaMode: "blend",
-        roughness: opts.roughness ?? 0.06,
-        metallic: 0.04,
-        clearcoat: 0.94,
-        clearcoatRoughness: 0.03,
-        iridescence: 0.55,
+        opacity,
+        alphaMode: opacity >= 0.99 ? "opaque" : "blend",
+        roughness: opts.roughness ?? 0.07,
+        metallic: opacity >= 0.9 ? 0.1 : 0.04,
+        clearcoat: 0.96,
+        clearcoatRoughness: 0.045,
+        iridescence: opacity >= 0.9 ? 0.24 : 0.55,
         iridescenceIOR: 1.33,
         iridescenceThicknessRange: [200, 440],
-        envMapIntensity: 1.35,
+        envMapIntensity: 1.38,
         ...emissivePatch
       });
     }
@@ -326,14 +328,14 @@ export function craftMaterial(
         color,
         opacity: opts.opacity ?? 0.28,
         alphaMode: "blend",
-        roughness: opts.roughness ?? 0.03,
+        roughness: opts.roughness ?? 0.045,
         metallic: 0.02,
-        clearcoat: 0.98,
-        clearcoatRoughness: 0.02,
+        clearcoat: 0.96,
+        clearcoatRoughness: 0.04,
         iridescence: 0.92,
         iridescenceIOR: 1.33,
         iridescenceThicknessRange: [180, 480],
-        envMapIntensity: 1.45,
+        envMapIntensity: 1.42,
         ...emissivePatch
       });
     }
@@ -1817,6 +1819,7 @@ export interface ComposeLobeOptions {
   readonly tintTarget?: boolean;
   readonly castShadow?: boolean;
   readonly receiveShadow?: boolean;
+  readonly opacity?: number;
   readonly emissive?: AuraColor;
   readonly emissiveIntensity?: number;
 }
@@ -1845,6 +1848,7 @@ export function composeLobe(opts: ComposeLobeOptions): BuiltLobe {
     ...(opts.tintTarget !== undefined ? { tintTarget: opts.tintTarget } : {}),
     ...(opts.castShadow !== undefined ? { castShadow: opts.castShadow } : {}),
     ...(opts.receiveShadow !== undefined ? { receiveShadow: opts.receiveShadow } : {}),
+    ...(opts.opacity !== undefined ? { opacity: opts.opacity } : {}),
     ...(opts.emissive !== undefined ? { emissive: opts.emissive } : {}),
     ...(opts.emissiveIntensity !== undefined ? { emissiveIntensity: opts.emissiveIntensity } : {})
   };
@@ -2100,6 +2104,7 @@ export function buildProceduralActor(
       const effectiveColor = opts.tintAll ? multiplySrgbHex(rawColor, opts.tintAll) : rawColor;
       const mat = craftMaterial(lobe.craft, effectiveColor, {
         ...(lobe.craftTexture ? { craftTexture: lobe.craftTexture } : {}),
+        ...(lobe.opacity !== undefined ? { opacity: lobe.opacity } : {}),
         ...(lobe.emissive ? { emissive: lobe.emissive } : {}),
         ...(lobe.emissiveIntensity !== undefined ? { emissiveIntensity: lobe.emissiveIntensity } : {})
       });
@@ -2157,6 +2162,7 @@ export function buildProceduralActor(
       const effectiveColor = opts.tintAll ? multiplySrgbHex(rawColor, opts.tintAll) : rawColor;
       const mat = craftMaterial(lobe.craft, effectiveColor, {
         ...(lobe.craftTexture ? { craftTexture: lobe.craftTexture } : {}),
+        ...(lobe.opacity !== undefined ? { opacity: lobe.opacity } : {}),
         ...(lobe.emissive ? { emissive: lobe.emissive } : {}),
         ...(lobe.emissiveIntensity !== undefined ? { emissiveIntensity: lobe.emissiveIntensity } : {})
       });

@@ -1,4 +1,4 @@
-// Wonder World art direction contract (C-35, Aura3D 5.5.1, 100% Procedural Craft Rigs).
+// Wonder World art direction contract (C-35, Aura3D 5.7.2, 100% Procedural Craft Rigs).
 // Validated via `defineArtDirection` and audited across all 8 Wonder World storybook dioramas
 // (6 daytime + 2 circadian bedtime sets) in `tests/unit/stage/art-direction.test.ts`, which writes `art/direction.audit.json`.
 import { defineArtDirection, type GameArtDirection } from "@aura3d/engine/game/art";
@@ -72,7 +72,7 @@ const directionSpec: GameArtDirection = {
     { event: "celebrate-turn", cue: "giggle_warm", variants: 1 }
   ],
   signatureEffect:
-    "Warm storybook miniature felt-clay-and-beechwood diorama lighting: WebGPU-first live rendering, eight world-matched CC0 HDRI IBL skies and cozy amber bedtime interiors, 2048 PCSS key light, close-range contact shadows, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
+    "Warm storybook miniature felt-clay-and-beechwood diorama lighting on Aura3D 5.7.2: WebGPU-first live rendering with Khronos PBR Neutral tone mapping, GPU stylized sky gradients, eight world-matched CC0 HDRI IBL skies and cozy bedtime interiors with gentle cinema-warm LUT grading, stage-pinned 2048 PCSS key light, close-range contact shadows, calm live-texture flipbook bursts, animated ripples, and syllable-envelope articulated procedural puppetry with zero vignette.",
   criticalCategories: [
     "environment_world",
     "material_quality",

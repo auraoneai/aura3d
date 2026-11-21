@@ -145,10 +145,15 @@ import {
   type StageAssetKey
 } from "./stand-ins.js";
 import {
+  WONDER_FLIPBOOK_NODE_IDS,
+  buildWonderFlipbookNodes,
   createWonderVfxEmitter,
+  flipbookChannelForVfx,
+  flipbookDurationSec,
   isSleepyStarWorld,
   registerWonderVfxPresets,
   targetRippleMaterial,
+  type WonderFlipbookChannel,
   type WonderVfxEmitter
 } from "./vfx-presets.js";
 import { buildWorldNodes, worldGroundElevation, worldStaticObstacles, type BuiltWorld } from "./worlds.js";
@@ -1032,6 +1037,7 @@ function buildStory(
   }
   for (const id of RING_IDS) builder.add(ringNode(id));
   for (const id of HALO_IDS) builder.add(haloNode(id));
+  builder.addMany(buildWonderFlipbookNodes(reducedMotion));
   builder.camera(camera.perspective({
     position: cameraPose.position,
     target: cameraPose.target,
@@ -1359,10 +1365,17 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     }
   };
 
-  // ---- soft veil over scene swaps (a calm fade, never a flash)
+  // ---- soft veil & freeze-frame cover over scene swaps (a calm transition, never a blue flash or debug rings)
   let veil: HTMLDivElement | null = null;
+  let freezeCanvas: HTMLCanvasElement | null = null;
   if (host && typeof document !== "undefined") {
     if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    freezeCanvas = document.createElement("canvas");
+    freezeCanvas.className = "ww-stage-freeze";
+    freezeCanvas.setAttribute("aria-hidden", "true");
+    freezeCanvas.style.cssText =
+      "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:0;display:none;";
+    host.appendChild(freezeCanvas);
     veil = document.createElement("div");
     veil.className = "ww-stage-veil";
     veil.setAttribute("aria-hidden", "true");
@@ -1375,6 +1388,47 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     veil.style.transition = instant ? "none" : `opacity ${durationMs}ms ease-in-out`;
     veil.style.opacity = String(opacity);
     if (!instant) await sleep(durationMs + 20);
+  };
+  const captureFreezeFrame = (): boolean => {
+    if (!freezeCanvas || !gameHandle) return false;
+    const src = gameHandle.app.canvas;
+    if (!src || src.width <= 0 || src.height <= 0) return false;
+    try {
+      // Draw one synchronous frame right before copying so non-preserved WebGL2/WebGPU backbuffers hold pixels.
+      gameHandle.app.step(0);
+      if (freezeCanvas.width !== src.width || freezeCanvas.height !== src.height) {
+        freezeCanvas.width = src.width;
+        freezeCanvas.height = src.height;
+      }
+      const ctx = freezeCanvas.getContext("2d");
+      if (!ctx) return false;
+      ctx.clearRect(0, 0, freezeCanvas.width, freezeCanvas.height);
+      ctx.drawImage(src, 0, 0, freezeCanvas.width, freezeCanvas.height);
+      const cx = Math.max(0, Math.floor(freezeCanvas.width * 0.5) - 1);
+      const cy = Math.max(0, Math.floor(freezeCanvas.height * 0.5) - 1);
+      const sample = ctx.getImageData(cx, cy, 2, 2).data;
+      const hasOpaquePixels = (sample[3] ?? 0) > 16 || (sample[7] ?? 0) > 16 || (sample[11] ?? 0) > 16 || (sample[15] ?? 0) > 16;
+      if (!hasOpaquePixels) return false;
+      freezeCanvas.style.transition = "none";
+      freezeCanvas.style.display = "block";
+      freezeCanvas.style.opacity = "1";
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const clearFreezeFrame = async (crossfadeMs = 0): Promise<void> => {
+    if (!freezeCanvas || freezeCanvas.style.display === "none") return;
+    const fadeMs = reducedMotion ? 0 : crossfadeMs;
+    if (fadeMs > 0) {
+      freezeCanvas.style.transition = `opacity ${fadeMs}ms ease-out`;
+      freezeCanvas.style.opacity = "0";
+      await sleep(fadeMs + 20);
+    } else {
+      freezeCanvas.style.transition = "none";
+      freezeCanvas.style.opacity = "0";
+    }
+    freezeCanvas.style.display = "none";
   };
 
   // ---- first mount: a calm world with no cast
@@ -1426,11 +1480,13 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     output:
       mobileProfile || softwareRenderer
         ? {
-            toneMapping: "neutral" as const
+            toneMapping: "neutral" as const,
+            neutralCurve: "khronos" as const
           }
         : {
             preset: "product-studio" as const,
-            toneMapping: "neutral" as const
+            toneMapping: "neutral" as const,
+            neutralCurve: "khronos" as const
           },
     renderer: {
       ...lookOpts.renderer,
@@ -1448,12 +1504,56 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
 
   let renderPaused = false;
   let sleepyStarsCooldown = 0;
+  const flipbookTimers = new Map<WonderFlipbookChannel, number>();
+
+  const parkFlipbooks = (): void => {
+    for (const channel of ["ripple", "sparks", "dust"] as const) {
+      flipbookTimers.delete(channel);
+      const id = WONDER_FLIPBOOK_NODE_IDS[channel];
+      const h = app.nodes.get(id);
+      if (h) {
+        try {
+          h.setPosition(0, -10, 0);
+          h.setVisible(false);
+        } catch {
+          // Node absent in reducedMotion scenes.
+        }
+      }
+    }
+  };
+
+  const triggerFlipbook = (channel: WonderFlipbookChannel, at: Vec3): void => {
+    if (reducedMotion || renderPaused || host === null) return;
+    const id = WONDER_FLIPBOOK_NODE_IDS[channel];
+    const h = app.nodes.get(id);
+    if (!h) return;
+    try {
+      h.setPosition(at[0], at[1], at[2]);
+      h.setVisible(true);
+      flipbookTimers.set(channel, flipbookDurationSec(channel));
+    } catch {
+      // Ignore if node is mid-swap.
+    }
+  };
 
   let vfx: WonderVfxEmitter | null = null;
   if (app.effects) {
     try {
       registerWonderVfxPresets(app.effects);
-      vfx = createWonderVfxEmitter(app.effects, () => reducedMotion || renderPaused || host === null);
+      const rawVfx = createWonderVfxEmitter(app.effects, () => reducedMotion || renderPaused || host === null);
+      vfx = {
+        fire(kind, at, color) {
+          rawVfx.fire(kind, at, color);
+          const channel = flipbookChannelForVfx(kind);
+          if (channel !== null) {
+            triggerFlipbook(channel, [at[0], at[1], at[2]]);
+          }
+        },
+        resetSeed() {
+          rawVfx.resetSeed();
+          parkFlipbooks();
+        }
+      };
     } catch (error) {
       warn(`vfx: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -3591,6 +3691,25 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
         vfx?.fire("sleepyStars", [0, 1.65, -1.1]);
       }
     }
+    if (flipbookTimers.size > 0 && dt > 0) {
+      for (const [channel, remaining] of flipbookTimers) {
+        const next = remaining - dt;
+        if (next <= 0 || reducedMotion || renderPaused) {
+          flipbookTimers.delete(channel);
+          const h = app.nodes.get(WONDER_FLIPBOOK_NODE_IDS[channel]);
+          if (h) {
+            try {
+              h.setPosition(0, -10, 0);
+              h.setVisible(false);
+            } catch {
+              // Ignore if node is absent during swap.
+            }
+          }
+        } else {
+          flipbookTimers.set(channel, next);
+        }
+      }
+    }
     for (const n of order) step(n, dt);
     for (let pass = 0; pass < 2; pass += 1) {
       const wantCarried = pass === 1;
@@ -3728,7 +3847,11 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     applyCamera(frameCamera(cameraPreset, aspectNow()), true);
     warming = true;
     mounted = true;
-    renderWarmPose();
+    if (!warmed) {
+      renderWarmPose();
+    } else {
+      frame(0);
+    }
     const resumeLoadWarm = pauseDrawing();
     try {
       await warmPrograms(app, warmOptions());
@@ -3749,9 +3872,9 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     }
     written.clear();
     frame(0);
-    if (manualClock && !renderPaused) {
+    if (host !== null && !renderPaused) {
       try {
-        if (created.runtime.running) created.runtime.pause();
+        if (manualClock && created.runtime.running) created.runtime.pause();
         app.step(0);
       } catch {
         // Headless or lost-context fallback.
@@ -3762,8 +3885,9 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
 
   /**
    * Swaps from the active segment's `StorySpec` to `next` without reloading the page or recreating WebGL/WebGPU
-   * (PRD 09 B3.3). Preserves warm shader state across `"none"` / `"cut"` (`<= 1` transition frame, zero black veil),
-   * warm pastel/starlight `"fade"`, and station-amber + whistle `"train"` transitions.
+   * (PRD 09 B3.3). Preserves warm shader state across `"none"` / `"cut"` (holding the outgoing frame on a freeze-frame
+   * canvas while the new scene mounts and settles — zero flat-blue flash and zero floating warm-pose rings), warm
+   * pastel/starlight `"fade"`, and station-amber + whistle `"train"` transitions.
    */
   const swap = async (
     next: StorySpec,
@@ -3773,6 +3897,8 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
   ): Promise<void> => {
     if (seq !== loadSeq || disposed) return;
     const veilColor = resolveTransitionVeilColor(next, transition, swapOptions);
+    let frozeOutgoing = false;
+    let usedFallbackVeil = false;
     if (transition === "train") {
       const outgoingGogo = order.find((n) => n.asset === "gogo" && isShown(n));
       if (outgoingGogo && !reducedMotion) {
@@ -3790,16 +3916,32 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
         await setVeil(1, VEIL_MS);
       }
     } else {
-      await setVeil(0, 0);
+      // On "cut" / "none", hold the outgoing rendered canvas on `freezeCanvas` while the incoming world mounts and
+      // warms so the viewer transitions cleanly from Scene A straight into Scene B with zero empty blue-sky pause.
+      frozeOutgoing = captureFreezeFrame();
+      if (!frozeOutgoing && veil) {
+        veil.style.background = resolveVeilColor(next, swapOptions);
+        await setVeil(1, 90);
+        usedFallbackVeil = true;
+      } else {
+        await setVeil(0, 0);
+      }
     }
-    if (seq !== loadSeq || disposed) return;
+    if (seq !== loadSeq || disposed) {
+      await clearFreezeFrame(0);
+      return;
+    }
     const wasWarmed = warmed;
+    const prevWorld = worldId;
     const aspectPose = frameCamera(DEFAULT_CAMERA_PRESET, aspectNow());
     const built = buildStory(next, aspectPose, reducedMotion, softwareRenderer, mobileProfile);
     const resumeSwap = pauseDrawing();
     try {
       const result = await mountScene(built, seq);
-      if (result === "stale") return;
+      if (result === "stale") {
+        await clearFreezeFrame(0);
+        return;
+      }
       if (result === "failed") warn(`mount of ${next.id} reported a renderer error`);
       adopt(built);
       story = next;
@@ -3813,14 +3955,19 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       applyCamera(frameCamera(cameraPreset, aspectNow()), true);
       warming = true;
       mounted = true;
-      renderWarmPose();
+      // Place the incoming scene directly in its real opening pose (never expose debug RING_IDS/HALO_IDS at center).
+      written.clear();
+      frame(0);
+      const sameWorld = prevWorld === next.world;
       try {
         const swapWarmOpts = wasWarmed
           ? {
               ...warmOptions(),
               frames: 0,
               stableFrames: 1,
-              maxFrames: 1
+              maxFrames: 1,
+              waitForEnvironment: host !== null && !sameWorld,
+              waitForTextures: false
             }
           : warmOptions();
         await warmPrograms(app, swapWarmOpts);
@@ -3831,7 +3978,10 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       } finally {
         warming = false;
       }
-      if (seq !== loadSeq || disposed) return;
+      if (seq !== loadSeq || disposed) {
+        await clearFreezeFrame(0);
+        return;
+      }
       syncEffectsRuntime();
       if (next.world === "home-nook" && next.sleepCategory === "bedtime") {
         shiftHomeNookTimeOfDay("bedtime");
@@ -3849,9 +3999,9 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       written.clear();
       frame(0);
       swapCount += 1;
-      if (manualClock && !renderPaused) {
+      if (host !== null && !renderPaused) {
         try {
-          if (created.runtime.running) created.runtime.pause();
+          if (manualClock && created.runtime.running) created.runtime.pause();
           app.step(0);
         } catch {
           // Headless or lost-context fallback.
@@ -3860,9 +4010,21 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
     } finally {
       resumeSwap();
     }
-    if (seq !== loadSeq || disposed) return;
-    if (veilColor !== null) {
+    if (seq !== loadSeq || disposed) {
+      await clearFreezeFrame(0);
+      return;
+    }
+    if (frozeOutgoing) {
+      if (hostWin && typeof hostWin.requestAnimationFrame === "function" && !manualClock) {
+        await new Promise<void>((resolveRaf) => {
+          hostWin.requestAnimationFrame(() => resolveRaf());
+        });
+      }
+      await clearFreezeFrame(0);
+    } else if (veilColor !== null) {
       await setVeil(0, transition === "train" ? VEIL_TRAIN_MS : VEIL_MS);
+    } else if (usedFallbackVeil) {
+      await setVeil(0, 120);
     }
   };
 
@@ -3907,7 +4069,10 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
         .then(() => swap(next, transition, seq, swapOptions))
         .catch((error: unknown) => {
           warn(`swapSegment ${next.id}: ${error instanceof Error ? error.message : String(error)}`);
-          if (seq === loadSeq && !disposed) void setVeil(0);
+          if (seq === loadSeq && !disposed) {
+            void clearFreezeFrame(0);
+            void setVeil(0);
+          }
         });
       loadChain = run;
       readyPromise = run;
@@ -4035,6 +4200,7 @@ export async function createStage(options: StageOptions): Promise<WonderStage> {
       lastPartsByNode.clear();
       vocalTimers.clear();
       propActionTimers.clear();
+      freezeCanvas?.remove();
       veil?.remove();
       veil = null;
       const canvas = app.canvas;

@@ -530,10 +530,10 @@ function buildToyPianoRig(): ProceduralAssetRig {
 function buildMirrorRig(): ProceduralAssetRig {
   const centerY = 0.627;
 
-  // Planar-UV concentric looking-glass disc facing +Z (exact [0, 0, 1] front normals at z = +0.015 local -> +0.030 world, r = 0.32)
+  // Planar-UV smooth looking-glass disc facing +Z (exact [0, 0, 1] front normals at z = +0.015 local -> +0.030 world, r = 0.32)
   const glassDiscGeo = ((): AuraCustomGeometrySpec => {
-    const segs = 28;
-    const rings: readonly number[] = [0.11, 0.22, 0.32];
+    const segs = 32;
+    const rings: readonly number[] = [0.2, 0.32];
     const hz = 0.015;
     const invSpan = 1 / 0.64;
     const positions: number[] = [];
@@ -626,18 +626,17 @@ function buildMirrorRig(): ProceduralAssetRig {
     };
   })();
 
-  // Scalloped circular frame centered on [0, 0.627, 0] with clear inner aperture r = 0.318
-  // and top crown scallop reaching exact y = 1.000 (0.627 + 0.373 = 1.000).
+  // Smooth bevelled circular vanity frame centered on [0, 0.627, 0] with clear inner aperture r = 0.318
+  // and subtle top crown lift reaching exact y = 1.000 (0.627 + 0.373 = 1.000).
   const frameOuter: ProceduralVec2[] = [];
-  const frameSegs = 36;
+  const frameSegs = 48;
   for (let i = 0; i < frameSegs; i += 1) {
     const a = (i / frameSegs) * TAU;
-    const scallop = 0.01 * Math.cos(12 * a);
-    const crownLift = Math.sin(a) > 0.75 ? Math.pow((Math.sin(a) - 0.75) / 0.25, 1.5) * 0.008 : 0;
-    const r = 0.355 + scallop + crownLift;
+    const crownLift = Math.sin(a) > 0.72 ? Math.pow((Math.sin(a) - 0.72) / 0.28, 1.5) * 0.012 : 0;
+    const r = 0.361 + crownLift;
     frameOuter.push([Math.cos(a) * r, centerY + Math.sin(a) * r]);
   }
-  const frameHole = circleRing2D(0, centerY, 0.318, 28);
+  const frameHole = circleRing2D(0, centerY, 0.318, 36);
   const scallopedFrameGeo = extrudeContourSpec({
     outer: frameOuter,
     holes: [frameHole],
@@ -654,7 +653,7 @@ function buildMirrorRig(): ProceduralAssetRig {
   // Rear maple backing plate behind the mirror glass (z in [-0.032, -0.006])
   const backingPlateGeo = composeGeometry([
     {
-      geometry: cylinderSpec(0.342, 0.342, 0.024, 24, 0),
+      geometry: cylinderSpec(0.342, 0.342, 0.024, 14, 0),
       rotation: [Math.PI * 0.5, 0, 0]
     }
   ]);
@@ -704,8 +703,9 @@ function buildMirrorRig(): ProceduralAssetRig {
 
   const glassLobe = composeLobe({
     suffix: "mirrorDisc",
-    craft: "ceramic",
-    parts: [part(glassDiscGeo, "#DCEBF9", { position: [0, centerY, 0.015] })]
+    craft: "glassCoat",
+    opacity: 0.94,
+    parts: [part(glassDiscGeo, "#DCEEFB", { position: [0, centerY, 0.015] })]
   });
 
   const ceramicLobe = composeLobe({

@@ -1,6 +1,6 @@
 # Wonder World deployment
 
-**Status: deployed as an unlisted preview, not publicly released.** At the owner's request (2026-10-29, after PR #1398 merged) the app is served at an unlisted preview address: the Vercel project's own production domain and the owner's custom domain (section 3). This repository is public, so it never writes either address down. The address is linked from nowhere. The app is not in the public site build (`showcaseRoutes` in `marketing/scripts/build-showcase-routes.mjs`), the site catalog (`tools/site/games.catalog.json`), the showcase index, the game inventory or the sitemap. `index.html` carries `<meta name="robots" content="noindex">`, and every response carries `X-Robots-Tag: noindex, nofollow`. Publishing a children's app is a separate owner decision (section 7). Until then, keep the address unlisted and use it, or a private address, for device testing.
+**Status: deployed as an unlisted preview, not publicly released.** At the owner's request (2026-10-29, after PR #1398 merged) the app is served at an unlisted preview address on **Cloudflare Pages** (`aura3d-wonder-world`, section 3) and the owner's custom domain. This repository is public, so it never writes the unlisted custom address down. The address is linked from nowhere. The app is not in the public site build (`showcaseRoutes` in `marketing/scripts/build-showcase-routes.mjs`), the site catalog (`tools/site/games.catalog.json`), the showcase index, the game inventory or the sitemap. `index.html` carries `<meta name="robots" content="noindex">`, and every response carries `X-Robots-Tag: noindex, nofollow`. Publishing a children's app is a separate owner decision (section 7). Until then, keep the address unlisted and use it, or a private address, for device testing.
 
 **Owner:** Aura3D product + game engineering. The public-release decision belongs to the project owner.
 
@@ -81,7 +81,7 @@ Also run `tools/check-all.sh` and the remote specs (README) on the commit being 
 | --- | --- |
 | Canonical Host | **Cloudflare Pages** (account `bd3fbe37a66521e496ea1b90f669f8b7`). Prefer Cloudflare Pages over Vercel; do not deploy to Vercel. |
 | Cloudflare Pages Project | `aura3d-wonder-world` (`https://aura3d-wonder-world.pages.dev` and the owner's custom domain in the `auraone.ai` Cloudflare zone) |
-| Deploy Command | `bash apps/veer-wonder-world/tools/deploy-build.sh && wrangler pages deploy apps/veer-wonder-world/dist --project-name aura3d-wonder-world --branch main` |
+| Deploy Command | `source ~/.config/auraone/cloudflare-env.sh && bash apps/veer-wonder-world/tools/deploy-build.sh && wrangler pages deploy apps/veer-wonder-world/dist --project-name aura3d-wonder-world --branch main` |
 | Headers Config | `apps/veer-wonder-world/public/_headers` and `apps/veer-wonder-world/dist/_headers` (`X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Cache-Control` rules, and `.glb`/`.hdr` content types) |
 | DNS | Proxied CNAME in the `auraone.ai` Cloudflare zone pointing to `aura3d-wonder-world.pages.dev` |
 

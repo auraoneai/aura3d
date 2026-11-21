@@ -6,11 +6,11 @@
 // the UI modules touch on these paths; an unsupported selector throws.
 
 import { describe, expect, it } from "vitest";
-import { createApp } from "../../../src/app.js";
+import { createApp, worldToneFor } from "../../../src/app.js";
 import { STORIES, storyCode } from "../../../src/content/catalog.js";
 import { SONGS } from "../../../src/content/songs.js";
 import { readFlags } from "../../../src/runtime/feature-flags.js";
-import type { CharacterId, ParentSettings, StageAdapter } from "../../../src/types.js";
+import type { CharacterId, ParentSettings, ShowSpec, StageAdapter } from "../../../src/types.js";
 import { ENGLISH_ONLY, HIGH_CONTRAST_CLASS, UI_STRINGS, isCharacterId, type UiLocale } from "../../../src/ui/accessibility.js";
 import { mountCaptions } from "../../../src/ui/captions.js";
 import { showEpisodeMenu, type MenuItem, type PortraitMap } from "../../../src/ui/episode-menu.js";
@@ -901,5 +901,136 @@ describe("story menu (PRD 04 E02)", () => {
     expect(seenSongSubtitles.has(`\u266A ${SONGS.wonderTheme.lyrics[1]}`)).toBe(true);
 
     app.dispose();
+  });
+
+  it("syncs data-world-tone='night' | 'day' on #ui across bedtime worlds, daytime worlds, multi-segment shows, and menu/offline returns", async () => {
+    expect(worldToneFor("moonlit-nursery")).toBe("night");
+    expect(worldToneFor("starlight-cloud")).toBe("night");
+    expect(worldToneFor("meadow")).toBe("day");
+    expect(worldToneFor("home-nook")).toBe("day");
+    expect(worldToneFor(null)).toBe("day");
+
+    const { root } = setup();
+    const headlessStage: StageAdapter = {
+      load: async () => undefined,
+      swapSegment: async () => undefined,
+      apply: () => undefined,
+      setTalking: () => undefined,
+      setTargets: () => undefined,
+      pick: () => null,
+      update: () => undefined,
+      setReducedMotion: () => undefined,
+      dispose: () => undefined
+    };
+    const twoWorldShow: ShowSpec = {
+      kind: "show",
+      id: "test-day-to-night-show",
+      code: "tst1",
+      version: 1,
+      band: "toddler",
+      titleKey: "e01.title",
+      aspect: "16:9",
+      host: "momo",
+      targetWords: ["ball"],
+      supportWords: [],
+      pauseMs: 500,
+      offlinePlayKey: "e01.offline",
+      caregiverBridgeKey: "e01.bridge",
+      estimatedDurationSec: 20,
+      chapters: [{ segmentId: "seg-day", titleKey: "e01.title" }],
+      review: { language: "approved", rights: "approved", reviewer: "qa", date: "2026-10-29" },
+      segments: [
+        {
+          id: "seg-day",
+          template: "coldOpen",
+          world: "meadow",
+          cast: [{ id: "momo", at: "center" }],
+          props: [],
+          transitionIn: "cut",
+          beats: [{ id: "b1", kind: "greeting", holdMs: 200, lines: [{ speaker: "momo", key: "e01.greet.1" }], stage: [] }]
+        },
+        {
+          id: "seg-night",
+          template: "goodbye",
+          world: "starlight-cloud",
+          cast: [{ id: "lumi", at: "center" }],
+          props: [],
+          transitionIn: "fade",
+          beats: [{ id: "b2", kind: "outro", holdMs: 200, lines: [{ speaker: "lumi", key: "e01.greet.1" }], stage: [] }]
+        }
+      ]
+    };
+    const app = createApp({
+      uiRoot: asHtml(root),
+      stageHost: null,
+      flags: readFlags("?audio=0"),
+      query: { autostart: false, manual: true },
+      settings: defaultSettings(),
+      storage: null,
+      stage: headlessStage,
+      shows: [twoWorldShow]
+    });
+    await app.whenReady();
+
+    // Start screen defaults to day.
+    expect(root.getAttribute("data-world-tone")).toBe("day");
+
+    // Bedtime story in moonlit-nursery switches #ui to night.
+    await app.startStory("e21");
+    expect(root.getAttribute("data-world-tone")).toBe("night");
+
+    // Bedtime story in starlight-cloud keeps #ui on night.
+    await app.startStory("e23");
+    expect(root.getAttribute("data-world-tone")).toBe("night");
+
+    // Daytime story returns #ui to day.
+    await app.startStory("e17");
+    expect(root.getAttribute("data-world-tone")).toBe("day");
+
+    // Standalone lullaby in starlight-cloud switches #ui to night; returning to menu resets to day.
+    await app.startSong?.("twinkleRest");
+    expect(root.getAttribute("data-world-tone")).toBe("night");
+    app.reset();
+    expect(root.getAttribute("data-world-tone")).toBe("day");
+
+    // Multi-segment show swaps from meadow ("day") to starlight-cloud ("night"), then offline resets to "day".
+    await app.startShow(twoWorldShow);
+    expect(root.getAttribute("data-world-tone")).toBe("day");
+    for (let guard = 0; guard < 200 && app.state().segmentId !== "seg-night"; guard += 1) {
+      app.advance(50);
+    }
+    expect(app.state().segmentId).toBe("seg-night");
+    expect(root.getAttribute("data-world-tone")).toBe("night");
+
+    app.allDone();
+    expect(root.getAttribute("data-world-tone")).toBe("day");
+
+    app.dispose();
+  });
+
+  it("supports single-row world-filter keyboard navigation and switching back to All", () => {
+    const { root } = setup();
+    const remove = showEpisodeMenu(asHtml(root), ENGLISH_ONLY, catalogItems(), () => {}, { portraits: {} });
+    const filterBar = only(byAttr(root, "data-ui", "world-filter"));
+    const pills = byClass(filterBar, "ww-world-pill");
+    expect(pills).toHaveLength(9);
+    expect(pills[0]?.getAttribute("data-world")).toBe("all");
+    expect(pills[0]?.getAttribute("aria-pressed")).toBe("true");
+    expect(pills[8]?.getAttribute("data-world")).toBe("starlight-cloud");
+
+    // Keyboard End jumps straight to Starlight Cloud and filters cards.
+    pills[0]?.dispatchEvent(new FakeKeyboardEvent("keydown", "End", 100));
+    expect(pills[8]?.getAttribute("aria-pressed")).toBe("true");
+    expect(pills[8]?.getAttribute("tabindex")).toBe("0");
+    expect(pills[0]?.getAttribute("aria-pressed")).toBe("false");
+    const visibleCards = byClass(root, "ww-card").filter((card) => !card.parentNode?.hidden);
+    expect(visibleCards.length).toBeGreaterThan(0);
+    expect(visibleCards.every((card) => card.getAttribute("data-world") === "starlight-cloud")).toBe(true);
+
+    // Home returns to All and restores every story card.
+    pills[8]?.dispatchEvent(new FakeKeyboardEvent("keydown", "Home", 200));
+    expect(pills[0]?.getAttribute("aria-pressed")).toBe("true");
+    expect(byClass(root, "ww-card").every((card) => !card.parentNode?.hidden)).toBe(true);
+    remove();
   });
 });

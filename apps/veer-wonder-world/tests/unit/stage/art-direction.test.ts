@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// Art-direction contract & 6-world diorama audit (C-35, Aura3D 5.5.1).
+// Art-direction contract & 8-world diorama audit (C-35, Aura3D 5.7.2).
 // Validates `art/direction.ts` via `defineArtDirection`, audits every Wonder World
 // diorama scene with `auditArtDirection`, and writes `art/direction.audit.json`.
 import { dirname, join, resolve } from "node:path";
@@ -17,7 +17,17 @@ import direction from "../../../art/direction.js";
 import { MODEL_KEYS } from "../../../src/aura-assets.js";
 import { STORIES } from "../../../src/content/catalog.js";
 import { PROCEDURAL_RIGS } from "../../../src/scenes/procedural-rigs/index.js";
+import {
+  BEDTIME_LUT_INTENSITY,
+  DIORAMA_SHADOW_FIT,
+  MOBILE_STORYBOOK_SHADOW,
+  STORYBOOK_PCSS_SHADOW,
+  WORLD_LOOKS,
+  getBedtimeGradingLut,
+  worldLookNodes
+} from "../../../src/scenes/looks.js";
 import { buildStoryScene } from "../../../src/scenes/stage.js";
+import { buildWonderFlipbookNodes, getWonderFlipbookAtlas } from "../../../src/scenes/vfx-presets.js";
 import { WORLD_IDS } from "../../../src/scenes/worlds.js";
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -48,7 +58,7 @@ function buildManifest() {
   });
 }
 
-describe("Wonder World 5.5.1 art direction (C-35)", () => {
+describe("Wonder World 5.7.2 art direction (C-35)", () => {
   it("validates cleanly through defineArtDirection", () => {
     expect(defineArtDirection(direction)).toBe(direction);
     expect(direction.id).toBe("wonder-world");
@@ -57,7 +67,7 @@ describe("Wonder World 5.5.1 art direction (C-35)", () => {
     expect(direction.references.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("audits clean across all 6 worlds and writes art/direction.audit.json", async () => {
+  it("audits clean across all 8 worlds and writes art/direction.audit.json", async () => {
     const manifest = buildManifest();
     const snapshots: Record<string, ArtDirectionSnapshot> = {};
     const violations: { readonly world: string; readonly rule: string; readonly message: string }[] = [];
@@ -97,5 +107,38 @@ describe("Wonder World 5.5.1 art direction (C-35)", () => {
     );
 
     expect(violations).toEqual([]);
+  });
+
+  it("enforces Aura3D 5.7.2 stylized skies, calibrated shadow fit, bedtime LUT, and calm flipbook atlases", () => {
+    expect(STORYBOOK_PCSS_SHADOW.softness).toBe(2.2);
+    expect(MOBILE_STORYBOOK_SHADOW.softness).toBe(1.6);
+    expect(STORYBOOK_PCSS_SHADOW.fit).toEqual(DIORAMA_SHADOW_FIT);
+    expect(MOBILE_STORYBOOK_SHADOW.fit).toEqual(DIORAMA_SHADOW_FIT);
+    expect(BEDTIME_LUT_INTENSITY).toBe(0.14);
+
+    const lut = getBedtimeGradingLut();
+    expect(lut.size).toBe(16);
+
+    for (const worldId of WORLD_IDS) {
+      const nodes = worldLookNodes(worldId).map((node) => node.toJSON());
+      const hasSky = nodes.some((node) => String(node.kind) === "sky");
+      if (WORLD_LOOKS[worldId].sky !== null) {
+        expect(hasSky, `${worldId} emits GPU stylized sky.gradient`).toBe(true);
+      } else {
+        expect(hasSky, `${worldId} interior omits sky`).toBe(false);
+      }
+    }
+
+    const activeFlipbooks = buildWonderFlipbookNodes(false);
+    expect(activeFlipbooks).toHaveLength(3);
+    expect(buildWonderFlipbookNodes(true)).toHaveLength(0);
+    for (const channel of ["ripple", "sparks", "dust"] as const) {
+      const a = getWonderFlipbookAtlas(channel);
+      const b = getWonderFlipbookAtlas(channel);
+      expect(a).toBe(b);
+      expect(a.columns).toBe(8);
+      expect(a.rows).toBe(4);
+      expect(a.frameCount).toBe(32);
+    }
   });
 });

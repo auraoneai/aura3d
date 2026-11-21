@@ -491,13 +491,15 @@ describe("E.8 SongCue.offsetMs, do: 'ride', and B3.3 swapSegment", () => {
       expect(stage.diagnostics().warmed).toBe(true);
       expect(stage.diagnostics().swapCount).toBe(1);
 
-      // 2. "cut" swap -> home-nook (zero veil frames)
+      // 2. "cut" swap -> home-nook (zero veil frames, highlight rings stay parked off-stage instead of warm-pose bleed)
       await stage.swapSegment(homeSeg, "cut");
       expect(stage.game().app).toBe(initialApp);
       expect(stage.snapshot().storyId).toBe("seg-3-home");
       expect(stage.snapshot().world).toBe("home-nook");
       expect(stage.diagnostics().warmed).toBe(true);
       expect(stage.diagnostics().swapCount).toBe(2);
+      const ring0 = stage.game().app.nodes.get("__ring-0");
+      expect(ring0?.visible).toBe(false);
 
       // 3. "fade" swap -> moonlit-nursery
       await stage.swapSegment(nurserySeg, "fade", { nightVeil: true });

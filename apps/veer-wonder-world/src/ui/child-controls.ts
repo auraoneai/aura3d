@@ -95,14 +95,23 @@ export function mountChildControls(root: HTMLElement, locale: UiLocale, handlers
     ? el(
         doc,
         "button",
-        { className: "ww-pill-button ww-control-menu", attrs: { type: "button", "data-control": "menu" } },
-        [icon(doc, "grid"), el(doc, "span", { text: "Menu" })]
+        {
+          className: "ww-pill-button ww-control-menu",
+          attrs: { type: "button", "data-control": "menu", "aria-label": "Menu", title: "Menu" }
+        },
+        [icon(doc, "grid"), el(doc, "span", { className: "ww-control-label", text: "Menu" })]
       )
     : null;
-  const allDone = el(doc, "button", { className: "ww-pill-button ww-control-done", attrs: { type: "button", "data-control": "all-done" } }, [
-    icon(doc, "done"),
-    el(doc, "span", { text: uiText(locale, "ui.allDone") })
-  ]);
+  const allDoneLabel = uiText(locale, "ui.allDone");
+  const allDone = el(
+    doc,
+    "button",
+    {
+      className: "ww-pill-button ww-control-done",
+      attrs: { type: "button", "data-control": "all-done", "aria-label": allDoneLabel, title: allDoneLabel }
+    },
+    [icon(doc, "done"), el(doc, "span", { className: "ww-control-label", text: allDoneLabel })]
+  );
   const confirm = iconButton(doc, "turn", uiText(locale, "ui.confirm"), {
     "data-control": "confirm",
     "data-action": "confirm"
@@ -143,15 +152,22 @@ export function mountChildControls(root: HTMLElement, locale: UiLocale, handlers
   const parent = iconButton(doc, "settings", uiText(locale, "ui.parentButton"), { "data-control": "parent" });
 
   let autoOn = handlers.initialAuto === true;
+  const autoLabel = uiText(locale, "ui.mode.auto");
   const autoToggle = handlers.onToggleAuto
     ? el(
         doc,
         "button",
         {
           className: "ww-pill-button ww-auto-toggle",
-          attrs: { type: "button", "data-control": "auto", "aria-pressed": String(autoOn) }
+          attrs: {
+            type: "button",
+            "data-control": "auto",
+            "aria-pressed": String(autoOn),
+            "aria-label": autoLabel,
+            title: autoLabel
+          }
         },
-        [icon(doc, "auto"), el(doc, "span", { text: uiText(locale, "ui.mode.auto") })]
+        [icon(doc, "auto"), el(doc, "span", { className: "ww-control-label", text: autoLabel })]
       )
     : null;
 
@@ -164,15 +180,22 @@ export function mountChildControls(root: HTMLElement, locale: UiLocale, handlers
   syncAuto();
 
   let windDownOn = handlers.initialWindDown === true;
+  const windDownLabel = uiText(locale, "ui.mode.windDown");
   const windDownToggle = handlers.onToggleWindDown
     ? el(
         doc,
         "button",
         {
           className: "ww-pill-button ww-wind-down-toggle",
-          attrs: { type: "button", "data-control": "wind-down", "aria-pressed": String(windDownOn) }
+          attrs: {
+            type: "button",
+            "data-control": "wind-down",
+            "aria-pressed": String(windDownOn),
+            "aria-label": windDownLabel,
+            title: windDownLabel
+          }
         },
-        [icon(doc, "moon"), el(doc, "span", { text: uiText(locale, "ui.mode.windDown") })]
+        [icon(doc, "moon"), el(doc, "span", { className: "ww-control-label", text: windDownLabel })]
       )
     : null;
 

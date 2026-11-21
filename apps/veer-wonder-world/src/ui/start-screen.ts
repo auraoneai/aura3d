@@ -106,17 +106,30 @@ function welcomeSky(doc: Document): HTMLElement {
   ]);
 }
 
-/** The six characters' portraits in a row, each on a ring of its own colour; a dot where a portrait is missing. */
+/** The recurring characters' portraits in a gentle arc, each in a crisp ring of its own colour. */
 function welcomeParade(doc: Document): HTMLElement {
   const row = el(doc, "div", { className: "ww-start-parade", attrs: { "aria-hidden": "true" } });
   CHARACTER_IDS.forEach((id, index) => {
-    const face = el(doc, "span", { className: "ww-start-face" });
+    const face = el(doc, "span", { className: "ww-start-face", attrs: { "data-character": id } });
     face.style.setProperty("--ww-dot", CHARACTER_COLOURS[id]);
     face.style.setProperty("--ww-i", String(index));
     const shift = PORTRAIT_SHIFT[id];
     if (shift) face.style.setProperty("--ww-face-shift", shift);
     const url = PORTRAITS[id];
-    if (url) face.appendChild(el(doc, "img", { className: "ww-start-face-img", attrs: { src: url, alt: "", draggable: "false", decoding: "async" } }));
+    if (url) {
+      const img = el(doc, "img", {
+        className: "ww-start-face-img",
+        attrs: { src: url, alt: "", draggable: "false", decoding: "async" }
+      });
+      img.addEventListener(
+        "error",
+        () => {
+          img.remove();
+        },
+        { once: true }
+      );
+      face.appendChild(img);
+    }
     row.appendChild(face);
   });
   return row;

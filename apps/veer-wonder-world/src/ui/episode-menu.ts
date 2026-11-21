@@ -567,6 +567,7 @@ export function showEpisodeMenu(
       pillChildren
     );
     if (def.bg) pill.style.setProperty("--ww-world-bg", def.bg);
+    if (def.dot) pill.style.setProperty("--ww-dot", def.dot);
     pill.addEventListener("click", () => {
       activeWorld = def.value;
       syncFilters();
@@ -592,6 +593,9 @@ export function showEpisodeMenu(
     activeWorld = target.value;
     syncFilters();
     target.button.focus();
+    if (typeof target.button.scrollIntoView === "function") {
+      target.button.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   });
 
   if (items.length > 0 || showItems.length > 0) {
@@ -674,6 +678,8 @@ export function showEpisodeMenu(
         ])
       ]);
       showCard.style.setProperty("--ww-dot", colour);
+      showCard.style.setProperty("--ww-world-tint", WORLD_THEMES[showItem.world].pillBg);
+      showCard.style.setProperty("--ww-world-accent", WORLD_THEMES[showItem.world].accent);
       showCard.addEventListener("click", () => {
         if (picked || !options.onSelectShow) return;
         picked = true;
@@ -710,6 +716,8 @@ export function showEpisodeMenu(
 
       const card = el(doc, "button", { className: "ww-card", attrs: cardAttrs });
       card.style.setProperty("--ww-dot", colour);
+      card.style.setProperty("--ww-world-tint", WORLD_THEMES[world].pillBg);
+      card.style.setProperty("--ww-world-accent", WORLD_THEMES[world].accent);
 
       const sceneChildren: Node[] = [
         createWorldSceneSvg(doc, world),
@@ -831,6 +839,8 @@ export function showEpisodeMenu(
         ]
       );
       songCard.style.setProperty("--ww-dot", CHARACTER_COLOURS[mapping.host]);
+      songCard.style.setProperty("--ww-world-tint", WORLD_THEMES[mapping.world].pillBg);
+      songCard.style.setProperty("--ww-world-accent", WORLD_THEMES[mapping.world].accent);
       songCard.addEventListener("click", () => {
         if (picked || !options.onSelectSong) return;
         picked = true;

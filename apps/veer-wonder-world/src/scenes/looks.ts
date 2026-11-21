@@ -1,23 +1,24 @@
 import {
+  defineAuraAssets,
   effects,
-  geometry,
   groups,
   lights,
   looks,
-  material,
-  texture,
+  sky,
+  type AuraAssetRef,
   type AuraColor,
   type AuraCreateAppOptions,
-  type AuraCustomGeometrySpec,
   type AuraHdriId,
   type AuraLookId,
   type AuraLookOverrides,
   type AuraNodeBuilder,
   type AuraSceneNode,
-  type AuraTextureRef
+  type AuraSkyGradientHaze,
+  type AuraSkyGradientMidBand,
+  type AuraSkyGradientSunSpec
 } from "@aura3d/engine";
+import { createGradingLut, type GradingLut } from "@aura3d/engine/game";
 import type { WorldId } from "../types.js";
-import { srgbHexToLinearRgba } from "./procedural-rigs/rig-kit.js";
 
 export type { WorldId };
 
@@ -33,18 +34,18 @@ export const WORLD_IDS: readonly WorldId[] = [
 ];
 
 export interface WorldSkyGradientSpec {
+  readonly style: "stylized";
   readonly zenith: AuraColor;
   readonly horizon: AuraColor;
   readonly ground: AuraColor;
-  readonly exponent?: number;
-  readonly horizonGlow?: number;
-  readonly sun?: {
-    readonly elevationDeg: number;
-    readonly azimuthDeg: number;
-    readonly color?: AuraColor;
-    readonly intensity?: number;
-    readonly discSize?: number;
-  };
+  readonly mid?: AuraSkyGradientMidBand | readonly AuraSkyGradientMidBand[];
+  readonly zenithBlend?: readonly [number, number];
+  readonly groundBlend?: readonly [number, number];
+  readonly horizonHeight?: number;
+  readonly horizonSharpness?: number;
+  readonly haze?: AuraSkyGradientHaze;
+  readonly dither?: boolean;
+  readonly sun?: AuraSkyGradientSunSpec;
 }
 
 export interface WorldHemisphereSpec {
@@ -55,7 +56,7 @@ export interface WorldHemisphereSpec {
 
 export interface WorldLook {
   readonly world: WorldId;
-  /** Real Aura3D 5.5.1 look preset id. */
+  /** Real Aura3D 5.7.2 look preset id. */
   readonly look: AuraLookId;
   readonly hdri: AuraHdriId;
   readonly overrides: AuraLookOverrides;
@@ -111,29 +112,41 @@ export function detectMobileThermalProfile(win?: MobileProbeWindow | null): bool
   return false;
 }
 
-const STORYBOOK_PCSS_SHADOW = {
+/**
+ * Fixed light-space shadow box pinned around the 3.65 m diorama island so
+ * texel density and penumbra width stay rock-steady across `wide`, `medium`,
+ * and `close` camera presets (zero shadow swimming or shimmer).
+ */
+export const DIORAMA_SHADOW_FIT = {
+  center: [0, 0.9, -0.4] as const,
+  extent: [6.8, 5.2] as const,
+  depth: 20
+} as const;
+
+export const STORYBOOK_PCSS_SHADOW = {
   mapSize: 2048,
   cascades: 2,
   maxDistance: 26,
   filter: "pcss",
-  softness: 0.55,
+  softness: 2.2,
   bias: 0.0015,
-  normalBias: 0.02
+  normalBias: 0.02,
+  fit: DIORAMA_SHADOW_FIT
 } as const;
 
 /**
- * Handheld thermal shadow tier: tightening `maxDistance` from 26m to 14m around
- * the 3.65m play stage keeps identical ~73 texels/m shadow sharpness with 1 cascade
- * at 1024x1024 (8x fewer shadow texels and 4x fewer PCF filter taps per fragment).
+ * Handheld thermal shadow tier: single-cascade 1024x1024 PCF pinned to the
+ * 3.65 m diorama stage with calibrated 5.7.0 texel softness (`1.6`).
  */
 export const MOBILE_STORYBOOK_SHADOW = {
   mapSize: 1024,
   cascades: 1,
   maxDistance: 14,
   filter: "pcf",
-  softness: 0.42,
+  softness: 1.6,
   bias: 0.0016,
-  normalBias: 0.02
+  normalBias: 0.02,
+  fit: DIORAMA_SHADOW_FIT
 } as const;
 
 const SOFTWARE_GL_SHADOW = {
@@ -141,9 +154,89 @@ const SOFTWARE_GL_SHADOW = {
   cascades: 1,
   maxDistance: 24,
   filter: "pcf",
+  softness: 1.2,
   bias: 0.002,
-  normalBias: 0.02
+  normalBias: 0.02,
+  fit: DIORAMA_SHADOW_FIT
 } as const;
+
+/** Gentle bedtime grading LUT intensity (scoped strictly to `moonlit-nursery` & `starlight-cloud`). */
+export const BEDTIME_LUT_INTENSITY = 0.14;
+
+let cachedBedtimeLut: GradingLut | null = null;
+let cachedBedtimeCubeAsset: AuraAssetRef<"lut"> | null = null;
+
+/** Deterministic 16^3 warm bedtime strip LUT from `@aura3d/engine/game` (`createGradingLut("cinema-warm", 16)`). */
+export function getBedtimeGradingLut(): GradingLut {
+  if (!cachedBedtimeLut) {
+    cachedBedtimeLut = createGradingLut("cinema-warm", 16);
+    cachedBedtimeLut.texture.wrapS = "clamp";
+    cachedBedtimeLut.texture.wrapT = "clamp";
+    cachedBedtimeLut.texture.minFilter = "linear";
+    cachedBedtimeLut.texture.magFilter = "linear";
+  }
+  return cachedBedtimeLut;
+}
+
+function isUint8ArrayData(value: unknown): value is Uint8Array {
+  return value instanceof Uint8Array;
+}
+
+function readTextureBytes(tex: unknown): Uint8Array | null {
+  if (typeof tex !== "object" || tex === null) return null;
+  if ("data" in tex && isUint8ArrayData(tex.data)) return tex.data;
+  if ("texture" in tex && typeof tex.texture === "object" && tex.texture !== null && "data" in tex.texture) {
+    return isUint8ArrayData(tex.texture.data) ? tex.texture.data : null;
+  }
+  return null;
+}
+
+/**
+ * Serializes `createGradingLut("cinema-warm", 16)` into an inline `.cube` 3D LUT
+ * asset for `effects.colorGrade({ lut, lutIntensity: 0.14 })` on bedtime worlds
+ * (zero network requests; skipped in headless Node where `window` is absent).
+ */
+export function getBedtimeCubeLutAsset(): AuraAssetRef<"lut"> | undefined {
+  if (typeof window === "undefined") return undefined;
+  if (cachedBedtimeCubeAsset) return cachedBedtimeCubeAsset;
+  const lut = getBedtimeGradingLut();
+  const size = lut.size;
+  const raw = readTextureBytes(lut.texture);
+  const width = size * size;
+  const lines: string[] = [
+    'TITLE "Wonder World Bedtime Cinema Warm"',
+    `LUT_3D_SIZE ${size}`,
+    "DOMAIN_MIN 0.0 0.0 0.0",
+    "DOMAIN_MAX 1.0 1.0 1.0"
+  ];
+  for (let b = 0; b < size; b += 1) {
+    for (let g = 0; g < size; g += 1) {
+      for (let r = 0; r < size; r += 1) {
+        if (raw && raw.length >= width * size * 4) {
+          const idx = (g * width + (b * size + r)) * 4;
+          const cr = (raw[idx] ?? 0) / 255;
+          const cg = (raw[idx + 1] ?? 0) / 255;
+          const cb = (raw[idx + 2] ?? 0) / 255;
+          lines.push(`${cr.toFixed(5)} ${cg.toFixed(5)} ${cb.toFixed(5)}`);
+        } else {
+          const nr = r / (size - 1);
+          const ng = g / (size - 1);
+          const nb = b / (size - 1);
+          lines.push(`${nr.toFixed(5)} ${ng.toFixed(5)} ${nb.toFixed(5)}`);
+        }
+      }
+    }
+  }
+  const url = `data:text/plain;charset=utf-8,${encodeURIComponent(lines.join("\n"))}`;
+  cachedBedtimeCubeAsset = defineAuraAssets({
+    bedtimeCinemaWarm: { type: "lut", format: "cube", url }
+  }).bedtimeCinemaWarm;
+  return cachedBedtimeCubeAsset;
+}
+
+export function isBedtimeWorld(world: WorldId): boolean {
+  return world === "moonlit-nursery" || world === "starlight-cloud";
+}
 
 const BEDTIME_BLOOM = {
   intensity: 0.06,
@@ -204,11 +297,22 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
     },
     contactShadows: { intensity: 0.56, length: 0.22 },
     sky: {
-      zenith: "#54ACF4",
-      horizon: "#DCEFFF",
-      ground: "#84C470",
-      exponent: 0.72,
-      horizonGlow: 0.08
+      style: "stylized",
+      zenith: "#2F8FE8",
+      mid: { color: "#6DC0FA", blend: [0.02, 0.2] },
+      horizon: "#C8EAFF",
+      ground: "#78BD65",
+      zenithBlend: [0.16, 0.56],
+      groundBlend: [0, 0.24],
+      haze: { color: "#E4F4FF", intensity: 0.22, falloff: 10 },
+      sun: {
+        elevationDeg: 42,
+        azimuthDeg: 40,
+        color: "#FFF4D6",
+        glow: [{ exponent: 18, intensity: 0.16 }],
+        discIntensity: 0
+      },
+      dither: true
     },
     hemisphere: {
       skyColor: "#D0EBFF",
@@ -252,11 +356,22 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
     },
     contactShadows: { intensity: 0.54, length: 0.22 },
     sky: {
-      zenith: "#4CAEEB",
-      horizon: "#DCF5F7",
-      ground: "#78C29A",
-      exponent: 0.75,
-      horizonGlow: 0.06
+      style: "stylized",
+      zenith: "#2A92DF",
+      mid: { color: "#68C4E8", blend: [0.02, 0.22] },
+      horizon: "#CCF2F4",
+      ground: "#72BE94",
+      zenithBlend: [0.18, 0.58],
+      groundBlend: [0, 0.24],
+      haze: { color: "#DFF7F8", intensity: 0.2, falloff: 10 },
+      sun: {
+        elevationDeg: 44,
+        azimuthDeg: 52,
+        color: "#FFF5DA",
+        glow: [{ exponent: 20, intensity: 0.15 }],
+        discIntensity: 0
+      },
+      dither: true
     },
     hemisphere: {
       skyColor: "#CEEEFF",
@@ -300,11 +415,22 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
     },
     contactShadows: { intensity: 0.58, length: 0.22 },
     sky: {
-      zenith: "#58ACF2",
-      horizon: "#E0F1FF",
-      ground: "#98C06A",
-      exponent: 0.72,
-      horizonGlow: 0.08
+      style: "stylized",
+      zenith: "#3694E8",
+      mid: { color: "#78C2F5", blend: [0.02, 0.22] },
+      horizon: "#D8EEFF",
+      ground: "#92BC64",
+      zenithBlend: [0.18, 0.56],
+      groundBlend: [0, 0.24],
+      haze: { color: "#EEF5EB", intensity: 0.22, falloff: 9.5 },
+      sun: {
+        elevationDeg: 40,
+        azimuthDeg: -36,
+        color: "#FFF0C8",
+        glow: [{ exponent: 16, intensity: 0.18 }],
+        discIntensity: 0
+      },
+      dither: true
     },
     hemisphere: {
       skyColor: "#D0EAFF",
@@ -348,11 +474,22 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
     },
     contactShadows: { intensity: 0.58, length: 0.22 },
     sky: {
-      zenith: "#4FA3EC",
-      horizon: "#DEF0FC",
-      ground: "#86AE78",
-      exponent: 0.75,
-      horizonGlow: 0.07
+      style: "stylized",
+      zenith: "#2D8AE0",
+      mid: { color: "#6BB8EE", blend: [0.02, 0.22] },
+      horizon: "#CFEAFF",
+      ground: "#82AA74",
+      zenithBlend: [0.18, 0.56],
+      groundBlend: [0, 0.24],
+      haze: { color: "#E4F2FC", intensity: 0.2, falloff: 10 },
+      sun: {
+        elevationDeg: 42,
+        azimuthDeg: 28,
+        color: "#FFF2D2",
+        glow: [{ exponent: 18, intensity: 0.16 }],
+        discIntensity: 0
+      },
+      dither: true
     },
     hemisphere: {
       skyColor: "#CEE9FF",
@@ -396,11 +533,25 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
     },
     contactShadows: { intensity: 0.54, length: 0.22 },
     sky: {
-      zenith: "#528EF7",
-      horizon: "#DFEBFF",
-      ground: "#90B2FA",
-      exponent: 0.72,
-      horizonGlow: 0.08
+      style: "stylized",
+      zenith: "#3678EE",
+      mid: [
+        { color: "#7AAFF9", blend: [0.01, 0.18] },
+        { color: "#5692F4", blend: [0.16, 0.38] }
+      ],
+      horizon: "#D4E6FF",
+      ground: "#89AEFA",
+      zenithBlend: [0.3, 0.66],
+      groundBlend: [0, 0.26],
+      haze: { color: "#E9E8FF", intensity: 0.24, falloff: 9 },
+      sun: {
+        elevationDeg: 46,
+        azimuthDeg: 18,
+        color: "#FFF4E8",
+        glow: [{ exponent: 18, intensity: 0.15 }],
+        discIntensity: 0
+      },
+      dither: true
     },
     hemisphere: {
       skyColor: "#C2DBFF",
@@ -520,11 +671,22 @@ export const WORLD_LOOKS: Readonly<Record<WorldId, WorldLook>> = {
     },
     contactShadows: { intensity: 0.56, length: 0.22 },
     sky: {
-      zenith: "#1D1633",
-      horizon: "#48355E",
-      ground: "#2A1F40",
-      exponent: 0.74,
-      horizonGlow: 0.08
+      style: "stylized",
+      zenith: "#16102C",
+      mid: { color: "#2D214A", blend: [0.02, 0.26] },
+      horizon: "#4C3766",
+      ground: "#22183A",
+      zenithBlend: [0.22, 0.62],
+      groundBlend: [0, 0.24],
+      haze: { color: "#5E4373", intensity: 0.18, falloff: 10 },
+      sun: {
+        elevationDeg: 18,
+        azimuthDeg: -24,
+        color: "#FFE2B0",
+        glow: [{ exponent: 24, intensity: 0.14 }],
+        discIntensity: 0
+      },
+      dither: true
     },
     hemisphere: {
       skyColor: "#E8C8AE",
@@ -565,201 +727,26 @@ export function lookAppOptions(
   return looks.appOptions(WORLD_LOOKS[world].look);
 }
 
-let sharedSkyDomeSpec: AuraCustomGeometrySpec | null = null;
-const SKY_TEXTURE_CACHE = new Map<string, AuraTextureRef>();
-
-function parseHexColor(color: AuraColor): string {
-  return typeof color === "string" ? color : "#FFFFFF";
-}
-
-function linearToSrgbByte(linear: number): number {
-  const clamped = linear <= 0 ? 0 : linear >= 1 ? 1 : linear;
-  const srgb =
-    clamped <= 0.0031308
-      ? clamped * 12.92
-      : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
-  return Math.round(Math.max(0, Math.min(1, srgb)) * 255);
-}
-
-function sampleSkyLinearRgb(skySpec: WorldSkyGradientSpec, u: number, v: number): readonly [number, number, number] {
-  const phiMin = -0.22 * Math.PI;
-  const phiMax = 0.5 * Math.PI;
-  const phi = phiMin + (phiMax - phiMin) * v;
-  const cosPhi = Math.cos(phi);
-  const sinPhi = Math.sin(phi);
-  const theta = u * Math.PI * 2;
-  const dx = cosPhi * Math.sin(theta);
-  const dy = sinPhi;
-  const dz = cosPhi * Math.cos(theta);
-
-  const zenith = srgbHexToLinearRgba(parseHexColor(skySpec.zenith));
-  const horizon = srgbHexToLinearRgba(parseHexColor(skySpec.horizon));
-  const ground = srgbHexToLinearRgba(parseHexColor(skySpec.ground));
-  const sunColor = srgbHexToLinearRgba(parseHexColor(skySpec.sun?.color ?? "#FFF9EC"));
-  const exponent = skySpec.exponent ?? 0.72;
-  const horizonGlow = skySpec.horizonGlow ?? 0.08;
-  const sunElevRad = ((skySpec.sun?.elevationDeg ?? 48) * Math.PI) / 180;
-  const sunAzimRad = ((skySpec.sun?.azimuthDeg ?? 38) * Math.PI) / 180;
-  const sunX = Math.cos(sunElevRad) * Math.sin(sunAzimRad);
-  const sunY = Math.sin(sunElevRad);
-  const sunZ = -Math.cos(sunElevRad) * Math.cos(sunAzimRad);
-  const sunStrength = skySpec.sun ? (skySpec.sun.intensity ?? 0.18) : 0;
-
-  let cr: number;
-  let cg: number;
-  let cb: number;
-  if (dy >= 0) {
-    const t = Math.pow(Math.min(1, dy), exponent);
-    cr = horizon[0] + (zenith[0] - horizon[0]) * t;
-    cg = horizon[1] + (zenith[1] - horizon[1]) * t;
-    cb = horizon[2] + (zenith[2] - horizon[2]) * t;
-    const glow = Math.pow(1 - Math.min(1, dy), 3.6) * horizonGlow;
-    cr += sunColor[0] * glow * 0.22;
-    cg += sunColor[1] * glow * 0.22;
-    cb += sunColor[2] * glow * 0.22;
-  } else {
-    const t = Math.min(1, Math.pow(-dy / 0.65, 0.78));
-    cr = horizon[0] + (ground[0] - horizon[0]) * t;
-    cg = horizon[1] + (ground[1] - horizon[1]) * t;
-    cb = horizon[2] + (ground[2] - horizon[2]) * t;
-  }
-
-  if (sunStrength > 0 && dy > -0.05) {
-    const cosAng = Math.max(0, dx * sunX + dy * sunY + dz * sunZ);
-    const corona = Math.pow(cosAng, 24) * sunStrength * 0.35 + Math.pow(cosAng, 260) * sunStrength * 0.65;
-    const blend = Math.min(0.65, corona);
-    cr = cr + (sunColor[0] - cr) * blend;
-    cg = cg + (sunColor[1] - cg) * blend;
-    cb = cb + (sunColor[2] - cb) * blend;
-  }
-
-  return [Math.min(1, cr), Math.min(1, cg), Math.min(1, cb)];
-}
-
-function getSharedSkyDomeGeometry(): AuraCustomGeometrySpec {
-  if (sharedSkyDomeSpec) return sharedSkyDomeSpec;
-  const radius = 68;
-  const rings = 16;
-  const segs = 32;
-  const phiMin = -0.22 * Math.PI;
-  const phiMax = 0.5 * Math.PI;
-
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-
-  for (let r = 0; r <= rings; r += 1) {
-    const v = r / rings;
-    const phi = phiMin + (phiMax - phiMin) * v;
-    const cosPhi = Math.cos(phi);
-    const sinPhi = Math.sin(phi);
-    for (let s = 0; s <= segs; s += 1) {
-      const u = s / segs;
-      const theta = u * Math.PI * 2;
-      const dx = cosPhi * Math.sin(theta);
-      const dy = sinPhi;
-      const dz = cosPhi * Math.cos(theta);
-
-      positions.push(dx * radius, dy * radius, dz * radius);
-      normals.push(-dx, -dy, -dz);
-      uvs.push(u, v);
-      colors.push(1, 1, 1, 1);
-    }
-  }
-
-  const stride = segs + 1;
-  for (let r = 0; r < rings; r += 1) {
-    const rowA = r * stride;
-    const rowB = rowA + stride;
-    for (let s = 0; s < segs; s += 1) {
-      const a = rowA + s;
-      const b = a + 1;
-      const c = rowB + s;
-      const d = c + 1;
-      // Inward-facing winding so the camera inside the 68 m dome sees the sky gradient.
-      indices.push(a, c, b, b, c, d);
-    }
-  }
-
-  sharedSkyDomeSpec = {
-    kind: "aura-custom-geometry",
-    positions: Float32Array.from(positions),
-    normals: Float32Array.from(normals),
-    uvs: Float32Array.from(uvs),
-    colors: Float32Array.from(colors),
-    indices: Uint16Array.from(indices),
-    bounds: {
-      min: [-radius, Math.sin(phiMin) * radius, -radius],
-      max: [radius, radius, radius]
-    }
-  };
-  return sharedSkyDomeSpec;
-}
-
-function getSkyGradientTexture(
+function buildStorybookSkyNode(
   world: WorldId,
-  skySpec: WorldSkyGradientSpec,
-  exposureEv: number
-): AuraTextureRef {
-  const cacheKey = `${world}:${exposureEv.toFixed(3)}`;
-  const cached = SKY_TEXTURE_CACHE.get(cacheKey);
-  if (cached) return cached;
-
-  const width = 64;
-  const height = 32;
-  const exposureCompensation = Math.pow(2, -exposureEv);
-  const data = new Uint8Array(width * height * 4);
-  let ptr = 0;
-  for (let iy = 0; iy < height; iy += 1) {
-    const v = (iy + 0.5) / height;
-    for (let ix = 0; ix < width; ix += 1) {
-      const u = (ix + 0.5) / width;
-      const rgb = sampleSkyLinearRgb(skySpec, u, v);
-      data[ptr] = linearToSrgbByte(rgb[0] * exposureCompensation);
-      data[ptr + 1] = linearToSrgbByte(rgb[1] * exposureCompensation);
-      data[ptr + 2] = linearToSrgbByte(rgb[2] * exposureCompensation);
-      data[ptr + 3] = 255;
-      ptr += 4;
-    }
-  }
-
-  const ref = texture.data({
-    width,
-    height,
-    data,
-    format: "rgba8",
-    colorSpace: "srgb"
-  });
-  ref.wrapS = "repeat";
-  ref.wrapT = "clamp";
-  ref.generateMipmaps = false;
-  ref.minFilter = "linear";
-  ref.magFilter = "linear";
-  ref.needsUpdate = true;
-  SKY_TEXTURE_CACHE.set(cacheKey, ref);
-  return ref;
-}
-
-function buildStorybookSkyDomeNode(
-  world: WorldId,
-  skySpec: WorldSkyGradientSpec,
-  exposureEv: number
+  skySpec: WorldSkyGradientSpec
 ): AuraNodeBuilder<AuraSceneNode> {
-  const domeSpec = getSharedSkyDomeGeometry();
-  const skyTex = getSkyGradientTexture(world, skySpec, exposureEv);
-
-  return geometry.custom(domeSpec, {
-    name: `${world} sky dome`,
-    material: material.standard({
-      color: "#FFFFFF",
-      unlit: true,
-      fog: false,
-      texture: skyTex
-    }),
-    castShadow: false,
-    receiveShadow: false
+  return sky.gradient({
+    name: `${world} stylized sky`,
+    style: skySpec.style,
+    zenith: skySpec.zenith,
+    horizon: skySpec.horizon,
+    ground: skySpec.ground,
+    ...(skySpec.mid !== undefined ? { mid: skySpec.mid } : {}),
+    ...(skySpec.zenithBlend !== undefined ? { zenithBlend: skySpec.zenithBlend } : {}),
+    ...(skySpec.groundBlend !== undefined ? { groundBlend: skySpec.groundBlend } : {}),
+    ...(skySpec.horizonHeight !== undefined ? { horizonHeight: skySpec.horizonHeight } : {}),
+    ...(skySpec.horizonSharpness !== undefined ? { horizonSharpness: skySpec.horizonSharpness } : {}),
+    ...(skySpec.haze !== undefined ? { haze: skySpec.haze } : {}),
+    ...(skySpec.sun !== undefined ? { sun: skySpec.sun } : {}),
+    dither: skySpec.dither ?? true,
+    captureEnvironment: false,
+    affectsFog: false
   });
 }
 
@@ -775,12 +762,13 @@ function shouldKeepLookChild(child: AuraSceneNode, stripOutputPreset: boolean): 
 
 /**
  * Scene nodes emitted for a world's look:
- * - Desktop (`!mobile && !softwareRenderer`): HDRI IBL, 2048 PCSS key shadow, neutral sky rim,
- *   far-only linear fog (zero indoor fog), unbleached sky dome, hemisphere bounce, single clean
- *   AO node (zero duplicate AO/bloom stages), contact shadows, and bedtime-only soft bloom.
- * - Mobile (`mobile === true`): HDRI IBL, 1024 single-cascade PCF shadow (`maxDistance: 14m`),
- *   unbleached sky dome, hemisphere bounce, and single-pass Neutral tonemap/grade — skipping
- *   6-pass float GTAO, 4th-geometry-pass contact shadows, and multi-mip bloom.
+ * - Desktop (`!mobile && !softwareRenderer`): HDRI IBL, stage-pinned 2048 PCSS key shadow
+ *   (`softness: 2.2`, `fit: DIORAMA_SHADOW_FIT`), neutral sky rim, far-only linear fog
+ *   (zero indoor fog), GPU stylized `sky.gradient`, hemisphere bounce, single clean AO node,
+ *   contact shadows, and bedtime-only soft bloom + gentle `cinema-warm` grading LUT (`0.14`).
+ * - Mobile (`mobile === true`): HDRI IBL, stage-pinned 1024 PCF shadow (`softness: 1.6`),
+ *   GPU stylized `sky.gradient`, hemisphere bounce, and single-pass Khronos Neutral tonemap/grade —
+ *   skipping 6-pass float GTAO, 4th-geometry-pass contact shadows, and multi-mip bloom.
  */
 export function worldLookNodes(
   world: WorldId,
@@ -823,7 +811,7 @@ export function worldLookNodes(
   ];
 
   if (!isSoftware && spec.sky !== null) {
-    nodes.push(buildStorybookSkyDomeNode(world, spec.sky, spec.overrides.exposureEv ?? 0));
+    nodes.push(buildStorybookSkyNode(world, spec.sky));
   }
 
   if (!skipHeavyPost) {
@@ -843,13 +831,23 @@ export function worldLookNodes(
         lights: "sun"
       })
     );
-    if (world === "moonlit-nursery" || world === "starlight-cloud") {
+    if (isBedtimeWorld(world)) {
       nodes.push(
         effects.bloom({
           name: `${world} bedtime bloom`,
           ...BEDTIME_BLOOM
         })
       );
+      const bedtimeLut = getBedtimeCubeLutAsset();
+      if (bedtimeLut) {
+        nodes.push(
+          effects.colorGrade({
+            name: `${world} bedtime cinema-warm lut`,
+            lut: bedtimeLut,
+            lutIntensity: BEDTIME_LUT_INTENSITY
+          })
+        );
+      }
     }
   }
 

@@ -145,6 +145,13 @@ const PRELOAD_LINES_AHEAD = 2;
 
 export type FinishReason = "complete" | "all-done";
 
+export type WorldTone = "day" | "night";
+
+/** Nighttime worlds whose in-play controls adopt a calm dusk glass surface. */
+export function worldToneFor(world: WorldId | null | undefined): WorldTone {
+  return world === "moonlit-nursery" || world === "starlight-cloud" ? "night" : "day";
+}
+
 // ---------------------------------------------------------------- story clock
 
 /** Story time in ms, moved only by `advance` (fixed steps from the loop or QA). */
@@ -1376,13 +1383,27 @@ export function createApp(options: WonderAppOptions): WonderApp {
   let started = flags.broadcast;
   let disposed = false;
 
+  const syncWorldTone = (worldHint?: WorldId | null): void => {
+    if (flags.broadcast) return;
+    const tone: WorldTone = screen === "story" ? worldToneFor(worldHint) : "day";
+    uiRoot.setAttribute("data-world-tone", tone);
+  };
+
   const syncChromeTheme = (worldHint?: WorldId | null): void => {
+    const currentSongId = screen === "story" ? (activeSong?.songId ?? pendingSong) : null;
+    const activeWorld: WorldId | null =
+      screen === "story"
+        ? (worldHint ??
+          active?.story.world ??
+          pending?.world ??
+          (currentSongId !== null ? SONG_WORLDS[currentSongId].world : null))
+        : null;
+    syncWorldTone(activeWorld);
     if (settings.highContrast) {
       syncThemeColor(doc, "#ffffff");
       return;
     }
     if (screen === "story") {
-      const currentSongId = activeSong?.songId ?? pendingSong;
       const isSleepStory =
         (active?.story ?? pending)?.sleepCategory === "bedtime" ||
         (currentSongId !== null && SONGS[currentSongId].sleep === true);
@@ -1390,13 +1411,8 @@ export function createApp(options: WonderAppOptions): WonderApp {
         syncThemeColor(doc, "#181324");
         return;
       }
-      const world =
-        worldHint ??
-        active?.story.world ??
-        pending?.world ??
-        (currentSongId !== null ? SONG_WORLDS[currentSongId].world : null);
-      if (world) {
-        syncThemeColor(doc, WORLD_LOOKS[world].background);
+      if (activeWorld) {
+        syncThemeColor(doc, WORLD_LOOKS[activeWorld].background);
         return;
       }
     }
@@ -2036,6 +2052,7 @@ export function createApp(options: WonderAppOptions): WonderApp {
     }
     screen = "offline";
     syncExecutionState();
+    syncWorldTone(null);
     syncThemeColor(doc, settings.highContrast ? "#ffffff" : "#181324");
     removeOffline = showOfflineCard(
       uiRoot,
@@ -2094,6 +2111,7 @@ export function createApp(options: WonderAppOptions): WonderApp {
     const isSleepVariant = windDownNow() || story.sleepCategory === "bedtime";
     screen = "offline";
     syncExecutionState();
+    syncWorldTone(null);
     syncThemeColor(doc, settings.highContrast ? "#ffffff" : isSleepVariant ? "#181324" : "#f4efe6");
     removeOffline = showOfflineCard(
       uiRoot,
@@ -2676,6 +2694,7 @@ export function createApp(options: WonderAppOptions): WonderApp {
             showState.segmentId = nextSeg.id;
             active = null;
             const nextSegStory = segmentToEpisodeSpec(show, nextSeg);
+            if (!flags.broadcast) syncChromeTheme(nextSeg.world);
             if (nextSeg.music === null) {
               transitionBed(null);
             } else if (nextSeg.music !== undefined) {
