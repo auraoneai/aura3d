@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "examples/strange-orbit-port/art/direction.ts",
-  "sourceSha256": "deffb79edad718c6b5508d45c76287b236f182427cb23cc8137a9b2a7e1f5850",
+  "sourceSha256": "4b2703f943f6c9dfeef4bf2202e58581bec49382b21e68162660a22ae08a7c92",
   "id": "strange-orbit-port",
   "genre": "racing",
   "signatureEffect": "Brush-textured moving gouache painting: impasto road relief raked by a low white sun into long shadows, under a banded peach gas giant.",
@@ -163,84 +163,84 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeAlabasterNR",
+        "assetKey": "cgBikeMotoSol",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgRiderCream",
+        "assetKey": "cgRiderMotoSol",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeCobaltNR",
+        "assetKey": "cgBikeMotoCobalt",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgRiderCobalt",
+        "assetKey": "cgRiderMotoCiel",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeCrimsonNR",
+        "assetKey": "cgBikeMotoCrimson",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgRiderCrimson2",
+        "assetKey": "cgRiderMotoEmber",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -254,21 +254,21 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgRiderCobalt",
+        "assetKey": "cgRiderMotoCiel",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -282,21 +282,21 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgRiderCream",
+        "assetKey": "cgRiderMotoSol",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -310,21 +310,21 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
         "overridesTextures": false
       },
       {
-        "assetKey": "cgRiderCobalt",
+        "assetKey": "cgRiderMotoCiel",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -689,7 +689,7 @@
     "assets": [
       {
         "role": "vehicle",
-        "assetKey": "cgBikeAlabasterNR",
+        "assetKey": "cgBikeMotoSol",
         "maxTriangles": 40000,
         "minTriangles": 2000,
         "textureSet": "BC+N+ORM",
@@ -697,7 +697,7 @@
       },
       {
         "role": "vehicle",
-        "assetKey": "cgBikeCobaltNR",
+        "assetKey": "cgBikeMotoCobalt",
         "maxTriangles": 40000,
         "minTriangles": 2000,
         "textureSet": "BC+N+ORM",
@@ -705,7 +705,7 @@
       },
       {
         "role": "vehicle",
-        "assetKey": "cgBikeCrimsonNR",
+        "assetKey": "cgBikeMotoCrimson",
         "maxTriangles": 40000,
         "minTriangles": 2000,
         "textureSet": "BC+N+ORM",
@@ -737,7 +737,7 @@
       },
       {
         "role": "character",
-        "assetKey": "cgRiderCream",
+        "assetKey": "cgRiderMotoSol",
         "maxTriangles": 40000,
         "minTriangles": 2000,
         "textureSet": "BC+N+ORM",
@@ -745,7 +745,7 @@
       },
       {
         "role": "character",
-        "assetKey": "cgRiderCobalt",
+        "assetKey": "cgRiderMotoCiel",
         "maxTriangles": 40000,
         "minTriangles": 2000,
         "textureSet": "BC+N+ORM",
@@ -753,7 +753,7 @@
       },
       {
         "role": "character",
-        "assetKey": "cgRiderCrimson2",
+        "assetKey": "cgRiderMotoEmber",
         "maxTriangles": 40000,
         "minTriangles": 2000,
         "textureSet": "BC+N+ORM",
@@ -761,7 +761,7 @@
       },
       {
         "role": "prop",
-        "assetKey": "cgBikeWheel",
+        "assetKey": "cgBikeWheelWide",
         "maxTriangles": 40000,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 512

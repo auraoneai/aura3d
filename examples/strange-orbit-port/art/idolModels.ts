@@ -11,7 +11,7 @@
  */
 import { group, material, model, primitives, type AuraMaterialSpec } from "@aura3d/engine";
 import { CRATERLINE_IDOL_ASSETS as assets } from "../../../apps/showcase-strange-orbit-port/src/idol-assets";
-import { IDOL_BIKE_HUBS, IDOL_BIKE_SEAT, type IdolBikeKey } from "./idolFit";
+import { IDOL_BIKE_HUBS, IDOL_BIKE_SEAT, IDOL_BIKE_SEAT_BY_KEY, type IdolBikeKey } from "./idolFit";
 import { RIDER_FOR_BIKE, RIDER_HEIGHT, type RiderKey } from "./idolRider";
 
 type GroupBuilder = ReturnType<typeof group>;
@@ -21,12 +21,12 @@ type V3 = [number, number, number];
 export const BIKE_HUB = { y: 0.315, frontZ: -0.78, rearZ: 0.78, radius: 0.315 } as const;
 /** Rig forward offsets of the wheel hubs under an Idol body (its wheelbase is longer than the procedural bike's 1.24 m). */
 export const IDOL_BIKE_WHEEL_OFFSET = { front: -BIKE_HUB.frontZ, rear: -BIKE_HUB.rearZ, y: BIKE_HUB.y } as const;
-/** Rig offsets of the boost exhaust cones at the Idol bikes' stacked tail pipes. */
-export const IDOL_BIKE_CONE_OFFSET = { forward: -0.97, up: 0.68, side: 0.06 } as const;
+/** Rig offsets of the boost exhaust cones at the Idol bikes' twin under-tail exhaust outlets. */
+export const IDOL_BIKE_CONE_OFFSET = { forward: -0.94, up: 0.86, side: 0.1 } as const;
 
 /** Hero rider (Sol, Ciel, Ember) liveries, then the five rival liveries in `GOUACHE_LIVERIES` order. */
-export const HERO_BIKES: readonly IdolBikeKey[] = ["cgBikeAlabasterNR", "cgBikeCobaltNR", "cgBikeCrimsonNR"];
-export const RIVAL_BIKES: readonly IdolBikeKey[] = ["cgBikeCobaltNR", "cgBikeCrimsonNR", "cgBikeVioletNR", "cgBikeSandNR2", "cgBikeTealNR"];
+export const HERO_BIKES: readonly IdolBikeKey[] = ["cgBikeMotoSol", "cgBikeMotoCobalt", "cgBikeMotoCrimson"];
+export const RIVAL_BIKES: readonly IdolBikeKey[] = ["cgBikeMotoCobalt", "cgBikeMotoCrimson", "cgBikeVioletNR", "cgBikeSandNR2", "cgBikeTealNR"];
 
 /** Inner transform that puts an Idol bike body (facing +Z, metres) into the procedural bike model space. */
 export function bikeBodyTransform(key: IdolBikeKey): { readonly position: V3; readonly rotation: V3; readonly scale: number } {
@@ -48,13 +48,13 @@ export function bikeRiderFrame(key: IdolBikeKey): { readonly saddle: Rig3; reado
   const k = (BIKE_HUB.rearZ - BIKE_HUB.frontZ) / (hubs.front[1] - hubs.rear[1]);
   const hubY = (hubs.front[0] + hubs.rear[0]) / 2;
   const toRig = (x: number, y: number, z: number): Rig3 => [-BIKE_HUB.frontZ + k * (z - hubs.front[1]), BIKE_HUB.y + k * (y - hubY), -k * x];
-  const { saddle, grip, gripHalfX } = IDOL_BIKE_SEAT;
+  const { saddle, grip, gripHalfX } = IDOL_BIKE_SEAT_BY_KEY[key] ?? IDOL_BIKE_SEAT;
   // the rider's left grip is the bike's left (+X in the GLB) -> rig -z
   return { saddle: toRig(0, saddle[0], saddle[1]), grips: { left: toRig(gripHalfX, grip[0], grip[1]), right: toRig(-gripHalfX, grip[0], grip[1]) }, k };
 }
 
 /** The rider generation that suits a bike livery. */
-export const riderKeyFor = (bike: IdolBikeKey): RiderKey => RIDER_FOR_BIKE[bike] ?? "cgRiderCream";
+export const riderKeyFor = (bike: IdolBikeKey): RiderKey => RIDER_FOR_BIKE[bike] ?? "cgRiderMotoSol";
 
 /** Uniform rider node scale in rig metres (the rigged GLB is 1 m tall; `RIDER_HEIGHT` is the racer's standing height). */
 export function riderScale(key: RiderKey): number {
@@ -82,8 +82,19 @@ export const riderUrl = (key: RiderKey): string => assets[key].url;
  * down through the road. The model now sits hub-centred in its spin node.
  */
 export const CG_WHEEL_HUB: readonly [number, number, number] = [0, 0.315, 0];
+export const CG_WHEEL_KEY = "cgBikeWheelWide" as const;
 export function createIdolBikeWheelNode(id: string) {
-  return group(id, [model(assets.cgBikeWheel, { name: `${id}-idol`, scaleMode: "world", position: [-CG_WHEEL_HUB[0], -CG_WHEEL_HUB[1], -CG_WHEEL_HUB[2]], castShadow: false, receiveShadow: true })]).runtime({ id });
+  const isRear = id.endsWith("-wheelR");
+  return group(id, [
+    model(assets.cgBikeWheelWide, {
+      name: `${id}-idol`,
+      scaleMode: "world",
+      position: [-CG_WHEEL_HUB[0], -CG_WHEEL_HUB[1], -CG_WHEEL_HUB[2]],
+      ...(isRear ? { scale: [1.32, 1, 1] } : {}),
+      castShadow: false,
+      receiveShadow: true
+    })
+  ]).runtime({ id });
 }
 
 /** Smoky rim-coloured blur (dark gunmetal + a hint of the gold spokes), clearly see-through so the tread and hub read. */

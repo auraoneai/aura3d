@@ -11,8 +11,8 @@ const angle = (a: { x: number; y: number; z: number; w: number }, b: { x: number
   2 * Math.acos(Math.min(1, Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w)));
 
 describe("Craterline GP rider pose reads from the chase camera (GPU QA F2)", () => {
-  const driver = createHumanoidDriver(readIdolSkeleton(parseGlbJson(readFileSync(`${DIR}/cgRiderCream.glb`))));
-  const frame = bikeRiderFrame("cgBikeAlabasterNR");
+  const driver = createHumanoidDriver(readIdolSkeleton(parseGlbJson(readFileSync(`${DIR}/cgRiderMotoSol.glb`))));
+  const frame = bikeRiderFrame("cgBikeMotoSol");
   const at = (lean: number, boosting: boolean) => riderPose({ lean, steer: 0, boosting, speed: 30, time: 1 }, driver.map.hipHeight, RIDER_HEIGHT, frame);
   const roles = driver.map.roles;
   const chest = roles.chest ?? driver.map.spineChain[driver.map.spineChain.length - 1]!;

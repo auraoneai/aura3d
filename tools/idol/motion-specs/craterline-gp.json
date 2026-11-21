@@ -1,0 +1,42 @@
+{
+  "game": "craterline-gp",
+  "out": "apps/showcase-strange-orbit-port/src/motion.generated.ts",
+  "clips": [
+    {
+      "key": "RideCruise",
+      "prompt": "A motorcycle racer sits astride a racing sportbike cruising forward at high speed, torso leaning forward over the fuel tank, both hands gripping the low handlebars, knees bent tightly on rear footpegs, breathing steadily with subtle natural upper-body balance and tiny helmet checks.",
+      "duration": 3.0,
+      "loop": true,
+      "seed": 901,
+      "guidance": 5,
+      "faceForward": true
+    },
+    {
+      "key": "RideBoost",
+      "prompt": "A motorcycle racer on a superbike drops into an aggressive full aerodynamic racing tuck at top speed, chest pressed flat and low against the fuel tank, elbows tucked tight against the ribs, helmet lowered behind the windscreen, knees gripping the tank.",
+      "duration": 2.4,
+      "loop": true,
+      "seed": 902,
+      "guidance": 5,
+      "faceForward": true
+    },
+    {
+      "key": "RideLeanLeft",
+      "prompt": "A motorcycle racer on a superbike hangs off aggressively to the left side while carving a fast left corner, sliding hips left off the saddle, dropping the left shoulder and torso far to the left, opening the left knee out toward the apex, and turning the head left to look through the corner.",
+      "duration": 2.4,
+      "loop": true,
+      "seed": 903,
+      "guidance": 5,
+      "faceForward": true
+    },
+    {
+      "key": "RideGridIdle",
+      "prompt": "A motorcycle racer sits astride a parked sportbike at the starting grid, sitting slightly upright with hands resting on the handlebars, gently shifting weight, breathing calmly, and turning the helmet slightly to glance left and right.",
+      "duration": 3.2,
+      "loop": true,
+      "seed": 904,
+      "guidance": 5,
+      "faceForward": true
+    }
+  ]
+}

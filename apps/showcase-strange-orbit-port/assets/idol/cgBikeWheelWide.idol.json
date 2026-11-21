@@ -1,0 +1,80 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "craterline-gp",
+  "key": "cgBikeWheelWide",
+  "generatedAt": "2026-11-21T22:48:09.042Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a20049-845d-75f0-8cb8-2c7ea28b770d",
+      "prompt": "A single extra-wide muscular MotoGP superbike racing wheel seen exactly side-on, the wheel face looking straight at the camera: a wide fat matte-black rubber racing tyre with bold low-profile lunar grip tread and thick rounded shoulders, a deep-dish satin-charcoal and anodized-gold five-split-spoke forged racing rim with cleanly separated spokes and a machined titanium centre axle hub with bolts, no brake disc. Photoreal automotive studio render, crisp materials. Single isolated object, centered in frame with margin, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2004a-1fdd-7711-8713-50ddf1f5d447",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 31,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1489070,
+        "num_faces": 2978208,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A single extra-wide muscular MotoGP superbike racing wheel seen exactly side-on, the wheel face looking straight at the camera: a wide fat matte-black rubber racing tyre with bold low-profile lunar grip tread and thick rounded shoulders, a deep-dish satin-charcoal and anodized-gold five-split-spoke forged racing rim with cleanly separated spokes and a machined titanium centre axle hub with bolts, no brake disc. Photoreal automotive studio render, crisp materials. Single isolated object, centered in frame with margin, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "maxDim": 0.63
+    },
+    "front": "+z",
+    "maxVerts": 3500,
+    "tex": 512,
+    "seed": 31
+  },
+  "normalized": {
+    "yawDeg": 0,
+    "scale": 0.632,
+    "size": [
+      0.15,
+      0.63,
+      0.63
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.55, metalness median 0.78; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 1188412,
+    "after": 1188412
+  },
+  "finalGlb": "apps/showcase-strange-orbit-port/assets/idol/cgBikeWheelWide.glb",
+  "sizeBytes": 1188412,
+  "preview": "artifacts/idol/craterline-gp/cgBikeWheelWide/views.png",
+  "work": "artifacts/idol/craterline-gp/cgBikeWheelWide",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

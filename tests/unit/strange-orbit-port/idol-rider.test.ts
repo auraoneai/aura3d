@@ -16,12 +16,12 @@ const driverFor = (key: string) => createHumanoidDriver(readIdolSkeleton(parseGl
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 describe("Craterline GP rigged Idol riders", () => {
-  for (const riderKey of ["cgRiderCream", "cgRiderCobalt", "cgRiderCrimson2"] as const) {
+  for (const riderKey of ["cgRiderMotoSol", "cgRiderMotoCiel", "cgRiderMotoEmber"] as const) {
     it(`${riderKey}: maps a humanoid, holds the bars and moves with steering, boost and time`, () => {
       const driver = driverFor(riderKey);
       expect(driver.map.ok).toBe(true);
       const scale = RIDER_HEIGHT; // GLB is 1 m tall
-      const frame = bikeRiderFrame("cgBikeAlabasterNR");
+      const frame = bikeRiderFrame("cgBikeMotoSol");
       const at = (lean: number, boosting: boolean, time: number, steer = 0) =>
         riderPose({ lean, steer, boosting, speed: 30, time }, driver.map.hipHeight, scale, frame);
       const base = at(0, false, 1);

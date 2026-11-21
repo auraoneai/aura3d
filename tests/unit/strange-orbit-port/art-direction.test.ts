@@ -139,8 +139,8 @@ describe("strange-orbit-port art direction", () => {
         type Kid = { kind?: string; asset?: { id?: string }; material?: { opacity?: number } };
         const kids = (name: string) => ((nodes.find((n) => n.name === name) as { children?: readonly Kid[] } | undefined)?.children ?? []);
         expect(kids("rider-0-model").map((c) => c.asset?.id)).toEqual([HERO_BIKES[0]]);
-        expect(kids("rider-0-wheelF").map((c) => c.asset?.id)).toEqual(["cgBikeWheel"]);
-        expect(kids("rider-0-wheelR").map((c) => c.asset?.id)).toEqual(["cgBikeWheel"]);
+        expect(kids("rider-0-wheelF").map((c) => c.asset?.id)).toEqual(["cgBikeWheelWide"]);
+        expect(kids("rider-0-wheelR").map((c) => c.asset?.id)).toEqual(["cgBikeWheelWide"]);
         expect(names.has("rider-0-blurF") && names.has("rider-0-blurR")).toBe(true);
         expect((nodes.find((n) => n.name === "ghost-rider-rider") as { material?: { opacity?: number } }).material?.opacity ?? 1).toBeLessThan(1);
         for (const covered of ["fairing", "torso", "visor", "nozzleL", "nozzleR"]) expect(kids(`rider-0-${covered}`)).toHaveLength(0);

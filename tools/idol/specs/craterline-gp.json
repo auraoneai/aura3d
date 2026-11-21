@@ -341,6 +341,106 @@
       "tex": 1024,
       "seed": 13,
       "subject": "A lunar Grand Prix motorcycle racer wearing a sleek solar crimson-red and charcoal pressurised racing spacesuit with armoured shoulder, elbow and knee plates, padded racing gloves, sturdy racing boots and a rounded racing space helmet with a dark gold mirrored visor, slim athletic build"
+    },
+    {
+      "key": "cgRiderMotoSol",
+      "kind": "character",
+      "role": "character",
+      "rig": true,
+      "animations": [
+        "idle"
+      ],
+      "size": {
+        "height": 1.8
+      },
+      "tex": 1024,
+      "seed": 31,
+      "prompt": "A muscular athletic MotoGP motorcycle racer standing in a T-pose wearing a sleek, thick, padded modern racing leather and carbon-fiber suit in crisp satin obsidian-black and pearl-white with bold vermilion-orange racing panels, broad sculpted shoulder armor, padded forearm guards, knee sliders, armored racing gloves, chunky racing boots, and a smooth glossy pearl-white full-face MotoGP aerodynamic racing helmet with a wide reflective dark-gold visor. The back of the suit has only a smooth, compact integrated MotoGP aerodynamic speed-hump between the shoulders — strictly NO backpack, NO oxygen tank, NO hoses, NO cables, NO external pack, NO spine ridges. Photoreal studio product render, clean crisp physically based materials (smooth matte carbon, rich stitched leather, glossy painted helmet), broad solid silhouette. Single full-body figure, head to feet in frame with margin, centered, standing in a clean T-pose: arms straight out horizontally to the sides, legs straight and apart at shoulder width, feet flat pointing forward, front view facing the camera, even soft studio lighting, no cast shadow, plain light-grey seamless background. Plain smooth suit back. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the figure."
+    },
+    {
+      "key": "cgRiderMotoCiel",
+      "kind": "character",
+      "role": "character",
+      "rig": true,
+      "animations": [
+        "idle"
+      ],
+      "size": {
+        "height": 1.8
+      },
+      "tex": 1024,
+      "seed": 31,
+      "prompt": "A muscular athletic MotoGP motorcycle racer standing in a T-pose wearing a sleek, thick, padded modern racing leather and carbon-fiber suit in deep metallic cobalt-blue and satin charcoal-black with crisp sky-cyan and anodized-gold racing panels, broad sculpted shoulder armor, padded forearm guards, knee sliders, armored racing gloves, chunky racing boots, and a smooth glossy cobalt-and-white full-face MotoGP aerodynamic racing helmet with a wide reflective dark-gold visor. The back of the suit has only a smooth, compact integrated MotoGP aerodynamic speed-hump between the shoulders — strictly NO backpack, NO oxygen tank, NO hoses, NO cables, NO external pack, NO spine ridges. Photoreal studio product render, clean crisp physically based materials (smooth matte carbon, rich stitched leather, glossy painted helmet), broad solid silhouette. Single full-body figure, head to feet in frame with margin, centered, standing in a clean T-pose: arms straight out horizontally to the sides, legs straight and apart at shoulder width, feet flat pointing forward, front view facing the camera, even soft studio lighting, no cast shadow, plain light-grey seamless background. Plain smooth suit back. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the figure."
+    },
+    {
+      "key": "cgRiderMotoEmber",
+      "kind": "character",
+      "role": "character",
+      "rig": true,
+      "animations": [
+        "idle"
+      ],
+      "size": {
+        "height": 1.8
+      },
+      "tex": 1024,
+      "seed": 31,
+      "prompt": "A muscular athletic MotoGP motorcycle racer standing in a T-pose wearing a sleek, thick, padded modern racing leather and carbon-fiber suit in vivid racing crimson-red and satin carbon-black with crisp titanium-silver and warm-amber racing panels, broad sculpted shoulder armor, padded forearm guards, knee sliders, armored racing gloves, chunky racing boots, and a smooth glossy crimson-and-black full-face MotoGP aerodynamic racing helmet with a wide reflective dark-gold visor. The back of the suit has only a smooth, compact integrated MotoGP aerodynamic speed-hump between the shoulders — strictly NO backpack, NO oxygen tank, NO hoses, NO cables, NO external pack, NO spine ridges. Photoreal studio product render, clean crisp physically based materials (smooth matte carbon, rich stitched leather, glossy painted helmet), broad solid silhouette. Single full-body figure, head to feet in frame with margin, centered, standing in a clean T-pose: arms straight out horizontally to the sides, legs straight and apart at shoulder width, feet flat pointing forward, front view facing the camera, even soft studio lighting, no cast shadow, plain light-grey seamless background. Plain smooth suit back. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the figure."
+    },
+    {
+      "key": "cgBikeMotoSol",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "tex": 2048,
+      "seed": 31,
+      "front": "+z",
+      "yawDeg": 227.2,
+      "imageSize": "landscape_4_3",
+      "size": {
+        "length": 1.92
+      },
+      "prompt": "A muscular, wide-bodied futuristic MotoGP racing superbike shown as a clean automotive studio display model with BOTH WHEELS REMOVED and NO rider (empty black suede racing saddle, empty low clip-on handlebars and rear footpegs). Broad, aggressive aerodynamic full-body fairing with integrated side winglets and wide sculpted belly pan painted in glossy pearl alabaster-white and satin carbon-black with bold vermilion-orange racing accents, dark smoked aerodynamic bubble windscreen, broad sculpted fuel tank with knee cutouts, and a solid wide sculptural tail cowl housing twin large titanium thruster exhaust outlets under the tail. There are NO wheels and NO tyres at all: sturdy anodized-gold inverted front fork legs end in a bare round front axle hub, and a chunky sculpted dark-gunmetal rear swingarm ends in a bare round rear axle hub, empty space below and around both hubs, no stand, nothing touching the ground. Photoreal automotive studio render, crisp glossy painted bodywork and machined metal, broad solid symmetrical silhouette. Single isolated object, the entire motorcycle in frame with margin, centered, three-quarter front-right view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the motorcycle."
+    },
+    {
+      "key": "cgBikeMotoCobalt",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "tex": 1024,
+      "seed": 31,
+      "front": "+z",
+      "yawDeg": 230.0,
+      "imageSize": "landscape_4_3",
+      "size": {
+        "length": 1.92
+      },
+      "prompt": "A muscular, wide-bodied futuristic MotoGP racing superbike shown as a clean automotive studio display model with BOTH WHEELS REMOVED and NO rider (empty black suede racing saddle, empty low clip-on handlebars and rear footpegs). Broad, aggressive aerodynamic full-body fairing with integrated side winglets and wide sculpted belly pan painted in deep metallic cobalt-blue and satin carbon-black with bold anodized-gold and cyan racing accents, dark smoked aerodynamic bubble windscreen, broad sculpted fuel tank with knee cutouts, and a solid wide sculptural tail cowl housing twin large titanium thruster exhaust outlets under the tail. There are NO wheels and NO tyres at all: sturdy anodized-gold inverted front fork legs end in a bare round front axle hub, and a chunky sculpted dark-gunmetal rear swingarm ends in a bare round rear axle hub, empty space below and around both hubs, no stand, nothing touching the ground. Photoreal automotive studio render, crisp glossy painted bodywork and machined metal, broad solid symmetrical silhouette. Single isolated object, the entire motorcycle in frame with margin, centered, three-quarter front-right view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the motorcycle."
+    },
+    {
+      "key": "cgBikeMotoCrimson",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "tex": 1024,
+      "seed": 31,
+      "front": "+z",
+      "yawDeg": 228.2,
+      "imageSize": "landscape_4_3",
+      "size": {
+        "length": 1.92
+      },
+      "prompt": "A muscular, wide-bodied futuristic MotoGP racing superbike shown as a clean automotive studio display model with BOTH WHEELS REMOVED and NO rider (empty black suede racing saddle, empty low clip-on handlebars and rear footpegs). Broad, aggressive aerodynamic full-body fairing with integrated side winglets and wide sculpted belly pan painted in vivid metallic racing crimson-red and satin carbon-black with bold titanium-silver and warm-gold racing accents, dark smoked aerodynamic bubble windscreen, broad sculpted fuel tank with knee cutouts, and a solid wide sculptural tail cowl housing twin large titanium thruster exhaust outlets under the tail. There are NO wheels and NO tyres at all: sturdy anodized-gold inverted front fork legs end in a bare round front axle hub, and a chunky sculpted dark-gunmetal rear swingarm ends in a bare round rear axle hub, empty space below and around both hubs, no stand, nothing touching the ground. Photoreal automotive studio render, crisp glossy painted bodywork and machined metal, broad solid symmetrical silhouette. Single isolated object, the entire motorcycle in frame with margin, centered, three-quarter front-right view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the motorcycle."
+    },
+    {
+      "key": "cgBikeWheelWide",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 0.63
+      },
+      "tex": 512,
+      "maxVerts": 3500,
+      "seed": 31,
+      "front": "+z",
+      "prompt": "A single extra-wide muscular MotoGP superbike racing wheel seen exactly side-on, the wheel face looking straight at the camera: a wide fat matte-black rubber racing tyre with bold low-profile lunar grip tread and thick rounded shoulders, a deep-dish satin-charcoal and anodized-gold five-split-spoke forged racing rim with cleanly separated spokes and a machined titanium centre axle hub with bolts, no brake disc. Photoreal automotive studio render, crisp materials. Single isolated object, centered in frame with margin, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks."
     }
   ]
 }

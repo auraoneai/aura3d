@@ -117,10 +117,14 @@ type AuraGeneratedAssetDefinitions = {
   readonly "cgBikeAlabasterNR": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgBikeCobaltNR": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgBikeCrimsonNR": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cgBikeMotoCobalt": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cgBikeMotoCrimson": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cgBikeMotoSol": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgBikeSandNR2": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgBikeTealNR": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgBikeVioletNR": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgBikeWheel": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cgBikeWheelWide": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgDish": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgFuelTank": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgGantry": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -130,6 +134,9 @@ type AuraGeneratedAssetDefinitions = {
   readonly "cgRiderCobalt": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgRiderCream": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgRiderCrimson2": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cgRiderMotoCiel": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cgRiderMotoEmber": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
+  readonly "cgRiderMotoSol": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgSolarArray": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "cgTrailer": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "courierParcel": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -19267,6 +19274,420 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "role": "vehicle"
     },
   },
+  "cgBikeMotoCobalt": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cgBikeMotoCobalt.213f4581.glb",
+    hash: "sha256-213f4581f79c870fa38fcd52a906f40c49a041d4c7410df8452bfed8b50aab19",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-213f4581f79c870fa38fcd52a906f40c49a041d4c7410df8452bfed8b50aab19"
+    },
+    bounds: [
+      1.188,
+      1.192,
+      1.92
+    ],
+    sizeBytes: 4626832,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgBikeMotoCobalt.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated by AuraOne through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: <glb>.idol.json.",
+        "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-21T22:51:50Z",
+        "checkedAt": "2026-11-21T22:51:50Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgBikeMotoCobalt.glb",
+      "outputPath": "public/aura-assets/cgBikeMotoCobalt.213f4581.glb",
+      "license": "LicenseRef-fal-idol-generated",
+      "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+      "boundsMetadata": {
+        "min": [
+          -0.594,
+          0,
+          -0.96
+        ],
+        "max": [
+          0.594,
+          1.192,
+          0.96
+        ],
+        "size": [
+          1.188,
+          1.192,
+          1.92
+        ],
+        "center": [
+          0,
+          0.596,
+          0
+        ],
+        "maxDimension": 1.92,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cgBikeMotoCobalt.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle"
+    },
+  },
+  "cgBikeMotoCrimson": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cgBikeMotoCrimson.a4e5ce88.glb",
+    hash: "sha256-a4e5ce8894b3176ad6836e33cbacc077ef8295a0e97292ca0fa1558b9ce801f9",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-a4e5ce8894b3176ad6836e33cbacc077ef8295a0e97292ca0fa1558b9ce801f9"
+    },
+    bounds: [
+      1.157,
+      1.153,
+      1.92
+    ],
+    sizeBytes: 4562968,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgBikeMotoCrimson.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated by AuraOne through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: <glb>.idol.json.",
+        "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-21T22:51:51Z",
+        "checkedAt": "2026-11-21T22:51:51Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgBikeMotoCrimson.glb",
+      "outputPath": "public/aura-assets/cgBikeMotoCrimson.a4e5ce88.glb",
+      "license": "LicenseRef-fal-idol-generated",
+      "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+      "boundsMetadata": {
+        "min": [
+          -0.579,
+          0,
+          -0.96
+        ],
+        "max": [
+          0.579,
+          1.153,
+          0.96
+        ],
+        "size": [
+          1.157,
+          1.153,
+          1.92
+        ],
+        "center": [
+          0,
+          0.576,
+          0
+        ],
+        "maxDimension": 1.92,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cgBikeMotoCrimson.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle"
+    },
+  },
+  "cgBikeMotoSol": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cgBikeMotoSol.18db7797.glb",
+    hash: "sha256-18db7797e444b9993dee87a4f3548be3a0b72c3759cd2f3ba418793fcf77e0fa",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-18db7797e444b9993dee87a4f3548be3a0b72c3759cd2f3ba418793fcf77e0fa"
+    },
+    bounds: [
+      1.153,
+      1.149,
+      1.92
+    ],
+    sizeBytes: 7340140,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgBikeMotoSol.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated by AuraOne through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: <glb>.idol.json.",
+        "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-21T22:51:49Z",
+        "checkedAt": "2026-11-21T22:51:49Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgBikeMotoSol.glb",
+      "outputPath": "public/aura-assets/cgBikeMotoSol.18db7797.glb",
+      "license": "LicenseRef-fal-idol-generated",
+      "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+      "boundsMetadata": {
+        "min": [
+          -0.577,
+          0,
+          -0.96
+        ],
+        "max": [
+          0.577,
+          1.149,
+          0.96
+        ],
+        "size": [
+          1.153,
+          1.149,
+          1.92
+        ],
+        "center": [
+          0,
+          0.574,
+          0
+        ],
+        "maxDimension": 1.92,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cgBikeMotoSol.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle"
+    },
+  },
   "cgBikeSandNR2": {
     type: "model",
     format: "glb",
@@ -19815,6 +20236,144 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       ],
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/cgBikeWheel.thumb.svg",
+      "quality": "candidate",
+      "role": "prop"
+    },
+  },
+  "cgBikeWheelWide": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cgBikeWheelWide.72195b17.glb",
+    hash: "sha256-72195b17f2e1ff5050f7f9fdf60c30e5cce9a6e74d1c7caa9d6f5275dfbcf5b9",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-72195b17f2e1ff5050f7f9fdf60c30e5cce9a6e74d1c7caa9d6f5275dfbcf5b9"
+    },
+    bounds: [
+      0.15,
+      0.63,
+      0.63
+    ],
+    sizeBytes: 1188412,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [],
+      "animationClips": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "non-humanoid",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgBikeWheelWide.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated by AuraOne through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: <glb>.idol.json.",
+        "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-21T22:51:54Z",
+        "checkedAt": "2026-11-21T22:51:54Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgBikeWheelWide.glb",
+      "outputPath": "public/aura-assets/cgBikeWheelWide.72195b17.glb",
+      "license": "LicenseRef-fal-idol-generated",
+      "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+      "boundsMetadata": {
+        "min": [
+          -0.075,
+          0,
+          -0.315
+        ],
+        "max": [
+          0.075,
+          0.63,
+          0.315
+        ],
+        "size": [
+          0.15,
+          0.63,
+          0.63
+        ],
+        "center": [
+          0,
+          0.315,
+          0
+        ],
+        "maxDimension": 0.63,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cgBikeWheelWide.thumb.png",
       "quality": "candidate",
       "role": "prop"
     },
@@ -21429,6 +21988,780 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       ],
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/cgRiderCrimson2.thumb.svg",
+      "quality": "candidate",
+      "role": "character"
+    },
+  },
+  "cgRiderMotoCiel": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cgRiderMotoCiel.db32d520.glb",
+    hash: "sha256-db32d52050afb78e5aa862f1abd3fdede45fc998742792d63e0704a55650b59d",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-db32d52050afb78e5aa862f1abd3fdede45fc998742792d63e0704a55650b59d"
+    },
+    bounds: [
+      0.998,
+      0.989,
+      0.187
+    ],
+    sizeBytes: 2973684,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [
+        "idle"
+      ],
+      "animationClips": [
+        "idle"
+      ],
+      "animationClipDetails": [
+        {
+          "name": "idle",
+          "duration": 2.5333333015441895,
+          "channelCount": 29
+        }
+      ],
+      "animationMetadata": {
+        "clipCount": 1,
+        "clips": [
+          {
+            "index": 0,
+            "name": "idle",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.5333333015441895,
+            "hasRootMotionCandidate": false,
+            "frameRate": 15.000000894069725
+          }
+        ],
+        "messages": [
+          "Detected 1 embedded animation clip."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "unknown",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 1,
+        "jointCount": 28,
+        "skins": [
+          {
+            "index": 0,
+            "name": "skin-0",
+            "jointCount": 28,
+            "joints": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ]
+          }
+        ],
+        "messages": [
+          "Detected 1 skin with 28 unique joints."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 30,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 1,
+        "skinCount": 1,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "auraRoot"
+        ],
+        "maxDepth": 12,
+        "messages": [
+          "Detected 30 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgRiderMotoCiel.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated by AuraOne through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: <glb>.idol.json.",
+        "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-21T22:51:52Z",
+        "checkedAt": "2026-11-21T22:51:52Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgRiderMotoCiel.glb",
+      "outputPath": "public/aura-assets/cgRiderMotoCiel.db32d520.glb",
+      "license": "LicenseRef-fal-idol-generated",
+      "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+      "boundsMetadata": {
+        "min": [
+          -0.499,
+          0,
+          -0.094
+        ],
+        "max": [
+          0.499,
+          0.989,
+          0.094
+        ],
+        "size": [
+          0.998,
+          0.989,
+          0.187
+        ],
+        "center": [
+          0,
+          0.495,
+          0
+        ],
+        "maxDimension": 0.998,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "geometry_0",
+        "bone_0",
+        "bone_1",
+        "bone_2",
+        "bone_3",
+        "bone_4",
+        "bone_5",
+        "bone_6",
+        "bone_7",
+        "bone_8",
+        "bone_9",
+        "bone_10",
+        "bone_11",
+        "bone_12",
+        "bone_13",
+        "bone_14",
+        "bone_15",
+        "bone_16",
+        "bone_17",
+        "bone_18",
+        "bone_19",
+        "bone_20",
+        "bone_21",
+        "bone_22",
+        "bone_23",
+        "bone_24",
+        "bone_25",
+        "bone_26",
+        "bone_27",
+        "auraRoot"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cgRiderMotoCiel.thumb.png",
+      "quality": "candidate",
+      "role": "character"
+    },
+  },
+  "cgRiderMotoEmber": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cgRiderMotoEmber.d72ff16b.glb",
+    hash: "sha256-d72ff16b4de7c7c4dddf279454a6072d3cc6e731496f9eec5a5ae250e9a060d5",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-d72ff16b4de7c7c4dddf279454a6072d3cc6e731496f9eec5a5ae250e9a060d5"
+    },
+    bounds: [
+      0.981,
+      1.001,
+      0.195
+    ],
+    sizeBytes: 3186156,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [
+        "idle"
+      ],
+      "animationClips": [
+        "idle"
+      ],
+      "animationClipDetails": [
+        {
+          "name": "idle",
+          "duration": 2.5333333015441895,
+          "channelCount": 29
+        }
+      ],
+      "animationMetadata": {
+        "clipCount": 1,
+        "clips": [
+          {
+            "index": 0,
+            "name": "idle",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.5333333015441895,
+            "hasRootMotionCandidate": false,
+            "frameRate": 15.000000894069725
+          }
+        ],
+        "messages": [
+          "Detected 1 embedded animation clip."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "unknown",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 1,
+        "jointCount": 28,
+        "skins": [
+          {
+            "index": 0,
+            "name": "skin-0",
+            "jointCount": 28,
+            "joints": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ]
+          }
+        ],
+        "messages": [
+          "Detected 1 skin with 28 unique joints."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 30,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 1,
+        "skinCount": 1,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "auraRoot"
+        ],
+        "maxDepth": 12,
+        "messages": [
+          "Detected 30 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgRiderMotoEmber.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated by AuraOne through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: <glb>.idol.json.",
+        "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-21T22:51:53Z",
+        "checkedAt": "2026-11-21T22:51:53Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgRiderMotoEmber.glb",
+      "outputPath": "public/aura-assets/cgRiderMotoEmber.d72ff16b.glb",
+      "license": "LicenseRef-fal-idol-generated",
+      "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+      "boundsMetadata": {
+        "min": [
+          -0.491,
+          0,
+          -0.097
+        ],
+        "max": [
+          0.491,
+          1.001,
+          0.097
+        ],
+        "size": [
+          0.981,
+          1.001,
+          0.195
+        ],
+        "center": [
+          0,
+          0.5,
+          0
+        ],
+        "maxDimension": 1.001,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "geometry_0",
+        "bone_0",
+        "bone_1",
+        "bone_2",
+        "bone_3",
+        "bone_4",
+        "bone_5",
+        "bone_6",
+        "bone_7",
+        "bone_8",
+        "bone_9",
+        "bone_10",
+        "bone_11",
+        "bone_12",
+        "bone_13",
+        "bone_14",
+        "bone_15",
+        "bone_16",
+        "bone_17",
+        "bone_18",
+        "bone_19",
+        "bone_20",
+        "bone_21",
+        "bone_22",
+        "bone_23",
+        "bone_24",
+        "bone_25",
+        "bone_26",
+        "bone_27",
+        "auraRoot"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cgRiderMotoEmber.thumb.png",
+      "quality": "candidate",
+      "role": "character"
+    },
+  },
+  "cgRiderMotoSol": {
+    type: "model",
+    format: "glb",
+    url: "/aura-assets/cgRiderMotoSol.fb9c4129.glb",
+    hash: "sha256-fb9c41293c80215b407e3d2acf70fb134c32742fdda41e4ebbb1cdbd173645c9",
+    integrity: {
+      "version": 1,
+      "digest": "sha256-fb9c41293c80215b407e3d2acf70fb134c32742fdda41e4ebbb1cdbd173645c9"
+    },
+    bounds: [
+      0.997,
+      1,
+      0.185
+    ],
+    sizeBytes: 2982452,
+    metadata: {
+      "materials": [
+        "material-0"
+      ],
+      "animations": [
+        "idle"
+      ],
+      "animationClips": [
+        "idle"
+      ],
+      "animationClipDetails": [
+        {
+          "name": "idle",
+          "duration": 2.5333333015441895,
+          "channelCount": 29
+        }
+      ],
+      "animationMetadata": {
+        "clipCount": 1,
+        "clips": [
+          {
+            "index": 0,
+            "name": "idle",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.5333333015441895,
+            "hasRootMotionCandidate": false,
+            "frameRate": 15.000000894069725
+          }
+        ],
+        "messages": [
+          "Detected 1 embedded animation clip."
+        ]
+      },
+      "humanoid": false,
+      "humanoidStatus": "unknown",
+      "humanoidConfidence": "low",
+      "skeleton": {
+        "skinCount": 1,
+        "jointCount": 28,
+        "skins": [
+          {
+            "index": 0,
+            "name": "skin-0",
+            "jointCount": 28,
+            "joints": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ]
+          }
+        ],
+        "messages": [
+          "Detected 1 skin with 28 unique joints."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 30,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 1,
+        "skinCount": 1,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "auraRoot"
+        ],
+        "maxDepth": 12,
+        "messages": [
+          "Detected 30 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgRiderMotoSol.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated by AuraOne through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: <glb>.idol.json.",
+        "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-21T22:51:51Z",
+        "checkedAt": "2026-11-21T22:51:51Z"
+      },
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "sourcePath": "apps/showcase-strange-orbit-port/assets/idol/cgRiderMotoSol.glb",
+      "outputPath": "public/aura-assets/cgRiderMotoSol.fb9c4129.glb",
+      "license": "LicenseRef-fal-idol-generated",
+      "author": "AuraOne (generated with speridlabs/idol/max on fal.ai)",
+      "boundsMetadata": {
+        "min": [
+          -0.498,
+          0,
+          -0.092
+        ],
+        "max": [
+          0.498,
+          1,
+          0.092
+        ],
+        "size": [
+          0.997,
+          1,
+          0.185
+        ],
+        "center": [
+          0,
+          0.5,
+          0
+        ],
+        "maxDimension": 1,
+        "grounded": true
+      },
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "orientation": {
+        "source": "gltf-extras",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
+        ]
+      },
+      "nodeNames": [
+        "geometry_0",
+        "bone_0",
+        "bone_1",
+        "bone_2",
+        "bone_3",
+        "bone_4",
+        "bone_5",
+        "bone_6",
+        "bone_7",
+        "bone_8",
+        "bone_9",
+        "bone_10",
+        "bone_11",
+        "bone_12",
+        "bone_13",
+        "bone_14",
+        "bone_15",
+        "bone_16",
+        "bone_17",
+        "bone_18",
+        "bone_19",
+        "bone_20",
+        "bone_21",
+        "bone_22",
+        "bone_23",
+        "bone_24",
+        "bone_25",
+        "bone_26",
+        "bone_27",
+        "auraRoot"
+      ],
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "thumbnailUrl": "/aura-assets/cgRiderMotoSol.thumb.png",
       "quality": "candidate",
       "role": "character"
     },

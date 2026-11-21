@@ -66,7 +66,7 @@ describe("Craterline wheels spin about their hub (owner QA Nov 18: 'the tire is 
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
     const { CG_WHEEL_HUB, WHEEL_SPIN_SHOWN_MAX, WHEEL_BLUR_RATE } = await import("../../../examples/strange-orbit-port/art/idolModels");
-    const glb = readFileSync(resolve(__dirname, "../../../apps/showcase-strange-orbit-port/assets/idol/cgBikeWheel.glb"));
+    const glb = readFileSync(resolve(__dirname, "../../../apps/showcase-strange-orbit-port/assets/idol/cgBikeWheelWide.glb"));
     const jsonLength = glb.readUInt32LE(12);
     const gltf = JSON.parse(glb.subarray(20, 20 + jsonLength).toString("utf8")) as { accessors: { min?: number[]; max?: number[] }[]; meshes: { primitives: { attributes: { POSITION: number } }[] }[] };
     const acc = gltf.accessors[gltf.meshes[0]!.primitives[0]!.attributes.POSITION]!;

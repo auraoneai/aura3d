@@ -6,16 +6,16 @@
 import { assets } from "./aura-assets.route";
 
 export const CRATERLINE_IDOL_ASSETS = {
-  cgBikeAlabasterNR: assets.cgBikeAlabasterNR,
-  cgBikeCobaltNR: assets.cgBikeCobaltNR,
-  cgBikeCrimsonNR: assets.cgBikeCrimsonNR,
+  cgBikeMotoSol: assets.cgBikeMotoSol,
+  cgBikeMotoCobalt: assets.cgBikeMotoCobalt,
+  cgBikeMotoCrimson: assets.cgBikeMotoCrimson,
   cgBikeVioletNR: assets.cgBikeVioletNR,
   cgBikeTealNR: assets.cgBikeTealNR,
   cgBikeSandNR2: assets.cgBikeSandNR2,
-  cgRiderCream: assets.cgRiderCream,
-  cgRiderCobalt: assets.cgRiderCobalt,
-  cgRiderCrimson2: assets.cgRiderCrimson2,
-  cgBikeWheel: assets.cgBikeWheel,
+  cgRiderMotoSol: assets.cgRiderMotoSol,
+  cgRiderMotoCiel: assets.cgRiderMotoCiel,
+  cgRiderMotoEmber: assets.cgRiderMotoEmber,
+  cgBikeWheelWide: assets.cgBikeWheelWide,
   cgLander: assets.cgLander,
   cgObservatory: assets.cgObservatory,
   cgHabitat: assets.cgHabitat,

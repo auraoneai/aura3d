@@ -1,0 +1,81 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "craterline-gp",
+  "key": "cgBikeMotoCobalt",
+  "generatedAt": "2026-11-21T22:46:28.554Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a20047-c5e9-7c60-8e99-078af4329c02",
+      "prompt": "A muscular, wide-bodied futuristic MotoGP racing superbike shown as a clean automotive studio display model with BOTH WHEELS REMOVED and NO rider (empty black suede racing saddle, empty low clip-on handlebars and rear footpegs). Broad, aggressive aerodynamic full-body fairing with integrated side winglets and wide sculpted belly pan painted in deep metallic cobalt-blue and satin carbon-black with bold anodized-gold and cyan racing accents, dark smoked aerodynamic bubble windscreen, broad sculpted fuel tank with knee cutouts, and a solid wide sculptural tail cowl housing twin large titanium thruster exhaust outlets under the tail. There are NO wheels and NO tyres at all: sturdy anodized-gold inverted front fork legs end in a bare round front axle hub, and a chunky sculpted dark-gunmetal rear swingarm ends in a bare round rear axle hub, empty space below and around both hubs, no stand, nothing touching the ground. Photoreal automotive studio render, crisp glossy painted bodywork and machined metal, broad solid symmetrical silhouette. Single isolated object, the entire motorcycle in frame with margin, centered, three-quarter front-right view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the motorcycle.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a20048-6046-7c82-9b69-dabd06797470",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 31,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1130858,
+        "num_faces": 2261984,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A muscular, wide-bodied futuristic MotoGP racing superbike shown as a clean automotive studio display model with BOTH WHEELS REMOVED and NO rider (empty black suede racing saddle, empty low clip-on handlebars and rear footpegs). Broad, aggressive aerodynamic full-body fairing with integrated side winglets and wide sculpted belly pan painted in deep metallic cobalt-blue and satin carbon-black with bold anodized-gold and cyan racing accents, dark smoked aerodynamic bubble windscreen, broad sculpted fuel tank with knee cutouts, and a solid wide sculptural tail cowl housing twin large titanium thruster exhaust outlets under the tail. There are NO wheels and NO tyres at all: sturdy anodized-gold inverted front fork legs end in a bare round front axle hub, and a chunky sculpted dark-gunmetal rear swingarm ends in a bare round rear axle hub, empty space below and around both hubs, no stand, nothing touching the ground. Photoreal automotive studio render, crisp glossy painted bodywork and machined metal, broad solid symmetrical silhouette. Single isolated object, the entire motorcycle in frame with margin, centered, three-quarter front-right view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the motorcycle.",
+  "role": "vehicle",
+  "admitRole": "vehicle",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "size": {
+      "length": 1.92
+    },
+    "front": "+z",
+    "tex": 1024,
+    "seed": 31,
+    "yawDeg": 230
+  },
+  "normalized": {
+    "yawDeg": 230,
+    "scale": 1.734,
+    "size": [
+      1.188,
+      1.192,
+      1.92
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.99, metalness median 1.00; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 4626832,
+    "after": 4626832
+  },
+  "finalGlb": "apps/showcase-strange-orbit-port/assets/idol/cgBikeMotoCobalt.glb",
+  "sizeBytes": 4626832,
+  "preview": "artifacts/idol/craterline-gp/cgBikeMotoCobalt/views.png",
+  "work": "artifacts/idol/craterline-gp/cgBikeMotoCobalt",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37,
+  "renormalizedAt": "2026-11-21T22:50:50.719Z"
+}
