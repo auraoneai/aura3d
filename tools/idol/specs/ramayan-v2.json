@@ -1,0 +1,61 @@
+{
+  "game": "ramayan-v2",
+  "outDir": "apps/showcase-ramayan/assets/idol",
+  "style": "Vibrant sunlit stylized-adventure realism inspired by Ghibli and Zelda: clean crisp sculpted forms, luminous sunlit warm palette, hand-painted PBR detail, bright natural daylight colors, zero dark grunge or muddy shadows, physically based materials, high detail",
+  "items": [
+    {
+      "key": "rmHeroPrince",
+      "subject": "A handsome athletic young ancient Indian prince archer standing symmetrically upright in a clean T-pose: symmetrical clean sculpted noble face looking straight ahead with strong jawline and calm determined eyes, glossy black hair pulled neatly back away from the face and ears into a high topknot bun with clean back locks behind the neck, radiant warm golden-tan sunlit skin on broad athletic bare torso and muscular arms, wearing a bright vibrant sunlit saffron-orange warrior dhoti wrapped cleanly around each thigh and calf as distinct separated trouser-style draped dhoti legs with crimson-and-gold embroidered borders and tied saffron waist sash, two clearly separated bare shins and bare feet planted shoulder-width apart, brown stitched leather quiver of golden-fletched arrows strapped neatly on his back, simple gold armlets and beaded bracelets. Empty relaxed open hands, zero weapons in hands, clean Disney/Pixar-meets-Zelda stylized hero proportions",
+      "kind": "character",
+      "role": "hero",
+      "rig": true,
+      "animations": ["idle", "walk", "run", "jump"],
+      "size": { "height": 1.78 },
+      "tex": 2048,
+      "seed": 333,
+      "style": "High-craft stylized animated-film 3D hero model (Pixar/Disney-meets-Zelda Breath of the Wild): smooth clean sculpted face, luminous warm golden-tan skin, vivid glowing saffron-orange fabric, crisp clean silhouette and cleanly separated limbs for animation, bright even daylight albedo, zero distortion, high detail"
+    },
+    {
+      "key": "rmMeditatingSage",
+      "subject": "A venerable kind ancient Indian forest sage seated peacefully cross-legged in lotus meditation posture (Padmasana) atop a smooth wide rounded grey-green mossy granite boulder: serene gentle face with eyes softly closed, flowing long silver-white beard and white hair tied in a topknot bun, wearing vibrant warm saffron-orange draped ascetic cloth robes and wooden rudraksha prayer beads around neck, hands resting calmly on his knees, a small beaten brass kamandalu water pot resting beside him on the mossy boulder. Single complete seated sage-on-boulder sculpture",
+      "kind": "object",
+      "role": "character",
+      "size": { "height": 1.55 },
+      "tex": 1024,
+      "maxVerts": 14000,
+      "seed": 108
+    },
+    {
+      "key": "rmSunlitBanyan",
+      "subject": "A majestic tall sunlit Indian Banyan and tropical woodland canopy tree: tall graceful sculpted warm golden-brown gnarled bark trunk rising high before spreading wide overarching limbs with delicate hanging aerial vine roots, crowned by a lush billowing multi-layered airy canopy of bright sunlit chartreuse-lime, golden-yellow-green, and vibrant emerald foliage leaf clusters. Bright sunlit stylized Ghibli/Zelda forest tree, freestanding with no ground or pot",
+      "kind": "object",
+      "role": "background",
+      "size": { "height": 13.5 },
+      "tex": 1024,
+      "maxVerts": 16000,
+      "seed": 108,
+      "style": "Vibrant sunlit stylized-adventure botanical realism: warm sunlit honey-brown bark and luminous chartreuse-yellow-green to emerald sunlit foliage leaves, airy sculpted leaf clusters, zero dark murky green, high detail"
+    },
+    {
+      "key": "rmMeadowFlowers",
+      "subject": "A lush wide dense ground patch of vibrant bright sunlit tropical meadow grass blades, arching emerald ferns, and colorful woodland wildflowers: bright lime-green and emerald grass clusters bursting with cheerful scarlet-red hibiscus blooms, bright golden-yellow marigolds, and crisp white woodland flowers. Pure plants, grass and wildflowers only, zero rocks, zero stones, zero pots, zero soil blocks",
+      "kind": "object",
+      "role": "prop",
+      "size": { "height": 0.95 },
+      "tex": 1024,
+      "maxVerts": 9000,
+      "seed": 108,
+      "style": "Vibrant sunlit stylized botanical foliage realism: bright lush sunlit emerald and chartreuse grass blades with vivid red, golden-yellow, and white flowers, clean sunlit daylight look, high detail"
+    },
+    {
+      "key": "rmMossBoulder",
+      "subject": "A single smooth wide rounded weathered grey Indian river granite boulder topped with a soft thick cushion of bright sunlit velvet-green forest moss across its upper surface, natural low flat-topped resting rock silhouette, freestanding",
+      "kind": "object",
+      "role": "prop",
+      "size": { "height": 0.92 },
+      "tex": 1024,
+      "maxVerts": 5000,
+      "seed": 108
+    }
+  ]
+}

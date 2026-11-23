@@ -1,0 +1,74 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-v2",
+  "key": "rmSunlitBanyan",
+  "generatedAt": "2026-11-23T02:02:40.712Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a20621-2f91-7810-a1df-2515cb5a66de",
+      "prompt": "A majestic tall sunlit Indian Banyan and tropical woodland canopy tree: tall graceful sculpted warm golden-brown gnarled bark trunk rising high before spreading wide overarching limbs with delicate hanging aerial vine roots, crowned by a lush billowing multi-layered airy canopy of bright sunlit chartreuse-lime, golden-yellow-green, and vibrant emerald foliage leaf clusters. Bright sunlit stylized Ghibli/Zelda forest tree, freestanding with no ground or pot. Vibrant sunlit stylized-adventure botanical realism: warm sunlit honey-brown bark and luminous chartreuse-yellow-green to emerald sunlit foliage leaves, airy sculpted leaf clusters, zero dark murky green, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a20621-db38-7062-83cd-fbfb7c7b086a",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 108,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1140692,
+        "num_faces": 2281744,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A majestic tall sunlit Indian Banyan and tropical woodland canopy tree: tall graceful sculpted warm golden-brown gnarled bark trunk rising high before spreading wide overarching limbs with delicate hanging aerial vine roots, crowned by a lush billowing multi-layered airy canopy of bright sunlit chartreuse-lime, golden-yellow-green, and vibrant emerald foliage leaf clusters. Bright sunlit stylized Ghibli/Zelda forest tree, freestanding with no ground or pot. Vibrant sunlit stylized-adventure botanical realism: warm sunlit honey-brown bark and luminous chartreuse-yellow-green to emerald sunlit foliage leaves, airy sculpted leaf clusters, zero dark murky green, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "background",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "background",
+    "size": {
+      "height": 13.5
+    },
+    "maxVerts": 16000,
+    "tex": 1024,
+    "seed": 108,
+    "style": "Vibrant sunlit stylized-adventure botanical realism: warm sunlit honey-brown bark and luminous chartreuse-yellow-green to emerald sunlit foliage leaves, airy sculpted leaf clusters, zero dark murky green, high detail"
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 13.98,
+    "size": [
+      13.94,
+      13.5,
+      13.752
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4534208,
+    "after": 2462984
+  },
+  "finalGlb": "apps/showcase-ramayan/assets/idol/rmSunlitBanyan.glb",
+  "sizeBytes": 2462984,
+  "preview": "artifacts/idol/ramayan-v2/rmSunlitBanyan/views.png",
+  "work": "artifacts/idol/ramayan-v2/rmSunlitBanyan",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

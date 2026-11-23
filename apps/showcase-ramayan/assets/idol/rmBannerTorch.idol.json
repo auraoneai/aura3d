@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmBannerTorch",
+  "generatedAt": "2026-11-23T01:19:18.679Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fb-0df9-72c0-9765-47b7c6d207b4",
+      "prompt": "A fierce mythic forest demon camp war-banner torch pole standing upright vertically: dark gnarled ironwood stake topped with a wrought-iron fire basket brazier, heavy tarnished bronze cross-bar flying a tattered deep-crimson woven cloth war banner. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fb-a723-75b2-ad6f-28ed6f45be94",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 487162,
+        "num_faces": 974416,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A fierce mythic forest demon camp war-banner torch pole standing upright vertically: dark gnarled ironwood stake topped with a wrought-iron fire basket brazier, heavy tarnished bronze cross-bar flying a tattered deep-crimson woven cloth war banner. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 4.2
+    },
+    "maxVerts": 8000,
+    "tex": 1024,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 4.201,
+    "size": [
+      2.271,
+      4.2,
+      0.854
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3866772,
+    "after": 2402764
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmBannerTorch.glb",
+  "sizeBytes": 2402764,
+  "preview": "artifacts/idol/ramayan-world/rmBannerTorch/views.png",
+  "work": "artifacts/idol/ramayan-world/rmBannerTorch",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmGlowingMushroom",
+  "generatedAt": "2026-11-23T01:21:18.072Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fc-6cd1-73a2-b0e8-328e8090eb68",
+      "prompt": "An organic forest floor cluster of three delicate bioluminescent shadow-wood mushrooms growing together from a tiny piece of dark mossy wood: slender curved pale cream stalks supporting translucent glowing mint-jade domed mushroom caps with fine gills underneath. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fd-29cf-7bb2-9a4a-73d91695363e",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1158662,
+        "num_faces": 2317648,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "An organic forest floor cluster of three delicate bioluminescent shadow-wood mushrooms growing together from a tiny piece of dark mossy wood: slender curved pale cream stalks supporting translucent glowing mint-jade domed mushroom caps with fine gills underneath. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 0.65
+    },
+    "maxVerts": 6000,
+    "tex": 512,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 0.666,
+    "size": [
+      0.485,
+      0.65,
+      0.617
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 1529668,
+    "after": 1073204
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmGlowingMushroom.glb",
+  "sizeBytes": 1073204,
+  "preview": "artifacts/idol/ramayan-world/rmGlowingMushroom/views.png",
+  "work": "artifacts/idol/ramayan-world/rmGlowingMushroom",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

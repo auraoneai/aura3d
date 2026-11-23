@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-v2",
+  "key": "rmMossBoulder",
+  "generatedAt": "2026-11-23T02:03:50.549Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a20621-2f91-79c3-8ad9-374bc162e0ed",
+      "prompt": "A single smooth wide rounded weathered grey Indian river granite boulder topped with a soft thick cushion of bright sunlit velvet-green forest moss across its upper surface, natural low flat-topped resting rock silhouette, freestanding. Vibrant sunlit stylized-adventure realism inspired by Ghibli and Zelda: clean crisp sculpted forms, luminous sunlit warm palette, hand-painted PBR detail, bright natural daylight colors, zero dark grunge or muddy shadows, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a20621-dbb1-75b3-b163-15624e272403",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 108,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1037322,
+        "num_faces": 2074640,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A single smooth wide rounded weathered grey Indian river granite boulder topped with a soft thick cushion of bright sunlit velvet-green forest moss across its upper surface, natural low flat-topped resting rock silhouette, freestanding. Vibrant sunlit stylized-adventure realism inspired by Ghibli and Zelda: clean crisp sculpted forms, luminous sunlit warm palette, hand-painted PBR detail, bright natural daylight colors, zero dark grunge or muddy shadows, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 0.92
+    },
+    "maxVerts": 5000,
+    "tex": 1024,
+    "seed": 108
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.482,
+    "size": [
+      1.481,
+      0.92,
+      1.477
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 1918908,
+    "after": 1117700
+  },
+  "finalGlb": "apps/showcase-ramayan/assets/idol/rmMossBoulder.glb",
+  "sizeBytes": 1117700,
+  "preview": "artifacts/idol/ramayan-v2/rmMossBoulder/views.png",
+  "work": "artifacts/idol/ramayan-v2/rmMossBoulder",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

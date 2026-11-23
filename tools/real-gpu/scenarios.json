@@ -91,5 +91,7 @@
   "polarity-orbs": { "path": "/apps/showcase-polarity-orbs/", "settleMs": 8000, "steps": [
     { "click": "PLAY NOW", "wait": 2500, "shot": "start" }, { "press": "Space" }, { "burst": { "count": 5, "everyMs": 300, "label": "flip" } } ] },
   "beat-hopper": { "path": "/apps/showcase-beat-hopper/", "settleMs": 8000, "steps": [
-    { "click": "PLAY NOW", "wait": 2500, "shot": "start" }, { "press": "Space" }, { "burst": { "count": 5, "everyMs": 300, "label": "hop" } } ] }
+    { "click": "PLAY NOW", "wait": 2500, "shot": "start" }, { "press": "Space" }, { "burst": { "count": 5, "everyMs": 300, "label": "hop" } } ] },
+  "ramayan": { "path": "/apps/showcase-ramayan/", "query": "?autoplay=1", "settleMs": 10000, "steps": [
+    { "shot": "valley" }, { "burst": { "count": 5, "everyMs": 400, "label": "action" } } ] }
 }

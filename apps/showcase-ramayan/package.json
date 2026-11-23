@@ -1,0 +1,22 @@
+{
+  "name": "@aura3d/showcase-ramayan",
+  "version": "5.7.2",
+  "private": true,
+  "type": "module",
+  "description": "Ramayan — third-person mythic bow-action and golden eagle sky-flight adventure across four acts, powered by Aura3D 5.7.2, fal.ai Idol Max 3D models, and HY-Motion skeletal animation.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5210",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "vite build",
+    "evidence:route-health": "node scripts/write-route-health.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4210"
+  },
+  "dependencies": {
+    "@aura3d/engine": "workspace:*",
+    "@aura3d/debug": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vite": "^7.3.2"
+  }
+}

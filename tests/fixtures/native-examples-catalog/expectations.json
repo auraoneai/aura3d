@@ -5581,7 +5581,7 @@
         },
         {
           "path": "apps/showcase-strange-orbit-port/index.html",
-          "sha256": "ca51e854083f20190bcf6a4c2ab6ba854dc978a4abb7f2357d41c2243b117995"
+          "sha256": "836928a45748579a3bc0b258389676172682ef5381af8f6cd09f91fad7979259"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",

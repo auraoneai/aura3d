@@ -1,0 +1,1716 @@
+/**
+ * Ramayan — Aura3D 5.7.2 four-act 3D scene builder & runtime node binder.
+ * Mounts 23 locally admitted fal.ai `speridlabs/idol/max` GLB models (characters, wildlife,
+ * Golden Sun-Eagle, banyan & shadow-wood trees, shrines, hearths, hermitage hut, thorn gate,
+ * glowing mushrooms, tropical ferns, sandstone citadel, canyon spires) driven by 12
+ * `fal-ai/hunyuan-motion` skeletal clips (`src/art/idolRuntime.ts`), with `?idol=off`
+ * procedural fallback preserved.
+ */
+import {
+  camera,
+  effects,
+  environments,
+  geometry,
+  group,
+  instances,
+  lights,
+  material,
+  primitives,
+  scene,
+  sky,
+  type AuraApp,
+  type AuraSceneBuilder,
+  type AuraTransformSpec
+} from "@aura3d/engine";
+import {
+  bevelBoxMesh,
+  icosphereFacetMesh,
+  icosphereSmoothMesh,
+  latheMesh,
+  mergeRawMeshes,
+  paintMeshColors,
+  srgbHexToLinearRgba,
+  transformMesh,
+  tubeSweepMesh,
+  type RawMesh
+} from "@aura3d/engine/sculpt";
+import { assets } from "./aura-assets";
+import {
+  HUMANOID_TARGET_HEIGHT,
+  driveBossIdol,
+  driveElderSageIdol,
+  driveEnemyIdol,
+  driveHeroIdol,
+  driveWildlifeIdol,
+  idolEnabled,
+  idolModelNode,
+  riggedScaleFor
+} from "./art/idolRuntime";
+import {
+  MAT_BARK,
+  MAT_BARK_DARK,
+  MAT_BIO_MUSHROOM,
+  MAT_CRAG_STONE,
+  MAT_EMBER_GLOW,
+  MAT_GOLD_GLOW,
+  MAT_GRASS_TUFT,
+  MAT_HIBISCUS,
+  MAT_LEAF_SHADOW,
+  MAT_LEAF_VALLEY,
+  MAT_LEATHER,
+  MAT_MARIGOLD,
+  MAT_MOSS_ROCK,
+  MAT_SANDSTONE,
+  MAT_SHRINE_GLOW,
+  MAT_THORN,
+  MAT_WHITE_CHALK,
+  buildArcherHeroNode,
+  buildArrowProjectileSpec,
+  buildBannerTorchNode,
+  buildBanyanTreeSpec,
+  buildBossFiendNode,
+  buildCliffSpireSpec,
+  buildDeerNode,
+  buildDistantCitadelSpec,
+  buildElderSageNode,
+  buildEnemyNode,
+  buildForestHutNode,
+  buildHearthAltarNode,
+  buildKolamInlaySpec,
+  buildPeacockNode,
+  buildShrineNode,
+  buildSunEagleNode,
+  buildTerrainMeshSpec,
+  buildThornGateNode
+} from "./art/proceduralModels";
+import {
+  CRAG_LANDMARKS,
+  FLIGHT_LENGTH,
+  FOREST_LANDMARKS,
+  FOREST_TORCH_SPOTS,
+  FOREST_TREE_SPOTS,
+  VALLEY_LANDMARKS,
+  VALLEY_TREE_SPOTS,
+  VALLEY_WATER_Y,
+  cragHeight,
+  forestHeight,
+  isOnValleyFord,
+  terrainHeight,
+  valleyHeight,
+  valleyRiverCenterX,
+  valleyRiverHalfWidth,
+  type ActId
+} from "./terrain";
+import type { EmberbowSim } from "./sim";
+import type { PresentedState } from "./presentation";
+
+const POOL_PROJECTILES = 28;
+const POOL_BURSTS = 16;
+
+export interface ActWorldMeta {
+  readonly act: ActId;
+  readonly useIdol: boolean;
+  readonly enemyIds: readonly string[];
+  readonly shrineIds: readonly string[];
+  readonly campIds: readonly number[];
+  readonly ringIds: readonly number[];
+  readonly wildlifeIds: readonly string[];
+}
+
+function hashDet(n: number): number {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+
+function srgbTuple(hex: string): readonly [number, number, number] {
+  const [r, g, b] = srgbHexToLinearRgba(hex);
+  return [r, g, b];
+}
+
+function mixRgb(a: readonly [number, number, number], b: readonly [number, number, number], t: number): readonly [number, number, number] {
+  const k = t < 0 ? 0 : t > 1 ? 1 : t;
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
+
+function buildHearthFlameSpec() {
+  return mergeRawMeshes([
+    transformMesh(
+      latheMesh(
+        [
+          [0.02, 0],
+          [0.48, 0.32],
+          [0.4, 0.92],
+          [0.16, 1.58],
+          [0.01, 2.15]
+        ],
+        12
+      ),
+      { pos: [0, 1.15, 0] }
+    ),
+    transformMesh(
+      latheMesh(
+        [
+          [0.02, 0],
+          [0.24, 0.25],
+          [0.1, 0.95],
+          [0.01, 1.35]
+        ],
+        10
+      ),
+      { pos: [-0.26, 1.15, 0.16], rot: [0.12, 0, 0.16] }
+    ),
+    transformMesh(
+      latheMesh(
+        [
+          [0.02, 0],
+          [0.22, 0.22],
+          [0.1, 0.9],
+          [0.01, 1.25]
+        ],
+        10
+      ),
+      { pos: [0.24, 1.15, -0.14], rot: [-0.1, 0, -0.16] }
+    )
+  ]);
+}
+
+function buildShrineBeamSpec() {
+  return mergeRawMeshes([
+    latheMesh(
+      [
+        [0.46, 0.8],
+        [0.34, 14.0],
+        [0.62, 24.0]
+      ],
+      14
+    )
+  ]);
+}
+
+function buildThornBramblesSpec() {
+  const vines: RawMesh[] = [];
+  for (let i = 0; i < 8; i++) {
+    const yBase = 0.7 + i * 0.76;
+    const sway = Math.sin(i * 1.4) * 0.65;
+    vines.push(
+      tubeSweepMesh(
+        [
+          [-3.1, yBase, -0.2, 0.15],
+          [-1.3, yBase + sway * 0.65, 0.25, 0.18],
+          [1.2, yBase - sway * 0.55, -0.2, 0.16],
+          [3.1, yBase + 0.25, 0.18, 0.14]
+        ],
+        8
+      )
+    );
+  }
+  return mergeRawMeshes(vines);
+}
+
+function buildFlightHarnessSpec() {
+  return mergeRawMeshes([
+    // Wooden crossbar gripped by Sun-Eagle's golden talons
+    transformMesh(bevelBoxMesh(1.12, 0.08, 0.08, 0.02), { pos: [0, -0.8, 0.1] }),
+    // Twin taut dark leather ropes connecting talons to hanging archer's shoulders
+    tubeSweepMesh(
+      [
+        [-0.44, -0.8, 0.1, 0.024],
+        [-0.32, -1.7, 0.02, 0.022],
+        [-0.22, -2.55, -0.04, 0.022]
+      ],
+      8
+    ),
+    tubeSweepMesh(
+      [
+        [0.44, -0.8, 0.1, 0.024],
+        [0.32, -1.7, 0.02, 0.022],
+        [0.22, -2.55, -0.04, 0.022]
+      ],
+      8
+    )
+  ]);
+}
+
+function buildIdolShrineGroup(id: string) {
+  const beamMat = material.lightBeam({ color: "#68d8ff", intensity: 1.35, falloff: 1.6, edgeSoftness: 0.65 });
+  return group(id, [
+    idolModelNode(assets.rmSacredShrine, `${id}-mesh`, { scale: 1.0, castShadow: true, receiveShadow: true }),
+    geometry.custom(buildShrineBeamSpec(), { name: `${id}-beam`, material: beamMat, castShadow: false }).runtime({ id: `${id}-beam` })
+  ]).runtime({ id });
+}
+
+function buildIdolHearthGroup(id: string) {
+  return group(id, [
+    idolModelNode(assets.rmHearthAltar, `${id}-base`, { scale: 1.25, castShadow: true, receiveShadow: true }),
+    geometry
+      .custom(buildHearthFlameSpec(), { name: `${id}-flame`, material: MAT_EMBER_GLOW, castShadow: false })
+      .scale([0.001, 0.001, 0.001])
+      .runtime({ id: `${id}-flame` })
+  ]).runtime({ id });
+}
+
+function buildIdolThornGateGroup(id: string) {
+  const portalVeil = mergeRawMeshes([bevelBoxMesh(5.6, 6.8, 0.22, 0.04)]);
+  return group(id, [
+    idolModelNode(assets.rmThornGate, `${id}-arch`, { scale: 1.05, castShadow: true, receiveShadow: true }),
+    geometry
+      .custom(buildThornBramblesSpec(), { name: `${id}-thorns`, material: MAT_THORN, castShadow: true })
+      .runtime({ id: `${id}-thorns` }),
+    geometry
+      .custom(portalVeil, { name: `${id}-portal`, material: MAT_SHRINE_GLOW, castShadow: false })
+      .position(0, 3.6, 0)
+      .scale([0.001, 0.001, 0.001])
+      .runtime({ id: `${id}-portal` })
+  ]).runtime({ id });
+}
+
+function buildIdolBannerTorch(id: string, withFlame: boolean) {
+  const parts: Array<ReturnType<typeof idolModelNode> | ReturnType<typeof geometry.custom>> = [
+    idolModelNode(assets.rmBannerTorch, `${id}-mesh`, { scale: 1.0, castShadow: false, receiveShadow: true })
+  ];
+  if (withFlame) {
+    const flameSpec = mergeRawMeshes([
+      transformMesh(
+        latheMesh(
+          [
+            [0.02, 0],
+            [0.18, 0.2],
+            [0.08, 0.52],
+            [0.01, 0.72]
+          ],
+          8
+        ),
+        { pos: [0, 3.92, 0] }
+      )
+    ]);
+    parts.push(geometry.custom(flameSpec, { name: `${id}-flame`, material: MAT_EMBER_GLOW, castShadow: false }));
+  }
+  return group(id, parts).runtime({ id });
+}
+
+/** Build the complete Aura3D scene for the simulation's current act. */
+export function buildActScene(sim: EmberbowSim): { scene: AuraSceneBuilder; meta: ActWorldMeta } {
+  const act = sim.act;
+  const useIdol = idolEnabled();
+  const s = scene()
+    .background(act === "forest" ? "#1c2d27" : act === "crag" ? "#5c3648" : act === "flight" ? "#8c5460" : "#568ee0")
+    .camera(camera.perspective({ position: [-0.25, 1.98, -32.2], target: [-0.4, 1.75, -14], fov: 52, near: 0.2, far: 440 }));
+
+  // 1. Per-act stylized gradient sky, clouds, embedded neutral IBL, shadowed key light, hemisphere bounce, fog & bloom
+  if (act === "valley") {
+    s.add(
+      sky.gradient({
+        style: "stylized",
+        zenith: "#2457ba",
+        mid: [
+          { color: "#4c83dc", blend: [0.16, 0.56] },
+          { color: "#8ab9f0", blend: [0.0, 0.22] }
+        ],
+        horizon: "#c4def7",
+        ground: "#527d32",
+        haze: { color: "#9ec3eb", intensity: 0.16, falloff: 8 },
+        clouds: { coverage: 0.34, speed: 0.45, color: "#fff8e8" },
+        sun: {
+          elevationDeg: 32,
+          azimuthDeg: 38,
+          color: "#fff0c4",
+          intensity: 1.25,
+          glow: [
+            { exponent: 14, intensity: 0.25 },
+            { exponent: 110, intensity: 0.64 }
+          ],
+          discSize: 0.046,
+          discSoftness: 0.35,
+          discIntensity: 2.5
+        },
+        captureEnvironment: false,
+        affectsFog: false
+      })
+    )
+      .add(environments.neutral({ intensity: 0.52, background: false }))
+      .add(lights.hemisphere({ skyColor: "#92c6ff", groundColor: "#4f3a1e", intensity: 0.54 }))
+      .add(
+        lights.directional({
+          name: "sun-key",
+          position: [-38, 46, 30],
+          target: [0, 0, -10],
+          color: "#ffe1a2",
+          intensity: 2.38,
+          shadow: { softness: 2.0, bias: 0.0018, fit: { center: [0, 0, -8], extent: 64 } }
+        })
+      )
+      .add(effects.fog({ mode: "linear", color: "#9ebee6", near: 92, far: 260, maxOpacity: 0.32 }))
+      .add(effects.bloom({ threshold: 1.18, intensity: 0.2, radius: 0.48 }));
+  } else if (act === "forest") {
+    s.add(
+      sky.gradient({
+        style: "stylized",
+        zenith: "#1a3330",
+        mid: [{ color: "#3d6658", blend: [0.05, 0.48] }],
+        horizon: "#7ca187",
+        ground: "#1d2d22",
+        haze: { color: "#688c74", intensity: 0.36, falloff: 5 },
+        sun: {
+          elevationDeg: 34,
+          azimuthDeg: 28,
+          color: "#e6f5c6",
+          intensity: 0.85,
+          glow: [{ exponent: 14, intensity: 0.24 }],
+          discSize: 0.04,
+          discIntensity: 1.5
+        },
+        captureEnvironment: false,
+        affectsFog: false
+      })
+    )
+      .add(environments.neutral({ intensity: 0.65, background: false }))
+      .add(lights.hemisphere({ skyColor: "#98cfa8", groundColor: "#2b3b26", intensity: 0.64 }))
+      .add(
+        lights.directional({
+          name: "canopy-key",
+          position: [26, 44, 18],
+          target: [0, -1, 6],
+          color: "#d8f0be",
+          intensity: 2.25,
+          shadow: { softness: 2.5, bias: 0.002, fit: { center: [0, 0, 5], extent: 48 } }
+        })
+      )
+      .add(effects.fog({ mode: "linear", color: "#5e7d6c", near: 28, far: 100, maxOpacity: 0.64 }))
+      .add(effects.bloom({ threshold: 1.08, intensity: 0.32, radius: 0.56 }));
+  } else if (act === "crag") {
+    s.add(
+      sky.gradient({
+        style: "stylized",
+        zenith: "#3e2e5c",
+        mid: [
+          { color: "#9c5666", blend: [0.14, 0.5] },
+          { color: "#f4a45a", blend: [0.0, 0.22] }
+        ],
+        horizon: "#ffcf78",
+        ground: "#4e3346",
+        haze: { color: "#f2ab6e", intensity: 0.34, falloff: 6 },
+        sun: {
+          elevationDeg: 13,
+          azimuthDeg: 18,
+          color: "#ffe48c",
+          intensity: 1.45,
+          glow: [
+            { exponent: 10, intensity: 0.42 },
+            { exponent: 95, intensity: 0.9 }
+          ],
+          discSize: 0.085,
+          discSoftness: 0.3,
+          discIntensity: 3.4
+        },
+        captureEnvironment: false,
+        affectsFog: false
+      })
+    )
+      .add(environments.neutral({ intensity: 0.82, background: false }))
+      .add(lights.hemisphere({ skyColor: "#f7b588", groundColor: "#42273a", intensity: 0.7 }))
+      .add(
+        lights.directional({
+          name: "sunset-key",
+          position: [18, 22, 44],
+          target: [0, 5, 6],
+          color: "#ffc47d",
+          intensity: 2.9,
+          shadow: { softness: 2, bias: 0.0018, fit: { center: [0, 4, 2], extent: 32 } }
+        })
+      )
+      .add(effects.fog({ mode: "linear", color: "#c9856d", near: 38, far: 155, maxOpacity: 0.46 }))
+      .add(effects.bloom({ threshold: 1.08, intensity: 0.36, radius: 0.55 }));
+  } else {
+    // Act 4: Canyon Sky-Flight
+    s.add(
+      sky.gradient({
+        style: "stylized",
+        zenith: "#563b6e",
+        mid: [
+          { color: "#b86b72", blend: [0.16, 0.52] },
+          { color: "#f2a974", blend: [0.0, 0.24] }
+        ],
+        horizon: "#ffd89e",
+        ground: "#c9b5c4",
+        haze: { color: "#e6ad8a", intensity: 0.32, falloff: 6 },
+        sun: {
+          elevationDeg: 18,
+          azimuthDeg: 12,
+          color: "#ffe8a6",
+          intensity: 1.3,
+          glow: [
+            { exponent: 10, intensity: 0.34 },
+            { exponent: 100, intensity: 0.72 }
+          ],
+          discSize: 0.065,
+          discSoftness: 0.3,
+          discIntensity: 2.8
+        },
+        captureEnvironment: false,
+        affectsFog: false
+      })
+    )
+      .add(environments.neutral({ intensity: 0.88, background: false }))
+      .add(lights.hemisphere({ skyColor: "#ffcca3", groundColor: "#755264", intensity: 0.76 }))
+      .add(
+        lights.directional({
+          name: "canyon-sun",
+          position: [40, 62, 120],
+          target: [0, 14, 180],
+          color: "#ffd69e",
+          intensity: 2.7,
+          shadow: { softness: 2, bias: 0.002, fit: { center: [0, 16, 80], extent: 90 } }
+        })
+      )
+      .add(effects.fog({ mode: "linear", color: "#d99d89", near: 92, far: 300, maxOpacity: 0.52 }))
+      .add(effects.bloom({ threshold: 1.05, intensity: 0.34, radius: 0.56 }));
+  }
+
+  // 2. Hero prince archer (rigged Idol `rmHeroPrince` + live held Recurve Bow, or procedural fallback under ?idol=off)
+  if (useIdol) {
+    const heroScale = riggedScaleFor(assets.rmHeroPrince, HUMANOID_TARGET_HEIGHT.rmHeroPrince);
+    s.add(idolModelNode(assets.rmHeroPrince, "hero", { scale: heroScale }));
+    s.add(idolModelNode(assets.ebRecurveBow, "hero-bow", { scale: 0.92, castShadow: true, receiveShadow: false }));
+  } else {
+    s.add(buildArcherHeroNode("hero"));
+  }
+
+  // 3. Act-specific terrain, architecture, instanced flora, landmarks
+  if (act === "valley") {
+    addValleyWorld(s, sim, useIdol);
+  } else if (act === "forest") {
+    addForestWorld(s, sim, useIdol);
+  } else if (act === "crag") {
+    addCragWorld(s, useIdol);
+  } else {
+    addFlightWorld(s, sim, useIdol);
+  }
+
+  // 4. Shrines (sunk slightly so stone plinth roots cleanly into hillside slopes)
+  const shrineIds: string[] = [];
+  for (const sh of sim.shrines) {
+    shrineIds.push(sh.id);
+    if (useIdol) {
+      s.add(buildIdolShrineGroup(sh.id).position(sh.x, sh.y - 0.26, sh.z));
+    } else {
+      s.add(buildShrineNode(sh.id).position(sh.x, sh.y, sh.z));
+    }
+  }
+
+  // 5. Hearth camps (Valley + Flight cliff camps)
+  const campIds: number[] = [];
+  for (const camp of sim.camps) {
+    campIds.push(camp.id);
+    if (useIdol) {
+      s.add(buildIdolHearthGroup(`hearth-${camp.id}`).position(camp.x, camp.y, camp.z));
+      s.add(buildIdolBannerTorch(`camp-flag-${camp.id}-a`, false).position(camp.x - 3.6, camp.y, camp.z - 2.4).rotate(0, 0.4, 0));
+      s.add(buildIdolBannerTorch(`camp-flag-${camp.id}-b`, true).position(camp.x + 3.6, camp.y, camp.z + 2.2).rotate(0, -0.5, 0));
+    } else {
+      s.add(buildHearthAltarNode(`hearth-${camp.id}`).position(camp.x, camp.y, camp.z));
+      s.add(buildBannerTorchNode(`camp-flag-${camp.id}-a`, false).position(camp.x - 3.6, camp.y, camp.z - 2.4).rotate(0, 0.4, 0));
+      s.add(buildBannerTorchNode(`camp-flag-${camp.id}-b`, true).position(camp.x + 3.6, camp.y, camp.z + 2.2).rotate(0, -0.5, 0));
+    }
+  }
+
+  // 6. Enemies (rigged Idol Demon Sentries, Armored Footmen, Giants + held Demon Spears)
+  const enemyIds: string[] = [];
+  for (const e of sim.enemies) {
+    enemyIds.push(e.id);
+    if (useIdol) {
+      const asset = e.kind === "sentry" ? assets.ebDemonSentry : assets.rmDemonFootman;
+      const targetH = e.kind === "giant" ? 3.25 : e.kind === "footman" ? HUMANOID_TARGET_HEIGHT.rmDemonFootman : HUMANOID_TARGET_HEIGHT.ebDemonSentry;
+      s.add(
+        idolModelNode(asset, e.id, {
+          position: [e.x, e.y, e.z],
+          rotation: [0, e.yaw, 0],
+          scale: riggedScaleFor(asset, targetH)
+        })
+      );
+      if (e.kind !== "giant") {
+        s.add(
+          idolModelNode(assets.rmDemonSpear, `${e.id}-weapon`, {
+            position: [e.x, e.y + 0.5, e.z],
+            scale: e.kind === "footman" ? 1.0 : 0.92,
+            castShadow: false,
+            receiveShadow: false
+          })
+        );
+      }
+    } else {
+      s.add(buildEnemyNode(e.id, e.kind).position(e.x, e.y, e.z).rotate(0, e.yaw, 0));
+    }
+  }
+
+  // 7. Pooled projectiles (arrows, spears, boulders)
+  const arrowSpec = buildArrowProjectileSpec();
+  const boulderSpec = mergeRawMeshes([paintMeshColors(icosphereFacetMesh(0.68, 1, 0.2, 5), "#7a6354")]);
+  for (let i = 0; i < POOL_PROJECTILES; i++) {
+    const isBoulderSlot = i >= POOL_PROJECTILES - 6;
+    s.add(
+      geometry
+        .custom(isBoulderSlot ? boulderSpec : arrowSpec, {
+          name: `proj-${i}`,
+          material: isBoulderSlot ? MAT_MOSS_ROCK : MAT_GOLD_GLOW,
+          castShadow: false
+        })
+        .position(0, -100, 0)
+        .scale([0.01, 0.01, 0.01])
+        .runtime({ id: `proj-${i}` })
+    );
+  }
+
+  // 8. Pooled burst VFX spheres/rings (translucent luminous aura pulses so bursts never occlude the camera!)
+  const burstSpec = mergeRawMeshes([icosphereSmoothMesh(1.0, 2)]);
+  const matBurstEmber = material.glowingEmissive({ color: "#ff9b2e", emissive: "#ff6e14", emissiveIntensity: 1.8, opacity: 0.42 });
+  const matBurstShrine = material.glowingEmissive({ color: "#7ce0ff", emissive: "#35b6ff", emissiveIntensity: 1.6, opacity: 0.34 });
+  const matBurstGold = material.glowingEmissive({ color: "#ffe78c", emissive: "#ffcb3b", emissiveIntensity: 1.7, opacity: 0.36 });
+  for (let i = 0; i < POOL_BURSTS; i++) {
+    const mat = i % 3 === 0 ? matBurstEmber : i % 3 === 1 ? matBurstShrine : matBurstGold;
+    s.add(
+      geometry
+        .custom(burstSpec, { name: `burst-${i}`, material: mat, castShadow: false })
+        .position(0, -100, 0)
+        .scale([0.01, 0.01, 0.01])
+        .runtime({ id: `burst-${i}` })
+    );
+  }
+
+  const ringIds = sim.rings.map((r) => r.id);
+  const wildlifeIds = sim.wildlife.map((w) => w.id);
+  return {
+    scene: s,
+    meta: { act, useIdol, enemyIds, shrineIds, campIds, ringIds, wildlifeIds }
+  };
+}
+
+function addValleyWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean): void {
+  const cGrass = srgbTuple("#4a8e24");
+  const cLush = srgbTuple("#6ab330");
+  const cEarth = srgbTuple("#7a4e28");
+  const cEarthSun = srgbTuple("#9c6734");
+  const cCliff = srgbTuple("#b56c48");
+  const cSand = srgbTuple("#a88854");
+
+  const terrainSpec = buildTerrainMeshSpec(
+    "ramayan-terrain-valley-v4",
+    136,
+    136,
+    120,
+    120,
+    0,
+    0,
+    valleyHeight,
+    (x, y, z) => {
+      const rx = valleyRiverCenterX(z);
+      const rw = valleyRiverHalfWidth(z);
+      const dRiver = Math.abs(x - rx);
+      const dYard = Math.hypot(x + 2.2, z + 23.8);
+      const onMainPath =
+        dYard < 8.4 ||
+        (Math.abs(x) < 3.2 && z > -26 && z < 41) ||
+        (Math.abs(z + 12) < 3.4 && x > -2 && x < 30) ||
+        Math.hypot(x + 22.5, z - 22) < 5.5;
+      if (y > 4.2) return mixRgb(cCliff, cGrass, 0.25);
+      if (dRiver < rw + 1.2) return isOnValleyFord(x, z) ? cSand : mixRgb(cSand, cEarth, 0.42);
+      const n = Math.sin(x * 0.21 + z * 0.17) * 0.5 + 0.5;
+      if (onMainPath) return mixRgb(cEarth, cEarthSun, n * 0.72);
+      return mixRgb(cGrass, cLush, n);
+    }
+  );
+  s.add(
+    geometry.custom(terrainSpec, {
+      name: "valley-terrain",
+      material: material.pbr({
+        color: "#ffffff",
+        texture: assets.rmValleyDetail,
+        sampling: { wrap: "repeat" },
+        textureAnisotropy: 8,
+        roughness: 0.94,
+        metallic: 0.0
+      }),
+      receiveShadow: true,
+      castShadow: false
+    })
+  );
+
+  // Shimmering sapphire-teal river water plane
+  s.add(
+    primitives
+      .plane({
+        name: "valley-river",
+        size: [36, 1, 132],
+        material: material.physical({
+          color: "#1e7ca0",
+          emissive: "#0f485e",
+          emissiveIntensity: 0.22,
+          roughness: 0.12,
+          metallic: 0.14,
+          clearcoat: 0.95,
+          clearcoatRoughness: 0.06,
+          opacity: 0.9
+        }),
+        receiveShadow: true,
+        castShadow: false
+      })
+      .position(13.5, VALLEY_WATER_Y, 0)
+  );
+
+  // Stepping ford stones across river at z = -12
+  const fordRockSpec = mergeRawMeshes([paintMeshColors(icosphereFacetMesh(0.9, 1, 0.16, 8), "#8f8b80")]);
+  const fordTransforms: AuraTransformSpec[] = [];
+  for (let i = 0; i < 8; i++) {
+    const fx = 8.2 + i * 1.45;
+    const fz = -12 + Math.sin(i * 1.3) * 0.85;
+    fordTransforms.push({ position: [fx, VALLEY_WATER_Y + 0.08, fz], scale: [1.1, 0.34, 1.0], rotation: [0, i * 0.7, 0] });
+  }
+  s.add(instances.custom(fordRockSpec, { name: "ford-stones", transforms: fordTransforms, material: MAT_MOSS_ROCK }));
+
+  // Slanting golden morning sunbeams + drifting golden pollen/firefly motes in the clearing
+  s.add(
+    effects.volumetricBeam({
+      name: "valley-sunbeam-1",
+      position: [-12, 16.5, -16],
+      direction: [0.42, -0.88, -0.22],
+      length: 22,
+      endRadius: 5.8,
+      color: "#ffebb2",
+      intensity: 0.42
+    })
+  );
+  s.add(
+    effects.volumetricBeam({
+      name: "valley-sunbeam-2",
+      position: [-3.5, 17, -9],
+      direction: [0.36, -0.9, -0.25],
+      length: 23,
+      endRadius: 6.5,
+      color: "#ffe49e",
+      intensity: 0.34
+    })
+  );
+  s.add(
+    effects
+      .particles({
+        name: "valley-pollen",
+        emitter: "ambient",
+        color: "#ffe894",
+        particleCount: 160,
+        radius: 16,
+        height: 5.5,
+        intensity: 0.55,
+        speed: 0.2
+      })
+      .position(-2.0, 1.6, -21.0)
+  );
+
+  // Hero's hermitage cottage + Kolam courtyard chalk lotus + Seated Meditating Sage + Peacock Boulder + Hero Banyan
+  const [hx, , hz] = VALLEY_LANDMARKS.hut;
+  const [kx, , kz] = VALLEY_LANDMARKS.spawn;
+  const [sgx, , sgz] = VALLEY_LANDMARKS.sage;
+  const [prx, , prz] = VALLEY_LANDMARKS.peacockRock;
+  const [hbx, , hbz] = VALLEY_LANDMARKS.heroBanyan;
+  const [gx, , gz] = VALLEY_LANDMARKS.thornGate;
+
+  s.add(
+    geometry
+      .custom(buildKolamInlaySpec(), { name: "valley-kolam", material: MAT_WHITE_CHALK, castShadow: false, receiveShadow: true })
+      .position(kx, valleyHeight(kx, kz) + 0.02, kz)
+  );
+
+  if (useIdol) {
+    s.add(
+      idolModelNode(assets.rmForestHut, "valley-hut", {
+        position: [hx, valleyHeight(hx, hz) - 0.1, hz],
+        rotation: [0, -0.65, 0],
+        scale: 1.05
+      })
+    );
+    // Colossal hero sunlit Banyan overarching the meditating sage on the right of the opening frame
+    s.add(
+      idolModelNode(assets.rmSunlitBanyan, "hero-banyan", {
+        position: [hbx, valleyHeight(hbx, hbz) - 0.2, hbz],
+        rotation: [0, 0.85, 0],
+        scale: 1.38
+      })
+    );
+    // Wide mossy granite meditation boulder + serene seated cross-legged Elder Sage facing the hero
+    const sageGroundY = valleyHeight(sgx, sgz);
+    const sageYaw = Math.atan2(kx - sgx, kz - sgz);
+    s.add(
+      idolModelNode(assets.rmMossBoulder, "sage-boulder", {
+        position: [sgx, sageGroundY - 0.12, sgz],
+        rotation: [0, 0.35, 0],
+        scale: 1.35
+      })
+    );
+    s.add(
+      idolModelNode(assets.rmMeditatingSage, "elder-sage", {
+        position: [sgx, sageGroundY + 0.78, sgz],
+        rotation: [0, sageYaw, 0],
+        scale: 0.92
+      })
+    );
+    // Smooth mossy granite perch boulder right in front of the hero for the iridescent peacock
+    s.add(
+      idolModelNode(assets.rmMossBoulder, "peacock-boulder", {
+        position: [prx, valleyHeight(prx, prz) - 0.08, prz],
+        rotation: [0, 1.25, 0],
+        scale: 1.1
+      })
+    );
+    s.add(buildIdolThornGateGroup("thorn-gate").position(gx, valleyHeight(gx, gz), gz));
+  } else {
+    s.add(buildForestHutNode("valley-hut").position(hx, valleyHeight(hx, hz), hz).rotate(0, -0.55, 0));
+    s.add(buildElderSageNode("elder-sage").position(sgx, valleyHeight(sgx, sgz), sgz).rotate(0, 2.4, 0));
+    s.add(buildThornGateNode("thorn-gate").position(gx, valleyHeight(gx, gz), gz));
+  }
+
+  // Lifelike rigged wildlife (Spotted Chital Deer in clearing, Indian Blue Peacock on mossy boulder, Golden Deer in eastern meadow)
+  for (const w of sim.wildlife) {
+    if (useIdol) {
+      const asset =
+        w.kind === "peacock"
+          ? assets.ebPeacock
+          : w.kind === "goldenDeer"
+            ? assets.rmGoldenDeer
+            : assets.ebSpottedDeer;
+      const h = w.kind === "peacock" ? 1.22 : w.kind === "goldenDeer" ? 1.36 : 1.32;
+      s.add(
+        idolModelNode(asset, w.id, {
+          position: [w.x, w.y, w.z],
+          rotation: [0, w.yaw, 0],
+          scale: riggedScaleFor(asset, h)
+        })
+      );
+    } else if (w.kind === "peacock") {
+      s.add(buildPeacockNode(w.id).position(w.x, w.y, w.z).rotate(0, w.yaw, 0));
+    } else {
+      s.add(buildDeerNode(w.id, w.kind === "goldenDeer").position(w.x, w.y, w.z).rotate(0, w.yaw, 0));
+    }
+  }
+
+  // Instanced sunlit Banyan trees synced 1:1 with VALLEY_TREE_SPOTS solid physics colliders!
+  const treeTransforms: AuraTransformSpec[] = VALLEY_TREE_SPOTS.map(([tx, tz, sc], i) => ({
+    position: [tx, valleyHeight(tx, tz) - 0.2, tz],
+    rotation: [0, hashDet(i) * Math.PI * 2, 0],
+    scale: [sc, sc, sc]
+  }));
+
+  if (useIdol) {
+    s.add(
+      instances.model(assets.rmSunlitBanyan, {
+        name: "valley-banyans",
+        transforms: treeTransforms,
+        scaleMode: "world",
+        castShadow: true,
+        receiveShadow: true
+      })
+    );
+
+    // Dense continuous wildflower & sunlit meadow grass borders framing the earthen courtyard + meadows (1 GPU draw call!)
+    const flowerTransforms: AuraTransformSpec[] = [];
+    // 1. Curated lush ring around the opening earthen clearing (matches storybook meadow border!)
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      // Leave clean open walk gaps toward the north trail & eastern ford
+      const rad = 8.4 + hashDet(i * 11 + 3) * 2.2;
+      const fx = -2.0 + Math.cos(a) * rad;
+      const fz = -23.5 + Math.sin(a) * rad;
+      if (Math.abs(fx) < 2.2 && fz > -20) continue; // open northern path
+      if (Math.hypot(fx - kx, fz - kz) < 5.6) continue; // keep Kolam crisp & clear
+      if (Math.hypot(fx - sgx, fz - sgz) < 2.0) continue;
+      if (Math.hypot(fx - prx, fz - prz) < 1.8) continue;
+      if (Math.hypot(fx - hx, fz - hz) < 3.4) continue;
+      const sc = 0.85 + hashDet(i * 7 + 2) * 0.45;
+      flowerTransforms.push({
+        position: [fx, valleyHeight(fx, fz) - 0.05, fz],
+        rotation: [0, a * 1.9, 0],
+        scale: [sc, sc, sc]
+      });
+    }
+    // 2. Valley-wide sunlit wildflower & grass patches
+    for (let i = 0; i < 72; i++) {
+      const angle = hashDet(i * 5 + 1) * Math.PI * 2;
+      const rad = 11.5 + hashDet(i * 5 + 2) * 34;
+      const fx = Math.cos(angle) * rad;
+      const fz = Math.sin(angle) * rad;
+      const rx = valleyRiverCenterX(fz);
+      if (Math.abs(fx - rx) < valleyRiverHalfWidth(fz) + 2.0) continue;
+      if (Math.hypot(fx + 2.0, fz + 23.5) < 8.8) continue;
+      if (Math.abs(fx) < 2.8 && fz > -24 && fz < 39) continue;
+      const sc = 0.78 + hashDet(i * 5 + 3) * 0.6;
+      flowerTransforms.push({
+        position: [fx, valleyHeight(fx, fz) - 0.05, fz],
+        rotation: [0, angle * 2.3, 0],
+        scale: [sc, sc, sc]
+      });
+    }
+    s.add(
+      instances.model(assets.rmMeadowFlowers, {
+        name: "valley-flowers",
+        transforms: flowerTransforms,
+        scaleMode: "world",
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
+
+    // Secondary fern accents nestled beneath the banyans and along the riverbanks (1 GPU draw call!)
+    const fernTransforms: AuraTransformSpec[] = [];
+    for (let i = 0; i < 58; i++) {
+      const angle = hashDet(i * 3 + 17) * Math.PI * 2;
+      const rad = 9.0 + hashDet(i * 3 + 19) * 35;
+      const fx = Math.cos(angle) * rad;
+      const fz = Math.sin(angle) * rad;
+      const rx = valleyRiverCenterX(fz);
+      if (Math.abs(fx - rx) < valleyRiverHalfWidth(fz) + 1.6) continue;
+      if (Math.hypot(fx + 2.0, fz + 23.5) < 8.4) continue;
+      const sc = 0.75 + hashDet(i * 3 + 23) * 0.65;
+      fernTransforms.push({
+        position: [fx, valleyHeight(fx, fz) - 0.04, fz],
+        rotation: [0, angle * 2.1, 0],
+        scale: [sc, sc, sc]
+      });
+    }
+    s.add(
+      instances.model(assets.rmFernClump, {
+        name: "valley-ferns",
+        transforms: fernTransforms,
+        scaleMode: "world",
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
+
+    // Dramatic sandstone rim cliffs + majestic hilltop sandstone citadel on the distant horizon
+    const cliffTransforms: AuraTransformSpec[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.18;
+      const r = 76 + hashDet(i + 50) * 14;
+      cliffTransforms.push({
+        position: [Math.cos(a) * r, -6, Math.sin(a) * r],
+        rotation: [0, a, 0],
+        scale: [0.85 + hashDet(i) * 0.35, 0.72 + hashDet(i + 9) * 0.35, 0.85]
+      });
+    }
+    s.add(
+      instances.model(assets.rmCanyonSpire, {
+        name: "valley-cliffs",
+        transforms: cliffTransforms,
+        scaleMode: "world",
+        castShadow: false,
+        receiveShadow: false
+      })
+    );
+    s.add(
+      idolModelNode(assets.rmSandstoneCitadel, "valley-citadel", {
+        position: [44, 8, 108],
+        rotation: [0, -0.45, 0],
+        scale: 1.58,
+        castShadow: false,
+        receiveShadow: false
+      })
+    );
+  } else {
+    const treeSlots = buildBanyanTreeSpec("valley");
+    s.add(instances.custom(mergeRawMeshes([treeSlots[0]!.mesh]), { name: "valley-trunks", transforms: treeTransforms, material: MAT_BARK, castShadow: true }));
+    s.add(instances.custom(mergeRawMeshes([treeSlots[1]!.mesh]), { name: "valley-canopies", transforms: treeTransforms, material: MAT_LEAF_VALLEY, castShadow: true }));
+
+    const grassBlade = (rotY: number, tilt: number, h: number) =>
+      transformMesh(paintMeshColors(latheMesh([[0.08, 0], [0.055, h * 0.45], [0.015, h]], 5), "#5ea832"), {
+        pos: [Math.sin(rotY) * 0.14, 0, Math.cos(rotY) * 0.14],
+        rot: [tilt, rotY, tilt * 0.4]
+      });
+    const grassTuftSpec = mergeRawMeshes([grassBlade(0, 0.24, 0.46), grassBlade(1.25, 0.28, 0.52), grassBlade(2.5, 0.22, 0.44), grassBlade(3.75, 0.26, 0.5), grassBlade(5.0, 0.25, 0.42)]);
+    const blossomSpec = mergeRawMeshes([
+      transformMesh(icosphereSmoothMesh(0.11, 1), { pos: [0, 0.22, 0], scale: [1.1, 0.72, 1.1] }),
+      transformMesh(icosphereSmoothMesh(0.09, 1), { pos: [0.14, 0.17, 0.08], scale: [1.1, 0.72, 1.1] })
+    ]);
+    const gTf: AuraTransformSpec[] = [];
+    const mTf: AuraTransformSpec[] = [];
+    const hTf: AuraTransformSpec[] = [];
+    for (let i = 0; i < 120; i++) {
+      const a = hashDet(i * 3 + 1) * Math.PI * 2;
+      const rad = 6.2 + hashDet(i * 3 + 2) * 38;
+      const fx = Math.cos(a) * rad;
+      const fz = Math.sin(a) * rad;
+      if (Math.abs(fx - valleyRiverCenterX(fz)) < valleyRiverHalfWidth(fz) + 1.6) continue;
+      const tf: AuraTransformSpec = { position: [fx, valleyHeight(fx, fz), fz], rotation: [0, a, 0], scale: [1, 1, 1] };
+      if (i % 5 === 0) mTf.push(tf);
+      else if (i % 7 === 0) hTf.push(tf);
+      else gTf.push(tf);
+    }
+    s.add(instances.custom(grassTuftSpec, { name: "valley-grass", transforms: gTf, material: MAT_GRASS_TUFT, castShadow: false }));
+    s.add(instances.custom(blossomSpec, { name: "valley-marigolds", transforms: mTf, material: MAT_MARIGOLD, castShadow: false }));
+    s.add(instances.custom(blossomSpec, { name: "valley-hibiscus", transforms: hTf, material: MAT_HIBISCUS, castShadow: false }));
+
+    const cliffSpec = buildCliffSpireSpec(11, 11, 22);
+    const cliffTransforms: AuraTransformSpec[] = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + 0.15;
+      const r = 64 + hashDet(i + 50) * 14;
+      cliffTransforms.push({ position: [Math.cos(a) * r, -2, Math.sin(a) * r], rotation: [0, a, 0], scale: [1.3, 1.1, 1.2] });
+    }
+    s.add(instances.custom(cliffSpec, { name: "valley-cliffs", transforms: cliffTransforms, material: MAT_SANDSTONE, castShadow: false }));
+    s.add(geometry.custom(buildDistantCitadelSpec(), { name: "valley-citadel", material: MAT_SANDSTONE, castShadow: false }).position(-58, 12, 108).rotate(0, 0.45, 0));
+  }
+}
+
+function addForestWorld(s: AuraSceneBuilder, _sim: EmberbowSim, useIdol: boolean): void {
+  const cMoss = srgbTuple("#e4f0e0");
+  const cDirt = srgbTuple("#cbb69c");
+  const cStone = srgbTuple("#bcc2b8");
+
+  const terrainSpec = buildTerrainMeshSpec(
+    "ramayan-terrain-forest-v2",
+    68,
+    92,
+    48,
+    60,
+    0,
+    2,
+    forestHeight,
+    (x, _y, z) => {
+      const onTrail = Math.abs(x) < 3.4 && z < 8;
+      const inArena = Math.hypot(x, z - 20) < 15.5;
+      if (inArena) return mixRgb(cDirt, cStone, 0.35);
+      if (onTrail) return cDirt;
+      return cMoss;
+    }
+  );
+  s.add(
+    geometry.custom(terrainSpec, {
+      name: "forest-terrain",
+      material: material.pbr({
+        color: "#ffffff",
+        texture: assets.rmForestMoss,
+        sampling: { wrap: "repeat" },
+        textureAnisotropy: 8,
+        roughness: 0.94,
+        metallic: 0.0
+      }),
+      receiveShadow: true,
+      castShadow: false
+    })
+  );
+
+  // Colossal mossy rainforest canopy trees synced 1:1 with FOREST_TREE_SPOTS solid physics colliders!
+  const transforms: AuraTransformSpec[] = FOREST_TREE_SPOTS.map(([tx, tz, sc], i) => ({
+    position: [tx, forestHeight(tx, tz) - 0.65, tz],
+    rotation: [0, i * 1.1, 0],
+    scale: [sc, sc, sc]
+  }));
+
+  if (useIdol) {
+    s.add(
+      instances.model(assets.rmShadowTree, {
+        name: "forest-shadow-trees",
+        transforms,
+        scaleMode: "world",
+        castShadow: true,
+        receiveShadow: true
+      })
+    );
+  } else {
+    const treeSlots = buildBanyanTreeSpec("shadow");
+    s.add(instances.custom(mergeRawMeshes([treeSlots[0]!.mesh]), { name: "forest-trunks", transforms, material: MAT_BARK_DARK, castShadow: true }));
+    s.add(instances.custom(mergeRawMeshes([treeSlots[1]!.mesh]), { name: "forest-canopies", transforms, material: MAT_LEAF_SHADOW, castShadow: true }));
+  }
+
+  // Atmospheric sun shafts piercing the emerald shadow canopy
+  s.add(
+    effects.volumetricBeam({
+      name: "forest-shaft-1",
+      position: [-6, 17, -14],
+      direction: [0.22, -0.95, 0.18],
+      length: 22,
+      endRadius: 5.5,
+      color: "#d4f0be",
+      intensity: 0.65
+    })
+  );
+  s.add(
+    effects.volumetricBeam({
+      name: "forest-shaft-2",
+      position: [4, 16, 19],
+      direction: [-0.15, -0.96, 0.12],
+      length: 24,
+      endRadius: 7.5,
+      color: "#c2e8b8",
+      intensity: 0.72
+    })
+  );
+
+  // Flickering crimson war-banner torches synced 1:1 with FOREST_TORCH_SPOTS solid physics colliders
+  for (let i = 0; i < FOREST_TORCH_SPOTS.length; i++) {
+    const [tx, tz] = FOREST_TORCH_SPOTS[i]!;
+    if (useIdol) {
+      s.add(buildIdolBannerTorch(`forest-torch-${i}`, true).position(tx, forestHeight(tx, tz), tz).rotate(0, i % 2 === 0 ? 0.4 : -0.4, 0));
+    } else {
+      s.add(buildBannerTorchNode(`forest-torch-${i}`, true).position(tx, forestHeight(tx, tz), tz).rotate(0, i % 2 === 0 ? 0.4 : -0.4, 0));
+    }
+  }
+
+  // Bioluminescent emerald mushroom clusters along the mossy trail (1 GPU instanced draw call!)
+  const mushTransforms: AuraTransformSpec[] = [];
+  for (let i = 0; i < 30; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const mx = side * (4.2 + hashDet(i * 5 + 1) * 7.2);
+    const mz = -30 + hashDet(i * 5 + 2) * 58;
+    const sc = useIdol ? 0.75 + hashDet(i * 5 + 3) * 0.65 : 0.28 + hashDet(i * 5 + 3) * 0.34;
+    mushTransforms.push({ position: [mx, forestHeight(mx, mz) - 0.03, mz], scale: [sc, sc, sc], rotation: [0, i * 1.3, 0] });
+  }
+  if (useIdol) {
+    s.add(
+      instances.model(assets.rmGlowingMushroom, {
+        name: "forest-mushrooms",
+        transforms: mushTransforms,
+        scaleMode: "world",
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
+  } else {
+    const mushSpec = mergeRawMeshes([latheMesh([[0.08, 0], [0.06, 0.34], [0.34, 0.36], [0.24, 0.56], [0.02, 0.64]], 10)]);
+    s.add(instances.custom(mushSpec, { name: "forest-mushrooms", transforms: mushTransforms, material: MAT_BIO_MUSHROOM, castShadow: false }));
+  }
+
+  // Towering 3.45 m Ash-Club Fiend Boss + live held War Club + slam telegraph ring
+  if (useIdol) {
+    s.add(
+      idolModelNode(assets.ebAshFiendBoss, "boss-fiend", {
+        position: FOREST_LANDMARKS.bossSpawn,
+        rotation: [0, Math.PI, 0],
+        scale: riggedScaleFor(assets.ebAshFiendBoss, HUMANOID_TARGET_HEIGHT.ebAshFiendBoss)
+      })
+    );
+    s.add(
+      idolModelNode(assets.ebWarClub, "boss-fiend-weapon", {
+        position: [FOREST_LANDMARKS.bossSpawn[0] + 1.1, FOREST_LANDMARKS.bossSpawn[1] + 1.2, FOREST_LANDMARKS.bossSpawn[2]],
+        scale: 1.0,
+        castShadow: true,
+        receiveShadow: false
+      })
+    );
+  } else {
+    s.add(buildBossFiendNode("boss-fiend").position(FOREST_LANDMARKS.bossSpawn[0], FOREST_LANDMARKS.bossSpawn[1], FOREST_LANDMARKS.bossSpawn[2]));
+  }
+
+  s.add(
+    primitives
+      .torus({
+        name: "boss-telegraph",
+        size: [1, 1, 1],
+        material: MAT_EMBER_GLOW,
+        castShadow: false
+      })
+      .position(0, -100, 0)
+      .rotate(Math.PI / 2, 0, 0)
+      .scale([0.01, 0.01, 0.01])
+      .runtime({ id: "boss-telegraph" })
+  );
+
+  // Northern Crag Portal archway (opens once boss is defeated)
+  const [px, , pz] = FOREST_LANDMARKS.cragPortal;
+  if (useIdol) {
+    s.add(buildIdolThornGateGroup("crag-portal").position(px, forestHeight(px, pz), pz));
+  } else {
+    s.add(buildThornGateNode("crag-portal").position(px, forestHeight(px, pz), pz));
+  }
+}
+
+function addCragWorld(s: AuraSceneBuilder, useIdol: boolean): void {
+  const cPlum = srgbTuple("#68475a");
+  const cStep = srgbTuple("#8f5d66");
+  const cRim = srgbTuple("#b87562");
+
+  const terrainSpec = buildTerrainMeshSpec(
+    "ramayan-terrain-crag",
+    32,
+    46,
+    36,
+    56,
+    0,
+    2,
+    cragHeight,
+    (x, y, _z) => {
+      if (Math.abs(x) < 4.5) return mixRgb(cStep, cRim, y / 8);
+      return mixRgb(cPlum, cStep, y / 8);
+    }
+  );
+  s.add(
+    geometry.custom(terrainSpec, {
+      name: "crag-terrain",
+      material: material.pbr({ color: "#ffffff", roughness: 0.86 }),
+      receiveShadow: true,
+      castShadow: false
+    })
+  );
+
+  // Stratified sunset cliff walls framing an open blazing golden sky behind the Golden Sun-Eagle!
+  if (useIdol) {
+    const cliffTransforms: AuraTransformSpec[] = [
+      { position: [-23, -8, 2], scale: [0.58, 0.72, 0.65], rotation: [0, 0.3, 0] },
+      { position: [23, -8, 2], scale: [0.58, 0.72, 0.65], rotation: [0, -0.4, 0] },
+      { position: [-42, -16, 48], scale: [1.05, 1.1, 1.0], rotation: [0, 0.8, 0] },
+      { position: [44, -14, 54], scale: [1.08, 1.15, 1.05], rotation: [0, -0.6, 0] }
+    ];
+    s.add(
+      instances.model(assets.rmCanyonSpire, {
+        name: "crag-cliffs",
+        transforms: cliffTransforms,
+        scaleMode: "world",
+        castShadow: false,
+        receiveShadow: false
+      })
+    );
+  } else {
+    const spireSpec = buildCliffSpireSpec(23, 8.5, 28);
+    const cliffTransforms: AuraTransformSpec[] = [
+      { position: [-15.5, -4, 4], scale: [1.1, 0.85, 1.3], rotation: [0, 0.3, 0] },
+      { position: [15.5, -4, 4], scale: [1.1, 0.85, 1.3], rotation: [0, -0.4, 0] },
+      { position: [-34, -14, 48], scale: [2.1, 1.65, 2.0], rotation: [0, 0.8, 0] },
+      { position: [36, -12, 54], scale: [2.2, 1.7, 2.1], rotation: [0, -0.6, 0] }
+    ];
+    s.add(instances.custom(spireSpec, { name: "crag-cliffs", transforms: cliffTransforms, material: MAT_CRAG_STONE, castShadow: false }));
+  }
+
+  // Giant stick nest + Majestic Golden Sun-Eagle perched at the summit!
+  const [ex, ey, ez] = CRAG_LANDMARKS.eagleNest;
+  s.add(
+    primitives
+      .torus({ name: "eagle-nest", size: [4.8, 4.8, 1.2], material: MAT_BARK_DARK, castShadow: true })
+      .position(ex, ey - 0.15, ez)
+      .rotate(Math.PI / 2, 0, 0)
+  );
+  if (useIdol) {
+    s.add(
+      idolModelNode(assets.ebSunEagle, "crag-eagle", {
+        position: [ex, ey + 0.15, ez],
+        rotation: [0, Math.PI, 0],
+        scale: 1.08,
+        castShadow: true,
+        receiveShadow: true
+      })
+    );
+    s.add(buildIdolBannerTorch("crag-flag-l", true).position(-6.5, cragHeight(-6.5, 11), 11).rotate(0, 0.5, 0));
+    s.add(buildIdolBannerTorch("crag-flag-r", true).position(6.5, cragHeight(6.5, 11), 11).rotate(0, -0.5, 0));
+  } else {
+    s.add(buildSunEagleNode("crag-eagle", false).position(ex, ey + 1.45, ez).rotate(0, Math.PI, 0).scale([1.18, 1.18, 1.18]));
+    s.add(buildBannerTorchNode("crag-flag-l", true).position(-6.5, cragHeight(-6.5, 11), 11).rotate(0, 0.5, 0));
+    s.add(buildBannerTorchNode("crag-flag-r", true).position(6.5, cragHeight(6.5, 11), 11).rotate(0, -0.5, 0));
+  }
+}
+
+function addFlightWorld(s: AuraSceneBuilder, sim: EmberbowSim, useIdol: boolean): void {
+  // Colossal Golden Sun-Eagle soaring overhead with twin hanging harness ropes carrying the hero!
+  if (useIdol) {
+    s.add(
+      idolModelNode(assets.ebSunEagle, "flight-eagle", {
+        position: [0, 17, 0],
+        rotation: [1.14, 0, 0],
+        scale: 1.06,
+        castShadow: true,
+        receiveShadow: true
+      })
+    );
+    s.add(
+      geometry
+        .custom(buildFlightHarnessSpec(), { name: "flight-harness", material: MAT_LEATHER, castShadow: false })
+        .position(0, 17, 0)
+        .runtime({ id: "flight-harness" })
+    );
+  } else {
+    s.add(buildSunEagleNode("flight-eagle", true).position(0, 17, 0));
+  }
+
+  // Misty cream-rose cloud sea + billowing soft cloud banks drifting below the canyon spires
+  s.add(
+    primitives
+      .plane({
+        name: "flight-cloud-sea",
+        size: [260, 1, FLIGHT_LENGTH + 260],
+        material: material.pbr({ color: "#ebd8cf", roughness: 0.96, emissive: "#c49ca6", emissiveIntensity: 0.18 }),
+        castShadow: false,
+        receiveShadow: false
+      })
+      .position(0, -13, FLIGHT_LENGTH * 0.45)
+  );
+  const cloudPuffSpec = mergeRawMeshes([
+    transformMesh(icosphereSmoothMesh(8.5, 2), { pos: [0, 0, 0], scale: [1.5, 0.42, 1.3] }),
+    transformMesh(icosphereSmoothMesh(6.2, 2), { pos: [7.5, -0.6, 2.5], scale: [1.4, 0.38, 1.2] }),
+    transformMesh(icosphereSmoothMesh(5.8, 2), { pos: [-7.0, -0.8, -2.0], scale: [1.35, 0.36, 1.25] })
+  ]);
+  const cloudTransforms: AuraTransformSpec[] = [];
+  for (let i = 0; i < 48; i++) {
+    const cz = -15 + i * 19;
+    const cx = (hashDet(i * 7 + 1) - 0.5) * 62;
+    const cy = -11.5 + hashDet(i * 7 + 2) * 3.8;
+    const sc = 0.85 + hashDet(i * 7 + 3) * 0.9;
+    cloudTransforms.push({ position: [cx, cy, cz], rotation: [0, i * 0.9, 0], scale: [sc, sc, sc] });
+  }
+  s.add(
+    instances.custom(cloudPuffSpec, {
+      name: "flight-cloud-banks",
+      transforms: cloudTransforms,
+      material: material.pbr({ color: "#f6e7df", roughness: 0.96, emissive: "#d9b4ba", emissiveIntensity: 0.24 }),
+      castShadow: false
+    })
+  );
+
+  // Towering rose-terracotta sandstone canyon pillars lining BOTH sides of the 860 m canyon (1 draw call!)
+  if (useIdol) {
+    const pillarTransforms: AuraTransformSpec[] = [];
+    for (let i = 0; i < 36; i++) {
+      const z = -20 + i * 26;
+      const leftX = -52 - hashDet(i * 2 + 1) * 18;
+      const rightX = 52 + hashDet(i * 2 + 2) * 18;
+      const sL = 0.72 + hashDet(i * 4 + 1) * 0.42;
+      const sR = 0.72 + hashDet(i * 4 + 2) * 0.42;
+      pillarTransforms.push({ position: [leftX, -18, z], rotation: [0, i * 0.85, 0], scale: [sL * 0.9, sL * 1.45, sL * 0.95] });
+      pillarTransforms.push({ position: [rightX, -18, z + 11], rotation: [0, -i * 0.75, 0], scale: [sR * 0.9, sR * 1.45, sR * 0.95] });
+    }
+    s.add(
+      instances.model(assets.rmCanyonSpire, {
+        name: "flight-canyon-pillars",
+        transforms: pillarTransforms,
+        scaleMode: "world",
+        castShadow: false,
+        receiveShadow: false
+      })
+    );
+  } else {
+    const pillarSpec = buildCliffSpireSpec(37, 11, 56);
+    const pillarTransforms: AuraTransformSpec[] = [];
+    for (let i = 0; i < 42; i++) {
+      const z = -20 + i * 23;
+      const leftX = -38 - hashDet(i * 2 + 1) * 20;
+      const rightX = 38 + hashDet(i * 2 + 2) * 20;
+      const hL = 0.8 + hashDet(i * 4 + 1) * 0.9;
+      const hR = 0.8 + hashDet(i * 4 + 2) * 0.9;
+      pillarTransforms.push({ position: [leftX, -18, z], rotation: [0, i * 0.8, 0], scale: [1.1 + hashDet(i) * 0.5, hL, 1.2] });
+      pillarTransforms.push({ position: [rightX, -18, z + 8], rotation: [0, -i * 0.7, 0], scale: [1.1 + hashDet(i + 7) * 0.5, hR, 1.2] });
+    }
+    s.add(instances.custom(pillarSpec, { name: "flight-canyon-pillars", transforms: pillarTransforms, material: MAT_SANDSTONE, castShadow: false }));
+  }
+
+  // Sculpted sandstone cliff mesas supporting each of the 5 enemy canyon camps (matching canyon spires!)
+  if (useIdol) {
+    const mesaTransforms: AuraTransformSpec[] = sim.camps.map((c, idx) => ({
+      position: [c.x, c.y - 31.5, c.z],
+      rotation: [0, idx * 1.3, 0],
+      scale: [0.48, 0.76, 0.48]
+    }));
+    s.add(
+      instances.model(assets.rmCanyonSpire, {
+        name: "flight-camp-mesas",
+        transforms: mesaTransforms,
+        scaleMode: "world",
+        castShadow: false,
+        receiveShadow: true
+      })
+    );
+  } else {
+    const mesaSpec = mergeRawMeshes([
+      latheMesh(
+        [
+          [7.5, -24],
+          [8.5, -2],
+          [9.0, 0],
+          [0.1, 0]
+        ],
+        10
+      )
+    ]);
+    const mesaTransforms: AuraTransformSpec[] = sim.camps.map((c) => ({
+      position: [c.x, c.y, c.z]
+    }));
+    s.add(instances.custom(mesaSpec, { name: "flight-camp-mesas", transforms: mesaTransforms, material: MAT_SANDSTONE, castShadow: false }));
+  }
+
+  // 12 Glowing Golden Rings of Light along the canyon!
+  for (const r of sim.rings) {
+    s.add(
+      primitives
+        .torus({
+          name: `flight-ring-${r.id}`,
+          size: [r.radius * 2, r.radius * 2, 0.55],
+          material: MAT_GOLD_GLOW,
+          castShadow: false
+        })
+        .position(r.x, r.y, r.z)
+        .runtime({ id: `flight-ring-${r.id}` })
+    );
+  }
+
+  // Towering Golden Light of the Way Home beacon (activates when all 5 camps are freed!)
+  s.add(
+    primitives
+      .cylinder({
+        name: "way-home-beacon",
+        size: [9, 70, 9],
+        material: material.lightBeam({ color: "#ffe27a", intensity: 2.0, falloff: 1.4, edgeSoftness: 0.6 }),
+        castShadow: false
+      })
+      .position(0, 18, FLIGHT_LENGTH - 35)
+      .scale([0.01, 0.01, 0.01])
+      .runtime({ id: "way-home-beacon" })
+  );
+}
+
+/** Mutates every live runtime node handle from the interpolated presentation state + sim state. */
+export function syncWorldHandles(
+  app: AuraApp,
+  sim: EmberbowSim,
+  shown: PresentedState,
+  meta: ActWorldMeta,
+  impactOffset: readonly [number, number, number],
+  impactFovDelta: number
+): void {
+  const p = sim.player;
+  const t = shown.t;
+
+  // 1. Camera pose + impact trauma shake & FOV kick
+  app.camera?.setPose({
+    position: [
+      shown.camera.posX + impactOffset[0],
+      shown.camera.posY + impactOffset[1],
+      shown.camera.posZ + impactOffset[2]
+    ],
+    target: [shown.camera.lookX, shown.camera.lookY, shown.camera.lookZ],
+    fov: Math.max(36, Math.min(82, shown.camera.fov + impactFovDelta))
+  });
+
+  // 2. Hero pose + HY-Motion skeletal animation + live palm-anchored Recurve Bow
+  const hero = app.nodes.get("hero");
+  if (hero) {
+    const heroPos: [number, number, number] =
+      sim.act === "flight"
+        ? [shown.flightX + shown.harnessSwayX, shown.flightY - 3.35, shown.flightZ + shown.harnessSwayZ]
+        : [shown.playerX, shown.playerY + (p.prayTimer > 0 ? -0.35 : 0), shown.playerZ];
+
+    if (meta.useIdol) {
+      const heroYaw = sim.act === "flight" ? shown.playerYaw : shown.playerBodyYaw;
+      hero.setPosition(heroPos[0], heroPos[1], heroPos[2]);
+      if (sim.act === "flight") {
+        hero.setRotation(0.14 + p.flightSpeed * 0.004, heroYaw, shown.flightBank * 0.4);
+      } else {
+        hero.setRotation(0, heroYaw, 0);
+      }
+      const palms = driveHeroIdol(hero, p, sim.act, heroPos, heroYaw, t);
+      const bowNode = app.nodes.get("hero-bow");
+      if (bowNode) {
+        if (palms) {
+          // ebRecurveBow is centered at its leather grip (y=0), so palm position ALWAYS anchors the grip!
+          const aimingOrDrawing = p.drawing || p.aiming;
+          if (aimingOrDrawing) {
+            bowNode.setPosition(palms.leftPalmWorld[0], palms.leftPalmWorld[1], palms.leftPalmWorld[2]);
+            bowNode.setRotation(0.08, heroYaw + Math.PI * 0.5, 0.06);
+          } else if (p.meleeTimer > 0) {
+            bowNode.setPosition(palms.leftPalmWorld[0], palms.leftPalmWorld[1], palms.leftPalmWorld[2]);
+            bowNode.setRotation(1.1, heroYaw + Math.PI * 0.5, 0.22);
+          } else {
+            // Relaxed natural horizontal/angled forest carry right through the left palm at hip height
+            bowNode.setPosition(palms.leftPalmWorld[0], palms.leftPalmWorld[1], palms.leftPalmWorld[2]);
+            bowNode.setRotation(1.36, heroYaw + 0.16, 0.08);
+          }
+          bowNode.setScale([0.92, 0.92, 0.92]);
+        } else {
+          bowNode.setPosition(heroPos[0], heroPos[1] + 0.5, heroPos[2]);
+          bowNode.setScale([0.001, 0.001, 0.001]);
+        }
+      }
+    } else {
+      const armL = app.nodes.get("hero-arm-l");
+      const armR = app.nodes.get("hero-arm-r");
+      const legL = app.nodes.get("hero-leg-l");
+      const legR = app.nodes.get("hero-leg-r");
+      hero.setPosition(heroPos[0], heroPos[1], heroPos[2]);
+      if (sim.act === "flight") {
+        hero.setRotation(0.18 + p.flightSpeed * 0.005, shown.playerYaw, shown.flightBank * 0.45);
+        legL?.setRotation(-0.28 + Math.sin(t * 4.2) * 0.1, 0, 0.06);
+        legR?.setRotation(-0.22 - Math.sin(t * 4.2) * 0.1, 0, -0.06);
+      } else {
+        const rollPitch = p.dodgeTimer > 0 ? ((0.46 - p.dodgeTimer) / 0.46) * Math.PI * 2 : 0;
+        hero.setRotation(rollPitch, shown.playerYaw, 0);
+        const stride = p.grounded && p.speedPlanar > 0.35 ? Math.sin(shown.stridePhase) * Math.min(0.68, p.speedPlanar * 0.07) : 0;
+        legL?.setRotation(stride, 0, 0);
+        legR?.setRotation(-stride, 0, 0);
+      }
+      if (p.meleeTimer > 0) {
+        const swing = Math.sin(((0.32 - p.meleeTimer) / 0.32) * Math.PI) * 1.45;
+        armL?.setRotation(-1.15, swing * (p.meleeStep % 2 === 0 ? -1 : 1), 0.35);
+        armR?.setRotation(-0.6, -swing * 0.5, 0);
+      } else if (p.drawing || p.aiming) {
+        armL?.setRotation(-1.45, 0.25, 0.08);
+        armR?.setRotation(-1.42, -0.35 - shown.drawCharge * 0.48, -0.15);
+      } else {
+        const armSwing = p.grounded && p.speedPlanar > 0.35 ? Math.sin(shown.stridePhase) * 0.42 : Math.sin(t * 1.8) * 0.04;
+        armL?.setRotation(-armSwing * 0.45 - 0.18, 0, 0.08);
+        armR?.setRotation(armSwing * 0.65, 0, -0.06);
+      }
+    }
+  }
+
+  // 3. Sun-Eagle animation (Crag perched breathing + Flight soaring, banking, & wing-beat heave!)
+  if (sim.act === "flight") {
+    const eagle = app.nodes.get("flight-eagle");
+    const bob = Math.sin(t * 2.8) * 0.22 + (p.flightFlapTimer > 0 ? Math.sin((p.flightFlapTimer / 0.42) * Math.PI) * 0.55 : 0);
+    if (eagle) {
+      if (meta.useIdol) {
+        // Horizontal soaring pose with subtle wingbeat heave & canyon banking
+        const flapPitch = p.flightFlapTimer > 0 ? -0.16 * Math.sin((p.flightFlapTimer / 0.42) * Math.PI) : Math.sin(t * 2.8) * 0.05;
+        eagle.setPosition(shown.flightX, shown.flightY - 0.55 + bob, shown.flightZ - 1.5);
+        eagle.setRotation(1.14 + p.flightVy * -0.02 + flapPitch, 0, shown.flightBank * 0.9);
+        const wingFlex = 1.06 + Math.sin(t * 3.4) * 0.03;
+        eagle.setScale([wingFlex, 1.06, 1.06]);
+      } else {
+        eagle.setPosition(shown.flightX, shown.flightY + bob, shown.flightZ);
+        eagle.setRotation(p.flightVy * -0.025, 0, shown.flightBank);
+        const wingL = app.nodes.get("flight-eagle-wing-l");
+        const wingR = app.nodes.get("flight-eagle-wing-r");
+        const flapBoost = p.flightFlapTimer > 0 ? Math.sin((p.flightFlapTimer / 0.42) * Math.PI) * 0.62 : Math.sin(t * 3.1) * 0.18;
+        wingL?.setRotation(0, 0, flapBoost);
+        wingR?.setRotation(0, 0, -flapBoost);
+      }
+    }
+    const harness = app.nodes.get("flight-harness");
+    if (harness) {
+      harness.setPosition(shown.flightX, shown.flightY + bob * 0.5, shown.flightZ);
+      harness.setRotation(0, 0, shown.flightBank * 0.5);
+    }
+
+    // Rings of Light spin + shrink when collected
+    for (const r of sim.rings) {
+      const rn = app.nodes.get(`flight-ring-${r.id}`);
+      if (!rn) continue;
+      if (r.collected) {
+        rn.setScale([0.001, 0.001, 0.001]);
+      } else {
+        const pulse = 1 + Math.sin(t * 3.5 + r.id) * 0.06;
+        rn.setScale([pulse, pulse, 1]);
+        rn.setRotation(0, Math.sin(t * 1.2 + r.id) * 0.15, t * 0.8 + r.id);
+      }
+    }
+
+    // Way Home golden beacon
+    const wayHome = app.nodes.get("way-home-beacon");
+    if (wayHome) {
+      if (sim.flightWayHomeActive) {
+        wayHome.setPosition(0, 22, sim.flightWayHomeZ);
+        const sPulse = 1 + Math.sin(t * 3.2) * 0.12;
+        wayHome.setScale([sPulse, 1, sPulse]);
+      } else {
+        wayHome.setScale([0.001, 0.001, 0.001]);
+      }
+    }
+  } else if (sim.act === "crag") {
+    if (meta.useIdol) {
+      const cragEagle = app.nodes.get("crag-eagle");
+      const [ex, ey, ez] = CRAG_LANDMARKS.eagleNest;
+      cragEagle?.setPosition(ex, ey + 0.15 + Math.sin(t * 1.6) * 0.09, ez);
+      cragEagle?.setRotation(Math.sin(t * 1.2) * 0.04, Math.PI, Math.sin(t * 0.9) * 0.03);
+    } else {
+      const wingL = app.nodes.get("crag-eagle-wing-l");
+      const wingR = app.nodes.get("crag-eagle-wing-r");
+      const breathe = Math.sin(t * 1.7) * 0.08 - 0.52;
+      wingL?.setRotation(0, 0.28, breathe);
+      wingR?.setRotation(0, -0.28, -breathe);
+    }
+  }
+
+  // 4. Shrines pulse
+  for (const sh of sim.shrines) {
+    const beam = app.nodes.get(`${sh.id}-beam`);
+    if (beam) {
+      const sBeam = (sh.discovered ? 1.1 : 0.85) + sh.pulse * 0.6 + Math.sin(t * 2.4) * 0.08;
+      beam.setScale([sBeam, 1, sBeam]);
+    }
+  }
+
+  // 5. Hearth flames + Thorn Gate + Valley Elder Sage & Wildlife
+  for (const camp of sim.camps) {
+    const flame = app.nodes.get(`hearth-${camp.id}-flame`);
+    if (flame) {
+      if (camp.lit) {
+        const flicker = 0.92 + Math.sin(t * 12 + camp.id * 2) * 0.14;
+        flame.setScale([1.08, flicker * 1.18, 1.08]);
+        flame.setRotation(0, t * 1.5, 0);
+      } else {
+        flame.setScale([0.001, 0.001, 0.001]);
+      }
+    }
+  }
+
+  if (sim.act === "valley") {
+    if (meta.useIdol) {
+      driveElderSageIdol(app.nodes.get("elder-sage"), t);
+    }
+    const thorns = app.nodes.get("thorn-gate-thorns");
+    const portal = app.nodes.get("thorn-gate-portal");
+    if (sim.thornGateOpen) {
+      thorns?.setScale([0.001, 0.001, 0.001]);
+      portal?.setScale([1, 1, 1]);
+    } else {
+      thorns?.setScale([1, 1, 1]);
+      portal?.setScale([0.001, 0.001, 0.001]);
+    }
+    for (const w of sim.wildlife) {
+      const wn = app.nodes.get(w.id);
+      if (!wn) continue;
+      if (meta.useIdol) {
+        wn.setPosition(w.x, w.y, w.z);
+        wn.setRotation(0, w.yaw, 0);
+        driveWildlifeIdol(wn, w);
+      } else {
+        const hop = w.kind === "peacock" ? 0 : Math.abs(Math.sin(t * 2.5 + w.phase)) * 0.08;
+        wn.setPosition(w.x, w.y + hop, w.z);
+        wn.setRotation(0, w.yaw, 0);
+      }
+    }
+  }
+
+  // 6. Boss (Act 2: Ash-Club Fiend + live held War Club)
+  if (sim.act === "forest") {
+    const bossNode = app.nodes.get("boss-fiend");
+    const bossWeapon = app.nodes.get("boss-fiend-weapon");
+    const clubArm = app.nodes.get("boss-fiend-club-arm");
+    const tele = app.nodes.get("boss-telegraph");
+    const portalThorns = app.nodes.get("crag-portal-thorns");
+    const portalVeil = app.nodes.get("crag-portal-portal");
+
+    if (sim.boss.phase === "dead") {
+      bossNode?.setPosition(shown.bossX, shown.bossY - 4.5, shown.bossZ);
+      bossNode?.setScale([0.001, 0.001, 0.001]);
+      bossWeapon?.setScale([0.001, 0.001, 0.001]);
+      tele?.setScale([0.001, 0.001, 0.001]);
+      portalThorns?.setScale([0.001, 0.001, 0.001]);
+      portalVeil?.setScale([1, 1, 1]);
+    } else {
+      portalThorns?.setScale([1, 1, 1]);
+      portalVeil?.setScale([0.001, 0.001, 0.001]);
+
+      if (sim.boss.phase === "windup") {
+        const slamX = sim.boss.x + Math.sin(sim.boss.yaw) * 1.8;
+        const slamZ = sim.boss.z + Math.cos(sim.boss.yaw) * 1.8;
+        const slamY = terrainHeight("forest", slamX, slamZ) + 0.12;
+        const r = sim.boss.attackKind === "leap" ? 5.2 : 4.5;
+        tele?.setPosition(slamX, slamY, slamZ);
+        tele?.setScale([r, r, 0.25]);
+      } else {
+        tele?.setScale([0.001, 0.001, 0.001]);
+      }
+
+      if (meta.useIdol) {
+        const bossPos: [number, number, number] = [shown.bossX, shown.bossY, shown.bossZ];
+        bossNode?.setPosition(bossPos[0], bossPos[1], bossPos[2]);
+        bossNode?.setRotation(sim.boss.phase === "staggered" ? 0.28 : 0, shown.bossYaw, 0);
+        const rightPalm = driveBossIdol(bossNode, sim.boss, bossPos, shown.bossYaw, t);
+        if (bossWeapon && rightPalm) {
+          const swingPitch = sim.boss.phase === "windup" ? -0.9 : sim.boss.phase === "striking" ? 1.35 : 0.32;
+          bossWeapon.setPosition(rightPalm[0], rightPalm[1] - 0.35, rightPalm[2]);
+          bossWeapon.setRotation(swingPitch, shown.bossYaw, -0.18);
+          bossWeapon.setScale([1.0, 1.0, 1.0]);
+        }
+      } else {
+        const bob = sim.boss.phase === "staggered" ? -0.35 : Math.sin(t * 4) * 0.08;
+        bossNode?.setPosition(shown.bossX, shown.bossY + bob, shown.bossZ);
+        bossNode?.setRotation(sim.boss.phase === "staggered" ? 0.35 : 0, shown.bossYaw, 0);
+        bossNode?.setScale([1, 1, 1]);
+        if (sim.boss.phase === "windup") clubArm?.setRotation(-2.35, 0, -0.2);
+        else if (sim.boss.phase === "striking") clubArm?.setRotation(0.85, 0, 0.15);
+        else if (sim.boss.phase === "roaring") clubArm?.setRotation(-1.8 + Math.sin(t * 16) * 0.25, 0, -0.4);
+        else clubArm?.setRotation(-0.35 + Math.sin(t * 3) * 0.14, 0, -0.08);
+      }
+    }
+  }
+
+  // 7. Enemies (HY-Motion skeletal poses + palm-anchored Demon Spears)
+  for (const e of sim.enemies) {
+    const en = app.nodes.get(e.id);
+    const weap = app.nodes.get(`${e.id}-weapon`);
+    if (!en) continue;
+    if (e.state === "dead") {
+      en.setPosition(e.x, e.y - 4.5, e.z);
+      en.setScale([0.001, 0.001, 0.001]);
+      weap?.setScale([0.001, 0.001, 0.001]);
+      continue;
+    }
+    if (meta.useIdol) {
+      const recoil = e.hurtFlash > 0 ? -0.32 * (e.hurtFlash / 0.25) : e.state === "reeling" ? -0.26 : 0;
+      const hitJitter = e.hurtFlash > 0 ? Math.sin(t * 70) * 0.08 : 0;
+      en.setPosition(e.x + hitJitter, e.y, e.z);
+      en.setRotation(recoil, e.yaw, hitJitter * 0.8);
+      const rightPalm = driveEnemyIdol(en, e, t);
+      if (weap && rightPalm) {
+        const spearTilt = e.state === "striking" ? 1.25 : e.state === "windup" ? 0.55 : 0.22;
+        const sc = e.kind === "footman" ? 1.0 : 0.92;
+        weap.setPosition(rightPalm[0], rightPalm[1] - 0.85, rightPalm[2]);
+        weap.setRotation(spearTilt, e.yaw, 0.08);
+        weap.setScale([sc, sc, sc]);
+      }
+    } else {
+      const baseScale = e.kind === "giant" ? 1.85 : e.kind === "footman" ? 1.15 : 1.0;
+      const bounce = e.state === "closing" ? Math.abs(Math.sin(t * 9)) * 0.12 : 0;
+      const lean = e.state === "windup" ? -0.3 : e.state === "striking" ? 0.35 : e.state === "reeling" ? -0.42 : 0;
+      en.setPosition(e.x, e.y + bounce, e.z);
+      en.setRotation(lean, e.yaw, 0);
+      en.setScale([baseScale, baseScale, baseScale]);
+    }
+  }
+
+  // 8. Pooled projectiles
+  const activeProj = sim.projectiles.filter((pr) => pr.active);
+  let arrowIdx = 0;
+  let boulderIdx = POOL_PROJECTILES - 6;
+  const usedSlots = new Set<number>();
+  for (const pr of activeProj) {
+    let slot = -1;
+    if (pr.kind === "boulder") {
+      if (boulderIdx < POOL_PROJECTILES) slot = boulderIdx++;
+    } else if (arrowIdx < POOL_PROJECTILES - 6) {
+      slot = arrowIdx++;
+    }
+    if (slot < 0) continue;
+    usedSlots.add(slot);
+    const pn = app.nodes.get(`proj-${slot}`);
+    if (!pn) continue;
+    pn.setPosition(pr.x, pr.y, pr.z);
+    const yaw = Math.atan2(pr.vx, pr.vz);
+    const pitch = -Math.atan2(pr.vy, Math.hypot(pr.vx, pr.vz));
+    pn.setRotation(pitch, yaw, pr.kind === "boulder" ? t * 4 : 0);
+    if (pr.kind === "boulder") {
+      pn.setScale([1.35, 1.35, 1.35]);
+    } else if (pr.kind === "fire") {
+      pn.setScale([2.2, 2.2, 3.0]);
+    } else {
+      pn.setScale([1.6, 1.6, 2.6]);
+    }
+  }
+  for (let i = 0; i < POOL_PROJECTILES; i++) {
+    if (usedSlots.has(i)) continue;
+    const pn = app.nodes.get(`proj-${i}`);
+    pn?.setPosition(0, -100, 0);
+    pn?.setScale([0.001, 0.001, 0.001]);
+  }
+
+  // 9. Pooled burst VFX (incl. sweeping golden horizontal melee slash crescent!)
+  for (let i = 0; i < POOL_BURSTS; i++) {
+    const bn = app.nodes.get(`burst-${i}`);
+    if (!bn) continue;
+    const b = sim.bursts[i];
+    if (!b) {
+      bn.setPosition(0, -100, 0);
+      bn.setScale([0.001, 0.001, 0.001]);
+      continue;
+    }
+    const frac = Math.min(1, b.age / Math.max(0.05, b.duration));
+    const r = b.radius * (0.3 + frac * 0.85) * (1 - frac * 0.42);
+    bn.setPosition(b.x, b.y, b.z);
+    if (b.kind === "slash") {
+      bn.setScale([r * 1.15, 0.14, r * 1.15]);
+    } else {
+      bn.setScale([r, b.kind === "slam" || b.kind === "wind" ? r * 0.25 : r * 0.72, r]);
+    }
+  }
+}

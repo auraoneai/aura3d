@@ -1,10 +1,10 @@
 # Game names
 
-Status: 5.6.0 (2026-11-19). The site shows exactly 30 live games. The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
+Status: 5.7.2 (2026-11-22). The site shows exactly 31 live games. The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
 
 No title, page title, meta description, Open Graph or Twitter tag, HUD text, loading screen or index card uses "Aura3D port", "port", "reconstruction" or another game's name. The renamed ports are mapped in `tools/showcase-port-pages/names.json`; `node tools/showcase-port-pages/rename.mjs` applies it (idempotent) and `node tools/showcase-port-pages/sync.mjs` recomposes the app pages. New games add a row to the catalog and to this table.
 
-## The 30 live games
+## The 31 live games
 
 | Public name | App folder | Play URL | Guide page | Genre | Final screens | One-line pitch |
 |---|---|---|---|---|---|---|
@@ -38,6 +38,7 @@ No title, page title, meta description, Open Graph or Twitter tag, HUD text, loa
 | Splat Turf | `apps/showcase-splat-turf` | `/apps/showcase-splat-turf/` | `/games/splat-turf/` | Arcade | `evidence/splat-turf/screens/final/` | Paint your way along six lanes. Keep the tank topped up and protect your trail from eraser bots. |
 | Polarity Orbs | `apps/showcase-polarity-orbs` | `/apps/showcase-polarity-orbs/` | `/games/polarity-orbs/` | Arcade | `evidence/polarity-orbs/screens/final/` | Flip between red and blue to collect matching orbs. Time the switch as the opposite charge approaches. |
 | Beat Hopper | `apps/showcase-beat-hopper` | `/apps/showcase-beat-hopper/` | `/games/beat-hopper/` | Platformer | `evidence/beat-hopper/screens/final/` | Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. |
+| Ramayan | `apps/showcase-ramayan` | `/apps/showcase-ramayan/` | `/games/ramayan/` | Action | `evidence/ramayan/screens/final/` | Wield your bow across a sunlit valley, shadow wood, sunset crag and canyon sky-flight. |
 
 Folder names, package names, test ids and `window.__AURA_*__` hooks keep their old identifiers. The guide path is derived by `tools/site/game-guide.mjs` (last URL segment, `showcase-` prefix dropped).
 

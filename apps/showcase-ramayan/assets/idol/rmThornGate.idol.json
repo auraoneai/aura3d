@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmThornGate",
+  "generatedAt": "2026-11-23T01:19:34.054Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205f9-14d7-7543-afa2-bc63d5472a17",
+      "prompt": "A monumental ancient mossy sandstone forest ruin temple archway gate: two massive weathered carved stone pillars with stepped temple capitals supporting a grand wide semicircular stone voussoir arch draped in creeping green forest moss, completely open central doorway passage. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205f9-d379-7943-b44f-87c2176d887f",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1576758,
+        "num_faces": 3154164,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A monumental ancient mossy sandstone forest ruin temple archway gate: two massive weathered carved stone pillars with stepped temple capitals supporting a grand wide semicircular stone voussoir arch draped in creeping green forest moss, completely open central doorway passage. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "background",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "background",
+    "size": {
+      "height": 8.8
+    },
+    "maxVerts": 14000,
+    "tex": 1024,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 8.731,
+    "size": [
+      8.714,
+      8.8,
+      3.284
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4745996,
+    "after": 2806596
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmThornGate.glb",
+  "sizeBytes": 2806596,
+  "preview": "artifacts/idol/ramayan-world/rmThornGate/views.png",
+  "work": "artifacts/idol/ramayan-world/rmThornGate",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

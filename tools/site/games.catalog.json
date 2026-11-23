@@ -487,6 +487,22 @@
     "detail": "The simulation checks the runner’s feet against the actual height of the speaker crate. A well-timed jump earns extra hang time to clear the obstacle.",
     "source": "apps/showcase-beat-hopper/src/sim.ts"
    }
+  },
+  {
+   "appFolder": "showcase-ramayan",
+   "previewSlug": "ramayan",
+   "url": "/apps/showcase-ramayan/",
+   "title": "Ramayan",
+   "genre": "action",
+   "verification": "playable",
+   "evidenceFolder": "ramayan",
+   "text": "Third-person mythic bow-action and golden eagle sky-flight adventure across four acts: relight three valley hearths to earn spirit arrows, battle the Ash-Club Fiend in the Shadow Wood, ascend Sunset Crag, and soar through canyon rings with aerial archery and 360-degree aiming.",
+   "guide": {
+    "summary": "Wield your bow across a sunlit valley, shadow wood, sunset crag and canyon sky-flight.",
+    "heading": "How aerial slow-motion archery works",
+    "detail": "Drawing or loosing an arrow while airborne triggers a brief time-scale drop in the fixed-step simulation, giving the player room to line up a headshot before landing.",
+    "source": "apps/showcase-ramayan/src/sim.ts"
+   }
   }
  ]
 }

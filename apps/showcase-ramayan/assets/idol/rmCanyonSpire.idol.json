@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmCanyonSpire",
+  "generatedAt": "2026-11-23T01:23:26.727Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fe-3f32-7143-92dc-1a204b70c6b4",
+      "prompt": "A towering dramatic sculpted rose-terracotta Deccan sandstone canyon mesa rock pillar: rugged wind-carved vertical cliff tower with crisp horizontal sedimentary strata bands of burnt sienna, warm rose terracotta, ochre, and dusky plum rock, naturally weathered flat eroded top. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fe-fc82-7123-b936-bcbec32e8224",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1115840,
+        "num_faces": 2231776,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A towering dramatic sculpted rose-terracotta Deccan sandstone canyon mesa rock pillar: rugged wind-carved vertical cliff tower with crisp horizontal sedimentary strata bands of burnt sienna, warm rose terracotta, ochre, and dusky plum rock, naturally weathered flat eroded top. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "background",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "background",
+    "size": {
+      "height": 42
+    },
+    "maxVerts": 12000,
+    "tex": 1024,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 42.347,
+    "size": [
+      37.438,
+      42,
+      41.515
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3559288,
+    "after": 1782208
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmCanyonSpire.glb",
+  "sizeBytes": 1782208,
+  "preview": "artifacts/idol/ramayan-world/rmCanyonSpire/views.png",
+  "work": "artifacts/idol/ramayan-world/rmCanyonSpire",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

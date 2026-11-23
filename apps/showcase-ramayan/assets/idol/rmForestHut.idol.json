@@ -1,0 +1,74 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmForestHut",
+  "generatedAt": "2026-11-23T01:28:16.083Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a20601-0f35-72d1-999b-5fb4ac54fdd5",
+      "prompt": "A solid complete rustic ancient Indian forest hermitage cottage hut: thick solid round warm terracotta-ochre clay walls with one wooden front doorway and small shuttered window, topped by a thick solid sweeping conical golden-brown woven straw thatched roof overhanging the walls, resting on a low circular dressed stone foundation, two small clay water pots beside the door. Solid complete house silhouette. Rich stylized architectural miniature realism: solid plaster walls, dense woven thatch straw roof, warm sunlit tones, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a20601-afd6-73a2-8117-0e8adb99b610",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 41,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 2103458,
+        "num_faces": 4210040,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A solid complete rustic ancient Indian forest hermitage cottage hut: thick solid round warm terracotta-ochre clay walls with one wooden front doorway and small shuttered window, topped by a thick solid sweeping conical golden-brown woven straw thatched roof overhanging the walls, resting on a low circular dressed stone foundation, two small clay water pots beside the door. Solid complete house silhouette. Rich stylized architectural miniature realism: solid plaster walls, dense woven thatch straw roof, warm sunlit tones, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "background",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "background",
+    "size": {
+      "height": 5.2
+    },
+    "maxVerts": 14000,
+    "tex": 1024,
+    "seed": 41,
+    "style": "Rich stylized architectural miniature realism: solid plaster walls, dense woven thatch straw roof, warm sunlit tones, physically based materials, high detail"
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 4.405,
+    "size": [
+      5.273,
+      5.2,
+      5.065
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4146860,
+    "after": 2334380
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmForestHut.glb",
+  "sizeBytes": 2334380,
+  "preview": "artifacts/idol/ramayan-world/rmForestHut/views.png",
+  "work": "artifacts/idol/ramayan-world/rmForestHut",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

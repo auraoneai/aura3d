@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmHearthAltar",
+  "generatedAt": "2026-11-23T01:18:13.564Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205f9-14d7-7021-857c-5e0e60e1aa1b",
+      "prompt": "An ancient carved sandstone sacred fire-altar brazier bowl (yagna kund): wide stepped octagonal carved stone base with subtle lotus petal relief, deep sculpted sandstone fire basin filled with crossed charred dark hardwood logs and glowing ember ashes. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205f9-c8a8-7e92-a4e3-8eb67db98b31",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 2528578,
+        "num_faces": 5059228,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "An ancient carved sandstone sacred fire-altar brazier bowl (yagna kund): wide stepped octagonal carved stone base with subtle lotus petal relief, deep sculpted sandstone fire basin filled with crossed charred dark hardwood logs and glowing ember ashes. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 1.45
+    },
+    "maxVerts": 8000,
+    "tex": 1024,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.509,
+    "size": [
+      1.749,
+      1.45,
+      1.665
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4903400,
+    "after": 2967256
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmHearthAltar.glb",
+  "sizeBytes": 2967256,
+  "preview": "artifacts/idol/ramayan-world/rmHearthAltar/views.png",
+  "work": "artifacts/idol/ramayan-world/rmHearthAltar",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

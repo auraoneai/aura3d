@@ -1,0 +1,7 @@
+# Ramayan — evidence
+
+- **Claim label:** candidate / bounded, playable. No pixel-parity claims.
+- **Capture method:** real-GPU headless Chrome (`--headless=new`, ANGLE Metal on Apple M4 Max) over loopback CDP against the production build (`apps/showcase-ramayan/dist` / `marketing/dist/apps/showcase-ramayan/`), viewports `1280×720`, `390×844`, and `1440×900` (card).
+- **Assets & motion:** 28 locally admitted fal.ai Idol Max 3D GLBs + 2 seamless terrain PBR textures (`apps/showcase-ramayan/aura.assets.json`, `apps/showcase-ramayan/src/aura-assets.ts`, validated with `@aura3d/cli assets validate`), 12 `fal-ai/hunyuan-motion` skeletal clips (`src/art/motion.generated.ts`), 3 looping `fal-ai/lyria2` orchestral tracks + splash WebP (`public/ramayan-media/`).
+- **Deterministic checks:** `pnpm --dir apps/showcase-ramayan typecheck`, `pnpm vitest run tests/unit/ramayan/` (sim determinism, act progression, obstacle collision, camera-relative movement, aerial slow-mo bow shot), `pnpm --dir apps/showcase-ramayan build`, `route-health.json`, `node tools/game-checks/run.mjs ramayan`, and `node marketing/scripts/check-site.mjs`.
+- **Final frames:** `evidence/ramayan/screens/final/` (`1280-01-title.jpg` through `1280-06-flight.jpg`, `390-01-title.jpg`, `390-02-valley.jpg`, `card-1x.jpg` `720×450`, `card-2x.jpg` `1440×900`), mirrored to `public/previews/showcase-index/ramayan{.webp,@2x.webp}` and `marketing/public/previews/showcase-index/ramayan{.webp,@2x.webp}`.

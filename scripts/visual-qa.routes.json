@@ -247,6 +247,11 @@
       "name": "showcase-beat-hopper",
       "path": "/apps/showcase-beat-hopper/",
       "noScroll": true
+    },
+    {
+      "name": "showcase-ramayan",
+      "path": "/apps/showcase-ramayan/",
+      "noScroll": true
     }
   ]
 }

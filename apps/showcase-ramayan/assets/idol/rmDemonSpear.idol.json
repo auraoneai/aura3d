@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmDemonSpear",
+  "generatedAt": "2026-11-23T01:21:47.957Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fc-27ad-7963-ab4a-62bcc298caed",
+      "prompt": "A fierce ancient mythic demon war spear standing upright vertically: wrapped dark ironwood shaft with beaten bronze collar rings, short frayed crimson cloth tassel tied beneath a broad serrated forged-iron leaf spear blade. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fc-aee1-7dc1-9cc2-87ac47d1e8bd",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 118466,
+        "num_faces": 236936,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A fierce ancient mythic demon war spear standing upright vertically: wrapped dark ironwood shaft with beaten bronze collar rings, short frayed crimson cloth tassel tied beneath a broad serrated forged-iron leaf spear blade. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "weapon",
+  "admitRole": "weapon",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "weapon",
+    "size": {
+      "height": 2.25
+    },
+    "maxVerts": 6000,
+    "tex": 1024,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 2.268,
+    "size": [
+      0.287,
+      2.25,
+      0.167
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 2244696,
+    "after": 1415248
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmDemonSpear.glb",
+  "sizeBytes": 1415248,
+  "preview": "artifacts/idol/ramayan-world/rmDemonSpear/views.png",
+  "work": "artifacts/idol/ramayan-world/rmDemonSpear",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

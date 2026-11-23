@@ -83,7 +83,8 @@ const showcaseRoutes = [
   "showcase-number-surge",
   "showcase-splat-turf",
   "showcase-polarity-orbs",
-  "showcase-beat-hopper"
+  "showcase-beat-hopper",
+  "showcase-ramayan"
 ];
 
 const retiredPrototypeRoutes = [

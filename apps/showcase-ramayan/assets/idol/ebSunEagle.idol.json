@@ -1,0 +1,75 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "emberbow",
+  "key": "ebSunEagle",
+  "generatedAt": "2026-11-23T01:18:51.718Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fa-14ef-7c51-bb52-d76c0f586316",
+      "prompt": "A colossal majestic mythic Golden Sun-Eagle soaring in level flight with both huge feathered wings spread wide and straight horizontally to the sides: richly layered golden-amber, warm ochre, and burnished copper wing feathers tapering into dark espresso-brown fanned primary wingtips, soft cream-gold chest plumage, noble fierce eagle head with hooked golden beak and keen amber eyes, ornate beaten gold collar ring around the neck, fanned golden-brown tail feathers, strong golden talons tucked neatly below the chest, viewed cleanly from front-three-quarter slightly above with symmetric outstretched wings. Rich stylized mythic-adventure creature model: crisp individually sculpted layered golden and bronze eagle feathers, realistic keratin beak and talons, warm sunlit sheen, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fa-9ef4-7242-9c86-bc54dc10b0dd",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 17,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 506648,
+        "num_faces": 1013324,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A colossal majestic mythic Golden Sun-Eagle soaring in level flight with both huge feathered wings spread wide and straight horizontally to the sides: richly layered golden-amber, warm ochre, and burnished copper wing feathers tapering into dark espresso-brown fanned primary wingtips, soft cream-gold chest plumage, noble fierce eagle head with hooked golden beak and keen amber eyes, ornate beaten gold collar ring around the neck, fanned golden-brown tail feathers, strong golden talons tucked neatly below the chest, viewed cleanly from front-three-quarter slightly above with symmetric outstretched wings. Rich stylized mythic-adventure creature model: crisp individually sculpted layered golden and bronze eagle feathers, realistic keratin beak and talons, warm sunlit sheen, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "hero",
+  "admitRole": "hero",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "hero",
+    "size": {
+      "maxDim": 9.4
+    },
+    "front": "+x",
+    "tex": 2048,
+    "seed": 17,
+    "style": "Rich stylized mythic-adventure creature model: crisp individually sculpted layered golden and bronze eagle feathers, realistic keratin beak and talons, warm sunlit sheen, physically based materials, high detail"
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 9.482,
+    "size": [
+      9.4,
+      4.958,
+      1.807
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 5913940,
+    "after": 3807628
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol/ebSunEagle.glb",
+  "sizeBytes": 3807628,
+  "preview": "artifacts/idol/emberbow/ebSunEagle/views.png",
+  "work": "artifacts/idol/emberbow/ebSunEagle",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37,
+  "renormalizedAt": "2026-11-23T01:22:36.516Z"
+}

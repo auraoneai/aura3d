@@ -1,0 +1,98 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmDemonFootman",
+  "generatedAt": "2026-11-23T01:21:12.055Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fb-6e78-7e43-a5df-7d251701f422",
+      "prompt": "A heavy armored mythic forest Rakshasa demon champion warrior standing in a clean T-pose: broad muscular dark slate-bronze body, ornate hammered dark bronze shoulder pauldrons and chest strap, swept-back curved ivory horns and fierce fangs, glowing amber eyes, pleated deep crimson war kilt with bronze belt buckle, heavy hammered bronze shin guards and bracers, barefoot. Original mythic fantasy warrior design, empty hands. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single full-body figure, head to feet in frame with margin, centered, standing in a T-pose: arms straight out horizontally to the sides, legs straight and apart at shoulder width, feet flat pointing forward, front view facing the camera, even soft studio lighting, no cast shadow, plain light-grey seamless background. Plain clothing back. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fb-f89d-70a2-8cf1-d15f5933e324",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024,
+        "rig": true,
+        "animations": [
+          "idle",
+          "walk",
+          "run"
+        ]
+      },
+      "usd": 0.25,
+      "meshStats": {
+        "num_vertices": 732418,
+        "num_faces": 1464844,
+        "watertight": true
+      },
+      "rig": {
+        "succeeded": true,
+        "num_bones": 46,
+        "animations": [
+          "idle",
+          "walk",
+          "run"
+        ]
+      }
+    }
+  ],
+  "prompt": "A heavy armored mythic forest Rakshasa demon champion warrior standing in a clean T-pose: broad muscular dark slate-bronze body, ornate hammered dark bronze shoulder pauldrons and chest strap, swept-back curved ivory horns and fierce fangs, glowing amber eyes, pleated deep crimson war kilt with bronze belt buckle, heavy hammered bronze shin guards and bracers, barefoot. Original mythic fantasy warrior design, empty hands. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single full-body figure, head to feet in frame with margin, centered, standing in a T-pose: arms straight out horizontally to the sides, legs straight and apart at shoulder width, feet flat pointing forward, front view facing the camera, even soft studio lighting, no cast shadow, plain light-grey seamless background. Plain clothing back. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "enemy",
+  "admitRole": "enemy",
+  "rig": true,
+  "skin": {
+    "pass": false,
+    "repaired": true,
+    "report": "FAIL  refit  (height 0.99 m, 3 clip(s) x 10 poses)\n  material                                 tris    max stretch   over limit   flaps\n  material0                                30000         5.6x        1140      0\n  bind-pose mismatch (SKIN_BIND_MISMATCH): bone_44 65% off-axis, bone_40 50% off-axis\n  ERROR material0 (mesh 0 prim 0): 1140 of 30000 triangles stretch past 1.6x their rest edges (worst 5.6x) in the played clips (SKIN_STRETCH). Bridging triangles between parts that move independently, or a mesh bound in a different pose than its skeleton. Run assets repair-skin.\n  warn  2 bone(s) are not inside the mesh they move: bone_44 (vertices 0.053 m off a 0.081 m bone), bone_40 (vertices 0.044 m off a 0.087 m bone) (SKIN_BIND_MISMATCH). The mesh was modelled in a different pose than the skeleton assumes (typically mid-stride), so every clip rotates the limbs about joints off the limb. Rebuild the limbs in the skeleton's pose (assets repair-skin --rebuild-limbs) or re-rig.",
+    "repairLog": "skin check still fails after repair: SKIN_STRETCH, SKIN_BIND_MISMATCH\nBind-pose mismatch on bone_44, bone_40: the mesh was modelled in a different pose than the skeleton assumes. Weight smoothing and triangle cuts only mask it. For a recognised humanoid run repair-skin --rebuild-limbs (rebuilds the legs in the skeleton's pose); otherwise rebuild the limbs in your DCC tool or regenerate and re-rig the model in the pose the skeleton assumes.\nStill failing after smooth-bridges: SKIN_STRETCH, SKIN_BIND_MISMATCH. Cutting stretched triangles opens holes; prefer --rebuild-limbs or re-rigging.\nRe-admit the repaired file with `aura3d assets add` (it gets a new hash); do not edit the manifest by hand."
+  },
+  "settings": {
+    "kind": "character",
+    "rig": true,
+    "animations": [
+      "idle",
+      "walk",
+      "run"
+    ],
+    "role": "enemy",
+    "size": {
+      "height": 2.05
+    },
+    "tex": 1024,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1,
+    "sceneScale": 2.072,
+    "size": [
+      1,
+      0.99,
+      0.269
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4966972,
+    "after": 3575468
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmDemonFootman.glb",
+  "sizeBytes": 3575468,
+  "preview": "artifacts/idol/ramayan-world/rmDemonFootman/views.png",
+  "work": "artifacts/idol/ramayan-world/rmDemonFootman",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.42
+}

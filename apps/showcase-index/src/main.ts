@@ -375,6 +375,17 @@ const apps = [
     primitiveStatus: "primary-subject-proxy",
     claimStatus: "bounded",
     notes: "Three-lane rhythm runner on a 132 BPM beat grid: swipe or press left/right to change lanes and dodge walls, tap to hop over blocks and gaps or hold to duck under bars inside PERFECT and GOOD timing windows, and grab beat orbs. Procedural geometry and sim-driven synth sequencer; see evidence/beat-hopper/README.md."
+  },
+  {
+    id: "showcase-ramayan",
+    route: "/apps/showcase-ramayan/",
+    routeHealth: "/apps/showcase-ramayan/route-health.json",
+    classification: "candidate",
+    publicShowcase: true,
+    primaryAssetStatus: "typed-primary-assets",
+    primitiveStatus: "within-stated-role",
+    claimStatus: "bounded",
+    notes: "Third-person mythic bow-action and golden eagle sky-flight adventure across four acts: Valley hearths, Shadow Wood Ash-Club Fiend boss fight, Sunset Crag ascent, and Canyon Sky-Flight. Typed fal Idol 3D assets, HY-Motion clips, Lyria2 orchestral tracks, and procedural audio; see evidence/ramayan/README.md."
   }
 ] as const;
 

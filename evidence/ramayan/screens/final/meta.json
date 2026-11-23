@@ -1,0 +1,22 @@
+{
+  "meta": {
+    "showcase-ramayan": {
+      "source": "Headless Chrome (--headless=new), real GPU (Apple M4 Max, ANGLE Metal) over loopback CDP",
+      "states": [
+        "1280-01-title",
+        "1280-02-valley",
+        "1280-03-action",
+        "1280-04-forest",
+        "1280-05-crag",
+        "1280-06-flight",
+        "390-01-title",
+        "390-02-valley",
+        "card-1x",
+        "card-2x"
+      ],
+      "results": "All four acts (Sunlit Valley, Shadow Wood boss fight, Sunset Crag ascent, Canyon Sky-Flight) verified on real Metal GPU with 28 fal Idol Max GLBs, 12 HY-Motion clips, 3 Lyria2 act tracks, 360-degree mouse/swipe/keyboard aiming, bullet-time aerial archery, and solid circle-obstacle collision.",
+      "errors": "none (console errors: 0, page exceptions: 0, network 404s: 0)",
+      "capturedAt": "2026-11-22"
+    }
+  }
+}

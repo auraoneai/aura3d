@@ -1,0 +1,98 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmGoldenDeer",
+  "generatedAt": "2026-11-23T01:22:02.142Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fc-a8e0-7b42-911b-36e81f0e7b1b",
+      "prompt": "A mythic radiant Golden Deer (Swarna Mriga) standing gracefully on all four slender hoofed legs: sleek luminous burnished gold-and-amber shimmering coat with subtle golden dappled glow along the flanks, pale ivory throat, serene dark expressive eyes, elegant delicate branching golden-ivory antlers. Mythic lifelike wildlife realism: shimmering burnished gold natural deer fur coat with soft warm luster, sculpted golden-ivory antlers, realistic slender deer anatomy, physically based materials, high detail. Single full-body creature, entire body in frame with margin, centered, standing still in a neutral pose on all its legs, legs straight and clearly separated, three-quarter side view, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fd-314d-7ea0-ae57-e3d8f6b33a08",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024,
+        "rig": true,
+        "animations": [
+          "idle",
+          "walk"
+        ]
+      },
+      "usd": 0.25,
+      "meshStats": {
+        "num_vertices": 457916,
+        "num_faces": 915828,
+        "watertight": true
+      },
+      "rig": {
+        "succeeded": true,
+        "num_bones": 46,
+        "animations": [
+          "idle",
+          "walk"
+        ]
+      }
+    }
+  ],
+  "prompt": "A mythic radiant Golden Deer (Swarna Mriga) standing gracefully on all four slender hoofed legs: sleek luminous burnished gold-and-amber shimmering coat with subtle golden dappled glow along the flanks, pale ivory throat, serene dark expressive eyes, elegant delicate branching golden-ivory antlers. Mythic lifelike wildlife realism: shimmering burnished gold natural deer fur coat with soft warm luster, sculpted golden-ivory antlers, realistic slender deer anatomy, physically based materials, high detail. Single full-body creature, entire body in frame with margin, centered, standing still in a neutral pose on all its legs, legs straight and clearly separated, three-quarter side view, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "character",
+  "admitRole": "character",
+  "rig": true,
+  "skin": {
+    "pass": false,
+    "repaired": true,
+    "report": "FAIL  refit  (height 0.99 m, 2 clip(s) x 10 poses)\n  material                                 tris    max stretch   over limit   flaps\n  material0                                30000        2.93x          50      0\n  bind-pose mismatch (SKIN_BIND_MISMATCH): bone_0 48% off-axis, bone_36 52% off-axis, bone_41 49% off-axis\n  ERROR material0 (mesh 0 prim 0): 50 of 30000 triangles stretch past 1.6x their rest edges (worst 2.93x) in the played clips (SKIN_STRETCH). Bridging triangles between parts that move independently, or a mesh bound in a different pose than its skeleton. Run assets repair-skin.\n  warn  3 bone(s) are not inside the mesh they move: bone_0 (vertices 0.04 m off a 0.083 m bone), bone_36 (vertices 0.05 m off a 0.096 m bone), bone_41 (vertices 0.046 m off a 0.094 m bone) (SKIN_BIND_MISMATCH). The mesh was modelled in a different pose than the skeleton assumes (typically mid-stride), so every clip rotates the limbs about joints off the limb. Rebuild the limbs in the skeleton's pose (assets repair-skin --rebuild-limbs) or re-rig.",
+    "repairLog": "skin check still fails after repair: SKIN_STRETCH, SKIN_BIND_MISMATCH\nBind-pose mismatch on bone_0, bone_36, bone_41: the mesh was modelled in a different pose than the skeleton assumes. Weight smoothing and triangle cuts only mask it. For a recognised humanoid run repair-skin --rebuild-limbs (rebuilds the legs in the skeleton's pose); otherwise rebuild the limbs in your DCC tool or regenerate and re-rig the model in the pose the skeleton assumes.\nStill failing after smooth-bridges: SKIN_STRETCH, SKIN_BIND_MISMATCH. Cutting stretched triangles opens holes; prefer --rebuild-limbs or re-rigging.\nRe-admit the repaired file with `aura3d assets add` (it gets a new hash); do not edit the manifest by hand."
+  },
+  "settings": {
+    "kind": "creature",
+    "rig": true,
+    "animations": [
+      "idle",
+      "walk"
+    ],
+    "role": "character",
+    "size": {
+      "height": 1.32
+    },
+    "tex": 1024,
+    "seed": 23,
+    "style": "Mythic lifelike wildlife realism: shimmering burnished gold natural deer fur coat with soft warm luster, sculpted golden-ivory antlers, realistic slender deer anatomy, physically based materials, high detail",
+    "yawDeg": -90
+  },
+  "normalized": {
+    "yawDeg": -180,
+    "scale": 1,
+    "sceneScale": 1.333,
+    "size": [
+      0.378,
+      0.99,
+      0.823
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3998876,
+    "after": 2940228
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmGoldenDeer.glb",
+  "sizeBytes": 2940228,
+  "preview": "artifacts/idol/ramayan-world/rmGoldenDeer/views.png",
+  "work": "artifacts/idol/ramayan-world/rmGoldenDeer",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.42,
+  "renormalizedAt": "2026-11-23T01:24:21.456Z"
+}

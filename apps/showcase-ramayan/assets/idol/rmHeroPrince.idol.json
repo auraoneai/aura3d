@@ -1,0 +1,102 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-v2",
+  "key": "rmHeroPrince",
+  "generatedAt": "2026-11-23T02:08:47.412Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a20627-b840-71c3-8fec-78107897375d",
+      "prompt": "A handsome athletic young ancient Indian prince archer standing symmetrically upright in a clean T-pose: symmetrical clean sculpted noble face looking straight ahead with strong jawline and calm determined eyes, glossy black hair pulled neatly back away from the face and ears into a high topknot bun with clean back locks behind the neck, radiant warm golden-tan sunlit skin on broad athletic bare torso and muscular arms, wearing a bright vibrant sunlit saffron-orange warrior dhoti wrapped cleanly around each thigh and calf as distinct separated trouser-style draped dhoti legs with crimson-and-gold embroidered borders and tied saffron waist sash, two clearly separated bare shins and bare feet planted shoulder-width apart, brown stitched leather quiver of golden-fletched arrows strapped neatly on his back, simple gold armlets and beaded bracelets. Empty relaxed open hands, zero weapons in hands, clean Disney/Pixar-meets-Zelda stylized hero proportions. High-craft stylized animated-film 3D hero model (Pixar/Disney-meets-Zelda Breath of the Wild): smooth clean sculpted face, luminous warm golden-tan skin, vivid glowing saffron-orange fabric, crisp clean silhouette and cleanly separated limbs for animation, bright even daylight albedo, zero distortion, high detail. Single full-body figure, head to feet in frame with margin, centered, standing in a T-pose: arms straight out horizontally to the sides, legs straight and apart at shoulder width, feet flat pointing forward, front view facing the camera, even soft studio lighting, no cast shadow, plain light-grey seamless background. Plain clothing back. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a20628-4463-74d1-8fde-81fa9b36c0b8",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 333,
+        "mesh_resolution": 1024,
+        "rig": true,
+        "animations": [
+          "idle",
+          "walk",
+          "run",
+          "jump"
+        ]
+      },
+      "usd": 0.25,
+      "meshStats": {
+        "num_vertices": 482150,
+        "num_faces": 964308,
+        "watertight": true
+      },
+      "rig": {
+        "succeeded": true,
+        "num_bones": 28,
+        "animations": [
+          "idle",
+          "walk",
+          "run",
+          "jump"
+        ]
+      }
+    }
+  ],
+  "prompt": "A handsome athletic young ancient Indian prince archer standing symmetrically upright in a clean T-pose: symmetrical clean sculpted noble face looking straight ahead with strong jawline and calm determined eyes, glossy black hair pulled neatly back away from the face and ears into a high topknot bun with clean back locks behind the neck, radiant warm golden-tan sunlit skin on broad athletic bare torso and muscular arms, wearing a bright vibrant sunlit saffron-orange warrior dhoti wrapped cleanly around each thigh and calf as distinct separated trouser-style draped dhoti legs with crimson-and-gold embroidered borders and tied saffron waist sash, two clearly separated bare shins and bare feet planted shoulder-width apart, brown stitched leather quiver of golden-fletched arrows strapped neatly on his back, simple gold armlets and beaded bracelets. Empty relaxed open hands, zero weapons in hands, clean Disney/Pixar-meets-Zelda stylized hero proportions. High-craft stylized animated-film 3D hero model (Pixar/Disney-meets-Zelda Breath of the Wild): smooth clean sculpted face, luminous warm golden-tan skin, vivid glowing saffron-orange fabric, crisp clean silhouette and cleanly separated limbs for animation, bright even daylight albedo, zero distortion, high detail. Single full-body figure, head to feet in frame with margin, centered, standing in a T-pose: arms straight out horizontally to the sides, legs straight and apart at shoulder width, feet flat pointing forward, front view facing the camera, even soft studio lighting, no cast shadow, plain light-grey seamless background. Plain clothing back. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "hero",
+  "admitRole": "hero",
+  "rig": true,
+  "skin": {
+    "pass": false,
+    "repaired": true,
+    "report": "FAIL  refit  (height 0.997 m, 4 clip(s) x 10 poses)\n  material                                 tris    max stretch   over limit   flaps\n  material0                                29998         5.7x        1248      0\n  ERROR material0 (mesh 0 prim 0): 1248 of 29998 triangles stretch past 1.6x their rest edges (worst 5.7x) in the played clips (SKIN_STRETCH). Bridging triangles between parts that move independently, or a mesh bound in a different pose than its skeleton. Run assets repair-skin.\n\nrefit: material0 (mesh 0 prim 0): 1248 of 29998 triangles stretch past 1.6x their rest edges (worst 5.7x) in the played clips (SKIN_STRETCH). Bridging triangles between parts that move independently, or a mesh bound in a different pose than its skeleton. Run assets repair-skin.",
+    "repairLog": "wrote /Users/gurbakshchahal/platforms/A-LIVE/aura3d/artifacts/idol/ramayan-v2/rmHeroPrince/refit.glb (8014128 bytes)\nskin check still fails after repair: SKIN_STRETCH\nStill failing after smooth-bridges: SKIN_STRETCH. Cutting stretched triangles opens holes; prefer --rebuild-limbs or re-rigging.\nRe-admit the repaired file with `aura3d assets add` (it gets a new hash); do not edit the manifest by hand."
+  },
+  "settings": {
+    "kind": "character",
+    "rig": true,
+    "animations": [
+      "idle",
+      "walk",
+      "run",
+      "jump"
+    ],
+    "role": "hero",
+    "size": {
+      "height": 1.78
+    },
+    "tex": 2048,
+    "seed": 333,
+    "style": "High-craft stylized animated-film 3D hero model (Pixar/Disney-meets-Zelda Breath of the Wild): smooth clean sculpted face, luminous warm golden-tan skin, vivid glowing saffron-orange fabric, crisp clean silhouette and cleanly separated limbs for animation, bright even daylight albedo, zero distortion, high detail"
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1,
+    "sceneScale": 1.785,
+    "size": [
+      0.98,
+      0.997,
+      0.257
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 6013456,
+    "after": 3989600
+  },
+  "finalGlb": "apps/showcase-ramayan/assets/idol/rmHeroPrince.glb",
+  "sizeBytes": 3989600,
+  "preview": "artifacts/idol/ramayan-v2/rmHeroPrince/views.png",
+  "work": "artifacts/idol/ramayan-v2/rmHeroPrince",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.42
+}

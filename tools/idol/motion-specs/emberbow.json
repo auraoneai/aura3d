@@ -1,0 +1,102 @@
+{
+  "game": "emberbow",
+  "out": "apps/showcase-emberbow/src/art/motion.generated.ts",
+  "clips": [
+    {
+      "key": "ArcherIdle",
+      "prompt": "An alert archer stands upright in a calm ready stance, left hand relaxed slightly forward holding a bow, right hand loose near the hip, breathing gently with subtle natural weight shift.",
+      "duration": 3.2,
+      "loop": true,
+      "seed": 801,
+      "guidance": 5
+    },
+    {
+      "key": "ArcherWalk",
+      "prompt": "An athletic barefoot forest archer walks forward smoothly in a straight line at a steady natural stride, upright posture, arms swinging lightly.",
+      "duration": 2.2,
+      "loop": true,
+      "seed": 802,
+      "guidance": 5
+    },
+    {
+      "key": "ArcherRun",
+      "prompt": "An agile athletic archer runs forward smoothly in a straight line at a fast determined sprint, leaning slightly forward, knees lifting cleanly and arms pumping compactly.",
+      "duration": 1.6,
+      "loop": true,
+      "seed": 803,
+      "guidance": 5
+    },
+    {
+      "key": "ArcherJump",
+      "prompt": "An athletic person bends the knees and leaps forward upward off the ground, tucks the knees neatly mid-air, and lands softly in a balanced athletic crouch.",
+      "duration": 1.6,
+      "loop": false,
+      "seed": 804,
+      "guidance": 5
+    },
+    {
+      "key": "ArcherRoll",
+      "prompt": "An agile warrior drops into a fast low forward dodge dash, crouching low with shoulders tucked forward and swiftly springing back up into an alert standing stance.",
+      "duration": 1.2,
+      "loop": false,
+      "seed": 805,
+      "guidance": 5
+    },
+    {
+      "key": "ArcherDrawAim",
+      "prompt": "A standing archer plants both feet wide in a stable stance, extends the left arm straight forward holding a bow at shoulder height, and pulls the right elbow and hand smoothly back to the right cheek drawing the bowstring taut while holding steady aim.",
+      "duration": 2.2,
+      "loop": false,
+      "seed": 806,
+      "guidance": 6
+    },
+    {
+      "key": "ArcherMelee",
+      "prompt": "A warrior steps forward and swings the left arm forcefully in a fast horizontal strike across the front of the body, pivoting the shoulders and recovering to guard.",
+      "duration": 1.1,
+      "loop": false,
+      "seed": 807,
+      "guidance": 5
+    },
+    {
+      "key": "ArcherHang",
+      "prompt": "An archer hangs suspended upright in mid-air from a shoulder harness while gliding forward, legs dangling naturally below with gentle trailing balance sway, left arm held forward aiming a bow and right hand poised near the chest.",
+      "duration": 2.6,
+      "loop": true,
+      "seed": 808,
+      "guidance": 5
+    },
+    {
+      "key": "DemonIdle",
+      "prompt": "A fierce warrior stands guard in a wide intimidating combat stance, knees bent, chest heaving heavily, looking left and right ready to attack.",
+      "duration": 3.0,
+      "loop": true,
+      "seed": 809,
+      "guidance": 5
+    },
+    {
+      "key": "DemonRun",
+      "prompt": "A fierce muscular warrior charges forward aggressively in a heavy powerful run in a straight line.",
+      "duration": 1.6,
+      "loop": true,
+      "seed": 810,
+      "guidance": 5
+    },
+    {
+      "key": "DemonAttack",
+      "prompt": "A fierce warrior steps forward aggressively and thrusts the right arm hard straight ahead in a powerful spear strike, then pulls back to guard.",
+      "duration": 1.4,
+      "loop": false,
+      "seed": 811,
+      "guidance": 5
+    },
+    {
+      "key": "BossSmash",
+      "prompt": "A massive towering heavy brute lifts the right arm high overhead with huge strength and smashes it violently downward to the ground in front, then straightens up roaring.",
+      "duration": 2.2,
+      "loop": false,
+      "seed": 812,
+      "guidance": 5
+    }
+  ]
+}

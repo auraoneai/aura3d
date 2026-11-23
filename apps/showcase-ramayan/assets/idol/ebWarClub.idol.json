@@ -1,0 +1,78 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "emberbow",
+  "key": "ebWarClub",
+  "generatedAt": "2026-11-23T01:18:00.082Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205f9-293c-7d51-84e2-e170d13be26b",
+      "prompt": "A colossal brutal mythic war mace club standing upright vertically: heavy dark charred ironwood handle widening into a thick flanged iron-banded smashing head studded with forged bronze rivets and faint glowing ash soot in the grooves. Rich stylized mythic-adventure realism: tactile handwoven cotton, natural warm skin, real feathers and fur, weathered bronze, carved hardwood, sunlit ancient Deccan forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205f9-b2c1-7701-a318-ec95c0964e52",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 17,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 454322,
+        "num_faces": 908672,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A colossal brutal mythic war mace club standing upright vertically: heavy dark charred ironwood handle widening into a thick flanged iron-banded smashing head studded with forged bronze rivets and faint glowing ash soot in the grooves. Rich stylized mythic-adventure realism: tactile handwoven cotton, natural warm skin, real feathers and fur, weathered bronze, carved hardwood, sunlit ancient Deccan forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "weapon",
+  "admitRole": "weapon",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "weapon",
+    "size": {
+      "height": 2.35
+    },
+    "tex": 1024,
+    "seed": 17
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 2.351,
+    "size": [
+      0.87,
+      2.35,
+      0.844
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.62, metalness median 0.58; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 3528160,
+    "after": 3528160
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol/ebWarClub.glb",
+  "sizeBytes": 3528160,
+  "preview": "artifacts/idol/emberbow/ebWarClub/views.png",
+  "work": "artifacts/idol/emberbow/ebWarClub",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

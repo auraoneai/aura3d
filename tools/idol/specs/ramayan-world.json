@@ -1,0 +1,143 @@
+{
+  "game": "ramayan-world",
+  "outDir": "apps/showcase-emberbow/assets/idol-world",
+  "style": "Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail",
+  "items": [
+    {
+      "key": "rmForestHut",
+      "subject": "A solid complete rustic ancient Indian forest hermitage cottage hut: thick solid round warm terracotta-ochre clay walls with one wooden front doorway and small shuttered window, topped by a thick solid sweeping conical golden-brown woven straw thatched roof overhanging the walls, resting on a low circular dressed stone foundation, two small clay water pots beside the door. Solid complete house silhouette",
+      "kind": "object",
+      "role": "background",
+      "size": { "height": 5.2 },
+      "tex": 1024,
+      "maxVerts": 14000,
+      "seed": 41,
+      "style": "Rich stylized architectural miniature realism: solid plaster walls, dense woven thatch straw roof, warm sunlit tones, physically based materials, high detail"
+    },
+    {
+      "key": "rmSacredShrine",
+      "subject": "An ornate ancient carved Deccan sandstone forest shrine archway: stepped sculpted stone plinth, two carved temple stone pillars supporting a decorated semicircular stone arch with lotus keystone, central carved lotus altar pedestal holding a beaten brass diya oil lamp and a faceted luminous sky-blue sacred crystal",
+      "kind": "object",
+      "role": "background",
+      "size": { "height": 3.8 },
+      "tex": 1024,
+      "maxVerts": 12000,
+      "seed": 23
+    },
+    {
+      "key": "rmHearthAltar",
+      "subject": "An ancient carved sandstone sacred fire-altar brazier bowl (yagna kund): wide stepped octagonal carved stone base with subtle lotus petal relief, deep sculpted sandstone fire basin filled with crossed charred dark hardwood logs and glowing ember ashes",
+      "kind": "object",
+      "role": "prop",
+      "size": { "height": 1.45 },
+      "tex": 1024,
+      "maxVerts": 8000,
+      "seed": 23
+    },
+    {
+      "key": "rmThornGate",
+      "subject": "A monumental ancient mossy sandstone forest ruin temple archway gate: two massive weathered carved stone pillars with stepped temple capitals supporting a grand wide semicircular stone voussoir arch draped in creeping green forest moss, completely open central doorway passage",
+      "kind": "object",
+      "role": "background",
+      "size": { "height": 8.8 },
+      "tex": 1024,
+      "maxVerts": 14000,
+      "seed": 23
+    },
+    {
+      "key": "rmShadowTree",
+      "subject": "A colossal ancient dark-forest rainforest canopy tree: massive gnarled dark mossy grey-brown trunk with sweeping twisted buttress roots and hanging forest liana vines supporting a wide lush multi-tiered canopy of deep emerald-teal rainforest foliage, freestanding with no ground or pot",
+      "kind": "object",
+      "role": "background",
+      "size": { "height": 13.5 },
+      "tex": 1024,
+      "maxVerts": 14000,
+      "seed": 23
+    },
+    {
+      "key": "rmBannerTorch",
+      "subject": "A fierce mythic forest demon camp war-banner torch pole standing upright vertically: dark gnarled ironwood stake topped with a wrought-iron fire basket brazier, heavy tarnished bronze cross-bar flying a tattered deep-crimson woven cloth war banner",
+      "kind": "object",
+      "role": "prop",
+      "size": { "height": 4.2 },
+      "tex": 1024,
+      "maxVerts": 8000,
+      "seed": 23
+    },
+    {
+      "key": "rmDemonFootman",
+      "subject": "A heavy armored mythic forest Rakshasa demon champion warrior standing in a clean T-pose: broad muscular dark slate-bronze body, ornate hammered dark bronze shoulder pauldrons and chest strap, swept-back curved ivory horns and fierce fangs, glowing amber eyes, pleated deep crimson war kilt with bronze belt buckle, heavy hammered bronze shin guards and bracers, barefoot. Original mythic fantasy warrior design, empty hands",
+      "kind": "character",
+      "role": "enemy",
+      "rig": true,
+      "animations": ["idle", "walk", "run"],
+      "size": { "height": 2.05 },
+      "tex": 1024,
+      "seed": 23
+    },
+    {
+      "key": "rmDemonSpear",
+      "subject": "A fierce ancient mythic demon war spear standing upright vertically: wrapped dark ironwood shaft with beaten bronze collar rings, short frayed crimson cloth tassel tied beneath a broad serrated forged-iron leaf spear blade",
+      "kind": "object",
+      "role": "weapon",
+      "size": { "height": 2.25 },
+      "tex": 1024,
+      "maxVerts": 6000,
+      "seed": 23
+    },
+    {
+      "key": "rmGlowingMushroom",
+      "subject": "An organic forest floor cluster of three delicate bioluminescent shadow-wood mushrooms growing together from a tiny piece of dark mossy wood: slender curved pale cream stalks supporting translucent glowing mint-jade domed mushroom caps with fine gills underneath",
+      "kind": "object",
+      "role": "prop",
+      "size": { "height": 0.65 },
+      "tex": 512,
+      "maxVerts": 6000,
+      "seed": 23
+    },
+    {
+      "key": "rmFernClump",
+      "subject": "A pure standalone bush clump of lush green tropical forest fern fronds and meadow wildflowers: arching emerald-green serrated fern leaves radiating naturally in a full round shrub bush with small bright golden-orange marigold and red hibiscus blooms nestled among the green leaves. Plants and foliage only, no rocks, no stone, no ruins, no wood pillars, no cloth, no pot",
+      "kind": "object",
+      "role": "prop",
+      "size": { "height": 0.9 },
+      "tex": 512,
+      "maxVerts": 6000,
+      "seed": 41,
+      "style": "Natural lush botanical garden foliage realism: pure green fern fronds and wildflowers only, physically based plant leaves, high detail"
+    },
+    {
+      "key": "rmGoldenDeer",
+      "subject": "A mythic radiant Golden Deer (Swarna Mriga) standing gracefully on all four slender hoofed legs: sleek luminous burnished gold-and-amber shimmering coat with subtle golden dappled glow along the flanks, pale ivory throat, serene dark expressive eyes, elegant delicate branching golden-ivory antlers",
+      "kind": "creature",
+      "role": "character",
+      "rig": true,
+      "animations": ["idle", "walk"],
+      "size": { "height": 1.32 },
+      "tex": 1024,
+      "seed": 23,
+      "yawDeg": -90,
+      "style": "Mythic lifelike wildlife realism: shimmering burnished gold natural deer fur coat with soft warm luster, sculpted golden-ivory antlers, realistic slender deer anatomy, physically based materials, high detail"
+    },
+    {
+      "key": "rmSandstoneCitadel",
+      "subject": "A majestic ancient Indian hilltop sandstone fortress palace citadel: terraced warm golden-ochre sandstone rampart walls and arched colonnades crowned by clustered curved stepped temple shikhara towers with gleaming beaten-gold spire finials",
+      "kind": "object",
+      "role": "background",
+      "size": { "height": 26.0 },
+      "tex": 1024,
+      "maxVerts": 14000,
+      "seed": 23
+    },
+    {
+      "key": "rmCanyonSpire",
+      "subject": "A towering dramatic sculpted rose-terracotta Deccan sandstone canyon mesa rock pillar: rugged wind-carved vertical cliff tower with crisp horizontal sedimentary strata bands of burnt sienna, warm rose terracotta, ochre, and dusky plum rock, naturally weathered flat eroded top",
+      "kind": "object",
+      "role": "background",
+      "size": { "height": 42.0 },
+      "tex": 1024,
+      "maxVerts": 12000,
+      "seed": 23
+    }
+  ]
+}

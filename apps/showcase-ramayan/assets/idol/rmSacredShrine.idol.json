@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmSacredShrine",
+  "generatedAt": "2026-11-23T01:19:00.979Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205f9-14d9-7d73-9acd-c64df135c2b5",
+      "prompt": "An ornate ancient carved Deccan sandstone forest shrine archway: stepped sculpted stone plinth, two carved temple stone pillars supporting a decorated semicircular stone arch with lotus keystone, central carved lotus altar pedestal holding a beaten brass diya oil lamp and a faceted luminous sky-blue sacred crystal. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205f9-d20e-71e1-b2a5-0d0b800723c8",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1482628,
+        "num_faces": 2965732,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "An ornate ancient carved Deccan sandstone forest shrine archway: stepped sculpted stone plinth, two carved temple stone pillars supporting a decorated semicircular stone arch with lotus keystone, central carved lotus altar pedestal holding a beaten brass diya oil lamp and a faceted luminous sky-blue sacred crystal. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "background",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "background",
+    "size": {
+      "height": 3.8
+    },
+    "maxVerts": 12000,
+    "tex": 1024,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 3.481,
+    "size": [
+      4.141,
+      3.8,
+      3.951
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4553992,
+    "after": 2674056
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmSacredShrine.glb",
+  "sizeBytes": 2674056,
+  "preview": "artifacts/idol/ramayan-world/rmSacredShrine/views.png",
+  "work": "artifacts/idol/ramayan-world/rmSacredShrine",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

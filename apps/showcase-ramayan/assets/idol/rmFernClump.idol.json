@@ -1,0 +1,74 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmFernClump",
+  "generatedAt": "2026-11-23T01:26:35.211Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a20601-0f6d-7993-9ee4-af47aefd4c09",
+      "prompt": "A pure standalone bush clump of lush green tropical forest fern fronds and meadow wildflowers: arching emerald-green serrated fern leaves radiating naturally in a full round shrub bush with small bright golden-orange marigold and red hibiscus blooms nestled among the green leaves. Plants and foliage only, no rocks, no stone, no ruins, no wood pillars, no cloth, no pot. Natural lush botanical garden foliage realism: pure green fern fronds and wildflowers only, physically based plant leaves, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a20601-af61-77d0-8496-34d68cec07b6",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 41,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 3075114,
+        "num_faces": 6158880,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A pure standalone bush clump of lush green tropical forest fern fronds and meadow wildflowers: arching emerald-green serrated fern leaves radiating naturally in a full round shrub bush with small bright golden-orange marigold and red hibiscus blooms nestled among the green leaves. Plants and foliage only, no rocks, no stone, no ruins, no wood pillars, no cloth, no pot. Natural lush botanical garden foliage realism: pure green fern fronds and wildflowers only, physically based plant leaves, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 0.9
+    },
+    "maxVerts": 6000,
+    "tex": 512,
+    "seed": 41,
+    "style": "Natural lush botanical garden foliage realism: pure green fern fronds and wildflowers only, physically based plant leaves, high detail"
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.13,
+    "size": [
+      1.083,
+      0.9,
+      1.043
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 2851096,
+    "after": 2456348
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmFernClump.glb",
+  "sizeBytes": 2456348,
+  "preview": "artifacts/idol/ramayan-world/rmFernClump/views.png",
+  "work": "artifacts/idol/ramayan-world/rmFernClump",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

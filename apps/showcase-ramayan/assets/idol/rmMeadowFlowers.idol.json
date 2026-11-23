@@ -1,0 +1,74 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-v2",
+  "key": "rmMeadowFlowers",
+  "generatedAt": "2026-11-23T02:03:56.551Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a20621-2f91-7f23-9a9c-4e02ae73d173",
+      "prompt": "A lush wide dense ground patch of vibrant bright sunlit tropical meadow grass blades, arching emerald ferns, and colorful woodland wildflowers: bright lime-green and emerald grass clusters bursting with cheerful scarlet-red hibiscus blooms, bright golden-yellow marigolds, and crisp white woodland flowers. Pure plants, grass and wildflowers only, zero rocks, zero stones, zero pots, zero soil blocks. Vibrant sunlit stylized botanical foliage realism: bright lush sunlit emerald and chartreuse grass blades with vivid red, golden-yellow, and white flowers, clean sunlit daylight look, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a20621-e198-7a52-8e19-8452c72e1ad6",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 108,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 2219396,
+        "num_faces": 4439980,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A lush wide dense ground patch of vibrant bright sunlit tropical meadow grass blades, arching emerald ferns, and colorful woodland wildflowers: bright lime-green and emerald grass clusters bursting with cheerful scarlet-red hibiscus blooms, bright golden-yellow marigolds, and crisp white woodland flowers. Pure plants, grass and wildflowers only, zero rocks, zero stones, zero pots, zero soil blocks. Vibrant sunlit stylized botanical foliage realism: bright lush sunlit emerald and chartreuse grass blades with vivid red, golden-yellow, and white flowers, clean sunlit daylight look, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 0.95
+    },
+    "maxVerts": 9000,
+    "tex": 1024,
+    "seed": 108,
+    "style": "Vibrant sunlit stylized botanical foliage realism: bright lush sunlit emerald and chartreuse grass blades with vivid red, golden-yellow, and white flowers, clean sunlit daylight look, high detail"
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 3.198,
+    "size": [
+      3.685,
+      0.95,
+      3.449
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 5092012,
+    "after": 3208348
+  },
+  "finalGlb": "apps/showcase-ramayan/assets/idol/rmMeadowFlowers.glb",
+  "sizeBytes": 3208348,
+  "preview": "artifacts/idol/ramayan-v2/rmMeadowFlowers/views.png",
+  "work": "artifacts/idol/ramayan-v2/rmMeadowFlowers",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

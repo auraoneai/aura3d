@@ -1,0 +1,95 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "emberbow",
+  "key": "ebPeacock",
+  "generatedAt": "2026-11-23T01:20:49.024Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fb-3685-7ac0-b7ea-1cbea198f5a3",
+      "prompt": "A vibrant lifelike Indian blue peacock standing gracefully on two slender legs: iridescent deep sapphire-blue neck and breast feathers with tiny fanned sapphire crest atop head, sleek neatly folded wings with subtle tan-and-black barring, long lush cascading emerald-green and gold tail train covered with distinct iridescent turquoise and bronze eye-spot feather patterns. Lifelike wildlife realism: richly layered iridescent peacock plumage feathers with crisp emerald and sapphire sheen, realistic bird anatomy, physically based materials, high detail. Single full-body creature, entire body in frame with margin, centered, standing still in a neutral pose on all its legs, legs straight and clearly separated, three-quarter side view, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fb-c1d0-7a10-8aed-ff85ae9fe6a2",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 17,
+        "mesh_resolution": 1024,
+        "rig": true,
+        "animations": [
+          "idle"
+        ]
+      },
+      "usd": 0.25,
+      "meshStats": {
+        "num_vertices": 787626,
+        "num_faces": 1575368,
+        "watertight": true
+      },
+      "rig": {
+        "succeeded": true,
+        "num_bones": 72,
+        "animations": [
+          "idle"
+        ]
+      }
+    }
+  ],
+  "prompt": "A vibrant lifelike Indian blue peacock standing gracefully on two slender legs: iridescent deep sapphire-blue neck and breast feathers with tiny fanned sapphire crest atop head, sleek neatly folded wings with subtle tan-and-black barring, long lush cascading emerald-green and gold tail train covered with distinct iridescent turquoise and bronze eye-spot feather patterns. Lifelike wildlife realism: richly layered iridescent peacock plumage feathers with crisp emerald and sapphire sheen, realistic bird anatomy, physically based materials, high detail. Single full-body creature, entire body in frame with margin, centered, standing still in a neutral pose on all its legs, legs straight and clearly separated, three-quarter side view, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "character",
+  "admitRole": "character",
+  "rig": true,
+  "skin": {
+    "pass": true,
+    "repaired": true,
+    "report": "PASS  refit  (height 0.871 m, 1 clip(s) x 10 poses)\n  material                                 tris    max stretch   over limit   flaps\n  material0                                29998        1.59x           0      0\n  bind-pose mismatch (SKIN_BIND_MISMATCH): bone_10 123% off-axis, bone_6 70% off-axis, bone_38 43% off-axis, bone_0 45% off-axis, bone_56 63% off-axis, bone_41 67% off-axis, bone_45 82% off-axis\n  warn  7 bone(s) are not inside the mesh they move: bone_10 (vertices 0.077 m off a 0.062 m bone), bone_6 (vertices 0.044 m off a 0.063 m bone), bone_38 (vertices 0.057 m off a 0.134 m bone), bone_0 (vertices 0.039 m off a 0.087 m bone) (SKIN_BIND_MISMATCH). The mesh was modelled in a different pose than the skeleton assumes (typically mid-stride), so every clip rotates the limbs about joints off the limb. Rebuild the limbs in the skeleton's pose (assets repair-skin --rebuild-limbs) or re-rig.\n",
+    "repairLog": "wrote /Users/gurbakshchahal/platforms/A-LIVE/aura3d/artifacts/idol/emberbow/ebPeacock/refit.glb (10482000 bytes)\nskin check passes after repair\nBind-pose mismatch on bone_10, bone_6, bone_22, bone_38, bone_0, bone_56, bone_41, bone_45: the mesh was modelled in a different pose than the skeleton assumes. Weight smoothing and triangle cuts only mask it. For a recognised humanoid run repair-skin --rebuild-limbs (rebuilds the legs in the skeleton's pose); otherwise rebuild the limbs in your DCC tool or regenerate and re-rig the model in the pose the skeleton assumes.\nRe-admit the repaired file with `aura3d assets add` (it gets a new hash); do not edit the manifest by hand."
+  },
+  "settings": {
+    "kind": "creature",
+    "rig": true,
+    "animations": [
+      "idle"
+    ],
+    "role": "character",
+    "size": {
+      "height": 1.18
+    },
+    "tex": 1024,
+    "seed": 17,
+    "style": "Lifelike wildlife realism: richly layered iridescent peacock plumage feathers with crisp emerald and sapphire sheen, realistic bird anatomy, physically based materials, high detail",
+    "yawDeg": 90
+  },
+  "normalized": {
+    "yawDeg": 0,
+    "scale": 1,
+    "sceneScale": 1.355,
+    "size": [
+      0.426,
+      0.871,
+      0.963
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4862104,
+    "after": 3445104
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol/ebPeacock.glb",
+  "sizeBytes": 3445104,
+  "preview": "artifacts/idol/emberbow/ebPeacock/views.png",
+  "work": "artifacts/idol/emberbow/ebPeacock",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.42,
+  "renormalizedAt": "2026-11-23T01:22:36.455Z"
+}

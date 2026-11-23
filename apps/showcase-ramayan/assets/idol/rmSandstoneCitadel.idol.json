@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "ramayan-world",
+  "key": "rmSandstoneCitadel",
+  "generatedAt": "2026-11-23T01:23:11.769Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fe-27b3-7d81-9911-c56166a7d2ea",
+      "prompt": "A majestic ancient Indian hilltop sandstone fortress palace citadel: terraced warm golden-ochre sandstone rampart walls and arched colonnades crowned by clustered curved stepped temple shikhara towers with gleaming beaten-gold spire finials. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fe-e585-78c3-892a-767d01359173",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 23,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1794342,
+        "num_faces": 3590060,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A majestic ancient Indian hilltop sandstone fortress palace citadel: terraced warm golden-ochre sandstone rampart walls and arched colonnades crowned by clustered curved stepped temple shikhara towers with gleaming beaten-gold spire finials. Rich stylized mythic-adventure realism: tactile weathered Deccan sandstone, carved dark teakwood, handwoven saffron and crimson cloth, lush tropical botanical foliage, forged bronze and iron, sunlit ancient forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "background",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "background",
+    "size": {
+      "height": 26
+    },
+    "maxVerts": 14000,
+    "tex": 1024,
+    "seed": 23
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 25.217,
+    "size": [
+      27.608,
+      26,
+      29.161
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 5863888,
+    "after": 3890280
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol-world/rmSandstoneCitadel.glb",
+  "sizeBytes": 3890280,
+  "preview": "artifacts/idol/ramayan-world/rmSandstoneCitadel/views.png",
+  "work": "artifacts/idol/ramayan-world/rmSandstoneCitadel",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

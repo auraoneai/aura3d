@@ -1,0 +1,73 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "emberbow",
+  "key": "ebBanyanTree",
+  "generatedAt": "2026-11-23T01:20:20.804Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205fb-39cd-72c1-9241-77c6456aa046",
+      "prompt": "A single ancient gnarled Indian banyan forest tree with a wide fluted warm reddish-brown bark trunk, twisting hanging aerial buttress roots gripping downward, thick gnarled branches supporting a rich lush multi-layered crown of dense sunlit emerald-green broadleaf foliage with warm golden-green sunlit top leaves, freestanding with no ground or pot. Rich stylized mythic-adventure realism: tactile handwoven cotton, natural warm skin, real feathers and fur, weathered bronze, carved hardwood, sunlit ancient Deccan forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205fc-097d-7443-b83c-60158e76f4a5",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 17,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1833194,
+        "num_faces": 3667252,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "A single ancient gnarled Indian banyan forest tree with a wide fluted warm reddish-brown bark trunk, twisting hanging aerial buttress roots gripping downward, thick gnarled branches supporting a rich lush multi-layered crown of dense sunlit emerald-green broadleaf foliage with warm golden-green sunlit top leaves, freestanding with no ground or pot. Rich stylized mythic-adventure realism: tactile handwoven cotton, natural warm skin, real feathers and fur, weathered bronze, carved hardwood, sunlit ancient Deccan forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "background",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "background",
+    "size": {
+      "height": 9.4
+    },
+    "maxVerts": 14000,
+    "tex": 1024,
+    "seed": 17
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 10.018,
+    "size": [
+      9.941,
+      9.4,
+      9.717
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 5357604,
+    "after": 3305020
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol/ebBanyanTree.glb",
+  "sizeBytes": 3305020,
+  "preview": "artifacts/idol/emberbow/ebBanyanTree/views.png",
+  "work": "artifacts/idol/emberbow/ebBanyanTree",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

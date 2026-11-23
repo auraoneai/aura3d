@@ -1,0 +1,72 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "emberbow",
+  "key": "ebRecurveBow",
+  "generatedAt": "2026-11-23T01:16:55.526Z",
+  "generator": "tools/idol/generate.mjs (aura3d assets generate)",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a205f7-120e-7161-bc6c-e7bfd49bf4dc",
+      "prompt": "An ornate ancient Indian carved rosewood recurve war bow standing upright vertically: gracefully double-curved polished deep crimson-mahogany wood limbs with beaten antique gold tip caps and grip collars, stitched dark leather center handle, taut braided cream linen bowstring. Rich stylized mythic-adventure realism: tactile handwoven cotton, natural warm skin, real feathers and fur, weathered bronze, carved hardwood, sunlit ancient Deccan forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a205f7-9a25-7a90-85cc-7ea05265d3fd",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 17,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 152166,
+        "num_faces": 304332,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "An ornate ancient Indian carved rosewood recurve war bow standing upright vertically: gracefully double-curved polished deep crimson-mahogany wood limbs with beaten antique gold tip caps and grip collars, stitched dark leather center handle, taut braided cream linen bowstring. Rich stylized mythic-adventure realism: tactile handwoven cotton, natural warm skin, real feathers and fur, weathered bronze, carved hardwood, sunlit ancient Deccan forest palette, physically based materials, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "weapon",
+  "admitRole": "weapon",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "weapon",
+    "size": {
+      "height": 1.48
+    },
+    "tex": 1024,
+    "seed": 17
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.478,
+    "size": [
+      0.359,
+      1.48,
+      0.092
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 1903488,
+    "after": 1235120
+  },
+  "finalGlb": "apps/showcase-emberbow/assets/idol/ebRecurveBow.glb",
+  "sizeBytes": 1235120,
+  "preview": "artifacts/idol/emberbow/ebRecurveBow/views.png",
+  "work": "artifacts/idol/emberbow/ebRecurveBow",
+  "ledger": "artifacts/idol/ledger.jsonl",
+  "usd": 0.37
+}

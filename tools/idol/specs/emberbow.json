@@ -1,0 +1,117 @@
+{
+  "game": "emberbow",
+  "outDir": "apps/showcase-emberbow/assets/idol",
+  "style": "Rich stylized mythic-adventure realism: tactile handwoven cotton, natural warm skin, real feathers and fur, weathered bronze, carved hardwood, sunlit ancient Deccan forest palette, physically based materials, high detail",
+  "items": [
+    {
+      "key": "ebArcherHero",
+      "subject": "An athletic barefoot young ancient Indian forest prince archer standing tall: warm golden-bronze skin, calm noble face, long glossy jet-black wavy hair gathered into a high topknot bun with loose locks at the nape, wearing a richly draped vibrant saffron-orange woven cotton dhoti wrap with delicate woven gold hem border and knotted cloth waist sash, a fine sacred cloth cord diagonally across the bare muscular chest, simple hammered bronze armlets on upper arms, and a stitched dark brown leather quiver strapped diagonally across the back filled with golden-fletched arrows. Original character design, empty hands",
+      "kind": "character",
+      "role": "hero",
+      "rig": true,
+      "animations": ["idle", "walk", "run", "jump"],
+      "size": { "height": 1.78 },
+      "tex": 2048,
+      "seed": 17,
+      "style": "Rich stylized mythic-adventure film hero character: realistic woven saffron cotton cloth with crisp folds and stitching, natural sun-warmed skin, individual dark hair strands, stitched leather quiver, physically based materials, high detail"
+    },
+    {
+      "key": "ebRecurveBow",
+      "subject": "An ornate ancient Indian carved rosewood recurve war bow standing upright vertically: gracefully double-curved polished deep crimson-mahogany wood limbs with beaten antique gold tip caps and grip collars, stitched dark leather center handle, taut braided cream linen bowstring",
+      "kind": "object",
+      "role": "weapon",
+      "size": { "height": 1.48 },
+      "tex": 1024,
+      "seed": 17
+    },
+    {
+      "key": "ebElderSage",
+      "subject": "A serene venerable ancient Indian forest hermit sage standing upright: weathered warm bronze skin with gentle wise eyes, long flowing silver-white beard and high silver-grey hair topknot bun, draped in a handwoven deep ochre-saffron cotton shawl and dhoti wrap with subtle woven border, dark carved wooden rudraksha prayer bead necklace around neck, barefoot. Original character design, empty hands",
+      "kind": "character",
+      "role": "character",
+      "rig": true,
+      "animations": ["idle"],
+      "size": { "height": 1.7 },
+      "tex": 1024,
+      "seed": 17
+    },
+    {
+      "key": "ebDemonSentry",
+      "subject": "A fierce mythic dark-forest demon warrior sentry: sinewy athletic dusky charcoal-slate skin with pale ochre ritual war paint markings on shoulders, two curved ivory horns rising from the brow, fierce glowing amber eyes, tattered deep crimson woven waist wrap with tarnished bronze belt clasp and weathered bronze forearm bracers, barefoot. Original mythic fantasy warrior design, empty hands",
+      "kind": "character",
+      "role": "enemy",
+      "rig": true,
+      "animations": ["idle", "walk", "run"],
+      "size": { "height": 1.88 },
+      "tex": 1024,
+      "seed": 17
+    },
+    {
+      "key": "ebAshFiendBoss",
+      "subject": "A towering terrifying mythic shadow-wood Ash-Fiend boss colossus: massive heavily muscled scarred obsidian-charcoal body with faint glowing molten orange cracks across broad shoulders, huge thick curved bone horns sweeping upward, fierce blazing amber eyes, heavy bone-bead war collar, ragged crimson-and-iron pleated war kilt, thick hammered iron bracers on forearms, massive bare feet. Original fantasy boss design, empty hands",
+      "kind": "character",
+      "role": "enemy",
+      "rig": true,
+      "animations": ["idle", "walk"],
+      "size": { "height": 3.45 },
+      "tex": 2048,
+      "seed": 17
+    },
+    {
+      "key": "ebWarClub",
+      "subject": "A colossal brutal mythic war mace club standing upright vertically: heavy dark charred ironwood handle widening into a thick flanged iron-banded smashing head studded with forged bronze rivets and faint glowing ash soot in the grooves",
+      "kind": "object",
+      "role": "weapon",
+      "size": { "height": 2.35 },
+      "tex": 1024,
+      "seed": 17
+    },
+    {
+      "key": "ebSunEagle",
+      "subject": "A colossal majestic mythic Golden Sun-Eagle soaring in level flight with both huge feathered wings spread wide and straight horizontally to the sides: richly layered golden-amber, warm ochre, and burnished copper wing feathers tapering into dark espresso-brown fanned primary wingtips, soft cream-gold chest plumage, noble fierce eagle head with hooked golden beak and keen amber eyes, ornate beaten gold collar ring around the neck, fanned golden-brown tail feathers, strong golden talons tucked neatly below the chest, viewed cleanly from front-three-quarter slightly above with symmetric outstretched wings",
+      "kind": "object",
+      "role": "hero",
+      "size": { "maxDim": 9.4 },
+      "tex": 2048,
+      "seed": 17,
+      "front": "+x",
+      "style": "Rich stylized mythic-adventure creature model: crisp individually sculpted layered golden and bronze eagle feathers, realistic keratin beak and talons, warm sunlit sheen, physically based materials, high detail"
+    },
+    {
+      "key": "ebSpottedDeer",
+      "subject": "A graceful lifelike Indian spotted chital stag deer standing naturally on all four slender hoofed legs: soft warm golden-chestnut fur coat dappled with crisp white spots along back and flanks, pale cream throat and belly, dark liquid alert eyes, delicate ears, proud branching ivory antlers",
+      "kind": "creature",
+      "role": "character",
+      "rig": true,
+      "animations": ["idle", "walk"],
+      "size": { "height": 1.32 },
+      "tex": 1024,
+      "seed": 17,
+      "yawDeg": -90,
+      "style": "Lifelike wildlife realism: soft short natural deer fur with crisp dappled white spots, glossy hooves, matte bone antlers, realistic anatomy, physically based materials, high detail"
+    },
+    {
+      "key": "ebPeacock",
+      "subject": "A vibrant lifelike Indian blue peacock standing gracefully on two slender legs: iridescent deep sapphire-blue neck and breast feathers with tiny fanned sapphire crest atop head, sleek neatly folded wings with subtle tan-and-black barring, long lush cascading emerald-green and gold tail train covered with distinct iridescent turquoise and bronze eye-spot feather patterns",
+      "kind": "creature",
+      "role": "character",
+      "rig": true,
+      "animations": ["idle"],
+      "size": { "height": 1.18 },
+      "tex": 1024,
+      "seed": 17,
+      "yawDeg": 90,
+      "style": "Lifelike wildlife realism: richly layered iridescent peacock plumage feathers with crisp emerald and sapphire sheen, realistic bird anatomy, physically based materials, high detail"
+    },
+    {
+      "key": "ebBanyanTree",
+      "subject": "A single ancient gnarled Indian banyan forest tree with a wide fluted warm reddish-brown bark trunk, twisting hanging aerial buttress roots gripping downward, thick gnarled branches supporting a rich lush multi-layered crown of dense sunlit emerald-green broadleaf foliage with warm golden-green sunlit top leaves, freestanding with no ground or pot",
+      "kind": "object",
+      "role": "background",
+      "size": { "height": 9.4 },
+      "tex": 1024,
+      "maxVerts": 14000,
+      "seed": 17
+    }
+  ]
+}
