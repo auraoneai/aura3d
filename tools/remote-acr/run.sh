@@ -349,7 +349,7 @@ NODE
     (cd "$CTX" && node tools/remote-acr/external-codec-run.mjs --phase preflight --gate "$AURA3D_CODE_COMPLETE_GATE" --lock "$AURA3D_EXTERNAL_CODEC_LOCK" --npm-inputs "$AURA3D_EXTERNAL_CODEC_NPM_INPUTS" --run-id "$RUN_ID")
   fi
 else
-rsync -a package.json pnpm-lock.yaml pnpm-workspace.yaml \
+rsync -a package.json pnpm-lock.yaml pnpm-workspace.yaml aura.exports.json \
         playwright.config.ts tsconfig.base.json index.html favicon.svg \
         vite.config.ts vite.aliases.generated.ts tsconfig.paths.generated.json "$CTX/"
 rsync -a patches "$CTX/"

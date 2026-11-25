@@ -46,6 +46,7 @@ const packageEntryPoints = new Map<string, string>([
   ["@aura3d/engine/scatter", "/packages/engine/src/agent-api/nodes/scatter.ts"],
   ["@aura3d/engine/worker", "/packages/engine/src/public/worker.ts"],
   ["@aura3d/engine/shader-graph-runtime", "/packages/engine/src/public/shader-graph-runtime.ts"],
+  ["@aura3d/engine/v5/internal", "/packages/engine/src/public/v5-internal.ts"],
   ["@aura3d/engine", "/packages/engine/src/public/index.ts"],
   ["@aura3d/engine/scene", "/packages/scene/src/index.ts"],
   ["@aura3d/engine/renderer", "/packages/engine/src/public/renderer.ts"],
