@@ -71,7 +71,7 @@ async function run(): Promise<void> {
   window.__AURA3D_ENV_CAPTURE_TEST__ = {
     status: "ready",
     drawCalls: diagnostics.drawCalls,
-    environment: diagnostics.environment,
+    environment: diagnostics.renderer?.environment,
     backend: diagnostics.renderer?.runtime.backend,
     ...pixels
   };
