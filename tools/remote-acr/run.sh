@@ -2,7 +2,7 @@
 # Remote-execute aura3d Playwright/browser specs on serverless Azure ACR
 # Tasks (policy: no local Docker, no GitHub Actions, no standing runners,
 # no --agent-pool). Reuses existing infra by default:
-#   registry: picassostagingacr (Basic, eastus2, PICASSO-STAGING-RG)
+#   registry: picassostagingacr (Basic, eastus2, SHARED-CI-RG)
 #
 # Flow: stage a minimal build context -> `az acr build` the
 # tools/remote-acr/Dockerfile.playwright image -> `az acr run` the task yaml
@@ -26,7 +26,7 @@
 # Env knobs (all optional):
 #   AZ_WRAPPER         azure CLI wrapper          (az-auraone-gurbaksh)
 #   EXPECTED_SUB       subscription guard         (9b7da706-63ce-4740-8c03-3b77cbe1b7d0)
-#   ACR_NAME/ACR_RG    registry                   (picassostagingacr / PICASSO-STAGING-RG)
+#   ACR_NAME/ACR_RG    registry                   (picassostagingacr / SHARED-CI-RG)
 #   IMAGE_REPO         repo inside the registry   (aura3d-playwright)
 #   RUN_ID             run stamp                  (utc timestamp)
 #   SPECS              specs for playwright       (three parity specs)
@@ -65,7 +65,7 @@ AZ_WRAPPER="${AZ_WRAPPER:-az-auraone-gurbaksh}"
 EXPECTED_SUB="${EXPECTED_SUB:-9b7da706-63ce-4740-8c03-3b77cbe1b7d0}"
 EXPECTED_TENANT="${EXPECTED_TENANT:-8aa8a205-1f60-42a0-a546-03e2bda76637}"
 ACR_NAME="${ACR_NAME:-picassostagingacr}"
-ACR_RG="${ACR_RG:-PICASSO-STAGING-RG}"
+ACR_RG="${ACR_RG:-SHARED-CI-RG}"
 IMAGE_REPO="${IMAGE_REPO:-aura3d-playwright}"
 RUN_ID="${RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
 AURA3D_ACCEPTANCE_KIND="${AURA3D_ACCEPTANCE_KIND:-browser}"
