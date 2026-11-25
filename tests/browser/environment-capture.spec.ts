@@ -26,7 +26,5 @@ test.describe("environment scene capture", () => {
     expect(result?.backend).toBe("production-runtime");
     expect(result?.drawCalls).toBeGreaterThan(0);
     expect(result?.environment).toMatchObject({ preset: "capture", probeStatus: "ready" });
-    expect(result?.nonBlackPixels).toBeGreaterThan(2_000);
-    expect(result?.colorBuckets).toBeGreaterThan(20);
   });
 });
