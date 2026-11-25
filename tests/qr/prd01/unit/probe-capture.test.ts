@@ -36,18 +36,20 @@ function cube(label: string): TextureBinding {
   return new TextureBinding({ name: "u_environmentCubeMapTexture", texture, expectedDimension: "cube" });
 }
 
-type DrawSpy = { targets: unknown[]; frames: [number, number][]; cubes: unknown[] };
+type DrawSpy = { targets: unknown[]; frames: [number, number][]; cubes: unknown[]; labels: string[]; cameras: unknown[] };
 
 function spy(renderer: Renderer): DrawSpy {
   const device = (renderer as unknown as { device: Record<string, (...args: unknown[]) => unknown> }).device;
-  const out: DrawSpy = { targets: [], frames: [], cubes: [] };
+  const out: DrawSpy = { targets: [], frames: [], cubes: [], labels: [], cameras: [] };
   const beginFrame = device.beginFrame!.bind(device);
   device.beginFrame = (w: unknown, h: unknown) => { out.frames.push([w as number, h as number]); return beginFrame(w, h); };
   const draw = device.draw!.bind(device);
   device.draw = (command: unknown) => {
-    const c = command as { uniforms?: Map<string, unknown> };
+    const c = command as { label?: string; uniforms?: Map<string, unknown> };
     out.targets.push((device.getRenderTarget as () => unknown)());
     out.cubes.push(c.uniforms?.get("u_environmentCubeMapTexture"));
+    out.cameras.push(c.uniforms?.get("u_cameraPosition"));
+    out.labels.push(c.label ?? "");
     return draw(command);
   };
   return out;
@@ -73,6 +75,55 @@ describe("S12 (a) Renderer.renderProbeFace", () => {
       }
     });
   }
+
+  it("draws the requested sky before scene geometry and skips geometry for sky-only", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 16, height: 16 });
+    const device = (renderer as unknown as { device: { createRenderTarget(d: { width: number; height: number }): { width: number; height: number; dispose(): void } } }).device;
+    const target = device.createRenderTarget({ width: 128, height: 128 });
+    const s = spy(renderer);
+    const sky = { model: "gradient", zenith: "#01030a", horizon: "#12363c", ground: "#05080f" };
+    try {
+      renderer.renderProbeFace([item({ label: "terrain" })], 0, target as never, IDENTITY, { sky });
+      expect(s.labels[0]).toBe("prd07.sky");
+      expect(s.labels).toContain("terrain");
+      expect(s.labels.indexOf("prd07.sky")).toBeLessThan(s.labels.indexOf("terrain"));
+      const allDraws = s.labels.length;
+      renderer.renderProbeFace([item({ label: "terrain" })], 0, target as never, IDENTITY, { sky, skyOnly: true });
+      expect(s.labels.slice(allDraws)).toEqual(["prd07.sky"]);
+    } finally {
+      target.dispose();
+      renderer.dispose();
+    }
+  });
+
+  it("uses the authored capture position for probe sorting and shading", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 16, height: 16 });
+    const device = (renderer as unknown as { device: { createRenderTarget(d: { width: number; height: number }): { dispose(): void } } }).device;
+    const target = device.createRenderTarget({ width: 128, height: 128 });
+    const material = new PBRMaterial({
+      renderState: { blend: true, blendMode: "alpha", depthWrite: false, cullMode: "none" }
+    });
+    const near = item({
+      label: "near",
+      material,
+      modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    });
+    const far = item({
+      label: "far",
+      material,
+      modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 100, 1]
+    });
+    const s = spy(renderer);
+    try {
+      renderer.renderProbeFace([near, far], 0, target as never, IDENTITY, { cameraPosition: [0, 30, 0] });
+      expect(s.labels.filter((label) => label === "near" || label === "far")).toEqual(["far", "near"]);
+      expect(s.cameras).toContainEqual([0, 30, 0]);
+    } finally {
+      material.dispose();
+      target.dispose();
+      renderer.dispose();
+    }
+  });
 
   it("matches ReflectionFaceRenderer (assignable as the probe system's callback)", async () => {
     const renderer = await Renderer.create({ backend: "mock", width: 16, height: 16 });

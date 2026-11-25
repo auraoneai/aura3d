@@ -94,9 +94,22 @@ export class GPUPMREMGenerator {
    */
   fromScene(
     renderFace: (face: FaceIndex, target: RenderTarget, viewProjection: Float32Array) => void,
-    options?: GPUPMREMOptions & { readonly position?: readonly [number, number, number] }
+    options?: GPUPMREMOptions & {
+      readonly position?: readonly [number, number, number];
+      readonly near?: number;
+      readonly far?: number;
+    }
   ): EnvironmentProbe {
     this.assertAlive();
+    const near = options?.near ?? 0.05;
+    const far = options?.far ?? 100;
+    if (!Number.isFinite(near) || near <= 0 || !Number.isFinite(far) || far <= near) {
+      throw new RenderDeviceError(
+        "Environment capture expects finite near > 0 and far > near",
+        "ENVIRONMENT_CAPTURE_RANGE_INVALID",
+        { near, far }
+      );
+    }
     const probe = this.device.probe;
     if (!probe?.floatColorBuffer && !probe?.halfFloatColorBuffer) {
       throw new RenderDeviceError(
@@ -111,7 +124,7 @@ export class GPUPMREMGenerator {
       const prevTarget = this.device.getRenderTarget?.() ?? null;
       try {
         this.device.setRenderTarget(target);
-        renderFace(f as FaceIndex, target, cubeFaceViewProjection(f as FaceIndex, options?.position));
+        renderFace(f as FaceIndex, target, cubeFaceViewProjection(f as FaceIndex, options?.position, near, far));
         faces.push(this.device.readFloatPixels(0, 0, size, size));
       } finally {
         this.device.setRenderTarget(prevTarget);

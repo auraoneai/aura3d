@@ -5,7 +5,7 @@
  * sunlit crescent Earthrise + banded ochre gas giant, multi-lobe clearcoat/chrome/studioGlass
  * rovers with articulated cornering poses, low-G regolith dust plumes, and chase camera.
  */
-import { camera, effects, environments, geometry, lights, material, primitives, scene, type AuraApp } from "@aura3d/engine";
+import { camera, effects, environments, geometry, lights, material, primitives, scene, sky, type AuraApp } from "@aura3d/engine";
 import {
   COURSE_LENGTH,
   GATES,
@@ -31,7 +31,7 @@ import { atmosphereSpec, earthriseSpec, mineralSpec, pointQuadSpec, pointsSpec, 
 import { EARTHRISE_RADIUS } from "./shaders";
 import { drawnSurfaceNoise, mainFrame, routeFrame } from "./track";
 import { Vec3 } from "./vec3";
-import { EARTHRISE_POSITION, LOOKS, SECTOR_LERP_SECONDS, type OrbitLook } from "./art/look";
+import { EARTHRISE_POSITION, GOUACHE_SKY_GRADIENT, LOOKS, SECTOR_LERP_SECONDS, type OrbitLook } from "./art/look";
 import { RIM, RIM_UNIT, buildCraterRim, rimScatter } from "./art/craterRim";
 import { countdownShot, createCameraFeel, createPostDirector, createSectorDirector, resultsOrbitAngle, type PostFrame } from "./art/director";
 import {
@@ -397,7 +397,7 @@ export function buildWorld(options: WorldOptions): World {
   // `?env=neutral` keeps the neutral room. `?env=<n>` overrides the intensity for calibration captures; `?off=env` removes it.
   if (!off.has("env")) {
     builder.add(row.environment.kind === "capture" && !neutralEnvironment()
-      ? environments.capture({ name: "fill-environment", intensity: environmentIntensity(row.environment.intensity), background: false, resolution: 128, update: "once", include: "all", position: [0, 30, 0] })
+      ? environments.capture({ name: "fill-environment", intensity: environmentIntensity(row.environment.intensity), background: false, resolution: 128, near: 0.1, far: 5000, update: "once", include: "all", position: [0, 30, 0] })
       : environments.neutral({ name: "fill-environment", intensity: environmentIntensity(look === "original" ? ENVIRONMENT_INTENSITY : row.environment.intensity), background: false }));
   }
   // Scene fog (SO47-E3): the custom shaders read its colour and density (u_a3dFogColor / u_a3dFogDensity) and add the
@@ -437,8 +437,18 @@ export function buildWorld(options: WorldOptions): World {
   builder.add(geometry.custom(dynamicFrom(buildRamps(vehicle), true), { name: "ramps", material: trackMaterial() }).runtime({ id: "ramps" }));
   if (vehicle === "skate") builder.add(geometry.custom(dynamicFrom(buildLoops(SKATE_LOOPS), true), { name: "loops", material: trackMaterial() }));
 
-  /* ---- sky: nebula dome, gas giant, sunlit crescent Earthrise, star layers ---- */
-  if (!off.has("sky")) builder.add(primitives.sphere({ name: "sky-dome", size: 3700, material: material.custom(skySpec(0, look)) }).runtime({ id: "sky-dome" }));
+  /* ---- sky: painted gradient, additive nebula dome, gas giant, sunlit crescent Earthrise, star layers ---- */
+  if (!off.has("sky")) {
+    if (look === "gouache") builder.add(sky.gradient(GOUACHE_SKY_GRADIENT));
+    builder.add(primitives.sphere({
+      name: "sky-dome",
+      size: 3700,
+      material: material.custom(skySpec(0, look)),
+      castShadow: false,
+      receiveShadow: false,
+      ...(look === "gouache" ? { renderOrder: -1000 } : {})
+    }).runtime({ id: "sky-dome" }));
+  }
   const planet = row.planet;
   builder.add(primitives.sphere({
     name: "planet",

@@ -38,6 +38,8 @@ export interface AuraEnvironmentNodeV2 extends Omit<AuraEnvironmentNode, "enviro
   readonly capture?: {
     readonly position?: AuraVec3;
     readonly resolution?: 64 | 128 | 256;
+    readonly near?: number;
+    readonly far?: number;
     readonly update?: "once" | "on-demand" | { readonly everyNFrames: number };
     readonly include?: "sky-only" | "all";
   };
@@ -102,6 +104,8 @@ export const prd02EnvironmentBuilders = {
   capture: (options: AuraEnvironmentOptionsV2 & {
     readonly position?: AuraVec3;
     readonly resolution?: 64 | 128 | 256;
+    readonly near?: number;
+    readonly far?: number;
     readonly update?: "once" | "on-demand" | { readonly everyNFrames: number };
     readonly include?: "sky-only" | "all";
   } = {}): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
@@ -117,6 +121,8 @@ export const prd02EnvironmentBuilders = {
     capture: {
       ...(options.position ? { position: options.position } : {}),
       ...(options.resolution !== undefined ? { resolution: options.resolution } : {}),
+      ...(options.near !== undefined ? { near: options.near } : {}),
+      ...(options.far !== undefined ? { far: options.far } : {}),
       ...(options.update !== undefined ? { update: options.update } : {}),
       include: options.include ?? "sky-only"
     }

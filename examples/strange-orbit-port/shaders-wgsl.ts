@@ -14,7 +14,7 @@
  *     (`@aura3d-point-list`) with the sprite centre's value (the documented WebGPU difference).
  */
 import { WGSL_CLIP, wgslStage } from "../shared/wgsl-twins";
-import { WGSL_A3D_LIGHTS, WGSL_A3D_SCENE, WGSL_A3D_SHADOW } from "../shared/wgsl-author-lights";
+import { WGSL_A3D_IBL, WGSL_A3D_LIGHTS, WGSL_A3D_SCENE, WGSL_A3D_SHADOW } from "../shared/wgsl-author-lights";
 import { EARTHRISE_POSITION, GIANT_POSITION, LOOKS } from "./art/look";
 import { EARTHRISE_COS, TRACK_GLAZE, TRACK_MARK_WARP } from "./shaders";
 
@@ -72,11 +72,12 @@ fn regolithVoronoi(p: vec2<f32>) -> vec4<f32> {
 
 const HEMI_GAIN = 1.8;
 
-/** shaders.ts `lighting(gouache)`: split tone, `shade`/`shadeRough` (a3dDirect + hemisphere) and the fog `haze`. */
+/** shaders.ts `lighting(gouache)`: split tone, direct plus hemisphere/environment diffuse, and the fog `haze`. */
 const lighting = (gouache: boolean): string => /* wgsl */ `
 ${WGSL_A3D_SCENE}
 ${WGSL_A3D_SHADOW}
-${WGSL_A3D_LIGHTS}
+${WGSL_A3D_LIGHTS}${gouache ? `
+${WGSL_A3D_IBL}` : ""}
 const HEMI_GAIN: f32 = ${HEMI_GAIN.toFixed(2)};
 fn splitTone(c0: vec3<f32>) -> vec3<f32> {
   var c = c0;${gouache ? `
@@ -88,8 +89,8 @@ fn splitTone(c0: vec3<f32>) -> vec3<f32> {
 fn shadeRough(albedo: vec3<f32>, N: vec3<f32>, emissive: vec3<f32>, world: vec3<f32>, rough: f32) -> vec3<f32> {
   let V = normalize(aura.u_cameraPosition - world);
   let direct = a3dDirect(N, V, albedo, rough, world);
-  let hemi = albedo * a3dHemiLight(N) * (HEMI_GAIN / 3.14159265);
-  return splitTone(direct + hemi) + emissive;
+  let indirect = ${gouache ? "albedo * a3dEnvDiffuse(N) * HEMI_GAIN" : "albedo * a3dHemiLight(N) * (HEMI_GAIN / 3.14159265)"};
+  return splitTone(direct + indirect) + emissive;
 }
 fn shade(albedo: vec3<f32>, N: vec3<f32>, emissive: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
   return shadeRough(albedo, N, emissive, world, 0.9);

@@ -20,7 +20,13 @@ export interface EnvironmentProbe {
   readonly source: "neutral" | "preset" | "hdri" | "capture" | "sky" | "space-bake" | "legacy";
   dispose(): void;
 }
-export interface EnvironmentCaptureRequest { renderFace(face: 0 | 1 | 2 | 3 | 4 | 5, target: RenderTarget, viewProjection: Float32Array): void; readonly resolution: 64 | 128 | 256; }
+export interface EnvironmentCaptureRequest {
+  renderFace(face: 0 | 1 | 2 | 3 | 4 | 5, target: RenderTarget, viewProjection: Float32Array): void;
+  readonly resolution: 64 | 128 | 256;
+  readonly position?: readonly [number, number, number];
+  readonly near?: number;
+  readonly far?: number;
+}
 export interface EnvironmentProbeFactory {
   fromEquirect(src: Texture, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;
   fromCube(src: Texture, o?: { faceSize?: EnvironmentProbe["faceSize"] }): EnvironmentProbe;

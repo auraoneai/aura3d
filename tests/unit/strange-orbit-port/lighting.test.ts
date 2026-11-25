@@ -1,10 +1,34 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createProductionRuntimeEnvironment } from "../../../packages/engine/src/agent-api/compiler/environment";
 import { ENVIRONMENT_INTENSITY, buildWorld } from "../../../examples/strange-orbit-port/world";
 import { LOOKS } from "../../../examples/strange-orbit-port/art/look";
+import { mineralSpec, skySpec, solidSpec, trackSpec } from "../../../examples/strange-orbit-port/materials";
 
-type Node = { kind: string; light?: string; environment?: string; intensity?: number; background?: unknown; name?: string; shadow?: unknown; color?: string; capture?: unknown };
+type Node = {
+  kind: string;
+  light?: string;
+  environment?: string;
+  intensity?: number;
+  background?: unknown;
+  name?: string;
+  shadow?: unknown;
+  color?: string;
+  capture?: unknown;
+  castShadow?: boolean;
+  receiveShadow?: boolean;
+  renderOrder?: number;
+  captureEnvironment?: boolean;
+  affectsFog?: boolean;
+  spec?: {
+    model?: string;
+    zenith?: string;
+    horizon?: string;
+    ground?: string;
+    mid?: readonly unknown[];
+    sun?: { elevationDeg?: number; azimuthDeg?: number };
+  };
+};
 
 /**
  * LIGHT-01 / SO-4 (lane G15): since 4.5.0 a lights-only scene gets no implicit environment, so the lit procedural riders and
@@ -34,6 +58,13 @@ describe("strange-orbit-port lighting (look=original)", () => {
   it("keeps the intensity in a calibrated range", () => {
     expect(ENVIRONMENT_INTENSITY).toBeGreaterThan(0);
     expect(ENVIRONMENT_INTENSITY).toBeLessThanOrEqual(1.5);
+  });
+
+  it("keeps the original opaque nebula without a gradient sky contributor", () => {
+    expect(nodes.filter((n) => n.kind === "sky")).toEqual([]);
+    expect(skySpec(0, "original")).toMatchObject({ side: "double", depthWrite: false });
+    expect(skySpec(0, "original").transparent).toBeUndefined();
+    expect(skySpec(0, "original").blending).toBeUndefined();
   });
 });
 
@@ -66,7 +97,63 @@ describe("strange-orbit-port lighting (gouache, GU47 WP-25)", () => {
 
   it("captures the painted sky once at 128 px without a background", () => {
     const env = high.find((n) => n.kind === "environment")!;
-    expect(env).toMatchObject({ environment: "capture", background: false, capture: { resolution: 128, update: "once" } });
+    expect(env).toMatchObject({
+      environment: "capture",
+      background: false,
+      capture: { resolution: 128, update: "once", include: "all", position: [0, 30, 0], near: 0.1, far: 5000 }
+    });
+  });
+
+  it("layers one stylized gradient under the nebula without replacing capture or fog", () => {
+    const skies = high.filter((n) => n.kind === "sky");
+    expect(skies).toHaveLength(1);
+    expect(skies[0]).toMatchObject({
+      name: "lunar-sky-gradient",
+      captureEnvironment: false,
+      affectsFog: false,
+      spec: { model: "gradient", zenith: "#01030a", horizon: "#12363c", ground: "#05080f", dither: true }
+    });
+    expect(skies[0]!.spec?.mid).toHaveLength(3);
+    const [x, y, z] = LOOKS.gouache.key.position;
+    const keyAzimuth = (Math.atan2(x, z) * 180) / Math.PI;
+    expect(skies[0]!.spec?.sun).toMatchObject({ elevationDeg: 18, azimuthDeg: keyAzimuth });
+  });
+
+  it("keeps the sky dome out of shadows and composites the gouache nebula additively from inside", () => {
+    expect(high.find((n) => n.name === "sky-dome")).toMatchObject({ castShadow: false, receiveShadow: false, renderOrder: -1000 });
+    expect(skySpec(0, "gouache")).toMatchObject({ transparent: true, blending: "additive", side: "back", depthWrite: false });
+  });
+
+  it("removes both sky layers with the existing debug switch", () => {
+    vi.stubGlobal("location", new URL("https://aura3d.test/?off=sky"));
+    try {
+      const nodes = buildWorld({ vehicle: "bike", rider: 0, quality: "low" }).scene.toJSON().nodes as readonly Node[];
+      expect(nodes.filter((n) => n.kind === "sky" || n.name === "sky-dome")).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("receives cascaded shadows on every lit custom surface family", () => {
+    for (const look of ["gouache", "original"] as const) {
+      expect(trackSpec(look).receiveShadow, look).toBe(true);
+      expect(solidSpec([1, 1, 1], [0, 0, 0], 0, 0, {}, look).receiveShadow, look).toBe(true);
+      expect(mineralSpec([1, 1, 1], false, look).receiveShadow, look).toBe(true);
+    }
+  });
+
+  it("uses captured environment diffuse only for gouache, with matching WebGPU twins", () => {
+    for (const spec of [trackSpec, (look: "gouache" | "original") => solidSpec([1, 1, 1], [0, 0, 0], 0, 0, {}, look), (look: "gouache" | "original") => mineralSpec([1, 1, 1], false, look)]) {
+      const gouache = spec("gouache");
+      const original = spec("original");
+      expect(gouache.glsl!.fragment).toContain("#include <a3d_ibl>");
+      expect(gouache.glsl!.fragment).toContain("albedo * a3dEnvDiffuse(N) * HEMI_GAIN");
+      expect(gouache.wgsl!.fragment).toContain("albedo * a3dEnvDiffuse(N) * HEMI_GAIN");
+      expect(original.glsl!.fragment).not.toContain("#include <a3d_ibl>");
+      expect(original.glsl!.fragment).toContain("albedo * a3dHemiLight(N) * (HEMI_GAIN / 3.14159265)");
+      expect(original.wgsl!.fragment).toContain("albedo * a3dHemiLight(N) * (HEMI_GAIN / 3.14159265)");
+      expect(original.wgsl!.fragment).not.toContain("a3dEnvDiffuse");
+    }
   });
 
   it("has no light literal left in the custom shaders (SO47-L1)", () => {

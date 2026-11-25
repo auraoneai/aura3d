@@ -1,7 +1,7 @@
 /**
- * WGSL halves of the `material.custom` author lighting chunks (`a3d_scene`, `a3d_shadow`, `a3d_lights`), for the hand-written
+ * WGSL halves of the `material.custom` author lighting chunks (`a3d_scene`, `a3d_shadow`, `a3d_lights`, `a3d_ibl`), for the hand-written
  * WebGPU twins of ports whose GLSL includes them (Craterline GP). Each function is the GLSL chunk in
- * packages/rendering/src/shaders/chunks/author/{shadow,lights}.glsl.ts line for line, over the same forward-pass bindings
+ * packages/rendering/src/shaders/chunks/author/{shadow,lights,ibl}.glsl.ts line for line, over the same forward-pass bindings
  * (`aura.u_a3d*`, `aura.u_shadowMap*`, `aura.u_lightCount` / `aura.u_lightData`). WebGL2 never reads these: it keeps drawing
  * the GLSL, so its pixels are unchanged.
  *
@@ -150,5 +150,53 @@ fn a3dDirect(N: vec3<f32>, V: vec3<f32>, albedo: vec3<f32>, roughness: f32, worl
     total = total + a3dDirectLight(N, V, lightDirection, colorIntensity.rgb * colorIntensity.a * attenuation, albedo, roughness);
   }
   return total;
+}
+`;
+
+/** `a3d_ibl`: scene environment diffuse/specular over the portable bindings (requires WGSL_A3D_SCENE). */
+export const WGSL_A3D_IBL = /* wgsl */ `
+fn a3dEnvShComponent(index: u32) -> f32 { return aura.u_a3dEnvSh[index / 4u][index % 4u]; }
+fn a3dEnvShCoefficient(index: u32) -> vec3<f32> {
+  let i = index * 3u;
+  return vec3<f32>(a3dEnvShComponent(i), a3dEnvShComponent(i + 1u), a3dEnvShComponent(i + 2u));
+}
+fn a3dEnvShIrradiance(n: vec3<f32>) -> vec3<f32> {
+  let d = n / max(length(n), 1e-4);
+  return max(0.886227 * a3dEnvShCoefficient(0u) - 1.023328 * d.y * a3dEnvShCoefficient(1u) + 1.023328 * d.z * a3dEnvShCoefficient(2u)
+    - 1.023328 * d.x * a3dEnvShCoefficient(3u) + 0.858086 * d.x * d.y * a3dEnvShCoefficient(4u) + 0.858086 * d.y * d.z * a3dEnvShCoefficient(5u)
+    + 0.247708 * (3.0 * d.z * d.z - 1.0) * a3dEnvShCoefficient(6u) + 0.858086 * d.x * d.z * a3dEnvShCoefficient(7u)
+    + 0.429043 * (d.x * d.x - d.y * d.y) * a3dEnvShCoefficient(8u), vec3<f32>(0.0));
+}
+fn a3dEnvProcedural(n: vec3<f32>) -> vec3<f32> {
+  let d = n / max(length(n), 1e-4);
+  let c = mix(aura.u_a3dEnvGround, aura.u_a3dEnvSky, clamp(d.y * 0.5 + 0.5, 0.0, 1.0));
+  return mix(c, aura.u_a3dEnvHorizon, clamp(1.0 - abs(d.y), 0.0, 1.0) * 0.55);
+}
+fn a3dEnvMapSample(direction: vec3<f32>, lod: f32) -> vec3<f32> {
+  let d = direction / max(length(direction), 1e-4);
+  let u = atan2(d.z, d.x) * 0.15915494 + 0.5 + aura.u_a3dEnvMapRotation;
+  let v = acos(clamp(d.y, -1.0, 1.0)) * 0.31830989;
+  let texel = textureSampleLevel(u_a3dEnvMapTexture, u_a3dEnvMapSampler, vec2<f32>(fract(u), clamp(v, 0.0, 1.0)), clamp(lod, 0.0, 8.0) * (aura.u_a3dEnvMapMaxLod / 8.0));
+  var rgb = max(texel.rgb, vec3<f32>(0.0));
+  if (aura.u_a3dEnvMapEncoding > 0.5 && aura.u_a3dEnvMapEncoding < 1.5) {
+    let exponent = texel.a * 255.0;
+    rgb = select(vec3<f32>(0.0), max(texel.rgb * exp2(exponent - 128.0) * (255.0 / 256.0), vec3<f32>(0.0)), exponent > 0.0);
+  }
+  return rgb * aura.u_a3dEnvMapIntensity;
+}
+fn a3dEnvDiffuse(N: vec3<f32>) -> vec3<f32> {
+  let hemiMean = 0.5 * (aura.u_a3dHemiSky + aura.u_a3dHemiGround);
+  let ambient = max(aura.u_a3dEnvAmbient - hemiMean, vec3<f32>(0.0)) + a3dHemiLight(N);
+  let diffuse = ambient * 0.31830989;
+  if (aura.u_a3dEnvMapEnabled > 0.5) { return diffuse + a3dEnvMapSample(N, 8.0); }
+  if (aura.u_a3dEnvShEnabled > 0.5) { return diffuse + a3dEnvShIrradiance(N) * 0.31830989; }
+  return diffuse + a3dEnvProcedural(N);
+}
+fn a3dEnvSpecular(R: vec3<f32>, roughness: f32) -> vec3<f32> {
+  let rough = clamp(roughness, 0.0, 1.0);
+  if (aura.u_a3dEnvMapEnabled > 0.5) { return a3dEnvMapSample(R, rough * 8.0); }
+  if (aura.u_a3dEnvShEnabled > 0.5) { return a3dEnvShIrradiance(R) * 0.31830989; }
+  let mean = (aura.u_a3dEnvSky + aura.u_a3dEnvHorizon + aura.u_a3dEnvGround) / 3.0;
+  return mix(a3dEnvProcedural(R), mean, rough * rough);
 }
 `;

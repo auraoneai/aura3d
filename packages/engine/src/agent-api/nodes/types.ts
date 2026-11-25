@@ -1567,6 +1567,8 @@ export interface AuraRendererDiagnosticReport {
     /** B3: true only after the HDRI chain swaps the live lighting object. */
     readonly iblPixelBacked: boolean;
     readonly hdriStatus: "none" | "pending" | "ready" | "fallback";
+    /** Compiled environment-probe state, including explicit scene captures. */
+    readonly probeStatus?: "pending" | "ready" | "fallback";
     readonly dualProbe?: boolean;
   };
   /**
@@ -1855,6 +1857,7 @@ export interface AuraRendererRuntimeObservation {
     /** B3: true only after the HDRI chain swaps the live lighting object. */
     readonly iblPixelBacked?: boolean;
     readonly hdriStatus?: "none" | "pending" | "ready" | "fallback";
+    readonly probeStatus?: "pending" | "ready" | "fallback";
     readonly dualProbe?: boolean;
     readonly hdriRotation?: number;
   };

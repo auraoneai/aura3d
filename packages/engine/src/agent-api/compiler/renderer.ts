@@ -1267,6 +1267,7 @@ export async function createProductionRuntimeSceneRenderer(
           iblPixelBacked: hdriState.status === "ready" && probeStatus() !== "pending" && probeStatus() !== "fallback",
           hdriStatus: probeStatus() === "fallback" && hdriState.status !== "none" ? "fallback"
             : probeStatus() === "pending" && hdriState.status !== "none" ? "pending" : hdriState.status,
+          probeStatus: probeStatus(),
           ...(hdriState.dualProbe === undefined ? {} : { dualProbe: hdriState.dualProbe }),
           ...(productionEnvironment.hdriRotation === undefined ? {} : { hdriRotation: productionEnvironment.hdriRotation })
         },

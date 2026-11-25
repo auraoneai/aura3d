@@ -99,8 +99,12 @@ describe("C-09 Prd02EnvironmentProbeFactory", () => {
     device.beginFrame(64, 64);
     const probe = factory.fromScene({
       resolution: 64,
-      renderFace: (face, target) => {
+      position: [0, 30, 0],
+      near: 0.1,
+      far: 5000,
+      renderFace: (face, target, viewProjection) => {
         seen.push(face);
+        expect(viewProjection).toEqual(cubeFaceViewProjection(face, [0, 30, 0], 0.1, 5000));
         device.clearRenderTarget?.([face * 0.1 + 0.2, 0.4, 0.6, 1]);
       }
     });
@@ -109,6 +113,19 @@ describe("C-09 Prd02EnvironmentProbeFactory", () => {
     expect(probe.source).toBe("capture");
     expect(probe.sh9.length).toBe(27);
     probe.dispose();
+  });
+
+  it("fromScene rejects an invalid capture range before rendering", () => {
+    const device = new MockRenderDevice();
+    Object.defineProperty(device, "probe", { value: { floatColorBuffer: true, halfFloatColorBuffer: false } });
+    let rendered = false;
+    expect(() => createEnvironmentProbeFactory(device).fromScene({
+      resolution: 128,
+      near: 10,
+      far: 10,
+      renderFace: () => { rendered = true; }
+    })).toThrow(expect.objectContaining({ code: "ENVIRONMENT_CAPTURE_RANGE_INVALID" }));
+    expect(rendered).toBe(false);
   });
 
   it("cubeFaceViewProjection produces invertible 90° projections", () => {

@@ -51,7 +51,11 @@ interface OrbitApi {
   frame(w?: number, h?: number, q?: number): Promise<string>;
   pixels(): Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
   info(): { memory?: { geometries?: number; programs?: number } } | null;
-  diagnostics(): { drawCalls?: number; errors?: readonly unknown[] } | null;
+  diagnostics(): {
+    drawCalls?: number;
+    errors?: readonly unknown[];
+    environment?: { preset?: string; probeStatus?: "pending" | "ready" | "fallback"; evidence?: string };
+  } | null;
   routeHealth(): { status: string; parityIds: readonly string[] } | null;
   nodeCount(): number;
 }
@@ -157,11 +161,12 @@ test.describe("strange-orbit-port (Phase A)", () => {
 
     // Compact on purpose: the full diagnostics object is large enough to be dropped from the remote log.
     const diag = await api((o) => {
-      const d = o.diagnostics() as { drawCalls?: number; triangles?: number; errors?: readonly unknown[] } | null;
+      const d = o.diagnostics() as { drawCalls?: number; triangles?: number; errors?: readonly unknown[]; environment?: { preset?: string; probeStatus?: "pending" | "ready" | "fallback"; evidence?: string } } | null;
       const i = o.info() as { memory?: { geometries?: number; programs?: number } } | null;
-      return { drawCalls: d?.drawCalls ?? 0, triangles: d?.triangles ?? null, errorCount: d?.errors?.length ?? null, geometries: i?.memory?.geometries ?? null, programs: i?.memory?.programs ?? null, nodes: o.nodeCount(), routeHealth: o.routeHealth() };
+      return { drawCalls: d?.drawCalls ?? 0, triangles: d?.triangles ?? null, errorCount: d?.errors?.length ?? null, geometries: i?.memory?.geometries ?? null, programs: i?.memory?.programs ?? null, nodes: o.nodeCount(), routeHealth: o.routeHealth(), environment: d?.environment ?? null };
     });
     console.log("STRANGE_ORBIT_PERF", JSON.stringify({ drawCalls: diag.drawCalls, triangles: diag.triangles, nodes: diag.nodes, geometries: diag.geometries, programs: diag.programs, errorCount: diag.errorCount }));
+    console.log("STRANGE_ORBIT_ENV", JSON.stringify(diag.environment));
     console.log("STRANGE_ORBIT_DIAG", JSON.stringify(diag), JSON.stringify(errors.slice(0, 6)).slice(0, 600));
 
     // ---- deterministic 7-lap race (sim only, then render the finish) ----
@@ -201,6 +206,8 @@ test.describe("strange-orbit-port (Phase A)", () => {
     expect(diag.routeHealth?.status).toBe("ready");
     expect(diag.routeHealth?.parityIds).toEqual(["SG-03", "SG-05", "SH-02", "R-23"]);
     expect(diag.nodes).toBeGreaterThan(15);
+    expect(diag.environment?.preset).toBe("capture");
+    expect(diag.environment?.probeStatus).toBe("ready");
 
     // Track pixels sit under the chase camera; the frame is not a flat clear colour.
     expect(startStats.whole.colors, JSON.stringify(startStats.whole)).toBeGreaterThan(40);

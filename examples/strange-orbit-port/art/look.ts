@@ -67,6 +67,39 @@ export function lightPosition(elevationDeg: number, azimuthDeg: number, distance
  */
 export const GIANT_POSITION: Vec3 = [-880, 70, 120];
 
+export const GOUACHE_SKY_GRADIENT = {
+  name: "lunar-sky-gradient",
+  zenith: "#01030a",
+  horizon: "#12363c",
+  ground: "#05080f",
+  mid: [
+    { color: "#17384b", blend: [-0.04, 0.14] },
+    { color: "#49334f", blend: [0.08, 0.3] },
+    { color: "#875445", blend: [0.2, 0.46] }
+  ],
+  zenithBlend: [0.2, 0.88],
+  groundBlend: [0, 0.2],
+  horizonHeight: -0.015,
+  horizonSharpness: 1.25,
+  haze: { color: "#17343a", intensity: 0.09, falloff: 9 },
+  dither: true,
+  sun: {
+    elevationDeg: 18,
+    azimuthDeg: 90,
+    color: "#fff0d8",
+    intensity: 1,
+    glow: [
+      { exponent: 10, intensity: 0.1 },
+      { exponent: 52, intensity: 0.2 }
+    ],
+    discIntensity: 0.18,
+    discSoftness: 0.42,
+    discBlend: "replace"
+  },
+  captureEnvironment: false,
+  affectsFog: false
+} as const;
+
 /** Sunlit crescent Earthrise sphere suspended above the forward-east crater rim. */
 export const EARTHRISE_POSITION: Vec3 = [540, 152, 490];
 
@@ -74,7 +107,7 @@ export const LOOKS: Readonly<Record<OrbitLook, LookRow>> = {
   gouache: {
     id: "gouache",
     timeOfDay: "permanent planet-rise and crescent earthrise, low grazing rim sun",
-    sky: "ink-teal lunar sky with jade-terracotta nebula dust, banded ochre gas giant, and sunlit crescent Earthrise captured into the environment probe",
+    sky: "ink-teal gradient sky with jade-terracotta nebula dust, banded ochre gas giant, and sunlit crescent Earthrise captured into the environment probe",
     key: { elevationDeg: 18, azimuthDeg: 0, position: lightPosition(18, 0), color: "#fff4e6", intensity: 3.5, cascades: 3, filter: "pcss", maxDistance: 200, softness: 1.2 },
     fill: null,
     planetshine: { position: [GIANT_POSITION[0], GIANT_POSITION[1] + 60, GIANT_POSITION[2]], color: "#ffb48c", intensity: 0.8 },

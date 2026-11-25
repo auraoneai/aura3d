@@ -56,15 +56,16 @@ vec4 regolithVoronoi(vec2 p) {
 /**
  * GU47 SO47-L1: the custom surfaces read the scene's own lights through the engine author chunks, so the GLB riders and
  * the painted track are lit by the same key, planetshine, headlight and tail lights (no light literal in this file).
- * `a3dDirect` sums every direct light (the shadowed key is darkened by its PCSS cascades), `a3dHemiLight` is the authored
- * hemisphere pair. The gains keep the 4.6.1 exposure: the original rig was hemisphere 1.65 + key 2.15 + fill 0.95 times
- * exposure 1.2 over pi; the engine key carries 2.6 (= 2.15 * 1.2) and the hemisphere 1.1 (x 1.8 = 1.65 * 1.2).
+ * `a3dDirect` sums every direct light (the shadowed key is darkened by its PCSS cascades). Gouache replaces the old
+ * hemisphere term with `a3dEnvDiffuse`, which already includes it, so the captured nebula/planet probe adds light without
+ * double-counting; `?look=original` keeps the calibrated hemisphere path.
  * `gouache` adds the split tone (SO47-P1) and the height mist (SO47-E3); 0 keeps `?look=original`.
  */
 const HEMI_GAIN = 1.8;
 
 const lighting = (gouache: boolean): string => /* glsl */ `
-#include <a3d_lights>
+#include <a3d_lights>${gouache ? `
+#include <a3d_ibl>` : ""}
 const float HEMI_GAIN = ${HEMI_GAIN.toFixed(2)};
 /** SO47-P1 painterly split tone: teal-violet darks, warm highlights (darkest 5% B-R up, brightest R-B up). */
 vec3 splitTone(vec3 c) {${gouache ? `
@@ -76,8 +77,8 @@ vec3 splitTone(vec3 c) {${gouache ? `
 vec3 shadeRough(vec3 albedo, vec3 N, vec3 emissive, vec3 world, float rough) {
   vec3 V = normalize(cameraPosition - world);
   vec3 direct = a3dDirect(N, V, albedo, rough, world);
-  vec3 hemi = albedo * a3dHemiLight(N) * (HEMI_GAIN / 3.14159265);
-  return splitTone(direct + hemi) + emissive;
+  vec3 indirect = ${gouache ? "albedo * a3dEnvDiffuse(N) * HEMI_GAIN" : "albedo * a3dHemiLight(N) * (HEMI_GAIN / 3.14159265)"};
+  return splitTone(direct + indirect) + emissive;
 }
 vec3 shade(vec3 albedo, vec3 N, vec3 emissive, vec3 world) {
   return shadeRough(albedo, N, emissive, world, 0.9);

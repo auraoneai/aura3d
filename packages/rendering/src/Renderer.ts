@@ -18,6 +18,8 @@ import {
   type Prd07RendererOperation, type Prd07RendererView
 } from "./vfx/Prd07RendererBridge";
 import { prd07WetnessState, type WetnessUniformState } from "./atmosphere/shaders/wetness.glsl";
+import { SkyBackgroundPass } from "./atmosphere/SkyBackgroundPass";
+import type { AuraSkySpecLike } from "./contracts/atmosphere";
 import { applyNativeWetnessMaterialCpu } from "./atmosphere/shaders/wetness.wgsl";
 import { disposePrd07GpuSimsForOwner } from "./vfx/contributors";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
@@ -889,6 +891,12 @@ function refreshPrd07WarmupSnapshot(operation: Prd07RendererOperation): void {
   if (live && authority.isCurrent(live)) (operation as { snapshot: typeof live }).snapshot = live;
 }
 
+export interface RendererProbeFaceOptions {
+  readonly sky?: AuraSkySpecLike | null;
+  readonly skyOnly?: boolean;
+  readonly cameraPosition?: readonly [number, number, number];
+}
+
 export class Renderer {
   /** @internal Bind a materialized, compiler-owned frame to the existing collector contract. */
   static bindCompilerFrameItems(source: RenderSource, items: readonly RenderItem[]): void {
@@ -1058,6 +1066,7 @@ export class Renderer {
    * (and, on WebGPU, re-creating pipelines for) the same programs.
    */
   private probeShaderLibrary?: ShaderLibrary;
+  private probeSkyPass?: SkyBackgroundPass;
   private readonly photometricProfiles?: RendererOptions["photometricProfiles"];
   private photometricResources?: PhotometricFrameResources;
   private clusteredLightingPool?: ClusteredForwardTexturePool;
@@ -1215,7 +1224,7 @@ export class Renderer {
    *   encode / frame contributors (a probe is radiance input to shading).
    * Flag-independent; nothing calls it unless a probe system does.
    */
-  renderProbeFace(source: RenderSource | Iterable<RenderItem> | Scene, face: 0 | 1 | 2 | 3 | 4 | 5, target: RenderTarget, viewProjection: Float32Array | readonly number[]): RenderDeviceDiagnostics {
+  renderProbeFace(source: RenderSource | Iterable<RenderItem> | Scene, face: 0 | 1 | 2 | 3 | 4 | 5, target: RenderTarget, viewProjection: Float32Array | readonly number[], options: RendererProbeFaceOptions = {}): RenderDeviceDiagnostics {
     const { operation, owned } = takePrd07RendererOperation(this);
     const restoreFlags = this.bindPrd07OperationFlags(operation, owned, true);
     let prd07View: Prd07RendererView | undefined;
@@ -1227,9 +1236,14 @@ export class Renderer {
     const vp = toMat4(viewProjection, "viewProjection", `probe face ${face}`);
     // Probe faces are radiance captures with their own standard projection.
     applyFrameDepthConvention(this.device, "standard");
-    sceneFromSource(source)?.updateWorldTransforms();
-    const items = collectRenderItems(source, vp).filter((item) => !item.environmentCube);
+    if (!options.skyOnly) sceneFromSource(source)?.updateWorldTransforms();
+    const items = (options.skyOnly ? [] : collectRenderItems(source, vp)).filter((item) => !item.environmentCube);
     const frameCamera = prd07View ? prd07ProbeCamera(vp) : null;
+    const probeSky = options.sky ? (this.probeSkyPass ??= new SkyBackgroundPass(this.device)) : null;
+    if (probeSky && options.sky) {
+      probeSky.setFog(null);
+      probeSky.setSpec(options.sky, 0);
+    }
     preparePrd07RendererView(prd07View, frameCamera, rendererQrFlags(this.device));
     const hooks = prd07View ? createRendererFrameHooks({ device: this.device, source, camera: frameCamera,
       width: target.width, height: target.height, frameIndex: this.authoredFrameId, viewId: `probe:${face}`,
@@ -1247,7 +1261,8 @@ export class Renderer {
       environmentFog: prd07View && rendererQrFlags(this.device).on("A3D_QR_VFX_FOG")
         ? prd07RendererLegacyFog(prd07View, frameCamera) : collectEnvironmentFog(source),
       cameraViewProjectionMatrix: vp,
-      ...(frameContext ? { frameContext, cameraPosition: frameCamera?.position } : {}),
+      ...(frameContext ? { frameContext } : {}),
+      cameraPosition: options.cameraPosition ?? frameCamera?.position ?? [0, 0, 0],
       outputColorSpace: "linear",
       qualityTier: this.liveQualityTier()?.settings,
       shaderLibrary: (this.probeShaderLibrary ??= createLeanCoreShaderLibrary())
@@ -1263,7 +1278,8 @@ export class Renderer {
     try {
       this.device.setRenderTarget(target);
       this.device.clear(this.clearColor);
-      graph.execute({ device: this.device, width: target.width, height: target.height });
+      if (probeSky) probeSky.drawSky(new Float32Array(vp));
+      if (!options.skyOnly) graph.execute({ device: this.device, width: target.width, height: target.height });
     } finally {
       try {
         try { this.device.setRenderTarget(previous); } finally { this.device.endFrame(); }
@@ -5961,6 +5977,8 @@ export class Renderer {
     release(() => this.host.post.drainRetainedChainTargets());
     release(() => this.photometricResources?.dispose());
     release(() => this.clusteredLightingPool?.dispose());
+    release(() => this.probeSkyPass?.dispose());
+    this.probeSkyPass = undefined;
     release(() => this.finishProjectedSpotFrame());
     release(() => disposePrd07RendererAuthority(this));
     release(() => this.disposeParticleSimulations());

@@ -48,7 +48,12 @@ export class Prd02EnvironmentProbeFactory implements EnvironmentProbeFactory {
     // captures at 128 so the returned probe satisfies the contract type.
     return this.pmrem.fromScene(
       (face, target, viewProjection) => req.renderFace(face, target, viewProjection),
-      { faceSize: o?.faceSize ?? Math.max(128, req.resolution) as EnvironmentProbe["faceSize"] }
+      {
+        faceSize: o?.faceSize ?? Math.max(128, req.resolution) as EnvironmentProbe["faceSize"],
+        ...(req.position ? { position: req.position } : {}),
+        ...(req.near !== undefined ? { near: req.near } : {}),
+        ...(req.far !== undefined ? { far: req.far } : {})
+      }
     );
   }
 

@@ -470,19 +470,31 @@ export function explicitEnvironmentResolution(
       return { ...base, probe: "neutral", background: resolveBackgroundOption(node, false) };
     case "preset":
       return { ...base, probe: { preset: node.preset ?? "studio" }, background: resolveBackgroundOption(node, true) };
-    case "capture":
+    case "capture": {
+      const position = node.capture?.position;
+      const near = node.capture?.near ?? 0.05;
+      const far = node.capture?.far ?? 100;
+      if (position && (position.length !== 3 || position.some((value) => !Number.isFinite(value)))) {
+        throw new RangeError("environments.capture position must contain three finite numbers");
+      }
+      if (!Number.isFinite(near) || near <= 0 || !Number.isFinite(far) || far <= near) {
+        throw new RangeError("environments.capture expects finite near > 0 and far > near");
+      }
       return {
         ...base,
         probe: {
           capture: {
             include: node.capture?.include ?? "sky-only",
-            ...(node.capture?.position ? { position: node.capture.position } : {}),
+            ...(position ? { position } : {}),
             ...(node.capture?.resolution ? { resolution: node.capture.resolution } : {}),
+            ...(node.capture?.near !== undefined ? { near } : {}),
+            ...(node.capture?.far !== undefined ? { far } : {}),
             ...(node.capture?.update ? { update: node.capture.update as "once" | "on-demand" | { readonly everyNFrames: number } } : {})
           }
         },
         background: resolveBackgroundOption(node, true)
       };
+    }
     case "hdri": {
       const asset = typeof node.texture === "object" && node.texture !== null && node.texture.kind === "aura-asset-ref"
         ? node.texture
@@ -851,6 +863,10 @@ export interface Prd02EnvironmentBinding {
   readonly resolution: AuraEnvironmentSourceResolution;
   /** §6.5 `?a3dLighting=pmrem=cpu` kill switch, echoed for diagnostics. */
   readonly pmremMode: "cpu" | "auto";
+  /** Direct scene captures are private to the compiled scene, not cache-owned. */
+  readonly ownsProbe?: boolean;
+  /** The requested probe could not be built; the neutral floor remains bound. */
+  readonly fallback?: boolean;
 }
 
 /**
@@ -946,8 +962,25 @@ export function bindPrd02EnvironmentProbe(
   const floor = cache.neutral(tier);
   if (typeof request === "object" && "capture" in request) {
     const req = options.captureRequest;
-    if (!req || isEnvironmentProbeFactoryPending(factory)) return { probe: floor, pending: null, resolution, pmremMode };
-    return { probe: factory.fromScene(req, { faceSize: Math.max(128, req.resolution ?? 128) as 128 | 256 | 512 | 1024 }), pending: null, resolution, pmremMode };
+    if (!req) return { probe: floor, pending: null, resolution, pmremMode, fallback: true };
+    if (isEnvironmentProbeFactoryPending(factory)) {
+      options.onUpgradeFailed?.(new Error("ENVIRONMENT_PROBE_PENDING:fromScene"), true);
+      return { probe: floor, pending: null, resolution, pmremMode, fallback: true };
+    }
+    let probe: EnvironmentProbe;
+    try {
+      probe = factory.fromScene(req, { faceSize: Math.max(128, req.resolution ?? 128) as 128 | 256 | 512 | 1024 });
+    } catch (error) {
+      if (!options.signal?.aborted) {
+        recordEnvironmentProbeOutcome(options.device, outcomeKey, "failed");
+        warnEnvironmentUpgradeFailureOnce(error instanceof Error ? error.message : String(error));
+        options.onUpgradeFailed?.(error, false);
+      }
+      return { probe: floor, pending: null, resolution, pmremMode, fallback: true };
+    }
+    cache.release(floor);
+    recordEnvironmentProbeOutcome(options.device, outcomeKey, "ready");
+    return { probe, pending: null, resolution, pmremMode, ownsProbe: true };
   }
   if (typeof request === "object" && "hdri" in request) {
     const assets = environmentProbeAssets.get(request);

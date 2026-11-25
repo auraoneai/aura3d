@@ -63,7 +63,8 @@ import { getSceneClipping } from "../nodes/scene.js";
 import type { AppTextureResidency } from "./textureResidency.js";
 import type { CollectedLight, EnvironmentLightingOptions, ProductionRendererInput, RenderDevice, RenderItem, RenderSource } from "@aura3d/rendering";
 import { Renderer, packedLoopMemberFor } from "@aura3d/rendering";
-import type { CompressedTextureCapabilities, EnvironmentProbe } from "@aura3d/rendering/contracts";
+import type { CompressedTextureCapabilities, EnvironmentCaptureRequest, EnvironmentProbe } from "@aura3d/rendering/contracts";
+import type { AuraSkySpecLike } from "@aura3d/rendering";
 import type { TypedGLBActor, TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import { environmentProbeFactorySlot, isEnvironmentProbeFactoryPending } from "@aura3d/rendering/contracts";
 import { EnvironmentCache, defaultProbeLoader } from "@aura3d/rendering";
@@ -1049,6 +1050,7 @@ export class CompiledSceneImpl implements CompiledScene {
   environmentCache: EnvironmentCache | null = null;
   /** Currently bound probe — the neutral floor until an async request lands. */
   environmentProbe: EnvironmentProbe | null = null;
+  environmentProbeCaptureOwned = false;
   /** Fingerprint of the `resolution.probe` request the live binding was made for. */
   environmentProbeRequest: string | undefined;
   /**
@@ -1736,6 +1738,16 @@ export class CompiledSceneImpl implements CompiledScene {
     }
   }
 
+  releaseEnvironmentProbe(): void {
+    const probe = this.environmentProbe;
+    const captureOwned = this.environmentProbeCaptureOwned;
+    this.environmentProbe = null;
+    this.environmentProbeCaptureOwned = false;
+    if (!probe) return;
+    if (captureOwned) probe.dispose();
+    else this.environmentCache?.release(probe);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -1747,9 +1759,9 @@ export class CompiledSceneImpl implements CompiledScene {
       if (!frame.ownerReleased) { frame.ownerReleased = true; cleanup(() => releaseBatchFrameRef(frame)); }
     }
     cleanup(() => releaseBuiltinGlyphFrameOwner(this.lastInput?.source));
+    cleanup(() => this.releaseEnvironmentProbe());
     cleanup(() => this.environmentCache?.dispose());
     this.environmentCache = null;
-    this.environmentProbe = null;
     for (const lease of this.splatLeases.values()) cleanup(() => lease.dispose());
     this.splatLeases.clear();
     this.splatFailures.clear();
@@ -2108,6 +2120,29 @@ function updateCompiledSceneReal(
           && isEnvironmentProbeFactoryPending(environmentProbeFactorySlot.get(ctx.flags)(device));
         if (impl.environmentProbeRequest !== requestKey && !awaitingProvider) {
           impl.environmentProbeRequest = requestKey;
+          const capture = typeof resolution.probe === "object" && "capture" in resolution.probe ? resolution.probe.capture : null;
+          const renderer = ctx.renderer as {
+            readonly device?: RenderDevice;
+            renderProbeFace?: Renderer["renderProbeFace"];
+          } | undefined;
+          const captureSource = mergedSource as RenderSource & {
+            atmosphere?: { readonly sky?: AuraSkySpecLike };
+          };
+          const captureRequest: EnvironmentCaptureRequest | undefined =
+            capture && renderer?.renderProbeFace
+              ? {
+                  resolution: capture.resolution ?? 128,
+                  ...(capture.position ? { position: capture.position } : {}),
+                  ...(capture.near !== undefined ? { near: capture.near } : {}),
+                  ...(capture.far !== undefined ? { far: capture.far } : {}),
+                  renderFace: (face, target, viewProjection) =>
+                    renderer.renderProbeFace!(mergedSource, face, target, viewProjection, {
+                      sky: captureSource.atmosphere?.sky,
+                      skyOnly: capture.include === "sky-only",
+                      cameraPosition: capture.position
+                    })
+                }
+              : undefined;
           const binding = bindPrd02EnvironmentProbe(resolution, {
             device,
             tier,
@@ -2115,12 +2150,13 @@ function updateCompiledSceneReal(
             cache: impl.environmentCache,
             request: ctx.request,
             signal: ctx.request?.signal,
+            captureRequest,
             onUpgrade: (probe) => {
               if (impl.environmentProbeRequest !== requestKey || ctx.request?.signal?.aborted || !impl.environmentCache) {
                 impl.environmentCache?.release(probe);
                 return;
               }
-              if (impl.environmentProbe) impl.environmentCache.release(impl.environmentProbe);
+              impl.releaseEnvironmentProbe();
               impl.environmentProbe = probe;
               try { ctx.onEnvironmentProbeReady?.(); } catch { /* a scheduling hook cannot undo the bound probe */ }
             },
@@ -2129,8 +2165,9 @@ function updateCompiledSceneReal(
               if (retryable && impl.environmentProbeRequest === requestKey) impl.environmentProbeRequest = `pending:${requestKey}`;
             }
           });
-          if (impl.environmentProbe) impl.environmentCache.release(impl.environmentProbe);
+          impl.releaseEnvironmentProbe();
           impl.environmentProbe = binding.probe;
+          impl.environmentProbeCaptureOwned = binding.ownsProbe === true;
           if (binding.pending) {
             impl.environmentProbeStatus = "pending";
             const key = requestKey;
@@ -2139,7 +2176,7 @@ function updateCompiledSceneReal(
               () => { if (impl.environmentProbeRequest === key) impl.environmentProbeStatus = "fallback"; }
             );
           } else {
-            impl.environmentProbeStatus = "ready";
+            impl.environmentProbeStatus = binding.fallback ? "fallback" : "ready";
           }
         }
         const probed = mergedSource as RenderSource & {

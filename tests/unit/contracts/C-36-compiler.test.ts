@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 // Engine root import binds lane barrels (lanes/prd15.ts → compilerSlot.provide).
 import "@aura3d/engine";
+import { environments, sky } from "@aura3d/engine";
 import { DIAGNOSTIC_ONLY_FIELDS, compileScene, updateCompiledScene } from "@aura3d/engine-runtime/contracts";
 import type { MountSceneCompileContext } from "../../../packages/engine/src/agent-api/compiler/compileScene";
 import { asRuntimeImpl } from "../../../packages/engine/src/agent-api/compiler/compileScene";
@@ -13,6 +14,13 @@ import { primitive } from "../../../packages/engine/src/agent-api/nodes/primitiv
 import type { AuraSceneSnapshot, AuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/nodes/types";
 import { LightUniforms } from "@aura3d/rendering";
 import type { CollectedLight, EnvironmentLightingOptions } from "@aura3d/rendering";
+import {
+  environmentProbeFactorySlot,
+  type EnvironmentCaptureRequest,
+  type EnvironmentProbe,
+  type EnvironmentProbeFactory
+} from "../../../packages/rendering/src/contracts/environment";
+import { createEnvironmentProbeFactory } from "../../../packages/rendering/src/environment/EnvironmentProbeFactory";
 
 const stubCanvas = () => ({ width: 800, height: 600 }) as unknown as HTMLCanvasElement;
 const stubLighting = () => ({}) as EnvironmentLightingOptions;
@@ -178,6 +186,121 @@ describe("C-36 compiler", () => {
     compiled.dispose();
   });
 
+
+  it("wires authored scene captures through the renderer and owns their private probes", async () => {
+    const { MockRenderDevice } = await import("../../../packages/rendering/src/RenderDevice");
+    const device = new MockRenderDevice();
+    const disposeFirst = vi.fn();
+    const disposeSecond = vi.fn();
+    const firstProbe = { kind: "environment-probe", source: "capture", dispose: disposeFirst } as unknown as EnvironmentProbe;
+    const secondProbe = { kind: "environment-probe", source: "capture", dispose: disposeSecond } as unknown as EnvironmentProbe;
+    const probes = [firstProbe, secondProbe];
+    const probeDraws: { face: number; options: unknown }[] = [];
+    const renderProbeFace = vi.fn((_source: unknown, face: number, _target: unknown, _viewProjection: unknown, options: unknown) => {
+      probeDraws.push({ face, options });
+    });
+    const fromScene = vi.fn((request: EnvironmentCaptureRequest) => {
+      for (let face = 0; face < 6; face += 1) {
+        request.renderFace(face as 0 | 1 | 2 | 3 | 4 | 5, {} as never, new Float32Array(16));
+      }
+      const probe = probes.shift();
+      if (!probe) throw new Error("Unexpected environment capture");
+      return probe;
+    });
+    const factory: EnvironmentProbeFactory = { ...createEnvironmentProbeFactory(device), fromScene };
+    const getFactory = vi.spyOn(environmentProbeFactorySlot, "get").mockReturnValue(() => factory);
+    const captureNode = (position: [number, number, number]) => environments.capture({
+      name: "capture-fill",
+      intensity: 1,
+      background: false,
+      resolution: 128,
+      near: 0.1,
+      far: 5000,
+      update: "once",
+      include: "all",
+      position
+    }).runtime({ id: "capture-fill" });
+    const makeSnapshot = (position: [number, number, number]): AuraSceneSnapshot => scene()
+      .add(primitive("box", { name: "capture-box", size: 1 }))
+      .add(captureNode(position))
+      .add(sky.gradient({
+        name: "capture-sky",
+        zenith: "#01030a",
+        horizon: "#12363c",
+        ground: "#05080f",
+        captureEnvironment: false,
+        affectsFog: false
+      }))
+      .toJSON() as AuraSceneSnapshot;
+    let compiled: Awaited<ReturnType<typeof compileScene>> | undefined;
+    try {
+      const snapshot = makeSnapshot([0, 30, 0]);
+      compiled = await compileScene(snapshot, mountCtx(resolveQrFlags({ options: ["compiler", "lighting"] }), {
+        renderer: { device, renderProbeFace } as unknown as MountSceneCompileContext["renderer"]
+      }));
+      expect(fromScene).toHaveBeenCalledTimes(1);
+      expect(fromScene).toHaveBeenCalledWith(expect.objectContaining({
+        resolution: 128,
+        position: [0, 30, 0],
+        near: 0.1,
+        far: 5000
+      }), { faceSize: 128 });
+      expect(probeDraws.map((draw) => draw.face)).toEqual([0, 1, 2, 3, 4, 5]);
+      for (const draw of probeDraws) {
+        expect(draw.options).toMatchObject({
+          sky: { model: "gradient", zenith: "#01030a", horizon: "#12363c", ground: "#05080f" },
+          skyOnly: false,
+          cameraPosition: [0, 30, 0]
+        });
+      }
+      expect((compiled.source as { environmentProbe?: EnvironmentProbe | null }).environmentProbe).toBe(firstProbe);
+      expect(asRuntimeImpl(compiled)!.environmentProbeStatus).toBe("ready");
+      expect(asRuntimeImpl(compiled)!.environmentProbeCaptureOwned).toBe(true);
+
+      updateCompiledScene(compiled, snapshot, undefined as never, 1 / 60);
+      expect(fromScene).toHaveBeenCalledTimes(1);
+
+      const impl = asRuntimeImpl(compiled)!;
+      expect(impl.removeSubtree("capture-fill")).toBe(true);
+      impl.addSubtree(captureNode([1, 30, 0]).toJSON());
+      const moved = updateCompiledScene(compiled, snapshot, undefined as never, 2 / 60) as {
+        environmentProbe?: EnvironmentProbe | null;
+      };
+      expect(fromScene).toHaveBeenCalledTimes(2);
+      expect(disposeFirst).toHaveBeenCalledTimes(1);
+      expect(moved.environmentProbe).toBe(secondProbe);
+      expect(probeDraws).toHaveLength(12);
+      expect(probeDraws[6]!.options).toMatchObject({ cameraPosition: [1, 30, 0] });
+
+      compiled.dispose();
+      expect(disposeSecond).toHaveBeenCalledTimes(1);
+    } finally {
+      compiled?.dispose();
+      getFactory.mockRestore();
+    }
+  });
+
+  it("rejects invalid capture geometry before invoking the renderer", async () => {
+    const { MockRenderDevice } = await import("../../../packages/rendering/src/RenderDevice");
+    const renderProbeFace = vi.fn();
+    const renderer = {
+      device: new MockRenderDevice(),
+      renderProbeFace
+    } as unknown as MountSceneCompileContext["renderer"];
+    const flags = resolveQrFlags({ options: ["compiler", "lighting"] });
+    const invalidPosition = scene()
+      .add(environments.capture({ position: [Number.NaN, 0, 0] }))
+      .toJSON() as AuraSceneSnapshot;
+    await expect(compileScene(invalidPosition, mountCtx(flags, { renderer })))
+      .rejects.toThrow("environments.capture position must contain three finite numbers");
+
+    const invalidRange = scene()
+      .add(environments.capture({ near: 10, far: 10 }))
+      .toJSON() as AuraSceneSnapshot;
+    await expect(compileScene(invalidRange, mountCtx(flags, { renderer })))
+      .rejects.toThrow("environments.capture expects finite near > 0 and far > near");
+    expect(renderProbeFace).not.toHaveBeenCalled();
+  });
 
   it("binds the C-09 neutral probe on an ambient-only scene under compiler+lighting (T0-24)", async () => {
     const { MockRenderDevice } = await import("../../../packages/rendering/src/RenderDevice");

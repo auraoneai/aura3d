@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 import { MockRenderDevice } from "../../../../packages/rendering/src/RenderDevice";
+import { Texture } from "../../../../packages/rendering/src/Texture";
 import {
   environmentProbeFactorySlot,
   isEnvironmentProbeFactoryPending,
@@ -21,6 +22,7 @@ import { createEnvironmentProbeFactory } from "../../../../packages/rendering/sr
 import { EnvironmentCache, defaultProbeLoader } from "../../../../packages/rendering/src/environment/EnvironmentCache";
 import {
   bindPrd02EnvironmentProbe,
+  environmentProbeOutcome,
   isEnvironmentProbePendingError
 } from "../../../../packages/engine/src/agent-api/compiler/environment";
 
@@ -29,6 +31,7 @@ const HDR = "fixtures/environment-corpus/hdri/studio_small_08_1k.hdr";
 // the lane has provided it. A3D_QR_LIGHTING is default-on since #1238, so
 // flag-off must be explicit.
 const LIGHTING_OFF = resolveQrFlags({ options: { A3D_QR_LIGHTING: false } });
+const LIGHTING_ON = resolveQrFlags({ options: { A3D_QR_LIGHTING: true } });
 const HDRI_RESOLUTION = {
   kind: "neutral-room" as const, probe: { hdri: "studio.hdr" },
   intensity: 1, diffuseIntensity: 1, specularIntensity: 1, rotation: 0,
@@ -44,6 +47,26 @@ function stubHdrFetch() {
   }));
   vi.stubGlobal("fetch", fetchSpy);
   return fetchSpy;
+}
+
+const CAPTURE_RESOLUTION = {
+  ...HDRI_RESOLUTION,
+  probe: { capture: { include: "all", position: [0, 30, 0], resolution: 128, near: 0.1, far: 5000 } }
+} as const;
+
+function stubProbe(source: "neutral" | "capture"): EnvironmentProbe {
+  const specularCube = new Texture({ width: 1, height: 1, dimension: "cube", renderAttachment: true });
+  return {
+    kind: "environment-probe",
+    specularCube,
+    mipCount: 1,
+    faceSize: 128,
+    sh9: new Float32Array(27),
+    shTexture: null,
+    background: null,
+    source,
+    dispose() { specularCube.dispose(); }
+  };
 }
 
 afterEach(() => {
@@ -118,5 +141,50 @@ describe("environment probe pending: the floor renders, nothing throws into the 
     );
     expect(binding.probe.source).toBe("neutral");
     expect(binding.pending).toBeNull();
+  });
+
+  it("a direct capture owns its probe and releases the neutral floor reference", () => {
+    const device = new MockRenderDevice();
+    const factory = createEnvironmentProbeFactory(device);
+    const cache = new EnvironmentCache(device, factory);
+    const floor = cache.neutral("medium");
+    expect(cache.refCount(floor)).toBe(1);
+    const captured = stubProbe("capture");
+    vi.spyOn(environmentProbeFactorySlot, "get").mockReturnValue(() => factory);
+    const fromScene = vi.spyOn(factory, "fromScene").mockReturnValue(captured);
+    const captureRequest = { resolution: 128 as const, near: 0.1, far: 5000, renderFace: () => {} };
+    const binding = bindPrd02EnvironmentProbe(CAPTURE_RESOLUTION, {
+      device, tier: "medium", flags: LIGHTING_ON, cache, captureRequest
+    });
+    expect(fromScene).toHaveBeenCalledWith(captureRequest, { faceSize: 128 });
+    expect(binding).toMatchObject({ probe: captured, pending: null, ownsProbe: true });
+    expect(binding.fallback).toBeUndefined();
+    expect(cache.refCount(floor)).toBe(1);
+    expect(environmentProbeOutcome(device, JSON.stringify(CAPTURE_RESOLUTION.probe))).toBe("ready");
+    captured.dispose();
+    cache.dispose();
+  });
+
+  it("a synchronous capture failure keeps the floor and reports a non-retryable fallback", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const device = new MockRenderDevice();
+    const factory = createEnvironmentProbeFactory(device);
+    vi.spyOn(environmentProbeFactorySlot, "get").mockReturnValue(() => factory);
+    const failure = new Error("ENVIRONMENT_CAPTURE_FAILED");
+    vi.spyOn(factory, "fromScene").mockImplementation(() => { throw failure; });
+    const cache = new EnvironmentCache(device, factory);
+    const floor = cache.neutral("medium");
+    const onUpgradeFailed = vi.fn();
+    const binding = bindPrd02EnvironmentProbe(CAPTURE_RESOLUTION, {
+      device, tier: "medium", flags: LIGHTING_ON, cache,
+      captureRequest: { resolution: 128, renderFace: () => {} },
+      onUpgradeFailed
+    });
+    expect(binding).toMatchObject({ probe: floor, pending: null, fallback: true });
+    expect(binding.ownsProbe).toBeUndefined();
+    expect(cache.refCount(floor)).toBe(2);
+    expect(onUpgradeFailed).toHaveBeenCalledWith(failure, false);
+    expect(environmentProbeOutcome(device, JSON.stringify(CAPTURE_RESOLUTION.probe))).toBe("failed");
+    cache.dispose();
   });
 });
