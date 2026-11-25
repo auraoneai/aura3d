@@ -164,4 +164,4 @@ typed contract, transcribe the pure simulation behind differential tests, port
 render, input, audio and UI behind that contract, then gate on replay, matching
 frames, a real-input play-through and a production-build check before swapping the
 route. See `docs/aura-slam/ARCHITECTURE.md` and
-`docs/workflows/crayon-game-reverse-engineering.md`.
+`docs/workflows/game-conversion-playbook.md`.

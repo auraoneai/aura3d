@@ -17,8 +17,8 @@ Scope was widened by the owner on 2026-10-23: all eleven Crayon games (the origi
 **Result:** simulation parity is verified for every port against a deterministic reference of the original (see §12.5). **Phase A, C and D exits are met. Phase B is NOT met:** the blind model judge (a model, not a human) still tells every port from its original; the nearest is HEATSINK at 35 of 48 after the generated-model pass (72.9%, chance 50%), down from 48 of 48. Ports are simulation ports with look-alike art, not pixel-parity ports.
 `A3D_PARITY_BATCHING` and `A3D_PARITY_LINES` are default-on; the other four flags gate nothing.
 **Supersedes:** v2 (re-verified 2026-10-21 @ `94c85e8ad`) and the v1 "Parity Backlog" draft
-**Companion:** [`crayon-game-reverse-engineering.md`](./crayon-game-reverse-engineering.md)
-(the eleven Crayon ports this PRD unblocks)
+**Companion:** [`game-portfolio-consolidation.md`](./game-portfolio-consolidation.md)
+(the consolidated record of the eleven Crayon ports this PRD unblocked)
 
 This document is three things in one file:
 
@@ -527,7 +527,7 @@ integration checkpoint (§7.3).
 | `CLI/migrate-three/CompatibilityWarnings.ts` | modify | Warnings for WebGPU-only APIs (SH-04, WGSL post) and exclusions. |
 | `tests/unit/aura3d-cli/migrate-three.test.ts` | modify | Golden migrations for one small Crayon module (Strange Orbit, 19 KB). |
 | `docs/api/public-api.md` | modify | Document each new export (each lane drafts its section in its PR description; L10 merges them). |
-| `docs/workflows/crayon-game-reverse-engineering.md` | modify | §"parity gate" column: replace v1 IDs/claims with this PRD's verdicts. |
+| `docs/workflows/game-portfolio-consolidation.md` | modify | Preserve the consolidated parity outcome; per-game capture details are historical after the shipped ports. |
 
 ### 5.11 File ownership (single writer)
 
@@ -803,8 +803,8 @@ has booted, because the probe must inject a `renderer.render` hook before boot.
 Use `browser_eval` for the visible HUD/control fixture. Store probe JSON under
 `evidence/crayon-probes/<game>.json` and capture JSON under
 `evidence/crayon-runtime/<game>/session.json`. The probe script is in
-[`crayon-game-reverse-engineering.md`](./crayon-game-reverse-engineering.md)
-Stage 2.
+[`game-portfolio-consolidation.md`](./game-portfolio-consolidation.md)
+§4 and `tools/crayon-probe/index.ts`.
 
 | Probe | Question | Method (CDP `Runtime.evaluate`, per game) | Changes |
 | --- | --- | --- | --- |
@@ -1074,7 +1074,7 @@ SR-03, SR-05, SG-09, SG-11, AD-16; L10-04, L10-05; public-api docs.
 | **R-22** | L10 | M | WebGPU canvas presentation is unproven on the remote runner. Headless Chromium + SwiftShader destroys the `GPUDevice` at the first presented frame; `material.custom` is only proven through offscreen readback | `tests/browser/parity-shader.spec.ts`; remote runner config | Canvas-presented pixel proof on a GPU runner, or an explicit offscreen-readback waiver recorded in §8 and route-health |
 | **R-23** | L2 | S | Custom vertex attributes had no public field; five were required by the real Strange Orbit module | `AA/nodes/geometry.ts`; `AA/RootGeometry.ts`; `tests/fixtures/crayon/strange-orbit/` | **DONE** — `attributes` on `geometry.define/custom/dynamic`, `topology:"points"`; ACR run `r23c-20261022T195658Z` |
 | **R-24** | L1 | M | HEATSINK authors 49 live node materials (`WebGPURenderer`); there is no TSL subset, and `SH-01` is not met as a general feature | `AA/nodes/material.ts`; `tests/fixtures/crayon/heatsink/`; L1-11 design | Decide: hand-port HEATSINK to `material.custom` or build the L1-11 TSL subset. Either path must pass a HEATSINK material fixture before Phase B |
-| **R-25** | L10 | M | Crayon capture stops at menus/HUD for eight games; no game has a fixed-input Stage 5 run plus pixel diff. Roadster Hours' start click times out and Silt & Signal's child frame evaluation times out | `docs/workflows/crayon-game-reverse-engineering.md`; `evidence/crayon-runtime/*`; `tools/crayon-probe/index.ts` | All ten games have a fixed-input capture and pixel diff, or an explicit route-health limit. Roadster start and Silt child-frame blockers are resolved or waived with evidence |
+| **R-25** | L10 | M | Crayon capture stops at menus/HUD for eight games; no game has a fixed-input Stage 5 run plus pixel diff. Roadster Hours' start click times out and Silt & Signal's child frame evaluation times out | `docs/workflows/game-portfolio-consolidation.md`; `evidence/crayon-runtime/*`; `tools/crayon-probe/index.ts` | All ten games have a fixed-input capture and pixel diff, or an explicit route-health limit. Roadster start and Silt child-frame blockers are resolved or waived with evidence |
 
 Still deferred by design (unchanged): **SH-04** compute (after `A3D_QR_WEBGPU`),
 **SC-04** XR buttons and render target (post-D), **L1-11** TSL subset (pending

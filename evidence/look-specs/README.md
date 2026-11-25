@@ -54,6 +54,6 @@ diagnostics to the log.
   `analyze_javascript_application` returned only a thin Electron-oriented graph on these single-bundle browser games
   (no module graph), so the TypeScript-parser scan is the source of record; use REA `inspect_web_page` /
   `analyze_web_bundle` on HTTP(S) pages and raw CDP for the `about:srcdoc` frames, as in
-  `docs/workflows/crayon-game-reverse-engineering.md`.
+  `docs/workflows/game-portfolio-consolidation.md`.
 - Raw captured bundles for five games are kept outside the repo (`/tmp/crayon-raw-bundles/`); feature maps for those
   were produced from them and cannot be regenerated from the repository alone.

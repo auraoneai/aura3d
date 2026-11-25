@@ -24,4 +24,4 @@ npm run build && npx @aura3d/cli@latest check-deploy --dist dist
 - **ACR & release isolation:** Full ACR passes are only for batched npm releases; never edit `release/*`, prune locked `aura3d-cand*`/`aura3d-site*` worktrees, or bump versions without owner ask.
 - **Derived outputs & skills:** Regenerate (`pnpm skills:sync`, `showcase-port-pages/sync.mjs`, `refresh-catalog-digests.mjs`, `seo-meta-pass.mjs --check`); skills in `packages/aura3d-cli/skills/` (`pnpm check:skills`).
 - **Status format:** Short numbered list + one ETA; no essays.
-- **Crayon / browser 3D RE (`about:srcdoc` + REA/CDP):** See [crayon-game-reverse-engineering.md](docs/workflows/crayon-game-reverse-engineering.md).
+- **Crayon / browser 3D RE (`about:srcdoc` + REA/CDP):** See [game-portfolio-consolidation.md](docs/workflows/game-portfolio-consolidation.md) for the consolidated roster/doctrine and [game-conversion-playbook.md](docs/workflows/game-conversion-playbook.md) for the active conversion loop.

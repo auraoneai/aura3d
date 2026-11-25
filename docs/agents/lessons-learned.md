@@ -60,7 +60,7 @@ Format: **ID title.** Symptom. Cause. Avoid / prevent (API or check). Evidence.
 ## Game design
 
 - **G1 Nothing to do.** HEATSINK: free flight, no targets, no score. Every game needs a stated objective on screen from second one, a score or progress, and a result. `docs/agents/game-example-standards.md`.
-- **G2 Cloned mechanics and identity.** Dot Dash looked like the arcade original (maze, pellets, four ghosts). Mechanics may be reproduced; names, characters, art, lore and layouts may not: new hero, enemies, pickups, maze language, text. `docs/workflows/crayon-game-reverse-engineering.md` section 4.
+- **G2 Cloned mechanics and identity.** Dot Dash looked like the arcade original (maze, pellets, four ghosts). Mechanics may be reproduced; names, characters, art, lore and layouts may not: new hero, enemies, pickups, maze language, text. `docs/workflows/game-portfolio-consolidation.md` section 4.
 - **G3 Rules text that the game does not implement.** "32-player World Tour" while tournament was "Coming soon"; "twin cannons" not in code. Only describe what the code does; label deferred modes.
 - **G4 Weapon label and model out of sync.** Bunker Zero showed a pistol label with the rifle model. One table decides the model in hand.
 - **G5 Dismissable overlays that never dismiss.** Title cards stayed over the court; modals covered the scoreboard. Dismiss on start; test the first frame after start.

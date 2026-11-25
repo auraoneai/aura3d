@@ -40,6 +40,6 @@ Before calling a game done it must prove keyboard (and touch) input, an objectiv
 
 ## Converting an existing browser game
 
-Capture a deterministic reference of the original, write a typed contract, transcribe the pure simulation behind differential tests, port render, input, audio and UI behind the contract, then gate on replay, matching frames, a real-input play-through and a production-build check before swapping the route (`docs/aura-slam/ARCHITECTURE.md`, `docs/workflows/crayon-game-reverse-engineering.md`). Reproduce mechanics, tuning and look; never copy the original's art, text or audio.
+Capture a deterministic reference of the original, write a typed contract, transcribe the pure simulation behind differential tests, port render, input, audio and UI behind the contract, then gate on replay, matching frames, a real-input play-through and a production-build check before swapping the route (`docs/aura-slam/ARCHITECTURE.md`, `docs/workflows/game-conversion-playbook.md`, `docs/workflows/game-portfolio-consolidation.md`). Reproduce mechanics, tuning and look; never copy the original's art, text or audio.
 
 Keep edits scoped to active product paths. Archived legacy runtime files are historical reference only.
