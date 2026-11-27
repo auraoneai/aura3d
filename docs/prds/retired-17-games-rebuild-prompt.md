@@ -736,4 +736,6 @@ Catalog and deploy actions:
 5. Deployed Cloudflare Pages preview `1d3872ce`, verified, then production `1a48aa0e`; all 1,397 asset URLs resolve on aura3d.auraone.ai.
 6. Committed `8592c1148` on `main` (3,613 files; large binaries in LFS). **Push blocked:** GitHub returns "This repository exceeded its LFS budget" for 381 LFS objects (805 MB). The org owner must raise the LFS budget, then run `git push origin main`.
 
+**`check-deploy --release` (run per route from its folder, 2026-11-27T03:45Z): 0/17 pass.** Every route blocks on primary models graded `candidate`; promoting them needs `assets admit --quality release`, which requires G1–G11 including the G9 look-dev review (non-self scorers). Secondary failures: synthesized SFX without an admission allowlist entry (bank-shot, courier-rush, deep-recovery, neon-swarm), untextured G3 models (bank-shot 36, mech-hangar 12, patrol-wing 8, vault-breakers 5, blockfall-reactor 4), skin stretch past 1.6x on the rigs (aurora, courier, deep, gallery, rooftop, skyline) and aura-clash SFX missing C-25 loudness fields. Per-route counts: `tests/reports/retired-17-rebuild/check-deploy-release.json`. So by the PRD definition `liveReadyCount` stays 0 even though the 17 are public.
+
 Owner-only checks (unverified): game feel, and 120 Hz smoothness on the owner's display.
