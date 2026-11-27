@@ -1,10 +1,10 @@
 # Game names
 
-Status: 5.7.2 (2026-11-22). The site shows exactly 44 live games. The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
+Status: 5.7.2 (2026-11-22). The site shows exactly 34 live games. The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
 
 No title, page title, meta description, Open Graph or Twitter tag, HUD text, loading screen or index card uses "Aura3D port", "port", "reconstruction" or another game's name. The renamed ports are mapped in `tools/showcase-port-pages/names.json`; `node tools/showcase-port-pages/rename.mjs` applies it (idempotent) and `node tools/showcase-port-pages/sync.mjs` recomposes the app pages. New games add a row to the catalog and to this table.
 
-## The 44 live games
+## The 34 live games
 
 | Public name | App folder | Play URL | Guide page | Genre | Final screens | One-line pitch |
 |---|---|---|---|---|---|---|
@@ -39,19 +39,9 @@ No title, page title, meta description, Open Graph or Twitter tag, HUD text, loa
 | Polarity Orbs | `apps/showcase-polarity-orbs` | `/apps/showcase-polarity-orbs/` | `/games/polarity-orbs/` | Arcade | `evidence/polarity-orbs/screens/final/` | Flip between red and blue to collect matching orbs. Time the switch as the opposite charge approaches. |
 | Beat Hopper | `apps/showcase-beat-hopper` | `/apps/showcase-beat-hopper/` | `/games/beat-hopper/` | Platformer | `evidence/beat-hopper/screens/final/` | Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. |
 | Ramayan | `apps/showcase-ramayan` | `/apps/showcase-ramayan/` | `/games/ramayan/` | Action | `evidence/ramayan/screens/final/` | Wield your bow across a sunlit valley, shadow wood, sunset crag and canyon sky-flight. |
-| Parapet Duel | `apps/aura-clash-showcase` | `/apps/parapet-duel/` | `/games/parapet-duel/` | Action | `evidence/aura-clash-arena/screens/final/` | Read the gap, step in for a two-hit string, then guard the return. |
-| Neon Corridor Strike | `apps/showcase-neon-corridor-strike` | `/apps/showcase-neon-corridor-strike/` | `/games/neon-corridor-strike/` | Action | `evidence/neon-corridor-strike/screens/final/` | Peek the bulkhead, put two shots on the warden you can see, and reload in cover. |
-| Blockfall Reactor | `apps/showcase-blockfall-reactor` | `/apps/showcase-blockfall-reactor/` | `/games/blockfall-reactor/` | Arcade | `evidence/blockfall-reactor/screens/final/` | Clear four rows at once to discharge the core. |
-| Neon Swarm | `apps/showcase-neon-swarm` | `/apps/showcase-neon-swarm/` | `/games/neon-swarm/` | Arcade | `evidence/neon-swarm/screens/final/` | Kite the swarm, hold your burst until the ring closes, then clear it. |
-| Aurora Lander | `apps/showcase-aurora-lander` | `/apps/showcase-aurora-lander/` | `/games/aurora-lander/` | Arcade | `evidence/aurora-lander/screens/final/` | Kill your sideways drift before the pad, then feather the thrust. |
-| Rain Relay Dispatch | `apps/showcase-courier-rush` | `/apps/rain-relay-dispatch/` | `/games/rain-relay-dispatch/` | Racing | `evidence/courier-rush/screens/final/` | Pick up at the canal stand, then take the depot lane through traffic. |
-| Pulse Tunnel | `apps/showcase-pulse-tunnel` | `/apps/showcase-pulse-tunnel/` | `/games/pulse-tunnel/` | Platformer | `evidence/pulse-tunnel/screens/final/` | Graze the gate on the beat for the bonus. |
 | Vault Breakers | `apps/showcase-vault-breakers` | `/apps/showcase-vault-breakers/` | `/games/vault-breakers/` | Arcade | `evidence/vault-breakers/screens/final/` | Clear five banks and the vault opens. |
 | Bank Shot | `apps/showcase-bank-shot` | `/apps/showcase-bank-shot/` | `/games/bank-shot/` | Sports | `evidence/bank-shot/screens/final/` | Aim, draw back, and strike with the right power. |
 | Patrol Wing | `apps/showcase-patrol-wing` | `/apps/showcase-patrol-wing/` | `/games/patrol-wing/` | Racing | `evidence/patrol-wing/screens/final/` | Hold the ring line, then flare onto the pad. |
-| Gallery Shift | `apps/showcase-gallery-shift` | `/apps/showcase-gallery-shift/` | `/games/gallery-shift/` | Action | `evidence/gallery-shift/screens/final/` | Wait behind the plinth until the light passes, then move on the guard's back-turn. |
-| Deep Recovery | `apps/showcase-deep-recovery` | `/apps/showcase-deep-recovery/` | `/games/deep-recovery/` | Arcade | `evidence/deep-recovery/screens/final/` | Ping the sonar and follow the ring of returns to the wreck. |
-| Rooftop Buckets | `apps/showcase-rooftop-buckets` | `/apps/showcase-rooftop-buckets/` | `/games/rooftop-buckets/` | Sports | `evidence/rooftop-buckets/screens/final/` | Sink the gold ball as the buzzer sounds. |
 
 Folder names, package names, test ids and `window.__AURA_*__` hooks keep their old identifiers. The guide path is derived by `tools/site/game-guide.mjs` (last URL segment, `showcase-` prefix dropped).
 
@@ -83,3 +73,6 @@ The 17 retired showcase routes rebuilt under `docs/prds/retired-17-games-rebuild
 ## Removed 2026-11-26
 
 Turbo Drift Circuit, Gravity Post, Skyline Runner and Mech Hangar were removed by owner decision: their full autoplay runs lasted 7.7 s, 7.1 s, 10.3 s and 18.2 s, too short to be worth keeping. Their folders were deleted; the source is recoverable from commit `8592c1148`.
+
+
+On 2026-11-27 the owner also removed Parapet Duel, Neon Corridor Strike, Blockfall Reactor, Neon Swarm, Aurora Lander, Rain Relay Dispatch, Pulse Tunnel, Gallery Shift, Deep Recovery and Rooftop Buckets. Of the retired-17 rebuild only Vault Breakers, Patrol Wing and Bank Shot remain live. Source is recoverable from commit `8592c1148`.

@@ -14,7 +14,7 @@ three.js is a rendering library; Aura3D is the complete engine. Built in: WebGPU
 - [Ember Courier](https://aura3d.auraone.ai/apps/ember-courier/). Playable courier character.
 - [Vesper GT](https://aura3d.auraone.ai/apps/vesper-gt/). Grand tourer in a lighting studio.
 - [Relay Workcell](https://aura3d.auraone.ai/apps/relay-workcell/). Robot pick-and-place cycle.
-- [Play the 44 games](https://aura3d.auraone.ai/apps/showcase-index/); each guide links its source.
+- [Play the 34 games](https://aura3d.auraone.ai/apps/showcase-index/); each guide links its source.
 
 ## First screen: Aura3D patterns (copy the shape, change the subject)
 
@@ -294,5 +294,5 @@ Use every feature freely; every claim ships with a judged capture.
 
 - Full guide and page map: https://aura3d.auraone.ai/llms-full.txt
 - Docs: https://aura3d.auraone.ai/docs/api, https://aura3d.auraone.ai/docs/agent-quickstart, https://aura3d.auraone.ai/docs/claims
-- Showcase (44 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
+- Showcase (34 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
 - Last updated: 2026-11-26

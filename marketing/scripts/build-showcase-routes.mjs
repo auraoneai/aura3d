@@ -85,6 +85,12 @@ const showcaseRoutes = [
   "showcase-polarity-orbs",
   "showcase-beat-hopper",
   "showcase-ramayan",
+  "showcase-vault-breakers",
+  "showcase-bank-shot",
+  "showcase-patrol-wing"
+];
+
+const retiredPrototypeRoutes = [
   "aura-clash-showcase",
   "showcase-neon-corridor-strike",
   "showcase-blockfall-reactor",
@@ -92,15 +98,9 @@ const showcaseRoutes = [
   "showcase-aurora-lander",
   "showcase-courier-rush",
   "showcase-pulse-tunnel",
-  "showcase-vault-breakers",
-  "showcase-bank-shot",
-  "showcase-patrol-wing",
   "showcase-gallery-shift",
   "showcase-deep-recovery",
-  "showcase-rooftop-buckets"
-];
-
-const retiredPrototypeRoutes = [
+  "showcase-rooftop-buckets",
   "showcase-turbo-drift-circuit",
   "showcase-gravity-post",
   "showcase-skyline-runner",
