@@ -440,13 +440,15 @@ export function buildWorld(options: WorldOptions): World {
   /* ---- sky: painted gradient, additive nebula dome, gas giant, sunlit crescent Earthrise, star layers ---- */
   if (!off.has("sky")) {
     if (look === "gouache") builder.add(sky.gradient(GOUACHE_SKY_GRADIENT));
+    // No negative renderOrder: a blended dome ordered before the opaque phase is promoted into it, which conflicts
+    // with the gradient's after-opaque sky pass (RENDER_ORDER_PHASE_CONFLICT). The additive gouache dome draws in the
+    // transparent phase, after that pass, so it still layers over the painted gradient.
     builder.add(primitives.sphere({
       name: "sky-dome",
       size: 3700,
       material: material.custom(skySpec(0, look)),
       castShadow: false,
-      receiveShadow: false,
-      ...(look === "gouache" ? { renderOrder: -1000 } : {})
+      receiveShadow: false
     }).runtime({ id: "sky-dome" }));
   }
   const planet = row.planet;

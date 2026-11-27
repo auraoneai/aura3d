@@ -81,6 +81,25 @@ describe("renderOrder across split renderer phases", () => {
       { geometry, material: m.glass, label: "glass", renderOrder: 2 }
     ], false)).rejects.toMatchObject({ code: "RENDER_ORDER_PHASE_CONFLICT" });
   });
+
+  // Craterline GP regression: a blended sky dome at renderOrder -1000 was promoted into the opaque phase while the
+  // sky.gradient contributor drew in after-opaque, so mount failed and nothing drew. The route now leaves the dome
+  // at the default order; the renderer must keep refusing the promoted case rather than drop the after-opaque pass.
+  it.each([false, true])("refuses a promoted pre-opaque blend when an after-opaque contributor draws (async=%s)", async (asynchronous) => {
+    const afterOpaque = registerFrameContributor({ id: "prd07.render-order-after-opaque-test", owner: "prd07", flag: "A3D_QR_CORE", phases: ["after-opaque"],
+      passes: (phase) => phase === "after-opaque" ? [{ name: "test.after-opaque", reads: [], writes: [], execute: () => undefined }] : [] });
+    try {
+      const items = (geometry: Geometry, m: { opaque: UnlitMaterial; blend: UnlitMaterial }) => [
+        { geometry, material: m.blend, label: "sky-dome", renderOrder: -1000 },
+        { geometry, material: m.opaque, label: "track", renderOrder: 0 }
+      ];
+      await expect(frame(items, asynchronous)).rejects.toMatchObject({ code: "RENDER_ORDER_PHASE_CONFLICT", message: expect.stringContaining("opaque-only contributor phase") });
+      const labels = await frame((geometry, m) => items(geometry, m).map(({ renderOrder: _order, ...item }) => item), asynchronous);
+      expect(labels.indexOf("track")).toBeLessThan(labels.indexOf("sky-dome"));
+    } finally {
+      afterOpaque();
+    }
+  });
 });
 
 describe("weighted transparency with renderer-driven transmission", () => {
