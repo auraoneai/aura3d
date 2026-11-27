@@ -414,7 +414,7 @@ export class WebGL2LegacyPostPipeline {
           this.host.gl.bindVertexArray(vertexArray);
           this.bindFullscreenTexture(0, ldrSourceHandle);
           this.bindFullscreenTexture(1, pyramidResult);
-          if (this.bloomCompositeLutTexture && !this.lastPyramidFused) this.bindFullscreenTexture(2, this.bloomCompositeLutTexture);
+          if (!this.lastPyramidFused) this.bindFullscreenLutTexture(2, this.bloomCompositeLutTexture);
           this.host.gl.uniform1i(this.host.gl.getUniformLocation(pyramidComposite, "u_source"), 0);
           this.host.gl.uniform1i(this.host.gl.getUniformLocation(pyramidComposite, "u_blurred"), 1);
           if (!this.lastPyramidFused) {
@@ -652,7 +652,7 @@ export class WebGL2LegacyPostPipeline {
         this.host.gl.bindVertexArray(vertexArray);
         this.bindFullscreenTexture(0, source.colorHandle);
         this.bindFullscreenTexture(1, pyramidResult);
-        if (this.bloomCompositeLutTexture && !this.lastPyramidFused) this.bindFullscreenTexture(2, this.bloomCompositeLutTexture);
+        if (!this.lastPyramidFused) this.bindFullscreenLutTexture(2, this.bloomCompositeLutTexture);
         this.host.gl.uniform1i(this.host.gl.getUniformLocation(composite, "u_source"), 0);
         this.host.gl.uniform1i(this.host.gl.getUniformLocation(composite, "u_blurred"), 1);
         if (!this.lastPyramidFused) {
@@ -996,7 +996,7 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.useProgram(brightProgram);
     this.host.gl.bindVertexArray(vertexArray);
     this.bindFullscreenTexture(0, sourceTexture);
-    if (brightLut) this.bindFullscreenTexture(1, brightLut);
+    this.bindFullscreenLutTexture(1, brightLut);
     if (signal) this.bindFullscreenTexture(2, signal);
     this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_source"), 0);
     this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_brightLut"), 1);
@@ -1029,7 +1029,7 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.useProgram(compositeProgram);
     this.bindFullscreenTexture(0, sourceTexture);
     this.bindFullscreenTexture(1, textureA);
-    if (compositeLut) this.bindFullscreenTexture(2, compositeLut);
+    this.bindFullscreenLutTexture(2, compositeLut);
     this.host.gl.uniform1i(this.host.gl.getUniformLocation(compositeProgram, "u_source"), 0);
     this.host.gl.uniform1i(this.host.gl.getUniformLocation(compositeProgram, "u_blurred"), 1);
     this.host.gl.uniform1i(this.host.gl.getUniformLocation(compositeProgram, "u_compositeLut"), 2);
@@ -1115,7 +1115,7 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.useProgram(brightProgram);
       this.host.gl.bindVertexArray(vertexArray);
       this.bindFullscreenTexture(0, fromTexture);
-      if (brightLut) this.bindFullscreenTexture(1, brightLut);
+      this.bindFullscreenLutTexture(1, brightLut);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_source"), 0);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_brightLut"), 1);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(brightProgram, "u_hdr"), hdr ? 1 : 0);
@@ -1208,7 +1208,7 @@ export class WebGL2LegacyPostPipeline {
       this.host.gl.useProgram(extractProgram);
       this.host.gl.bindVertexArray(vertexArray);
       this.bindFullscreenTexture(0, sourceTexture);
-      if (brightLut) this.bindFullscreenTexture(1, brightLut);
+      this.bindFullscreenLutTexture(1, brightLut);
       if (signal) this.bindFullscreenTexture(2, signal);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(extractProgram, "u_source"), 0);
       this.host.gl.uniform1i(this.host.gl.getUniformLocation(extractProgram, "u_brightLut"), 1);
@@ -1554,6 +1554,17 @@ export class WebGL2LegacyPostPipeline {
     this.host.gl.activeTexture(this.host.gl.TEXTURE0 + unit);
     this.host.gl.bindTexture(this.host.gl.TEXTURE_2D, texture);
     this.host.gl.bindSampler(unit, null);
+  }
+
+  /**
+   * Binds a bloom lookup texture, or the 1x1 RGBA8 fallback when it does not exist (HDR sources never build the LDR
+   * LUTs). The program still declares the sampler, and WebGL validates every active sampler at draw time whether or not
+   * the shader branch reads it: leaving the unit unbound kept whatever an earlier pass left there (after a resize, a
+   * depth texture with a compare sampler), and the draw failed with GL_INVALID_OPERATION ("texture format / sampler type
+   * mismatch"), surfacing as WEBGL_LDR_POSTPROCESS_FAILED 0x502 and stopping the frame loop.
+   */
+  bindFullscreenLutTexture(unit: number, texture: WebGLTexture | null): void {
+    this.bindFullscreenTexture(unit, texture ?? this.host.textureRegistry.getFallbackTextureHandle());
   }
 
   /**

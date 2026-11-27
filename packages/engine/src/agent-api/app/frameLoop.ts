@@ -796,7 +796,12 @@ export async function startProductionRender(
           void submitAsync(() => time).catch(reportAsyncFrameFailure);
           return;
         }
-        if (!isPrd07DeviceLeaseBusy(error)) reportFrameFailure(error);
+        if (!isPrd07DeviceLeaseBusy(error)) {
+          reportFrameFailure(error);
+          // Explicit renders (app.step from a game's frame loop) rethrow to the caller; record the failure in
+          // diagnostics().errors as the automatic path does, so a loop that survives the throw still shows it.
+          if (!disposed) { recordFrameError(diagnosticsState, error); overlay?.update(); }
+        }
         throw error;
       }
       finally { lastTime = previousLastTime; }

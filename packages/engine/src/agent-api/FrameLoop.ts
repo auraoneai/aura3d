@@ -324,8 +324,14 @@ export class FrameLoop {
     if (!this.running || this.disposed) return;
     const dt = this.lastNow > 0 ? Math.max(0, (nextTime - this.lastNow) / 1000) : this.fixedDt;
     this.lastNow = nextTime;
-    if (!this.paused) this.step(dt, "raf");
-    this.schedule();
+    // Reschedule even when a frame callback throws. One failed frame (Bank Shot: a WebGL2 0x502 from the post chain
+    // after a resize) used to skip `schedule()` and stop the loop for good, so no later frame or key ever ran. The
+    // error still propagates out of this rAF callback, so it stays visible as an uncaught error on every failing frame.
+    try {
+      if (!this.paused) this.step(dt, "raf");
+    } finally {
+      this.schedule();
+    }
   }
 
   private interpolationAlpha(): number {

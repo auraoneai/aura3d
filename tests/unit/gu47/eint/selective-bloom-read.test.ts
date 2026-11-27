@@ -41,7 +41,7 @@ function countingPipeline() {
     counters: { textureBindCount: 0, nativeEnvironmentBindings: 0, nativeShadowMapBindings: 0, drawCalls: 0, programCompiles: 0, shaderProgramCreateCount: 0, shadowRenderTargetsAllocated: 0, releasedTextureHandles: 0 },
     renderTargets: new Set(), buffers: new Set(), shaders: new Set(),
     activeRenderTarget: null, disposed: false, contextLost: false, errorCheckMode: "frame", device,
-    textureRegistry: { getTextureHandle: (texture: Texture) => ({ id: `handle:${texture.label}` }) }
+    textureRegistry: { getTextureHandle: (texture: Texture) => ({ id: `handle:${texture.label}` }), getFallbackTextureHandle: () => ({ id: "fallback" }) }
   };
   host.lifecycle = new WebGL2ContextLifecycle(host as never, { width: 64, height: 64 } as never);
   host.samplers = new WebGL2SamplerRegistry(host as never);
