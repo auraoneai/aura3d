@@ -27,10 +27,18 @@ export interface AccessibleHud {
   announce(text: string): void;
   /** Show or hide the pause/help card. */
   setPaused(paused: boolean): void;
+  /** Show or fade the on-screen start key legend. */
+  setLegendVisible(visible: boolean): void;
   readonly liveRegion: HTMLElement;
 }
 
-export function createAccessibleHud(options: { readonly id: string; readonly title: string; readonly controls: readonly string[] }): AccessibleHud {
+export function createAccessibleHud(options: {
+  readonly id: string;
+  readonly title: string;
+  readonly controls: readonly string[];
+  /** Start legend columns: [keys, label]. */
+  readonly legend?: readonly (readonly [readonly string[], string])[];
+}): AccessibleHud {
   const live = document.createElement("div");
   live.id = `${options.id}-live`;
   live.setAttribute("role", "status");
@@ -71,9 +79,54 @@ export function createAccessibleHud(options: { readonly id: string; readonly tit
   help.append(heading, list);
   document.body.append(help);
 
+  // Start legend: keyboard keys on screen from load until just after the
+  // first take-off (fine pointers only; `data-a3g-keyhint` lets the touch
+  // layer hide it). Built with text nodes, no innerHTML.
+  const legend = document.createElement("aside");
+  legend.id = `${options.id}-keys`;
+  legend.setAttribute("aria-label", `${options.title} controls`);
+  legend.setAttribute("data-a3g-keyhint", "");
+  for (const [keys, label] of options.legend ?? []) {
+    const cell = document.createElement("div");
+    const keyRow = document.createElement("span");
+    for (const key of keys) {
+      const kbd = document.createElement("kbd");
+      kbd.textContent = key;
+      keyRow.append(kbd);
+    }
+    const caption = document.createElement("em");
+    caption.textContent = label;
+    cell.append(keyRow, caption);
+    legend.append(cell);
+  }
+  document.body.append(legend);
+  const legendStyle = document.createElement("style");
+  legendStyle.textContent = `
+#${options.id}-keys { display: none; }
+@media (pointer: fine) { #${options.id}-keys:not(.a3g-hidden) { display: grid; } }
+#${options.id}-keys {
+  position: absolute; left: 16px; bottom: 16px; z-index: 6;
+  grid-template-columns: repeat(3, auto); gap: 10px 16px; padding: 10px 14px;
+  font: 600 12px/1.2 "A3G Neue Haas Grotesk Text", Arial, sans-serif; color: #efe9dc; letter-spacing: .04em;
+  background: rgba(14, 18, 24, 0.62); border: 1px solid rgba(239, 233, 220, 0.18); border-radius: 10px;
+  pointer-events: none; transition: opacity 500ms ease;
+}
+#${options.id}-keys[data-gone="true"] { opacity: 0; }
+#${options.id}-keys div { display: grid; justify-items: center; gap: 6px; }
+#${options.id}-keys span { display: flex; gap: 3px; }
+#${options.id}-keys kbd { min-width: 22px; padding: 3px 6px; text-align: center; font: inherit; color: #14181f;
+  background: #efe9dc; border-radius: 4px; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+#${options.id}-keys em { font-style: normal; opacity: .8; text-transform: uppercase; font-size: 11px; }
+`;
+  document.head.append(legendStyle);
+
   let last = "";
   return {
     liveRegion: live,
+    setLegendVisible(visible) {
+      const next = visible ? "false" : "true";
+      if (legend.dataset.gone !== next) legend.dataset.gone = next;
+    },
     announce(text) {
       if (text === last) return;
       last = text;

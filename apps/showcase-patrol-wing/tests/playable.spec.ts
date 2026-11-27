@@ -46,8 +46,8 @@ test("patrol wing boots framed, takes off, threads a ring, hits a drone, and res
   );
 
   // Steer/climb toward ring 0 (west of the departure, ~9 m up): closed-loop
-  // pitch on the published altitude band through the real S key.
-  await page.keyboard.down("KeyS");
+  // pitch on the published altitude band through the real W key (W/Up climbs).
+  await page.keyboard.down("KeyW");
   await page.waitForFunction(
     (padX) => {
       const s = (window as unknown as { __aura3dGameSnapshot?: PatrolSnapshot }).__aura3dGameSnapshot;
@@ -75,7 +75,7 @@ test("patrol wing boots framed, takes off, threads a ring, hits a drone, and res
   expect(engaged.cannon.shotsHit + engaged.drones.downCount).toBeGreaterThanOrEqual(1);
 
   // R resets to a fresh preflight on the pad.
-  await page.keyboard.up("KeyS");
+  await page.keyboard.up("KeyW");
   await page.keyboard.up("ShiftLeft");
   await page.keyboard.press("KeyR");
   await page.waitForFunction(
@@ -105,7 +105,7 @@ test("patrol wing stays framed at desktop and mobile viewports", async ({ page }
   }
 });
 
-// Closed-loop pitch helper: hold/release S to keep the published altitude
+// Closed-loop pitch helper: hold/release W to keep the published altitude
 // in a cruise band while polling for `done`. Throttle (Shift) stays held by
 // the caller; all control goes through real keyboard input.
 async function flyUntil(
@@ -121,10 +121,10 @@ async function flyUntil(
     if (await done(s)) return;
     const wantPitch = s.flight.altitude < 7;
     if (wantPitch && !pitchHeld) {
-      await page.keyboard.down("KeyS");
+      await page.keyboard.down("KeyW");
       pitchHeld = true;
     } else if (!wantPitch && pitchHeld && s.flight.altitude > 11) {
-      await page.keyboard.up("KeyS");
+      await page.keyboard.up("KeyW");
       pitchHeld = false;
     }
     await page.waitForTimeout(250);

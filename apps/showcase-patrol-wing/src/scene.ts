@@ -65,8 +65,8 @@ const PAD_CONCRETE = material.pbr({ name: "helipad concrete", color: "#8a8478", 
 const PINE_BARK = material.pbr({ name: "pine bark", color: "#5b3c26", roughness: 0.92, metalness: 0 });
 const PINE_NEEDLES = material.felt({ name: "pine needles shade", color: "#223a26", roughness: 0.9 });
 const PINE_NEEDLES_LIGHT = material.felt({ name: "pine needles sunlit", color: "#46622f", roughness: 0.88 });
-const SHRUB = material.felt({ name: "coastal shrub", color: "#55662e", roughness: 0.92 });
-const TUFT = material.pbr({ name: "grass blade", color: "#7d8a3a", roughness: 0.85, metalness: 0, doubleSided: true });
+const SHRUB = material.felt({ name: "coastal shrub", color: "#3f4a2c", roughness: 0.95 });
+const TUFT = material.pbr({ name: "grass blade", color: "#8a8552", roughness: 0.9, metalness: 0, doubleSided: true });
 const BOULDER = material.strata({
   colors: ["#6f5d4a", "#86705a", "#5d4c3d", "#7b6650"],
   heightRange: [0, 6],
@@ -251,17 +251,17 @@ const sunDir = (() => {
   return [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)] as const;
 })();
 
-const OCEAN_DEEP = "#06202f";
-const OCEAN_SHALLOW = "#1f6266";
+const OCEAN_DEEP = "#0a1e2b";
+const OCEAN_SHALLOW = "#25505a";
 const STACK_ROCK = material.strata({
-  colors: ["#9a6c4a", "#a47552", "#93664a", "#a0704d", "#8c6044"],
+  colors: ["#7f6d5c", "#8a7864", "#746455", "#86735f", "#6d5e50"],
   heightRange: [-2, 30],
-  bands: 16,
-  noise: 0.7,
-  noiseScale: 5,
-  seam: 0.06,
-  variation: 0.06,
-  slope: { angle: 38, blend: 16, flatColor: "#5f6d34" }
+  bands: 9,
+  noise: 0.9,
+  noiseScale: 3,
+  seam: 0.04,
+  variation: 0.1,
+  slope: { angle: 38, blend: 16, flatColor: "#55603a" }
 });
 const ISLAND_GROUND = islandGroundMaterial();
 
@@ -276,15 +276,11 @@ export function buildPatrolScene() {
   // Sea stacks: weathered sandstone columns well outside the ring course
   // (the autopilot never flies past r = 48 m), framing the horizon.
   const seaStacks: readonly { readonly x: number; readonly z: number; readonly r: number; readonly h: number; readonly seed: number; readonly yaw: number }[] = [
-    { x: -62, z: -26, r: 4.2, h: 24, seed: 3, yaw: 0.4 },
-    { x: -96, z: 58, r: 3.2, h: 17, seed: 7, yaw: 1.1 },
-    { x: -38, z: -66, r: 5.0, h: 28, seed: 11, yaw: 2.1 },
-    { x: 48, z: -62, r: 3.8, h: 20, seed: 13, yaw: 0.8 },
-    { x: 74, z: 6, r: 4.6, h: 25, seed: 17, yaw: 1.7 },
-    { x: 56, z: 62, r: 3.4, h: 15, seed: 19, yaw: 2.6 },
-    { x: -44, z: 68, r: 3.8, h: 19, seed: 23, yaw: 0.3 },
-    { x: -82, z: -4, r: 2.6, h: 12, seed: 29, yaw: 0.9 },
-    { x: 8, z: -84, r: 5.6, h: 32, seed: 31, yaw: 1.3 }
+    { x: -96, z: -38, r: 6.0, h: 15, seed: 3, yaw: 0.4 },
+    { x: -104, z: 52, r: 4.4, h: 10, seed: 7, yaw: 1.1 },
+    { x: -40, z: -92, r: 6.4, h: 17, seed: 11, yaw: 2.1 },
+    { x: 86, z: -58, r: 5.0, h: 12, seed: 13, yaw: 0.8 },
+    { x: 62, z: 84, r: 4.2, h: 9, seed: 19, yaw: 2.6 }
   ];
 
   // Coastal pines: seeded clusters on the island slopes, off the airfield.
@@ -336,7 +332,7 @@ export function buildPatrolScene() {
   // and slopes so the ground near the camera has texture at chase range.
   const shrubs: T[] = [];
   const tufts: T[] = [];
-  for (let tries = 0; (shrubs.length < 220 || tufts.length < 2400) && tries < 14000; tries += 1) {
+  for (let tries = 0; (shrubs.length < 90 || tufts.length < 900) && tries < 9000; tries += 1) {
     const nearField = rand() < 0.6;
     const x = nearField ? -14 + rand() * 20 : -24 + rand() * 48;
     const z = nearField ? 6 + rand() * 14 : -6 + rand() * 32;
@@ -350,9 +346,9 @@ export function buildPatrolScene() {
     const inDepot = Math.abs(x - FUEL_DEPOT.x) < 2.6 && Math.abs(z - FUEL_DEPOT.z) < 2.1;
     if (onStrip || onPad || inHangar || inDepot) continue;
     const yaw = rand() * Math.PI * 2;
-    if (tufts.length < 2400 && rand() < 0.75) {
+    if (tufts.length < 900 && rand() < 0.8) {
       // A clump of three tapered blades leaning out from a common root.
-      const bh = 0.22 + rand() * 0.22;
+      const bh = 0.16 + rand() * 0.16;
       for (let k = 0; k < 3; k += 1) {
         const a = yaw + (k * Math.PI * 2) / 3 + rand() * 0.6;
         const tilt = 0.18 + rand() * 0.25;
@@ -362,9 +358,18 @@ export function buildPatrolScene() {
           scale: [0.035, bh, 0.012]
         });
       }
-    } else if (shrubs.length < 220) {
-      const s0 = 0.2 + rand() * 0.3;
-      shrubs.push({ position: [x, y + s0 * 0.12, z], rotation: [0, yaw, 0], scale: [s0 * 1.3, s0 * 0.75, s0 * 1.1] });
+    } else if (shrubs.length < 90 && Math.hypot(x - PAD_CENTER[0], z - PAD_CENTER[2]) > 7) {
+      // A shrub is a clump of two or three lumpy mounds (rounded, not flat
+      // discs), sunk a little into the slope so it sits in the ground.
+      const s0 = 0.28 + rand() * 0.3;
+      const lobes = 2 + (rand() < 0.5 ? 1 : 0);
+      for (let k = 0; k < lobes; k += 1) {
+        const a = yaw + k * 2.2;
+        const sk = s0 * (k === 0 ? 1 : 0.62 + rand() * 0.2);
+        const ox = x + Math.cos(a) * s0 * 0.45 * Math.min(1, k);
+        const oz = z + Math.sin(a) * s0 * 0.45 * Math.min(1, k);
+        shrubs.push({ position: [ox, drawnGroundHeight(ox, oz) + sk * 0.28, oz], rotation: [rand(), yaw + k, rand()], scale: [sk * 1.15, sk * 0.85, sk] });
+      }
     }
   }
   // Boulders scattered on the slopes and beach.
@@ -441,7 +446,7 @@ export function buildPatrolScene() {
     instances.cylinder({ name: "pine-trunks", material: PINE_BARK, castShadow: true, receiveShadow: true, transforms: pineTrunks, params: { radiusTop: 0.35, radialSegments: 8 } }),
     instances.cone({ name: "pine-tiers-dark", material: PINE_NEEDLES, castShadow: true, receiveShadow: true, transforms: pineDark, params: { radialSegments: 9 } }),
     instances.cone({ name: "pine-tiers-light", material: PINE_NEEDLES_LIGHT, castShadow: true, receiveShadow: true, transforms: pineLight, params: { radialSegments: 9 } }),
-    instances.sphere({ name: "shrubs", material: SHRUB, castShadow: false, receiveShadow: true, transforms: shrubs, params: { widthSegments: 8, heightSegments: 5 } }),
+    instances.polyhedron({ name: "shrubs", material: SHRUB, castShadow: true, receiveShadow: true, transforms: shrubs, params: { detail: 1, radius: 0.5 } }),
     instances.cone({ name: "grass-blades", material: TUFT, castShadow: false, receiveShadow: true, transforms: tufts, params: { radialSegments: 3 } }),
     instances.polyhedron({ name: "boulders", material: BOULDER, castShadow: true, receiveShadow: true, transforms: boulders, params: { detail: 1, radius: 0.5 } }),
 
@@ -546,12 +551,14 @@ export function buildPatrolScene() {
       name: "apron-wingman-plane",
       role: "setDressing",
       scaleMode: "fit",
-      targetMaxDimension: 3.2,
+      targetMaxDimension: 2.6,
       castShadow: true,
       receiveShadow: true
     })
-      .position(RUNWAY.westX + 4.2, PAD_Y + 0.1, PAD_CENTER[2] - RUNWAY.width / 2 - 0.1)
-      .rotate(0, 0.35, 0),
+      // On the hangar apron, nose to the doors, off the departure line so it
+      // never fills the chase camera on the pad (mobile included).
+      .position(HANGAR.x - 1.4, hangar.floorY + (PAD_Y + 0.07 - hangar.floorY) * (1.1 / Math.max(0.1, runwayNorthZ - apronTopZ)) + 0.02, apronTopZ + 1.1)
+      .rotate(0, Math.PI + 0.35, 0),
 
     // Six ordered ring gates at the extracted course positions. The torus
     // ring lies in local XY; yaw turns its aperture across the flight path.
@@ -684,7 +691,7 @@ export function buildPatrolScene() {
         key: { color: "#ffc489", intensity: 3.1, shadow: { mapSize: 2048, softness: 2.5, fit: { center: [0, 4, 8], extent: 34, depth: 90 } } },
         rim: { color: "#ffd2a0", intensity: 1.1, azimuthDeg: SUN.azimuthDeg - 160 },
         fog: { color: "#e2b98e", near: 45, far: 240 },
-        grade: { contrast: 1.08, saturation: 1.08, temperature: 0.12 },
+        grade: { contrast: 1.04, saturation: 0.94, temperature: 0.08 },
         post: "daylight-outdoor"
       })
     )

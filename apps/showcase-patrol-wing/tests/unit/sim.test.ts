@@ -211,3 +211,32 @@ describe("autopilot sortie (the ?autoplay=1 pilot ends on a graded pad landing)"
     expect(b.s.flight.trajectoryHash()).toBe(a.s.flight.trajectoryHash());
   });
 });
+
+describe("manual control (no autoplay without ?autoplay=1)", () => {
+  const idle = { pitchUp: false, pitchDown: false, rollLeft: false, rollRight: false, yawLeft: false, yawRight: false, throttleUp: false, throttleDown: false };
+  it("holding only the up arrow (pitchUp) spools the engine and takes off from the pad", async () => {
+    const { PatrolSortie } = await import("../../src/gameplay/sortie");
+    const s = new PatrolSortie(1);
+    let frames = 0;
+    for (; frames < 600 && s.state === "preflight"; frames += 1) s.step({ ...idle, pitchUp: true }, false, false);
+    expect(s.state).toBe("patrol");
+    expect(frames * FLIGHT_DT).toBeLessThan(3);
+  });
+  it("without input the plane stays parked on the pad", async () => {
+    const { PatrolSortie } = await import("../../src/gameplay/sortie");
+    const s = new PatrolSortie(1);
+    for (let i = 0; i < 600; i += 1) s.step(idle, false, false);
+    expect(s.state).toBe("preflight");
+    expect(s.flight.throttle).toBe(0);
+  });
+  it("a held bank key wins over the ring director even when the ring is behind the plane", async () => {
+    const { directFlight } = await import("../../src/gameplay/director");
+    // Airborne at cruise, heading east (+X), well away from ring 0 so the old corridor guard would trip.
+    const flight = new FlightModel({ position: [40, 12, 0], headingYaw: 0, grounded: "airborne", throttle: 0.8, speed: 20 });
+    for (const key of ["rollLeft", "rollRight"] as const) {
+      const out = directFlight(flight, { ...idle, [key]: true }, { nextRing: 0, objectiveComplete: false, autopilot: false }).input;
+      expect(out[key]).toBe(true);
+      expect(out[key === "rollLeft" ? "rollRight" : "rollLeft"]).toBe(false);
+    }
+  });
+});

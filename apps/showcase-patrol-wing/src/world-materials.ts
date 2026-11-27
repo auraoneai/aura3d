@@ -29,12 +29,12 @@ export interface IslandGroundPalette {
 }
 
 export const ISLAND_GROUND_PALETTE: IslandGroundPalette = {
-  grass: "#3f5a22",
-  grassDry: "#7a6f37",
-  scrub: "#2b3a1a",
-  rock: "#a8774a",
-  rockDark: "#5e4230",
-  sand: "#cdb486"
+  grass: "#4b5530",
+  grassDry: "#8c7f52",
+  scrub: "#333a22",
+  rock: "#8f7a62",
+  rockDark: "#57493c",
+  sand: "#c3ae86"
 };
 
 const GLSL_VERTEX = `out vec3 vVisWorld;
@@ -74,7 +74,7 @@ void main() {
   float strata = sin(p.y * 2.6 + meso * 5.0) * 0.5 + 0.5;
   vec3 rock = mix(groundRockDark, groundRock, 0.35 + 0.65 * strata);
   rock *= 0.78 + 0.44 * a3dFbm(vec3(p.x, p.y * 4.0, p.z) * 0.9, 3);
-  float rockMix = smoothstep(0.30, 0.48, slope + (meso - 0.5) * 0.28);
+  float rockMix = max(smoothstep(0.22, 0.4, slope + (meso - 0.5) * 0.3), smoothstep(0.64, 0.74, macro + meso * 0.2) * 0.85);
   vec3 albedo = mix(grass, rock, rockMix);
   // Sand and wet sand at the waterline.
   float shore = 1.0 - smoothstep(0.35, 1.25 + meso * 0.6, p.y);
@@ -152,7 +152,7 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   let strata = sin(p.y * 2.6 + meso * 5.0) * 0.5 + 0.5;
   var rock = mix(aura.u_groundRockDark, aura.u_groundRock, 0.35 + 0.65 * strata);
   rock = rock * (0.78 + 0.44 * pwFbm(vec3<f32>(p.x, p.y * 4.0, p.z) * 0.9, 3));
-  let rockMix = smoothstep(0.30, 0.48, slope + (meso - 0.5) * 0.28);
+  let rockMix = max(smoothstep(0.22, 0.4, slope + (meso - 0.5) * 0.3), smoothstep(0.64, 0.74, macro + meso * 0.2) * 0.85);
   var albedo = mix(grass, rock, rockMix);
   let shore = 1.0 - smoothstep(0.35, 1.25 + meso * 0.6, p.y);
   var sand = aura.u_groundSand * (0.86 + 0.24 * micro);

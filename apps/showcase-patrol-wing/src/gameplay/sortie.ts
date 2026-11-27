@@ -48,6 +48,26 @@ export interface SortieStepResult {
 }
 
 
+/**
+ * On the pad any flight key (arrows, WASD, Q/E or Shift) spools the engine,
+ * so a player who only tries the arrow keys still takes off. Attitude keys
+ * do not rotate the plane before lift-off (the roll starts wings and nose
+ * level); Ctrl still cuts power.
+ */
+export function preflightInput(input: FlightInput): FlightInput {
+  const anyFlightKey = input.throttleUp || input.pitchUp || input.pitchDown || input.rollLeft || input.rollRight || input.yawLeft || input.yawRight;
+  return {
+    pitchUp: false,
+    pitchDown: false,
+    rollLeft: false,
+    rollRight: false,
+    yawLeft: false,
+    yawRight: false,
+    throttleUp: anyFlightKey && !input.throttleDown,
+    throttleDown: input.throttleDown
+  };
+}
+
 export class PatrolSortie {
   flight = new FlightModel({ ...SPAWN, grounded: "preflight" });
   readonly rings = new RingTracker();
@@ -117,7 +137,8 @@ export class PatrolSortie {
       if (this.impacts[i]!.life <= 0) this.impacts.splice(i, 1);
     }
 
-    const flown: FlightInput = { ...raw, throttleUp: raw.throttleUp || autopilot };
+    let flown: FlightInput = { ...raw, throttleUp: raw.throttleUp || autopilot };
+    if (this.state === "preflight") flown = preflightInput(flown);
     let controls = flown;
     if (this.state === "patrol") {
       const directed = directFlight(flight, flown, {

@@ -137,10 +137,11 @@ const patrolGame = createGame({
   scene: () => buildPatrolScene(),
   input: {
     actions: {
-      // Salvaged flight mapping (flight.ts): S/W pitch, A/D roll, Q/E yaw,
-      // Shift/Ctrl throttle. Arrows alias pitch/roll for keyboard-only play.
-      pitchUp: ["KeyS", "ArrowDown"],
-      pitchDown: ["KeyW", "ArrowUp"],
+      // Arcade mapping: W/Up climbs, S/Down dives, A/D or Left/Right bank,
+      // Q/E yaw, Shift/Ctrl throttle. On the pad any flight key spools the
+      // engine (sortie.ts preflightInput), so the arrow keys alone fly.
+      pitchUp: ["KeyW", "ArrowUp"],
+      pitchDown: ["KeyS", "ArrowDown"],
       rollLeft: ["KeyA", "ArrowLeft"],
       rollRight: ["KeyD", "ArrowRight"],
       yawLeft: ["KeyQ"],
@@ -168,8 +169,8 @@ const patrolGame = createGame({
   touch: {
     preset: "flight",
     bindings: {
-      "stick.up": "pitchDown",
-      "stick.down": "pitchUp",
+      "stick.up": "pitchUp",
+      "stick.down": "pitchDown",
       "stick.left": "rollLeft",
       "stick.right": "rollRight",
       fire: "fire",
@@ -221,12 +222,20 @@ const rigState: PatrolRigState = {
 const rig = createPatrolRig(rigState);
 app.camera?.use(rig);
 
+// The mission line names the controls the player actually has: keys on a
+// desktop, the on-screen stick once the touch controls are showing.
+const usingTouch = (): boolean => patrolGame.touch?.visible === true;
+const takeoffObjective = (): string =>
+  usingTouch()
+    ? "Push the stick up (or hold Boost) to take off. Steer through the amber ring."
+    : "Hold ↑ (or W) to take off. Steer with the arrows through the amber ring.";
+
 let frame = 0;
 let fixedAccumulator = 0;
 let gradeTimer = 0;
 let lastGrade: GradeBreakdown | null = null;
 let paused = false;
-let objective = "Hold Shift to spool up and take off west. Thread the amber ring.";
+let objective = takeoffObjective();
 
 function handle(name: string): AuraRuntimeNodeHandle | undefined {
   if (!handles.has(name)) {
@@ -281,7 +290,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         const script = bestRun?.script ?? lastScript;
         ghostPlayer = script.length > 0 ? new GhostPlayer(script, SPAWN) : null;
         ghostPlayer?.start();
-        objective = "Airborne. Thread the rings in order — amber is next.";
+        objective = usingTouch() ? "Airborne. Steer with the stick through the amber ring." : "Airborne. Steer with the arrow keys (or WASD) through the amber ring.";
         pushEvent("takeoff", "takeoff", "success");
         break;
       }
@@ -378,7 +387,7 @@ function resetToPad(nextPatrol: number, snapCamera = true): void {
   presenter.reset();
   leavePad(landed, !snapCamera);
   gradeTimer = 0;
-  objective = `Patrol ${sortie.patrol} of ${PATROL_COUNT}. Hold Shift to take off, thread the amber ring.`;
+  objective = `Patrol ${sortie.patrol} of ${PATROL_COUNT}. ${takeoffObjective()}`;
   ghostRecorder.end();
   ghostPlayer = null;
   rigState.position = [SPAWN.position[0], SPAWN.position[1], SPAWN.position[2]];
@@ -490,7 +499,7 @@ installQaHooks("patrol-wing", {
 // ---------------------------------------------------------------- frame loop -
 app.onFrame(({ dt }) => {
   frame += 1;
-  input.update(dt);
+  // createGame's runtime already updates this input before frame callbacks; a second update here cleared the pressed/released edges, so Space (plunger, strike, hard drop) and pause/reset never fired.
   if (input.pressed("pause")) {
     paused = !paused;
     a11yHud.setPaused(paused);
@@ -693,10 +702,19 @@ const a11yHud = createAccessibleHud({
   id: "patrol-wing",
   title: "Patrol Wing",
   controls: [
-    "Shift: throttle up · Ctrl: throttle down",
-    "W/S or ↑/↓: pitch · A/D or ←/→: roll · Q/E: yaw",
+    "Hold ↑ or W (or Shift) on the pad: take off",
+    "↑/↓ or W/S: climb / dive · ←/→ or A/D: bank · Q/E: yaw",
+    "Shift: more throttle · Ctrl: less throttle",
     "Space: fire cannon",
     "P or Esc: pause · R: reset patrol"
+  ],
+  legend: [
+    [["↑", "W"], "hold to take off / climb"],
+    [["↓", "S"], "dive"],
+    [["←", "→"], "bank"],
+    [["Space"], "fire"],
+    [["Shift"], "throttle"],
+    [["R"], "reset"]
   ]
 });
 
@@ -704,7 +722,11 @@ function scoreValue(): number {
   return sortie.rings.passedCount * 100 + sortie.swarm.downCount * 250 + (lastGrade ? Math.round(lastGrade.total * 10) : 0);
 }
 
+let airborneTime = 0;
 function renderHud(): void {
+  airborneTime = sortie.state === "preflight" ? 0 : airborneTime + 1 / 60;
+  a11yHud.setLegendVisible(sortie.state === "preflight" || (sortie.state === "patrol" && airborneTime < 4));
+  if (sortie.state === "preflight" && sortie.patrol === 1) objective = takeoffObjective();
   const score = scoreValue();
   patrolGame.hud.set("score", score);
   patrolGame.hud.set("speed", Math.round(sortie.flight.speed * 3.6));

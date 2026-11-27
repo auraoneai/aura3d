@@ -4,9 +4,10 @@
  * One pure function from (flight state, mission state, raw input) to the
  * FlightInput the model steps on. Two jobs:
  *
- * 1. Assist (always on while airborne): holds cruise power and trims toward
- *    the active ring corridor when the player lets go, so releasing keys
- *    carves around the island instead of stalling over water.
+ * 1. Assist (manual flight): holds cruise power, levels the wings and the
+ *    nose when the player lets go, and keeps the plane between the terrain
+ *    floor and the ceiling. It never steers toward a ring; only the
+ *    ?autoplay=1 autopilot flies the ring corridor.
  * 2. Final approach (autopilot when the patrol objective is complete):
  *    fly an approach gate on the runway centreline east of the pad, turn
  *    final heading west (the pad heading), hold a glide slope down to the pad,
@@ -103,20 +104,40 @@ export function directFlight(flight: FlightModel, raw: FlightInput, ctx: Directo
 
   const gate = RING_GATES[ctx.nextRing] ?? RING_GATES[RING_GATES.length - 1]!;
   const minSafeY = Math.max(8.8, terrainSurface(p[0], p[2]) + 4.8);
+  const auto = ctx.autopilot;
+  if (!auto) {
+    // Manual pilots: no ring seeking. Released keys only level the wings,
+    // hold the nose level and keep cruise power; the terrain floor and the
+    // ceiling still pull the nose back. Held keys always win otherwise.
+    const holdY = clamp(p[1], minSafeY, 18.5);
+    const climbErr = clamp((holdY - p[1]) / 9, -0.26, 0.36) - flight.forward[1];
+    const floorOrCeiling = p[1] < minSafeY + 0.6 || p[1] > 18.5;
+    const pitchGuard = floorOrCeiling || !manualPitch;
+    return {
+      mode: "ring",
+      input: {
+        pitchUp: pitchGuard ? climbErr > 0.035 : raw.pitchUp,
+        pitchDown: pitchGuard ? climbErr < -0.035 : raw.pitchDown,
+        rollRight: manualRoll ? raw.rollRight : flight.bank < -0.045,
+        rollLeft: manualRoll ? raw.rollLeft : flight.bank > 0.045,
+        yawRight: raw.yawRight,
+        yawLeft: raw.yawLeft,
+        throttleUp: raw.throttleUp || (!raw.throttleDown && flight.throttle < 0.74),
+        throttleDown: raw.throttleDown
+      }
+    };
+  }
   const targetY = Math.max(gate.position[1], minSafeY);
   const s = steerToward(flight, gate.position, targetY, 0.52);
-  const floorOrCeilingGuard = p[1] < minSafeY + 0.6 || p[1] > 18.5 || Math.abs(s.climbErr) > 0.24;
-  const corridorGuard = Math.abs(s.side) > 0.36 || s.ahead < 0.25;
-  const auto = ctx.autopilot;
   return {
     mode: "ring",
     input: {
-      pitchUp: auto || floorOrCeilingGuard || !manualPitch ? s.pitchUp : raw.pitchUp,
-      pitchDown: auto || floorOrCeilingGuard || !manualPitch ? s.pitchDown : raw.pitchDown,
-      rollRight: auto || corridorGuard || !manualRoll ? s.rollRight : raw.rollRight,
-      rollLeft: auto || corridorGuard || !manualRoll ? s.rollLeft : raw.rollLeft,
-      yawRight: auto || corridorGuard || !manualYaw ? s.yawRight : raw.yawRight,
-      yawLeft: auto || corridorGuard || !manualYaw ? s.yawLeft : raw.yawLeft,
+      pitchUp: s.pitchUp,
+      pitchDown: s.pitchDown,
+      rollRight: s.rollRight,
+      rollLeft: s.rollLeft,
+      yawRight: s.yawRight,
+      yawLeft: s.yawLeft,
       throttleUp: raw.throttleUp || (!raw.throttleDown && flight.throttle < 0.74),
       throttleDown: raw.throttleDown
     }
