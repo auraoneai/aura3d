@@ -230,6 +230,34 @@ app.setOutput?.({ toneMapping: "agx", exposure: 0.9 });
 requestedAudioEvents.add("bed");
 void bankShotGame.sound?.cue("bed");
 
+// ?debug=keys: on-screen readout of what the browser delivers versus what the game reads, for diagnosing
+// "no keys work" reports from a real browser (headless checks cannot reproduce a user's devices or extensions).
+if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("debug") === "keys") {
+  const panel = document.createElement("pre");
+  panel.style.cssText = "position:fixed;left:8px;top:64px;z-index:9999;margin:0;padding:8px 10px;font:12px/1.4 ui-monospace,monospace;color:#e8ffe8;background:rgba(0,0,0,.78);border-radius:6px;pointer-events:none;white-space:pre";
+  document.body.appendChild(panel);
+  const seen: string[] = [];
+  const note = (type: string) => (e: KeyboardEvent) => {
+    seen.push(`${type} ${e.code}${e.defaultPrevented ? " (prevented)" : ""}`);
+    if (seen.length > 6) seen.shift();
+  };
+  window.addEventListener("keydown", note("down"), true);
+  window.addEventListener("keyup", note("up"), true);
+  const tick = () => {
+    const pads = typeof navigator.getGamepads === "function" ? [...navigator.getGamepads()].filter(Boolean).length : 0;
+    panel.textContent = [
+      `session: ${bankShotGame.session.state}  paused: ${bankShotGame.session.paused}`,
+      `focus: ${document.hasFocus()}  visible: ${document.visibilityState}  gamepads: ${pads}`,
+      `held aimLeft ${input.held("aimLeft")}  aimRight ${input.held("aimRight")}  strike ${input.held("strike")}`,
+      `phase: ${rules.phase}  charge: ${cueController.state().charge.toFixed(2)}`,
+      `browser keys:`,
+      ...seen.map((s) => `  ${s}`)
+    ].join("\n");
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 function cueDirection(event: "ball-impact" | "cushion" | "pocket" | "cue-strike"): void {
   requestedAudioEvents.add(event);
   void bankShotGame.sound?.cue(event);
