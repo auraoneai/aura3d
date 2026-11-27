@@ -1,0 +1,65 @@
+{
+ "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+ "url": "http://127.0.0.1:62789/",
+ "samples": [],
+ "frames": [
+  "/tmp/pw-probe/keys/keys-01-airborne.jpg",
+  "/tmp/pw-probe/keys/keys-02-banked.jpg"
+ ],
+ "keys": [
+  {
+   "before": {
+    "drawCalls": 401,
+    "triangles": 837707,
+    "fps": 9.44,
+    "state": "preflight",
+    "patrol": 1,
+    "gates": 0,
+    "pos": [
+     0,
+     3.6,
+     17
+    ],
+    "speed": 0,
+    "t": 10257.40000000596
+   }
+  },
+  {
+   "afterUp4s": {
+    "drawCalls": 341,
+    "triangles": 684967,
+    "fps": 10.08,
+    "state": "patrol",
+    "patrol": 1,
+    "gates": 0,
+    "pos": [
+     -39.7,
+     12.6,
+     17
+    ],
+    "speed": 19.9,
+    "t": 14706.40000000596
+   }
+  },
+  {
+   "bankAfterLeft": -55.65,
+   "bankAfterRight": 55.01,
+   "end": {
+    "drawCalls": 334,
+    "triangles": 666423,
+    "fps": 10.74,
+    "state": "patrol",
+    "patrol": 1,
+    "gates": 0,
+    "pos": [
+     -76.8,
+     18.2,
+     60.4
+    ],
+    "speed": 20.8,
+    "t": 18999
+   }
+  }
+ ],
+ "errors": []
+}

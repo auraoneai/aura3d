@@ -29,8 +29,8 @@ export interface IslandGroundPalette {
 }
 
 export const ISLAND_GROUND_PALETTE: IslandGroundPalette = {
-  grass: "#4b5530",
-  grassDry: "#8c7f52",
+  grass: "#4d5a2e",
+  grassDry: "#8a7c4e",
   scrub: "#333a22",
   rock: "#8f7a62",
   rockDark: "#57493c",
@@ -56,28 +56,28 @@ void main() {
   vec3 N = normalize(vVisNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 V = normalize(cameraPosition - vVisWorld);
   vec3 p = vVisWorld;
-  float macro = a3dFbm(p * 0.045 + vec3(3.1, 0.0, 7.7), 4);
-  float meso = a3dFbm(p * 0.21 + vec3(11.0, 4.0, 2.0), 4);
-  float micro = a3dFbm(p * 1.7, 3);
+  float macro = a3dFbm(p * 0.009 + vec3(3.1, 0.0, 7.7), 4);
+  float meso = a3dFbm(p * 0.05 + vec3(11.0, 4.0, 2.0), 4);
+  float micro = a3dFbm(p * 0.6, 3);
   float fine = a3dFbm(p * 6.5 + vec3(5.0, 0.0, 9.0), 2);
-  float patchMask = smoothstep(0.5, 0.66, a3dFbm(p * 0.55 + vec3(2.0, 0.0, 6.0), 3));
+  float patchMask = smoothstep(0.5, 0.66, a3dFbm(p * 0.12 + vec3(2.0, 0.0, 6.0), 3));
   float slope = 1.0 - clamp(N.y, 0.0, 1.0);
   // Grass: lush in hollows, sun-dried on the crests, dark scrub patches.
-  vec3 grass = mix(groundGrass, groundGrassDry, smoothstep(0.38, 0.7, macro + meso * 0.25 + p.y * 0.012));
+  vec3 grass = mix(groundGrass, groundGrassDry, smoothstep(0.42, 0.74, macro + meso * 0.25 + p.y * 0.0022));
   grass = mix(grass, groundScrub, smoothstep(0.55, 0.72, meso) * 0.75);
   grass *= (0.7 + 0.55 * meso) * (0.78 + 0.38 * micro) * (0.82 + 0.36 * fine);
   grass = mix(grass, groundScrub * 0.6, patchMask * 0.55);
-  grass = mix(grass, groundGrassDry * 1.1, smoothstep(0.52, 0.7, a3dFbm(p * 0.32 + vec3(9.0, 0.0, 1.0), 3)) * 0.6);
+  grass = mix(grass, groundGrassDry * 1.1, smoothstep(0.52, 0.7, a3dFbm(p * 0.07 + vec3(9.0, 0.0, 1.0), 3)) * 0.45);
   // Mown-strip streaks along the runway axis near the airfield.
-  grass *= 1.0 + 0.07 * sin(p.z * 3.1 + micro * 2.0) * smoothstep(9.0, 4.0, abs(p.z - 17.0));
+  grass *= 1.0 + 0.07 * sin(p.z * 3.1 + micro * 2.0) * smoothstep(9.0, 4.0, abs(p.z - 17.0)) * step(-100.0, p.x) * step(p.x, 12.0);
   // Sandstone: horizontal strata warped by noise, darker seams.
-  float strata = sin(p.y * 2.6 + meso * 5.0) * 0.5 + 0.5;
+  float strata = sin(p.y * 0.55 + meso * 6.0) * 0.5 + 0.5;
   vec3 rock = mix(groundRockDark, groundRock, 0.35 + 0.65 * strata);
-  rock *= 0.78 + 0.44 * a3dFbm(vec3(p.x, p.y * 4.0, p.z) * 0.9, 3);
-  float rockMix = max(smoothstep(0.22, 0.4, slope + (meso - 0.5) * 0.3), smoothstep(0.64, 0.74, macro + meso * 0.2) * 0.85);
+  rock *= 0.78 + 0.44 * a3dFbm(vec3(p.x, p.y * 3.0, p.z) * 0.25, 3);
+  float rockMix = max(smoothstep(0.34, 0.52, slope + (meso - 0.5) * 0.3), smoothstep(0.7, 0.8, macro + meso * 0.2) * 0.7 * smoothstep(40.0, 90.0, p.y));
   vec3 albedo = mix(grass, rock, rockMix);
   // Sand and wet sand at the waterline.
-  float shore = 1.0 - smoothstep(0.35, 1.25 + meso * 0.6, p.y);
+  float shore = 1.0 - smoothstep(0.6, 2.4 + meso * 1.4, p.y);
   vec3 sand = groundSand * (0.86 + 0.24 * micro);
   sand = mix(sand * 0.62, sand, smoothstep(0.05, 0.45, p.y));
   albedo = mix(albedo, sand, shore * (1.0 - rockMix * 0.6));
@@ -137,24 +137,24 @@ function groundFragmentWgsl(baseFragment: string): string | undefined {
   if (!frontFacing) { N = -N; }
   let V = (aura.u_cameraPosition - vVisWorld) / max(length(aura.u_cameraPosition - vVisWorld), 1e-4);
   let p = vVisWorld;
-  let macro = pwFbm(p * 0.045 + vec3<f32>(3.1, 0.0, 7.7), 4);
-  let meso = pwFbm(p * 0.21 + vec3<f32>(11.0, 4.0, 2.0), 4);
-  let micro = pwFbm(p * 1.7, 3);
+  let macro = pwFbm(p * 0.009 + vec3<f32>(3.1, 0.0, 7.7), 4);
+  let meso = pwFbm(p * 0.05 + vec3<f32>(11.0, 4.0, 2.0), 4);
+  let micro = pwFbm(p * 0.6, 3);
   let fine = pwFbm(p * 6.5 + vec3<f32>(5.0, 0.0, 9.0), 2);
-  let patchMask = smoothstep(0.5, 0.66, pwFbm(p * 0.55 + vec3<f32>(2.0, 0.0, 6.0), 3));
+  let patchMask = smoothstep(0.5, 0.66, pwFbm(p * 0.12 + vec3<f32>(2.0, 0.0, 6.0), 3));
   let slope = 1.0 - clamp(N.y, 0.0, 1.0);
-  var grass = mix(aura.u_groundGrass, aura.u_groundGrassDry, smoothstep(0.38, 0.7, macro + meso * 0.25 + p.y * 0.012));
+  var grass = mix(aura.u_groundGrass, aura.u_groundGrassDry, smoothstep(0.42, 0.74, macro + meso * 0.25 + p.y * 0.0022));
   grass = mix(grass, aura.u_groundScrub, smoothstep(0.55, 0.72, meso) * 0.75);
   grass = grass * (0.7 + 0.55 * meso) * (0.78 + 0.38 * micro) * (0.82 + 0.36 * fine);
   grass = mix(grass, aura.u_groundScrub * 0.6, patchMask * 0.55);
-  grass = mix(grass, aura.u_groundGrassDry * 1.1, smoothstep(0.52, 0.7, pwFbm(p * 0.32 + vec3<f32>(9.0, 0.0, 1.0), 3)) * 0.6);
-  grass = grass * (1.0 + 0.07 * sin(p.z * 3.1 + micro * 2.0) * smoothstep(9.0, 4.0, abs(p.z - 17.0)));
-  let strata = sin(p.y * 2.6 + meso * 5.0) * 0.5 + 0.5;
+  grass = mix(grass, aura.u_groundGrassDry * 1.1, smoothstep(0.52, 0.7, pwFbm(p * 0.07 + vec3<f32>(9.0, 0.0, 1.0), 3)) * 0.45);
+  grass = grass * (1.0 + 0.07 * sin(p.z * 3.1 + micro * 2.0) * smoothstep(9.0, 4.0, abs(p.z - 17.0)) * step(-100.0, p.x) * step(p.x, 12.0));
+  let strata = sin(p.y * 0.55 + meso * 6.0) * 0.5 + 0.5;
   var rock = mix(aura.u_groundRockDark, aura.u_groundRock, 0.35 + 0.65 * strata);
-  rock = rock * (0.78 + 0.44 * pwFbm(vec3<f32>(p.x, p.y * 4.0, p.z) * 0.9, 3));
-  let rockMix = max(smoothstep(0.22, 0.4, slope + (meso - 0.5) * 0.3), smoothstep(0.64, 0.74, macro + meso * 0.2) * 0.85);
+  rock = rock * (0.78 + 0.44 * pwFbm(vec3<f32>(p.x, p.y * 3.0, p.z) * 0.25, 3));
+  let rockMix = max(smoothstep(0.34, 0.52, slope + (meso - 0.5) * 0.3), smoothstep(0.7, 0.8, macro + meso * 0.2) * 0.7 * smoothstep(40.0, 90.0, p.y));
   var albedo = mix(grass, rock, rockMix);
-  let shore = 1.0 - smoothstep(0.35, 1.25 + meso * 0.6, p.y);
+  let shore = 1.0 - smoothstep(0.6, 2.4 + meso * 1.4, p.y);
   var sand = aura.u_groundSand * (0.86 + 0.24 * micro);
   sand = mix(sand * 0.62, sand, smoothstep(0.05, 0.45, p.y));
   albedo = mix(albedo, sand, shore * (1.0 - rockMix * 0.6));

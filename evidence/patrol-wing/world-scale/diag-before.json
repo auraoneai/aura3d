@@ -1,0 +1,242 @@
+{
+ "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+ "url": "http://127.0.0.1:52276/?autoplay=1",
+ "samples": [
+  {
+   "drawCalls": 618,
+   "triangles": 503223,
+   "fps": 53.25,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 6,
+   "pos": [
+    5.7,
+    10.5,
+    12.4
+   ],
+   "speed": 28,
+   "t": 9415
+  },
+  {
+   "drawCalls": 376,
+   "triangles": 278147,
+   "fps": 55.98,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 6,
+   "pos": [
+    25.8,
+    9.4,
+    16.7
+   ],
+   "speed": 16.4,
+   "t": 13425.59999999404
+  },
+  {
+   "drawCalls": 627,
+   "triangles": 339383,
+   "fps": 37.84,
+   "state": "graded",
+   "patrol": 1,
+   "gates": 6,
+   "pos": [
+    -0.5,
+    3.6,
+    16.9
+   ],
+   "speed": 5,
+   "t": 17530
+  },
+  {
+   "drawCalls": 673,
+   "triangles": 370555,
+   "fps": 34.41,
+   "state": "preflight",
+   "patrol": 2,
+   "gates": 0,
+   "pos": [
+    0,
+    3.6,
+    17
+   ],
+   "speed": 6.2,
+   "t": 21557.89999999106
+  },
+  {
+   "drawCalls": 762,
+   "triangles": 573181,
+   "fps": 43.38,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    8.2,
+    10.1,
+    8
+   ],
+   "speed": 27.9,
+   "t": 25684.79999999702
+  },
+  {
+   "drawCalls": 346,
+   "triangles": 302729,
+   "fps": 51.97,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    9,
+    11.2,
+    -4.1
+   ],
+   "speed": 26.1,
+   "t": 29707.20000000298
+  },
+  {
+   "drawCalls": 237,
+   "triangles": 195465,
+   "fps": 34.51,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    15.5,
+    9.9,
+    37.1
+   ],
+   "speed": 15.2,
+   "t": 33810.5
+  },
+  {
+   "drawCalls": 630,
+   "triangles": 348945,
+   "fps": 23.89,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    14.8,
+    9.8,
+    4.6
+   ],
+   "speed": 15.4,
+   "t": 37865.70000000298
+  },
+  {
+   "drawCalls": 732,
+   "triangles": 410465,
+   "fps": 34.8,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    15.7,
+    10.5,
+    25.2
+   ],
+   "speed": 15.4,
+   "t": 42099.59999999404
+  },
+  {
+   "drawCalls": 495,
+   "triangles": 324723,
+   "fps": 59.15,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    20.8,
+    9.9,
+    30.7
+   ],
+   "speed": 15.4,
+   "t": 46113
+  },
+  {
+   "drawCalls": 240,
+   "triangles": 200693,
+   "fps": 48.18,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    25.9,
+    10.3,
+    28.5
+   ],
+   "speed": 15.4,
+   "t": 50256.5
+  },
+  {
+   "drawCalls": 269,
+   "triangles": 204461,
+   "fps": 49.12,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    24.9,
+    10.1,
+    21.4
+   ],
+   "speed": 15.4,
+   "t": 54271.39999999106
+  },
+  {
+   "drawCalls": 284,
+   "triangles": 202329,
+   "fps": 39.85,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    19.4,
+    10,
+    18.6
+   ],
+   "speed": 15.4,
+   "t": 58371.70000000298
+  },
+  {
+   "drawCalls": 705,
+   "triangles": 387281,
+   "fps": 45.96,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    19.1,
+    10.2,
+    11.2
+   ],
+   "speed": 15.4,
+   "t": 62382.39999999106
+  },
+  {
+   "drawCalls": 708,
+   "triangles": 407593,
+   "fps": 52.23,
+   "state": "patrol",
+   "patrol": 2,
+   "gates": 6,
+   "pos": [
+    24.5,
+    9.8,
+    9.4
+   ],
+   "speed": 15.4,
+   "t": 66530.09999999404
+  }
+ ],
+ "frames": [
+  "/tmp/pw-probe/base/chase-000s.jpg",
+  "/tmp/pw-probe/base/chase-008s.jpg",
+  "/tmp/pw-probe/base/chase-016s.jpg",
+  "/tmp/pw-probe/base/chase-024s.jpg",
+  "/tmp/pw-probe/base/chase-032s.jpg",
+  "/tmp/pw-probe/base/chase-041s.jpg",
+  "/tmp/pw-probe/base/chase-049s.jpg",
+  "/tmp/pw-probe/base/chase-057s.jpg"
+ ],
+ "errors": []
+}

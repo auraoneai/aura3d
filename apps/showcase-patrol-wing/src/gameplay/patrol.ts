@@ -81,8 +81,8 @@ export class RingTracker {
 
 export const WAVES_PER_PATROL = 3;
 
-/** Ring milestone (passedCount) that triggers each wave. */
-export const WAVE_TRIGGERS: readonly number[] = [1, 3, 5];
+/** Ring milestone (passedCount) that triggers each wave: after the valley mouth, round the lighthouse, over the harbour bay. */
+export const WAVE_TRIGGERS: readonly number[] = [1, 4, 6];
 
 export interface DroneSpawn {
   readonly id: string;
@@ -186,7 +186,13 @@ export interface GradeBreakdown {
   readonly grade: PatrolGrade;
 }
 
-export const PATROL_PAR_SECONDS = 105;
+/**
+ * Par for the 2.2 km tour (takeoff, seven gates, three waves, landing): the
+ * seeded autopilot lands in about 125 to 150 s. Full time marks up to
+ * PATROL_FULL_MARKS_SECONDS, none from PATROL_PAR_SECONDS + 30.
+ */
+export const PATROL_PAR_SECONDS = 160;
+export const PATROL_FULL_MARKS_SECONDS = 110;
 
 /**
  * Patrol grade at landing: time + accuracy + hull. Total is 0..120; A >= 85,
@@ -195,7 +201,7 @@ export const PATROL_PAR_SECONDS = 105;
  */
 export function gradePatrol(timeSeconds: number, accuracy: number, hullFraction: number): GradeBreakdown {
   const clampedTime = Math.max(0, timeSeconds);
-  const timeScore = Math.max(0, Math.min(60, (PATROL_PAR_SECONDS + 30 - clampedTime) / (PATROL_PAR_SECONDS + 30 - 60) * 60));
+  const timeScore = Math.max(0, Math.min(60, (PATROL_PAR_SECONDS + 30 - clampedTime) / (PATROL_PAR_SECONDS + 30 - PATROL_FULL_MARKS_SECONDS) * 60));
   const accuracyScore = Math.max(0, Math.min(1, accuracy)) * 30;
   const hullScore = Math.max(0, Math.min(1, hullFraction)) * 30;
   const total = Math.round((timeScore + accuracyScore + hullScore) * 10) / 10;

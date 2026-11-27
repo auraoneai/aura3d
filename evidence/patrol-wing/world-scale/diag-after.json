@@ -1,0 +1,262 @@
+{
+ "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+ "url": "http://127.0.0.1:62297/?autoplay=1",
+ "samples": [
+  {
+   "drawCalls": 332,
+   "triangles": 680565,
+   "fps": 60.65,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 0,
+   "pos": [
+    -141.4,
+    27.3,
+    -41.4
+   ],
+   "speed": 28,
+   "t": 10155.5
+  },
+  {
+   "drawCalls": 322,
+   "triangles": 643659,
+   "fps": 59.96,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 1,
+   "pos": [
+    -190.3,
+    42,
+    -62.4
+   ],
+   "speed": 27.7,
+   "t": 14172.39999999106
+  },
+  {
+   "drawCalls": 286,
+   "triangles": 572185,
+   "fps": 59.98,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 1,
+   "pos": [
+    -291.6,
+    43.4,
+    -115.6
+   ],
+   "speed": 28,
+   "t": 18270.59999999404
+  },
+  {
+   "drawCalls": 255,
+   "triangles": 496345,
+   "fps": 59.98,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 1,
+   "pos": [
+    -390.8,
+    43.7,
+    -168.5
+   ],
+   "speed": 28,
+   "t": 22285.09999999404
+  },
+  {
+   "drawCalls": 240,
+   "triangles": 457165,
+   "fps": 60,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 2,
+   "pos": [
+    -495,
+    64.8,
+    -195.2
+   ],
+   "speed": 27.6,
+   "t": 26386.20000000298
+  },
+  {
+   "drawCalls": 235,
+   "triangles": 419279,
+   "fps": 59.11,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 2,
+   "pos": [
+    -606.4,
+    66.7,
+    -206.4
+   ],
+   "speed": 28,
+   "t": 30402
+  },
+  {
+   "drawCalls": 208,
+   "triangles": 246553,
+   "fps": 54.19,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 3,
+   "pos": [
+    -720.1,
+    64.2,
+    -218
+   ],
+   "speed": 28.1,
+   "t": 34499.5
+  },
+  {
+   "drawCalls": 204,
+   "triangles": 231987,
+   "fps": 60.03,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 3,
+   "pos": [
+    -831.7,
+    54.9,
+    -232.7
+   ],
+   "speed": 28.2,
+   "t": 38517
+  },
+  {
+   "drawCalls": 174,
+   "triangles": 220065,
+   "fps": 59.93,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 3,
+   "pos": [
+    -943.5,
+    31.7,
+    -246.9
+   ],
+   "speed": 28.2,
+   "t": 42601.5
+  },
+  {
+   "drawCalls": 196,
+   "triangles": 369871,
+   "fps": 40,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 4,
+   "pos": [
+    -997,
+    26.8,
+    -244.8
+   ],
+   "speed": 28,
+   "t": 46617.5
+  },
+  {
+   "drawCalls": 207,
+   "triangles": 242707,
+   "fps": 60.02,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 4,
+   "pos": [
+    -976.3,
+    21.4,
+    -160.7
+   ],
+   "speed": 28,
+   "t": 50701.20000000298
+  },
+  {
+   "drawCalls": 194,
+   "triangles": 231345,
+   "fps": 60.05,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 4,
+   "pos": [
+    -975.4,
+    19.8,
+    -48.1
+   ],
+   "speed": 28,
+   "t": 54715.70000000298
+  },
+  {
+   "drawCalls": 359,
+   "triangles": 504157,
+   "fps": 58.44,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 5,
+   "pos": [
+    -926.7,
+    19.9,
+    29.8
+   ],
+   "speed": 28,
+   "t": 58817
+  },
+  {
+   "wide": 1,
+   "drawCalls": 429,
+   "triangles": 953763,
+   "fps": 47.37,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 5,
+   "pos": [
+    -882.4,
+    19.6,
+    39.1
+   ],
+   "speed": 28,
+   "t": 60431.09999999404
+  },
+  {
+   "wide": 2,
+   "drawCalls": 329,
+   "triangles": 671381,
+   "fps": 60,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 5,
+   "pos": [
+    -837.6,
+    19.3,
+    48.6
+   ],
+   "speed": 28,
+   "t": 62054.09999999404
+  },
+  {
+   "wide": 3,
+   "drawCalls": 371,
+   "triangles": 557513,
+   "fps": 51.84,
+   "state": "patrol",
+   "patrol": 1,
+   "gates": 5,
+   "pos": [
+    -793.8,
+    19.1,
+    57.9
+   ],
+   "speed": 28,
+   "t": 63666.79999999702
+  }
+ ],
+ "frames": [
+  "/tmp/pw-probe/r3/chase-000s.jpg",
+  "/tmp/pw-probe/r3/chase-008s.jpg",
+  "/tmp/pw-probe/r3/chase-016s.jpg",
+  "/tmp/pw-probe/r3/chase-024s.jpg",
+  "/tmp/pw-probe/r3/chase-032s.jpg",
+  "/tmp/pw-probe/r3/chase-040s.jpg",
+  "/tmp/pw-probe/r3/chase-049s.jpg",
+  "/tmp/pw-probe/r3/wide-1.jpg",
+  "/tmp/pw-probe/r3/wide-2.jpg",
+  "/tmp/pw-probe/r3/wide-3.jpg"
+ ],
+ "errors": []
+}

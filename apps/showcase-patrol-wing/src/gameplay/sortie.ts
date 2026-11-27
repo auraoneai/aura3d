@@ -11,7 +11,7 @@ import { PAD_CENTER, PAD_HEADING_YAW, PAD_RADIUS, PAD_Y, terrainSurface } from "
 import { directFlight, type DirectorMode } from "./director";
 import { createDroneSwarm, ORB_DAMAGE, type DroneSwarm } from "./drones";
 import { FlightModel, FLIGHT_DT, type FlightInput, type FlightOutcome, type Vec3 } from "./flight";
-import { droneSpeed, gradePatrol, RingTracker, ringHalfExtent, waveSpawns, WAVE_TRIGGERS, WAVES_PER_PATROL, type GradeBreakdown, type RingEntryResult } from "./patrol";
+import { droneSpeed, gradePatrol, interceptSpawns, RingTracker, ringHalfExtent, WAVE_TRIGGERS, WAVES_PER_PATROL, type GradeBreakdown, type RingEntryResult } from "./patrol";
 import { MUZZLE_AHEAD, RoundPool } from "./rounds";
 import { Cannon } from "./weapons";
 import { heroPose } from "../pose";
@@ -22,6 +22,10 @@ export const HULL_MAX = 100;
 export const BOUNCE_SCRAPE = 6;
 export const IMPACT_LIFE = 0.16;
 export const IMPACT_POOL = 6;
+/** Drones dash at this multiple of the plane's airspeed when left behind. */
+export const DRONE_CATCH_UP_FACTOR = 1.12;
+/** Autopilot turns to engage a drone farther than this (metres). */
+export const INTERCEPT_RANGE = 20;
 export const LANDING = { padCenter: PAD_CENTER, padY: PAD_Y, padRadius: PAD_RADIUS } as const;
 export const SPAWN = { position: [PAD_CENTER[0], PAD_Y + 0.42, PAD_CENTER[2]] as Vec3, headingYaw: PAD_HEADING_YAW };
 
@@ -144,7 +148,8 @@ export class PatrolSortie {
       const directed = directFlight(flight, flown, {
         nextRing: this.rings.nextRing,
         objectiveComplete: this.objectiveComplete,
-        autopilot
+        autopilot,
+        ...(autopilot ? this.interceptTarget() : {})
       });
       controls = directed.input;
       this.directorMode = directed.mode;
@@ -180,7 +185,10 @@ export class PatrolSortie {
     for (let wave = 0; wave < WAVES_PER_PATROL; wave += 1) {
       if (!this.spawnedWaves.has(wave) && this.rings.passedCount >= WAVE_TRIGGERS[wave]!) {
         this.spawnedWaves.add(wave);
-        this.swarm.spawnWave(waveSpawns(this.patrol, wave));
+        // The wave enters the nose corridor at dogfight range from the plane's
+        // live transform (the gates are 160 to 380 m apart, so a wave parked
+        // at a gate would be met long after the trigger, or not at all).
+        this.swarm.spawnWave(interceptSpawns(this.patrol, wave, flight.position, flight.forward));
         events.push({ type: "wave", wave });
       }
     }
@@ -201,7 +209,7 @@ export class PatrolSortie {
     }
     this.lastDronePositions.clear();
     for (const d of this.swarm.liveDrones()) this.lastDronePositions.set(d.id, [d.position[0], d.position[1], d.position[2]]);
-    for (const event of this.swarm.update(FLIGHT_DT, flight.position, droneSpeed(this.patrol))) {
+    for (const event of this.swarm.update(FLIGHT_DT, flight.position, droneSpeed(this.patrol), flight.speed * DRONE_CATCH_UP_FACTOR, flight.forward)) {
       if (event.type === "orb-fired") {
         this.arena.spawnOrb(event.from, event.toward);
       } else if (event.type === "cannon-hit") {
@@ -219,6 +227,26 @@ export class PatrolSortie {
       }
     }
     return { events, controls, recorded };
+  }
+
+  /**
+   * Autopilot dogfight: when the nearest live drone is farther than
+   * INTERCEPT_RANGE or not ahead of the nose, turn to engage it before the
+   * next gate; a drone ahead and in range is hit by the burst as the plane
+   * flies on.
+   */
+  private interceptTarget(): { readonly intercept?: readonly [number, number, number] } {
+    const p = this.flight.position;
+    const f = this.flight.forward;
+    let best: Vec3 | null = null;
+    let bestD = Infinity;
+    let bestAhead = 1;
+    for (const d of this.swarm.liveDrones()) {
+      const dx = d.position[0] - p[0], dy = d.position[1] - p[1], dz = d.position[2] - p[2];
+      const dist = Math.hypot(dx, dy, dz) || 1;
+      if (dist < bestD) { bestD = dist; best = d.position; bestAhead = (dx * f[0] + dy * f[1] + dz * f[2]) / dist; }
+    }
+    return best && (bestD > INTERCEPT_RANGE || bestAhead < 0.5) ? { intercept: best } : {};
   }
 
   private applyOutcome(outcome: FlightOutcome, events: SortieEvent[]): void {

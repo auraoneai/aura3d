@@ -3,12 +3,12 @@
   "game": "patrol-wing",
   "displayName": null,
   "app": "apps/showcase-patrol-wing",
-  "capturedAt": "2026-11-27T13:31:15.851Z",
+  "capturedAt": "2026-11-27T17:18:52.062Z",
   "outDir": "/Users/gurbakshchahal/platforms/A-LIVE/aura3d/evidence/patrol-wing/screens/final",
   "tool": "tools/retired17/final-evidence-capture.mjs",
   "method": "headless Chrome --headless=new, isolated temp profile, loopback CDP, real GPU",
   "dist": {
-    "builtAt": "2026-11-27T13:31:15.071Z",
+    "builtAt": "2026-11-27T17:07:23.150Z",
     "staleSources": [],
     "stale": false
   },
@@ -19,8 +19,8 @@
   },
   "lock": {
     "path": "/tmp/a3d-rea.lock",
-    "takenAt": "2026-11-27T13:31:15.853Z",
-    "releasedAt": "2026-11-27T13:35:27.747Z"
+    "takenAt": "2026-11-27T17:18:52.066Z",
+    "releasedAt": "2026-11-27T17:31:33.364Z"
   },
   "desktop": {
     "viewport": [
@@ -38,127 +38,117 @@
         "file": "patrol-wing/screens/final/1280-01-title.jpg",
         "state": {
           "gates": 0,
-          "bank": 4.35,
+          "bank": 7.45,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 3008,
+        "tMs": 3009,
         "file": "patrol-wing/screens/final/timeline/1280-t003.0s.jpg",
         "state": {
-          "gates": 4,
-          "bank": 14.4,
+          "gates": 0,
+          "bank": 1.76,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 6012,
+        "file": "patrol-wing/screens/final/timeline/1280-t006.0s.jpg",
+        "state": {
+          "gates": 0,
+          "bank": -0.87,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 9002,
+        "file": "patrol-wing/screens/final/timeline/1280-t009.0s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": -0.79,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 12007,
+        "file": "patrol-wing/screens/final/timeline/1280-t012.0s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": 1.75,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 16496,
+        "file": "patrol-wing/screens/final/timeline/1280-t016.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": -0.88,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 19501,
+        "file": "patrol-wing/screens/final/timeline/1280-t019.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": 1.75,
           "state": "patrol"
         }
       },
       {
         "label": "signature-01",
-        "tMs": 3203,
+        "tMs": 19847,
         "file": "patrol-wing/screens/final/signature/1280-signature-01.png",
         "state": {
-          "gates": 5,
-          "bank": 14.4,
+          "gates": 2,
+          "bank": -19.33,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 6005,
-        "file": "patrol-wing/screens/final/timeline/1280-t006.0s.jpg",
+        "tMs": 22489,
+        "file": "patrol-wing/screens/final/timeline/1280-t022.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 16.9,
+          "gates": 2,
+          "bank": 1.05,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 9006,
-        "file": "patrol-wing/screens/final/timeline/1280-t009.0s.jpg",
-        "state": {
-          "gates": 6,
-          "bank": -0.05,
-          "state": "patrol"
-        }
-      },
-      {
-        "label": "periodic",
-        "tMs": 12011,
-        "file": "patrol-wing/screens/final/timeline/1280-t012.0s.jpg",
-        "state": {
-          "gates": 6,
-          "bank": -0.77,
-          "state": "patrol"
-        }
-      },
-      {
-        "label": "periodic",
-        "tMs": 16488,
-        "file": "patrol-wing/screens/final/timeline/1280-t016.5s.jpg",
-        "state": {
-          "gates": 6,
-          "bank": -0.77,
-          "state": "graded"
-        }
-      },
-      {
-        "label": "periodic",
-        "tMs": 19490,
-        "file": "patrol-wing/screens/final/timeline/1280-t019.5s.jpg",
-        "state": {
-          "gates": 0,
-          "bank": 1.46,
-          "state": "patrol"
-        }
-      },
-      {
-        "label": "signature-02",
-        "tMs": 22165,
-        "file": "patrol-wing/screens/final/signature/1280-signature-02.png",
-        "state": {
-          "gates": 5,
-          "bank": 17.05,
-          "state": "patrol"
-        }
-      },
-      {
-        "label": "periodic",
-        "tMs": 22909,
-        "file": "patrol-wing/screens/final/timeline/1280-t022.9s.jpg",
-        "state": {
-          "gates": 6,
-          "bank": 3.9,
-          "state": "patrol"
-        }
-      },
-      {
-        "label": "periodic",
-        "tMs": 25500,
+        "tMs": 25489,
         "file": "patrol-wing/screens/final/timeline/1280-t025.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 27.29,
+          "gates": 2,
+          "bank": 1.08,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 28497,
+        "tMs": 28496,
         "file": "patrol-wing/screens/final/timeline/1280-t028.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 27.6,
+          "gates": 2,
+          "bank": -1.56,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 31497,
+        "tMs": 31487,
         "file": "patrol-wing/screens/final/timeline/1280-t031.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -28.85,
+          "gates": 3,
+          "bank": -1.55,
           "state": "patrol"
         }
       },
@@ -167,138 +157,158 @@
         "tMs": 34487,
         "file": "patrol-wing/screens/final/timeline/1280-t034.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -28.24,
+          "gates": 3,
+          "bank": 1.08,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 37499,
+        "tMs": 37488,
         "file": "patrol-wing/screens/final/timeline/1280-t037.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -28.1,
+          "gates": 3,
+          "bank": 1.05,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 40487,
+        "tMs": 40493,
         "file": "patrol-wing/screens/final/timeline/1280-t040.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -28.11,
+          "gates": 3,
+          "bank": 1.07,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "signature-02",
+        "tMs": 41565,
+        "file": "patrol-wing/screens/final/signature/1280-signature-02.png",
+        "state": {
+          "gates": 4,
+          "bank": -27.85,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 43489,
+        "tMs": 43504,
         "file": "patrol-wing/screens/final/timeline/1280-t043.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 28.78,
+          "gates": 4,
+          "bank": -27.84,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 46498,
+        "tMs": 46487,
         "file": "patrol-wing/screens/final/timeline/1280-t046.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -28.1,
+          "gates": 4,
+          "bank": -1.31,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 49493,
+        "tMs": 49495,
         "file": "patrol-wing/screens/final/timeline/1280-t049.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -12.81,
+          "gates": 4,
+          "bank": -1.32,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 52496,
+        "tMs": 52487,
         "file": "patrol-wing/screens/final/timeline/1280-t052.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 28.76,
+          "gates": 4,
+          "bank": 1.32,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "signature-03",
+        "tMs": 54192,
+        "file": "patrol-wing/screens/final/signature/1280-signature-03.png",
+        "state": {
+          "gates": 5,
+          "bank": -27.67,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 55500,
+        "tMs": 55487,
         "file": "patrol-wing/screens/final/timeline/1280-t055.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -23.75,
+          "gates": 5,
+          "bank": -1.36,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 58491,
+        "tMs": 58488,
         "file": "patrol-wing/screens/final/timeline/1280-t058.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 28.74,
+          "gates": 5,
+          "bank": 1.27,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 61489,
+        "tMs": 61487,
         "file": "patrol-wing/screens/final/timeline/1280-t061.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 28.72,
+          "gates": 5,
+          "bank": 1.27,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 64491,
+        "tMs": 64489,
         "file": "patrol-wing/screens/final/timeline/1280-t064.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -28.18,
+          "gates": 5,
+          "bank": -1.36,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 67486,
+        "tMs": 67494,
         "file": "patrol-wing/screens/final/timeline/1280-t067.5s.jpg",
         "state": {
           "gates": 6,
-          "bank": 28.72,
+          "bank": 27.62,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 70494,
+        "tMs": 70492,
         "file": "patrol-wing/screens/final/timeline/1280-t070.5s.jpg",
         "state": {
           "gates": 6,
-          "bank": 19.96,
+          "bank": 0.21,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 73492,
+        "tMs": 73501,
         "file": "patrol-wing/screens/final/timeline/1280-t073.5s.jpg",
         "state": {
           "gates": 6,
-          "bank": -28.15,
+          "bank": 0.21,
           "state": "patrol"
         }
       },
@@ -308,74 +318,144 @@
         "file": "patrol-wing/screens/final/timeline/1280-t076.5s.jpg",
         "state": {
           "gates": 6,
-          "bank": 28.8,
+          "bank": 0.2,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 79495,
+        "tMs": 79497,
         "file": "patrol-wing/screens/final/timeline/1280-t079.5s.jpg",
         "state": {
           "gates": 6,
-          "bank": 15.66,
+          "bank": 0.2,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 82502,
+        "tMs": 82504,
         "file": "patrol-wing/screens/final/timeline/1280-t082.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -28.13,
+          "gates": 7,
+          "bank": 0.2,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 85489,
+        "tMs": 85502,
         "file": "patrol-wing/screens/final/timeline/1280-t085.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -0.14,
+          "gates": 7,
+          "bank": 0.2,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 88498,
+        "tMs": 88491,
         "file": "patrol-wing/screens/final/timeline/1280-t088.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": -20.75,
+          "gates": 7,
+          "bank": -1.99,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 91495,
+        "tMs": 91496,
         "file": "patrol-wing/screens/final/timeline/1280-t091.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 0.02,
+          "gates": 7,
+          "bank": 0.05,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 94501,
+        "tMs": 94497,
         "file": "patrol-wing/screens/final/timeline/1280-t094.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 0.02,
+          "gates": 7,
+          "bank": 0.05,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 97488,
+        "file": "patrol-wing/screens/final/timeline/1280-t097.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.05,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 100488,
+        "file": "patrol-wing/screens/final/timeline/1280-t100.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.05,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 103493,
+        "file": "patrol-wing/screens/final/timeline/1280-t103.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.05,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 106498,
+        "file": "patrol-wing/screens/final/timeline/1280-t106.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 2.23,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 109489,
+        "file": "patrol-wing/screens/final/timeline/1280-t109.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 24.1,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 112493,
+        "file": "patrol-wing/screens/final/timeline/1280-t112.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.8,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 115504,
+        "file": "patrol-wing/screens/final/timeline/1280-t115.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.8,
           "state": "graded"
         }
       },
       {
         "label": "periodic",
-        "tMs": 97492,
-        "file": "patrol-wing/screens/final/timeline/1280-t097.5s.jpg",
+        "tMs": 118504,
+        "file": "patrol-wing/screens/final/timeline/1280-t118.5s.jpg",
         "state": {
           "gates": 0,
           "bank": 0,
@@ -384,119 +464,829 @@
       },
       {
         "label": "periodic",
-        "tMs": 100489,
-        "file": "patrol-wing/screens/final/timeline/1280-t100.5s.jpg",
+        "tMs": 121503,
+        "file": "patrol-wing/screens/final/timeline/1280-t121.5s.jpg",
+        "state": {
+          "gates": 0,
+          "bank": -0.83,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 124492,
+        "file": "patrol-wing/screens/final/timeline/1280-t124.5s.jpg",
+        "state": {
+          "gates": 0,
+          "bank": -0.87,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 127495,
+        "file": "patrol-wing/screens/final/timeline/1280-t127.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": 1.77,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 130499,
+        "file": "patrol-wing/screens/final/timeline/1280-t130.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": 1.48,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 133491,
+        "file": "patrol-wing/screens/final/timeline/1280-t133.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": 1.61,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 136500,
+        "file": "patrol-wing/screens/final/timeline/1280-t136.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": -1.03,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 139487,
+        "file": "patrol-wing/screens/final/timeline/1280-t139.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": 1.61,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 142494,
+        "file": "patrol-wing/screens/final/timeline/1280-t142.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": -1.03,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 145496,
+        "file": "patrol-wing/screens/final/timeline/1280-t145.5s.jpg",
+        "state": {
+          "gates": 2,
+          "bank": 1.07,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 148488,
+        "file": "patrol-wing/screens/final/timeline/1280-t148.5s.jpg",
+        "state": {
+          "gates": 2,
+          "bank": -1.54,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 151490,
+        "file": "patrol-wing/screens/final/timeline/1280-t151.5s.jpg",
+        "state": {
+          "gates": 2,
+          "bank": 1.1,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 154496,
+        "file": "patrol-wing/screens/final/timeline/1280-t154.5s.jpg",
+        "state": {
+          "gates": 3,
+          "bank": 1.1,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 157500,
+        "file": "patrol-wing/screens/final/timeline/1280-t157.5s.jpg",
+        "state": {
+          "gates": 3,
+          "bank": -1.53,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 160497,
+        "file": "patrol-wing/screens/final/timeline/1280-t160.5s.jpg",
+        "state": {
+          "gates": 3,
+          "bank": 1.08,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 163497,
+        "file": "patrol-wing/screens/final/timeline/1280-t163.5s.jpg",
+        "state": {
+          "gates": 3,
+          "bank": 1.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 166489,
+        "file": "patrol-wing/screens/final/timeline/1280-t166.5s.jpg",
         "state": {
           "gates": 4,
-          "bank": 25.02,
+          "bank": -25.19,
           "state": "patrol"
         }
       },
       {
-        "label": "signature-03",
-        "tMs": 100997,
-        "file": "patrol-wing/screens/final/signature/1280-signature-03.png",
+        "label": "periodic",
+        "tMs": 169488,
+        "file": "patrol-wing/screens/final/timeline/1280-t169.5s.jpg",
+        "state": {
+          "gates": 4,
+          "bank": 1.1,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 172502,
+        "file": "patrol-wing/screens/final/timeline/1280-t172.5s.jpg",
+        "state": {
+          "gates": 4,
+          "bank": -1.53,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 175489,
+        "file": "patrol-wing/screens/final/timeline/1280-t175.5s.jpg",
+        "state": {
+          "gates": 4,
+          "bank": 1.11,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 178501,
+        "file": "patrol-wing/screens/final/timeline/1280-t178.5s.jpg",
+        "state": {
+          "gates": 4,
+          "bank": -1.53,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 181498,
+        "file": "patrol-wing/screens/final/timeline/1280-t181.5s.jpg",
         "state": {
           "gates": 5,
-          "bank": 19.78,
+          "bank": 1.09,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 103492,
-        "file": "patrol-wing/screens/final/timeline/1280-t103.5s.jpg",
+        "tMs": 184489,
+        "file": "patrol-wing/screens/final/timeline/1280-t184.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 27.51,
+          "gates": 5,
+          "bank": 1.09,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 106495,
-        "file": "patrol-wing/screens/final/timeline/1280-t106.5s.jpg",
+        "tMs": 187499,
+        "file": "patrol-wing/screens/final/timeline/1280-t187.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 27.4,
+          "gates": 5,
+          "bank": -1.55,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 109500,
-        "file": "patrol-wing/screens/final/timeline/1280-t109.5s.jpg",
+        "tMs": 190499,
+        "file": "patrol-wing/screens/final/timeline/1280-t190.5s.jpg",
         "state": {
-          "gates": 6,
-          "bank": 1.02,
+          "gates": 5,
+          "bank": 1.09,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 112499,
-        "file": "patrol-wing/screens/final/timeline/1280-t112.5s.jpg",
+        "tMs": 193498,
+        "file": "patrol-wing/screens/final/timeline/1280-t193.5s.jpg",
         "state": {
           "gates": 6,
-          "bank": 0.15,
+          "bank": -14.72,
           "state": "patrol"
         }
       },
       {
         "label": "periodic",
-        "tMs": 115492,
-        "file": "patrol-wing/screens/final/timeline/1280-t115.5s.jpg",
+        "tMs": 196489,
+        "file": "patrol-wing/screens/final/timeline/1280-t196.5s.jpg",
         "state": {
           "gates": 6,
-          "bank": 0.15,
+          "bank": -1.68,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 199493,
+        "file": "patrol-wing/screens/final/timeline/1280-t199.5s.jpg",
+        "state": {
+          "gates": 6,
+          "bank": 0.76,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 202487,
+        "file": "patrol-wing/screens/final/timeline/1280-t202.5s.jpg",
+        "state": {
+          "gates": 6,
+          "bank": 0.76,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 205494,
+        "file": "patrol-wing/screens/final/timeline/1280-t205.5s.jpg",
+        "state": {
+          "gates": 6,
+          "bank": 0.74,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 208489,
+        "file": "patrol-wing/screens/final/timeline/1280-t208.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.74,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 211500,
+        "file": "patrol-wing/screens/final/timeline/1280-t211.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 1.55,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 214502,
+        "file": "patrol-wing/screens/final/timeline/1280-t214.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 1.41,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 217490,
+        "file": "patrol-wing/screens/final/timeline/1280-t217.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 1.44,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 220495,
+        "file": "patrol-wing/screens/final/timeline/1280-t220.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 1.44,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 223492,
+        "file": "patrol-wing/screens/final/timeline/1280-t223.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 1.42,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 226488,
+        "file": "patrol-wing/screens/final/timeline/1280-t226.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 1.45,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 229496,
+        "file": "patrol-wing/screens/final/timeline/1280-t229.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 1.46,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 232494,
+        "file": "patrol-wing/screens/final/timeline/1280-t232.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 13.13,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 235496,
+        "file": "patrol-wing/screens/final/timeline/1280-t235.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.1,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 238494,
+        "file": "patrol-wing/screens/final/timeline/1280-t238.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.1,
+          "state": "graded"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 241501,
+        "file": "patrol-wing/screens/final/timeline/1280-t241.5s.jpg",
+        "state": {
+          "gates": 0,
+          "bank": 1.6,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 244502,
+        "file": "patrol-wing/screens/final/timeline/1280-t244.5s.jpg",
+        "state": {
+          "gates": 0,
+          "bank": -0.87,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 247488,
+        "file": "patrol-wing/screens/final/timeline/1280-t247.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": -3.4,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 250496,
+        "file": "patrol-wing/screens/final/timeline/1280-t250.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": -0.83,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 253495,
+        "file": "patrol-wing/screens/final/timeline/1280-t253.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": 1.71,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 256500,
+        "file": "patrol-wing/screens/final/timeline/1280-t256.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": -0.92,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 259497,
+        "file": "patrol-wing/screens/final/timeline/1280-t259.5s.jpg",
+        "state": {
+          "gates": 1,
+          "bank": 1.71,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 262498,
+        "file": "patrol-wing/screens/final/timeline/1280-t262.5s.jpg",
+        "state": {
+          "gates": 2,
+          "bank": 1.15,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 265494,
+        "file": "patrol-wing/screens/final/timeline/1280-t265.5s.jpg",
+        "state": {
+          "gates": 2,
+          "bank": -1.45,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 268495,
+        "file": "patrol-wing/screens/final/timeline/1280-t268.5s.jpg",
+        "state": {
+          "gates": 2,
+          "bank": 1.18,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 271488,
+        "file": "patrol-wing/screens/final/timeline/1280-t271.5s.jpg",
+        "state": {
+          "gates": 3,
+          "bank": 1.18,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 274488,
+        "file": "patrol-wing/screens/final/timeline/1280-t274.5s.jpg",
+        "state": {
+          "gates": 3,
+          "bank": 1.19,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 277495,
+        "file": "patrol-wing/screens/final/timeline/1280-t277.5s.jpg",
+        "state": {
+          "gates": 3,
+          "bank": 1.15,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 280497,
+        "file": "patrol-wing/screens/final/timeline/1280-t280.5s.jpg",
+        "state": {
+          "gates": 3,
+          "bank": 1.19,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 283495,
+        "file": "patrol-wing/screens/final/timeline/1280-t283.5s.jpg",
+        "state": {
+          "gates": 4,
+          "bank": -27.73,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 286499,
+        "file": "patrol-wing/screens/final/timeline/1280-t286.5s.jpg",
+        "state": {
+          "gates": 4,
+          "bank": -1.42,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 289502,
+        "file": "patrol-wing/screens/final/timeline/1280-t289.5s.jpg",
+        "state": {
+          "gates": 4,
+          "bank": 1.21,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 292497,
+        "file": "patrol-wing/screens/final/timeline/1280-t292.5s.jpg",
+        "state": {
+          "gates": 4,
+          "bank": 1.21,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 295492,
+        "file": "patrol-wing/screens/final/timeline/1280-t295.5s.jpg",
+        "state": {
+          "gates": 5,
+          "bank": -9.35,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 298496,
+        "file": "patrol-wing/screens/final/timeline/1280-t298.5s.jpg",
+        "state": {
+          "gates": 5,
+          "bank": 1.19,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 301488,
+        "file": "patrol-wing/screens/final/timeline/1280-t301.5s.jpg",
+        "state": {
+          "gates": 5,
+          "bank": -1.45,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 304494,
+        "file": "patrol-wing/screens/final/timeline/1280-t304.5s.jpg",
+        "state": {
+          "gates": 5,
+          "bank": 1.19,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 307499,
+        "file": "patrol-wing/screens/final/timeline/1280-t307.5s.jpg",
+        "state": {
+          "gates": 6,
+          "bank": 22.18,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 310489,
+        "file": "patrol-wing/screens/final/timeline/1280-t310.5s.jpg",
+        "state": {
+          "gates": 6,
+          "bank": -0.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 313489,
+        "file": "patrol-wing/screens/final/timeline/1280-t313.5s.jpg",
+        "state": {
+          "gates": 6,
+          "bank": -0.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 316492,
+        "file": "patrol-wing/screens/final/timeline/1280-t316.5s.jpg",
+        "state": {
+          "gates": 6,
+          "bank": -0.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 319503,
+        "file": "patrol-wing/screens/final/timeline/1280-t319.5s.jpg",
+        "state": {
+          "gates": 6,
+          "bank": -0.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 322491,
+        "file": "patrol-wing/screens/final/timeline/1280-t322.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": -0.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 325501,
+        "file": "patrol-wing/screens/final/timeline/1280-t325.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": -0.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 328493,
+        "file": "patrol-wing/screens/final/timeline/1280-t328.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": -0.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 331491,
+        "file": "patrol-wing/screens/final/timeline/1280-t331.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 2.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 334494,
+        "file": "patrol-wing/screens/final/timeline/1280-t334.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": -0.1,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 337500,
+        "file": "patrol-wing/screens/final/timeline/1280-t337.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": -0.1,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 340488,
+        "file": "patrol-wing/screens/final/timeline/1280-t340.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": -0.1,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 343487,
+        "file": "patrol-wing/screens/final/timeline/1280-t343.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": -0.09,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 346498,
+        "file": "patrol-wing/screens/final/timeline/1280-t346.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 3.13,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 349487,
+        "file": "patrol-wing/screens/final/timeline/1280-t349.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.6,
+          "state": "patrol"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 352495,
+        "file": "patrol-wing/screens/final/timeline/1280-t352.5s.jpg",
+        "state": {
+          "gates": 7,
+          "bank": 0.6,
           "state": "graded"
         }
       },
       {
         "label": "results-edge",
-        "tMs": 118160,
+        "tMs": 354949,
         "file": "patrol-wing/screens/final/timeline/1280-results-edge.jpg",
         "state": {
-          "gates": 6,
-          "bank": 0.15,
+          "gates": 7,
+          "bank": 0.6,
           "state": "complete"
         }
       },
       {
         "label": "results",
-        "tMs": 119238,
+        "tMs": 356534,
         "file": "patrol-wing/screens/final/1280-05-results.jpg",
         "state": {
-          "gates": 6,
-          "bank": 0.15,
+          "gates": 7,
+          "bank": 0.6,
           "state": "complete"
         }
       },
       {
         "label": "early",
-        "tMs": 3008,
+        "tMs": 3009,
         "file": "patrol-wing/screens/final/1280-02-early.jpg",
         "state": {
-          "gates": 4,
-          "bank": 14.4,
+          "gates": 0,
+          "bank": 1.76,
           "state": "patrol"
         },
         "from": "patrol-wing/screens/final/timeline/1280-t003.0s.jpg"
       },
       {
         "label": "mid",
-        "tMs": 58491,
+        "tMs": 178501,
         "file": "patrol-wing/screens/final/1280-04-mid.jpg",
         "state": {
-          "gates": 6,
-          "bank": 28.74,
+          "gates": 4,
+          "bank": -1.53,
           "state": "patrol"
         },
-        "from": "patrol-wing/screens/final/timeline/1280-t058.5s.jpg"
+        "from": "patrol-wing/screens/final/timeline/1280-t178.5s.jpg"
       },
       {
         "label": "action",
-        "tMs": 3203,
+        "tMs": 19847,
         "file": "patrol-wing/screens/final/1280-03-action.jpg",
         "from": "patrol-wing/screens/final/signature/1280-signature-01.png"
       }
@@ -504,87 +1294,231 @@
     "signatureEvents": [
       {
         "index": 0,
-        "pageFrame": 144,
+        "pageFrame": 1110,
         "watched": {
-          "gates": 5,
-          "bank": 14.4,
+          "gates": 2,
+          "bank": -19.33,
           "state": "patrol"
         },
         "previous": {
-          "gates": 4,
-          "bank": 14.4,
+          "gates": 1,
+          "bank": -16.69,
           "state": "patrol"
         },
         "frozen": true,
-        "latencyMs": 3107,
-        "tMs": 3203,
+        "latencyMs": 19847,
+        "tMs": 19847,
         "file": "patrol-wing/screens/final/signature/1280-signature-01.png"
       },
       {
         "index": 1,
-        "pageFrame": 942,
+        "pageFrame": 2132,
         "watched": {
-          "gates": 5,
-          "bank": 17.05,
+          "gates": 4,
+          "bank": -27.85,
           "state": "patrol"
         },
         "previous": {
-          "gates": 4,
-          "bank": 17.05,
+          "gates": 3,
+          "bank": -27.85,
           "state": "patrol"
         },
         "frozen": true,
-        "latencyMs": 22165,
-        "tMs": 22165,
+        "latencyMs": 41565,
+        "tMs": 41565,
         "file": "patrol-wing/screens/final/signature/1280-signature-02.png"
       },
       {
         "index": 2,
-        "pageFrame": 4075,
+        "pageFrame": 2622,
         "watched": {
           "gates": 5,
-          "bank": 19.78,
+          "bank": -27.67,
           "state": "patrol"
         },
         "previous": {
           "gates": 4,
-          "bank": 19.78,
+          "bank": -27.67,
           "state": "patrol"
         },
         "frozen": true,
-        "latencyMs": 100997,
-        "tMs": 100997,
+        "latencyMs": 54192,
+        "tMs": 54192,
         "file": "patrol-wing/screens/final/signature/1280-signature-03.png"
       },
       {
         "index": 3,
-        "pageFrame": 4076,
+        "pageFrame": 3049,
         "watched": {
           "gates": 6,
-          "bank": 27.51,
+          "bank": -17.18,
           "state": "patrol"
         },
         "previous": {
           "gates": 5,
-          "bank": 19.78,
+          "bank": -17.18,
           "state": "patrol"
         },
         "frozen": false,
-        "latencyMs": 103071,
-        "tMs": 103071,
+        "latencyMs": 66580,
+        "tMs": 66580,
+        "file": null
+      },
+      {
+        "index": 4,
+        "pageFrame": 4020,
+        "watched": {
+          "gates": 2,
+          "bank": -14.21,
+          "state": "patrol"
+        },
+        "previous": {
+          "gates": 1,
+          "bank": -16.84,
+          "state": "patrol"
+        },
+        "frozen": false,
+        "latencyMs": 143446,
+        "tMs": 143446,
+        "file": null
+      },
+      {
+        "index": 5,
+        "pageFrame": 4273,
+        "watched": {
+          "gates": 4,
+          "bank": -27.82,
+          "state": "patrol"
+        },
+        "previous": {
+          "gates": 3,
+          "bank": -27.82,
+          "state": "patrol"
+        },
+        "frozen": false,
+        "latencyMs": 166625,
+        "tMs": 166625,
+        "file": null
+      },
+      {
+        "index": 6,
+        "pageFrame": 4419,
+        "watched": {
+          "gates": 5,
+          "bank": -27.88,
+          "state": "patrol"
+        },
+        "previous": {
+          "gates": 4,
+          "bank": -27.88,
+          "state": "patrol"
+        },
+        "frozen": false,
+        "latencyMs": 180196,
+        "tMs": 180196,
+        "file": null
+      },
+      {
+        "index": 7,
+        "pageFrame": 4591,
+        "watched": {
+          "gates": 6,
+          "bank": -17.36,
+          "state": "patrol"
+        },
+        "previous": {
+          "gates": 5,
+          "bank": -17.36,
+          "state": "patrol"
+        },
+        "frozen": false,
+        "latencyMs": 193342,
+        "tMs": 193342,
+        "file": null
+      },
+      {
+        "index": 8,
+        "pageFrame": 6697,
+        "watched": {
+          "gates": 2,
+          "bank": -16.73,
+          "state": "patrol"
+        },
+        "previous": {
+          "gates": 1,
+          "bank": -16.73,
+          "state": "patrol"
+        },
+        "frozen": false,
+        "latencyMs": 261041,
+        "tMs": 261041,
+        "file": null
+      },
+      {
+        "index": 9,
+        "pageFrame": 7369,
+        "watched": {
+          "gates": 4,
+          "bank": -27.73,
+          "state": "patrol"
+        },
+        "previous": {
+          "gates": 3,
+          "bank": -27.73,
+          "state": "patrol"
+        },
+        "frozen": false,
+        "latencyMs": 282957,
+        "tMs": 282957,
+        "file": null
+      },
+      {
+        "index": 10,
+        "pageFrame": 7936,
+        "watched": {
+          "gates": 5,
+          "bank": -27.77,
+          "state": "patrol"
+        },
+        "previous": {
+          "gates": 4,
+          "bank": -27.77,
+          "state": "patrol"
+        },
+        "frozen": false,
+        "latencyMs": 295190,
+        "tMs": 295190,
+        "file": null
+      },
+      {
+        "index": 11,
+        "pageFrame": 8391,
+        "watched": {
+          "gates": 6,
+          "bank": -17.25,
+          "state": "patrol"
+        },
+        "previous": {
+          "gates": 5,
+          "bank": -17.25,
+          "state": "patrol"
+        },
+        "frozen": false,
+        "latencyMs": 307136,
+        "tMs": 307136,
         "file": null
       }
     ],
     "results": {
-      "tMs": 118160,
-      "pageFrame": 4709,
+      "tMs": 354949,
+      "pageFrame": 9331,
       "watched": {
-        "gates": 6,
-        "bank": 0.15,
+        "gates": 7,
+        "bank": 0.6,
         "state": "complete"
       }
     },
-    "readyMs": 2686,
+    "readyMs": 3263,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       2560,
@@ -592,54 +1526,54 @@
     ],
     "burst": {
       "method": "Page.startScreencast (compositor frames, presentation timestamps)",
-      "sourceFrames": 43,
+      "sourceFrames": 71,
       "frames": [
         {
           "i": 0,
-          "tMs": 15076,
+          "tMs": 15073,
           "presentedMs": 0,
           "file": "patrol-wing/screens/final/burst/1280-burst-0.jpg"
         },
         {
           "i": 1,
-          "tMs": 15131,
-          "presentedMs": 66.7,
+          "tMs": 15124,
+          "presentedMs": 50,
           "file": "patrol-wing/screens/final/burst/1280-burst-1.jpg"
         },
         {
           "i": 2,
-          "tMs": 15189,
-          "presentedMs": 116.7,
+          "tMs": 15177,
+          "presentedMs": 100,
           "file": "patrol-wing/screens/final/burst/1280-burst-2.jpg"
         },
         {
           "i": 3,
-          "tMs": 15215,
+          "tMs": 15228,
           "presentedMs": 150,
           "file": "patrol-wing/screens/final/burst/1280-burst-3.jpg"
         },
         {
           "i": 4,
-          "tMs": 15271,
+          "tMs": 15272,
           "presentedMs": 200,
           "file": "patrol-wing/screens/final/burst/1280-burst-4.jpg"
         },
         {
           "i": 5,
-          "tMs": 15324,
+          "tMs": 15328,
           "presentedMs": 250,
           "file": "patrol-wing/screens/final/burst/1280-burst-5.jpg"
         },
         {
           "i": 6,
-          "tMs": 15384,
+          "tMs": 15375,
           "presentedMs": 300,
           "file": "patrol-wing/screens/final/burst/1280-burst-6.jpg"
         },
         {
           "i": 7,
-          "tMs": 15436,
-          "presentedMs": 366.7,
+          "tMs": 15430,
+          "presentedMs": 350,
           "file": "patrol-wing/screens/final/burst/1280-burst-7.jpg"
         }
       ],
@@ -647,72 +1581,72 @@
         {
           "from": 0,
           "to": 1,
-          "dtMs": 66.7,
-          "diff": 1.634,
+          "dtMs": 50,
+          "diff": 3.493,
           "moving": true
         },
         {
           "from": 1,
           "to": 2,
           "dtMs": 50,
-          "diff": 1.684,
+          "diff": 3.531,
           "moving": true
         },
         {
           "from": 2,
           "to": 3,
-          "dtMs": 33.3,
-          "diff": 1.13,
+          "dtMs": 50,
+          "diff": 3.466,
           "moving": true
         },
         {
           "from": 3,
           "to": 4,
           "dtMs": 50,
-          "diff": 1.746,
+          "diff": 3.506,
           "moving": true
         },
         {
           "from": 4,
           "to": 5,
           "dtMs": 50,
-          "diff": 1.828,
+          "diff": 3.406,
           "moving": true
         },
         {
           "from": 5,
           "to": 6,
           "dtMs": 50,
-          "diff": 2.516,
+          "diff": 3.323,
           "moving": true
         },
         {
           "from": 6,
           "to": 7,
-          "dtMs": 66.7,
-          "diff": 1.977,
+          "dtMs": 50,
+          "diff": 3.132,
           "moving": true
         }
       ],
       "threshold": 0.2,
       "movingPairs": 7,
-      "meanDiff": 1.788,
+      "meanDiff": 3.408,
       "intervalMs": {
         "target": 50,
-        "min": 33.3,
-        "max": 66.7,
-        "mean": 52.4
+        "min": 50,
+        "max": 50,
+        "mean": 50
       },
       "cadenceOk": true
     },
     "watcher": {
-      "frames": 4747,
-      "signatureCount": 4,
-      "resultsAt": 121310.89999999106,
+      "frames": 9353,
+      "signatureCount": 12,
+      "resultsAt": 358648.5,
       "watchErrors": 0
     },
     "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-445:prop-disc:prop-disc\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
+      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-182:prop-disc:prop-disc\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
     ]
   },
   "cards": {
@@ -760,60 +1694,60 @@
     "frames": [
       {
         "label": "title",
-        "tMs": 0,
+        "tMs": 1,
         "file": "patrol-wing/screens/final/390-01-title.jpg",
         "state": {
           "gates": 0,
-          "bank": 3.56,
+          "bank": -0.83,
           "state": "patrol"
         }
       },
       {
         "label": "active-play",
-        "tMs": 8008,
+        "tMs": 8011,
         "file": "patrol-wing/screens/final/390-02-action.jpg",
         "state": {
-          "gates": 6,
-          "bank": -0.05,
+          "gates": 1,
+          "bank": -29.64,
           "state": "patrol"
         }
       },
       {
         "label": "results",
-        "tMs": 117494,
+        "tMs": 379014,
         "file": "patrol-wing/screens/final/390-03-results.jpg",
         "state": {
-          "gates": 6,
-          "bank": 0.15,
+          "gates": 7,
+          "bank": 0.6,
           "state": "complete"
         }
       }
     ],
     "signatureEvents": [],
     "results": {
-      "tMs": 116693,
-      "pageFrame": 5613,
+      "tMs": 378212,
+      "pageFrame": 4357,
       "watched": {
-        "gates": 6,
-        "bank": 0.15,
+        "gates": 7,
+        "bank": 0.6,
         "state": "complete"
       }
     },
-    "readyMs": 3128,
+    "readyMs": 5981,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       390,
       844
     ],
     "watcher": {
-      "frames": 5653,
+      "frames": 4369,
       "signatureCount": 0,
-      "resultsAt": 120288,
+      "resultsAt": 384868.5,
       "watchErrors": 0
     },
     "touchLayout": "captured for visual review (clipping/occlusion/target size are reviewer judgements, §8.2.10)",
     "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-445:prop-disc:prop-disc\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
+      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-182:prop-disc:prop-disc\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
     ]
   },
   "reducedMotion": {
@@ -828,18 +1762,18 @@
     "frames": [
       {
         "label": "reduced-motion",
-        "tMs": 4001,
+        "tMs": 4002,
         "file": "patrol-wing/screens/final/1280-reduced-motion.jpg",
         "state": {
-          "gates": 6,
-          "bank": 27.38,
+          "gates": 0,
+          "bank": -0.87,
           "state": "patrol"
         }
       }
     ],
     "signatureEvents": [],
     "results": null,
-    "readyMs": 2566,
+    "readyMs": 7193,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       1280,
@@ -847,13 +1781,13 @@
     ],
     "reducedMotionMatches": true,
     "watcher": {
-      "frames": 189,
+      "frames": 49,
       "signatureCount": 0,
       "resultsAt": null,
       "watchErrors": 0
     },
     "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-445:prop-disc:prop-disc\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
+      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-182:prop-disc:prop-disc\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
     ]
   },
   "consoleErrors": [],
@@ -864,7 +1798,7 @@
     "status": "mapped",
     "detected": true,
     "captured": true,
-    "events": 4,
+    "events": 12,
     "firstFile": "patrol-wing/screens/final/signature/1280-signature-01.png",
     "missing": []
   },

@@ -9,12 +9,15 @@
 import { game, type GameCombatWorld } from "@aura3d/engine";
 import type { DroneSpawn } from "./patrol";
 import type { Vec3 } from "./flight";
+import { WORLD } from "./course-data";
 
 export const DRONE_HEALTH = 100;
 export const CANNON_DAMAGE = 34; // three hits kill a fresh drone
 export const ORB_DAMAGE = 12;
 export const DRONE_FIRE_RANGE = 30;
 export const DRONE_FIRE_COOLDOWN = 1.6;
+/** Beyond this range a drone dashes to catch the plane (the course legs run 160 to 380 m). */
+export const DRONE_CATCH_UP_RANGE = 18;
 
 export interface DroneRuntime {
   readonly id: string;
@@ -152,7 +155,7 @@ export class DroneSwarm {
    * `combat` hitboxes are world-space offsets from the ATTACKER position, so
    * the caller passes the plane position; the hitbox center is absolute.
    */
-  update(dt: number, playerPosition: Vec3, speed: number): readonly DroneEvent[] {
+  update(dt: number, playerPosition: Vec3, speed: number, catchUpSpeed = 0, playerForward?: Vec3): readonly DroneEvent[] {
     const events: DroneEvent[] = [];
 
     // Authored chase-orbit pursuit.
@@ -181,12 +184,26 @@ export class DroneSwarm {
         vy -= ny * back * 1.6;
         vz -= nz * back * 1.6;
       }
+      // Catch-up dash: a drone left behind on a long leg runs for a point
+      // ahead of the plane's nose at the caller's catch-up speed (so it
+      // re-enters the gun corridor instead of trailing), then drops back to
+      // its patrol pace.
+      const behind = playerForward ? -(nx * playerForward[0] + ny * playerForward[1] + nz * playerForward[2]) : -1;
+      const catchingUp = catchUpSpeed > speed && (distance > DRONE_CATCH_UP_RANGE || (playerForward !== undefined && behind < 0.2 && distance > 9));
+      if (catchingUp && playerForward) {
+        const lx = playerPosition[0] + playerForward[0] * 14 - drone.position[0];
+        const ly = playerPosition[1] + playerForward[1] * 14 + 0.6 - drone.position[1];
+        const lz = playerPosition[2] + playerForward[2] * 14 - drone.position[2];
+        const ll = Math.hypot(lx, ly, lz) || 1;
+        vx = lx / ll; vy = ly / ll; vz = lz / ll;
+      }
       const vlen = Math.hypot(vx, vy, vz) || 1;
       vx /= vlen; vy /= vlen; vz /= vlen;
+      const pace = catchingUp ? catchUpSpeed : speed;
       drone.position = [
-        drone.position[0] + vx * speed * dt,
-        drone.position[1] + vy * speed * dt,
-        drone.position[2] + vz * speed * dt
+        drone.position[0] + vx * pace * dt,
+        drone.position[1] + vy * pace * dt,
+        drone.position[2] + vz * pace * dt
       ];
 
       // Return fire: cooldown-gated orbs aimed at the player's position.
@@ -300,7 +317,7 @@ export class DroneSwarm {
 /** Convenience factory so main.ts and the unit tests share one wiring. */
 export function createDroneSwarm(playerActorId = "player"): { swarm: DroneSwarm; combat: GameCombatWorld } {
   const combat = game.combatWorld({
-    stageBounds: { minX: -70, maxX: 70, minY: -10, maxY: 90, minZ: -70, maxZ: 70 }
+    stageBounds: { minX: WORLD.minX - 200, maxX: WORLD.maxX + 200, minY: -10, maxY: WORLD.ceiling + 60, minZ: WORLD.minZ - 200, maxZ: WORLD.maxZ + 200 }
   });
   return { swarm: new DroneSwarm(playerActorId, combat), combat };
 }

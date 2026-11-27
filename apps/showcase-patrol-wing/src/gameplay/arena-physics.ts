@@ -15,7 +15,8 @@ import {
   PAD_Y,
   RING_COUNT,
   RING_GATES,
-  terrainSurface
+  terrainSurface,
+  WORLD
 } from "./course-data";
 
 // ---- arena physics: sensors + player proxy + orb pool -------------------------
@@ -58,7 +59,7 @@ export interface ArenaPhysics {
 
 /**
  * The arena's Rapier layer: a kinematic sensor-proxy sphere for the player
- * (r = 0.6, positioned per frame), six ring sensors, the pad sensor, and a
+ * (r = 0.6, positioned per frame), one sensor per ring gate, the pad sensor, and a
  * pooled set of kinematic return-fire orb sensors. Nothing here simulates the
  * flight — the authored FlightModel owns the trajectory.
  */
@@ -147,7 +148,7 @@ export function createArenaPhysics(ringHalfExtent = 3.0): ArenaPhysics {
         p[2] + orb.direction[2] * ORB_SPEED * dt
       ];
       orb.body.setPosition(next);
-      if (orb.age >= ORB_LIFETIME || Math.abs(next[0]) > 90 || Math.abs(next[2]) > 90 || next[1] < terrainSurface(next[0], next[2])) {
+      if (orb.age >= ORB_LIFETIME || next[0] < WORLD.minX - 200 || next[0] > WORLD.maxX + 200 || next[2] < WORLD.minZ - 200 || next[2] > WORLD.maxZ + 200 || next[1] < terrainSurface(next[0], next[2])) {
         orb.active = false;
         orb.body.setPosition([0, -40 - Number(orb.id.slice(4)), 0]);
       }

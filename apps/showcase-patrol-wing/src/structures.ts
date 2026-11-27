@@ -7,7 +7,7 @@
 // steel, oxide paint, concrete, rubber, glass and emissive practical lamps.
 import { geometry, material, primitives, text3D, type AuraNodeInput } from "@aura3d/engine";
 import { latheGeometry } from "@aura3d/engine/procedural";
-import { islandHeight } from "./gameplay/course-data";
+import { worldHeight as islandHeight } from "./gameplay/terrain";
 
 const CONCRETE = material.pbr({ name: "base concrete", color: "#8d877c", roughness: 0.92, metalness: 0 });
 const CONCRETE_DARK = material.pbr({ name: "base concrete stained", color: "#6c665d", roughness: 0.95, metalness: 0 });

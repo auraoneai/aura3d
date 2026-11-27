@@ -30,6 +30,7 @@ import {
   RING_ACTIVE,
   RING_PASSED,
   RING_QUEUED,
+  WORLD_VIEW_FAR,
   ROUND_NODE_COUNT,
   type PatrolRigState
 } from "./scene";
@@ -492,6 +493,18 @@ installQaHooks("patrol-wing", {
   extras: {
     enableAutoplay: () => {
       autoplayEnabled = true;
+    },
+    /** QA only: hold a fixed camera (wide world shots), or `null` to return to the chase rig. */
+    viewFrom: (pose: { position: [number, number, number]; target: [number, number, number]; fov?: number } | null) => {
+      if (!pose) {
+        app.camera?.use(rig);
+        return;
+      }
+      app.camera?.use({
+        id: "patrol-wing.qa-view",
+        continuous: true,
+        update: () => ({ position: pose.position, target: pose.target, up: [0, 1, 0], roll: 0, fov: pose.fov ?? 60, near: 0.5, far: WORLD_VIEW_FAR })
+      });
     }
   }
 });
