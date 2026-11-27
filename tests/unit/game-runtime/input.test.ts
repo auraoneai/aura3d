@@ -466,3 +466,23 @@ describe("game.input pointer delta (E5)", () => {
     input.dispose();
   });
 });
+
+describe("game.input keyboard listener phase", () => {
+  it("still sees keys when a page listener stops the event during bubbling", () => {
+    // A real profile showed keydown reaching a capture-phase listener but never the game: some page script or
+    // extension stopped the event while it bubbled. The game must read keys in the capture phase.
+    const host = new EventTarget();
+    const added: Array<{ type: string; capture: boolean }> = [];
+    const originalAdd = host.addEventListener.bind(host);
+    host.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      added.push({ type, capture: typeof options === "boolean" ? options : options?.capture === true });
+      originalAdd(type, listener, options);
+    }) as EventTarget["addEventListener"];
+    const input = game.input({ actions: { strike: ["Space"] }, target: host, gamepad: false });
+    expect(added.filter((entry) => entry.type === "keydown" || entry.type === "keyup")).toEqual([
+      { type: "keydown", capture: true },
+      { type: "keyup", capture: true }
+    ]);
+    input.dispose();
+  });
+});

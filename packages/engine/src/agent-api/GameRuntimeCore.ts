@@ -2447,8 +2447,11 @@ export function createGameInput(
       ? document
       : undefined;
   if (options.autoListen !== false && target?.addEventListener) {
-    target.addEventListener("keydown", onKeyDown);
-    target.addEventListener("keyup", onKeyUp);
+    // Keys are read in the capture phase so a page script or browser extension that stops a key event during
+    // bubbling (seen on a real Chrome profile: keydown reached a window capture listener but never the game) cannot
+    // starve the game of input. Hosts that only take two arguments ignore the third.
+    target.addEventListener("keydown", onKeyDown, KEY_LISTENER_OPTIONS);
+    target.addEventListener("keyup", onKeyUp, KEY_LISTENER_OPTIONS);
     target.addEventListener("pointerdown", onPointerDown);
     target.addEventListener("pointermove", onPointerMove);
     target.addEventListener("pointerup", onPointerUp);
@@ -2666,8 +2669,8 @@ export function createGameInput(
     dispose() {
       disposed = true;
       if (target?.removeEventListener) {
-        target.removeEventListener("keydown", onKeyDown);
-        target.removeEventListener("keyup", onKeyUp);
+        target.removeEventListener("keydown", onKeyDown, KEY_LISTENER_OPTIONS);
+        target.removeEventListener("keyup", onKeyUp, KEY_LISTENER_OPTIONS);
         target.removeEventListener("pointerdown", onPointerDown);
         target.removeEventListener("pointermove", onPointerMove);
         target.removeEventListener("pointerup", onPointerUp);
@@ -4692,6 +4695,8 @@ function applyDeadzone(value: number, deadzone: number, mode: GameInputDeadzoneM
   if (mode === "scaled") return Math.sign(value) * clamp((magnitude - nextDeadzone) / (1 - nextDeadzone), 0, 1);
   return value;
 }
+
+const KEY_LISTENER_OPTIONS = { capture: true } as const;
 
 function gamepadButtonNames(index: number, gamepadIndex: number): readonly string[] {
   const names = [
