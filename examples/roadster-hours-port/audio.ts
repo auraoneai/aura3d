@@ -1,11 +1,23 @@
 /**
- * Roadster Hours audio: a small synth on the shared `AudioContextManager` (the repo allows exactly one owner of an
- * AudioContext). Everything is generated here (no samples, no assets, no `Math.random`): a speed-driven engine voice
- * (detuned saws through a moving low-pass, never a pure sub-bass sine), wind noise, a quiet chord-pad and arpeggio, and
- * one short effect per game event. Cues come from the simulation's per-step events (`eventCues`, collected for every step
- * between two rendered frames) plus a few state changes the renderer observes (`diffRunEvents`).
+ * Saltwind Highway (Roadster Hours port) audio on the shared `AudioContextManager` (the repo allows exactly one owner of
+ * an AudioContext). Music, event effects and the engine and wind loops are ElevenLabs samples from
+ * `/packs/saltwind-highway/` (spec and provenance: apps/showcase-roadster-hours-port/audio/): a synthwave menu bed, a
+ * driving bed and a finish sting. The engine loop's playback rate and level and the wind loop's level follow speed,
+ * throttle and boost through the same gains as before (`setEngine`). Until a file decodes (or if it fails to), the
+ * original synth plays in its place: detuned saws, filtered noise, the chord-pad and arpeggio, one cue-bank effect per
+ * event. Cues come from the simulation's per-step events (`eventCues`, collected for every step between two rendered
+ * frames) plus a few state changes the renderer observes (`diffRunEvents`). No `Math.random`: variants use an LCG.
  */
 import { AudioContextManager, createCueBank, type CueSpec, type NoiseLayer, type ToneLayer } from "@aura3d/engine/audio";
+import { createSampleBank, type SampleBank, type SampleLoop } from "../../apps/showcase-port-shared/sample-bank";
+
+const PACK = "saltwind-highway";
+const MUSIC = ["music-main", "music-title", "sting-finish"] as const;
+const SAMPLE_IDS = [
+  ...MUSIC, "beep", "go", "gate", "cell", "crash", "landing-1", "landing-2", "landing-3", "landed", "nearmiss-1", "nearmiss-2",
+  "combo", "clear", "boost", "scrape", "impact", "overheat", "trick", "roll", "hop", "trailer", "shortcut", "nitro-1", "nitro-2",
+  "nitro-3", "perfect", "shockwave", "miss", "flare", "engine-loop", "wind-loop"
+] as const;
 
 export interface AudioFrame {
   phase: string;
@@ -105,6 +117,23 @@ const PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
 const tone = (freq: number, type: OscillatorType, dur: number, gain: number, delay = 0, slideTo?: number): ToneLayer => ({ freq, type, dur, gain, delay, ...(slideTo !== undefined ? { slideTo } : {}) });
 const hit = (dur: number, gain: number, freq: number, q: number, slideTo: number): NoiseLayer => ({ kind: "noise", dur, gain, freq, q, slideTo });
 
+/** Sound -> sample id (a base name picks a numbered variant) and level under the -1 dBTP masters. `finish` is a music sting. */
+const SAMPLE_FOR: Record<Exclude<GameSound, "finish">, readonly [string, number]> = {
+  beep: ["beep", 0.45], go: ["go", 0.55], gate: ["gate", 0.5], cell: ["cell", 0.42], crash: ["crash", 0.8], landing: ["landing", 0.55],
+  nearmiss: ["nearmiss", 0.5], combo: ["combo", 0.45], clear: ["clear", 0.4], boost: ["boost", 0.55], landed: ["landed", 0.6],
+  scrape: ["scrape", 0.5], impact: ["impact", 0.6], overheat: ["overheat", 0.5], trick: ["trick", 0.42], roll: ["roll", 0.5],
+  hop: ["hop", 0.42], trailer: ["trailer", 0.45], shortcut: ["shortcut", 0.5], nitro: ["nitro", 0.55], perfect: ["perfect", 0.6],
+  shockwave: ["shockwave", 0.75], miss: ["miss", 0.45], flare: ["flare", 0.45]
+};
+/** Loop trims over the engine and wind gains (the loops are mastered to -20 LUFS; the synth voices were raw saws and noise). */
+const ENGINE_TRIM = 3.2;
+const WIND_TRIM = 1.1;
+
+/** Engine loop playback rate for the synth voice's pitch: 0.65 at 58 Hz (idle) up to about 1.75 at top speed under boost. */
+export function engineRate(freq: number): number {
+  return 0.65 + Math.max(0, Math.min(1.25, (freq - 58) / 180)) * 0.9;
+}
+
 /** One short effect per game event, on the shared cue bank (the kit's tone and noise defaults are the ones this file used to hand-roll). */
 export const CUES = {
   beep: { layers: [tone(440, "square", 0.16, 0.1)] },
@@ -152,6 +181,20 @@ export class RoadsterSound {
   private lcg = NOISE_SEED;
   private prev: AudioFrame | null = null;
   muted = false;
+  private samples: SampleBank | null = null;
+  private engineLoop: SampleLoop | null = null;
+  private windLoop: SampleLoop | null = null;
+  private windSource: AudioBufferSourceNode | null = null;
+  private screen: "home" | "play" | "results" = "home";
+  private shownScreen: "home" | "play" | "results" | null = null;
+
+  /** True once the ElevenLabs effects have decoded (the page's procedural feel whoosh then stays off: the samples carry it). */
+  get sampled(): boolean { return !!this.samples?.has("nearmiss"); }
+
+  /** QA: sample ids decoded and failed so far and the current music bed (null before the first gesture). */
+  samplesStatus(): { loaded: readonly string[]; failed: readonly string[]; music: string | null } | null {
+    return this.samples ? { loaded: this.samples.loaded, failed: this.samples.failed, music: this.samples.currentMusic } : null;
+  }
 
   /** Must be called from a user gesture (first pointer/key). Safe to call repeatedly. */
   async unlock(): Promise<void> {
@@ -169,6 +212,11 @@ export class RoadsterSound {
         this.sfx.gain.value = 0.9;
         this.sfx.connect(this.master);
         this.buildEngine();
+        if (typeof fetch === "function" && typeof ctx.decodeAudioData === "function") {
+          // music on the game's music bus (its per-screen level is `setScreen`), effects on the sfx bus
+          this.samples = createSampleBank({ ctx, out: this.sfx, musicOut: this.music, game: PACK, ids: SAMPLE_IDS, music: MUSIC, sfxGain: 1, musicGain: 3.6 });
+          void this.samples.ready.then(() => this.applyScreen());
+        }
       }
       await this.manager.unlock();
       this.bank.setMuted(this.muted);
@@ -186,6 +234,8 @@ export class RoadsterSound {
   }
 
   setScreen(screen: "home" | "play" | "results"): void {
+    this.screen = screen;
+    this.applyScreen();
     if (!this.music || !this.ctx) return;
     const target = screen === "play" ? 0.07 : screen === "home" ? 0.1 : 0.05;
     this.music.gain.setTargetAtTime(target, this.ctx.currentTime, 0.5);
@@ -214,6 +264,32 @@ export class RoadsterSound {
   }
 
   reset(): void { this.prev = null; }
+
+  /** Music bed for the screen once the beds decode; the synth chord-pad and arpeggio stop then. */
+  private applyScreen(): void {
+    const s = this.samples;
+    if (!s || !s.has("music-main") || this.shownScreen === this.screen) return;
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    const prev = this.shownScreen;
+    this.shownScreen = this.screen;
+    if (this.screen === "play") s.setMusic("music-main", 1.2);
+    else if (this.screen === "home") s.setMusic("music-title", 1.5);
+    else if (prev === "play" && s.sting("sting-finish", { duck: 0 })) s.setMusic("music-title", 2, Math.max(0, s.duration("sting-finish") - 1));
+    else s.setMusic("music-title", 2);
+  }
+
+  private adoptLoops(): void {
+    const s = this.samples;
+    if (!s || !this.engine || !this.wind) return;
+    if (!this.engineLoop) {
+      this.engineLoop = s.loop("engine-loop", this.engine.gain, ENGINE_TRIM);
+      if (this.engineLoop) { this.engine.filter.disconnect(); try { this.engine.oscA.stop(); this.engine.oscB.stop(); } catch { /* stopped */ } }
+    }
+    if (!this.windLoop) {
+      this.windLoop = s.loop("wind-loop", this.wind.gain, WIND_TRIM);
+      if (this.windLoop) { this.windSource?.stop(); this.windSource = null; }
+    }
+  }
 
   private buildEngine(): void {
     const ctx = this.ctx;
@@ -253,6 +329,7 @@ export class RoadsterSound {
     wf.connect(wg);
     wg.connect(this.sfx);
     src.start();
+    this.windSource = src;
     this.wind = { filter: wf, gain: wg };
   }
 
@@ -262,6 +339,8 @@ export class RoadsterSound {
     const t = ctx.currentTime;
     const v = Math.min(1.2, speed / 74);
     const f = 58 + v * 150 + (boosting ? 22 : 0);
+    this.adoptLoops();
+    if (this.engineLoop) this.engineLoop.source.playbackRate.setTargetAtTime(engineRate(f), t, 0.08);
     this.engine.oscA.frequency.setTargetAtTime(f, t, 0.08);
     this.engine.oscB.frequency.setTargetAtTime(f * 1.006, t, 0.08);
     this.engine.filter.frequency.setTargetAtTime(280 + v * 1300 + (throttle ? 450 : 0), t, 0.1);
@@ -272,6 +351,15 @@ export class RoadsterSound {
 
   play(sound: GameSound): void {
     if (!this.ctx || !this.sfx || this.muted) return;
+    if (this.samples) {
+      if (sound === "finish") {
+        // the finish sting plays when the results screen opens (`applyScreen`); this event only precedes it
+        if (this.samples.has("sting-finish")) return;
+      } else {
+        const [id, gain] = SAMPLE_FOR[sound];
+        if (this.samples.play(id, { gain })) return;
+      }
+    }
     this.bank.play(sound);
   }
 
@@ -279,13 +367,16 @@ export class RoadsterSound {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     try { this.engine?.oscA.stop(); this.engine?.oscB.stop(); } catch { /* already stopped */ }
+    this.samples?.dispose();
+    this.samples = null;
     this.bank.dispose();
     this.ctx = null;
   }
 
   private startMusic(): void {
     const ctx = this.ctx;
-    if (!ctx || !this.music || this.timer) return;
+    // once the ElevenLabs beds play (`applyScreen`), the synth score stays off
+    if (!ctx || !this.music || this.timer || this.shownScreen !== null) return;
     const eighth = 60 / 100 / 2;
     this.step = 0;
     this.nextAt = ctx.currentTime + 0.1;

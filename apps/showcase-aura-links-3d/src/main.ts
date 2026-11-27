@@ -3120,20 +3120,24 @@ function bindUi(): void {
  * ------------------------------------------------------------------ */
 
 function setupAudio(): void {
+  // ElevenLabs pack (apps/showcase-aura-links-3d/audio/elevenlabs.spec.json); `{format}` resolves to .opus.webm or .m4a.
+  // `bounce` and `rattle` are never cued by the game, so they keep their old files rather than getting new ones.
+  const pack = (id: string) => ({ url: `/packs/aura-links-3d/${id}.{format}` });
   audio = createGameAudio({
     browserContext: true,
     cues: {
-      drive:    { id: "drive", asset: { url: assets.linksDriveStrikeSfx.url }, volume: 0.55 },
-      putt:     { id: "putt", asset: { url: sfxUrl(sfx.sports.ballBounceCourt[0]) }, volume: 0.5 },
+      drive:    { id: "drive", asset: pack("drive"), volume: 0.6 },
+      putt:     { id: "putt", asset: pack("putt"), volume: 0.5 },
       bounce:   { id: "bounce", asset: { url: sfxUrl(sfx.sports.ballBounceCourt[1]) }, volume: 0.4 },
-      cup:      { id: "cup", asset: { url: assets.linksCupDropSfx.url }, volume: 0.8 },
+      cup:      { id: "cup", asset: pack("cup"), volume: 0.8 },
       rattle:   { id: "rattle", asset: { url: assets.linksFlagstickRattleSfx.url }, volume: 0.45 },
-      splash:   { id: "splash", asset: { url: sfxUrl(sfx.sports.ballBounceHard[1]) }, volume: 0.5 },
-      parChime: { id: "parChime", asset: { url: assets.linksBirdieChimeSfx.url }, volume: 0.7 },
-      bogey:    { id: "bogey", asset: { url: assets.linksBogeyThudSfx.url }, volume: 0.5 },
-      win:      { id: "win", asset: { url: sfxUrl(sfx.stinger.win[0]) }, volume: 0.85 },
-      ui:       { id: "ui", asset: { url: assets.linksMenuTickSfx.url }, volume: 0.4 },
-      wind:     { id: "wind", asset: { url: assets.linksCoastWindLoopSfx.url }, volume: 0.1, loop: true }
+      splash:   { id: "splash", asset: pack("splash"), volume: 0.55 },
+      parChime: { id: "parChime", asset: pack("gallery-applause"), volume: 0.6 },
+      bogey:    { id: "bogey", asset: pack("gallery-groan"), volume: 0.5 },
+      win:      { id: "win", asset: pack("pa-sting"), volume: 0.75 },
+      ui:       { id: "ui", asset: pack("ui-tick"), volume: 0.4 },
+      wind:     { id: "wind", asset: pack("wind-bed"), volume: 0.22, loop: true },
+      music:    { id: "music", bus: "music", asset: pack("music-bed"), volume: 0.32, loop: true }
     },
     buses: [{ id: "sfx" } as any]
   } as any) as any;
@@ -3141,7 +3145,7 @@ function setupAudio(): void {
   window.addEventListener("pointerdown", unlock, { once: true });
   window.addEventListener("keydown", unlock, { once: true });
   // ambient wind loop after first gesture
-  window.addEventListener("pointerdown", () => void audio?.cue("wind"), { once: true });
+  window.addEventListener("pointerdown", () => { void audio?.cue("wind"); void audio?.cue("music"); }, { once: true });
 }
 
 function setupFxAndTouch(): void {

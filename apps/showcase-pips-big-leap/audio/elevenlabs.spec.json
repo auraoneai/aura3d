@@ -1,0 +1,28 @@
+{
+  "game": "pips-big-leap",
+  "music": [
+    { "id": "music-bed", "seconds": 90, "loop": true, "prompt": "Playful storybook adventure tune for a felt-and-clay miniature platformer: bouncy pizzicato strings, marimba and glockenspiel melody, warm ukulele strums, light woodwinds with flute and clarinet, soft hand percussion and brushed kit, 112 BPM, cheerful, whimsical and cozy, steady mid energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" },
+    { "id": "level-start", "seconds": 3, "loop": false, "prompt": "Short cheerful storybook level-start sting: bright glockenspiel and marimba run up into a warm pizzicato and flute flourish, whimsical, instrumental, no vocals, ends cleanly" },
+    { "id": "win", "seconds": 4, "loop": false, "prompt": "Short joyful storybook victory fanfare: flute and clarinet melody over plucked strings, glockenspiel sparkle and a cymbal swell, celebratory and cozy, instrumental, no vocals, ends cleanly" },
+    { "id": "lose", "seconds": 3, "loop": false, "prompt": "Short gentle storybook fail sting: soft descending clarinet and pizzicato phrase ending on a comic low bassoon note, light and forgiving, instrumental, no vocals, ends cleanly" }
+  ],
+  "sfx": [
+    { "id": "whoosh-1", "seconds": 0.5, "influence": 0.7, "prompt": "Small cartoon character jumping, soft quick airy whoosh with a light felt cloth flutter, close-mic, dry" },
+    { "id": "whoosh-2", "seconds": 0.5, "influence": 0.7, "prompt": "Tiny springy jump swish, short rising air whoosh, gentle and playful, close-mic, dry" },
+    { "id": "whoosh-3", "seconds": 0.5, "influence": 0.7, "prompt": "Light soft swoosh of a small toy figure leaping through the air, short and airy, close-mic, dry" },
+    { "id": "thud", "seconds": 0.6, "influence": 0.65, "prompt": "Small clay figure ground-pounding a wooden diorama floor, soft heavy thump with a muffled felt cushion, cartoon, close-mic, dry" },
+    { "id": "bounce", "seconds": 0.6, "influence": 0.65, "prompt": "Cartoon spring boing, a small character bouncing off a springy mushroom cap, bright rubbery boing, close-mic, dry" },
+    { "id": "bumper", "seconds": 0.6, "influence": 0.65, "prompt": "Small felt toy character bumped and hurt, soft cartoon bonk with a squeaky rubber pop, close-mic, dry" },
+    { "id": "coin-1", "seconds": 0.5, "influence": 0.7, "prompt": "Collecting a little wooden acorn, bright short xylophone pluck with a tiny sparkle, cheerful, very short, dry" },
+    { "id": "coin-2", "seconds": 0.5, "influence": 0.7, "prompt": "Small pickup chime, two quick bright marimba notes with a soft twinkle, cheerful, very short, dry" },
+    { "id": "power", "seconds": 1.0, "influence": 0.6, "prompt": "Collecting a glowing sun seed, warm rising glockenspiel arpeggio with a magical shimmer, cheerful, short" },
+    { "id": "checkpoint", "seconds": 1.5, "influence": 0.6, "prompt": "Checkpoint flag raised, cloth flag flapping up a wooden pole with a bright celesta chime, cheerful, short" },
+    { "id": "heart", "seconds": 1.0, "influence": 0.6, "prompt": "Extra heart collected, warm soft harp gliss up ending in a gentle bell, sweet, short" },
+    { "id": "respawn", "seconds": 1.2, "influence": 0.6, "prompt": "Small character popping back into the level, soft magical poof with a rising twinkly chime, gentle, short" },
+    { "id": "ui", "seconds": 0.5, "influence": 0.7, "prompt": "Soft wooden button click, tiny cozy menu tick, very short, dry" },
+    { "id": "amb-open", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Gentle sunny forest meadow, soft breeze through leaves, distant songbirds chirping and a faint creek, peaceful, seamless loop" },
+    { "id": "amb-high", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "High in the sky among clouds, soft steady wind, occasional creak of rope and wooden sky-dock planks, airy and calm, seamless loop" },
+    { "id": "amb-hum", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Warm underground basalt cellar over a lava lake, low rumbling lava bubbling, soft crackling embers and distant geyser hiss, cozy not scary, seamless loop" },
+    { "id": "amb-space", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Dreamy low-gravity crystal meadow at night, soft shimmering crystal chimes in a gentle breeze, airy magical drone, calm, seamless loop" }
+  ]
+}

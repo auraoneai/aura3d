@@ -430,18 +430,16 @@ describe("FC-E1 fewer scene nodes", () => {
 });
 
 describe("FC-16 football sounds", () => {
-  it("kick, pass, net and post cues use the route-local football SFX, not the basketball ones", async () => {
+  it("kick, pass, net and post cues use the football ElevenLabs pack, not the basketball sounds", async () => {
     const { readFileSync, existsSync } = await import("node:fs");
     const main = readFileSync("apps/showcase-aura-fc-3d/src/main.ts", "utf8");
-    for (const [cue, key] of [["kick", "fcKickSfx"], ["pass", "fcKickSfx"], ["net", "fcNetSfx"], ["post", "fcPostSfx"]] as const) {
-      expect(main).toMatch(new RegExp(`${cue}:\\s*\\{ id: "${cue}", asset: assets\\.${key}`));
+    for (const [cue, id] of [["kick", "kick"], ["pass", "kick"], ["net", "net"], ["post", "post"]] as const) {
+      expect(main).toMatch(new RegExp(`${cue}:\\s*\\{ id: "${cue}", asset: pack\\("${id}"\\)`));
+      for (const ext of ["opus.webm", "m4a"]) expect(existsSync(`assets/packs/aura-fc-3d/${id}.${ext}`)).toBe(true);
     }
+    expect(main).toMatch(/\/packs\/aura-fc-3d\//);
     // invariant: source must not reintroduce `hoopsSwishSfx`/`hoopsRimClankSfx`/`hoopsBoardThudSfx` — FC kick, net and post cues play football SFX, not borrowed basketball sounds
-    expect(main).not.toMatch(/hoopsBoardThudSfx|hoopsSwishSfx|hoopsRimClankSfx/);
-    const manifest = readFileSync("apps/showcase-aura-fc-3d/src/aura-assets-v2.ts", "utf8");
-    for (const m of manifest.matchAll(/url: "\/aura-assets\/(fc(?:Kick|Net|Post)Sfx\.[0-9a-f]{8}\.wav)"/g)) {
-      expect(existsSync(`apps/showcase-aura-fc-3d/public/aura-assets/${m[1]}`)).toBe(true);
-    }
+    expect(main).not.toMatch(/hoopsBoardThudSfx|hoopsSwishSfx|hoopsRimClankSfx|aura-hoops-3d/);
   });
 });
 

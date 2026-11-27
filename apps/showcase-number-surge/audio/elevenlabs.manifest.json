@@ -1,0 +1,306 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "number-surge",
+  "entries": [
+    {
+      "id": "gameover",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "680871dd2ed794d6",
+      "prompt": "Arcade game over sting, two descending soft synth notes with a gentle low tail, mellow and final, clean, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:44.283Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -14.27,
+      "sourceTruePeakDb": -0.26,
+      "gainDb": -0.74,
+      "files": {
+        "opus": "assets/packs/number-surge/gameover.opus.webm",
+        "m4a": "assets/packs/number-surge/gameover.m4a",
+        "url": "/packs/number-surge/gameover.{format}"
+      },
+      "sha256": {
+        "source": "79640a88aba95dda6bfe47c8bd2a0f261caf49d90af79974f1efdbc00d44ccf9",
+        "opus": "a9b6354d0ab3dc9e44c95f2739c66672bdf9847c18a707b41b2f9a52d74809fe",
+        "m4a": "506cb96631579e49811728b1278b0529190ea29c55d9d293229999a9a27eb36d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "milestone",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3c0e999e32d61e95",
+      "prompt": "Celebratory arcade milestone jingle, quick four-note rising major synth arpeggio with bright bell sparkle, triumphant, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:42.317Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -15.77,
+      "sourceTruePeakDb": -2.78,
+      "gainDb": 1.78,
+      "files": {
+        "opus": "assets/packs/number-surge/milestone.opus.webm",
+        "m4a": "assets/packs/number-surge/milestone.m4a",
+        "url": "/packs/number-surge/milestone.{format}"
+      },
+      "sha256": {
+        "source": "b157b3acab0ccbf2bf05b731ac4290d97b644e4f41d5fcdef778696173686454",
+        "opus": "f697bc0690f986b7645e573f1d4972782bc6a5a305c6ff4b9c4b94f0bbc731a5",
+        "m4a": "0ebf5ab2ef334db41568b94d816751f74f9c49f1686b19c8671b51444de714b6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "a4569b046b7333be",
+      "prompt": "Upbeat neon arcade synthwave for a number-racing runner at dusk: punchy four-on-the-floor kick, tight claps, pulsing sidechained bass, bright arpeggiated analog synth leads in A minor, glassy pads, 128 BPM, driving and optimistic, high energy but uncluttered, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:27.079Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -11.68,
+      "sourceTruePeakDb": 0.04,
+      "gainDb": -4.32,
+      "files": {
+        "opus": "assets/packs/number-surge/music-main.opus.webm",
+        "m4a": "assets/packs/number-surge/music-main.m4a",
+        "url": "/packs/number-surge/music-main.{format}"
+      },
+      "sha256": {
+        "source": "15ce8e46cd3dc33c22027aa6edf0e3f84ef9395f6f9d5755a16a878ea55b6f5f",
+        "opus": "d4731c0d81af7e5bafdf701d7def9a9397c5d4c3eda1b2e34ad25582921daeeb",
+        "m4a": "86e370071a20a9b76fdee916370f366ab1cbabe7beabc8693661efb9bbaefcba"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pick-bad",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "16611c26b58d2690",
+      "prompt": "Short negative arcade blip, descending buzzy square synth bloop, disappointed tone, clean and dry, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:31.293Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -12.07,
+      "sourceTruePeakDb": -3.3,
+      "gainDb": 2.3,
+      "files": {
+        "opus": "assets/packs/number-surge/pick-bad.opus.webm",
+        "m4a": "assets/packs/number-surge/pick-bad.m4a",
+        "url": "/packs/number-surge/pick-bad.{format}"
+      },
+      "sha256": {
+        "source": "92ad1ed51279e669390d91ba573897cc0bad52e665f76901bdcea4a35898cc5b",
+        "opus": "e3bac2299071bd54a62b54a8be7cba16028b40e375a938ee7151f562d1b68321",
+        "m4a": "ff57c294836d4113342c83a7a21d70f1fb6b325f61a7a2d0bc182573c5f82ae9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pick-good",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3d5873aaebc793b9",
+      "prompt": "Bright positive arcade pickup chime, short rising glassy synth pluck with a sparkle tail, clean, close and dry, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:29.206Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.45,
+      "sourceTruePeakDb": -4.65,
+      "gainDb": 3.65,
+      "files": {
+        "opus": "assets/packs/number-surge/pick-good.opus.webm",
+        "m4a": "assets/packs/number-surge/pick-good.m4a",
+        "url": "/packs/number-surge/pick-good.{format}"
+      },
+      "sha256": {
+        "source": "5de87be3ada8195876de7d3813669e8b836a6a419db65cfb7f5e6815263fd65c",
+        "opus": "5330cd0ed2dac32abc47aa5b8502ba37cd6bf335d057297fd1cfb24a645904d9",
+        "m4a": "8c383095a63a727d7b2ee603cf3612976b2bd1833d3e7f4364aa6fb9ed7aa54f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "powerup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6566c0f118b6fc3c",
+      "prompt": "Arcade power-up collected, fast rising sparkling synth sweep with a shimmering whoosh, exciting, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:40.337Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -7.56,
+      "sourceTruePeakDb": 0.31,
+      "gainDb": -1.31,
+      "files": {
+        "opus": "assets/packs/number-surge/powerup.opus.webm",
+        "m4a": "assets/packs/number-surge/powerup.m4a",
+        "url": "/packs/number-surge/powerup.{format}"
+      },
+      "sha256": {
+        "source": "dd16a5925d1d266d3503e687e59675cd5d342b15df0591b45feb9a4add13bf5e",
+        "opus": "592f8c28c8b1019084e0c51700100cc50b301adf8b6b4c66cd804209e51478b2",
+        "m4a": "636387808206bff98d8cf0bbd9b19c12d7873e87f5f366ea4f4d8c06778b921d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "smash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c7dd5d8dc1f92eb3",
+      "prompt": "Big glass wall shattering under a heavy impact, crisp crystal shards scattering, deep synth boom underneath, arcade game smash, punchy, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:33.533Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -8.53,
+      "sourceTruePeakDb": 1.05,
+      "gainDb": -2.05,
+      "files": {
+        "opus": "assets/packs/number-surge/smash.opus.webm",
+        "m4a": "assets/packs/number-surge/smash.m4a",
+        "url": "/packs/number-surge/smash.{format}"
+      },
+      "sha256": {
+        "source": "4fc9563b317ce4ab74391bd51b0332b1820b7b0777cc0381e17e6a66c996c99e",
+        "opus": "67da5682d19614c25fa05dce3a4a572aeea6a8a2f0f895a4af9520436aa8e337",
+        "m4a": "d37938f7df3f63c548f467fe703343262fcf1c9b4f60127f8a40126b7a1f4079"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "start",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "186f88e8cf50f220",
+      "prompt": "Arcade run start cue, quick three-note rising bright synth fanfare with a whoosh, energetic, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:46.812Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -7.05,
+      "sourceTruePeakDb": 0.06,
+      "gainDb": -1.06,
+      "files": {
+        "opus": "assets/packs/number-surge/start.opus.webm",
+        "m4a": "assets/packs/number-surge/start.m4a",
+        "url": "/packs/number-surge/start.{format}"
+      },
+      "sha256": {
+        "source": "c409a0890804bf984dbdf6e22f3920c01d6f784d5cbfeb2f0da8e69669d2ac56",
+        "opus": "5a8e2d5c079894e1939ef2ee0781e52f5982f03cf4ec692cfea77c4190879453",
+        "m4a": "3177dd497a75859ebacef74c08b2b33aeb4509bba6c3b069ee060c5fee20931b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wall-block",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7cde8052db29cd91",
+      "prompt": "Energy shield deflecting a hit, bright metallic zap with a rising synth ping, protective, short and clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:38.259Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -13.7,
+      "sourceTruePeakDb": 0.02,
+      "gainDb": -1.02,
+      "files": {
+        "opus": "assets/packs/number-surge/wall-block.opus.webm",
+        "m4a": "assets/packs/number-surge/wall-block.m4a",
+        "url": "/packs/number-surge/wall-block.{format}"
+      },
+      "sha256": {
+        "source": "d032e4b06f32991e6190ea9e6da46ab4d334b73a8ebcbf532019dddf076ec5ed",
+        "opus": "ac03ef593e9f3b55858dd02ee4e2ca09a482227aa2c230924a96f0bf18b9d8d8",
+        "m4a": "bf0713afa4dd50e8616d612ec3c8d60b040905e3da8f20a458deac2066e4e688"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wall-fail",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0955c2e1d9402876",
+      "prompt": "Heavy thud against an unbreakable energy wall, low synth crunch with a downward pitch drop and electric fizzle, failure, punchy and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:36.249Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -10.66,
+      "sourceTruePeakDb": -1.21,
+      "gainDb": 0.21,
+      "files": {
+        "opus": "assets/packs/number-surge/wall-fail.opus.webm",
+        "m4a": "assets/packs/number-surge/wall-fail.m4a",
+        "url": "/packs/number-surge/wall-fail.{format}"
+      },
+      "sha256": {
+        "source": "b54ee3cfc591db1eb17c4656f8dc896a3d7e846d8d4e635b1a8132a8821e63df",
+        "opus": "4bcd5f1f61916d01dccb0a51054d04b292f9b221b1c83c7c3ac7870c326fa05f",
+        "m4a": "3f95a27cc31dc787d6d027d83a05b86d744b1e3ff4a88844aa1af65c0120d768"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

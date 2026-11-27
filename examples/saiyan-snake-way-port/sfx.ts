@@ -1,11 +1,15 @@
 /**
- * Small synthesised sound effects on the shared `@aura3d/engine/audio` cue bank: pickups, jump, landing, hits,
- * surge and flight whooshes. Everything is a one-shot with a short envelope and there is no continuous bed.
+ * Sound effects and music on the shared `@aura3d/engine/audio` cue bank: pickups, jump, landing, hits, surge and
+ * flight whooshes, plus a looping music bed. Each effect plays its ElevenLabs sample (apps/showcase-serpentine-sky-run-port/
+ * audio/elevenlabs.spec.json, `/packs/serpentine-sky-run/`) once decoded; until then (or if it fails to load) the
+ * synthesised layers below play. The bed sits on the bank's music bus, so mute covers it, and the bank's
+ * `AudioContextManager` suspends the context while the tab is hidden.
  * The context is created on the first key press or click so browsers allow it. The cue definitions are the
  * original hand-written tone and noise calls expressed as layers; `tests/unit/saiyan-snake-way-port/sfx-kit.test.ts`
  * replays the original implementation and this one against the same fake context and compares the automation.
  */
 import { createCueBank, type CueSpec, type NoiseLayer, type SynthContext, type ToneLayer } from "@aura3d/engine/audio";
+import { createSampleBank, packBase } from "../shared/runner-kit/sample-bank";
 
 export interface Sfx {
   unlock(): void;
@@ -63,7 +67,16 @@ export const SFX_CUES: Readonly<Record<SfxCue, CueSpec>> = {
   fanfare: { layers: [523, 659, 784, 1047].map((f, i) => tone(f, f * 1.01, 0.4, "triangle", 0.09, i * 0.12)) }
 };
 
-export function createSfx(options: { readonly context?: SynthContext } = {}): Sfx {
+/** ElevenLabs sample per cue and its level (linear, into the bank's SFX bus). */
+export const SFX_SAMPLES: Readonly<Record<SfxCue, { id: string; gain: number }>> = {
+  pickup: { id: "pickup", gain: 0.45 }, jump: { id: "jump", gain: 0.45 }, land: { id: "land", gain: 0.45 }, hit: { id: "hit", gain: 0.7 },
+  surge: { id: "surge", gain: 0.6 }, whoosh: { id: "whoosh", gain: 0.5 }, fall: { id: "fall", gain: 0.6 }, fanfare: { id: "fanfare", gain: 0.75 }
+};
+export const MUSIC_BED = "music-main";
+/** Music bus level: with the 0.5 master the -16 LUFS bed lands near -28 LUFS under the effects. */
+const MUSIC_LEVEL = 0.5;
+
+export function createSfx(options: { readonly context?: SynthContext; readonly fetchBytes?: (url: string) => Promise<ArrayBuffer>; readonly samples?: boolean } = {}): Sfx {
   const bank = createCueBank<SfxCue>({
     cues: SFX_CUES,
     masterGain: 0.5,
@@ -72,16 +85,36 @@ export function createSfx(options: { readonly context?: SynthContext } = {}): Sf
     noiseSeed: 1234567,
     ...(options.context ? { context: options.context } : {})
   });
+  const samples = options.samples === false ? null : createSampleBank({ base: packBase("serpentine-sky-run"), seed: 1234567, ...(options.fetchBytes ? { fetchBytes: options.fetchBytes } : {}) });
+  const unlock = async (): Promise<void> => {
+    if (!(await bank.unlock()) || !samples || samples.attached) return;
+    samples.attach(bank.context);
+    void samples.preload(Object.values(SFX_SAMPLES).map((s) => s.id));
+    bank.setMusicLevel(MUSIC_LEVEL);
+    samples.loop(MUSIC_BED, bank.musicDestination, 1);
+  };
+  const play = (cue: SfxCue, level = 0): void => {
+    const sample = SFX_SAMPLES[cue];
+    if (samples && samples.attached && samples.isReady(sample.id)) {
+      if (bank.muted || !bank.running) return;
+      // the pickup chain keeps its rising pitch (semitones up to an octave), the surge rung gets a little brighter
+      const rate = cue === "pickup" ? Math.pow(2, Math.min(level, 12) / 24) : cue === "surge" ? 1 + Math.min(level, 6) * 0.02 : 1;
+      samples.play(sample.id, bank.sfxDestination, { gain: sample.gain, rate });
+      return;
+    }
+    if (samples?.attached) void samples.load(sample.id);
+    bank.play(cue, { level });
+  };
   return {
-    unlock() { void bank.unlock(); },
+    unlock() { void unlock(); },
     toggleMute: () => bank.toggleMute(),
-    pickup(chain) { bank.play("pickup", { level: chain }); },
-    jump() { bank.play("jump"); },
-    land() { bank.play("land"); },
-    hit() { bank.play("hit"); },
-    surge(rung) { bank.play("surge", { level: rung }); },
-    whoosh() { bank.play("whoosh"); },
-    fall() { bank.play("fall"); },
-    fanfare() { bank.play("fanfare"); }
+    pickup(chain) { play("pickup", chain); },
+    jump() { play("jump"); },
+    land() { play("land"); },
+    hit() { play("hit"); },
+    surge(rung) { play("surge", rung); },
+    whoosh() { play("whoosh"); },
+    fall() { play("fall"); },
+    fanfare() { play("fanfare"); }
   };
 }

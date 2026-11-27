@@ -356,23 +356,24 @@ function boot(): void {
   let qaKickerId: string | null = null;
   let qaFocus = false;
   let userInteracted = false;
+  // ElevenLabs pack (apps/showcase-aura-fc-3d/audio/elevenlabs.spec.json); `{format}` resolves to .opus.webm or .m4a.
+  const pack = (id: string) => ({ url: `/packs/aura-fc-3d/${id}.{format}` });
   const audio = createGameAudio({
     browserContext: false,
     cues: {
-      // FC-16: a referee whistle replaces the buzzer; kick, net and post are football sounds made by
-      // tools/aura-fc/synth-sfx.mjs; a stadium crowd bed loops from kickoff (ducked in menus and pause) and swells on goals.
-      // GU47 phase 9 (D2): whistle, save, crowd bed and goal swell are now the game's own synth cues too; volumes are
-      // rescaled so each matches the RMS loudness of the borrowed file it replaces (same mix).
-      kick:    { id: "kick", asset: assets.fcKickSfx, volume: 0.55 },
-      pass:    { id: "pass", asset: assets.fcKickSfx, volume: 0.3 },
-      goal:    { id: "goal", asset: assets.fcCrowdSwellSfx, volume: 0.09 },
-      net:     { id: "net", asset: assets.fcNetSfx, volume: 0.6 },
-      save:    { id: "save", asset: assets.fcSaveSfx, volume: 0.4 },
-      post:    { id: "post", asset: assets.fcPostSfx, volume: 0.42 },
-      whistle: { id: "whistle", asset: assets.fcWhistleSfx, volume: 0.15 },
-      fulltime:{ id: "fulltime", asset: assets.fcWhistleSfx, volume: 0.2 },
-      lose:    { id: "lose", asset: assets.fcSaveSfx, volume: 0.32 },
-      crowd:   { id: "crowd", asset: assets.fcCrowdBedSfx, volume: 0.025, loop: true }
+      // Boot on ball, goal roar with stadium horn, net, keeper save, post clang, referee whistles and a rainy-night
+      // stadium crowd bed (ducked in menus and pause, swells on goals); the music bed loops on the music bus.
+      kick:    { id: "kick", asset: pack("kick"), volume: 0.6 },
+      pass:    { id: "pass", asset: pack("kick"), volume: 0.3 },
+      goal:    { id: "goal", asset: pack("goal-roar"), volume: 0.7 },
+      net:     { id: "net", asset: pack("net"), volume: 0.6 },
+      save:    { id: "save", asset: pack("save"), volume: 0.55 },
+      post:    { id: "post", asset: pack("post"), volume: 0.5 },
+      whistle: { id: "whistle", asset: pack("whistle"), volume: 0.45 },
+      fulltime:{ id: "fulltime", asset: pack("fulltime"), volume: 0.5 },
+      lose:    { id: "lose", asset: pack("save"), volume: 0.32 },
+      crowd:   { id: "crowd", asset: pack("crowd-bed"), volume: 0.3, loop: true },
+      music:   { id: "music", bus: "music", asset: pack("music-bed"), volume: 0.3, loop: true }
     },
     buses: [{ id: "sfx" } as any]
   } as any);
@@ -700,7 +701,7 @@ function boot(): void {
   let crowdOn = false;
   function syncCrowd(): void {
     if (!userInteracted) return;
-    if (!crowdOn) { crowdOn = true; void audio?.cue("crowd"); }
+    if (!crowdOn) { crowdOn = true; void audio?.cue("crowd"); void audio?.cue("music"); }
     const inMatch = modes.mode !== "menu" && modes.mode !== "studio" && modes.mode !== "circuit";
     const level = sim.state.paused || !inMatch ? 0.25 : sim.state.phase === "goal" ? 1.6 : 1;
     try { (audio as any)?.setCueLevel?.("crowd", { volume: level }, 400); } catch { /* best effort */ }

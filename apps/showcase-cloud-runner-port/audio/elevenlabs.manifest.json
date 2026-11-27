@@ -1,0 +1,1086 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "cumulus-dash",
+  "entries": [
+    {
+      "id": "boulder",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d44d1c9bb7a1ab42",
+      "prompt": "Large boulder rolling down a rocky slope, heavy grinding rumble with pebbles, outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:54.257Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -13.22,
+      "sourceTruePeakDb": 0.04,
+      "gainDb": -1.04,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/boulder.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/boulder.m4a",
+        "url": "/packs/cumulus-dash/boulder.{format}"
+      },
+      "sha256": {
+        "source": "721940352ab846def86620a3fb3eb8254fe36f08e75686cba678019880320b09",
+        "opus": "ca2f605c794f37575d21becd50c35d662d3ece7689ffe061d28daac3947de20a",
+        "m4a": "59ed86234d5e0ba5fc7a21f70ca353f4771ccbfda81d76a5cdfa486ea9afe5d2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "checkpoint",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fbb24885589b86b7",
+      "prompt": "Trail checkpoint reached, three-note rising soft chime with a warm wooden marimba, encouraging, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:04.679Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -24.05,
+      "sourceTruePeakDb": -5.65,
+      "gainDb": 4.65,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/checkpoint.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/checkpoint.m4a",
+        "url": "/packs/cumulus-dash/checkpoint.{format}"
+      },
+      "sha256": {
+        "source": "0143b68e9ee7aa41e70f3a95eaae7bd88c35c4f8201c2b0c0fe514e4a4d50e14",
+        "opus": "dda99765722abdcf2f5460bc47019cf9c42dec4799358e03fe23672a997db7e2",
+        "m4a": "4200270fe75382df4a7c9623fd4d1084533075bc25051c71e351e12ad01fd8eb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dead",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "53ad640d35030e30",
+      "prompt": "Run failed, four descending soft marimba notes with a gentle low tail, sad but friendly, no voices",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:27.241Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -19.97,
+      "sourceTruePeakDb": -5.46,
+      "gainDb": 4.46,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/dead.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/dead.m4a",
+        "url": "/packs/cumulus-dash/dead.{format}"
+      },
+      "sha256": {
+        "source": "94909ec3864f3941ea766100395983d577609bf1e6ee5a0090de360782367ed2",
+        "opus": "75ab4977ad81bd32d9de9dd0638645a06f91b81c097cf461766f48ed064829f8",
+        "m4a": "12fc32c25870548d24a47d1d453ee3450320da8a25aa5c1af2cfb2033ce13e42"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dismount",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d94566e928c3595a",
+      "prompt": "Hopping down from a cloud glider onto dirt, airy puff and a soft landing thud, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:41.662Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -51.73,
+      "sourceTruePeakDb": -30.63,
+      "gainDb": 29.63,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/dismount.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/dismount.m4a",
+        "url": "/packs/cumulus-dash/dismount.{format}"
+      },
+      "sha256": {
+        "source": "ce2b174a2938401217ac57b4430faabae724570c4cc1cdbfe45a6373ddb7cd6f",
+        "opus": "238dcde22cedbcbf05980808b1f4176f973fba9d9247c0b674231b9b9a796753",
+        "m4a": "bd4dfa7b48f74b5d27b0fc03f050d2aa5cedb4df03c09e65730257c9dbcf6276"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dodge",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2965dd4be97fd152",
+      "prompt": "Narrow dodge, quick swishing air whoosh with a light rising pluck, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:13.457Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.83,
+      "sourceTruePeakDb": 0.28,
+      "gainDb": -1.28,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/dodge.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/dodge.m4a",
+        "url": "/packs/cumulus-dash/dodge.{format}"
+      },
+      "sha256": {
+        "source": "1d7dd44e4a3db187a0b197608350a7fd20edfd5b94cf97b0ed63e7c2a07595d0",
+        "opus": "238380ade3e0672f0c014182ac43be17acc01e7dfd9ba479c76b8c69d926ae45",
+        "m4a": "cefe2ca2cf82389139a4dca1da3edd2f3c645f2a0645bc96be143812d530b0c0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "duel-won",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8f663ae454a79814",
+      "prompt": "Duel won, bright rising five-note celesta and pizzicato flourish with a sparkle burst, triumphant, no voices",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:47.613Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -17.97,
+      "sourceTruePeakDb": -3.19,
+      "gainDb": 2.19,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/duel-won.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/duel-won.m4a",
+        "url": "/packs/cumulus-dash/duel-won.{format}"
+      },
+      "sha256": {
+        "source": "44d934a0b508bcf5249aa079351aff2a745c461e653a4b4ad00f723dc6af153e",
+        "opus": "d9c2cef9188303ea8a9fd0fff7164c3984f0a794e99ec0052c4863c9d52f6f7c",
+        "m4a": "64d466d105d84a67e6901eec6608f7b77b20330d66cc28e8d6720a0860d850d8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "extend",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a78835a45d3d607b",
+      "prompt": "Magic staff extending fast, rising wooden creak with a quick zing whoosh, close, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:35.590Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -12.19,
+      "sourceTruePeakDb": 0.25,
+      "gainDb": -1.25,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/extend.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/extend.m4a",
+        "url": "/packs/cumulus-dash/extend.{format}"
+      },
+      "sha256": {
+        "source": "7ccb42482bb1e2617e3d3da18cc4886bab380c6075d37efc76458ef9923c2898",
+        "opus": "11a49057ffaa88918a69c3f71a266249526ce0769c0daa772240653354cff888",
+        "m4a": "be61dd89aa1f115ad97cb38364ecca8714272acd84228d23cab967257f742481"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fall-start",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0edf1c72dc5d49aa",
+      "prompt": "Slipping off a cliff edge, long descending cartoon whistle with rushing wind, dramatic but friendly, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:15.774Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -2.58,
+      "sourceTruePeakDb": -0.12,
+      "gainDb": -0.88,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/fall-start.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/fall-start.m4a",
+        "url": "/packs/cumulus-dash/fall-start.{format}"
+      },
+      "sha256": {
+        "source": "ea5cf5f34413f88e604182837691629e2338e58b4f4423b95fc4bc67b1f25630",
+        "opus": "f24007552894cd9a925c59f7f31c490a03ba71f62333715b286fc23c8667201b",
+        "m4a": "e675dc69a36df39e47e34d9c8508622d82ebbe53c331b4f9234716e28b96856d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "finish",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "99c946df3190dcf4",
+      "prompt": "Trail finish fanfare, rising six-note bright pizzicato strings and flute flourish with a cymbal swell, joyful, no voices",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:25.361Z",
+      "durationSeconds": 2,
+      "sourceLufs": -13.36,
+      "sourceTruePeakDb": -0.11,
+      "gainDb": -0.89,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/finish.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/finish.m4a",
+        "url": "/packs/cumulus-dash/finish.{format}"
+      },
+      "sha256": {
+        "source": "823582a66a8fbebe6296aed61b4bcabe0a69879236a0b366b7ab615c8b5145fc",
+        "opus": "c33daa55a2dad2f9e2d5b3d4a026e11a16322bc83525f7a84e429809d2720579",
+        "m4a": "a5d5c90e8e9adf6904c722160328dc42c96090865e95e06bdc76eb7f082ddc9b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "footstep-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "efbc30b4ef3d81e0",
+      "prompt": "Single light running footstep on a damp dirt mountain trail, small sneaker, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:50.546Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -45.99,
+      "sourceTruePeakDb": -25.84,
+      "gainDb": 24.84,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/footstep-1.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/footstep-1.m4a",
+        "url": "/packs/cumulus-dash/footstep-1.{format}"
+      },
+      "sha256": {
+        "source": "9912a7adab3cd721060dd476f6980a212f0ab46f6d5fc5d4dd69a9072cf85c74",
+        "opus": "1e5144d0bdf55af2e51d0a7f75bdd938a0e226cc34d09a3762f0b011f918e12c",
+        "m4a": "af0fe3330f97d48e74fc848f801ff20e80c3bfd3bd27a0d6c7a11412e6a30659"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "footstep-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "73a15fd9939e99e1",
+      "prompt": "One quick child footstep on gravelly wet rock trail, soft scuff, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:52.230Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -44.49,
+      "sourceTruePeakDb": -26.57,
+      "gainDb": 25.57,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/footstep-2.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/footstep-2.m4a",
+        "url": "/packs/cumulus-dash/footstep-2.{format}"
+      },
+      "sha256": {
+        "source": "95605d179dfdc06387ff946e87df9ce9103ecfbd38f61b550b182d8e0fbcf658",
+        "opus": "58add3095028b2bd5ecedfea2d76488f9681ec5ac4f0325459bf59e459115812",
+        "m4a": "decaef27c8e99ecbdbd751931d1ed00d490ae0f60bf78ae2533e053bc1719ea9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "footstep-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5718cbece5bb29f4",
+      "prompt": "Single soft running footfall on packed earth and pebbles, light, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:54.083Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -46.33,
+      "sourceTruePeakDb": -28.04,
+      "gainDb": 27.04,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/footstep-3.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/footstep-3.m4a",
+        "url": "/packs/cumulus-dash/footstep-3.{format}"
+      },
+      "sha256": {
+        "source": "7cfa0398bf3776a51d2bf2ba50105110317132e7f340dda1bddfd27102b670a0",
+        "opus": "0a6be9cb998b7fa6f1b40d608fbe6158e5a539b3b317731b44443979e3c654b0",
+        "m4a": "344eb75938495cd982bd49acdc4080ba49298a028c3fa7bf2e9345661ad0a55b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "glider-call",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a7804ac8cc4bb7de",
+      "prompt": "Summoning a fluffy cloud glider, rising magical airy whoosh with a soft chime, storybook, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:56.476Z",
+      "durationSeconds": 1,
+      "sourceLufs": -15.2,
+      "sourceTruePeakDb": 0.05,
+      "gainDb": -1.05,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/glider-call.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/glider-call.m4a",
+        "url": "/packs/cumulus-dash/glider-call.{format}"
+      },
+      "sha256": {
+        "source": "aeb717dc6f5859c7c3a2bf739152c7f89d34582e5ff3b7003507345a47d1a277",
+        "opus": "7cb47a374c399869b540726257dadac38bbaf1016485adabe08d1bc060a8f0b2",
+        "m4a": "08c7b86018883ec0b17e3b3b35bc63990da4688a5ffc9785bc1cb8906c8f2429"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "glider-empty",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ca186699e6559468",
+      "prompt": "Unavailable action, short muted wooden clunk, soft negative, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:23.541Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -19.19,
+      "sourceTruePeakDb": -0.22,
+      "gainDb": -0.78,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/glider-empty.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/glider-empty.m4a",
+        "url": "/packs/cumulus-dash/glider-empty.{format}"
+      },
+      "sha256": {
+        "source": "46b74ac5e8b5730fbc50ca77d451513dec4229c08256a02146c8d7ff5a656763",
+        "opus": "fae48c7302f43f2968cb8727a24e08ed0a19b0dc61817d33ffdbd2efe77d7001",
+        "m4a": "fd69acad31d9032848a8936dae1d999288ef57e38f2960fef71d2ca8595e6cf0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "glider-end",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9d4df6d1d950cd04",
+      "prompt": "Cloud glider ride ending, soft descending airy whoosh with a fading bell, gentle, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:21.748Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -22.8,
+      "sourceTruePeakDb": -10.06,
+      "gainDb": 9.06,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/glider-end.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/glider-end.m4a",
+        "url": "/packs/cumulus-dash/glider-end.{format}"
+      },
+      "sha256": {
+        "source": "348497774e376043f37efd792b3cc6afcd5a2161084aa2905e5299e99f9ce482",
+        "opus": "9ff35867e427ec966212fd093d96f6ac68ed22b9030bef6e1cb44f30d2d509c4",
+        "m4a": "bb2bfd50292da49783c3c00bce68b6266eeb930362edc40d46f3c212cf70342e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "glider-knocked",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ffbb78b3f2d9f5aa",
+      "prompt": "Knocked off a cloud glider, falling airy whoosh with a soft puff impact, cartoon, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:58.804Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -12.4,
+      "sourceTruePeakDb": 0.06,
+      "gainDb": -1.06,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/glider-knocked.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/glider-knocked.m4a",
+        "url": "/packs/cumulus-dash/glider-knocked.{format}"
+      },
+      "sha256": {
+        "source": "7eacad43c8d95c7d348ed3d492733b29ff0fa73a72b8d5edc2801b0244d7cc55",
+        "opus": "c2504e9131138b89519ee5990d912f727a14684083d2cf5358fb4b6364bc6e95",
+        "m4a": "3a823b35646e123f010a9e611adbb3b670b27be263faffa97e1abccb09c9a3d5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "glider-ready",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b31fdd23b44fdccd",
+      "prompt": "Cloud glider ready notification, two soft rising bell tones, airy, storybook, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:19.667Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -21.19,
+      "sourceTruePeakDb": -2.49,
+      "gainDb": 1.49,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/glider-ready.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/glider-ready.m4a",
+        "url": "/packs/cumulus-dash/glider-ready.{format}"
+      },
+      "sha256": {
+        "source": "c68b218fc5d4fc77b15f147d39c6b550f5f508d5c2e8103f18a8b9bcd6e718a2",
+        "opus": "81261f746f4a85dc9ed80ad0a108828327b8da7da362411f1a015b4e7d8c6ff9",
+        "m4a": "4f13af7e1c4d527f2e4ba8d78e3fd62e13edc15eab526d1c2fb3d731fdef9bc8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1d51f54ae9938dac",
+      "prompt": "Kid knocked back by a creature, heavy cartoon thump with a dirt scuff, close, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:49.921Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -13.52,
+      "sourceTruePeakDb": -1.82,
+      "gainDb": 0.82,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/hit.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/hit.m4a",
+        "url": "/packs/cumulus-dash/hit.{format}"
+      },
+      "sha256": {
+        "source": "83c75cd5003daf1e9ec5aa9f52826768acd5da0f40cb48ad4aacaf2910351cac",
+        "opus": "a8405d9d2c24f1808c170a813768f84105a8990b2c478aea258340409da10914",
+        "m4a": "811c6ac1976540cdaff253d8c1d11d3561c70bd3c65213c5d182605c01214a84"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "jump",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "56642e11f4b3a5cd",
+      "prompt": "Kid hopping up on a mountain trail, cloth flutter with a short rising airy whoosh, close, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:56.108Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -13.05,
+      "sourceTruePeakDb": 0.3,
+      "gainDb": -1.3,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/jump.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/jump.m4a",
+        "url": "/packs/cumulus-dash/jump.{format}"
+      },
+      "sha256": {
+        "source": "98f00a99d9356d2a4f6b2dbe4129dddbba50577b8b9318110dee0d8a609f7b11",
+        "opus": "a8a58dec65e2680815c2f9494d8119433817a65b646ab9d6bcf0feffc482cfd7",
+        "m4a": "3a19662e7fb3c2d2c12b72a8692680eee806d00c75c7b63c7cbf6b6bf8f0da72"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "land",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ab6fe7e4fec12c93",
+      "prompt": "Landing on a muddy rock ledge, soft solid thud with a small dirt scuff, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:57.698Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -24.23,
+      "sourceTruePeakDb": -2.93,
+      "gainDb": 1.93,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/land.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/land.m4a",
+        "url": "/packs/cumulus-dash/land.{format}"
+      },
+      "sha256": {
+        "source": "2dec28e88c7486ded824639cb4290035545b2a0167dc045c979f201a4d6f35a6",
+        "opus": "4e88bdf513a6adc3a68bb0e69cdc337b2b597473736973f4606587b62c4088a3",
+        "m4a": "4d47bf94f0fadfc66f583ddd1d4de4b93db496ada739f24cb13cd21cd90ba9dd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "launch",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "4c3f9cb36576d485",
+      "prompt": "Springing high into the air, strong rising wind whoosh with a soft boing, energetic, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:37.963Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -11.08,
+      "sourceTruePeakDb": 0.27,
+      "gainDb": -1.27,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/launch.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/launch.m4a",
+        "url": "/packs/cumulus-dash/launch.{format}"
+      },
+      "sha256": {
+        "source": "c8e046cb2e7447d9e1b06bef38929c326c83a6e146bdf89f4efcdb644f3d2e3b",
+        "opus": "5c6fd91aeaf2b03454f11f4ed0ad0d726b0bd058a1699ddd62564e132e181efb",
+        "m4a": "212a0f42a4f5f2ae8acf162c7d78a18d330a540e024926ca3f28166d335408d1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "meat",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ff5c03d7f09b71e3",
+      "prompt": "Eating a quick snack, two crunchy bites followed by a soft cheerful rising pluck, cartoon, close, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:33.265Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -10.88,
+      "sourceTruePeakDb": 0.86,
+      "gainDb": -1.86,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/meat.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/meat.m4a",
+        "url": "/packs/cumulus-dash/meat.{format}"
+      },
+      "sha256": {
+        "source": "67fbd955f2422e8559096a4a804f1a78bbc10779f067781f72e12cc7225de708",
+        "opus": "197286b3a142598d58e2521a8503086c29bf2cad058010335480b9c77053d687",
+        "m4a": "37781735bc0fce8def8224b658ef51df400b74550a82ad3823c804628c28e3b9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "25f83ba2c21c9749",
+      "prompt": "Bright storybook adventure theme for a kid running high mountain trails above a cloud inversion after a passing storm: plucked acoustic guitar and mandolin, warm pizzicato strings, light hand percussion and brushed snare, whistle-like flute melody in G major, 116 BPM, hopeful, breezy and playful, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects and wind, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:48.823Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -16.35,
+      "sourceTruePeakDb": -0.91,
+      "gainDb": -0.09,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/music-main.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/music-main.m4a",
+        "url": "/packs/cumulus-dash/music-main.{format}"
+      },
+      "sha256": {
+        "source": "b942a5bab1e1136c52a7bb00d39d230da9e72acd6bd7e13880e1a02477cbc7fd",
+        "opus": "cdd3beb40115de10e3fed9aa413a0e7e4b0cf86fae57c3ef6f68075d6f24a6be",
+        "m4a": "dd6f2a2e5850cd6c5a47f757654b36162fdac3d95730dac2618dcc5e77d5d286"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "orb",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "aa57e5e6fc48c7a7",
+      "prompt": "Small glowing orb collected, soft bright bell ping with a light sparkle, storybook adventure, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:59.858Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -32.95,
+      "sourceTruePeakDb": -19.72,
+      "gainDb": 18.72,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/orb.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/orb.m4a",
+        "url": "/packs/cumulus-dash/orb.{format}"
+      },
+      "sha256": {
+        "source": "3977ce35beb6a11b358127417f8fde548ec0a27bbe2a7a841e215d19563a373c",
+        "opus": "289d72f02220dc1dca574030317405c70a0eb673d5076c671d1c531b38916c12",
+        "m4a": "a0b7257efc0e19650c3080046d4af9ea342770c1169bed6c4ea6e450c3a48529"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "perfect",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f1492844e65cbe15",
+      "prompt": "Perfect move bonus, four-note bright rising celesta flourish, rewarding, storybook adventure, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:06.934Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -11.48,
+      "sourceTruePeakDb": -2.14,
+      "gainDb": 1.14,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/perfect.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/perfect.m4a",
+        "url": "/packs/cumulus-dash/perfect.{format}"
+      },
+      "sha256": {
+        "source": "79aa61a199af9597ab07b0a5fc971f86888c15dc490788a92010b2a00a6019a2",
+        "opus": "aeca289b415826a8ba4a53cd3965a93a7548039ea95585123c572dd8bcbbbfb8",
+        "m4a": "a5c1603cbb0f6bdd4268f535d0c12f0f10c72516f5379a3e7767f9c9962ec8c4"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "respawn",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d6d684698f7e2a28",
+      "prompt": "Respawn on the trail, soft rising magical swoosh with a bell tone, gentle, storybook, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:17.768Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -9.54,
+      "sourceTruePeakDb": 0.12,
+      "gainDb": -1.12,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/respawn.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/respawn.m4a",
+        "url": "/packs/cumulus-dash/respawn.{format}"
+      },
+      "sha256": {
+        "source": "a73a3b2c789460aece3198feeb241b089f8d0916fa2496cb9e6a0cae63bf6b97",
+        "opus": "19a69c34d21b9ef2871ebc902ed3cde1dde8d0a02fef87137884e754120f3ee7",
+        "m4a": "f20202b3e5d34e13d5d1d80b773b371a59f0d22acde218f5dc3227b02a4061da"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rps",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "bbe9b8c72c65c829",
+      "prompt": "Hand game beat count, single short wooden block knock, crisp, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:08.641Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -18.65,
+      "sourceTruePeakDb": -0.04,
+      "gainDb": -0.96,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/rps.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/rps.m4a",
+        "url": "/packs/cumulus-dash/rps.{format}"
+      },
+      "sha256": {
+        "source": "9b9ea921a8c196c932bcaaf9c4eb6114a277d8368d8af4ca575ec793b0039d5c",
+        "opus": "30acefef7a0d753f151908863e032f4c0538839a05ede1da459898983c26b29d",
+        "m4a": "1fc7850661525a0d2eaf04f97fdef45317669341986e11f95eba1c1d8abf1962"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rumble",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2770e2d978d0b11f",
+      "prompt": "Distant heavy footsteps of a huge creature shaking the ground, deep low rumble, outdoors mountains",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:51.943Z",
+      "durationSeconds": 2,
+      "sourceLufs": -20.97,
+      "sourceTruePeakDb": -0.25,
+      "gainDb": -0.75,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/rumble.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/rumble.m4a",
+        "url": "/packs/cumulus-dash/rumble.{format}"
+      },
+      "sha256": {
+        "source": "efef47dbe5153bd7b52412bba8c2eb8d368200fa9706505af11081ddfa65b827",
+        "opus": "681bad38a72c7d96b704e3c034ec5cda847d6b3a9007c34bfe56abfba33ae1ff",
+        "m4a": "0b3c5d348fa0d45e374aa0e364ba1fe887c01930da116835aa5669249a041e94"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "screech",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7da85d0617a7d34e",
+      "prompt": "Large prehistoric flying reptile screech overhead, high raspy cry with a distant echo across mountains",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:29.259Z",
+      "durationSeconds": 1,
+      "sourceLufs": -7.24,
+      "sourceTruePeakDb": 0.11,
+      "gainDb": -1.11,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/screech.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/screech.m4a",
+        "url": "/packs/cumulus-dash/screech.{format}"
+      },
+      "sha256": {
+        "source": "f5f87e89116cb8950f1d9f28ebeece026b63acf7d3920585bcc07e0b80241870",
+        "opus": "7145d4d0c4ae4368c7dfd38d978538cd687ff3a2632d91112a4f48b9dfa58e38",
+        "m4a": "5741b57fa6483a55ac54e53a7ca5953ff2ad8d67aa4801dc30de2a289b2ae8b5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "skypearl",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1f85ebe4395ab4d0",
+      "prompt": "Rare sky pearl collected, rising five-note sparkling celesta run with a magical shimmer, storybook, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:02.254Z",
+      "durationSeconds": 1,
+      "sourceLufs": -25.65,
+      "sourceTruePeakDb": -11.77,
+      "gainDb": 10.77,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/skypearl.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/skypearl.m4a",
+        "url": "/packs/cumulus-dash/skypearl.{format}"
+      },
+      "sha256": {
+        "source": "bfa53f7127f4356b54a3a0242a8b64a1d4c8b942bd88904bb70bb2561b60581d",
+        "opus": "3bf2113df7f768480fdcbe99298f799cffdb7c2de2180d438f0ff99015c764bb",
+        "m4a": "7885239e390f343f4f9b492762e8b8883f131d80c5bafc97c056d6dd06badade"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "splash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2e146b9cce786c1c",
+      "prompt": "Running through a shallow rain puddle, bright water splash with droplets, close, outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:31.389Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -32.22,
+      "sourceTruePeakDb": -13.03,
+      "gainDb": 12.03,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/splash.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/splash.m4a",
+        "url": "/packs/cumulus-dash/splash.{format}"
+      },
+      "sha256": {
+        "source": "95c5cc05c1b9c8dae111479d3de774438c094427052ec6f629b40423f61282de",
+        "opus": "9ccf43bf70ea115ddfc6287cffbd8b850d50033dbe156a90dc1ffb0b94288711",
+        "m4a": "d798b73ec91c0204ae7ffcec6d188e7c1b9d6e3fcb47a8e192184e26c7a11536"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "strike",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f2347918093b8f8f",
+      "prompt": "Swinging a wooden staff, fast sharp swish through the air, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:43.469Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -18.16,
+      "sourceTruePeakDb": -0.04,
+      "gainDb": -0.96,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/strike.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/strike.m4a",
+        "url": "/packs/cumulus-dash/strike.{format}"
+      },
+      "sha256": {
+        "source": "89ae2ad93948c4759e80ad2d471d1c7c8ba073194b4cb44b675c109420c3db63",
+        "opus": "5b366c366e5280296c9994695da47812925c9f5492a6ac73fce1378581de411b",
+        "m4a": "9d00a3b892bf44bf38b8427f534867045e98b4b428eb629f9ee2ac8ee5e4a311"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "strike-hit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6058609c524939ed",
+      "prompt": "Wooden staff striking a big creature, solid hollow whack with a deep thump, cartoon action, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:45.701Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -16.63,
+      "sourceTruePeakDb": -0.08,
+      "gainDb": -0.92,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/strike-hit.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/strike-hit.m4a",
+        "url": "/packs/cumulus-dash/strike-hit.{format}"
+      },
+      "sha256": {
+        "source": "db2b9d16cafca24be89ac6116447cdf09937fcd57658abe3e679cce80b74e437",
+        "opus": "8d67aee0592d2d99f5168daf0536bea32f0b9672d8bbe6b09505873d4e4449f5",
+        "m4a": "44009b0964e5245745358921635e7bbe88cc4ac1d69dc35a851b6bd53c085248"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ui",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "455ed3936ec116e2",
+      "prompt": "Menu confirm click, soft short wooden tick with a tiny bright tone, clean, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:00.241Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -22.91,
+      "sourceTruePeakDb": -10.05,
+      "gainDb": 9.05,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/ui.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/ui.m4a",
+        "url": "/packs/cumulus-dash/ui.{format}"
+      },
+      "sha256": {
+        "source": "d6c1729a8df7b6feebc4b67122938daa60585280108e03256d050c70d221ef3c",
+        "opus": "efd26018c2a4ce27dbda555b95d05b56f5b9adff76dd9a5a2822febbd9559970",
+        "m4a": "6cfa19dbd4082180d52f94174603ba93dfa675c3a38d18bc23e44c8244a54dfa"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "vault",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3f860b02f8ae58e6",
+      "prompt": "Agile vault off a rock or wall, quick cloth whoosh with a soft hand slap on stone, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:39.794Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.1,
+      "sourceTruePeakDb": 0.39,
+      "gainDb": -1.39,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/vault.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/vault.m4a",
+        "url": "/packs/cumulus-dash/vault.{format}"
+      },
+      "sha256": {
+        "source": "4a6dd7eac88d039ddeaceb6bc8012021b20ec469a307d1fac30f8bd61db16657",
+        "opus": "791f74c3de151c671dd2d81f6ed1d381816c431f6d05d23b41e173c4803e6466",
+        "m4a": "94667b84f821a0fe8f0777dec00cf0f8a603cb677ea6bcadf3eb3ce419b44016"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "58631fe8cea61530",
+      "prompt": "Steady mountain wind across a high ridge above the clouds, soft airy gusts, no birds, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:06.659Z",
+      "durationSeconds": 20,
+      "sourceLufs": -37.08,
+      "sourceTruePeakDb": -14.64,
+      "gainDb": 13.64,
+      "files": {
+        "opus": "assets/packs/cumulus-dash/wind.opus.webm",
+        "m4a": "assets/packs/cumulus-dash/wind.m4a",
+        "url": "/packs/cumulus-dash/wind.{format}"
+      },
+      "sha256": {
+        "source": "06edcb4b2d98f258130fc18e8c737cf6e496fba479e555028b03a96b72a1c68d",
+        "opus": "b4e9f5df1eedfdd77438b89022868f4a02b01e26a5fe39833ead1dd2e1889599",
+        "m4a": "deb9054e6bf290b3a31b3a6e12564c70c7771c8ea3528e50a10bbf745225a3e2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

@@ -17,9 +17,17 @@ import {
   createImpactRig,
   createSnapshotInterpolator,
   mixNumber,
-  sfxUrl,
   warmPrograms
 } from "@aura3d/engine/game";
+
+/** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
+const packUrl = (id: string): string => `/packs/iron-crown/${id}.{format}`;
+/** Recorded variants per frequent cue; variant 1 keeps the base cue id. */
+const CUE_VARIANTS = { hit: 2, "hit-light": 3, "hit-heavy": 2, "hit-special": 1, blocked: 2 } as const;
+function hitVariant<T extends keyof typeof CUE_VARIANTS>(cue: T): T | `${T}-${2 | 3}` {
+  const k = 1 + Math.floor(Math.random() * CUE_VARIANTS[cue]);
+  return k === 1 ? cue : `${cue}-${k as 2 | 3}`;
+}
 import { createFreezeFrame, leaseSafeWarmApp, swapVenue } from "./game/venueSwap";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
 import { labAppOptions, parseLabFlags, resolveLabBackend } from "../../showcase-port-shared/lab-flags";
@@ -367,28 +375,36 @@ const fightingGame = createGame({
   },
   sound: {
     cues: {
-      hit: { id: "hit", asset: { url: sfxUrl("impact.flesh.medium.00") }, volume: 0.72 },
-      "hit-light": { id: "hit-light", asset: { url: sfxUrl("impact.flesh.light.00") }, volume: 0.66 },
-      "hit-heavy": { id: "hit-heavy", asset: { url: sfxUrl("impact.flesh.heavy.01") }, volume: 0.8 },
-      "hit-special": { id: "hit-special", asset: { url: sfxUrl("impact.energy.medium.00") }, volume: 0.82 },
-      lose: { id: "lose", asset: { url: sfxUrl("stinger.lose.00") }, volume: 0.75 },
-      "amb-city-night": { id: "amb-city-night", bus: "ambience", loop: true, asset: { url: sfxUrl("ambience.city-night") }, volume: 0.32 },
-      "amb-city-day": { id: "amb-city-day", bus: "ambience", loop: true, asset: { url: sfxUrl("ambience.city-day") }, volume: 0.3 },
-      "amb-crowd-sports": { id: "amb-crowd-sports", bus: "ambience", loop: true, asset: { url: sfxUrl("ambience.crowd-sports") }, volume: 0.3 },
-      "amb-wind-open": { id: "amb-wind-open", bus: "ambience", loop: true, asset: { url: sfxUrl("ambience.wind-open") }, volume: 0.3 },
-      "amb-wind-high": { id: "amb-wind-high", bus: "ambience", loop: true, asset: { url: sfxUrl("ambience.wind-high") }, volume: 0.3 },
-      "amb-crowd-arena": { id: "amb-crowd-arena", bus: "ambience", loop: true, asset: { url: sfxUrl("ambience.crowd-arena") }, volume: 0.34 },
-      blocked: { id: "blocked", asset: { url: sfxUrl("impact.metal.light.00") }, volume: 0.6 },
-      special: { id: "special", asset: { url: sfxUrl("impact.energy.heavy.00") }, volume: 0.85 },
-      dash: { id: "dash", asset: { url: sfxUrl("whoosh.dash.00") }, volume: 0.5 },
-      throw: { id: "throw", asset: { url: sfxUrl("impact.flesh.heavy.00") }, volume: 0.7 },
-      tech: { id: "tech", asset: { url: sfxUrl("impact.metal.medium.00") }, volume: 0.7 },
-      ko: { id: "ko", asset: { url: sfxUrl("explosion.medium.00") }, volume: 0.85 },
-      "ko-voice": { id: "ko-voice", asset: { url: sfxUrl("creature.announcer.ko.00") }, volume: 0.9 },
-      win: { id: "win", asset: { url: sfxUrl("ui.reward.00") }, volume: 0.8 },
-      round: { id: "round", asset: { url: sfxUrl("creature.announcer.round.00") }, volume: 0.8 },
-      fight: { id: "fight", asset: { url: sfxUrl("creature.announcer.fight.00") }, volume: 0.9 },
-      denied: { id: "denied", asset: { url: sfxUrl("ui.error.00") }, volume: 0.5 }
+      // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/iron-crown). Hits and blocks fire
+      // constantly, so they have numbered variants picked at random (see hitVariant()).
+      hit: { id: "hit", asset: { url: packUrl("hit-1") }, volume: 0.6 },
+      "hit-2": { id: "hit-2", asset: { url: packUrl("hit-2") }, volume: 0.6 },
+      "hit-light": { id: "hit-light", asset: { url: packUrl("hit-light-1") }, volume: 0.5 },
+      "hit-light-2": { id: "hit-light-2", asset: { url: packUrl("hit-light-2") }, volume: 0.5 },
+      "hit-light-3": { id: "hit-light-3", asset: { url: packUrl("hit-light-3") }, volume: 0.5 },
+      "hit-heavy": { id: "hit-heavy", asset: { url: packUrl("hit-heavy-1") }, volume: 0.72 },
+      "hit-heavy-2": { id: "hit-heavy-2", asset: { url: packUrl("hit-heavy-2") }, volume: 0.72 },
+      "hit-special": { id: "hit-special", asset: { url: packUrl("hit-special") }, volume: 0.8 },
+      lose: { id: "lose", bus: "music", asset: { url: packUrl("lose") }, volume: 0.6 },
+      music: { id: "music", bus: "music", loop: true, asset: { url: packUrl("music-bed") }, volume: 0.26 },
+      "amb-city-night": { id: "amb-city-night", bus: "ambience", loop: true, asset: { url: packUrl("amb-city-night") }, volume: 0.22 },
+      "amb-city-day": { id: "amb-city-day", bus: "ambience", loop: true, asset: { url: packUrl("amb-city-day") }, volume: 0.22 },
+      "amb-crowd-sports": { id: "amb-crowd-sports", bus: "ambience", loop: true, asset: { url: packUrl("amb-crowd-sports") }, volume: 0.22 },
+      "amb-wind-open": { id: "amb-wind-open", bus: "ambience", loop: true, asset: { url: packUrl("amb-wind-open") }, volume: 0.22 },
+      "amb-wind-high": { id: "amb-wind-high", bus: "ambience", loop: true, asset: { url: packUrl("amb-wind-high") }, volume: 0.22 },
+      "amb-crowd-arena": { id: "amb-crowd-arena", bus: "ambience", loop: true, asset: { url: packUrl("amb-crowd-arena") }, volume: 0.25 },
+      blocked: { id: "blocked", asset: { url: packUrl("blocked-1") }, volume: 0.5 },
+      "blocked-2": { id: "blocked-2", asset: { url: packUrl("blocked-2") }, volume: 0.5 },
+      special: { id: "special", asset: { url: packUrl("special") }, volume: 0.75 },
+      dash: { id: "dash", asset: { url: packUrl("dash") }, volume: 0.4 },
+      throw: { id: "throw", asset: { url: packUrl("throw") }, volume: 0.7 },
+      tech: { id: "tech", asset: { url: packUrl("tech") }, volume: 0.65 },
+      ko: { id: "ko", asset: { url: packUrl("ko") }, volume: 0.85 },
+      "ko-voice": { id: "ko-voice", bus: "voice", asset: { url: packUrl("ko-voice") }, volume: 0.9 },
+      win: { id: "win", bus: "music", asset: { url: packUrl("win") }, volume: 0.65 },
+      round: { id: "round", bus: "voice", asset: { url: packUrl("round") }, volume: 0.85 },
+      fight: { id: "fight", bus: "voice", asset: { url: packUrl("fight") }, volume: 0.9 },
+      denied: { id: "denied", asset: { url: packUrl("denied") }, volume: 0.45 }
     }
   },
   juice: {
@@ -826,6 +842,7 @@ function playStageAmbience(stage: StageId): void {
   if (ambienceCue) fightingGame.sound?.stopCue(ambienceCue, 400);
   ambienceCue = next;
   void fightingGame.sound?.cue(next);
+  void fightingGame.sound?.cue("music");
 }
 
 // Escape resumes from the pause/sheet layer even while the app loop is paused.
@@ -1524,7 +1541,7 @@ function handleEvents(): void {
       });
       director.impact(0.42, 0.16);
       fightingGame.juice.fire("hit");
-      void fightingGame.sound?.cue(hitCueFor(ev.moveId));
+      void fightingGame.sound?.cue(hitVariant(hitCueFor(ev.moveId)));
       app.feel?.emit(isSpecialHit ? "hit-special" : isHeavyHit ? "hit-heavy" : "hit-light", { strength: 0.6 });
       if (ev.knockback) {
         target.body.applyKnockback([ev.knockback[0] * 3.0, Math.abs(ev.knockback[1]) * 2.4, 0]);
@@ -1557,7 +1574,7 @@ function handleEvents(): void {
       impactRig.trigger({ freezeSeconds: 0.056, trauma: 0.28, fovKickDeg: -0.9 });
       director.impact(0.16, 0.12);
       fightingGame.juice.fire("blocked");
-      void fightingGame.sound?.cue("blocked");
+      void fightingGame.sound?.cue(hitVariant("blocked"));
       app.feel?.emit("block", { strength: 0.3 });
       if (attacker.attack) attacker.attack.connected = true; // chains off block too
       if (ev.moveId?.endsWith("-special")) {
@@ -2586,6 +2603,8 @@ const unlockAmbience = (): void => {
   window.removeEventListener("keydown", unlockAmbience);
   window.removeEventListener("touchstart", unlockAmbience);
   void fightingGame.sound?.unlock().then(() => {
+    fightingGame.sound?.stopCue("music", 0);
+    void fightingGame.sound?.cue("music");
     if (!ambienceCue) return;
     fightingGame.sound?.stopCue(ambienceCue, 0);
     void fightingGame.sound?.cue(ambienceCue);

@@ -1,0 +1,225 @@
+{
+  "game": "shadowstep-gauntlet",
+  "music": [
+    {
+      "id": "music-main",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Energetic East Asian action-runner track for a ninja gauntlet run through a golden-hour village and forest: driving taiko drums, shamisen and koto riffs in a minor pentatonic scale, breathy shakuhachi melody, low string ostinato and light electronic pulse, 104 BPM, heroic and urgent, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-title",
+      "seconds": 48,
+      "loop": true,
+      "prompt": "Calm East Asian title-screen loop at sunset: slow koto plucks in a minor pentatonic scale, soft shakuhachi phrases, distant temple bell, gentle frame drum, warm low string drone, 72 BPM, contemplative and poised, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals"
+    },
+    {
+      "id": "sting-win",
+      "seconds": 6,
+      "loop": false,
+      "prompt": "Short victorious East Asian finish sting: taiko drum roll into a bright rising koto and shamisen run, ending on a sustained major pentatonic chord with a temple bell, triumphant, instrumental, clean ending, no vocals"
+    },
+    {
+      "id": "sting-lose",
+      "seconds": 5,
+      "loop": false,
+      "prompt": "Short defeat sting in East Asian style: low taiko hit, descending shakuhachi bend and a dark koto minor chord fading out, somber, instrumental, clean ending, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "jump",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Ninja leaping, quick cloth whoosh with a soft foot push-off on wooden boards, close, dry"
+    },
+    {
+      "id": "land",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Ninja landing on a stone path, soft heavy foot thump with a cloth rustle, close"
+    },
+    {
+      "id": "slide",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Ninja sliding low across a wooden floor, short fabric and sandal scrape whoosh, close"
+    },
+    {
+      "id": "dash",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Ninja speed dash, sharp fast air whoosh with a rising wind swish, close"
+    },
+    {
+      "id": "orb",
+      "seconds": 1,
+      "influence": 0.6,
+      "prompt": "Magical spinning spirit orb cast, swirling rising wind with a shimmering chime, mystical, close"
+    },
+    {
+      "id": "orb-hit",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Magic spirit orb striking an enemy, punchy energy burst impact with a sharp crackle, close"
+    },
+    {
+      "id": "gale",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Ninja wind-star technique, powerful rising gust of wind with a spinning shuriken whirr and a bright magical swell"
+    },
+    {
+      "id": "gale-hit",
+      "seconds": 1,
+      "influence": 0.65,
+      "prompt": "Huge gust of magical wind blasting into enemies, heavy whooshing impact with debris, medium distance outdoors"
+    },
+    {
+      "id": "clones",
+      "seconds": 0.9,
+      "influence": 0.6,
+      "prompt": "Ninja shadow clone technique, quick triple puff of smoke with a magical shimmering chime, close"
+    },
+    {
+      "id": "pickup",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Spirit charm pickup, single clear wooden chime and small bell ping, bright and warm, close and dry, game UI"
+    },
+    {
+      "id": "hurt",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Ninja hit by a blow, dull body punch thud with cloth impact and a short exhale grunt, close"
+    },
+    {
+      "id": "kill-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Katana slash striking a foe, sharp blade whoosh into a cloth and armor hit, close and dry"
+    },
+    {
+      "id": "kill-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Quick sword strike connecting, crisp blade swipe and solid impact thwack, close and dry"
+    },
+    {
+      "id": "kill-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Fast ninja strike knocking out a foe, steel swish and punchy body hit, close and dry"
+    },
+    {
+      "id": "heavy-kill",
+      "seconds": 1,
+      "influence": 0.65,
+      "prompt": "Defeating a heavily armored brute, deep heavy armor crash with a big blunt impact and clattering plates, close"
+    },
+    {
+      "id": "crate",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Glancing knock against a wooden crate, hollow wood thud and creak, close"
+    },
+    {
+      "id": "ram-bump",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Shoulder-bumping into a wooden cart, heavy wood thump with a rattle, close"
+    },
+    {
+      "id": "ram-crash",
+      "seconds": 1,
+      "influence": 0.65,
+      "prompt": "Crashing hard into a heavy wooden barricade, loud wood crunch with splintering and a deep thud, close"
+    },
+    {
+      "id": "crate-smash",
+      "seconds": 0.9,
+      "influence": 0.65,
+      "prompt": "Wooden crate smashed apart, sharp wood splintering crack and scattering planks, close"
+    },
+    {
+      "id": "unlock",
+      "seconds": 1.5,
+      "influence": 0.65,
+      "prompt": "New ninja ability unlocked, ascending four-note koto pluck arpeggio with a temple bell shimmer, rewarding"
+    },
+    {
+      "id": "form-1",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Ninja transforming into a new spirit form, rising mystical whoosh with a deep gong swell and sparkling chimes"
+    },
+    {
+      "id": "form-2",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Magical form change, swirling energy rise with a resonant metal bowl ring and wind shimmer"
+    },
+    {
+      "id": "warn",
+      "seconds": 0.5,
+      "influence": 0.75,
+      "prompt": "Danger warning, two quick sharp wooden clapper knocks, alert, close and dry"
+    },
+    {
+      "id": "step-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single soft ninja footstep on a stone path, light sandal tap, close and dry"
+    },
+    {
+      "id": "step-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single quick running footstep on packed earth and stone, soft tap, close and dry"
+    },
+    {
+      "id": "step-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single light running footstep on a wooden walkway, soft muffled tap, close and dry"
+    },
+    {
+      "id": "click",
+      "seconds": 0.5,
+      "influence": 0.75,
+      "prompt": "Menu confirm click, single short wooden block tock, clean, close and dry, game UI"
+    },
+    {
+      "id": "charge-scout",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Enemy scout dashing in, quick high whistle and fast footstep patter, alert cue, close"
+    },
+    {
+      "id": "charge-swordsman",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "prompt": "Enemy swordsman drawing a katana, crisp steel blade unsheathing ring, close"
+    },
+    {
+      "id": "charge-caster",
+      "seconds": 0.8,
+      "influence": 0.65,
+      "prompt": "Enemy mystic charging a spell, rising eerie magical hum with crackling energy, close"
+    },
+    {
+      "id": "charge-heavy",
+      "seconds": 0.8,
+      "influence": 0.65,
+      "prompt": "Heavy armored brute charging, low rumbling stomps and armor clank, ominous, close"
+    },
+    {
+      "id": "wind-loop",
+      "seconds": 5,
+      "influence": 0.55,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Steady rushing wind past a running figure, soft continuous outdoor air movement with light whoosh, no gusts, seamless loop"
+    }
+  ]
+}

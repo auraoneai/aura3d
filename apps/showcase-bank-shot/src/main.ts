@@ -5,7 +5,7 @@
 import { game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine";
 // PRD-09: createGame owns mount/lifecycle, HUD theme, touch preset and cues.
 import { installSafetyNet } from "@aura3d/debug";
-import { createAutoplayHarness, createGame, readAutoplayFlag, sfxUrl } from "@aura3d/engine/game";
+import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
 import hdriUrl from "../assets/env/studio_small_08_1k.hdr?url";
 import {
   buildBankScene,
@@ -35,6 +35,15 @@ import {
 } from "./gameplay/table";
 import { ballEulerFromBody } from "./gameplay/ball-visuals";
 import { strikeAudioMap, type StrikeAudioParams } from "./audio-map";
+
+/** ElevenLabs sample pack for this table; `{format}` is resolved by the sound engine's format probe. */
+const packUrl = (id: string): string => `/packs/bank-shot/${id}.{format}`;
+/** Number of recorded variants per frequent cue; variant 1 keeps the base cue id. */
+const CUE_VARIANTS: Partial<Record<string, number>> = { "ball-impact": 3, cushion: 2 };
+function variantOf<T extends string>(cue: T): T {
+  const k = 1 + Math.floor(Math.random() * (CUE_VARIANTS[cue] ?? 1));
+  return (k === 1 ? cue : `${cue}-${k}`) as T;
+}
 import { applyBankShotScenario } from "./scenarios";
 
 
@@ -120,6 +129,7 @@ const session = createBankSession({
   onClockExpired: () => {
     objective = say("Clock expired — rack lost. Press R to rerack.", "Clock expired — rack lost. Tap STRIKE to rerack.");
     void bankShotGame.hud.banner("RACK LOST", { holdMs: 2200 });
+    void bankShotGame.sound?.cue("rack-lost");
   }
 });
 const sim = session.sim;
@@ -201,11 +211,18 @@ const bankShotGame = createGame({
   },
   sound: {
     cues: {
-      "ball-impact": { id: "ball-impact", asset: { url: sfxUrl("impact.wood.medium.00") }, volume: 0.5 },
-      "cushion": { id: "cushion", asset: { url: sfxUrl("impact.wood.light.00") }, volume: 0.35 },
-      "pocket": { id: "pocket", asset: { url: sfxUrl("pickup.coin.00") }, volume: 0.6 },
-      "cue-strike": { id: "cue-strike", asset: { url: sfxUrl("impact.wood.medium.00") }, volume: 0.7 },
-      "bed": { id: "bed", asset: { url: sfxUrl("ambience.interior-hum") }, volume: 0.2, loop: true }
+      // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/bank-shot). Ball and cushion
+      // contacts fire many times a shot, so they have numbered variants picked at random.
+      "ball-impact": { id: "ball-impact", asset: { url: packUrl("ball-impact-1") }, volume: 0.42 },
+      "ball-impact-2": { id: "ball-impact-2", asset: { url: packUrl("ball-impact-2") }, volume: 0.42 },
+      "ball-impact-3": { id: "ball-impact-3", asset: { url: packUrl("ball-impact-3") }, volume: 0.42 },
+      "cushion": { id: "cushion", asset: { url: packUrl("cushion-1") }, volume: 0.3 },
+      "cushion-2": { id: "cushion-2", asset: { url: packUrl("cushion-2") }, volume: 0.3 },
+      "pocket": { id: "pocket", asset: { url: packUrl("pocket") }, volume: 0.6 },
+      "cue-strike": { id: "cue-strike", asset: { url: packUrl("cue-strike") }, volume: 0.7 },
+      "rack-won": { id: "rack-won", bus: "music", asset: { url: packUrl("sting-rack-clear") }, volume: 0.55 },
+      "rack-lost": { id: "rack-lost", bus: "music", asset: { url: packUrl("sting-rack-lost") }, volume: 0.5 },
+      "bed": { id: "bed", bus: "music", asset: { url: packUrl("music-bed") }, volume: 0.26, loop: true }
     }
   },
   juice: {
@@ -276,7 +293,7 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
 
 function cueDirection(event: "ball-impact" | "cushion" | "pocket" | "cue-strike"): void {
   requestedAudioEvents.add(event);
-  void bankShotGame.sound?.cue(event);
+  void bankShotGame.sound?.cue(variantOf(event));
 }
 
 // ---- runtime node handles --------------------------------------------------
@@ -309,9 +326,11 @@ function applyOutcome(outcome: ShotOutcome): void {
       ? say("Session clear. Press R to replay.", "Session clear. Tap STRIKE to replay.")
       : say("Rack clear. Press Space for the next rack.", "Rack clear. Tap STRIKE for the next rack.");
     void bankShotGame.hud.banner(rules.snapshot().sessionComplete ? "SESSION CLEAR" : "RACK CLEAR", { holdMs: 2600 });
+    void bankShotGame.sound?.cue("rack-won");
   } else if (outcome.rackLost) {
     objective = say("Rack lost. Press R to rerack.", "Rack lost. Tap STRIKE to rerack.");
     void bankShotGame.hud.banner("RACK LOST", { holdMs: 2200 });
+    void bankShotGame.sound?.cue("rack-lost");
   } else if (outcome.foul) {
     objective = say("Foul — ball in hand. Move with A/D/W/S, Space to place.", "Foul — ball in hand. Drag to move it, tap STRIKE to place.");
   } else if (outcome.pottedLegal.length > 0) {
@@ -486,7 +505,8 @@ function publishEvidence(): void {
   const diagnostics = app.diagnostics();
   const sound = bankShotGame.sound?.evidence;
   for (const node of sound?.playingNodes ?? []) {
-    if (DIRECTION_AUDIO_EVENTS.has(node.cue)) playedAudioEvents.add(node.cue);
+    const event = node.cue.replace(/-\d$/, "");
+    if (DIRECTION_AUDIO_EVENTS.has(event)) playedAudioEvents.add(event);
   }
   const evidence = app.evidence({
     input,

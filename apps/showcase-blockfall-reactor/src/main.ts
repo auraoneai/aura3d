@@ -20,7 +20,16 @@ import {
   type AuraTransformSpec
 } from "@aura3d/engine";
 import { installSafetyNet } from "@aura3d/debug";
-import { createAutoplayHarness, createGame, readAutoplayFlag, sfxUrl } from "@aura3d/engine/game";
+import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
+
+/** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
+const packUrl = (id: string): string => `/packs/blockfall-reactor/${id}.{format}`;
+/** Recorded variants per frequent cue; variant 1 keeps the base cue id. */
+const CUE_VARIANTS: Partial<Record<string, number>> = { move: 3, rotate: 2, "tile-lock": 3 };
+function variantOf<T extends string>(cue: T): T {
+  const k = 1 + Math.floor(Math.random() * (CUE_VARIANTS[cue] ?? 1));
+  return (k === 1 ? cue : `${cue}-${k}`) as T;
+}
 import { assets } from "./aura-assets.route";
 import {
   BOARD_HEIGHT,
@@ -198,15 +207,23 @@ const blockfallGame = createGame({
   },
   sound: {
     cues: {
-      move: { id: "move", asset: { url: sfxUrl("ui.toggle.00") }, volume: 0.3 },
-      rotate: { id: "rotate", asset: { url: sfxUrl("ui.toggle.01") }, volume: 0.35 },
-      "hard-drop": { id: "hard-drop", asset: { url: sfxUrl("impact.wood.medium.00") }, volume: 0.6 },
-      "line-clear": { id: "line-clear", asset: { url: sfxUrl("pickup.coin.00") }, volume: 0.8 },
-      "game-over": { id: "game-over", asset: { url: sfxUrl("stinger.lose.00") }, volume: 0.8 },
-      "tile-lock": { id: "tile-lock", asset: { url: sfxUrl("impact.wood.light.00") }, volume: 0.5 },
-      "quad-clear": { id: "quad-clear", asset: { url: sfxUrl("stinger.win.00") }, volume: 0.85 },
-      "level-up": { id: "level-up", asset: { url: sfxUrl("stinger.level-start.00") }, volume: 0.7 },
-      "reactor-hum": { id: "reactor-hum", asset: { url: sfxUrl("ambience.interior-hum") }, volume: 0.25, loop: true }
+      // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/blockfall-reactor). Move, rotate
+      // and lock fire on most inputs, so they have numbered variants picked at random.
+      move: { id: "move", asset: { url: packUrl("move-1") }, volume: 0.22 },
+      "move-2": { id: "move-2", asset: { url: packUrl("move-2") }, volume: 0.22 },
+      "move-3": { id: "move-3", asset: { url: packUrl("move-3") }, volume: 0.22 },
+      rotate: { id: "rotate", asset: { url: packUrl("rotate-1") }, volume: 0.28 },
+      "rotate-2": { id: "rotate-2", asset: { url: packUrl("rotate-2") }, volume: 0.28 },
+      "hard-drop": { id: "hard-drop", asset: { url: packUrl("hard-drop") }, volume: 0.55 },
+      "line-clear": { id: "line-clear", asset: { url: packUrl("line-clear") }, volume: 0.65 },
+      "game-over": { id: "game-over", asset: { url: packUrl("game-over") }, volume: 0.7 },
+      "tile-lock": { id: "tile-lock", asset: { url: packUrl("tile-lock-1") }, volume: 0.4 },
+      "tile-lock-2": { id: "tile-lock-2", asset: { url: packUrl("tile-lock-2") }, volume: 0.4 },
+      "tile-lock-3": { id: "tile-lock-3", asset: { url: packUrl("tile-lock-3") }, volume: 0.4 },
+      "quad-clear": { id: "quad-clear", asset: { url: packUrl("quad-clear") }, volume: 0.8 },
+      "level-up": { id: "level-up", asset: { url: packUrl("level-up") }, volume: 0.65 },
+      "reactor-hum": { id: "reactor-hum", bus: "ambience", asset: { url: packUrl("reactor-hum") }, volume: 0.16, loop: true },
+      music: { id: "music", bus: "music", asset: { url: packUrl("music-bed") }, volume: 0.28, loop: true }
     }
   },
   juice: {
@@ -227,6 +244,7 @@ if (!maybeInput) throw new Error("blockfall-reactor failed to create runtime-own
 const input = maybeInput;
 blockfallGame.start();
 void blockfallGame.sound?.cue("reactor-hum");
+void blockfallGame.sound?.cue("music");
 
 // Framing follows the viewport aspect: the whole cabinet in landscape, the well lifted above the touch pad in portrait.
 let framing: ReactorFraming = framingFor(viewportAspect());
@@ -694,7 +712,7 @@ function renderBoard(state: KitState, dt: number): void {
 
 function cueDirectionEvent(event: "tile-lock" | "quad-clear" | "level-up"): void {
   requestedAudioEvents.add(event);
-  void blockfallGame.sound?.cue(event);
+  void blockfallGame.sound?.cue(variantOf(event));
 }
 
 function recordKitEvents(state: KitState): void {
@@ -740,7 +758,7 @@ function recordKitEvents(state: KitState): void {
         })
       };
     }
-    if (event.type === "move" || event.type === "rotate") void blockfallGame.sound?.cue(event.type);
+    if (event.type === "move" || event.type === "rotate") void blockfallGame.sound?.cue(variantOf(event.type));
     if (event.type === "hard-drop" || event.type === "line-clear" || event.type === "game-over") {
       blockfallGame.juice.fire(event.type);
       void blockfallGame.sound?.cue(event.type);
@@ -839,7 +857,8 @@ function renderHud(state: KitState): void {
 function audioEvidence(): BlockfallReactorEvidence["audio"] {
   const sound = blockfallGame.sound?.evidence;
   for (const node of sound?.playingNodes ?? []) {
-    if (DIRECTION_AUDIO_EVENTS.has(node.cue)) playedAudioEvents.add(node.cue);
+    const event = node.cue.replace(/-\d$/, "");
+    if (DIRECTION_AUDIO_EVENTS.has(event)) playedAudioEvents.add(event);
   }
   return {
     requestedEvents: [...requestedAudioEvents].sort(),

@@ -1,0 +1,105 @@
+{
+  "game": "top-tennis",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Elegant modern sports-broadcast underscore for a world tour tennis match: crisp pizzicato strings, light felt piano, soft brushed electronic percussion, warm synth pad, 104 BPM, poised and confident, medium-low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "racket-hit-1",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "prompt": "Tennis racket strings striking a felt tennis ball hard on a forehand drive, crisp taut string pop with a hollow ball thock, close microphone, outdoor stadium court, single hit"
+    },
+    {
+      "id": "racket-hit-2",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "prompt": "Tennis racket strings hitting a tennis ball on a clean backhand, tight string ping and felt ball pock, close microphone, outdoor court, single hit"
+    },
+    {
+      "id": "racket-hit-3",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "prompt": "Powerful tennis serve impact, racket strings smashing a felt ball, sharp string crack, close microphone, open-air stadium, single hit"
+    },
+    {
+      "id": "ball-bounce-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Pressurised tennis ball bouncing once on a hard acrylic court, short rubbery felt thump, close microphone, outdoor stadium, single bounce"
+    },
+    {
+      "id": "ball-bounce-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Tennis ball single bounce on a hard court surface, dull hollow pock, slightly softer, close microphone, outdoor, single bounce"
+    },
+    {
+      "id": "ball-bounce-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Fast tennis ball skidding bounce on a hard court, punchy felt thud, close microphone, open air, single bounce"
+    },
+    {
+      "id": "ball-toss",
+      "seconds": 0.5,
+      "influence": 0.5,
+      "prompt": "Tennis player tossing a ball up for a serve, soft felt ball leaving the palm and a faint cloth rustle, very quiet, close microphone, outdoor court"
+    },
+    {
+      "id": "net-cord",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "prompt": "Tennis ball clipping the top tape of a tennis net, soft taut cord thwap and net rattle, close microphone, outdoor court, single hit"
+    },
+    {
+      "id": "backstop",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Tennis ball thudding into a padded canvas backstop wall at the back of a stadium court, muffled fabric thump, medium distance, single hit"
+    },
+    {
+      "id": "fault-beep",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Electronic line-call system fault beep at a tennis stadium, single short mid-pitch tone through a stadium speaker, slight outdoor reverb, no voice"
+    },
+    {
+      "id": "pa-sting",
+      "seconds": 2.5,
+      "influence": 0.6,
+      "prompt": "Short stadium public address chime sting announcing the start of a tennis match, bright two-note electronic chime through large outdoor PA speakers with natural stadium reverb, no voice"
+    },
+    {
+      "id": "point-won",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Short bright rising two-note mallet and synth bell sting for winning a point in a sports broadcast, clean, positive, dry studio, no voice"
+    },
+    {
+      "id": "point-lost",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Short soft falling two-note mallet sting for losing a point in a sports broadcast, muted, gentle, dry studio, no voice"
+    },
+    {
+      "id": "crowd-bed",
+      "seconds": 22,
+      "influence": 0.5,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Tennis stadium crowd ambience between points, thousands of spectators murmuring quietly, distant rustling, occasional faint shuffle, large open-air stadium, no distinct words, seamless loop"
+    },
+    {
+      "id": "applause",
+      "seconds": 4,
+      "influence": 0.6,
+      "prompt": "Tennis stadium crowd applause after a great point, warm burst of clapping from thousands of spectators with a few cheers, then tapering off, large open-air stadium, no words"
+    }
+  ]
+}

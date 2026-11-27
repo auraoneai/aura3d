@@ -1,0 +1,636 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "ion-circuit",
+  "entries": [
+    {
+      "id": "barrel",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ca442f9609632733",
+      "prompt": "Explosive fuel canister detonating, deep heavy boom with a fiery whoosh and metal shrapnel, outdoor rocky canyon, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:39.301Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -16.2,
+      "sourceTruePeakDb": -0.52,
+      "gainDb": -0.48,
+      "files": {
+        "opus": "assets/packs/ion-circuit/barrel.opus.webm",
+        "m4a": "assets/packs/ion-circuit/barrel.m4a",
+        "url": "/packs/ion-circuit/barrel.{format}"
+      },
+      "sha256": {
+        "source": "b0cac83b0fc0d370314a091481806bbe54b52ef66e7ccb9f2a4fb5cbd04df2b8",
+        "opus": "4b0a374596a6cfb04eecc95de3520fdd1c0704ef41457b1ce6a5384babb71242",
+        "m4a": "bd62b426b5fcbbbae646b9ff0744b42a0082943640b2df33628075c3ed32497e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "boost-pad",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "57303ce38a8786fb",
+      "prompt": "Anti-gravity drone hitting a boost pad, rising electric whoosh and energy surge with a sharp zap at the start, sci-fi",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:53.983Z",
+      "durationSeconds": 1,
+      "sourceLufs": -10.4,
+      "sourceTruePeakDb": 0.34,
+      "gainDb": -1.34,
+      "files": {
+        "opus": "assets/packs/ion-circuit/boost-pad.opus.webm",
+        "m4a": "assets/packs/ion-circuit/boost-pad.m4a",
+        "url": "/packs/ion-circuit/boost-pad.{format}"
+      },
+      "sha256": {
+        "source": "7812845fa829959bfa9232eb76460aa66769ad619497f8e2b2e722a37f67de0c",
+        "opus": "faea4ff150ee1143e96b417bdf01f1b1d425c0e562a15d40182f98ef190a8e84",
+        "m4a": "98f9beea36adf3f7e12c78f047ffed780d6a6cfb144487c80d9a79c6d9bd88c9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "checkpoint",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "aa81c38c424b5232",
+      "prompt": "Passing a racing checkpoint gate, quick rising electronic chirp with a soft whoosh, sci-fi, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:49.919Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -6.25,
+      "sourceTruePeakDb": -0.6,
+      "gainDb": -0.4,
+      "files": {
+        "opus": "assets/packs/ion-circuit/checkpoint.opus.webm",
+        "m4a": "assets/packs/ion-circuit/checkpoint.m4a",
+        "url": "/packs/ion-circuit/checkpoint.{format}"
+      },
+      "sha256": {
+        "source": "20edc79591f61f9c7a210d24459d54cc8b5fc6b7fc3c8d0983481a9516635375",
+        "opus": "f527c41e3971cf9caa878500847f10c0f53a6ec02148ff4bc7857648e926fee1",
+        "m4a": "4d9daa97165fa57f0b4d21f44f9dc4eb0e5ce970fe176d2e427bc9c31b22adfb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "count",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9b85e098f40860f8",
+      "prompt": "Race countdown beep, single clean electronic tone blip, sci-fi start-light sound, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:45.475Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -9.78,
+      "sourceTruePeakDb": -0.08,
+      "gainDb": -0.92,
+      "files": {
+        "opus": "assets/packs/ion-circuit/count.opus.webm",
+        "m4a": "assets/packs/ion-circuit/count.m4a",
+        "url": "/packs/ion-circuit/count.{format}"
+      },
+      "sha256": {
+        "source": "5e6e50c026b57819d984bf363a7819a29fcad651c4646b5622bea4f69cb486b8",
+        "opus": "063d232b04d8e40e701f5547496ab4e89e052d55d92a6cb82ddb64d1a00db919",
+        "m4a": "99979077d5af7b710fd01bfc111af3d16107b21f1f783197c39e42b383b98e1e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "aa8928bab9fe20b6",
+      "prompt": "Hovering racing drone crashing into a rock wall, heavy metal impact crunch with electric sparks and a power-failure whine, outdoor canyon",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:57.880Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -12.26,
+      "sourceTruePeakDb": 0.78,
+      "gainDb": -1.78,
+      "files": {
+        "opus": "assets/packs/ion-circuit/crash.opus.webm",
+        "m4a": "assets/packs/ion-circuit/crash.m4a",
+        "url": "/packs/ion-circuit/crash.{format}"
+      },
+      "sha256": {
+        "source": "7bd11c93e4a08d18150603ae30b6106f9882618e16856362a9632315819adab1",
+        "opus": "6c7260f1b71fc7fdc1a94b0737b2c139e27d8b4df93efd4284ac34dcfe2ebab0",
+        "m4a": "ee79105802f8174e2edd845ac0105149b72e8bccac7c862a7d3c9720cbe79cd0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dnf",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c7bfd60c047e64c8",
+      "prompt": "Race failed sting, three descending synth tones with a low electronic power-down, disappointing, sci-fi game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:59.763Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -3.56,
+      "sourceTruePeakDb": -0.13,
+      "gainDb": -0.87,
+      "files": {
+        "opus": "assets/packs/ion-circuit/dnf.opus.webm",
+        "m4a": "assets/packs/ion-circuit/dnf.m4a",
+        "url": "/packs/ion-circuit/dnf.{format}"
+      },
+      "sha256": {
+        "source": "51b29f36d40318850cd35c9ead761a8b6c798b8dd22df46e10916442b5b3a614",
+        "opus": "488a2df5bdfd28b7a7e83b45685f4675184255f64fb2100b1aa03a0e7703aa81",
+        "m4a": "d78f0cd833bb1b2e3f6190d2011dc2d324eb0e52fc04781686ff7ffe65ba0e0e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "engine-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "6339831dc897dc7a",
+      "prompt": "Anti-gravity racing drone engine hum, steady electric turbine whine with a pulsing low thrum, constant pitch, sci-fi hovercraft, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:04.198Z",
+      "durationSeconds": 4,
+      "sourceLufs": -14.22,
+      "sourceTruePeakDb": -1.06,
+      "gainDb": -5.78,
+      "files": {
+        "opus": "assets/packs/ion-circuit/engine-loop.opus.webm",
+        "m4a": "assets/packs/ion-circuit/engine-loop.m4a",
+        "url": "/packs/ion-circuit/engine-loop.{format}"
+      },
+      "sha256": {
+        "source": "be2cc5c7311059af0fa3ee632884987e209e7bb2ffc101fd1059261efc5d2243",
+        "opus": "4075418594a90ae758fbd954bbef745836571004bcb4d20cbd52a54baad548d1",
+        "m4a": "4e86e5e0980b84dfee46099334ef5a239abaae4f433af3a0b23a9b2622129533"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fire-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fb949cccf9bb0679",
+      "prompt": "Small sci-fi energy blaster shot from a racing drone, short sharp electric zap pew, tight and punchy, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:27.694Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.58,
+      "sourceTruePeakDb": 0.45,
+      "gainDb": -1.45,
+      "files": {
+        "opus": "assets/packs/ion-circuit/fire-1.opus.webm",
+        "m4a": "assets/packs/ion-circuit/fire-1.m4a",
+        "url": "/packs/ion-circuit/fire-1.{format}"
+      },
+      "sha256": {
+        "source": "71b8222491bf2238962dc0431271cbbcdf8a6edb4c46b641f64d59c4afe0caf5",
+        "opus": "77a1bec2fab530b1ffa96ae2f53b763fb7684f9c4227ac105bb86fe3606a52d1",
+        "m4a": "fddc0fd47b0c3731c96ecaa6a0d38a48c7abf591cbabf159f511cccce0d628bb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fire-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9c89275163902a79",
+      "prompt": "Rapid-fire plasma bolt shot, quick high electric laser zip, short and crisp, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:29.777Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.05,
+      "sourceTruePeakDb": 0.59,
+      "gainDb": -1.59,
+      "files": {
+        "opus": "assets/packs/ion-circuit/fire-2.opus.webm",
+        "m4a": "assets/packs/ion-circuit/fire-2.m4a",
+        "url": "/packs/ion-circuit/fire-2.{format}"
+      },
+      "sha256": {
+        "source": "d0a7dd9187b11f53b06b71fd9cfd2403048224a0be236817a034108870820fe1",
+        "opus": "8a2c3f05c06e01caa40f7e5f8a4b5aa0ab8861e983538d721006a9a3b85a14d0",
+        "m4a": "9865ea45693a6f55006dc645a0a4dba483f5cec59ff9e89954d7f554115fa3c6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fire-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2800327ea2d53657",
+      "prompt": "Light pulse-cannon shot, short descending electric zap with a tiny crackle, punchy, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:31.578Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.97,
+      "sourceTruePeakDb": -0.07,
+      "gainDb": -0.93,
+      "files": {
+        "opus": "assets/packs/ion-circuit/fire-3.opus.webm",
+        "m4a": "assets/packs/ion-circuit/fire-3.m4a",
+        "url": "/packs/ion-circuit/fire-3.{format}"
+      },
+      "sha256": {
+        "source": "bb89562a3be5c634a203014b8bf4fdebee2b1f64c54fe6dbb7998fef1db8d1d2",
+        "opus": "aed035b901099494abc8f8ead89c6f291691250da9a43678f3480b4ad90188a8",
+        "m4a": "c6317ba81d9bdbc56d3cefc056d2f98d48dd5b15c74a53fd0989d1cf14ca8cbb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "go",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3960e22997d1943e",
+      "prompt": "Race start GO signal, bright higher electronic tone with a quick rising synth swell, sci-fi start-light sound, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:47.762Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -8.18,
+      "sourceTruePeakDb": 0.14,
+      "gainDb": -1.14,
+      "files": {
+        "opus": "assets/packs/ion-circuit/go.opus.webm",
+        "m4a": "assets/packs/ion-circuit/go.m4a",
+        "url": "/packs/ion-circuit/go.{format}"
+      },
+      "sha256": {
+        "source": "8175bf4c9375b3dd7236c6b14132937f7b94020a2bc0e53e7d725fa32116c7c4",
+        "opus": "947fb2072b152f797e909963c3f5a34f2fa612301b00fa27d72b39978468a194",
+        "m4a": "ba43568db15e63baa02edd913340c29cb3cbd7c8df1598de97b97251c443e615"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2611233e4753c4c9",
+      "prompt": "Plasma bolt hitting an armored metal sentry, sharp electric spark crack on metal, short, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:33.424Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -14.94,
+      "sourceTruePeakDb": 0.53,
+      "gainDb": -1.53,
+      "files": {
+        "opus": "assets/packs/ion-circuit/hit-1.opus.webm",
+        "m4a": "assets/packs/ion-circuit/hit-1.m4a",
+        "url": "/packs/ion-circuit/hit-1.{format}"
+      },
+      "sha256": {
+        "source": "a4cd0d23ca644070f870457128002624bc8e11c4891908c8b7769b1c635cb603",
+        "opus": "ccdb51a25963fdd3cf68ce457f250a96a9696b4730f00d79dc362ef8e92ed8c1",
+        "m4a": "0f9b7e395e5721267827362c2d26b26a2f3e2b939709071bda39d189b1ffb341"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b7f85d9388407080",
+      "prompt": "Energy shot impact on a steel drone hull, metallic clank with an electric fizz, short, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:35.440Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -30.45,
+      "sourceTruePeakDb": -11.35,
+      "gainDb": 10.35,
+      "files": {
+        "opus": "assets/packs/ion-circuit/hit-2.opus.webm",
+        "m4a": "assets/packs/ion-circuit/hit-2.m4a",
+        "url": "/packs/ion-circuit/hit-2.{format}"
+      },
+      "sha256": {
+        "source": "ad43bc586346b765f501eed3e4af210ee8a552694461854d7a89a970394cc74b",
+        "opus": "61416a1c6a9e1f29d15c54173130297215e079398b9cdde7b91902e4cbb5afc8",
+        "m4a": "016ae0fdde0debd13ed49a94cfec19dd60e48467ce9facdf407d495bc4a75f52"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "kill",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9a5e7ba315447cee",
+      "prompt": "Sci-fi sentry turret destroyed, punchy electric explosion with metal debris and a descending power-down whine, medium distance, outdoor canyon",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:37.289Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -9.45,
+      "sourceTruePeakDb": 0.57,
+      "gainDb": -1.57,
+      "files": {
+        "opus": "assets/packs/ion-circuit/kill.opus.webm",
+        "m4a": "assets/packs/ion-circuit/kill.m4a",
+        "url": "/packs/ion-circuit/kill.{format}"
+      },
+      "sha256": {
+        "source": "6a89161f4463d373423d048ceacdc511e51daf52a6a693f18003056d5060408d",
+        "opus": "6414868fe9e535ee8dcd8114df427db4ef0915e67d0931f44ffd735aa132d174",
+        "m4a": "5e172e580b474fee0681ea3e0a6cc12475289bd407c0f598f4506151533baab2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "lap",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d5d34805652fa83d",
+      "prompt": "New lap chime in a futuristic race, two-note rising synth bell with a short shimmer, clean, sci-fi game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:51.944Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -14.66,
+      "sourceTruePeakDb": -4.2,
+      "gainDb": 3.2,
+      "files": {
+        "opus": "assets/packs/ion-circuit/lap.opus.webm",
+        "m4a": "assets/packs/ion-circuit/lap.m4a",
+        "url": "/packs/ion-circuit/lap.{format}"
+      },
+      "sha256": {
+        "source": "73c5b21340ef2a75082293b31e687bcd2dedcef12b14fd03e0a60b3e3b982fd3",
+        "opus": "c8235bce93f435ac4f81cb2e39b7cc9e7dd289753626338b3d3fd5e524eda257",
+        "m4a": "8c65e39c6171f122a5886ece9e32a9f9d922a19a6eeda6ec6c33fc84243bbd37"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "medal",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f64ed6fc3b430cf5",
+      "prompt": "Futuristic medal award chime, ascending four-note crystalline synth bell arpeggio with a shimmering reverb tail, triumphant, sci-fi game reward",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:43.601Z",
+      "durationSeconds": 1.76,
+      "sourceLufs": -12.42,
+      "sourceTruePeakDb": 0.03,
+      "gainDb": -1.03,
+      "files": {
+        "opus": "assets/packs/ion-circuit/medal.opus.webm",
+        "m4a": "assets/packs/ion-circuit/medal.m4a",
+        "url": "/packs/ion-circuit/medal.{format}"
+      },
+      "sha256": {
+        "source": "c5c06b7d35e4a56d3ba178ccd113906182553c4631e6e8bb44554229bb5f777c",
+        "opus": "edd83503f512a612c805a6e278eb8d0e8bc6cc5b8ebd09a9fb1f871fd1d8aba3",
+        "m4a": "1da453ac7c0e95f9896d1470124a872f2a3ed860735b70fad63ad48ba09a89c5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "18ea71c7696416ce",
+      "prompt": "Driving cyber-electro racing track for an anti-gravity drone race through an alien twilight canyon: pulsing sawtooth bass sequence, punchy four-on-the-floor electronic drums, crisp hi-hats, glassy arpeggiated synth leads, wide dark synth pads, 140 BPM, tense, fast and propulsive, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:06.885Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -11.61,
+      "sourceTruePeakDb": -0.05,
+      "gainDb": -4.39,
+      "files": {
+        "opus": "assets/packs/ion-circuit/music-main.opus.webm",
+        "m4a": "assets/packs/ion-circuit/music-main.m4a",
+        "url": "/packs/ion-circuit/music-main.{format}"
+      },
+      "sha256": {
+        "source": "c8fdf0e0d2f1f4ac1e4e3f5f6e2b608202f1ed7e16f3bfcdd664fd8c057c5c9a",
+        "opus": "04d02cb93351067d6d0ac1df7718550f751d08d3bfd119984f12dd2da70efc67",
+        "m4a": "ddf4f31037062423ffa912b93108e64c9c4a83610550dfafd04f21b403e576c5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "c3223f1af0b20819",
+      "prompt": "Atmospheric cyber-electro menu loop for a futuristic drone racing game: slow pulsing analog bass, soft filtered arpeggio, airy dark synth pads, sparse electronic percussion, 100 BPM, cool, anticipatory, low energy, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:19.068Z",
+      "durationSeconds": 48.065,
+      "sourceLufs": -17.25,
+      "sourceTruePeakDb": -4.6,
+      "gainDb": 1.25,
+      "files": {
+        "opus": "assets/packs/ion-circuit/music-title.opus.webm",
+        "m4a": "assets/packs/ion-circuit/music-title.m4a",
+        "url": "/packs/ion-circuit/music-title.{format}"
+      },
+      "sha256": {
+        "source": "a168aafb0d88947eb1f22c7be5becb6f387a26cbf8d34723aae8a931e3747a2a",
+        "opus": "d8d85abb84403d98b5495a10654890736503612bfdfd9bc6604fce0afbac8bb3",
+        "m4a": "29c6a1a108232be88bd4357b24ffaa3406e2e4950f3aa13753da9703a7306972"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "overheat",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d6c8ee1368aae7f0",
+      "prompt": "Weapon overheating warning, harsh descending electronic buzz with a steam vent hiss, sci-fi cockpit, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:41.760Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -5.87,
+      "sourceTruePeakDb": 1.13,
+      "gainDb": -2.13,
+      "files": {
+        "opus": "assets/packs/ion-circuit/overheat.opus.webm",
+        "m4a": "assets/packs/ion-circuit/overheat.m4a",
+        "url": "/packs/ion-circuit/overheat.{format}"
+      },
+      "sha256": {
+        "source": "58ad83f6f8b0a751bf186dd80897b35cd5e6592cd90bfd755305f565682d36ab",
+        "opus": "f00e77d330e49c7694b03ed279f36519b18f44cd1c672d9aa3e3065540656ae9",
+        "m4a": "7cf90d51b5b8cd2ac93885b1a461593e63b57dbd4b5b6362a78d134ad355ded1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "50d57484ea01e04d",
+      "prompt": "Energy cell pickup, quick rising glassy electronic ping, bright, sci-fi game UI, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:55.816Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.73,
+      "sourceTruePeakDb": -5.08,
+      "gainDb": 4.08,
+      "files": {
+        "opus": "assets/packs/ion-circuit/pickup.opus.webm",
+        "m4a": "assets/packs/ion-circuit/pickup.m4a",
+        "url": "/packs/ion-circuit/pickup.{format}"
+      },
+      "sha256": {
+        "source": "5183af190bb1475182f438dc9ae874070bd34e2128b032e3e8268f2d6a01a9e4",
+        "opus": "2fbffead3890edfc9135453087141dfa02b9c9f4aaf809654a939984aad11595",
+        "m4a": "cf7af9a301569f905b204f34f9510101be06bcb5b8b728f2ebe5785f8fea3aad"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-results",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "6b92bbbbe8993af3",
+      "prompt": "Short futuristic race-finish sting: rising synth arpeggio and electronic drum fill resolving on a wide bright synth chord with a shimmering tail, 140 BPM, victorious, instrumental, clean ending, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:25.549Z",
+      "durationSeconds": 9.091,
+      "sourceLufs": -11.76,
+      "sourceTruePeakDb": -0.69,
+      "gainDb": -4.24,
+      "files": {
+        "opus": "assets/packs/ion-circuit/sting-results.opus.webm",
+        "m4a": "assets/packs/ion-circuit/sting-results.m4a",
+        "url": "/packs/ion-circuit/sting-results.{format}"
+      },
+      "sha256": {
+        "source": "d64fb700a62a61fd1770e6792872ce1ff49651775b366187514762ecd5ee4c06",
+        "opus": "9147a5fd09676bf38d2bfe2b3123d79cf8a443d3e471b72c3d17d2c058093d03",
+        "m4a": "8764c45414dd377d3698d407761362297770870e5be51b2bb8fa4e26c19c793a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

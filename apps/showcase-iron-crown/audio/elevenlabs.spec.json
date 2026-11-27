@@ -1,0 +1,35 @@
+{
+  "game": "iron-crown",
+  "music": [
+    { "id": "music-bed", "seconds": 120, "loop": true, "prompt": "Dark industrial arena fight score for a tournament under a single spotlight: pounding taiko and big orchestral drums, distorted low cello and bass ostinato, hammered anvil metal percussion, brooding brass swells, gritty synth pulse, 140 BPM, tense, aggressive and focused, steady high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" },
+    { "id": "win", "seconds": 4, "loop": false, "prompt": "Short triumphant fighting tournament victory sting: huge brass fanfare over pounding taiko drums and an anvil strike, crowd-roar-like orchestral swell, heroic, instrumental, no vocals, ends cleanly" },
+    { "id": "lose", "seconds": 4, "loop": false, "prompt": "Short dark fighting tournament defeat sting: low brass and cellos in a heavy falling minor phrase, single deep drum hit and metal clang fading out, grim, instrumental, no vocals, ends cleanly" }
+  ],
+  "sfx": [
+    { "id": "hit-light-1", "seconds": 0.5, "influence": 0.7, "prompt": "Quick light punch landing on a body, sharp snappy fist slap on clothing, close-mic, dry fighting game impact" },
+    { "id": "hit-light-2", "seconds": 0.5, "influence": 0.7, "prompt": "Fast jab hitting a fighter, crisp short flesh smack, close-mic, dry fighting game impact" },
+    { "id": "hit-light-3", "seconds": 0.5, "influence": 0.7, "prompt": "Light kick connecting with a torso, quick thwack with a cloth rustle, close-mic, dry fighting game impact" },
+    { "id": "hit-1", "seconds": 0.6, "influence": 0.7, "prompt": "Solid punch landing hard on a body, meaty thump with a sharp crack, close-mic, dry fighting game impact" },
+    { "id": "hit-2", "seconds": 0.6, "influence": 0.7, "prompt": "Strong kick hitting a fighter's ribs, punchy deep smack, close-mic, dry fighting game impact" },
+    { "id": "hit-heavy-1", "seconds": 0.8, "influence": 0.65, "prompt": "Crushing heavy blow landing on a fighter, deep bone-jarring body thud with a cracking whip snap and low boom, close-mic, cinematic fighting game impact" },
+    { "id": "hit-heavy-2", "seconds": 0.8, "influence": 0.65, "prompt": "Powerful roundhouse kick slamming into a body, huge meaty impact with a low thump tail, close-mic, cinematic fighting game impact" },
+    { "id": "hit-special", "seconds": 1.2, "influence": 0.6, "prompt": "Super move strike connecting, massive impact with a burst of fiery energy, molten metal sparks crackling and a deep resonant boom, cinematic fighting game" },
+    { "id": "blocked-1", "seconds": 0.5, "influence": 0.7, "prompt": "Strike blocked by iron arm guards, sharp metallic clank with a dull padded thud, close-mic, dry fighting game" },
+    { "id": "blocked-2", "seconds": 0.5, "influence": 0.7, "prompt": "Punch blocked on a forearm gauntlet, short metal clang and grunt-free cloth thump, close-mic, dry fighting game" },
+    { "id": "special", "seconds": 1.2, "influence": 0.6, "prompt": "Fighter powering up a special move, rising roar of forge fire and crackling energy ending in a sharp release whoosh, cinematic, short" },
+    { "id": "dash", "seconds": 0.5, "influence": 0.7, "prompt": "Fast forward dash of a fighter, quick cloth swoosh and sharp foot scuff on stone floor, close-mic, dry" },
+    { "id": "throw", "seconds": 1.0, "influence": 0.65, "prompt": "Fighter grabbed and slammed to a stone floor, cloth grab rustle then a heavy body crash thud, close-mic, cinematic fighting game" },
+    { "id": "tech", "seconds": 0.6, "influence": 0.65, "prompt": "Throw broken in a fighting game, two fighters' hands slapping apart with a sharp clap and bright metallic ring, close-mic, dry" },
+    { "id": "ko", "seconds": 2.0, "influence": 0.6, "prompt": "Knockout final blow in a fighting game: enormous impact boom with a metal anvil ring, slow-motion low whoosh and rumbling tail, cinematic" },
+    { "id": "ko-voice", "seconds": 1.5, "influence": 0.75, "prompt": "Deep male arena announcer shouting the letters K O, booming and dramatic with large hall reverb, single shout" },
+    { "id": "round", "seconds": 1.5, "influence": 0.75, "prompt": "Deep male arena announcer calling out the word Round, booming and dramatic with large hall reverb, single word" },
+    { "id": "fight", "seconds": 1.2, "influence": 0.75, "prompt": "Deep male arena announcer shouting the word Fight, booming and intense with large hall reverb, single word" },
+    { "id": "denied", "seconds": 0.5, "influence": 0.7, "prompt": "Short low dull buzzer error tone, game menu action denied, very short, dry" },
+    { "id": "amb-city-night", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Rooftop high above a big city at night, distant traffic hum, faint sirens far away, light wind and buzzing neon signs, calm, seamless loop" },
+    { "id": "amb-city-day", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Busy tropical river dock in the daytime, water lapping on wooden pilings, distant boat engines and market chatter, gulls far off, seamless loop" },
+    { "id": "amb-crowd-sports", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Ancient stone colosseum ruins at noon with a restless crowd murmuring and cheering at a distance, warm wind, seamless loop" },
+    { "id": "amb-wind-open", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Open desert airbase runway, steady dry wind gusts, distant jet engine idle and a flapping windsock, seamless loop" },
+    { "id": "amb-wind-high", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "High mountain monastery courtyard, cold howling wind over peaks, faint prayer flags flapping and a distant bronze bell, seamless loop" },
+    { "id": "amb-crowd-arena", "seconds": 12, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Packed indoor fight arena crowd, large excited audience roaring and chanting in a huge hall, rumbling and energetic, seamless loop" }
+  ]
+}

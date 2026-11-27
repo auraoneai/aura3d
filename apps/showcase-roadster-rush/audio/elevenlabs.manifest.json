@@ -1,0 +1,696 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "roadster-rush",
+  "entries": [
+    {
+      "id": "air",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ea78e82f6a8e451d",
+      "prompt": "Short rising airborne whoosh with a light sparkle, arcade racing game jump reward, clean, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:03.751Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -11.95,
+      "sourceTruePeakDb": 0,
+      "gainDb": -1,
+      "files": {
+        "opus": "assets/packs/roadster-rush/air.opus.webm",
+        "m4a": "assets/packs/roadster-rush/air.m4a",
+        "url": "/packs/roadster-rush/air.{format}"
+      },
+      "sha256": {
+        "source": "4888f47bf893f2cbd3468ec9ba5cf88cf83bba15f3c035b6d28993c7463c62e4",
+        "opus": "2d826c0a42b207d79acc0aa113eb3a93bf4ebf2e578840e995ba83471294c9e0",
+        "m4a": "ca575943ec211b922d0448cada60d1fdd16d07d560102d12cad7307e166aef86"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bolt",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "47cf7ff0a6975498",
+      "prompt": "Collecting an energy bolt pickup in an arcade racing game, bright electric zap ping, short, clean, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:01.596Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -7.81,
+      "sourceTruePeakDb": 1.32,
+      "gainDb": -2.32,
+      "files": {
+        "opus": "assets/packs/roadster-rush/bolt.opus.webm",
+        "m4a": "assets/packs/roadster-rush/bolt.m4a",
+        "url": "/packs/roadster-rush/bolt.{format}"
+      },
+      "sha256": {
+        "source": "1c2f5b28fa6840a008c4bbd2a0180f920d4026c34a75bf42ceee8f0adf4bbe10",
+        "opus": "df3788667efb692f934f89570b13b8b9771ab24225ad314f1f7923111660814e",
+        "m4a": "43a3ecf07a613648189a2479263fb80511a9624d86d0503eed63b6c18336f9e7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "boost",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "275bbf2f678bbadb",
+      "prompt": "Nitro boost kicking in on a sports car, turbo spool whine and roaring exhaust surge with a whoosh, close microphone, outdoor highway",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:51.801Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -4.73,
+      "sourceTruePeakDb": 0.28,
+      "gainDb": -1.28,
+      "files": {
+        "opus": "assets/packs/roadster-rush/boost.opus.webm",
+        "m4a": "assets/packs/roadster-rush/boost.m4a",
+        "url": "/packs/roadster-rush/boost.{format}"
+      },
+      "sha256": {
+        "source": "a727542dbc8029ed170d2d86808dbe8d4d2f32ace1010e2990a7c1329a37bcf0",
+        "opus": "f8fac524e6c81a59f7513ed40a7c58e59ace98eec0afbd7ea3cb700a49026fc5",
+        "m4a": "8c6ecec8dc7b6d73017483f42d485eaa0c04b487686a723409c0e7ab6e6d0315"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e4047ff2a7a9f7bf",
+      "prompt": "Sports car crashing at high speed into traffic, violent metal crunch, shattering glass and debris tumbling, close microphone, outdoor highway",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:56.857Z",
+      "durationSeconds": 2,
+      "sourceLufs": -5.21,
+      "sourceTruePeakDb": 1.8,
+      "gainDb": -2.8,
+      "files": {
+        "opus": "assets/packs/roadster-rush/crash.opus.webm",
+        "m4a": "assets/packs/roadster-rush/crash.m4a",
+        "url": "/packs/roadster-rush/crash.{format}"
+      },
+      "sha256": {
+        "source": "42913d0e0897ac1ed944f135dfe843c4a8f61c7f32158c61af3a2beb6cc9e4bc",
+        "opus": "c835bfdca13090ad90af9f374944b3c888bdb8da0b9a3e32a052639fafce56c8",
+        "m4a": "c9f53cd020bda756c9be3a66f9ec3c1b6fa7123aee962d8e5f9500657c358595"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "engine-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "982715e98c2c771e",
+      "prompt": "Sports car engine at steady mid revs from inside the cabin, smooth constant six-cylinder drone and exhaust burble, no gear changes, close microphone, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:46.563Z",
+      "durationSeconds": 4,
+      "sourceLufs": -10.52,
+      "sourceTruePeakDb": -0.52,
+      "gainDb": -9.48,
+      "files": {
+        "opus": "assets/packs/roadster-rush/engine-loop.opus.webm",
+        "m4a": "assets/packs/roadster-rush/engine-loop.m4a",
+        "url": "/packs/roadster-rush/engine-loop.{format}"
+      },
+      "sha256": {
+        "source": "4ca1e2d9706cffbd8baa782477b3f7edd94dea1c43156680158b3e247291cdde",
+        "opus": "0e00d5c9a1e3ab2180047f0d19c42f5f4c8c7aacaf558c95c1d84740db0644b7",
+        "m4a": "c5dcc8956442d7dcde9ca91fbd6f83a263f6f23ebfcb474f5138b42da1b0181c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "honk",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "70a6f7bfcb898a43",
+      "prompt": "Car horn honk from a passing traffic car, two short beeps, medium distance, outdoor highway",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:10.495Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -10.91,
+      "sourceTruePeakDb": 0.13,
+      "gainDb": -1.13,
+      "files": {
+        "opus": "assets/packs/roadster-rush/honk.opus.webm",
+        "m4a": "assets/packs/roadster-rush/honk.m4a",
+        "url": "/packs/roadster-rush/honk.{format}"
+      },
+      "sha256": {
+        "source": "2694fee34b9dc119fa11e117916ae87abe5ac704689e3a6d2375deba040ba99e",
+        "opus": "72381e5e8dfae058428146e59a250e07b34aaefcc9dfb6a6e063cf2931456ade",
+        "m4a": "bb307e9ecc3fb05e37b2bd7ab1ce3019dd00ae91fc1cf2d825498a0f1d8584d6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hop",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2fc773dac29a4a54",
+      "prompt": "Car suspension hop: hydraulic thump and quick upward whoosh as a sports car jumps, close microphone, outdoor highway",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:41.569Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -9.96,
+      "sourceTruePeakDb": 0.14,
+      "gainDb": -1.14,
+      "files": {
+        "opus": "assets/packs/roadster-rush/hop.opus.webm",
+        "m4a": "assets/packs/roadster-rush/hop.m4a",
+        "url": "/packs/roadster-rush/hop.{format}"
+      },
+      "sha256": {
+        "source": "eee02a5820372944969a3857debb3d2fbd5db762442ed1800b1dd4c643c6de6c",
+        "opus": "3ad6dd67e241dea4eac4ba96704c92b471b7a9bd64f151454c10994dc62ac9d0",
+        "m4a": "1694230a287b950924fbab5fb4e47a781382e442b402d0c6e1d9dfff7c6cace1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "land",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "75b82a5d76ba92ef",
+      "prompt": "Sports car landing hard on asphalt after a jump, heavy suspension slam and tyre thump, close microphone, outdoor highway",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:49.093Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -15.99,
+      "sourceTruePeakDb": -0.21,
+      "gainDb": -0.79,
+      "files": {
+        "opus": "assets/packs/roadster-rush/land.opus.webm",
+        "m4a": "assets/packs/roadster-rush/land.m4a",
+        "url": "/packs/roadster-rush/land.{format}"
+      },
+      "sha256": {
+        "source": "d3a31f657fa0e0428fc1e17c5970164db84d4aed325f11c7de0997d60fc48dad",
+        "opus": "230d6f2f5ea77759e02a6c2c80d20a21dd6a7f059a5ab635eb91897abf495e3f",
+        "m4a": "4294c05aeb2b7d22fa71af2b9af30e1633a09eb3f7328153ecfb36517d744bc3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-rocket",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "196fd0070d311f1f",
+      "prompt": "Overdrive rocket boost section: intense fast synthwave with double-time drums, distorted bass, soaring lead synth, rising tension, 150 BPM, maximum adrenaline, very high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:43.151Z",
+      "durationSeconds": 60.082,
+      "sourceLufs": -10.14,
+      "sourceTruePeakDb": 0.7,
+      "gainDb": -5.86,
+      "files": {
+        "opus": "assets/packs/roadster-rush/music-rocket.opus.webm",
+        "m4a": "assets/packs/roadster-rush/music-rocket.m4a",
+        "url": "/packs/roadster-rush/music-rocket.{format}"
+      },
+      "sha256": {
+        "source": "5cb8ebbd3274f24c33f97ea49d8f3275c3ddf88fb37d62e2ede580dd6a9b7282",
+        "opus": "f0696bc6f76a0155a3c219968030d29e18592f52ec4cdf9c53dc406fdc6a456e",
+        "m4a": "c00ec69db56f838a82385a933f20ab57d276fbd9f3cbb9f1499fdb8baa4efdd1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-run",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "65a16a187d8c7362",
+      "prompt": "High-speed driving synthwave for an elevated skyway race at sunset: punchy four-on-the-floor drums, driving octave bassline, bright analog lead arpeggios, electric guitar stabs, 132 BPM, euphoric and fast, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:20.358Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -10.56,
+      "sourceTruePeakDb": 0.29,
+      "gainDb": -5.44,
+      "files": {
+        "opus": "assets/packs/roadster-rush/music-run.opus.webm",
+        "m4a": "assets/packs/roadster-rush/music-run.m4a",
+        "url": "/packs/roadster-rush/music-run.{format}"
+      },
+      "sha256": {
+        "source": "c759300682699f416ae1cde293666e207327aa1198c39c44792e66719bf617a0",
+        "opus": "3b55918b12a7d55d23de455b78ed68ca6d0345c79be17e54893ca326e5a493d1",
+        "m4a": "8b3f7c824335a89b068efb9359e34030b1a20a1a287cdbccc6c59061355f17f6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "a08a7fca6696c862",
+      "prompt": "Sunset synthwave title theme over a city skyline: warm analog synth pads, gated reverb drums, slow arpeggio, 100 BPM, dreamy and anticipating, low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:58.212Z",
+      "durationSeconds": 60.082,
+      "sourceLufs": -16.38,
+      "sourceTruePeakDb": -1.23,
+      "gainDb": 0.23,
+      "files": {
+        "opus": "assets/packs/roadster-rush/music-title.opus.webm",
+        "m4a": "assets/packs/roadster-rush/music-title.m4a",
+        "url": "/packs/roadster-rush/music-title.{format}"
+      },
+      "sha256": {
+        "source": "7b2f8325d5b079fa9ce8d29fa324d00c3805099d57a99c6c334165e9ac6da8dc",
+        "opus": "03da940c001f587a590f48fe3c432f62345a650bb39323abf741f20c9130d22c",
+        "m4a": "b6a6a2efc61429ca9c25c8495a9b649489e0d94d0c8baec7d0f109a0b15b97e6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "near-miss",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "55f3de495174b87d",
+      "prompt": "Car passing another car inches away at high speed, sharp doppler whoosh, close microphone, open highway",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:59.092Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -11.18,
+      "sourceTruePeakDb": -0.21,
+      "gainDb": -0.79,
+      "files": {
+        "opus": "assets/packs/roadster-rush/near-miss.opus.webm",
+        "m4a": "assets/packs/roadster-rush/near-miss.m4a",
+        "url": "/packs/roadster-rush/near-miss.{format}"
+      },
+      "sha256": {
+        "source": "605120d95ff07b0d9031273794152e93ad6f9b074675341f6e0bed2abfe4285f",
+        "opus": "7c7df4ec75a633fe3afd42856d1933c5272272b9e04261619a759eb2e4690062",
+        "m4a": "cc0e411e8ea78ce89678860bfe910a4899703235bcae82cce5d22232b1f3f6cc"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "powerup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8a0478b1c1b215ac",
+      "prompt": "Arcade racing power-up collected, quick ascending four-note bright synth arpeggio with sparkle, clean, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:06.159Z",
+      "durationSeconds": 1,
+      "sourceLufs": -6.95,
+      "sourceTruePeakDb": 0.1,
+      "gainDb": -1.1,
+      "files": {
+        "opus": "assets/packs/roadster-rush/powerup.opus.webm",
+        "m4a": "assets/packs/roadster-rush/powerup.m4a",
+        "url": "/packs/roadster-rush/powerup.{format}"
+      },
+      "sha256": {
+        "source": "64da7f7bef5ff4f64cacc05319246403d03e82d202b4e243b540d7f171e7af00",
+        "opus": "bf22c1b42c1b88c0e99914e86e50ed3d9a49d588e252cc9e9b3f072c1fb63316",
+        "m4a": "07099fb9ca8020e71dfc8fd38fa504eb017a0aa4807f5b9f8d91a1d5e64e8054"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "roll",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "94e6f019b10ea337",
+      "prompt": "Sports car barrel roll in the air, spinning whoosh with tyres whirring, close microphone, open sky",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:46.889Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -11.34,
+      "sourceTruePeakDb": -0.78,
+      "gainDb": -0.22,
+      "files": {
+        "opus": "assets/packs/roadster-rush/roll.opus.webm",
+        "m4a": "assets/packs/roadster-rush/roll.m4a",
+        "url": "/packs/roadster-rush/roll.{format}"
+      },
+      "sha256": {
+        "source": "cc512e0b44389fd66a7210b45fa98fc05e6d67ccd3532efea5c4ef16bc5b622b",
+        "opus": "f1b2c8bddc877248cad54cef0d9a5b0684a1eedcd28ba210a639e21e1cad561f",
+        "m4a": "bd63c12192dc3522a3b7fb4931cccc47bc5e1b62eea8dadb8e457ee6f46bf6c1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "scrape",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "84de0e438b60e508",
+      "prompt": "Sports car scraping along a steel highway barrier with screeching tyres, metal grinding and sparks, close microphone, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:53.986Z",
+      "durationSeconds": 1,
+      "sourceLufs": -2.92,
+      "sourceTruePeakDb": 0.99,
+      "gainDb": -1.99,
+      "files": {
+        "opus": "assets/packs/roadster-rush/scrape.opus.webm",
+        "m4a": "assets/packs/roadster-rush/scrape.m4a",
+        "url": "/packs/roadster-rush/scrape.{format}"
+      },
+      "sha256": {
+        "source": "7d6a770718933fcc035fd908220accc48d6f9bb192a95316190fb0f5b8c663b5",
+        "opus": "428cfd9c304e925ea8659c4a443aa4a60193c4eb833b8123d2a9495f5086b155",
+        "m4a": "6dd18d12f04fbb3d5a0248f0c744f9f830a60b60784b540f0984a50cb091eefd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-combo",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a162c450c85fa476",
+      "prompt": "Short rising bright synth sting for a combo in an arcade racing game, four quick ascending notes, energetic, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:17.112Z",
+      "durationSeconds": 1,
+      "sourceLufs": -9.36,
+      "sourceTruePeakDb": 0.24,
+      "gainDb": -1.24,
+      "files": {
+        "opus": "assets/packs/roadster-rush/sting-combo.opus.webm",
+        "m4a": "assets/packs/roadster-rush/sting-combo.m4a",
+        "url": "/packs/roadster-rush/sting-combo.{format}"
+      },
+      "sha256": {
+        "source": "a3da2ae8e76e367a69750842bba64ceda2203b13f2c87ac0174dfdc98ce7ea00",
+        "opus": "01e62ce5f74b39383813a4fce78dd341aa0ac3e53382264adc480f4ae9f47b3c",
+        "m4a": "7ddaea4c2a68940a42dcebd2d9ff5ee10c9f694da1adcd404e2398b620a0eb07"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-crash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "dccf1454f6dd1db5",
+      "prompt": "Short descending synth sting for a crash in an arcade racing game, three falling notes, dramatic, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:15.050Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -7.96,
+      "sourceTruePeakDb": 0.45,
+      "gainDb": -1.45,
+      "files": {
+        "opus": "assets/packs/roadster-rush/sting-crash.opus.webm",
+        "m4a": "assets/packs/roadster-rush/sting-crash.m4a",
+        "url": "/packs/roadster-rush/sting-crash.{format}"
+      },
+      "sha256": {
+        "source": "1055beaf75a2b2001399f45356fdb51b601680abdf496884208dbdf76b95d05f",
+        "opus": "31cf55058d6e35cbcb279aea3f05ff61eda5ba9b9c768ab0e8fe32937fa86df8",
+        "m4a": "e05228ae78dde944e7ea32e601eb1ae1895a7ea60073adfd542a76d72dc78f9e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-low",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5be2eeb373fd7a36",
+      "prompt": "Short low two-note warning synth sting, falling, arcade racing game alert, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:22.688Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -11.32,
+      "sourceTruePeakDb": -0.23,
+      "gainDb": -0.77,
+      "files": {
+        "opus": "assets/packs/roadster-rush/sting-low.opus.webm",
+        "m4a": "assets/packs/roadster-rush/sting-low.m4a",
+        "url": "/packs/roadster-rush/sting-low.{format}"
+      },
+      "sha256": {
+        "source": "ed93970bb77faba420b18da5a24896162211210a8c64002093a597b90e548bdb",
+        "opus": "4122f2ce2c7eaf80f2ef3ac55efd323c78fc67210c386e87d4865019b7a06c7b",
+        "m4a": "9c9eee453be8b56379bc7ec4825246f252b577ee814b14db79d5bca8a1d52874"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-milestone",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "de8f8400b0825da6",
+      "prompt": "Short triumphant two-note synth brass sting for reaching a distance milestone in an arcade racing game, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:19.949Z",
+      "durationSeconds": 1,
+      "sourceLufs": -11.5,
+      "sourceTruePeakDb": -0.16,
+      "gainDb": -0.84,
+      "files": {
+        "opus": "assets/packs/roadster-rush/sting-milestone.opus.webm",
+        "m4a": "assets/packs/roadster-rush/sting-milestone.m4a",
+        "url": "/packs/roadster-rush/sting-milestone.{format}"
+      },
+      "sha256": {
+        "source": "7b27d414f6c148ede1246f23d926c09109b979a6a8586becce8688946b1f31f1",
+        "opus": "a09ed5e3b8be03eaec297a9499fa345faf2e4736ed09d67ec417726b6c93adcc",
+        "m4a": "fabcbaff8c2001d753ec581b5e814b26adc5aca0d2a462077198869cb1d19c40"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-start",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2f65a75e33debd4c",
+      "prompt": "Short bright three-note ascending synth brass sting for the start of a run in an arcade racing game, energetic, dry, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:12.794Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -5.96,
+      "sourceTruePeakDb": 0.22,
+      "gainDb": -1.22,
+      "files": {
+        "opus": "assets/packs/roadster-rush/sting-start.opus.webm",
+        "m4a": "assets/packs/roadster-rush/sting-start.m4a",
+        "url": "/packs/roadster-rush/sting-start.{format}"
+      },
+      "sha256": {
+        "source": "838b68e47a7f4ee4bd766443295cc764cbab504982270a1406b01ee8abef2135",
+        "opus": "c6dd10c763c8193278d246b27f86d053143a9d572418186d786d98c047d39e1a",
+        "m4a": "f31cd961e31933da8fc5a1db8f617b04562f9bfd6ce50eaaf376a900f0ead11c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "thrust",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "09a419934de8bbd1",
+      "prompt": "Short rocket thruster burst from a futuristic car, hissing jet puff, close microphone, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:44.303Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -11.05,
+      "sourceTruePeakDb": 0.52,
+      "gainDb": -1.52,
+      "files": {
+        "opus": "assets/packs/roadster-rush/thrust.opus.webm",
+        "m4a": "assets/packs/roadster-rush/thrust.m4a",
+        "url": "/packs/roadster-rush/thrust.{format}"
+      },
+      "sha256": {
+        "source": "c1f6f301d0c2fa02ccb86b32e7758f9c5ce469f535b509aa2120963fca71ee31",
+        "opus": "6e0f1710b49a0de12f43fc8611737f38f2fe2c3103f6b471bcffac1b0569a65a",
+        "m4a": "8a565400b945f0fd72edbc3459fac2e5d0b3f16c2c5627bfe4be5fd28f3555d1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ui",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2c9e10059b446bf4",
+      "prompt": "Short bright digital menu blip, clean and crisp, dry, user interface sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:38.849Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -13.8,
+      "sourceTruePeakDb": -2.93,
+      "gainDb": 1.93,
+      "files": {
+        "opus": "assets/packs/roadster-rush/ui.opus.webm",
+        "m4a": "assets/packs/roadster-rush/ui.m4a",
+        "url": "/packs/roadster-rush/ui.{format}"
+      },
+      "sha256": {
+        "source": "c215dc2ae5d4e7f2fa9a5f8956a95aaf6ea69301b4b02b861f51a4fb5c8d124a",
+        "opus": "06832e4a940f168b4fbd5f1dae3f9b81cdc3cce2dae32b36fdc70f3f4a062fab",
+        "m4a": "be8b276c6ff814170f6ed306a3d172f47c47c25d65fd10adcc7159e24a0f2420"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "whoosh",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c1e9d805faaa03ac",
+      "prompt": "Fast air whoosh of a vehicle flying past overhead, wide stereo doppler, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:08.413Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -11.42,
+      "sourceTruePeakDb": 0.05,
+      "gainDb": -1.05,
+      "files": {
+        "opus": "assets/packs/roadster-rush/whoosh.opus.webm",
+        "m4a": "assets/packs/roadster-rush/whoosh.m4a",
+        "url": "/packs/roadster-rush/whoosh.{format}"
+      },
+      "sha256": {
+        "source": "f88618dff6f331d81a6c93e3e882656dac132299d50a6b0459f5b56b1fa5ec0d",
+        "opus": "554899a2ef2f0c992dd863fb96d7e9e0fc73d87d179fb2ca90f96a46398ec304",
+        "m4a": "4d1c20101db485bf567e431061e2a6a040ce18e534f161b1026f3f4a9208fea0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

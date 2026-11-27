@@ -1,0 +1,276 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "patrol-wing",
+  "entries": [
+    {
+      "id": "drone-destroyed",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5b4224862458b7c0",
+      "prompt": "Small flying drone hit and exploding in mid-air, sharp metallic crack and fiery air burst, debris crackle trailing off, outdoors over the ocean, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:32.609Z",
+      "durationSeconds": 1.76,
+      "sourceLufs": -8.67,
+      "sourceTruePeakDb": 0.91,
+      "gainDb": -1.91,
+      "files": {
+        "opus": "assets/packs/patrol-wing/drone-destroyed.opus.webm",
+        "m4a": "assets/packs/patrol-wing/drone-destroyed.m4a",
+        "url": "/packs/patrol-wing/drone-destroyed.{format}"
+      },
+      "sha256": {
+        "source": "87c459d6548ad8226f6bcc307d24ff8ff9adeb6ea88c6dc8c27d89221c1138e4",
+        "opus": "5f6a9fc403d156d338a0abe1a24cfbad1670597e7471c497c216c1d5ac0a04bf",
+        "m4a": "50e1efe97953202bcc264c43ba690f44a9e94ccc7cdc71d80377be7d601477b8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "engine-rpm",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "408072905f0635ba",
+      "prompt": "Single-engine propeller fighter plane in steady cruise, continuous radial engine drone and propeller thrum heard from the cockpit, smooth constant RPM, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:25.078Z",
+      "durationSeconds": 8,
+      "sourceLufs": -14.06,
+      "sourceTruePeakDb": -4.1,
+      "gainDb": -5.94,
+      "files": {
+        "opus": "assets/packs/patrol-wing/engine-rpm.opus.webm",
+        "m4a": "assets/packs/patrol-wing/engine-rpm.m4a",
+        "url": "/packs/patrol-wing/engine-rpm.{format}"
+      },
+      "sha256": {
+        "source": "a0ea83fa27fc881b0a9d6606f16c58791f8104a369bc42b06b83696bad138cfc",
+        "opus": "0ffc61051b7278fea3491dc8051aee5ed77daf0de04a7a43dc70328d38af86bb",
+        "m4a": "8ddb8cd8a08ac21a0bbcab7327f0d2dbe5acad863d0c60b280f907a0993d927f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gunfire-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2cb448e1f970318c",
+      "prompt": "Short burst of aircraft machine gun cannon fire from a propeller fighter, three fast punchy shots, outdoors in open sky, slight distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:26.843Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -9.83,
+      "sourceTruePeakDb": 0.79,
+      "gainDb": -1.79,
+      "files": {
+        "opus": "assets/packs/patrol-wing/gunfire-1.opus.webm",
+        "m4a": "assets/packs/patrol-wing/gunfire-1.m4a",
+        "url": "/packs/patrol-wing/gunfire-1.{format}"
+      },
+      "sha256": {
+        "source": "e23cc57847975478d716dc6e50d020a0297179944ec9bb184b9e09cf53254965",
+        "opus": "525e768a28ba9aa26af2af8d5060c338bd3d0d5e419e3e08a6cc10f879b8c3cb",
+        "m4a": "104fa4a23fa67b81d217640b4d56d0568fa66fe924bf251b0cc1468c61a3744d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gunfire-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5d5394bc66373f50",
+      "prompt": "Wing-mounted aircraft guns firing a quick rattling burst, sharp mechanical reports, open air above the sea",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:28.838Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -9.3,
+      "sourceTruePeakDb": 0.99,
+      "gainDb": -1.99,
+      "files": {
+        "opus": "assets/packs/patrol-wing/gunfire-2.opus.webm",
+        "m4a": "assets/packs/patrol-wing/gunfire-2.m4a",
+        "url": "/packs/patrol-wing/gunfire-2.{format}"
+      },
+      "sha256": {
+        "source": "41fa14309b0e969f33c50edb23ae2e1cabb1596ffd7e2cee6b26479f5d1da18b",
+        "opus": "2b1ca7af94f1a996b56692ddcd155d4fba2f637906a66def18ae93edd30c8b92",
+        "m4a": "50fe2aa4fe00b8dca1de40be034e41a1e427b64168c968853f9b08115d80c0bb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gunfire-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9d6d7379e65ba819",
+      "prompt": "Fighter plane cannon short burst, punchy rapid gun reports with brass casings rattle, outdoor open sky",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:30.704Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -15.45,
+      "sourceTruePeakDb": -0.03,
+      "gainDb": -0.97,
+      "files": {
+        "opus": "assets/packs/patrol-wing/gunfire-3.opus.webm",
+        "m4a": "assets/packs/patrol-wing/gunfire-3.m4a",
+        "url": "/packs/patrol-wing/gunfire-3.{format}"
+      },
+      "sha256": {
+        "source": "695d7aa0c983a9f55d8bc7466176a904a1edf0240db4d96ce337d502da6007d7",
+        "opus": "43eddf74cca3660c097b918ff6cd94fe5e643037028a78639e5586cf001bfbc3",
+        "m4a": "6eb810ef310bc7e50c78473c6a101b26eb8c1547ec0b95a5003d33ec60b4fbbd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "acb296b23f1e4577",
+      "prompt": "Golden-hour coastal flight adventure score: soaring french horns and warm strings, driving taiko and orchestral snare ostinato, plucked pizzicato motor, light synth pulse underneath, 124 BPM, heroic, bright and airborne, steady high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:12.022Z",
+      "durationSeconds": 89.992,
+      "sourceLufs": -11.39,
+      "sourceTruePeakDb": -0.38,
+      "gainDb": -4.61,
+      "files": {
+        "opus": "assets/packs/patrol-wing/music-bed.opus.webm",
+        "m4a": "assets/packs/patrol-wing/music-bed.m4a",
+        "url": "/packs/patrol-wing/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "67f42ad21fc2876d97629d87f102517d67ad75792d6dbf1301b712780e1318df",
+        "opus": "1e9198e892e181ea610d92735f86f2a55352b00fe82536252f6ce44208f3b480",
+        "m4a": "b252a26cd672c7e8bdc4c19c1eeab1d7c19b95ceb953de474c650047d526d445"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ring-clear",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "85c6223f0de86dfd",
+      "prompt": "Bright clean chime of flying through a glowing ring checkpoint gate, airy shimmering bell tone with a soft whoosh, game reward, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:34.389Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -11.95,
+      "sourceTruePeakDb": -1.75,
+      "gainDb": 0.75,
+      "files": {
+        "opus": "assets/packs/patrol-wing/ring-clear.opus.webm",
+        "m4a": "assets/packs/patrol-wing/ring-clear.m4a",
+        "url": "/packs/patrol-wing/ring-clear.{format}"
+      },
+      "sha256": {
+        "source": "01c306b22f657b7236ba7a22acb853c220fedf0da96ed93fd15941c43f5459ca",
+        "opus": "46d97dfb6822b0e12da5cb93d8509dcc7ff1aa669654c36ed4669a013321f536",
+        "m4a": "a7559a9f816c6d714814e6b1ba82d999b942329ad46aafc031368eca03b4b0ac"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-patrol-clear",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "2393e138c53b547c",
+      "prompt": "Short heroic aviation victory sting: bright french horn and trumpet fanfare over warm strings and a timpani roll, triumphant golden-hour mood, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:16.215Z",
+      "durationSeconds": 4.023,
+      "sourceLufs": -12.13,
+      "sourceTruePeakDb": -1.81,
+      "gainDb": -3.87,
+      "files": {
+        "opus": "assets/packs/patrol-wing/sting-patrol-clear.opus.webm",
+        "m4a": "assets/packs/patrol-wing/sting-patrol-clear.m4a",
+        "url": "/packs/patrol-wing/sting-patrol-clear.{format}"
+      },
+      "sha256": {
+        "source": "a13c9148b8ed3206ee2ce1a34d085004d587321c8822f82ecf19b824f3096498",
+        "opus": "af78e0b9670e59e0d05ff8975f857cf8cf9d18f5d882fc30d78dc100415eb922",
+        "m4a": "d6068a9287054d58ec830d696fdf4bde860f10610aab83510accb55a145710a7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-patrol-failed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "08adaf0c8de756af",
+      "prompt": "Short somber aviation mission-failed sting: low french horns and cellos in a falling minor phrase, soft timpani hit, restrained, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:24:20.166Z",
+      "durationSeconds": 4.023,
+      "sourceLufs": -15.81,
+      "sourceTruePeakDb": -1.26,
+      "gainDb": -0.19,
+      "files": {
+        "opus": "assets/packs/patrol-wing/sting-patrol-failed.opus.webm",
+        "m4a": "assets/packs/patrol-wing/sting-patrol-failed.m4a",
+        "url": "/packs/patrol-wing/sting-patrol-failed.{format}"
+      },
+      "sha256": {
+        "source": "70dd337c128c60ea3ad3580debc4ee6c961e0eccb4aec10140a8e9c6c5812948",
+        "opus": "6dff16fe05a902b9a7af33ef948ef8caac23597870327c38cf88d21228de9e7c",
+        "m4a": "eab5b8a4b552ea9993f40d50accab5fd20360530875cf5ceb709c55f20ec5d54"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

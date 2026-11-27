@@ -1,0 +1,486 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "cross-hop",
+  "entries": [
+    {
+      "id": "burn",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1ffee388fb3aa377",
+      "prompt": "Small cartoon character touching hot embers, quick fiery whoosh and sizzle with a comic puff of smoke, close-mic",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:17.016Z",
+      "durationSeconds": 1,
+      "sourceLufs": -12.19,
+      "sourceTruePeakDb": -0.1,
+      "gainDb": -0.9,
+      "files": {
+        "opus": "assets/packs/cross-hop/burn.opus.webm",
+        "m4a": "assets/packs/cross-hop/burn.m4a",
+        "url": "/packs/cross-hop/burn.{format}"
+      },
+      "sha256": {
+        "source": "dce95daf9e99d687a80bc7618a3eda3649623734c672281fc733df71cddc78a7",
+        "opus": "a3243353f99c33f58b675af41b93e2045def776c1e3e45560e397880c4433c13",
+        "m4a": "3aab9078813a3db9ef00576e954ebf35753b0cf1ef661b35452d9ef5ab2ae116"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "coin",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "282c94ee90b26a72",
+      "prompt": "Arcade coin pickup, bright cheerful two-tone metallic chime, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:10.598Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -20.93,
+      "sourceTruePeakDb": -6.02,
+      "gainDb": 5.02,
+      "files": {
+        "opus": "assets/packs/cross-hop/coin.opus.webm",
+        "m4a": "assets/packs/cross-hop/coin.m4a",
+        "url": "/packs/cross-hop/coin.{format}"
+      },
+      "sha256": {
+        "source": "1f3bde3b9ad10a1df16b9664e3b324f8ef1430409a7d0ebb277327e44e1ecc7e",
+        "opus": "f590d25261004f120668cf94e6ff03dc26076004ebf5a9ce3dd8e137d627d184",
+        "m4a": "ba8beb148bff070271c4345388c2fb9d5e381a4889f9450101504c6421077ad9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hawk",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3ab5c044dd571004",
+      "prompt": "Large hawk swooping down past the camera, loud rushing wing whoosh with a sharp screech, outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:18.911Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -9.5,
+      "sourceTruePeakDb": 0.74,
+      "gainDb": -1.74,
+      "files": {
+        "opus": "assets/packs/cross-hop/hawk.opus.webm",
+        "m4a": "assets/packs/cross-hop/hawk.m4a",
+        "url": "/packs/cross-hop/hawk.{format}"
+      },
+      "sha256": {
+        "source": "b81b575c8d6919ff98d35005cbcfe253149680d4436b8be1a3d45974d0f6c5f9",
+        "opus": "5ea4a00e673a88a2bf64e3e156c8dfeb2b2aedbd484f11f43ee6ee15f480fbb4",
+        "m4a": "145f7ab7bbed5808a8fbd3a062bc9cf07e11f535fde012311b0b7bdc752da7ef"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hop-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "230fba562fdca108",
+      "prompt": "Small toy critter hopping forward, quick soft springy boing-swish, cute, very short, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:01.261Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -24.07,
+      "sourceTruePeakDb": -4.92,
+      "gainDb": 3.92,
+      "files": {
+        "opus": "assets/packs/cross-hop/hop-1.opus.webm",
+        "m4a": "assets/packs/cross-hop/hop-1.m4a",
+        "url": "/packs/cross-hop/hop-1.{format}"
+      },
+      "sha256": {
+        "source": "d4e991249a8fa0be744b1acfb402b3d0f0e111270c5ae733aad1c3affd563895",
+        "opus": "a67b45cfc0a67a50b5286773454d7453457d829a741a46e01cde9c5256357a8e",
+        "m4a": "9257b31fe1e180fb82cc0096ddcd37b7b03b361074026ef69c33707ba1f3b08f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hop-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "bcf9f109da9ed413",
+      "prompt": "Tiny cartoon hop, short light rising whoosh with a soft spring, cute, very short, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:03.036Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -18.74,
+      "sourceTruePeakDb": -4.98,
+      "gainDb": 3.98,
+      "files": {
+        "opus": "assets/packs/cross-hop/hop-2.opus.webm",
+        "m4a": "assets/packs/cross-hop/hop-2.m4a",
+        "url": "/packs/cross-hop/hop-2.{format}"
+      },
+      "sha256": {
+        "source": "233a181ba9a51a9aa20e02f0b6f0180d18f6738f2523f40a66abd5f5cc1573e4",
+        "opus": "9f86f39314b266ecab821c2055f540969031faa87b6714ea271225bc1b027805",
+        "m4a": "eaa0bae19ba24e3aa0192225991b381fcf47b22618c228f454b97c4e569af0e7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hop-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "40189583888ec106",
+      "prompt": "Little plastic toy figure jumping one square, soft quick swish and pop, very short, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:04.907Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.88,
+      "sourceTruePeakDb": 0.19,
+      "gainDb": -1.19,
+      "files": {
+        "opus": "assets/packs/cross-hop/hop-3.opus.webm",
+        "m4a": "assets/packs/cross-hop/hop-3.m4a",
+        "url": "/packs/cross-hop/hop-3.{format}"
+      },
+      "sha256": {
+        "source": "b6b21569046e5c7ac4fbc0e0647293617f40883b72b41109c5320ceffcd05d5b",
+        "opus": "4645a417f1818152b5675c8568cfb78b2c94d7c263ff6f0db839831bf5a7cea4",
+        "m4a": "06c89f5670b4942c3299a716474b4859c57027a533121d17e54b2bf102c441cb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "horn",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "269dd7f1f92b488b",
+      "prompt": "Toy train approaching a railway crossing, two-tone train horn blast with a crossing bell ringing, medium distance, outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:21.984Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -7.07,
+      "sourceTruePeakDb": 0.24,
+      "gainDb": -1.24,
+      "files": {
+        "opus": "assets/packs/cross-hop/horn.opus.webm",
+        "m4a": "assets/packs/cross-hop/horn.m4a",
+        "url": "/packs/cross-hop/horn.{format}"
+      },
+      "sha256": {
+        "source": "a3646a38734de1c2a9e6bae331ee6b4c104e97d39a03a1cb6793d791917b9cf7",
+        "opus": "e9d1e75e7ec68ca31f3e67d6ba501dea0bac77f306559687a178b16c1ac23578",
+        "m4a": "97c2101b347d75a97685b57a3d104ca7a59477cdf20d03a785fece2142407def"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "land-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "239b6dc0e0b27a56",
+      "prompt": "Small toy critter landing on a grass tile, soft tiny pat, very short, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:06.746Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -39,
+      "sourceTruePeakDb": -14.46,
+      "gainDb": 13.46,
+      "files": {
+        "opus": "assets/packs/cross-hop/land-1.opus.webm",
+        "m4a": "assets/packs/cross-hop/land-1.m4a",
+        "url": "/packs/cross-hop/land-1.{format}"
+      },
+      "sha256": {
+        "source": "c2e1e965cb2a7492361c0a8b9a42427c585455c8bd3d5a8292c1e6c91c7523fc",
+        "opus": "c41a60dda3107306a7524be82a47c2b5034ebd9e1699348f8d2916f5c0605a90",
+        "m4a": "bfaef34a48580448775c7e0d8de765e3728a06fe6afb74fb131fe4d2d2d36384"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "land-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a298b8101fea103e",
+      "prompt": "Tiny soft footfall of a small figure landing on a painted wooden board, light tap, very short, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:08.903Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -21.19,
+      "sourceTruePeakDb": -0.19,
+      "gainDb": -0.81,
+      "files": {
+        "opus": "assets/packs/cross-hop/land-2.opus.webm",
+        "m4a": "assets/packs/cross-hop/land-2.m4a",
+        "url": "/packs/cross-hop/land-2.{format}"
+      },
+      "sha256": {
+        "source": "46b6c2116cdc083c5ddd67702166e0cc7cead5f9bdf40a3bf8ba74db07f1c76e",
+        "opus": "e805ad521e4326a649ce373365e530c3d8906a0a8741cc757567fce1ce425517",
+        "m4a": "900f28ec93516b6255da450984d5e342f475fc99fed05639d607e8efb8cee9ef"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "519f4383066ef7bb",
+      "prompt": "Upbeat bouncy arcade tune for a toy-town tabletop road-crossing game: plucky staccato synth and marimba melody, punchy bass, snappy drum kit with handclaps, bright toy piano accents, 128 BPM, cheerful, quirky and energetic, steady mid energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:58.202Z",
+      "durationSeconds": 120.085,
+      "sourceLufs": -14.07,
+      "sourceTruePeakDb": 0.25,
+      "gainDb": -1.93,
+      "files": {
+        "opus": "assets/packs/cross-hop/music-bed.opus.webm",
+        "m4a": "assets/packs/cross-hop/music-bed.m4a",
+        "url": "/packs/cross-hop/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "98f2735b8dd85451f43bf7ddea6be4c7917759f9a2caa41d37ecc4dceed2a519",
+        "opus": "d913e5d98dbaba61348f779ab4eb96d96cec0e05df4938c0f2a19c3cf107a15b",
+        "m4a": "922db20384c6f1d6ef776c553d288e22ddfd92baee9ec525d6ad2143e5f29311"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rescue",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "334718fe77714d4d",
+      "prompt": "Rescuing a little critter, happy rising chime arpeggio with a soft sparkle and a cute squeak, cheerful, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:24.553Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -14.6,
+      "sourceTruePeakDb": -5.38,
+      "gainDb": 4.38,
+      "files": {
+        "opus": "assets/packs/cross-hop/rescue.opus.webm",
+        "m4a": "assets/packs/cross-hop/rescue.m4a",
+        "url": "/packs/cross-hop/rescue.{format}"
+      },
+      "sha256": {
+        "source": "510c4a7805d0a8392e525070cc0f386bf7378fc23d29c6738ac5511df312d0c5",
+        "opus": "f4087811f10dcaa7cc4eb400756f15c5a0ff23a815aca196b5c35d34563dfec0",
+        "m4a": "617d0620f11854fb10590c85b8a5fd260985437aa70d92e1407e46ff63f5abab"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "splash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d92d8e82ce5d78dd",
+      "prompt": "Small toy figure falling into a river, quick plop and splash with bubbling, cartoon, close-mic",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:14.800Z",
+      "durationSeconds": 1,
+      "sourceLufs": -19.21,
+      "sourceTruePeakDb": -0.45,
+      "gainDb": -0.55,
+      "files": {
+        "opus": "assets/packs/cross-hop/splash.opus.webm",
+        "m4a": "assets/packs/cross-hop/splash.m4a",
+        "url": "/packs/cross-hop/splash.{format}"
+      },
+      "sha256": {
+        "source": "71dd212b6f6de6e969732a1d8834c0e3d89e528948fa903f49df8ef3c4fba121",
+        "opus": "7a15cd4917609c9606196b9f133445e4b65d70ca575fafccbfd98f61fbe366f8",
+        "m4a": "192248d2fb492a6ae26637e1f6a9567af02c310220f7cbf19c2c769e8bdde11b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "splat",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d8de85a537446dc6",
+      "prompt": "Cartoon toy critter flattened by a toy car, comic squishy splat with a plastic crunch and squeak, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:12.511Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -13.24,
+      "sourceTruePeakDb": 0.9,
+      "gainDb": -1.9,
+      "files": {
+        "opus": "assets/packs/cross-hop/splat.opus.webm",
+        "m4a": "assets/packs/cross-hop/splat.m4a",
+        "url": "/packs/cross-hop/splat.{format}"
+      },
+      "sha256": {
+        "source": "013f5672caf96d0be37710c3208e4de6e4b435de0440da55ba576ca098b7b8c6",
+        "opus": "aa0e972091d691432314c2e81bfda4216e6af41df31fb325778b940a9465d10f",
+        "m4a": "e343616e7346f32b383c36ccc613f6d7393fbe4b364074f5833cbaae2c041b31"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-run-over",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "0b919c3a4e0e00d4",
+      "prompt": "Short playful arcade game-over sting: descending toy piano and marimba phrase ending on a comic low synth bass note, light and cheeky, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:58.845Z",
+      "durationSeconds": 3.056,
+      "sourceLufs": -11.45,
+      "sourceTruePeakDb": -0.72,
+      "gainDb": -4.55,
+      "files": {
+        "opus": "assets/packs/cross-hop/sting-run-over.opus.webm",
+        "m4a": "assets/packs/cross-hop/sting-run-over.m4a",
+        "url": "/packs/cross-hop/sting-run-over.{format}"
+      },
+      "sha256": {
+        "source": "70c9ca10ba0489536cb89903a1b3cefb3749753dc3fb09172f8866de2c5db38d",
+        "opus": "f6f66e6a03f1d27553cc4938154a4ddf8740b5cf0eb811147c2d0de5057b8705",
+        "m4a": "6b0676afde9864882214118c40b94a662aa813468765b623053d8bcd09e4f519"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "theme",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "b99a7c196a7fcb88",
+      "prompt": "Short bright arcade sting for entering a new zone: quick rising marimba and synth arpeggio with a cymbal splash, cheerful toy-town feel, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:54.214Z",
+      "durationSeconds": 3.056,
+      "sourceLufs": -10.11,
+      "sourceTruePeakDb": -0.5,
+      "gainDb": -5.89,
+      "files": {
+        "opus": "assets/packs/cross-hop/theme.opus.webm",
+        "m4a": "assets/packs/cross-hop/theme.m4a",
+        "url": "/packs/cross-hop/theme.{format}"
+      },
+      "sha256": {
+        "source": "0848724a9f8b24e583d719d0f0d40ca1743efa686423b0cb3e36cebc50bdc863",
+        "opus": "42c674ee7e69f7d0a264839b02b117f41997c074519d54f8c40cb714bd0ef96e",
+        "m4a": "14699fb11feeba262e59664220e4c9e9ab44bd63f92708442f10500d2a5365f5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ui",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "995f052ff3796268",
+      "prompt": "Crisp soft plastic button click, tiny menu tick, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:26.145Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -33.42,
+      "sourceTruePeakDb": -10.39,
+      "gainDb": 9.39,
+      "files": {
+        "opus": "assets/packs/cross-hop/ui.opus.webm",
+        "m4a": "assets/packs/cross-hop/ui.m4a",
+        "url": "/packs/cross-hop/ui.{format}"
+      },
+      "sha256": {
+        "source": "894c0ff9b529422848aa5bc693d880a8408e1f412c27506033b83327a9ba033b",
+        "opus": "f16ea9cb31a0af7aefaf9b6e3dcb89f13c60d19e360d6746dbd0efa4b28c9eb0",
+        "m4a": "efd14364699f5731b829bff3f7d57ecfcb0ed71f2f96098865560e9879fba1db"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "game": "aura-fc-3d",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Driving European football broadcast theme for a rainy night match: pulsing cinematic strings, big tom-tom drums, dark synth bass, rising brass swells, 124 BPM, tense and anthemic, medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "kick",
+      "seconds": 0.6,
+      "influence": 0.75,
+      "prompt": "Football boot striking a leather match ball hard on a shot, deep punchy thump, close microphone, wet grass pitch in an open stadium, single kick"
+    },
+    {
+      "id": "goal-roar",
+      "seconds": 6,
+      "influence": 0.6,
+      "prompt": "Football goal celebration: a stadium goal horn blasts as tens of thousands of fans erupt into a massive roar and chant-like cheering, rain falling, open-air stadium at night, no words"
+    },
+    {
+      "id": "net",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "prompt": "Football smashing into the back of a goal net, soft rope net swish and ripple with the frame rattling, close microphone, open stadium"
+    },
+    {
+      "id": "save",
+      "seconds": 0.8,
+      "influence": 0.7,
+      "prompt": "Goalkeeper gloves catching a hard-struck football, padded leather smack and a grunt-free dive onto wet grass, close microphone, open stadium"
+    },
+    {
+      "id": "post",
+      "seconds": 1.2,
+      "influence": 0.75,
+      "prompt": "Football ball hitting the aluminium goal post, loud resonant metallic clang ringing out, close microphone, open-air stadium, single hit"
+    },
+    {
+      "id": "whistle",
+      "seconds": 0.8,
+      "influence": 0.75,
+      "prompt": "Referee pea whistle, one short sharp blast, close microphone, open-air football stadium at night"
+    },
+    {
+      "id": "fulltime",
+      "seconds": 2.6,
+      "influence": 0.7,
+      "prompt": "Referee pea whistle blowing three blasts for full time, two short and one long, close microphone, open-air football stadium, crowd reacting underneath, no words"
+    },
+    {
+      "id": "crowd-bed",
+      "seconds": 24,
+      "influence": 0.5,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Football stadium crowd ambience on a rainy night: tens of thousands of fans with a steady low roar, distant drums and rhythmic clapping, rain hiss on the stands, no distinct words, seamless loop"
+    }
+  ]
+}

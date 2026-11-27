@@ -5,6 +5,7 @@
  * out whenever the race is not running, so no fixed-level drone plays under a menu (lessons: game-audio buzz).
  */
 import { AudioContextManager, createCueBank, createToneLoop, type CueSpec, type ToneLayer } from "@aura3d/engine/audio";
+import { createPackAudio, type PackVoice } from "../../showcase-port-shared/pack-audio";
 import type { SimEvent } from "./sim";
 
 const tone = (freq: number, dur: number, type: OscillatorType, gain: number, slideTo?: number, delay = 0): ToneLayer =>
@@ -59,6 +60,41 @@ export function cueForEvent(event: SimEvent): { cue: CueName; level?: number } |
   }
 }
 
+/**
+ * ElevenLabs pack (apps/showcase-heatsink/audio/elevenlabs.spec.json). Each cue plays its sample on the bank's SFX bus
+ * once decoded; the synth cue above stays as the fallback. `chime` maps by its `level`: menu selects (520-640),
+ * respawn and mine (440), missile (660), evade (720), item (780) and a rival elimination (300).
+ */
+const CUE_SAMPLES: Readonly<Partial<Record<CueName, { readonly id: string; readonly gain: number }>>> = {
+  laser: { id: "laser", gain: 0.35 },
+  shock: { id: "shock", gain: 0.7 },
+  tick: { id: "tick", gain: 0.5 },
+  go: { id: "go", gain: 0.6 },
+  lap: { id: "lap", gain: 0.55 },
+  finish: { id: "finish", gain: 0.7 },
+  takedown: { id: "takedown", gain: 0.7 },
+  hit: { id: "hit", gain: 0.35 },
+  damage: { id: "damage", gain: 0.6 },
+  scrape: { id: "scrape", gain: 0.5 },
+  warning: { id: "warning", gain: 0.45 },
+  pickup: { id: "pickup", gain: 0.5 },
+  whoosh: { id: "whoosh", gain: 0.55 },
+  lose: { id: "lose", gain: 0.6 }
+};
+export function chimeSample(level: number | undefined): string {
+  const l = level ?? 540;
+  if (l <= 320) return "rival-out";
+  if (l === 440) return "respawn";
+  if (l >= 770) return "item";
+  if (l >= 700) return "evaded";
+  if (l === 660) return "item";
+  return "ui-select";
+}
+const PACK_IDS: readonly string[] = [
+  ...Object.values(CUE_SAMPLES).map((c) => c!.id), "rival-out", "respawn", "item", "evaded", "ui-select", "engine-loop", "music-bed"
+];
+const MUSIC_LEVEL = 0.3;
+
 export interface EngineFrame {
   readonly racing: boolean;
   readonly speedKmh: number;
@@ -88,13 +124,46 @@ export function createThermalDriftAudio(onMuteChange?: (muted: boolean) => void)
     gain: 0
   });
   let boostWas = false;
-  const ensureEngine = (): void => { if (!engine.running && bank.context) engine.start(); };
+  const packs = createPackAudio({ game: "heatsink" });
+  let packsLoading = false;
+  let engineSample: PackVoice | null = null;
+  let musicBed: PackVoice | null = null;
+  const loadPacks = (): void => {
+    const ctx = bank.context as unknown as BaseAudioContext | null;
+    if (packsLoading || !ctx) return;
+    packsLoading = true;
+    void packs.load(ctx, PACK_IDS).then(() => {
+      const dest = bank.musicDestination;
+      if (!musicBed && dest && packs.has("music-bed")) {
+        bank.setMusicLevel(MUSIC_LEVEL, 0.05);
+        musicBed = packs.play(ctx, dest, "music-bed", { loop: true, fadeIn: 2 });
+      }
+    });
+  };
+  const playCue = (cue: CueName, level?: number): void => {
+    const ctx = bank.context as unknown as BaseAudioContext | null;
+    const dest = bank.sfxDestination;
+    const sample = cue === "chime" ? { id: chimeSample(level), gain: 0.45 } : CUE_SAMPLES[cue];
+    if (sample && ctx && dest && bank.running && !bank.muted && packs.has(sample.id)) {
+      packs.play(ctx, dest, sample.id, { gain: sample.gain });
+      return;
+    }
+    bank.play(cue, level !== undefined ? { level } : undefined);
+  };
+  const ensureEngine = (): void => {
+    if (!engine.running && bank.context) engine.start();
+    const ctx = bank.context as unknown as BaseAudioContext | null;
+    const dest = bank.sfxDestination;
+    if (!engineSample && ctx && dest && packs.has("engine-loop")) {
+      engineSample = packs.play(ctx, dest, "engine-loop", { loop: true, gain: 0, lowpass: 1200 });
+    }
+  };
   return {
     install() {
       bank.install(window, { onMuteChange: (m: boolean) => onMuteChange?.(m) });
     },
     unlock() {
-      void bank.unlock().then(() => ensureEngine());
+      void bank.unlock().then(() => { ensureEngine(); loadPacks(); });
     },
     toggleMute() {
       const m = bank.toggleMute();
@@ -105,11 +174,11 @@ export function createThermalDriftAudio(onMuteChange?: (muted: boolean) => void)
     events(events) {
       for (const e of events) {
         const c = cueForEvent(e);
-        if (c) bank.play(c.cue, c.level !== undefined ? { level: c.level } : undefined);
+        if (c) playCue(c.cue, c.level);
       }
     },
     play(cue, level) {
-      bank.play(cue, level !== undefined ? { level } : undefined);
+      playCue(cue, level);
     },
     update(frame) {
       ensureEngine();
@@ -118,13 +187,23 @@ export function createThermalDriftAudio(onMuteChange?: (muted: boolean) => void)
       const heat = Math.min(1, Math.max(0, frame.heat01 ?? 0));
       // Escalate turbine whine across 70-95% core heat so imminent thermal overload is audible before the redline.
       const heatWhine = heat > 0.7 ? Math.min(1, (heat - 0.7) / 0.25) : 0;
+      const pitch = rev + heatWhine * 0.34;
+      const cutoff = 500 + rev * 900 + (frame.boosting ? 600 : 0) + heatWhine * 950;
+      const gain = frame.racing ? 0.05 + rev * 0.03 + heatWhine * 0.015 : 0.0001;
+      if (engineSample?.playing) {
+        // The turbine sample follows the same speed and heat mapping: playbackRate is the synth's pitch multiplier.
+        engineSample.setRate(pitch, 0.08);
+        engineSample.setLowpass(cutoff * 2, 0.08);
+        engineSample.setGain(frame.racing ? gain * 8 : 0.0001, 0.08);
+      }
       engine.set({
-        pitch: rev + heatWhine * 0.34,
-        cutoff: 500 + rev * 900 + (frame.boosting ? 600 : 0) + heatWhine * 950,
-        gain: frame.racing ? 0.05 + rev * 0.03 + heatWhine * 0.015 : 0.0001,
+        pitch,
+        cutoff,
+        // The synth drone stays as the fallback only; it is silent while the sample loop runs, keeping the heat-whine noise layer.
+        gain: engineSample?.playing ? 0.0001 : gain,
         noiseGain: frame.racing && (frame.boosting || heatWhine > 0.2) ? 0.035 + heatWhine * 0.02 : 0
       }, 0.08);
-      if (frame.racing && frame.boosting && !boostWas) bank.play("whoosh");
+      if (frame.racing && frame.boosting && !boostWas) playCue("whoosh");
       boostWas = frame.racing && frame.boosting;
     }
   };

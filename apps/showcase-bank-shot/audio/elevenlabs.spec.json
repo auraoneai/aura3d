@@ -1,9 +1,17 @@
 {
   "game": "bank-shot",
   "music": [
-    { "id": "music-bed", "seconds": 90, "loop": true, "prompt": "Smoky late-night jazz lounge for a billiards hall: upright bass walking line, brushed snare and ride cymbal, warm Rhodes piano comping, soft muted trumpet melody, relaxed 92 BPM swing, intimate, instrumental, seamless loop, mixed as background under game sound effects, no vocals" }
+    { "id": "music-bed", "seconds": 90, "loop": true, "prompt": "Smoky late-night jazz lounge for a billiards hall: upright bass walking line, brushed snare and ride cymbal, warm Rhodes piano comping, soft muted trumpet melody, relaxed 92 BPM swing, intimate, instrumental, seamless loop, mixed as background under game sound effects, no vocals" },
+    { "id": "sting-rack-clear", "seconds": 4, "loop": false, "prompt": "Short smoky jazz lounge victory sting: muted trumpet flourish over a warm Rhodes chord and a brushed cymbal swell, upright bass resolving up, confident and satisfied, 92 BPM, instrumental, no vocals, ends cleanly" },
+    { "id": "sting-rack-lost", "seconds": 4, "loop": false, "prompt": "Short smoky jazz lounge defeat sting: muted trumpet slow descending phrase over a dark minor Rhodes chord, soft brushed snare, upright bass falling to a low note, wry and mellow, instrumental, no vocals, ends cleanly" }
   ],
   "sfx": [
-    { "id": "cue-strike", "seconds": 0.7, "influence": 0.65, "prompt": "Pool cue tip striking an ivory cue ball, crisp solid wooden clack, close microphone, dry billiards room, single hit" }
+    { "id": "cue-strike", "seconds": 0.7, "influence": 0.65, "prompt": "Pool cue tip striking an ivory cue ball, crisp solid wooden clack, close microphone, dry billiards room, single hit" },
+    { "id": "ball-impact-1", "seconds": 0.5, "influence": 0.7, "prompt": "Two resin billiard balls colliding, sharp clean click-clack, close-mic, quiet carpeted pool hall, single hit" },
+    { "id": "ball-impact-2", "seconds": 0.5, "influence": 0.7, "prompt": "Billiard ball hitting another billiard ball, solid bright clack with a short ring, close-mic, dry pool hall, single hit" },
+    { "id": "ball-impact-3", "seconds": 0.5, "influence": 0.7, "prompt": "Pool balls knocking together firmly, hard phenolic resin click, close-mic, small quiet room, single hit" },
+    { "id": "cushion-1", "seconds": 0.5, "influence": 0.65, "prompt": "Billiard ball bouncing off a rubber cushion rail of a felt pool table, soft muffled thump, close-mic, dry pool hall" },
+    { "id": "cushion-2", "seconds": 0.5, "influence": 0.65, "prompt": "Pool ball hitting the cloth-covered rubber rail of a wooden pool table, dull padded knock, close-mic, dry" },
+    { "id": "pocket", "seconds": 1.0, "influence": 0.65, "prompt": "Billiard ball dropping into a pool table corner pocket, hollow wooden knock and the ball rolling down the leather-lined return channel, close-mic, dry pool hall" }
   ]
 }

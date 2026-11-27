@@ -28,6 +28,9 @@ import {
   type ImpactRig
 } from "@aura3d/engine/game";
 import { createLocomotionKit } from "@aura3d/animation";
+
+/** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
+const packUrl = (id: string): string => `/packs/pips-big-leap/${id}.{format}`;
 import "../../showcase-port-shared/quickbar.css";
 import "./styles.css";
 import { BOSS_CLIPS, PIP_CLIPS } from "./aura-assets.js";
@@ -222,25 +225,31 @@ const pipsGame = createGame({
   },
   sound: {
     cues: {
-      "level-start": { id: "level-start", asset: { url: sfxUrl("stinger.level-start.00") }, volume: 0.6 },
-      win: { id: "win", asset: { url: sfxUrl("stinger.win.00") }, volume: 0.7 },
-      lose: { id: "lose", asset: { url: sfxUrl("stinger.lose.00") }, volume: 0.6 },
-      checkpoint: { id: "checkpoint", asset: { url: sfxUrl("stinger.checkpoint.00") }, volume: 0.55 },
-      coin: { id: "coin", asset: { url: sfxUrl("pickup.coin.00") }, volume: 0.5 },
-      power: { id: "power", asset: { url: sfxUrl("pickup.power-up.00") }, volume: 0.6 },
-      whoosh: { id: "whoosh", asset: { url: sfxUrl("whoosh.dash.00") }, volume: 0.45 },
-      thud: { id: "thud", asset: { url: sfxUrl("impact.wood.medium.00") }, volume: 0.55 },
-      bounce: { id: "bounce", asset: { url: sfxUrl("sports.ball-bounce-hard.00") }, volume: 0.55 },
-      bumper: { id: "bumper", asset: { url: sfxUrl("sports.bumper.00") }, volume: 0.6 },
-      ui: { id: "ui", asset: { url: sfxUrl("ui.toggle.00") }, volume: 0.45 },
+      // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/pips-big-leap). Jump and acorn
+      // cues fire constantly, so they have numbered variants picked at random (see cue()).
+      "level-start": { id: "level-start", bus: "music", asset: { url: packUrl("level-start") }, volume: 0.55 },
+      win: { id: "win", bus: "music", asset: { url: packUrl("win") }, volume: 0.6 },
+      lose: { id: "lose", bus: "music", asset: { url: packUrl("lose") }, volume: 0.55 },
+      checkpoint: { id: "checkpoint", asset: { url: packUrl("checkpoint") }, volume: 0.55 },
+      coin: { id: "coin", asset: { url: packUrl("coin-1") }, volume: 0.42 },
+      "coin-2": { id: "coin-2", asset: { url: packUrl("coin-2") }, volume: 0.42 },
+      power: { id: "power", asset: { url: packUrl("power") }, volume: 0.55 },
+      whoosh: { id: "whoosh", asset: { url: packUrl("whoosh-1") }, volume: 0.36 },
+      "whoosh-2": { id: "whoosh-2", asset: { url: packUrl("whoosh-2") }, volume: 0.36 },
+      "whoosh-3": { id: "whoosh-3", asset: { url: packUrl("whoosh-3") }, volume: 0.36 },
+      thud: { id: "thud", asset: { url: packUrl("thud") }, volume: 0.55 },
+      bounce: { id: "bounce", asset: { url: packUrl("bounce") }, volume: 0.5 },
+      bumper: { id: "bumper", asset: { url: packUrl("bumper") }, volume: 0.55 },
+      ui: { id: "ui", asset: { url: packUrl("ui") }, volume: 0.4 },
       confirm: { id: "confirm", asset: { url: sfxUrl("ui.confirm.00") }, volume: 0.55 },
-      heart: { id: "heart", asset: { url: sfxUrl("pickup.extra-life.00") }, volume: 0.6 },
-      respawn: { id: "respawn", asset: { url: sfxUrl("pickup.power-down.00") }, volume: 0.5 },
+      heart: { id: "heart", asset: { url: packUrl("heart") }, volume: 0.55 },
+      respawn: { id: "respawn", asset: { url: packUrl("respawn") }, volume: 0.5 },
+      music: { id: "music", bus: "music", loop: true, asset: { url: packUrl("music-bed") }, volume: 0.26 },
       // Per-world ambient beds (looped on the ambience bus; one plays at a time).
-      "amb-open": { id: "amb-open", asset: { url: sfxUrl("ambience.wind-open") }, volume: 0.22, loop: true, bus: "ambience" },
-      "amb-high": { id: "amb-high", asset: { url: sfxUrl("ambience.wind-high") }, volume: 0.2, loop: true, bus: "ambience" },
-      "amb-hum": { id: "amb-hum", asset: { url: sfxUrl("ambience.interior-hum") }, volume: 0.24, loop: true, bus: "ambience" },
-      "amb-space": { id: "amb-space", asset: { url: sfxUrl("ambience.space-hum") }, volume: 0.2, loop: true, bus: "ambience" }
+      "amb-open": { id: "amb-open", asset: { url: packUrl("amb-open") }, volume: 0.16, loop: true, bus: "ambience" },
+      "amb-high": { id: "amb-high", asset: { url: packUrl("amb-high") }, volume: 0.16, loop: true, bus: "ambience" },
+      "amb-hum": { id: "amb-hum", asset: { url: packUrl("amb-hum") }, volume: 0.16, loop: true, bus: "ambience" },
+      "amb-space": { id: "amb-space", asset: { url: packUrl("amb-space") }, volume: 0.16, loop: true, bus: "ambience" }
     }
   },
   juice: {
@@ -458,6 +467,7 @@ function startAmbience(id: WorldId): void {
   if (ambience && ambience !== next) pipsGame.sound?.stopCue(ambience, 400);
   ambience = next;
   void pipsGame.sound?.cue(next);
+  void pipsGame.sound?.cue("music");
 }
 
 function objectiveText(): string {
@@ -482,7 +492,12 @@ function applyStudioColors(): void {
 // ------------------------------------------------------------- event sink
 
 type CueName = Parameters<NonNullable<typeof pipsGame.sound>["cue"]>[0];
-const cue = (name: CueName) => void pipsGame.sound?.cue(name);
+/** Recorded variants per frequent cue; variant 1 keeps the base cue id. */
+const CUE_VARIANTS: Partial<Record<CueName, number>> = { whoosh: 3, coin: 2 };
+const cue = (name: CueName) => {
+  const k = 1 + Math.floor(Math.random() * (CUE_VARIANTS[name] ?? 1));
+  void pipsGame.sound?.cue(k === 1 ? name : `${name}-${k}` as CueName);
+};
 const juice = (name: "jump" | "double-jump" | "land" | "collect" | "checkpoint" | "hurt" | "gate" | "boss-hit") => pipsGame.juice.fire(name);
 
 function handleEvent(e: import("./game/player.js").PlayerEvent): void {
@@ -1266,8 +1281,9 @@ window.addEventListener("keydown", (event) => {
       setAutopilot(false);
     }
   }
-  // First key press also starts the ambient bed (audio needs a gesture).
+  // First key press also starts the ambient bed and music (audio needs a gesture; a playing loop is not restacked).
   if (ambience) void pipsGame.sound?.cue(ambience);
+  void pipsGame.sound?.cue("music");
   if (event.code !== "Escape" && event.code !== "KeyP") return;
   const atlasEl = document.getElementById("pbl-atlas");
   const studioEl = document.getElementById("pbl-studio");
@@ -1286,6 +1302,7 @@ let dragLastX = 0;
 const appHost = document.getElementById("app");
 appHost?.addEventListener("pointerdown", (event) => {
   if (ambience) void pipsGame.sound?.cue(ambience);
+  void pipsGame.sound?.cue("music");
   if (event.pointerType === "touch") {
     pipsGame.touch?.setVisible(true);
     return;

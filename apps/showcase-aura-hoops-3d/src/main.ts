@@ -1640,7 +1640,16 @@ function juiceFire(ev: string, at?: Record<string, unknown>): void {
 function fxSpawn(kind: string, pos: Vec3, radius = 0.5, color?: string): void {
   try { fxCtl?.spawn((FX_KIND_MAP[kind] ?? "hit-spark") as any, pos, { radius, color, intensity: 1 }); } catch { /* bound fx best-effort */ }
 }
-function cue(name: string): void { void audio?.cue(name).catch(() => {}); }
+const DRIBBLE_TAKES = ["dribble", "dribble2", "dribble3"] as const;
+let lastDribble = 0;
+function cue(name: string): void {
+  if (name === "dribble") {
+    // Rotate the three dribble takes, never repeating the previous one.
+    lastDribble = (lastDribble + 1 + Math.floor(Math.random() * 2)) % DRIBBLE_TAKES.length;
+    name = DRIBBLE_TAKES[lastDribble]!;
+  }
+  void audio?.cue(name).catch(() => {});
+}
 
 function setupSystems(): void {
   const params = new URLSearchParams(window.location.search);
@@ -1670,31 +1679,37 @@ function setupSystems(): void {
     liveCount: 0
   } as any);
 
+  // ElevenLabs pack (apps/showcase-aura-hoops-3d/audio/elevenlabs.spec.json): `{format}` is resolved by the sound
+  // engine's probe to `.opus.webm` or `.m4a`. Dribble rotates three takes.
+  const pack = (id: string) => ({ url: `/packs/aura-hoops-3d/${id}.{format}` });
   audio = createGameAudio({
     browserContext: true,
     cues: {
-      swish: { id: "swish", asset: assets.hoopsSwishSfx as any, volume: 0.85 },
-      rimClank: { id: "rimClank", asset: assets.hoopsRimClankSfx as any, volume: 0.7 },
-      boardThud: { id: "boardThud", asset: assets.hoopsBoardThudSfx as any, volume: 0.7 },
-      brickMiss: { id: "brickMiss", asset: assets.hoopsBrickSfx as any, volume: 0.6 },
-      buzzerFail: { id: "buzzerFail", asset: assets.hoopsBuzzerSfx as any, volume: 0.85 },
-      chargeTick: { id: "chargeTick", asset: assets.hoopsChargeTickSfx as any, volume: 0.4 },
-      fireIgnite: { id: "fireIgnite", asset: assets.hoopsFireSfx as any, volume: 0.9 },
+      swish: { id: "swish", asset: pack("swish"), volume: 0.85 },
+      rimClank: { id: "rimClank", asset: pack("rim-clank"), volume: 0.7 },
+      boardThud: { id: "boardThud", asset: pack("board-thud"), volume: 0.7 },
+      brickMiss: { id: "brickMiss", asset: pack("brick-miss"), volume: 0.6 },
+      buzzerFail: { id: "buzzerFail", asset: pack("buzzer"), volume: 0.6 },
+      chargeTick: { id: "chargeTick", asset: pack("pass-tick"), volume: 0.4 },
+      fireIgnite: { id: "fireIgnite", asset: pack("fire-ignite"), volume: 0.8 },
       goldBall: { id: "goldBall", asset: assets.hoopsGoldChimeSfx as any, volume: 0.8 },
-      heatAdvance: { id: "heatAdvance", asset: assets.hoopsHeatTickSfx as any, volume: 0.65 },
-      ambient: { id: "ambient", asset: assets.hoopsAmbientSfx as any, volume: 0.3, loop: true },
-      fanfare: { id: "fanfare", asset: assets.hoopsFanfareSfx as any, volume: 0.85 },
-      winFanfare: { id: "winFanfare", asset: assets.hoopsFanfareSfx as any, volume: 0.95 },
-      crowd: { id: "crowd", asset: assets.hoopsCrowdSfx as any, volume: 0.24, loop: true },
-      dribble: { id: "dribble", asset: assets.hoopsDribbleSfx as any, volume: 0.34 },
-      slam: { id: "slam", asset: assets.hoopsDunkSfx as any, volume: 0.9 },
-      steal: { id: "steal", asset: assets.hoopsStealSfx as any, volume: 0.7 },
-      block: { id: "block", asset: assets.hoopsBlockSfx as any, volume: 0.8 }
+      heatAdvance: { id: "heatAdvance", asset: pack("heat-advance"), volume: 0.6 },
+      ambient: { id: "ambient", asset: pack("court-ambience"), volume: 0.3, loop: true },
+      fanfare: { id: "fanfare", asset: pack("pa-sting"), volume: 0.8 },
+      winFanfare: { id: "winFanfare", asset: pack("crown-fanfare"), volume: 0.9 },
+      crowd: { id: "crowd", asset: pack("crowd-bed"), volume: 0.3, loop: true },
+      dribble: { id: "dribble", asset: pack("dribble-1"), volume: 0.34 },
+      dribble2: { id: "dribble2", asset: pack("dribble-2"), volume: 0.34 },
+      dribble3: { id: "dribble3", asset: pack("dribble-3"), volume: 0.34 },
+      slam: { id: "slam", asset: pack("slam"), volume: 0.9 },
+      steal: { id: "steal", asset: pack("steal"), volume: 0.7 },
+      block: { id: "block", asset: pack("block"), volume: 0.8 },
+      music: { id: "music", bus: "music", asset: pack("music-bed"), volume: 0.38, loop: true }
     },
     buses: [{ id: "sfx" } as any]
   } as any) as unknown as GameAudioLike;
 
-  const unlock = () => { void audio?.unlock(); cue("ambient"); cue("crowd"); };
+  const unlock = () => { void audio?.unlock(); cue("ambient"); cue("crowd"); cue("music"); };
   window.addEventListener("pointerdown", unlock, { once: true });
   window.addEventListener("keydown", unlock, { once: true });
 

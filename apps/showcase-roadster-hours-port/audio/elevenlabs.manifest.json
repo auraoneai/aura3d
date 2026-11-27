@@ -1,0 +1,1026 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "saltwind-highway",
+  "entries": [
+    {
+      "id": "beep",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "80208944849183b6",
+      "prompt": "Race countdown beep, single clean electronic tone, dashboard start light, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:12.536Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -4.09,
+      "sourceTruePeakDb": -0.04,
+      "gainDb": -0.96,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/beep.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/beep.m4a",
+        "url": "/packs/saltwind-highway/beep.{format}"
+      },
+      "sha256": {
+        "source": "ac7144bae5312c8412515d83be7ef264ee06464ed42ef9865c544e040655ceed",
+        "opus": "0993b190d54a4ea97393cdad43ab457b0f6f17649866ef01c5636a115ce2312f",
+        "m4a": "253e31a2dceac907c98bc6b4a0801bbf0b5394f42acd53f8aee286f63e3720d2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "boost",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c153c089b86dcaf5",
+      "prompt": "Sports car engaging thrust boost, rising rocket whoosh with a turbo spool, powerful, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:41.775Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -6.9,
+      "sourceTruePeakDb": 0.39,
+      "gainDb": -1.39,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/boost.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/boost.m4a",
+        "url": "/packs/saltwind-highway/boost.{format}"
+      },
+      "sha256": {
+        "source": "ae6b314b7de40539dc48b165f143035ee686344433e41161fa57719cae78b2a8",
+        "opus": "893483255defebd7631887ebccc47f00088ae7d159c136d2da9fcacf8962cf43",
+        "m4a": "a99bf703539e515a5e62e0b5a79191bf659fd2fc36489fa8b87e66d7a13701f1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "cell",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5d47300ab3cf6544",
+      "prompt": "Collecting a glowing energy cell, quick rising glassy ping, bright, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:20.016Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.57,
+      "sourceTruePeakDb": -6.37,
+      "gainDb": 5.37,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/cell.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/cell.m4a",
+        "url": "/packs/saltwind-highway/cell.{format}"
+      },
+      "sha256": {
+        "source": "08971fa4d51119ab57be50a9f39ef56986bfc21e38d7526a246251a45dbbad0c",
+        "opus": "341ccb547f248f2beb8c1729e1ea72f11fca02eb8f378b185cd85ee275bcb95d",
+        "m4a": "195c9d4f2039a7754db3510239127d483706ea72ae79b771f5815b3cdc02af1b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "clear",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d74f721a85719e51",
+      "prompt": "Vehicle cleared bonus, single quick rising sine chirp, light, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:38.584Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -7.8,
+      "sourceTruePeakDb": 0,
+      "gainDb": -1,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/clear.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/clear.m4a",
+        "url": "/packs/saltwind-highway/clear.{format}"
+      },
+      "sha256": {
+        "source": "262300c108df0f62742aee2f6934d23096eb98330352b994044ff6d305b15f09",
+        "opus": "793353fed17d299b7a2e1640fe421831de135400dd5966ce9ed1e23661690503",
+        "m4a": "72918a4319a7748822c677d59a37dcce9ad00a046572a92f69eb5fa0c11aa2fc"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "combo",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "53c643f86049580f",
+      "prompt": "Combo bonus, two-note rising bright synth pluck, upbeat, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:36.947Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -18.98,
+      "sourceTruePeakDb": -3.34,
+      "gainDb": 2.34,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/combo.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/combo.m4a",
+        "url": "/packs/saltwind-highway/combo.{format}"
+      },
+      "sha256": {
+        "source": "a15dffa8e11ff1afbd2767a76ea6cb701e63f98ca8caca35e7700b0193aa5007",
+        "opus": "d83f4a5c45fb7db8e0c71bba6ba48e8418cb0611cd3f44c239e23fe1fad6e0fd",
+        "m4a": "b1e44d842720af0e37e2974638c10643bc513c062622f72efa3f6144c66965fd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "08953b624656fbce",
+      "prompt": "Sports car crashing into a guardrail, heavy metal crunch, scraping steel and tumbling debris, outdoor coastal road",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:22.523Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -9.64,
+      "sourceTruePeakDb": 0.82,
+      "gainDb": -1.82,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/crash.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/crash.m4a",
+        "url": "/packs/saltwind-highway/crash.{format}"
+      },
+      "sha256": {
+        "source": "c8a53cd6b8e733aad62ed0e182401b62cbd9cc90b139e0e2da600ca41c661295",
+        "opus": "f5f333ab16a585a7f396daacabb7735cad7cc266277fe177d02fd5e20d347d84",
+        "m4a": "85d7d74a6c6588492e7bd67ee3459e8121526522eccff5fe0e2fd86a3ca82223"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "engine-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "4b83c9bace2d0b4b",
+      "prompt": "Six-cylinder sports roadster engine at steady mid revs, smooth throaty exhaust note, constant pitch, recorded from behind the car, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:18.672Z",
+      "durationSeconds": 4,
+      "sourceLufs": -18.61,
+      "sourceTruePeakDb": -8.42,
+      "gainDb": -1.39,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/engine-loop.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/engine-loop.m4a",
+        "url": "/packs/saltwind-highway/engine-loop.{format}"
+      },
+      "sha256": {
+        "source": "1fd53eb454ab0037eb21ef93d3c7a1bcaf6c3ad8c3a95cf1284898eef686f1dc",
+        "opus": "b674b04b7bbb5881184a5617683606ad425db14bbb25961a0adefebbf1b13f0b",
+        "m4a": "7c093211825c74afd7ae9b074c2ee958e2c0d1f9dbe0523c84d984496f07e5aa"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "flare",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "45509ba5d938564e",
+      "prompt": "Car flaring its nose just before landing, short rising air whoosh, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:14.471Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -6.14,
+      "sourceTruePeakDb": 0.69,
+      "gainDb": -1.69,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/flare.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/flare.m4a",
+        "url": "/packs/saltwind-highway/flare.{format}"
+      },
+      "sha256": {
+        "source": "8150fa8c6601ce6098437cca5da1a7920c026418b3f9a072ce30f4d1622f3625",
+        "opus": "6ca6a3be0102d696d2a55b558413a7ade2bc014d70c2ea35bd61d1eefc60f105",
+        "m4a": "66c6bdf33fd8d6661edf9e7099965c346b34e94dce9cfab4ae7832613cdbf9c3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gate",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c8ddaa5f440672a0",
+      "prompt": "Passing a relay checkpoint gate, two-note rising bright electronic chime with a soft whoosh, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:18.171Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -8.59,
+      "sourceTruePeakDb": 0.08,
+      "gainDb": -1.08,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/gate.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/gate.m4a",
+        "url": "/packs/saltwind-highway/gate.{format}"
+      },
+      "sha256": {
+        "source": "34c5eeddc320c5f616861348d3404a1f8e12a6b2d35f1712e4eaae70edcce854",
+        "opus": "516cb6c4364e9e321d991f7ebd03677e89b4da3fb8f1b9d529618be1a8c67691",
+        "m4a": "fadf0285b5bff8dda7101820ceb0d709c4d3abd059579ae82e05d504abc17b8f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "go",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "12febd74ac68c29b",
+      "prompt": "Race start GO signal, bright higher electronic tone with a short rising synth swell, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:15.120Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -4.76,
+      "sourceTruePeakDb": -0.2,
+      "gainDb": -0.8,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/go.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/go.m4a",
+        "url": "/packs/saltwind-highway/go.{format}"
+      },
+      "sha256": {
+        "source": "f19f0b555a0efa4fb734a5e15e7cbc1814799d7681576e5b91afd02876c49100",
+        "opus": "2859063a1a1bc9f2a3a251d6cc114910fdce6787ae10a0905076d209c2df7a70",
+        "m4a": "0c7b56427ff9a8e2a9ca7b75e04cb2a03263a3833b56482a7a1d4a556a6f5624"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hop",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f8b2d5fa590e1284",
+      "prompt": "Car hopping over another car, quick two-note rising marimba bonus pluck, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:57.249Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -26.58,
+      "sourceTruePeakDb": -12.05,
+      "gainDb": 11.05,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/hop.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/hop.m4a",
+        "url": "/packs/saltwind-highway/hop.{format}"
+      },
+      "sha256": {
+        "source": "df604c002ec30594e0b939864104b20b6f551fe3a9cae635120a586b583c52b7",
+        "opus": "a54ca15bd95784e31b1d148e42252422718117e631a506ce0d0c5ff4ada0f186",
+        "m4a": "a2ea3e70440501d40980dce08729f1b959637110eaf3a59fd709c58915a1b154"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "impact",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f0b3982cd46220f4",
+      "prompt": "Car side-swiping another vehicle, solid metal panel bang, short, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:45.783Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -14.53,
+      "sourceTruePeakDb": -0.16,
+      "gainDb": -0.84,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/impact.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/impact.m4a",
+        "url": "/packs/saltwind-highway/impact.{format}"
+      },
+      "sha256": {
+        "source": "619395603cfa11562db4325ec88989386ca6b07b553ef73dc104fa8300564fbe",
+        "opus": "ea1891f302bbc352c3b2552d11d232d66e5bd7de338895a4a7a22afcc0d0ec5a",
+        "m4a": "b4c2c2f3046cbef0d814af0eed2657cfd4ff53fe00a143b48e201b44fcf6cb50"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "landed",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e4e170e7273ee96a",
+      "prompt": "Car landing hard and badly after a jump, heavy bottoming-out chassis thud with a scrape, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:31.404Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -13.35,
+      "sourceTruePeakDb": -0.09,
+      "gainDb": -0.91,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/landed.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/landed.m4a",
+        "url": "/packs/saltwind-highway/landed.{format}"
+      },
+      "sha256": {
+        "source": "cf7cf9e3fb9283171028aacdfa901c01fd2b08e88f4368c2b4d5ae8ee6b53e0e",
+        "opus": "d2cc4c3627825c7f2433cd3c3caf3cd639daba80a8b704f03f04487fc3bf227c",
+        "m4a": "43e554d3cb7ae56550cd9469a28f2d6519e4cdcde9dc73f2b30f1f8d00c03d20"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "landing-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "455f4ed0a1a9afb9",
+      "prompt": "Sports car landing cleanly after a jump, firm suspension thump and tyre chirp on asphalt, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:25.178Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -14.73,
+      "sourceTruePeakDb": -1.05,
+      "gainDb": 0.05,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/landing-1.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/landing-1.m4a",
+        "url": "/packs/saltwind-highway/landing-1.{format}"
+      },
+      "sha256": {
+        "source": "18361505a366f1c63e8706a4418acc81949c7b00572da640efe782d14948c664",
+        "opus": "02740917878ac084a64e19017b355c1cfe65f1d8e832d5c6f810f0b740b3dfae",
+        "m4a": "4a5b384e9bdcb17c0891ae297d05be812d48146250889fef86aebaf15f7129b7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "landing-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "66ee1a0802156b8f",
+      "prompt": "Car touching down from a small jump, solid shock absorber bump and rubber squeak, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:27.126Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -19.29,
+      "sourceTruePeakDb": -3.31,
+      "gainDb": 2.31,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/landing-2.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/landing-2.m4a",
+        "url": "/packs/saltwind-highway/landing-2.{format}"
+      },
+      "sha256": {
+        "source": "24ff6444442643e4e65b901ca78df311be865a0f92c7c770c8e50c0ff28b6452",
+        "opus": "7d907d7439f1da4adc17b0819cd865e803f870d5939028b9bf0d983905ad1439",
+        "m4a": "4576f790fcb4ebc3b404a4cbff2f4599c8fb6b73c8f928cc0b7eedbd617c0eef"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "landing-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0b26b16b60016fa9",
+      "prompt": "Sports car suspension compressing on landing, deep springy thud with a short tyre scrub, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:29.079Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -35.12,
+      "sourceTruePeakDb": -19.14,
+      "gainDb": 18.14,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/landing-3.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/landing-3.m4a",
+        "url": "/packs/saltwind-highway/landing-3.{format}"
+      },
+      "sha256": {
+        "source": "130785c9059bd4b4d3057b3a947feb36cb1eadbb0642728438a33463dba61f29",
+        "opus": "8abaf8b44d411207c873c9fe11195a514de7cac09fc277653b52d1758bda39b1",
+        "m4a": "029fcfbc5d887d24814afba18a90417495c2bf77bc4fa69ba56003cceabf3d0b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "miss",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "68b40633f7b0f240",
+      "prompt": "Missed checkpoint, two descending soft synth tones, disappointed, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:12.905Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -20.18,
+      "sourceTruePeakDb": -4.24,
+      "gainDb": 3.24,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/miss.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/miss.m4a",
+        "url": "/packs/saltwind-highway/miss.{format}"
+      },
+      "sha256": {
+        "source": "4dd215f9174d708af4ac4da7d48945f08e345721587bfe4eafa28c6156a7902f",
+        "opus": "2f0dfce73bf690b77d5bf48a3e9c250bd9383c1978976804e7cad0ae40df5555",
+        "m4a": "db45d492d8f4d780c8f33267119428d706523c6bcd76aa2305f2855935c61757"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "65cf2d88a2f4d671",
+      "prompt": "Cinematic synthwave road-trip track for a sports car driving a windswept Atlantic coast highway from late afternoon into blue hour: warm analog synth pads, pulsing eighth-note bass, gated electronic drums, shimmering clean electric guitar, soaring lead synth melody, 100 BPM, free, wistful and propulsive, instrumental, seamless loop, mixed as a background bed under car sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:52.890Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -11.67,
+      "sourceTruePeakDb": -0.37,
+      "gainDb": -4.33,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/music-main.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/music-main.m4a",
+        "url": "/packs/saltwind-highway/music-main.{format}"
+      },
+      "sha256": {
+        "source": "638bbaef6cc02ea48f37565c59947824223f11f5837213a9c27e6861c4f833e2",
+        "opus": "32c02b9130b01e3f2be71754492117cb0c651172f97571cbeef6527b16d5a4bf",
+        "m4a": "7d1b45efa41f8b2e7f6be5481bb96d74f50b426bf55dbab6080a2552cf6c687f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "6804ed32cdeccbde",
+      "prompt": "Mellow synthwave menu loop at a coastal lookout at dusk: soft analog pads, slow arpeggiated synth, gentle electric piano, light electronic percussion, distant guitar swells, 84 BPM, calm, wistful, low energy, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:04.954Z",
+      "durationSeconds": 48.065,
+      "sourceLufs": -13.91,
+      "sourceTruePeakDb": -1.22,
+      "gainDb": -2.09,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/music-title.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/music-title.m4a",
+        "url": "/packs/saltwind-highway/music-title.{format}"
+      },
+      "sha256": {
+        "source": "3a6183a6b57eaa953cdddf2def4bf0f51d643455e37a80acf2c3d8903149ffbc",
+        "opus": "9e8b9b06790c8f81a4e233546c0ded193caa2b2b8bd7571ceb1a8520e0e00207",
+        "m4a": "4fb0d03bb615e45d83a979e47c3b8e0b010f5bcb14b22cf7f0bb41747d95ea33"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "nearmiss-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8bac3eb20a6005a2",
+      "prompt": "Close pass of a car at high speed, fast doppler whoosh of air and engine passing by",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:33.124Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -12.13,
+      "sourceTruePeakDb": 0,
+      "gainDb": -1,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/nearmiss-1.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/nearmiss-1.m4a",
+        "url": "/packs/saltwind-highway/nearmiss-1.{format}"
+      },
+      "sha256": {
+        "source": "42b4386e0ed1c3ff522cf9b2dc7458c966b183a5e209532754c8b75fce73d1fc",
+        "opus": "8f705edab458a2da46ee94bfe1607f4746bd1d3c7af91f45d096a33f81bfea85",
+        "m4a": "dc4696465d697153b9ca66b2ea0469afa48cd16952b43c6391345161af616618"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "nearmiss-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5af88fa643dbd6ad",
+      "prompt": "Near miss with a truck on a highway, quick loud wind whoosh passing close, doppler",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:34.926Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -12.38,
+      "sourceTruePeakDb": -0.14,
+      "gainDb": -0.86,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/nearmiss-2.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/nearmiss-2.m4a",
+        "url": "/packs/saltwind-highway/nearmiss-2.{format}"
+      },
+      "sha256": {
+        "source": "bba7ea52a6d2f19aea57f0526909e54a8e02e1343dbd9c0f84f93c5c7241df21",
+        "opus": "effad0d6cfd32c28a37e6799a73672bc52d2ea0da337d510141a8bde45d5a8c0",
+        "m4a": "644a8fe9e63ecbeec385153b3b84a7e9dcfc9136def0bcb17465b45301744d54"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "nitro-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e4df74a43f2d762f",
+      "prompt": "Nitro burst from a sports car, sharp pressurized gas whoosh and exhaust pop, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:03.198Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -10.63,
+      "sourceTruePeakDb": 0.54,
+      "gainDb": -1.54,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/nitro-1.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/nitro-1.m4a",
+        "url": "/packs/saltwind-highway/nitro-1.{format}"
+      },
+      "sha256": {
+        "source": "5484c6acf711de13c561a2b5b4906d57d5f8bed381a2acc7b34462776cabe05d",
+        "opus": "9bb1609e141b4703ea8bfa1b2d8f8388e5c2f6a419ddb09736340adf3bffc0e6",
+        "m4a": "d47f9e24fab5a14db8f1f9febc87a235ee705b6b231bd8a3adb2c8a698bae169"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "nitro-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "514f67469440571a",
+      "prompt": "Short nitrous injection blast, hissing whoosh with an engine roar surge, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:04.878Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -7.75,
+      "sourceTruePeakDb": 1.9,
+      "gainDb": -2.9,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/nitro-2.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/nitro-2.m4a",
+        "url": "/packs/saltwind-highway/nitro-2.{format}"
+      },
+      "sha256": {
+        "source": "73cdfb4fa9ba1d23ac1b84ba197a43b6a51d70abf8aedf02400db3928529c015",
+        "opus": "c625429eb158c041d0665569eb47e8aadc998464acaaf36341dfe6ad3b83ed61",
+        "m4a": "58819786f815d93cc359f126f94df6bd1fce4ab590972532d57e0315511b1687"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "nitro-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9dcf7825fb9fb3e8",
+      "prompt": "Nitro kick, quick air rush and turbo blow-off pop, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:06.934Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -9.98,
+      "sourceTruePeakDb": 0.73,
+      "gainDb": -1.73,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/nitro-3.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/nitro-3.m4a",
+        "url": "/packs/saltwind-highway/nitro-3.{format}"
+      },
+      "sha256": {
+        "source": "c59b7d8c9347cd18d6417dcf50b741ea430c098d2367eaf3b7c127537e9ce909",
+        "opus": "aff3e7c9317a3d1fab4314cf21eb594cb1b3b587b37046d6b7532136a14e5792",
+        "m4a": "ce989b6f617c49be10520129d54b4df7a0f99a85de9d5f4dfc42142e02b87db1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "overheat",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5244d296be94c9cc",
+      "prompt": "Engine overheating warning, two descending dashboard alarm tones with a steam hiss, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:47.537Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -5.36,
+      "sourceTruePeakDb": 1.75,
+      "gainDb": -2.75,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/overheat.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/overheat.m4a",
+        "url": "/packs/saltwind-highway/overheat.{format}"
+      },
+      "sha256": {
+        "source": "49727175a64dd3f79153697902cedb77bb013f8735fcff59bab94188ad8ddbac",
+        "opus": "38cb95e213918011e7571552727360eb51dd0144a8fbc13807f10f5f39bd7e6b",
+        "m4a": "48b6e4652fd1e619c7a8046c387617653b9a344f440cfbbad5e5bce60e0b1aa2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "perfect",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3677eb01d788271c",
+      "prompt": "Perfect nitro timing, pressurized gas whoosh followed by a bright two-note rising synth chime, rewarding",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:08.850Z",
+      "durationSeconds": 1,
+      "sourceLufs": -12.24,
+      "sourceTruePeakDb": 0.89,
+      "gainDb": -1.89,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/perfect.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/perfect.m4a",
+        "url": "/packs/saltwind-highway/perfect.{format}"
+      },
+      "sha256": {
+        "source": "556643a4de3c724d2e435191c6e867711318b536745f0997dcef2eb399599b71",
+        "opus": "9c9c54bed52fdeadc78a225424202d4c7fed6d1cc6885c69c7610d266ec101bd",
+        "m4a": "8cbb16eafcfe53f434a072a0f9153642b4a0bebf2a426c7b87abbf94416a0efd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "roll",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9bec47f8b2533898",
+      "prompt": "Car barrel roll in mid-air, quick spinning air whoosh with a bright bonus ping",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:55.391Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -10.45,
+      "sourceTruePeakDb": 0.15,
+      "gainDb": -1.15,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/roll.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/roll.m4a",
+        "url": "/packs/saltwind-highway/roll.{format}"
+      },
+      "sha256": {
+        "source": "59c7eae9db10cb73b226068c93ce01a869d0226ed47409170c417e1e68062de8",
+        "opus": "698ac5dd746d8efccd90cc3740d010b4d584839ac007f1a61e02b0a922a69e7c",
+        "m4a": "058aaa58025d5fb2d2fe118b3e4e5e6039384eb2c2c34b9d09338c4ba3c10cd3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "scrape",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8630e38aaa840055",
+      "prompt": "Car body scraping along a concrete barrier, harsh metal grind with sparks, short, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:44.152Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -10.72,
+      "sourceTruePeakDb": 0.63,
+      "gainDb": -1.63,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/scrape.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/scrape.m4a",
+        "url": "/packs/saltwind-highway/scrape.{format}"
+      },
+      "sha256": {
+        "source": "46e9fe3db779f05663f93cf68930b9bedb84792e2bfc3c043eff98fbb93ba15a",
+        "opus": "ceeac306951ea41f7aaab0ef0dab07a051fa98402a1f1ff88442592c484e88a4",
+        "m4a": "21aab53a5b047b10f88582e7fd7abcdba97d11b17d8f5bf37570ec8677532157"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "shockwave",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e6b128a2926d4f9a",
+      "prompt": "Massive nitro shockwave from a sports car, deep sub boom with a huge expanding air whoosh, powerful",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:11.312Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -12.28,
+      "sourceTruePeakDb": -0.25,
+      "gainDb": -0.75,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/shockwave.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/shockwave.m4a",
+        "url": "/packs/saltwind-highway/shockwave.{format}"
+      },
+      "sha256": {
+        "source": "5088389b978ae3b9cb1c55c0017da01438384c61c58600cc791a20908d8fc9f0",
+        "opus": "304a31b33d7427dbae5c1d72eda66f0fe1dc9e32df50d75c9e000af8edb8066b",
+        "m4a": "fad554a32b0da3d4c655809a8f63b4e85360376a18b1443923f879f87d5c8bae"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "shortcut",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "94724625f04c9da9",
+      "prompt": "Secret shortcut found, two bright ascending bell tones with a soft shimmer, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:01.452Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -25.26,
+      "sourceTruePeakDb": -10.62,
+      "gainDb": 9.62,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/shortcut.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/shortcut.m4a",
+        "url": "/packs/saltwind-highway/shortcut.{format}"
+      },
+      "sha256": {
+        "source": "7b8259ea89bf46ccf22f194ea07af017e0fcd89c6f833ae711de8cd3cad45fb9",
+        "opus": "ccfeb759d59ed8e8eee49881c1c22e17ebbfa5400a372d91dcda1714f5b8bd9f",
+        "m4a": "297b4f49d21b0f274b9fde04536ef896d4fe098962cbc802f06c4d329e5b5057"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-finish",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "388a759223b2eeef",
+      "prompt": "Short triumphant synthwave finish-line sting: big drum fill into a soaring lead synth and electric guitar resolving on a wide bright major chord with a shimmering tail, 100 BPM, victorious, instrumental, clean ending, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:10.298Z",
+      "durationSeconds": 6.087,
+      "sourceLufs": -12.43,
+      "sourceTruePeakDb": -0.3,
+      "gainDb": -3.57,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/sting-finish.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/sting-finish.m4a",
+        "url": "/packs/saltwind-highway/sting-finish.{format}"
+      },
+      "sha256": {
+        "source": "c67305ee0fb8de3ef02491de5cade8f2cd823f5770b146a116a306fead52570c",
+        "opus": "0b1e7c13e4fe520dd6c3efe781a1bbddab46aa483d0bbe7f1bf086da056f6002",
+        "m4a": "eaf0fe8c63c215be6c19ec9014e7e259bffb92152b67b43cc404f1b6ac9d3431"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "trailer",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "07f20c9bff51c29a",
+      "prompt": "Jumping over a long truck trailer bonus, quick three-note rising marimba run, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:59.305Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -13.42,
+      "sourceTruePeakDb": -0.22,
+      "gainDb": -0.78,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/trailer.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/trailer.m4a",
+        "url": "/packs/saltwind-highway/trailer.{format}"
+      },
+      "sha256": {
+        "source": "cbfbcf31faa8d91dae220ad62b8c0d6e9c287357d398f86eed11063e5eb5b94e",
+        "opus": "26de6932ab76575dfbec8c8b980ec7b8c8cb350bb72137dc33fd1a26499fa5af",
+        "m4a": "9a1d2d879bcfe65cf5b572067e1b8930b2281e42e4a7e950140ee1a32aaa5cf9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "trick",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "35cbc10f5450e319",
+      "prompt": "Air trick bonus, quick rising bright synth chirp, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:49.052Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -6.6,
+      "sourceTruePeakDb": -0.23,
+      "gainDb": -0.77,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/trick.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/trick.m4a",
+        "url": "/packs/saltwind-highway/trick.{format}"
+      },
+      "sha256": {
+        "source": "51fe16baccba3f6e0bfe552f30b9d3a53aed902c65996662180051e871fef6cf",
+        "opus": "b147e5205dcac538910138a89b26ecdc2f3f1a191ff43046b6b1f94df7251998",
+        "m4a": "ec1e41977fb8ddb1655ed64864bcd41d7395d7367043215c456de1e924503227"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind-loop",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "5e367e9a18d56dbf",
+      "prompt": "Steady wind rushing past an open-top car at highway speed on a coastal road, continuous air roar, no gusts, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:22.795Z",
+      "durationSeconds": 5,
+      "sourceLufs": -15.33,
+      "sourceTruePeakDb": -1.74,
+      "gainDb": -4.67,
+      "files": {
+        "opus": "assets/packs/saltwind-highway/wind-loop.opus.webm",
+        "m4a": "assets/packs/saltwind-highway/wind-loop.m4a",
+        "url": "/packs/saltwind-highway/wind-loop.{format}"
+      },
+      "sha256": {
+        "source": "9314f717a1b3e7a08d029fde12fb4c584a121e91ac48294db666b2056baf3d73",
+        "opus": "23a6efab234f75d2efacb9ba0b51535897e5da05fbf3793f148efbb6e42fa70a",
+        "m4a": "1907b086d8911debd42cd2fd1bb34667707bec16fe36af91f9d53d71d9835e88"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

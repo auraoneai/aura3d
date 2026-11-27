@@ -418,7 +418,7 @@ function render(dt: number, time: number, live = false): void {
     f.combos = run.combos; f.vehiclesCleared = run.vehiclesCleared; f.throttle = (lastInput?.throttle ?? 0) > 0; f.gateMiss = run.gateMiss; f.overheated = run.overheated;
     const sounds = sound.update(f, pendingEvents);
     if (sounds.length) { cueLog.push({ frame: frames, sounds }); if (cueLog.length > 64) cueLog.shift(); }
-    if (live && !sound.muted && !paused && !document.hidden) {
+    if (live && !sound.muted && !paused && !document.hidden && !sound.sampled) {
       for (const e of pendingEvents) {
         if (e.type === "closePass") feelSfx.play("whoosh", 0.9);
         else if (e.type === "nitro") feelSfx.play("boost", 0.75);
@@ -597,6 +597,8 @@ const hooks = {
   fx: () => runtime?.fx() ?? null,
   /** Cues played on recent frames (QA: proves the finish fanfare and the event cues fire). */
   cues: () => cueLog.map((c) => ({ ...c, sounds: [...c.sounds] })),
+  /** ElevenLabs samples decoded / failed and the current music bed (null before the first gesture) */
+  audioSamples: () => sound.samplesStatus(),
   /** Switch to the next route in place (no reload). */
   nextRoute,
   setReducedMotion,

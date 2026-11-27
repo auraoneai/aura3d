@@ -1,0 +1,576 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "aura-hoops-3d",
+  "entries": [
+    {
+      "id": "block",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f2b4281a6e4febf9",
+      "prompt": "Emphatic basketball shot block: palm smacking the leather ball hard, deep slap with a crowd 'ooh' gasp, close microphone, outdoor court, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:00.140Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -14.88,
+      "sourceTruePeakDb": -0.17,
+      "gainDb": -0.83,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/block.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/block.m4a",
+        "url": "/packs/aura-hoops-3d/block.{format}"
+      },
+      "sha256": {
+        "source": "3fdebb73b1774fc03a12f3e8e2684cf89dfc08642d4f186f44ab655e9a3b07a0",
+        "opus": "0c1e98b4cc04ea1df428d773c320e7b82e91756c7df2c1d05f7b9a11349a2ab8",
+        "m4a": "f077ee831a67ad8760edd61c4883f4cf66b18b4a017faba9cbbd76229f281d11"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "board-thud",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "78eb711870116533",
+      "prompt": "Basketball banking off an acrylic outdoor backboard, solid hollow board thud with slight rattle of the frame, close microphone, street court, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:07.863Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -16.79,
+      "sourceTruePeakDb": -0.26,
+      "gainDb": -0.74,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/board-thud.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/board-thud.m4a",
+        "url": "/packs/aura-hoops-3d/board-thud.{format}"
+      },
+      "sha256": {
+        "source": "6c71b80470e0f732a66d13b077aa533aca174b88d0577d766b29b8a073266112",
+        "opus": "e100f891e28cfba4e5307d360db338c37879ef8bf2332ca4f54f3ccb40411a24",
+        "m4a": "f9afd33eaebf3208007d9651addef3e199e669694518fff673ee58de40906208"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "brick-miss",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8c71f268ad2ccc15",
+      "prompt": "Badly missed basketball shot: ball clanks off the front of the rim and the backboard then bounces away on asphalt, close microphone, outdoor street court",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:09.430Z",
+      "durationSeconds": 1,
+      "sourceLufs": -21.44,
+      "sourceTruePeakDb": -4.03,
+      "gainDb": 3.03,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/brick-miss.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/brick-miss.m4a",
+        "url": "/packs/aura-hoops-3d/brick-miss.{format}"
+      },
+      "sha256": {
+        "source": "7c352b5e1795557b241458b418ba6ba3661c7eae12af833c6e94bc84411a5205",
+        "opus": "fc8c5cd9897aa9c48903a6dda6fd2ddcfc3954c4d431c35ec92ffecfc2cf7d20",
+        "m4a": "7d7782e8cdd38724b801a5f02e94de227c75a1b325545c3570dd91b54edf54c3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "buzzer",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b4c4a903f844821c",
+      "prompt": "Loud outdoor arena game-clock buzzer blast, harsh electric horn, one long burst, medium distance, open-air court",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:11.519Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -9.66,
+      "sourceTruePeakDb": 0.3,
+      "gainDb": -1.3,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/buzzer.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/buzzer.m4a",
+        "url": "/packs/aura-hoops-3d/buzzer.{format}"
+      },
+      "sha256": {
+        "source": "615831f7201a08eff54821dbb056d5166ef55f075f4a4d5a2dbbaf9add3e7849",
+        "opus": "598914f45024078c60fd94d41cf205fa48318e557d9265db8c05aad7205e0355",
+        "m4a": "1e3d512c6ee68f4ed6a7e9286aaf26197f39b272d2449001c84a80681a24a079"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "court-ambience",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "bd6d357343690f34",
+      "prompt": "Night city basketball court ambience: distant traffic hum, buzzing sodium floodlights, faint rain drip, chain-link fence rattling softly in wind, open air, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:24.084Z",
+      "durationSeconds": 22,
+      "sourceLufs": -39.9,
+      "sourceTruePeakDb": -15.42,
+      "gainDb": 14.42,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/court-ambience.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/court-ambience.m4a",
+        "url": "/packs/aura-hoops-3d/court-ambience.{format}"
+      },
+      "sha256": {
+        "source": "3215bc78a0be5fcb2e3369032efeb3d286b552f0ebde5e78494ac5303d50e774",
+        "opus": "72834600c357ba65a1da4c265efba16527c57ca0ff41957b64f3d080ae7c94d8",
+        "m4a": "52f2b9a8bf865351c68f4089a4b98deb894917f041d17b2b3cc03bfc85409e32"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crowd-bed",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "62ed57594729e014",
+      "prompt": "Excited summer-league streetball crowd ambience around an outdoor court at night, a few hundred fans chattering, clapping and hollering intermittently, no distinct words, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:46.150Z",
+      "durationSeconds": 22,
+      "sourceLufs": -21.24,
+      "sourceTruePeakDb": -6.01,
+      "gainDb": 1.24,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/crowd-bed.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/crowd-bed.m4a",
+        "url": "/packs/aura-hoops-3d/crowd-bed.{format}"
+      },
+      "sha256": {
+        "source": "2631d3aa75166938d413f7eb7c733e47bb241031a6de2bc67c3c2a5b6e4911e2",
+        "opus": "425996759d8c0ac09d82a50a434f85109ad507719b720f77aba47916ca8c448e",
+        "m4a": "f447a015fa267d7606ad93ee137d8bf8fcae29d6c3182c902900eb9ef78af8cd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crown-fanfare",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "146b3d7508352e8f",
+      "prompt": "Huge championship win sting: triumphant brass fanfare and booming drums over an erupting crowd roar at an outdoor streetball tournament, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:31.698Z",
+      "durationSeconds": 4,
+      "sourceLufs": -8.3,
+      "sourceTruePeakDb": 0.19,
+      "gainDb": -1.19,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/crown-fanfare.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/crown-fanfare.m4a",
+        "url": "/packs/aura-hoops-3d/crown-fanfare.{format}"
+      },
+      "sha256": {
+        "source": "a4061e56abb0ac5698f473608261d41b24e18a613ddede386ca401952b47908b",
+        "opus": "0536da81ec31bd2fc63ea286f93204053b731ff6db3a94ec24076d5fba8bba00",
+        "m4a": "9a5aba07789ca9580bbb9a027158b366744f9fd545d28ac54fac1e684225e276"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dribble-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "df5694cf4d42b2f0",
+      "prompt": "Single leather basketball dribble bounce on outdoor asphalt, firm rubbery slap with a hollow ping, close microphone, street court",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:48.250Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -22.06,
+      "sourceTruePeakDb": -0.98,
+      "gainDb": -0.02,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/dribble-1.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/dribble-1.m4a",
+        "url": "/packs/aura-hoops-3d/dribble-1.{format}"
+      },
+      "sha256": {
+        "source": "c6c36c48aec713a3bc5dd538966cfa314adf7c48b46480e2a1d33d14d805832f",
+        "opus": "f33f65e821556ec8f87ec60d4e4c48d45bb9c0b40a47125246c2921f06e064e3",
+        "m4a": "0d389131466d6395351e805eaaed02199f800e24ee8fb784f6377f47b2defba0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dribble-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c68cbb811559e6ef",
+      "prompt": "Single basketball dribble on rough asphalt, deep thud with grit, close microphone, outdoor court",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:50.462Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -22.74,
+      "sourceTruePeakDb": -3.18,
+      "gainDb": 2.18,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/dribble-2.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/dribble-2.m4a",
+        "url": "/packs/aura-hoops-3d/dribble-2.{format}"
+      },
+      "sha256": {
+        "source": "4bc081916b49b3b031e031405223fee716e4d35ef9ba9fd79f2059871da95855",
+        "opus": "1f6cfc3c50b3543b05d575fefd26f1a71fda0f5f5ff0f0f542ebd96724456154",
+        "m4a": "bbd2b6adebd77751b607dea4fe8d6f0fd9767b1f85b4aa440ff1047f7fb29486"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dribble-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cf724e7a9fe1b7c7",
+      "prompt": "Single hard basketball crossover dribble on asphalt, sharp slap, close microphone, outdoor street court",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:52.853Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -47.42,
+      "sourceTruePeakDb": -31.22,
+      "gainDb": 30.22,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/dribble-3.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/dribble-3.m4a",
+        "url": "/packs/aura-hoops-3d/dribble-3.{format}"
+      },
+      "sha256": {
+        "source": "3fa69c6155e2d6366d3ca69238e0ce0f804e8ea2a5c182ebbda45523f02b19c7",
+        "opus": "5c71e7184789c94f2a3076ce66837a658104db10866b05a3376fed2d9ece32b1",
+        "m4a": "d2ffa1c24b9d1d1fa92ca96e2aa4f7e54c1b6101899b53c3cf1282c38d325ae0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fire-ignite",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f5ac7ae92606d75c",
+      "prompt": "Arcade sports power-up: a whoosh of flame igniting with a deep bass boom and crackling fire tail, punchy, cinematic, stereo",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:13.654Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -13.29,
+      "sourceTruePeakDb": 0.77,
+      "gainDb": -1.77,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/fire-ignite.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/fire-ignite.m4a",
+        "url": "/packs/aura-hoops-3d/fire-ignite.{format}"
+      },
+      "sha256": {
+        "source": "67966e412706a58d7252d80ddc5cce9bf31cf51d391963fe7cb99025dbd2e855",
+        "opus": "17cf41f4043c426572558a4ce466e66201dd9adf6acd9d333c31a6b75252f6da",
+        "m4a": "5845dce51baec6f9258e94870bd36abd91e418a296e55eb011734147886d37d5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "heat-advance",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "300b56e3c424c440",
+      "prompt": "Short bright ascending synth riser with a punchy hit at the end, sports broadcast transition sting, clean, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:15.581Z",
+      "durationSeconds": 1,
+      "sourceLufs": -5.67,
+      "sourceTruePeakDb": 0.24,
+      "gainDb": -1.24,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/heat-advance.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/heat-advance.m4a",
+        "url": "/packs/aura-hoops-3d/heat-advance.{format}"
+      },
+      "sha256": {
+        "source": "64b3e051f69921e23cf84182a6ecf089efdc8b5d77b5a4a2a74b25e7c480943b",
+        "opus": "dc67626ce1030448de2dbb46c3c612e8c289197c60e6e083ef9a871499c7487a",
+        "m4a": "e4f36de57e684a29009e3f6a65a84e645b95989ecb55471bbc220bea76173e2d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "6bf41799c04b7719",
+      "prompt": "Late-night streetball mixtape beat: dusty boom-bap drums, deep sub bass, chopped soul-style keys, vinyl crackle, scratched turntable accents, 92 BPM, confident head-nodding swagger, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:02.320Z",
+      "durationSeconds": 90.122,
+      "sourceLufs": -13.46,
+      "sourceTruePeakDb": -0.62,
+      "gainDb": -2.54,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/music-bed.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/music-bed.m4a",
+        "url": "/packs/aura-hoops-3d/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "e28c0e80cf6de86783daa21d0e888292ffa35ab1e3e47107991f9b57cfbf6dfd",
+        "opus": "8e7ef207fffe5125f2d59e8346485617393a87ace4983eab7002108a9fdf47e2",
+        "m4a": "efba563b479f6b18557fa04147ef4c0f669399b15ed3338db3f72bfe97f43206"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pa-sting",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9e97efcbd66080e8",
+      "prompt": "Stadium public address victory sting: punchy brass and synth stab fanfare blasting through outdoor PA speakers with crowd cheering underneath, big and celebratory, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:27.845Z",
+      "durationSeconds": 3,
+      "sourceLufs": -8.95,
+      "sourceTruePeakDb": -0.02,
+      "gainDb": -0.98,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/pa-sting.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/pa-sting.m4a",
+        "url": "/packs/aura-hoops-3d/pa-sting.{format}"
+      },
+      "sha256": {
+        "source": "545fa470100927ac7abe5d81dbba71134d431d0c234fd9d02dd0ffc845dc7678",
+        "opus": "570586dbfd8524e441c157ba190783ef87a49e48c1f3ac4287b81f08ededb8b9",
+        "m4a": "c0580c4504a71d8b69bba55d458152789d632da86f8a30c2f4b8f3f20daf7459"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pass-tick",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "4be7311b88ae45e5",
+      "prompt": "Crisp basketball chest pass caught in two hands, quick leather slap, close microphone, outdoor street court, single catch",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:12.013Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -69.47,
+      "sourceTruePeakDb": -53.6,
+      "gainDb": 52.6,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/pass-tick.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/pass-tick.m4a",
+        "url": "/packs/aura-hoops-3d/pass-tick.{format}"
+      },
+      "sha256": {
+        "source": "4805a7a981fcdb36dbe6a6893df7db826f4740a159c959426a0bb7ecc3ba0c8b",
+        "opus": "2e21b18913145b24144a91ca5540e5f4ee1cfe2761dd32501e07480a1bfd3cfc",
+        "m4a": "bd386029e14a9a8d9686d2c4b594a7d243745933975d296b9d19c57900b79a31"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rim-clank",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "961dc5a2fabe57a5",
+      "prompt": "Leather basketball clanking hard off a steel outdoor rim, ringing metal clang with a short wobble, close microphone, open street court, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:06.307Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -50.16,
+      "sourceTruePeakDb": -29.95,
+      "gainDb": 28.95,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/rim-clank.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/rim-clank.m4a",
+        "url": "/packs/aura-hoops-3d/rim-clank.{format}"
+      },
+      "sha256": {
+        "source": "f0e0a3fccb883fab77608bada615d39312e78d699903eefe914dd29a57fe8b89",
+        "opus": "e50a797555c3f3af92a1ac09dc0ffe92ba47e06cd0c6ce6b23e1853158a63fd5",
+        "m4a": "7cd19462ba700d6d0d728e8f9abc55ef948fd045f7b20535c28d2052f9caccf9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "slam",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d40ffaf3c4ea911e",
+      "prompt": "Powerful basketball slam dunk: ball hammered through a chain net, steel rim rattling and backboard shaking violently, close microphone, outdoor street court",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:55.345Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -29.32,
+      "sourceTruePeakDb": -9.27,
+      "gainDb": 8.27,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/slam.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/slam.m4a",
+        "url": "/packs/aura-hoops-3d/slam.{format}"
+      },
+      "sha256": {
+        "source": "48202b66cbf86875ea5114c13cdb4546b056417f134aa295b7df354e5ed613ff",
+        "opus": "4e78bd62cd36caf650b4bc92ebcd45b0e1b5e341e55fdafd61bea250fb65377b",
+        "m4a": "d22e80f2e5498074047deb7562e1cc306c1d8670ec2f26382b21dbb50d2692ec"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "steal",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "334f407d6674711d",
+      "prompt": "Quick basketball steal: hand swipes the leather ball away with a sharp slap and sneaker squeak on asphalt, close microphone, outdoor court",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:57.770Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -35.54,
+      "sourceTruePeakDb": -13.8,
+      "gainDb": 12.8,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/steal.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/steal.m4a",
+        "url": "/packs/aura-hoops-3d/steal.{format}"
+      },
+      "sha256": {
+        "source": "8be11628a7ad5068556f872fe9943d9e77db6bbef084e56835f048e998ac83b6",
+        "opus": "bf3ecb9b86df25506050c271afe748b048843b99f26f280b00a29a09f3c31d9a",
+        "m4a": "0b2e94c9de746d844fb013447b291251475cc2ed3ce79f48891f7b88341c7aef"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "swish",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fece540c9ddb8482",
+      "prompt": "Basketball dropping cleanly through a chain-link outdoor hoop net, bright metallic chain swish rattle, close microphone, night street court, single shot",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:04.518Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -20.21,
+      "sourceTruePeakDb": -6.68,
+      "gainDb": 5.68,
+      "files": {
+        "opus": "assets/packs/aura-hoops-3d/swish.opus.webm",
+        "m4a": "assets/packs/aura-hoops-3d/swish.m4a",
+        "url": "/packs/aura-hoops-3d/swish.{format}"
+      },
+      "sha256": {
+        "source": "e5a566888d4740e1dec9dd3e368ace58f7588de8fc23d0c7346a2e739b848283",
+        "opus": "cdeaa5a7170d2cc08c8d3b313185a7e6f6db154c02209ce9048cfa9c4b42556f",
+        "m4a": "f16bb25add265303b40ecb617bac1ebe0f4dd397363e1c0b183c239085a589ee"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

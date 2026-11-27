@@ -1,0 +1,306 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "aura-links-3d",
+  "entries": [
+    {
+      "id": "cup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b3b78d07b6b8c409",
+      "prompt": "Golf ball rolling in and dropping into the plastic cup at the bottom of the hole, hollow rattling clunk, close microphone, quiet outdoor green",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:33.142Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -29.75,
+      "sourceTruePeakDb": -11.82,
+      "gainDb": 10.82,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/cup.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/cup.m4a",
+        "url": "/packs/aura-links-3d/cup.{format}"
+      },
+      "sha256": {
+        "source": "9177b284032ba3d30a417c274302715b20e960e416ae696fbed1a97232d6e661",
+        "opus": "925eee2c6df5b59ad53cfc7564eed2b89a4e7418e99622d5cc512425cae11a17",
+        "m4a": "d08bc4c54f80eb4b01058db59fdbee9343952dd0052927e6289d020d00c151a3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "drive",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7b89c2ca9989be60",
+      "prompt": "Titanium golf driver striking a golf ball off a tee, crisp high-pitched metallic ping and a fast whoosh away, close microphone, open coastal golf course, single shot",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:29.367Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -49.53,
+      "sourceTruePeakDb": -29.93,
+      "gainDb": 28.93,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/drive.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/drive.m4a",
+        "url": "/packs/aura-links-3d/drive.{format}"
+      },
+      "sha256": {
+        "source": "0706b8827c8d0b404856647e031f749e71729793fdcdc0885cd385c338783df5",
+        "opus": "831a16ead6ea96f48ca02a115b6b2a0089d3b8df8da9efaf4238b5399c8b63c3",
+        "m4a": "a075a4bb99a8dc05fca4bc1fbffe5125f631a8b0386ed805ff1b4b6e1a9b8fc0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gallery-applause",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "38897b14e5c18d3b",
+      "prompt": "Golf tournament gallery applauding a birdie, warm appreciative clapping from a few hundred spectators with a few cheers, outdoor course, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:37.620Z",
+      "durationSeconds": 3.48,
+      "sourceLufs": -19.23,
+      "sourceTruePeakDb": 0.16,
+      "gainDb": -1.16,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/gallery-applause.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/gallery-applause.m4a",
+        "url": "/packs/aura-links-3d/gallery-applause.{format}"
+      },
+      "sha256": {
+        "source": "4ca0148f3f5235dbab204af54146683ba54a3a96a2ed27fd19de00ae3c560b90",
+        "opus": "b6d8ddbd00f90ca1bb2bb5f2e878eb91e8af3e55c5c0f29cf40491fcfa1f9701",
+        "m4a": "402076966c445df78b5da18289f5854ffc599f7f9c297d5993f0a10887a6e124"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gallery-groan",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a3b18dd78544fd1d",
+      "prompt": "Golf tournament gallery reacting to a missed putt with a soft sympathetic groan and sigh, a few hundred spectators outdoors, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:39.845Z",
+      "durationSeconds": 2.48,
+      "sourceLufs": -27.8,
+      "sourceTruePeakDb": -15.92,
+      "gainDb": 14.92,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/gallery-groan.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/gallery-groan.m4a",
+        "url": "/packs/aura-links-3d/gallery-groan.{format}"
+      },
+      "sha256": {
+        "source": "66da398fcd63a7470aafb6fae081e51c4df8506928258695ec6c6626d8c16eda",
+        "opus": "eae06d1603119e892e284663efacd1fd93428a7ef4fd37575763fa8d8a16046c",
+        "m4a": "ab7446bac09bf84604cc628c3d9ae63101a3be28d537a13eacbe4445d69831d5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "c6cf4681ec537169",
+      "prompt": "Calm golf broadcast underscore for a coastal links tour: fingerpicked acoustic guitar, soft piano, warm cello, light shaker, 84 BPM, serene and refined, low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:27.500Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -15.15,
+      "sourceTruePeakDb": -1.2,
+      "gainDb": -0.85,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/music-bed.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/music-bed.m4a",
+        "url": "/packs/aura-links-3d/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "e4c71a6cbf77afc959908723140dae54ff078308aba958e8524a3a2c4ad90c3d",
+        "opus": "2b462327abcb2d00f0ebfc3c57c956fa19470ce39e5b1c6d0db14a8c02ef429c",
+        "m4a": "97c3515d7d0f42a1452b90981cb5b42df0c38398ecae08b297e80e44d4f9995a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pa-sting",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c5860a8a6a75db78",
+      "prompt": "Golf broadcast eagle celebration sting: a big gallery roar of cheering and applause with a short bright orchestral flourish, outdoor course, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:42.962Z",
+      "durationSeconds": 4,
+      "sourceLufs": -6.43,
+      "sourceTruePeakDb": 0.21,
+      "gainDb": -1.21,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/pa-sting.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/pa-sting.m4a",
+        "url": "/packs/aura-links-3d/pa-sting.{format}"
+      },
+      "sha256": {
+        "source": "d9a074e6ba6e604c97a11a7a9fa0d6277dab3e60878636896ac28b20a8aec537",
+        "opus": "7c282e1d16b09e2cd2eb6e6afd79aec080a127bf39d3fba25d8a3cf256b9f4a0",
+        "m4a": "de0302f09127fb0e92facc36ebda4905730901c8e53285c19f00424223bbd54c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "putt",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "78a246151a6902ae",
+      "prompt": "Golf putter gently tapping a golf ball on a green, soft clean click, close microphone, quiet outdoor course, single tap",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:31.327Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -30.45,
+      "sourceTruePeakDb": -3.99,
+      "gainDb": 2.99,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/putt.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/putt.m4a",
+        "url": "/packs/aura-links-3d/putt.{format}"
+      },
+      "sha256": {
+        "source": "f7a2dc0aa46fd0c5c2003df8e2c43d35be471889ae5a0dad1f48e55a9b2821f0",
+        "opus": "deff2aebad0c9b59b96701da2e2f09c95e22c95d1923fa8a607cfdcb3b42a7b3",
+        "m4a": "dfb9324dce6582f7eafb721c1441b482e90d3826ca3817bfd31a0ef1c2224d85"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "splash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "39ba2cf2600c6e34",
+      "prompt": "Golf ball plunging into a pond water hazard, small sharp plop splash, medium distance, open golf course",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:35.422Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -46.85,
+      "sourceTruePeakDb": -25.4,
+      "gainDb": 24.4,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/splash.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/splash.m4a",
+        "url": "/packs/aura-links-3d/splash.{format}"
+      },
+      "sha256": {
+        "source": "849698aeb71d9b366c2a1976be785f8ad167459a4c04ef8266d06079b00b3b0a",
+        "opus": "ef86b99a802c340a964b0280a97274195f594726592376eecdfcb1a40f8a6583",
+        "m4a": "8fe64cb5c8294a83dbe8e73a07285edc20c0f649e5853d38bcc0527b5c54e2b1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ui-tick",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "47a943e85e2a7c90",
+      "prompt": "Short soft wooden menu tick, crisp and quiet, dry, user interface sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:22.185Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -25.83,
+      "sourceTruePeakDb": -8.71,
+      "gainDb": 7.71,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/ui-tick.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/ui-tick.m4a",
+        "url": "/packs/aura-links-3d/ui-tick.{format}"
+      },
+      "sha256": {
+        "source": "9c3c874ed8feb28e4ee010d1c022ba2d8d6aa995322d84a2992fac5489a5453d",
+        "opus": "8272a9823d4bcd64f7502ac5a0fc5aace7c21648065c509f3f30c12acf53a3ab",
+        "m4a": "7d3c6b044bdae42d1b8d981cb3b24dd91134b0127277ff7ae539f07c7d0c1c4a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind-bed",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "aad6c7d54947e7cb",
+      "prompt": "Coastal links golf course ambience: steady sea breeze over dune grass, distant waves on the shore, faint seabirds, open air, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:35.210Z",
+      "durationSeconds": 22,
+      "sourceLufs": -41.54,
+      "sourceTruePeakDb": -12.34,
+      "gainDb": 11.34,
+      "files": {
+        "opus": "assets/packs/aura-links-3d/wind-bed.opus.webm",
+        "m4a": "assets/packs/aura-links-3d/wind-bed.m4a",
+        "url": "/packs/aura-links-3d/wind-bed.{format}"
+      },
+      "sha256": {
+        "source": "e98a5e799d68f857e741044a5b03bbd5d0a5b9df2afede2e30cac0724ce710da",
+        "opus": "c00f99a01c885e111ff1501f78dccf7a8416b1dea376eadf2a5f19227bb330c4",
+        "m4a": "13d9a32ee81a3e02c19d12d5a1062aa9de87954fe0919266f80de27372540459"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

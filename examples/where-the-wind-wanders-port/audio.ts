@@ -1,11 +1,25 @@
 /**
- * Synthesised sound for the valley (Web Audio only, no sample files): breathing wind, a shore wash,
- * birds, footsteps on grass, a hop, a letter chime and the bell's inharmonic ring. The original
- * also synthesises its sound from oscillators, gain, a stereo panner and biquad filters; the
- * cues here are the port's own recipes. Nothing starts until the first user gesture.
+ * Sound for the valley: ElevenLabs samples from `/packs/the-bellkeepers-walk/` (spec and provenance:
+ * apps/showcase-where-the-wind-wanders-port/audio/): a storybook title loop, a harp-and-flute walking bed, grass
+ * footsteps (four variants), a hop, a landing, three letter chimes, the bronze bell, birds, and wind and shore loops.
+ * The wind loop's level and playback rate follow the gust field at the walker (`gustAt`) and the shore loop swells near
+ * the water, through the same gains as before. Until a file decodes (or if it fails to), the original synth plays in
+ * its place (breathing noise, oscillator chirps and the bell's inharmonic partials). Nothing starts until the first
+ * user gesture.
  */
 import { AudioContextManager } from "@aura3d/engine/audio";
 import { gustAt } from "./wind";
+import { createSampleBank, type SampleBank, type SampleLoop } from "../../apps/showcase-port-shared/sample-bank";
+
+const PACK = "the-bellkeepers-walk";
+const MUSIC = ["music-main", "music-title"] as const;
+const SAMPLE_IDS = [
+  ...MUSIC, "step-1", "step-2", "step-3", "step-4", "hop", "land", "chime-1", "chime-2", "chime-3", "bell", "bird-1", "bird-2",
+  "bird-3", "wind-loop", "shore-loop"
+] as const;
+/** Loop trims over the wind and shore gains (the loops are mastered to -20 LUFS; the old beds were filtered noise). */
+const WIND_TRIM = 1.6;
+const SHORE_TRIM = 2;
 
 export interface WindAudio {
   /** Call from a user gesture (key, click, tap). Idempotent. */
@@ -23,8 +37,12 @@ export interface WindAudio {
   setHidden(hidden: boolean): void;
   readonly muted: boolean;
   readonly started: boolean;
+  /** Music bed: the title loop while the title card shows, the walking bed after. */
+  setScreen(screen: "title" | "walk"): void;
   /** For QA: the context state and the master gain target. */
   readonly snapshot: { context: string; gain: number; paused: boolean; hidden: boolean };
+  /** For QA: sample ids decoded and failed so far and the current music bed (null before the first gesture). */
+  readonly samples: { loaded: readonly string[]; failed: readonly string[]; music: string | null } | null;
 }
 
 const STORE = "aura3d-wind-port-muted";
@@ -38,6 +56,12 @@ export function createAudio(enabled: boolean): WindAudio {
   let seaGain: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let birdTimer = 0;
+  let samples: SampleBank | null = null;
+  let windLoop: SampleLoop | null = null;
+  let seaLoop: SampleLoop | null = null;
+  const synthLoops: { wind?: AudioBufferSourceNode; sea?: AudioBufferSourceNode } = {};
+  let screen: "title" | "walk" = "title";
+  const applyScreen = (): void => { samples?.setMusic(screen === "title" ? "music-title" : "music-main", 2); };
   let muted = false;
   let paused = false;
   let hidden = false;
@@ -55,7 +79,7 @@ export function createAudio(enabled: boolean): WindAudio {
     return b;
   };
 
-  const loopNoise = (c: AudioContext, out: AudioNode, type: BiquadFilterType, freq: number, q: number): { gain: GainNode; filter: BiquadFilterNode } => {
+  const loopNoise = (c: AudioContext, out: AudioNode, type: BiquadFilterType, freq: number, q: number): { gain: GainNode; filter: BiquadFilterNode; src: AudioBufferSourceNode } => {
     const src = c.createBufferSource();
     src.buffer = noise;
     src.loop = true;
@@ -67,7 +91,7 @@ export function createAudio(enabled: boolean): WindAudio {
     gain.gain.value = 0;
     src.connect(filter).connect(gain).connect(out);
     src.start(0, Math.random() * 1.5);
-    return { gain, filter };
+    return { gain, filter, src };
   };
 
   const env = (g: GainNode, t: number, peak: number, attack: number, decay: number): void => {
@@ -94,6 +118,7 @@ export function createAudio(enabled: boolean): WindAudio {
 
   const chirp = (): void => {
     if (!ctx) return;
+    if (samples?.play("bird", { gain: 0.18 + Math.random() * 0.1, pan: Math.random() * 1.6 - 0.8, rate: 0.9 + Math.random() * 0.2 })) return;
     const t = ctx.currentTime + 0.02;
     const pan = Math.random() * 1.6 - 0.8;
     const base = 2200 + Math.random() * 1800;
@@ -117,6 +142,12 @@ export function createAudio(enabled: boolean): WindAudio {
     get muted() { return muted; },
     get started() { return ctx !== null; },
     get snapshot() { return { context: ctx?.state ?? "none", gain: level(), paused, hidden }; },
+    get samples() { return samples ? { loaded: samples.loaded, failed: samples.failed, music: samples.currentMusic } : null; },
+    setScreen(value) {
+      if (value === screen) return;
+      screen = value;
+      applyScreen();
+    },
     resume() {
       if (!enabled) return;
       if (ctx) { if (!hidden) void ctx.resume(); return; }
@@ -144,19 +175,42 @@ export function createAudio(enabled: boolean): WindAudio {
       swellGain.gain.value = 0.04;
       swell.connect(swellGain).connect(sea.gain.gain);
       swell.start();
+      synthLoops.wind = wind.src;
+      synthLoops.sea = sea.src;
+      if (typeof fetch === "function" && typeof ctx.decodeAudioData === "function") {
+        samples = createSampleBank({ ctx, out: master, game: PACK, ids: SAMPLE_IDS, music: MUSIC, sfxGain: 1, musicGain: 0.28 });
+        void samples.ready.then(applyScreen);
+      }
       scheduleBirds();
       if (!hidden) void ctx.resume();
     },
     update(pos, time) {
       if (!ctx || !windGain || !seaGain || !windFilter) return;
+      if (samples && !windLoop) {
+        // the sample replaces the noise source; the filter (and its slow LFO) and the gust-driven gain stay in the path
+        windLoop = samples.loop("wind-loop", windFilter, WIND_TRIM);
+        if (windLoop) { synthLoops.wind?.stop(); windFilter.type = "lowpass"; windFilter.Q.value = 0.5; }
+      }
+      if (samples && !seaLoop) {
+        seaLoop = samples.loop("shore-loop", seaGain, SHORE_TRIM);
+        if (seaLoop) synthLoops.sea?.stop();
+      }
       const shore = Math.max(0, Math.min(1, (-5 - pos.z) / 10));
       const gust = gustAt(pos.x, pos.z, time);
+      if (windLoop) {
+        windLoop.source.playbackRate.setTargetAtTime(0.92 + 0.16 * gust, ctx.currentTime, 0.5);
+        windFilter.frequency.setTargetAtTime(1400 + 2600 * gust, ctx.currentTime, 0.35);
+        windGain.gain.setTargetAtTime(0.08 + 0.065 * gust + 0.02 * Math.sin(time * 0.91), ctx.currentTime, 0.35);
+        seaGain.gain.setTargetAtTime(0.025 + 0.11 * shore, ctx.currentTime, 0.6);
+        return;
+      }
       windGain.gain.setTargetAtTime(0.08 + 0.065 * gust + 0.02 * Math.sin(time * 0.91), ctx.currentTime, 0.35);
       windFilter.frequency.setTargetAtTime(420 + 260 * gust, ctx.currentTime, 0.35);
       seaGain.gain.setTargetAtTime(0.025 + 0.11 * shore, ctx.currentTime, 0.6);
     },
     footstep() {
       if (!ctx || !master || muted || paused || !noise) return;
+      if (samples?.play("step", { gain: 0.2 + Math.random() * 0.06, rate: 0.94 + Math.random() * 0.12 })) return;
       const t = ctx.currentTime;
       const src = ctx.createBufferSource();
       src.buffer = noise;
@@ -169,9 +223,14 @@ export function createAudio(enabled: boolean): WindAudio {
       src.connect(f).connect(g).connect(master);
       src.start(t, Math.random() * 1.5, 0.2);
     },
-    hop() { if (ctx && !muted) tone(260, ctx.currentTime, 0.05, 0.16, "triangle", 0, 420); },
+    hop() {
+      if (!ctx || muted) return;
+      if (samples?.play("hop", { gain: 0.35 })) return;
+      tone(260, ctx.currentTime, 0.05, 0.16, "triangle", 0, 420);
+    },
     land() {
       if (!ctx || !master || muted || !noise) return;
+      if (samples?.play("land", { gain: 0.4 })) return;
       const t = ctx.currentTime;
       const src = ctx.createBufferSource();
       src.buffer = noise;
@@ -185,6 +244,7 @@ export function createAudio(enabled: boolean): WindAudio {
     },
     chime(index) {
       if (!ctx || muted) return;
+      if (samples?.play(`chime-${(index % 3) + 1}`, { gain: 0.5 })) return;
       const t = ctx.currentTime;
       const root = [523.25, 587.33, 659.25][index % 3]!;
       [1, 1.25, 1.5, 2].forEach((r, i) => {
@@ -194,6 +254,7 @@ export function createAudio(enabled: boolean): WindAudio {
     },
     bell() {
       if (!ctx || muted) return;
+      if (samples?.sting("bell", { gain: 2.4, duck: 0.15 })) return;
       const base = 196;
       const partials = [0.5, 1, 2.0, 2.42, 3.0, 5.4, 8.93];
       for (let strike = 0; strike < 3; strike++) {

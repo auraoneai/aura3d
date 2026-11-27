@@ -34,7 +34,7 @@ describe("Serpentine Sky Run sfx on the cue bank matches the original hand-writt
   for (const [name, play] of CASES) {
     it(`${name}: identical oscillator, filter and gain automation`, async () => {
       const legacy = await run((f) => createLegacySfx(f.ctx), play);
-      const kit = await run((f) => createSfx({ context: f.ctx }), play);
+      const kit = await run((f) => createSfx({ context: f.ctx, samples: false }), play);
 
       // Every setValueAtTime / exponentialRamp / setTarget call, with its arguments and order, is the same.
       expect(kit.calls).toEqual(legacy.calls);
@@ -63,7 +63,7 @@ describe("Serpentine Sky Run sfx on the cue bank matches the original hand-writt
 
   it("keeps the 0.5 master level and starts unmuted; toggleMute reports the new state", async () => {
     const f = createFakeContext("running");
-    const sfx = createSfx({ context: f.ctx });
+    const sfx = createSfx({ context: f.ctx, samples: false });
     sfx.unlock();
     await flush();
     const gains = f.ofKind("gain").map((g) => g.gain.value);
@@ -78,5 +78,23 @@ describe("Serpentine Sky Run sfx on the cue bank matches the original hand-writt
     const sfx = createSfx({ context: f.ctx });
     sfx.jump();
     expect(f.ofKind("osc")).toHaveLength(0);
+  });
+
+  it("plays the ElevenLabs sample once decoded, loops the music bed on the music bus, and keeps mute", async () => {
+    const f = createFakeContext("running");
+    const urls: string[] = [];
+    const sfx = createSfx({ context: f.ctx, fetchBytes: async (u) => { urls.push(u); return new ArrayBuffer(8); } });
+    sfx.unlock();
+    for (let i = 0; i < 4; i++) await flush();
+    expect(urls).toContain("/packs/serpentine-sky-run/music-main.opus.webm");
+    expect(urls).toContain("/packs/serpentine-sky-run/jump.opus.webm");
+    expect(f.ofKind("source").filter((n) => n.loop && n.started.length === 1)).toHaveLength(1);
+    const sources = f.ofKind("source").length;
+    sfx.jump();
+    expect(f.ofKind("osc")).toHaveLength(0);
+    expect(f.ofKind("source").length).toBe(sources + 1);
+    sfx.toggleMute();
+    sfx.jump();
+    expect(f.ofKind("source").length).toBe(sources + 1);
   });
 });

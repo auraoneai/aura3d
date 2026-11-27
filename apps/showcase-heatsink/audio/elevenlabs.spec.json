@@ -1,0 +1,135 @@
+{
+  "game": "heatsink",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Dark industrial electronic race music for a drone race through a molten foundry megacity: heavy distorted synth bass, metallic percussion hits, pounding four-on-the-floor kick, glitchy arpeggios, 128 BPM, aggressive and relentless, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "engine-loop",
+      "seconds": 4,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Racing drone jet turbine engine at steady thrust, smooth constant whining turbine hum with a deep roar, no changes in pitch, close microphone, seamless loop"
+    },
+    {
+      "id": "laser",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Short sci-fi laser blaster shot from a combat drone, sharp zap with a falling pitch, dry"
+    },
+    {
+      "id": "shock",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Electric shockwave blast emitted by a drone, deep bass thump with crackling electricity spreading out, outdoor industrial"
+    },
+    {
+      "id": "tick",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single race countdown beep, mid-pitch electronic tone, clean, through an industrial PA speaker, no voice"
+    },
+    {
+      "id": "go",
+      "seconds": 1.0,
+      "influence": 0.7,
+      "prompt": "Race start go horn, high bright electronic tone blast with a turbine surge underneath, industrial PA, no voice"
+    },
+    {
+      "id": "lap",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Lap completed sting: three ascending metallic synth notes, bright and quick, industrial, no voice"
+    },
+    {
+      "id": "finish",
+      "seconds": 2.5,
+      "influence": 0.6,
+      "prompt": "Race finish victory sting: big ascending synth and metallic hit fanfare with a booming impact, industrial electronic, no voice"
+    },
+    {
+      "id": "takedown",
+      "seconds": 1.4,
+      "influence": 0.6,
+      "prompt": "Combat drone destroyed in mid-air, metal explosion with shrapnel and a rising electronic zing, outdoor industrial"
+    },
+    {
+      "id": "hit",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Laser bolt hitting a metal drone hull, short sharp metallic ping spark, close microphone"
+    },
+    {
+      "id": "damage",
+      "seconds": 0.8,
+      "influence": 0.65,
+      "prompt": "Racing drone taking heavy damage, hard metal impact crunch with sparks and a fizzing electrical short, close microphone"
+    },
+    {
+      "id": "scrape",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Metal drone hull scraping along a steel barrier at speed, grinding screech with sparks, close microphone"
+    },
+    {
+      "id": "warning",
+      "seconds": 0.8,
+      "influence": 0.7,
+      "prompt": "Cockpit warning alarm, two short urgent high-pitched electronic beeps, dry, no voice"
+    },
+    {
+      "id": "pickup",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Collecting a coolant shield pickup, bright two-note crystalline chime with a soft hiss of cold vapour, dry"
+    },
+    {
+      "id": "whoosh",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Racing drone boost burst, roaring jet afterburner whoosh surging forward, close microphone, outdoor"
+    },
+    {
+      "id": "lose",
+      "seconds": 1.6,
+      "influence": 0.6,
+      "prompt": "Race lost sting: two slow descending dark synth notes with a fading metallic drone, industrial, no voice"
+    },
+    {
+      "id": "evaded",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Short rising bright chime for dodging an incoming missile, quick and clean, dry, no voice"
+    },
+    {
+      "id": "respawn",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Drone respawn: soft electronic power-up hum rising with a gentle chime, dry"
+    },
+    {
+      "id": "rival-out",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Short low muted chime for a rival being eliminated from a race, single soft bell tone, dry, no voice"
+    },
+    {
+      "id": "item",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Arming a weapon item in a combat racing game, quick mechanical click and bright electronic ping, dry"
+    },
+    {
+      "id": "ui-select",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Short clean metallic menu select chime, single bright tone, dry, user interface sound"
+    }
+  ]
+}

@@ -7,7 +7,15 @@ import { game, installQaHooks, type AuraMaterialSpec, type AuraRuntimeNodeHandle
 import { installSafetyNet } from "@aura3d/debug";
 // PRD-09: mounted via the shared runtime — createGame owns mount/lifecycle,
 // the arcade-neon HUD theme, the flippers touch preset, and game-sfx cues.
-import { createAutoplayHarness, createGame, readAutoplayFlag, sfxUrl } from "@aura3d/engine/game";
+import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
+
+/** ElevenLabs sample pack for this table; `{format}` is resolved by the sound engine's format probe. */
+const packUrl = (id: string): string => `/packs/vault-breakers/${id}.{format}`;
+/** A cue or one of its numbered variants (`bumper`, `bumper-2`, ...), picked at random so repeats do not machine-gun. */
+function variantOf<T extends string>(cue: T, count: number): T {
+  const k = 1 + Math.floor(Math.random() * count);
+  return (k === 1 ? cue : `${cue}-${k}`) as T;
+}
 import { assets } from "./aura-assets.route";
 import { BANK_IDS, createTableSimulation } from "./gameplay/table";
 import { VaultFlow, type VaultGameEvent } from "./gameplay/ball-flow";
@@ -161,14 +169,19 @@ const vaultGame = createGame({
   },
   sound: {
     cues: {
-      // art/direction.ts audio[] events on the sfx-pack asset mechanism.
+      // art/direction.ts audio[] events on ElevenLabs-made samples (audio/elevenlabs.spec.json,
+      // assets/packs/vault-breakers). Frequent cues have numbered variants picked at random.
       // "ball-roll" has no honest discrete cue point and is never requested.
-      flipper: { id: "flipper", asset: { url: sfxUrl("ui.toggle.00") }, volume: 0.4 },
-      bumper: { id: "bumper", asset: { url: sfxUrl("impact.wood.medium.00") }, volume: 0.6 },
-      plunger: { id: "plunger", asset: { url: sfxUrl("ui.toggle.01") }, volume: 0.5 },
-      mission: { id: "mission", asset: { url: sfxUrl("stinger.win.00") }, volume: 0.7 },
-      bed: { id: "bed", asset: { url: sfxUrl("ambience.interior-hum") }, volume: 0.22, loop: true },
-      drain: { id: "drain", asset: { url: sfxUrl("stinger.lose.00") }, volume: 0.6 }
+      flipper: { id: "flipper", asset: { url: packUrl("flipper-1") }, volume: 0.32 },
+      "flipper-2": { id: "flipper-2", asset: { url: packUrl("flipper-2") }, volume: 0.32 },
+      "flipper-3": { id: "flipper-3", asset: { url: packUrl("flipper-3") }, volume: 0.32 },
+      bumper: { id: "bumper", asset: { url: packUrl("bumper-1") }, volume: 0.5 },
+      "bumper-2": { id: "bumper-2", asset: { url: packUrl("bumper-2") }, volume: 0.5 },
+      "bumper-3": { id: "bumper-3", asset: { url: packUrl("bumper-3") }, volume: 0.5 },
+      plunger: { id: "plunger", asset: { url: packUrl("plunger") }, volume: 0.55 },
+      mission: { id: "mission", asset: { url: packUrl("mission") }, volume: 0.7 },
+      bed: { id: "bed", bus: "music", asset: { url: packUrl("music-bed") }, volume: 0.3, loop: true },
+      drain: { id: "drain", asset: { url: packUrl("drain") }, volume: 0.6 }
     }
   },
   juice: {
@@ -232,7 +245,7 @@ function handle(name: string): AuraRuntimeNodeHandle | undefined {
 
 function cueDirectionEvent(event: "flipper" | "bumper" | "plunger" | "mission"): void {
   requestedAudioEvents.add(event);
-  void vaultGame.sound?.cue(event);
+  void vaultGame.sound?.cue(event === "flipper" || event === "bumper" ? variantOf(event, 3) : event);
 }
 
 function recordEvents(events: readonly VaultGameEvent[]): void {
@@ -713,7 +726,8 @@ function publishEvidence(): void {
 function audioEvidence(): VaultBreakersEvidence["audio"] {
   const sound = vaultGame.sound?.evidence;
   for (const node of sound?.playingNodes ?? []) {
-    if (DIRECTION_AUDIO_EVENTS.has(node.cue)) playedAudioEvents.add(node.cue);
+    const event = node.cue.replace(/-\d$/, "");
+    if (DIRECTION_AUDIO_EVENTS.has(event)) playedAudioEvents.add(event);
   }
   return {
     requestedEvents: [...requestedAudioEvents].sort(),

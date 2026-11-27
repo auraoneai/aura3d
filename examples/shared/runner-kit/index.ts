@@ -16,4 +16,5 @@ export { createGpuSplatMap, type GpuSplatMapOptions, type GpuSplatStamp } from "
 export { drainPopups, POPUP_LIMIT, type Popup } from "./popups";
 export { ScreenFx, flashStrength, vignetteOpacity, REDUCED_FLASH_CAP } from "./screen-fx";
 export { luminance, contrastRatio, letterbox, comboTubeFill, LETTERBOX_OUT_SECONDS } from "./hud-utils";
-export { GameSound, createGameSound, type GameSoundOptions, type SoundEvent, type SoundDiff } from "./audio-kit";
+export { GameSound, allSampleIds, createGameSound, sampleIds, type GameSoundOptions, type GameSoundSamples, type SampleCue, type SoundEvent, type SoundDiff } from "./audio-kit";
+export { SampleBank, createSampleBank, packBase, type SampleBankOptions, type SampleLoopHandle, type SamplePlayOptions } from "./sample-bank";

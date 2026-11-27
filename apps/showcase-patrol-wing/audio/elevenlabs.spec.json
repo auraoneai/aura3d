@@ -1,0 +1,16 @@
+{
+  "game": "patrol-wing",
+  "music": [
+    { "id": "music-bed", "seconds": 90, "loop": true, "prompt": "Golden-hour coastal flight adventure score: soaring french horns and warm strings, driving taiko and orchestral snare ostinato, plucked pizzicato motor, light synth pulse underneath, 124 BPM, heroic, bright and airborne, steady high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" },
+    { "id": "sting-patrol-clear", "seconds": 4, "loop": false, "prompt": "Short heroic aviation victory sting: bright french horn and trumpet fanfare over warm strings and a timpani roll, triumphant golden-hour mood, instrumental, no vocals, ends cleanly" },
+    { "id": "sting-patrol-failed", "seconds": 4, "loop": false, "prompt": "Short somber aviation mission-failed sting: low french horns and cellos in a falling minor phrase, soft timpani hit, restrained, instrumental, no vocals, ends cleanly" }
+  ],
+  "sfx": [
+    { "id": "engine-rpm", "seconds": 8, "influence": 0.6, "loop": true, "class": "loop", "prompt": "Single-engine propeller fighter plane in steady cruise, continuous radial engine drone and propeller thrum heard from the cockpit, smooth constant RPM, seamless loop" },
+    { "id": "gunfire-1", "seconds": 0.6, "influence": 0.65, "prompt": "Short burst of aircraft machine gun cannon fire from a propeller fighter, three fast punchy shots, outdoors in open sky, slight distance" },
+    { "id": "gunfire-2", "seconds": 0.6, "influence": 0.65, "prompt": "Wing-mounted aircraft guns firing a quick rattling burst, sharp mechanical reports, open air above the sea" },
+    { "id": "gunfire-3", "seconds": 0.6, "influence": 0.65, "prompt": "Fighter plane cannon short burst, punchy rapid gun reports with brass casings rattle, outdoor open sky" },
+    { "id": "drone-destroyed", "seconds": 1.8, "influence": 0.6, "prompt": "Small flying drone hit and exploding in mid-air, sharp metallic crack and fiery air burst, debris crackle trailing off, outdoors over the ocean, medium distance" },
+    { "id": "ring-clear", "seconds": 1.2, "influence": 0.6, "prompt": "Bright clean chime of flying through a glowing ring checkpoint gate, airy shimmering bell tone with a soft whoosh, game reward, short" }
+  ]
+}

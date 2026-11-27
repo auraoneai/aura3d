@@ -1,0 +1,89 @@
+{
+  "game": "duneglide",
+  "music": [
+    {
+      "id": "music-main",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Expansive ambient desert journey music for a hoverboard courier gliding over sun-bleached sandstone canals: warm evolving analog synth pads, soft plucked oud and hammered dulcimer motifs, deep sustained drone, gentle hand-drum pulse, airy breath-like textures, 80 BPM, vast, serene and hopeful, instrumental, seamless loop, mixed as a quiet background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-title",
+      "seconds": 48,
+      "loop": true,
+      "prompt": "Slow ambient desert title loop at dawn: soft wide synth pad, distant solo oud phrase, gentle wind-like texture and a low drone, 64 BPM, still, mysterious and calm, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals"
+    },
+    {
+      "id": "sting-done",
+      "seconds": 7,
+      "loop": false,
+      "prompt": "Short end-of-journey sting in ambient desert style: rising dulcimer and oud arpeggio blooming into a warm sustained major synth chord with a soft bell, peaceful and fulfilled, instrumental, clean ending, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "ring",
+      "seconds": 1,
+      "influence": 0.7,
+      "prompt": "Gliding through a signal ring beacon, two-note rising clear crystal chime with a soft airy shimmer, close"
+    },
+    {
+      "id": "attach",
+      "seconds": 1,
+      "influence": 0.7,
+      "prompt": "Locking onto a relay lamp, two-note rising warm metallic pluck with a gentle electric hum, close"
+    },
+    {
+      "id": "complete",
+      "seconds": 2,
+      "influence": 0.65,
+      "prompt": "Objective complete, ascending four-note warm brass bell and dulcimer arpeggio ringing out, rewarding, open desert air"
+    },
+    {
+      "id": "scene",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "prompt": "Story card opening, single soft resonant singing-bowl tone, calm, close"
+    },
+    {
+      "id": "impact-1",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Hoverboard bumping into a sandstone wall, dull heavy thud with sand spray and a board rattle, close"
+    },
+    {
+      "id": "impact-2",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Hoverboard hitting rock, solid hollow knock with grit and pebbles scattering, close"
+    },
+    {
+      "id": "thunder-1",
+      "seconds": 4,
+      "influence": 0.6,
+      "prompt": "Thunder crack over a desert, sharp close lightning crack rolling into a long low rumble, outdoors"
+    },
+    {
+      "id": "thunder-2",
+      "seconds": 4,
+      "influence": 0.6,
+      "prompt": "Distant desert thunder, deep rolling rumble across open sand, outdoors, far away"
+    },
+    {
+      "id": "hum-loop",
+      "seconds": 4,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Hoverboard levitation engine hum, smooth steady low electric drone with a soft whirring fan, constant pitch, close, seamless loop"
+    },
+    {
+      "id": "wind-loop",
+      "seconds": 6,
+      "influence": 0.55,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Steady desert wind rushing past while gliding fast, continuous air roar with fine blowing sand hiss, no gusts, seamless loop"
+    }
+  ]
+}

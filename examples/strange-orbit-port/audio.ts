@@ -1,9 +1,12 @@
 /**
- * Presentation-only audio for the port: a catalog space-ambient loop plus synthesized engine hum, wind and event
- * cues, driven from race events and speed. It never touches the simulation. M or the HUD sound button mutes; the
- * caller saves the choice. While the page is hidden the audio context is suspended.
+ * Presentation-only audio for the port: an ElevenLabs music bed, lunar ambience and event samples
+ * (apps/showcase-strange-orbit-port/audio/elevenlabs.spec.json, served at `/packs/craterline-gp/`) over the
+ * synthesized engine hum, wind and boost layers that track speed. Until a sample decodes (or if it fails) its original
+ * synth cue plays. It never touches the simulation. M or the HUD sound button mutes; the caller saves the choice.
+ * While the page is hidden the audio context is suspended.
  */
 import { AudioContextManager, createCueBank, type CueSpec, type ToneLayer } from "@aura3d/engine/audio";
+import { createSampleBank, packBase } from "../shared/runner-kit/sample-bank";
 
 export interface AudioFrame {
   readonly speed: number;
@@ -60,7 +63,20 @@ export const TONE_EVENTS: Readonly<Record<string, ToneCue>> = {
 /** Cues added by the port; they have no counterpart in the original's audio. */
 export const PORT_ONLY_CUES: readonly string[] = ["loop"];
 
-const AMBIENT_URL = new URL("./assets/space-ambient.wav", import.meta.url).href;
+/** Event name -> ElevenLabs sample id and level (linear, into the master gain). */
+export const SAMPLE_EVENTS: Readonly<Record<string, { id: string; gain: number }>> = {
+  dust: { id: "dust", gain: 0.4 }, gate: { id: "gate", gain: 0.55 }, countdown: { id: "tick", gain: 0.5 }, tick: { id: "tick", gain: 0.5 },
+  go: { id: "go", gain: 0.6 }, jump: { id: "jump", gain: 0.5 }, stunt: { id: "stunt", gain: 0.6 }, sling: { id: "sling", gain: 0.6 },
+  gravity: { id: "sling", gain: 0.6 }, route: { id: "route", gain: 0.45 }, resonance: { id: "resonance", gain: 0.6 },
+  lap: { id: "finish", gain: 0.65 }, finish: { id: "finish", gain: 0.7 }, loop: { id: "loop", gain: 0.55 },
+  land: { id: "land", gain: 0.6 }, launch: { id: "launch", gain: 0.6 }, hit: { id: "hit", gain: 0.7 }, lost: { id: "lost", gain: 0.7 }
+};
+export const PACK = "craterline-gp";
+export const MUSIC_BED = "music-main";
+export const AMBIENCE_BED = "ambience";
+/** Bed levels into the 0.7 master: the -16 LUFS music lands near -27 LUFS, the -20 LUFS ambience near -33 LUFS. */
+const MUSIC_GAIN = 0.4;
+const AMBIENCE_GAIN = 0.32;
 
 function noiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
   const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
@@ -80,6 +96,7 @@ export function createOrbitAudio(): OrbitAudio {
   }
   const manager = new AudioContextManager();
   const bank = createCueBank({ cues: TONE_CUES, manager, masterGain: 0.7, sfxGain: 1, muteKey: false });
+  const samples = createSampleBank({ base: packBase(PACK), seed: 1337 });
   let ctx: AudioContext | undefined;
   let master: GainNode | undefined;
   let built = false;
@@ -147,19 +164,12 @@ export function createOrbitAudio(): OrbitAudio {
     boostNoise.start();
 
     ambientGain = ctx.createGain();
-    ambientGain.gain.value = 0.34;
+    ambientGain.gain.value = 1;
     ambientGain.connect(master);
-    void fetch(AMBIENT_URL)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .then((bytes) => ctx!.decodeAudioData(bytes))
-      .then((decoded) => {
-        const src = ctx!.createBufferSource();
-        src.buffer = decoded;
-        src.loop = true;
-        src.connect(ambientGain!);
-        src.start();
-      })
-      .catch(() => { /* ambient is optional; the synthesized layers still play */ });
+    samples.attach(ctx);
+    void samples.preload(new Set(Object.values(SAMPLE_EVENTS).map((e) => e.id)));
+    samples.loop(MUSIC_BED, ambientGain, MUSIC_GAIN);
+    samples.loop(AMBIENCE_BED, ambientGain, AMBIENCE_GAIN);
   }
 
   function tone(freq: number, start: number, dur: number, type: OscillatorType, gain: number, slideTo?: number): void {
@@ -235,6 +245,15 @@ export function createOrbitAudio(): OrbitAudio {
     },
     cue(type, mult = 1) {
       if (!ctx || !master || ctx.state !== "running") return;
+      const sample = SAMPLE_EVENTS[type];
+      if (sample && samples.isReady(sample.id)) {
+        if (muted) return;
+        // dust keeps the original's stardust pitch ladder (semitones from the multiplier); hit scales with impact gain
+        const rate = type === "dust" ? Math.pow(1.0595, Math.min(12, Math.max(0, Math.round(Math.log2(Math.max(1, mult)) * 3)))) : 1;
+        const gain = type === "hit" && mult < 1 ? sample.gain * Math.max(0.3, mult) : sample.gain;
+        samples.play(sample.id, master, { gain, rate });
+        return;
+      }
       const toneCue = TONE_EVENTS[type];
       if (toneCue) { bank.play(toneCue, { level: mult }); return; }
       const t = ctx.currentTime + 0.005;

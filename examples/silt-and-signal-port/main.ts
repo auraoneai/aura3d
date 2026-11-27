@@ -92,6 +92,7 @@ let playHintElapsed = 0;
 let heldInput: Input | null = null;
 const down = new Set<string>();
 const audio: SiltAudio = createSiltAudio(config.chapter);
+if (mode !== "title") audio.setScreen("play");
 if (session?.getItem(MUTE_KEY) === "1") audio.setMuted(true);
 /** The last device the player used, for the control names in the hint line. */
 let device: Device = coarse ? "touch" : "keys";
@@ -149,6 +150,7 @@ function setMode(next: Mode): void {
   if (next === "play" && railArmed) { railArmed = false; railLeft = RAIL_SECONDS; railSkipBlendLeft = 0; railSkipFrom = null; showBars(true); }
   if (next !== "play") { skipRail(); railSkipBlendLeft = 0; railSkipFrom = null; }
   mode = next;
+  audio.setScreen(next === "title" ? "title" : next === "done" ? "done" : "play");
   for (const id of Object.values(SCREENS)) $(id).classList.toggle("hidden", SCREENS[next as Exclude<Mode, "play">] !== id);
   $("hud").classList.toggle("hidden", next === "title");
   $("objective-card").classList.toggle("hidden", next === "scene");
@@ -604,7 +606,7 @@ function installHooks(): void {
       pose(next: Pose | null) { overridePose = next; },
       setMode(next: Mode) { if (next === "done") openDone(); else setMode(next); },
       mode: () => mode,
-      info: () => ({ frames, nodeCount: runtime?.nodeCount ?? 0, diagnostics: app?.diagnostics() ?? null, routeHealth, world: world?.stats ?? null, rider: runtime?.riderAnimation() ?? null, audio: { muted: audio.muted, running: audio.running } }),
+      info: () => ({ frames, nodeCount: runtime?.nodeCount ?? 0, diagnostics: app?.diagnostics() ?? null, routeHealth, world: world?.stats ?? null, rider: runtime?.riderAnimation() ?? null, audio: { muted: audio.muted, running: audio.running, samples: audio.samples } }),
       /** GU47: the look in use, runtime VFX stats (wake strength, bursts fired, trails) and the camera feel (FOV kick, roll) */
       look: () => ({ mode: config.look, chapter: config.chapter, fx: runtime?.fxStats() ?? null, camera: runtime?.cameraFeel() ?? null, lightning: runtime?.lightning() ?? null }),
       /** GU47 E-I steady-state crops (normalised to the canvas, read at every shot) */

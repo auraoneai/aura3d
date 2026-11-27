@@ -8,9 +8,15 @@
  *
  * Cues are derived from state diffs (`diffSounds`, pure and unit tested), never fired from the sim. Silent until the
  * first user gesture calls `unlock()`. Intensity follows the multiplier through `setMusicLevel`.
+ *
+ * ElevenLabs audio (apps/showcase-beat-hopper/audio/elevenlabs.spec.json, `/packs/beat-hopper/`): every cue plays its
+ * sample once decoded (synth layers until then). Beat sync: the gameplay music stays this sim-beat sequencer, because a
+ * generated bed runs on the audio clock, cannot be phase-locked to the fixed-step sim (pause, hidden tab, hit-stop),
+ * and its downbeat offset and tempo are not guaranteed. The ElevenLabs bed (`music-title`) plays only on the splash and
+ * game-over cards, where no sim beat exists, and fades out the moment a run starts.
  */
 import { createCueBank, noteFrom, type CueSpec, type SynthContext, type SynthCueBank } from "@aura3d/engine/audio";
-import type { SoundEvent } from "../../../examples/shared/runner-kit/index";
+import { allSampleIds, createSampleBank, packBase, sampleIds, type SampleBank, type SampleCue, type SampleLoopHandle, type SoundEvent } from "../../../examples/shared/runner-kit/index";
 import { CONFIG, type Phase, type Pose } from "./sim";
 
 const note = noteFrom(523.25); // C5
@@ -90,6 +96,22 @@ export const CUES: Record<BeatSound, CueSpec> = {
   }
 };
 
+/** ElevenLabs samples per cue; perfect/good keep their combo pitch ladder through playback rate (capped at an octave). */
+const comboRate = (level: number): number => Math.pow(2, Math.min(12, LADDER[Math.min(LADDER.length - 1, Math.max(0, level))] as number) / 24);
+export const SAMPLE_CUES: Record<BeatSound, SampleCue> = {
+  hop: { ids: ["hop-1", "hop-2"], gain: 0.45 },
+  duck: { ids: "duck", gain: 0.45 },
+  perfect: { ids: "perfect", gain: 0.6, rate: comboRate },
+  good: { ids: "good", gain: 0.5, rate: comboRate },
+  miss: { ids: "miss", gain: 0.7 },
+  milestone: { ids: "milestone", gain: 0.7 },
+  gameover: { ids: "gameover", gain: 0.75 },
+  start: { ids: "start", gain: 0.65 }
+};
+export const TITLE_BED = "music-title";
+/** Title bed level into the SFX bus (~-30 LUFS under -1 dBTP cues). */
+const TITLE_BED_GAIN = 0.28;
+
 /** Music bus level for a multiplier: intensity = multiplier (§3.6). */
 export const musicLevel = (mult: number): number => 0.035 * Math.max(1, Math.min(CONFIG.MAX_MULT, mult));
 
@@ -98,9 +120,23 @@ export class BeatHopperSound {
   private lastBeat = -1;
   private lastMult = 0;
   private lastCombo = 0;
+  private readonly samples: SampleBank | null;
+  private titleBed: SampleLoopHandle | null = null;
+  private titleOn = true;
 
-  constructor(options: { context?: SynthContext } = {}) {
+  constructor(options: { context?: SynthContext; fetchBytes?: (url: string) => Promise<ArrayBuffer>; samples?: boolean } = {}) {
     this.bank = createCueBank<BeatSound>({ cues: CUES, noiseSeed: 0x51a7b3, muteKey: false, ...(options.context ? { context: options.context } : {}) });
+    this.samples = options.samples === false ? null : createSampleBank({ base: packBase("beat-hopper"), seed: 0x51a7b3, ...(options.fetchBytes ? { fetchBytes: options.fetchBytes } : {}) });
+  }
+
+  /** Sample bank (QA: decoded / failed ids). */
+  get sampleBank(): SampleBank | null {
+    return this.samples;
+  }
+
+  /** True while the ElevenLabs title bed is audible (splash / game-over only). */
+  get titleBedOn(): boolean {
+    return this.titleBed !== null && this.titleOn;
   }
 
   get muted(): boolean {
@@ -111,9 +147,27 @@ export class BeatHopperSound {
   }
   /** Must be called from a user gesture. Safe to call repeatedly. */
   async unlock(): Promise<void> {
-    await this.bank.unlock();
+    if (!(await this.bank.unlock())) return;
+    const samples = this.samples;
+    if (!samples || samples.attached) return;
+    samples.attach(this.bank.context);
+    const ids = new Set<string>();
+    for (const cue of Object.values(SAMPLE_CUES)) for (const id of allSampleIds(cue)) ids.add(id);
+    void samples.preload(ids);
+    this.titleBed = samples.loop(TITLE_BED, this.bank.sfxDestination, this.titleOn ? TITLE_BED_GAIN : 0);
   }
   play(sound: BeatSound, level = 0): void {
+    const samples = this.samples;
+    const cue = SAMPLE_CUES[sound];
+    if (samples && samples.attached) {
+      const id = samples.pick(sampleIds(cue, level));
+      if (samples.isReady(id)) {
+        if (this.bank.muted || !this.bank.running) return;
+        if (samples.play(id, this.bank.sfxDestination, { gain: cue.gain ?? 1, rate: cue.rate ? cue.rate(level) : 1 }) && sound === "miss") this.bank.duck(0.5, 300);
+        return;
+      }
+      void samples.load(id);
+    }
     this.bank.play(sound, { level });
   }
   setMusicLevel(level: number): void {
@@ -129,6 +183,11 @@ export class BeatHopperSound {
   onFrame(prev: FrameState | null, next: FrameState): void {
     for (const event of diffSounds(prev, next)) this.play(event.sound, event.level);
     this.lastCombo = next.combo;
+    const title = next.phase === "splash" || next.phase === "gameOver";
+    if (title !== this.titleOn) {
+      this.titleOn = title;
+      this.titleBed?.setGain(title ? TITLE_BED_GAIN : 0, title ? 0.8 : 0.12);
+    }
     if (next.mult !== this.lastMult) {
       this.lastMult = next.mult;
       this.setMusicLevel(next.phase === "playing" || next.phase === "bursting" ? musicLevel(next.mult) : 0.02);
@@ -183,6 +242,8 @@ export class BeatHopperSound {
     } catch { /* the context is closed */ }
   }
   dispose(): void {
+    this.titleBed?.stop(0);
+    this.titleBed = null;
     this.bank.dispose();
   }
 }

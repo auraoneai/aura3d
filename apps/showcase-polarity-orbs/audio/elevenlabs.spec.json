@@ -1,0 +1,18 @@
+{
+  "game": "polarity-orbs",
+  "music": [
+    { "id": "music-main", "seconds": 90, "loop": true, "prompt": "Bouncy toon arcade electro-pop for a two-colour orb collector at sunset: warm round bass, snappy drum machine with crisp hi-hats, plucky marimba-like synth arpeggios in C minor pentatonic answered by cool airy pads, 126 BPM, playful and focused, bright medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" }
+  ],
+  "sfx": [
+    { "id": "flip-1", "seconds": 0.5, "influence": 0.6, "prompt": "Quick magnetic polarity flip, short rising electric swoosh with a soft synth chirp, toon arcade, clean and dry" },
+    { "id": "flip-2", "seconds": 0.5, "influence": 0.6, "prompt": "Fast magnetic polarity switch, snappy electric zip with a bright tonal blip, toon arcade, clean and dry" },
+    { "id": "collect", "seconds": 0.5, "influence": 0.6, "prompt": "Glowing orb collected, round bubbly synth pop with a soft bell sparkle, satisfying, toon arcade, clean and dry, single hit" },
+    { "id": "wrong", "seconds": 0.8, "influence": 0.6, "prompt": "Wrong-colour orb hit, dull buzzy synth thud with a downward pitch bend and a little crackle, toon arcade penalty, dry" },
+    { "id": "block", "seconds": 0.6, "influence": 0.6, "prompt": "Shield bubble absorbing a hit, bright metallic ping with a fizzing energy ripple, toon arcade, clean" },
+    { "id": "powerup", "seconds": 0.8, "influence": 0.6, "prompt": "Arcade power-up pickup, rising tractor-beam synth sweep with sparkling shimmer, exciting, toon style, clean" },
+    { "id": "milestone", "seconds": 1.2, "influence": 0.6, "prompt": "Score milestone fanfare, quick four-note rising major arpeggio on bright mallet synth with sparkles, cheerful, toon arcade" },
+    { "id": "burst", "seconds": 1.5, "influence": 0.55, "prompt": "Big shockwave ring burst, deep whooshing boom with an expanding electric crackle and low sub drop, toon arcade explosion, punchy" },
+    { "id": "gameover", "seconds": 1.5, "influence": 0.6, "prompt": "Gentle arcade game over sting, two descending soft mallet synth notes with a fading low tail, mellow, clean" },
+    { "id": "start", "seconds": 0.8, "influence": 0.6, "prompt": "Arcade round start, three-note rising bright mallet synth fanfare with a soft whoosh, upbeat, clean and dry" }
+  ]
+}

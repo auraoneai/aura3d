@@ -1,0 +1,17 @@
+{
+  "game": "beat-hopper",
+  "music": [
+    { "id": "music-title", "seconds": 60, "loop": true, "prompt": "Night concert stage warm-up for a rhythm game menu: deep sustained analog synth pads, soft filtered house chords, distant shimmering arpeggio, subtle sub bass swells and light ambient percussion, around 100 BPM, anticipating and cool, low to medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" }
+  ],
+  "sfx": [
+    { "id": "hop-1", "seconds": 0.5, "influence": 0.6, "prompt": "Light springy hop on a glowing stage floor, short soft rubber bounce with a tiny rising synth chirp, clean and dry" },
+    { "id": "hop-2", "seconds": 0.5, "influence": 0.6, "prompt": "Quick springy jump, soft bouncy thump with a small upward synth blip, rhythm game, clean and dry" },
+    { "id": "duck", "seconds": 0.5, "influence": 0.6, "prompt": "Quick crouch slide, short soft downward whoosh with a low synth dip, rhythm game, clean and dry" },
+    { "id": "perfect", "seconds": 0.6, "influence": 0.6, "prompt": "Perfect timing hit in a rhythm game, bright crystalline synth stab with a sparkling shimmer tail, rewarding, clean" },
+    { "id": "good", "seconds": 0.5, "influence": 0.6, "prompt": "Good timing hit in a rhythm game, soft rounded synth pluck, pleasant and short, clean and dry" },
+    { "id": "miss", "seconds": 0.7, "influence": 0.6, "prompt": "Missed beat in a rhythm game, muffled record-scratch style synth thud with a downward pitch slide, dry" },
+    { "id": "milestone", "seconds": 1.2, "influence": 0.6, "prompt": "Combo milestone, crowd-pleasing rising four-note synth arpeggio with a bright cymbal swell, concert stage energy, no voices" },
+    { "id": "gameover", "seconds": 1.5, "influence": 0.6, "prompt": "Rhythm game over sting, two descending warm synth notes with a filtered fade, mellow and final, no voices" },
+    { "id": "start", "seconds": 0.8, "influence": 0.6, "prompt": "Rhythm game start, three-note rising bright synth fanfare with a quick riser whoosh, energetic, clean" }
+  ]
+}

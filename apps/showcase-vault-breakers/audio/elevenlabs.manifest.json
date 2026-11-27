@@ -1,0 +1,306 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "vault-breakers",
+  "entries": [
+    {
+      "id": "bumper-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "bc58846ede7c3110",
+      "prompt": "Pinball pop bumper hit, loud solenoid thwack kicking a steel ball away with a bright electric ding, close-mic, dry arcade cabinet",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:08.566Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -12.76,
+      "sourceTruePeakDb": 0.9,
+      "gainDb": -1.9,
+      "files": {
+        "opus": "assets/packs/vault-breakers/bumper-1.opus.webm",
+        "m4a": "assets/packs/vault-breakers/bumper-1.m4a",
+        "url": "/packs/vault-breakers/bumper-1.{format}"
+      },
+      "sha256": {
+        "source": "0ada1bb23707c9ca6672d531dab876de312fbd073fdd3fb8fc4b3d5525f3d4a6",
+        "opus": "f406a48c1e32ef1c5bf93ff9e9bad0c21293b3e3208f2151d64538d38ecb9420",
+        "m4a": "72aa65f0fa39a8b844b5a71c8794765b475af56802870c15877b25f68b8f1c9e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bumper-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d0d2b52f035a543b",
+      "prompt": "Steel pinball slamming a pop bumper, sharp mechanical pop with a short ringing metallic tone, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:11.250Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -30.69,
+      "sourceTruePeakDb": -13.03,
+      "gainDb": 12.03,
+      "files": {
+        "opus": "assets/packs/vault-breakers/bumper-2.opus.webm",
+        "m4a": "assets/packs/vault-breakers/bumper-2.m4a",
+        "url": "/packs/vault-breakers/bumper-2.{format}"
+      },
+      "sha256": {
+        "source": "de7f8e88fc33cde207562467b90f13050bbd07028524cfaad54af05fb42ba36c",
+        "opus": "8d1849034d6aa7e6c998e7e6be21938f2472ffcb4617a75195af1c8e13182bb9",
+        "m4a": "cf3dcd281fe71daa05540e5aaa2e4652c76b545751cfed15136966aecb361afb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bumper-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3076b0473e581397",
+      "prompt": "Arcade pinball bumper strike, punchy coil thump and steel ball ricochet ping, close-mic, dry, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:13.204Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -17.75,
+      "sourceTruePeakDb": 0.26,
+      "gainDb": -1.26,
+      "files": {
+        "opus": "assets/packs/vault-breakers/bumper-3.opus.webm",
+        "m4a": "assets/packs/vault-breakers/bumper-3.m4a",
+        "url": "/packs/vault-breakers/bumper-3.{format}"
+      },
+      "sha256": {
+        "source": "7bf4d6398316f90df881924d7b739cffdc3c955f8ca800abe4363c57a92fc67f",
+        "opus": "518c26977dd4340494cdbfbe174c09b04bad7dcddd5c8bde9eac41a7b7e317ab",
+        "m4a": "b1cfd6b726007e961ccb20f790e9b7293d1583548d18da0a3fae115b7dd8d666"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "drain",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0eac4e56c7342ea4",
+      "prompt": "Pinball ball drain: steel ball rolling down the outlane and dropping into the trough with a hollow thunk, then a short descending low synth tone, arcade loss, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:18.350Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -22.04,
+      "sourceTruePeakDb": -1.81,
+      "gainDb": 0.81,
+      "files": {
+        "opus": "assets/packs/vault-breakers/drain.opus.webm",
+        "m4a": "assets/packs/vault-breakers/drain.m4a",
+        "url": "/packs/vault-breakers/drain.{format}"
+      },
+      "sha256": {
+        "source": "85b069c3e89922548f01d75a2462a4dadfb942a0613238836814679e7ab0e1bb",
+        "opus": "4f2573d76c8a032dddfe253a2b7911f583ab156f586412476c9f28ff2102cda6",
+        "m4a": "066483fd06e2300ce3beef529dca85022a35352d1eb532ff3739017960e96a00"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "flipper-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0d698dc8717f50ba",
+      "prompt": "Pinball flipper solenoid firing, sharp mechanical clack of a plastic flipper bat snapping up against its stop, close-mic, dry, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:01.964Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -27.69,
+      "sourceTruePeakDb": -4.08,
+      "gainDb": 3.08,
+      "files": {
+        "opus": "assets/packs/vault-breakers/flipper-1.opus.webm",
+        "m4a": "assets/packs/vault-breakers/flipper-1.m4a",
+        "url": "/packs/vault-breakers/flipper-1.{format}"
+      },
+      "sha256": {
+        "source": "b91f0880202cd72a7e89da5ec17e9f0a105026cc963c35d9df7e6bb1af1f92b3",
+        "opus": "577e4e029ce0398f8a9fb4e3c74dedc926ad1aa687e90b881d831da5cd24cea6",
+        "m4a": "917d59d35b6f8e85123ba0772431181bad939e54ad420337e4be014601b80e11"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "flipper-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "af79744fb797a7fe",
+      "prompt": "Pinball machine flipper coil snap, quick metallic thunk and plastic slap, close-mic under the playfield, dry, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:04.631Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -19.06,
+      "sourceTruePeakDb": -0.57,
+      "gainDb": -0.43,
+      "files": {
+        "opus": "assets/packs/vault-breakers/flipper-2.opus.webm",
+        "m4a": "assets/packs/vault-breakers/flipper-2.m4a",
+        "url": "/packs/vault-breakers/flipper-2.{format}"
+      },
+      "sha256": {
+        "source": "df4913947e3410a59de9e7ad9e25dbb630221a7f0c39e6b63b299848f7d1587c",
+        "opus": "6bafbe6fb52a612417a01031e8784e053b787f761357afbe5d0083a640127534",
+        "m4a": "f952f6367312654fea76c248d06b86a6243fcc90647712deb22240b7e83c27f5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "flipper-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d560be608416539f",
+      "prompt": "Electromechanical pinball flipper kick, punchy solenoid clunk with a short spring rattle, close-mic, dry, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:06.567Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -19.63,
+      "sourceTruePeakDb": -1.41,
+      "gainDb": 0.41,
+      "files": {
+        "opus": "assets/packs/vault-breakers/flipper-3.opus.webm",
+        "m4a": "assets/packs/vault-breakers/flipper-3.m4a",
+        "url": "/packs/vault-breakers/flipper-3.{format}"
+      },
+      "sha256": {
+        "source": "8d4bbb5ff798d0f623a46bd3e6b332744bc51d3f7e7f6b0d764e16d4985c7bb1",
+        "opus": "5bbc5c669eeff80021e2f8415a44b4fa04ea2e00a05bbf7572bbdf0937c33da0",
+        "m4a": "b004d78ad484cc9c9f06977c2deead2de04e1f2f2adaef7b80596793b467ff54"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "mission",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "bae3d07be6310bee",
+      "prompt": "Bank vault cracked jackpot sting: heavy steel vault bolts unlocking with a deep clunk, followed by a bright rising brass and synth fanfare with coin shimmer, arcade reward, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:16.729Z",
+      "durationSeconds": 2,
+      "sourceLufs": -8.68,
+      "sourceTruePeakDb": 1.53,
+      "gainDb": -2.53,
+      "files": {
+        "opus": "assets/packs/vault-breakers/mission.opus.webm",
+        "m4a": "assets/packs/vault-breakers/mission.m4a",
+        "url": "/packs/vault-breakers/mission.{format}"
+      },
+      "sha256": {
+        "source": "bc18eabd12127763421aaf959db98865f4bc07be56dd117622aa94aa52f2854a",
+        "opus": "04b5ee49bc1d7c76302c860583dbd8bf1c802b05fceda82346e89e027b546f0f",
+        "m4a": "19783998925150bae48b78507b34d04e7aeafb76daa4f8a4273570788ae68509"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "f86cbf190fecce44",
+      "prompt": "Retro heist funk with a neon arcade edge for a bank-vault pinball table: tight slap bass groove, crisp funk drum kit, wah electric guitar chops, short brass stabs, bright analog synth arpeggios, 116 BPM, sly and energetic, steady mid energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:59.774Z",
+      "durationSeconds": 120.033,
+      "sourceLufs": -13.14,
+      "sourceTruePeakDb": 0.6,
+      "gainDb": -2.86,
+      "files": {
+        "opus": "assets/packs/vault-breakers/music-bed.opus.webm",
+        "m4a": "assets/packs/vault-breakers/music-bed.m4a",
+        "url": "/packs/vault-breakers/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "9f9f560594b4a2c960c7d7ace03f4b8417e36b64a337cfe0a6a407b7230d39d0",
+        "opus": "785e19272a1a788dfd0708f659fbde3b997041e749f3131e3e06aaaf7d5a147b",
+        "m4a": "365320c9fe172799ac331f55d47b3e22cb865db3054547bed40df54ee4b60fe7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "plunger",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7ecdf7273ddde9fe",
+      "prompt": "Pinball plunger released, coiled spring snapping forward and launching a steel ball up a metal shooter lane, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:14.866Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -12.91,
+      "sourceTruePeakDb": 1.34,
+      "gainDb": -2.34,
+      "files": {
+        "opus": "assets/packs/vault-breakers/plunger.opus.webm",
+        "m4a": "assets/packs/vault-breakers/plunger.m4a",
+        "url": "/packs/vault-breakers/plunger.{format}"
+      },
+      "sha256": {
+        "source": "fd706cd71d21bcad6761d9edf6c759ccabaaaf8661c2afe37a4558a8d9305296",
+        "opus": "ff0ba35c3b456366be1bec2b5df1b1ad9b0c4bf85ccae2dc8782765fd1996c34",
+        "m4a": "0803c9548c830151c9957edc970e5985fa487eec9caa0f94f43597110a2ff1a7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

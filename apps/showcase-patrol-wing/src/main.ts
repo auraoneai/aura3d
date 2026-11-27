@@ -8,6 +8,9 @@ import { installSafetyNet } from "@aura3d/debug";
 // PRD-09: mounted via the shared runtime — createGame owns mount/lifecycle,
 // the sci-fi-telemetry HUD theme, the flight touch preset, and sfx cues.
 import { createAutoplayHarness, createGame, readAutoplayFlag, sfxUrl } from "@aura3d/engine/game";
+
+/** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
+const packUrl = (id: string): string => `/packs/patrol-wing/${id}.{format}`;
 import { assets } from "./aura-assets.route";
 import { RING_GATES, terrainSurface, type RingGate } from "./gameplay/course-data";
 import { FLIGHT_DT, type FlightInput } from "./gameplay/flight";
@@ -181,14 +184,20 @@ const patrolGame = createGame({
   },
   sound: {
     cues: {
-      // art/direction.ts audio[] events on the sfx-pack asset mechanism.
+      // art/direction.ts audio[] events on ElevenLabs-made samples (audio/elevenlabs.spec.json,
+      // assets/packs/patrol-wing); gunfire has numbered variants picked at random.
       // "wind-speed" is a continuous bed with no honest discrete cue point
       // in this rebuild and is never requested (see dispatch spec, S11).
-      "engine-rpm": { id: "engine-rpm", asset: { url: sfxUrl("ambience.interior-hum") }, volume: 0.22, loop: true },
+      "engine-rpm": { id: "engine-rpm", asset: { url: packUrl("engine-rpm") }, volume: 0.2, loop: true },
       "wind-speed": { id: "wind-speed", asset: { url: sfxUrl("ambience.interior-hum") }, volume: 0.15, loop: true },
-      gunfire: { id: "gunfire", asset: { url: sfxUrl("ui.toggle.00") }, volume: 0.45 },
-      "drone-destroyed": { id: "drone-destroyed", asset: { url: sfxUrl("impact.wood.medium.00") }, volume: 0.65 },
-      "ring-clear": { id: "ring-clear", asset: { url: sfxUrl("pickup.coin.00") }, volume: 0.7 }
+      music: { id: "music", bus: "music", asset: { url: packUrl("music-bed") }, volume: 0.28, loop: true },
+      gunfire: { id: "gunfire", asset: { url: packUrl("gunfire-1") }, volume: 0.36 },
+      "gunfire-2": { id: "gunfire-2", asset: { url: packUrl("gunfire-2") }, volume: 0.36 },
+      "gunfire-3": { id: "gunfire-3", asset: { url: packUrl("gunfire-3") }, volume: 0.36 },
+      "drone-destroyed": { id: "drone-destroyed", asset: { url: packUrl("drone-destroyed") }, volume: 0.65 },
+      "ring-clear": { id: "ring-clear", asset: { url: packUrl("ring-clear") }, volume: 0.6 },
+      "patrol-clear": { id: "patrol-clear", bus: "music", asset: { url: packUrl("sting-patrol-clear") }, volume: 0.55 },
+      "patrol-failed": { id: "patrol-failed", bus: "music", asset: { url: packUrl("sting-patrol-failed") }, volume: 0.5 }
     }
   },
   juice: {
@@ -209,6 +218,7 @@ const input = rawInput;
 // booting -> loading -> playing after the first presented draw.
 patrolGame.start();
 void patrolGame.sound?.cue("engine-rpm");
+void patrolGame.sound?.cue("music");
 
 // ------------------------------------------------------------------- state ---
 const DIRECTION_AUDIO_EVENTS = new Set(["engine-rpm", "wind-speed", "gunfire", "drone-destroyed", "ring-clear"]);
@@ -251,7 +261,8 @@ function handle(name: string): AuraRuntimeNodeHandle | undefined {
 
 function cueDirectionEvent(event: "gunfire" | "drone-destroyed" | "ring-clear"): void {
   requestedAudioEvents.add(event);
-  void patrolGame.sound?.cue(event);
+  const k = event === "gunfire" ? 1 + Math.floor(Math.random() * 3) : 1;
+  void patrolGame.sound?.cue(k === 1 ? event : `gunfire-${k}` as "gunfire-2" | "gunfire-3");
 }
 
 function pushEvent(type: string, label: string, severity: "info" | "success" | "warning" = "info"): void {
@@ -321,6 +332,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         endRecording();
         objective = "Shot down — hull failed. Press R to retry the patrol.";
         pushEvent("shot-down", "shot-down", "warning");
+        void patrolGame.sound?.cue("patrol-failed");
         patrolGame.juice.fire("crashed");
         break;
       case "wave":
@@ -354,6 +366,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         gradeTimer = 4;
         objective = `Patrol ${sortie.patrol} clear — grade ${event.grade.grade} (${event.grade.total}).`;
         pushEvent("graded", `graded:${event.grade.grade}`, "success");
+        void patrolGame.sound?.cue("patrol-clear");
         patrolGame.fx.burst("ring", [p[0], p[1], p[2]], { count: 14, color: "#39d7a8" });
         break;
       }
@@ -366,6 +379,7 @@ function presentSortieEvents(events: readonly SortieEvent[]): void {
         endRecording();
         objective = event.outcome === "crash-ocean" ? "Down in the sea. Press R to retry the patrol." : "Terrain impact. Press R to retry the patrol.";
         pushEvent(event.outcome, event.outcome, "warning");
+        void patrolGame.sound?.cue("patrol-failed");
         patrolGame.juice.fire("crashed");
         patrolGame.fx.burst("spark", [p[0], p[1], p[2]], { count: 16, color: "#ff5d4d" });
         break;
@@ -829,7 +843,8 @@ function publishEvidence(): void {
 function audioEvidence(): PatrolWingEvidence["audio"] {
   const sound = patrolGame.sound?.evidence;
   for (const node of sound?.playingNodes ?? []) {
-    if (DIRECTION_AUDIO_EVENTS.has(node.cue)) playedAudioEvents.add(node.cue);
+    const event = node.cue.replace(/-\d$/, "");
+    if (DIRECTION_AUDIO_EVENTS.has(event)) playedAudioEvents.add(event);
   }
   return {
     requestedEvents: [...requestedAudioEvents].sort(),

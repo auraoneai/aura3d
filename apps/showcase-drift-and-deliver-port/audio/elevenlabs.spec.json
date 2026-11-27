@@ -1,0 +1,97 @@
+{
+  "game": "gridlock-courier",
+  "music": [
+    {
+      "id": "music-main",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Upbeat retro city-pop driving groove for an arcade courier racing through a sunny pastel harbour town at golden hour: slap electric bass, clean funky guitar chops, bright analog synth brass stabs, punchy live drum kit with open hi-hats, warm electric piano, 116 BPM, energetic and sunny, high energy but uncluttered, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-title",
+      "seconds": 48,
+      "loop": true,
+      "prompt": "Relaxed retro city-pop lounge loop for an arcade driving game title screen at blue hour by the harbour: mellow electric piano chords, soft fretless bass, brushed drum machine, gentle synth pad and a light guitar melody, 96 BPM, warm, nostalgic, low energy, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals"
+    },
+    {
+      "id": "sting-results",
+      "seconds": 6,
+      "loop": false,
+      "prompt": "Short triumphant retro city-pop end-of-shift sting: synth brass fanfare, slap bass run and a drum fill landing on a bright sustained major chord with electric piano, 116 BPM, celebratory, instrumental, clean ending with a natural tail, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "pickup-coin-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Bright arcade coin pickup chime, two quick rising glassy bell notes, clean and sparkly, close and dry, game UI sound"
+    },
+    {
+      "id": "pickup-coin-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Bright arcade coin collect sound, short rising two-note marimba and glockenspiel ping, cheerful, close and dry, game UI sound"
+    },
+    {
+      "id": "pickup-coin-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Sparkly arcade token pickup, quick metallic bell ding with a tiny shimmer tail, upbeat, close and dry, game UI sound"
+    },
+    {
+      "id": "pickup-star",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "prompt": "Arcade star bonus pickup, fast rising four-note glockenspiel and synth bell arpeggio ending on a bright shimmering chord, joyful, close and dry, game reward sound"
+    },
+    {
+      "id": "pickup-heart",
+      "seconds": 0.7,
+      "influence": 0.7,
+      "prompt": "Warm arcade health pickup, soft two-note rising mallet chime with a gentle round pad swell, friendly, close and dry, game UI sound"
+    },
+    {
+      "id": "delivered",
+      "seconds": 1.6,
+      "influence": 0.65,
+      "prompt": "Parcel delivered success jingle for an arcade driving game: cheerful bicycle-bell ding followed by a bright rising synth-brass and glockenspiel flourish, rewarding, close and dry"
+    },
+    {
+      "id": "thud-1",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Small hatchback car bumping into another car at low speed, dull hollow sheet-metal thump with a plastic bumper knock, short, exterior city street, no glass breaking"
+    },
+    {
+      "id": "thud-2",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Light fender-bender knock between two compact cars, muted body-panel thud and bumper scrape, short, exterior street, no glass"
+    },
+    {
+      "id": "engine-loop",
+      "seconds": 4,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Small four-cylinder hatchback car engine at steady mid revs, smooth continuous exhaust hum and intake note, constant pitch, recorded from behind the car, seamless loop"
+    },
+    {
+      "id": "squeal-loop",
+      "seconds": 3,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Continuous car tyre squeal while drifting on dry asphalt, steady high rubber screech, constant level, exterior, seamless loop"
+    },
+    {
+      "id": "rush-loop",
+      "seconds": 3,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Nitro boost rushing air, steady high-speed wind roar with a turbo whoosh hiss, constant intensity, seamless loop"
+    }
+  ]
+}

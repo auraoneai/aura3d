@@ -1,12 +1,15 @@
 /**
- * Splat audio: a procedural synth built on the shared `AudioContextManager` (the repo allows exactly one owner of an
- * AudioContext). Everything is generated here: a bright 132 BPM arpeggio with a sine bass line, and one short effect per
- * game event. Nothing is sampled, no asset is loaded, and `Math.random` is never touched (the simulation's random
- * stream must stay in lock-step with the recorded reference), so the noise buffer uses its own LCG.
+ * Splat audio on the shared runner-kit `GameSound` (one AudioContext via the shared `AudioContextManager`): an
+ * ElevenLabs 132 BPM music bed and one ElevenLabs sample per game event from `/packs/chroma-roll/`. The procedural
+ * synth (a bright 132 BPM arpeggio with a sine bass line, one short effect per event) is the fallback until each sample
+ * decodes. `Math.random` is never touched (the simulation's random stream must stay in lock-step with the recorded
+ * reference), so the noise buffer and variant picks use their own LCGs.
  *
  * Effects are triggered from state changes the renderer observes (`diffSounds`), never from the simulation.
  */
-import { createCueBank, createStepSequencer, noteFrom, type CueSpec, type StepSequencer, type SynthContext, type SynthCueBank } from "@aura3d/engine/audio";
+import { noteFrom, type CueSpec, type SynthContext } from "@aura3d/engine/audio";
+import { createGameSound, type GameSound as KitSound, type GameSoundSamples } from "../shared/runner-kit/audio-kit";
+import { packBase } from "../shared/runner-kit/sample-bank";
 
 const note = noteFrom(523.25); // C5
 
@@ -119,69 +122,84 @@ const CUES: Record<GameSound, CueSpec> = {
   }
 };
 
+/** ElevenLabs samples (apps/showcase-splat-rush-port/audio/elevenlabs.spec.json, `/packs/chroma-roll/`). match/perfect keep
+ * their combo pitch ladder through playback rate (capped at an octave). */
+const comboRate = (level: number): number => Math.pow(2, Math.min(12, LADDER[Math.min(LADDER.length - 1, Math.max(0, level))] as number) / 24);
+export const SAMPLES: GameSoundSamples<GameSound> = {
+  base: packBase("chroma-roll"),
+  music: { id: "music-main", gain: 3 },
+  seed: 0x2f6e2b1,
+  cues: {
+    match: { ids: "match", gain: 0.55, rate: comboRate },
+    perfect: { ids: "perfect", gain: 0.6, rate: comboRate },
+    hit: { ids: "hit", gain: 0.75 },
+    block: { ids: "block", gain: 0.65 },
+    pickup: { ids: "pickup", gain: 0.65 },
+    switch: { ids: "switch", gain: 0.45 },
+    burst: { ids: "burst", gain: 0.85 },
+    gameover: { ids: "gameover", gain: 0.75 },
+    milestone: { ids: "milestone", gain: 0.7 },
+    start: { ids: "start", gain: 0.65 }
+  }
+};
+
 export class SplatSound {
-  private readonly bank: SynthCueBank<GameSound>;
-  private music: StepSequencer | null = null;
+  private readonly sound: KitSound<GameSound>;
 
   /** `context` is for tests and offline rendering; the game lets the shared manager create the real one. */
-  constructor(options: { context?: SynthContext } = {}) {
-    this.bank = createCueBank<GameSound>({ cues: CUES, noiseSeed: 0x2f6e2b1, muteKey: false, ...(options.context ? { context: options.context } : {}) });
+  constructor(options: { context?: SynthContext; samples?: GameSoundSamples<GameSound> | false } = {}) {
+    this.sound = createGameSound<GameSound>({
+      cues: CUES,
+      bpm: 132,
+      noiseSeed: 0x2f6e2b1,
+      ...(options.context ? { context: options.context } : {}),
+      ...(options.samples === false ? {} : { samples: options.samples ?? SAMPLES }),
+      sequence: (n, at, eighth, voice) => {
+        voice({ type: "triangle", freq: note(ARP[n % ARP.length] as number), at, dur: 0.9 * eighth, gain: 0.06 });
+        if (n % 2 === 0) voice({ type: "sine", freq: note(BASS[(n / 2) % BASS.length] as number), at, dur: 1.8 * eighth, gain: 0.09 });
+      }
+    });
+  }
+
+  /** The kit sound (QA: decoded samples, bed vs sequencer). */
+  get kit(): KitSound<GameSound> {
+    return this.sound;
   }
 
   get muted(): boolean {
-    return this.bank.muted;
+    return this.sound.muted;
   }
 
   set muted(value: boolean) {
-    this.bank.setMuted(value);
+    this.sound.setMuted(value);
   }
 
   /** Must be called from a user gesture (first pointer/key). Safe to call repeatedly. */
   async unlock(): Promise<void> {
-    if (!(await this.bank.unlock())) return;
-    this.startMusic();
+    await this.sound.unlock();
   }
 
   setMuted(muted: boolean): void {
-    this.bank.setMuted(muted);
+    this.sound.setMuted(muted);
   }
 
   /** Music is loudest while playing and dips on the splash and game-over cards. */
   setIntensity(level: "title" | "play" | "over"): void {
-    this.bank.setMusicLevel(level === "play" ? 0.1 : level === "title" ? 0.045 : 0.02);
+    this.sound.setIntensity(level);
   }
 
   play(sound: GameSound, level = 0): void {
-    this.bank.play(sound, { level });
+    this.sound.play(sound, level);
   }
 
   /** Pause or resume the whole audio graph (the tab is hidden or the game is paused). The music scheduler reads the
    * context clock, which stands still while the context is suspended, so no notes pile up. */
   async suspend(suspended: boolean): Promise<void> {
-    const ctx = this.bank.context as (SynthContext & { state?: string; suspend?: () => Promise<void>; resume?: () => Promise<void> }) | null;
-    if (!ctx) return;
-    try {
-      if (suspended && ctx.state === "running") await ctx.suspend?.();
-      else if (!suspended && ctx.state === "suspended") await ctx.resume?.();
-    } catch { /* the context is closed */ }
+    if (suspended) await this.sound.suspend();
+    else await this.sound.resume();
   }
 
   dispose(): void {
-    this.music?.stop();
-    this.music = null;
-    this.bank.dispose();
-  }
-
-  private startMusic(): void {
-    if (this.music) return;
-    this.setIntensity("title");
-    this.music = createStepSequencer(this.bank as SynthCueBank<string>, {
-      bpm: 132,
-      step: (n, at, eighth, voice) => {
-        voice({ type: "triangle", freq: note(ARP[n % ARP.length] as number), at, dur: 0.9 * eighth, gain: 0.06 });
-        if (n % 2 === 0) voice({ type: "sine", freq: note(BASS[(n / 2) % BASS.length] as number), at, dur: 1.8 * eighth, gain: 0.09 });
-      }
-    });
-    this.music.start();
+    this.sound.dispose();
   }
 }

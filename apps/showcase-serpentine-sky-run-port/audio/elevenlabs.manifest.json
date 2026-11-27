@@ -1,0 +1,276 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "serpentine-sky-run",
+  "entries": [
+    {
+      "id": "fall",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f9a3c63296fd9007",
+      "prompt": "Falling off a ridge into the clouds, long descending wind whoosh with a fading low tone, dramatic, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:20.967Z",
+      "durationSeconds": 1.76,
+      "sourceLufs": -16.23,
+      "sourceTruePeakDb": -0.27,
+      "gainDb": -0.73,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/fall.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/fall.m4a",
+        "url": "/packs/serpentine-sky-run/fall.{format}"
+      },
+      "sha256": {
+        "source": "02ebc065676f74c9d55ecf85ca86c97c98155f2bc0cc5429dbd178fa83937e29",
+        "opus": "8725091b1ac7b6fba2fb87f5e8d819a9af60d0f89cba0b62d70498fcb6b8d5f8",
+        "m4a": "5b2aff643c32d1e1334ebe96d316e167f7a0cdf509530f8ba3346ab554ee90e7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fanfare",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d3960c8fd40774dc",
+      "prompt": "Arrival victory fanfare, rising four-note bright brass and flute flourish over a taiko hit, triumphant, no voices",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:23.174Z",
+      "durationSeconds": 2,
+      "sourceLufs": -13.2,
+      "sourceTruePeakDb": 0.12,
+      "gainDb": -1.12,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/fanfare.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/fanfare.m4a",
+        "url": "/packs/serpentine-sky-run/fanfare.{format}"
+      },
+      "sha256": {
+        "source": "768bdc1f4d31f6d232c5446ae463c663ce98ea88ebd7e2210ee84b5280b27436",
+        "opus": "ec1a8aeee0d7d26590566c27f0944a68ced84baf96441eee7c53ce46c94137e8",
+        "m4a": "6f30f52055f68051e83cadc4bc65a339ab9e8275c56599ffbf29842420b749f8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f58b744aa49f8ad7",
+      "prompt": "Runner stumbling into an obstacle, heavy body thud with a stone scrape and grunt-free impact, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:14.011Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -16.13,
+      "sourceTruePeakDb": -0.06,
+      "gainDb": -0.94,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/hit.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/hit.m4a",
+        "url": "/packs/serpentine-sky-run/hit.{format}"
+      },
+      "sha256": {
+        "source": "3e767384863ef947f0adb0550805f072fea0f885d456c26ce3c0e4d40922344c",
+        "opus": "50fe638925d8f25c2dff9fb3f873cca9776244c9217fef14b6d23432467bc587",
+        "m4a": "ae19dc9e70f1232d8091ad8137bef385b59f04416328f343095f1f36c112ad94"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "jump",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "93207d3bec5808f1",
+      "prompt": "Athletic runner leaping off a stone road, quick cloth rustle with a rising air whoosh, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:09.041Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.29,
+      "sourceTruePeakDb": 0.06,
+      "gainDb": -1.06,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/jump.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/jump.m4a",
+        "url": "/packs/serpentine-sky-run/jump.{format}"
+      },
+      "sha256": {
+        "source": "ce2042426d48179e299fcc56df2b91aba688ec444a028c6cedc6fe94f37908cf",
+        "opus": "33bd968407a498109a0609c3189539423cf91c2a80b710a5741743d5a813db77",
+        "m4a": "084a1993ebdeded6c033e1fc45c1fb7cd17b9ba325274bfe4a37c881fb7323e9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "land",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8b07ece1e8790525",
+      "prompt": "Runner landing on a stone path, soft solid footfall thump with a light dust scuff, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:11.190Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -55.53,
+      "sourceTruePeakDb": -40.21,
+      "gainDb": 39.21,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/land.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/land.m4a",
+        "url": "/packs/serpentine-sky-run/land.{format}"
+      },
+      "sha256": {
+        "source": "3e02f38c4cde08a57dde9f9a04e461ab676c59f878f94ab4b54a620ac7e1e0a8",
+        "opus": "1c570c2282f196d9ecf1b7d4b981276763cf5bdda8fa44a1e6cc2e4f92c96774",
+        "m4a": "2ae58c12d20930c4ddaf855dc7d1c9cd46ab4074291854eefd2388d7dcebdc7e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "e35f08f89d926072",
+      "prompt": "Soaring golden-hour adventure theme for a runner sprinting along a winding ridge road above a sea of clouds: taiko-style drums and frame drums, pentatonic bamboo flute melody, plucked zither, warm string section swells and low brass, 140 BPM, heroic, uplifting and determined, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:05.497Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -12.55,
+      "sourceTruePeakDb": -0.29,
+      "gainDb": -3.45,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/music-main.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/music-main.m4a",
+        "url": "/packs/serpentine-sky-run/music-main.{format}"
+      },
+      "sha256": {
+        "source": "c15d54612598f5a0f793746873c1cba9e43b9481e90815472a29506888df7cb3",
+        "opus": "412d77c65b5f82ad67b2ee69a7605864de97f19d02fde16d48a549e26503a081",
+        "m4a": "629a2ee39e92ac323fe7de60c43f6ef1641b4c0a952bce1930a7fd3015330e82"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7c878617ece8e7d7",
+      "prompt": "Glowing energy orb collected, bright warm chime with a soft airy shimmer, adventure game, clean and dry, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:07.478Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -25.88,
+      "sourceTruePeakDb": -12.41,
+      "gainDb": 11.41,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/pickup.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/pickup.m4a",
+        "url": "/packs/serpentine-sky-run/pickup.{format}"
+      },
+      "sha256": {
+        "source": "5dde05c6e57e14eb64a0fad3d9fcb0fe1811070aa46dcb619d1888e73aa76b71",
+        "opus": "ff6bb7af5e634b19391dc90611b3c3d6ef4160320ee27d023e94c2c20e8c0219",
+        "m4a": "feaf6bdca728f1bac0a2ce023a85e687b642a985a50d335780d0b63f71b0098b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "surge",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "987b03e8b2c63d9f",
+      "prompt": "Golden energy aura surging up, rising crackling power hum with a bright swelling whoosh, heroic, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:16.390Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -12.37,
+      "sourceTruePeakDb": 0.03,
+      "gainDb": -1.03,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/surge.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/surge.m4a",
+        "url": "/packs/serpentine-sky-run/surge.{format}"
+      },
+      "sha256": {
+        "source": "d3e5a8fa629788b850c26a2a46b209cbb3540ca93e24b90a83d4f0805516fe6d",
+        "opus": "de5eca5cfc930db36807f99167bd4b85f8a8a6c23355867a7308620046fa4a09",
+        "m4a": "20789cf0225c934e6f6f7aaa7424df10370d75f79631155e9b70584b4a49d0be"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "whoosh",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d44460c296b38e97",
+      "prompt": "Fast flight through cloud tops, long rushing wind whoosh passing by, airy and smooth, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:18.918Z",
+      "durationSeconds": 1,
+      "sourceLufs": -10.43,
+      "sourceTruePeakDb": -0.13,
+      "gainDb": -0.87,
+      "files": {
+        "opus": "assets/packs/serpentine-sky-run/whoosh.opus.webm",
+        "m4a": "assets/packs/serpentine-sky-run/whoosh.m4a",
+        "url": "/packs/serpentine-sky-run/whoosh.{format}"
+      },
+      "sha256": {
+        "source": "21bcd668b733e0c858ffb94822d495c0db4a90207f6ae35fa197cdde0a8aafb5",
+        "opus": "c69d67853ec1fb0d8c2ff5d3114ad394f76d12b43ea0d89cdfc3a55e12d6dedc",
+        "m4a": "4db4ac354aae52934f6bfface594118f4c3d67efa7d0528091764e7a1cf8daf0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

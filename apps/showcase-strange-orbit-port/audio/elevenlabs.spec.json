@@ -1,0 +1,24 @@
+{
+  "game": "craterline-gp",
+  "music": [
+    { "id": "music-main", "seconds": 90, "loop": true, "prompt": "Retro space-age racing theme for a hoverboard grand prix on a lunar crater rim: warm analog synth bass ostinato, punchy live-sounding drums with brushed toms, vintage string-machine pads, bright theremin-like lead melody, 120 BPM, adventurous and wondrous, medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects and engine hum, no vocals" }
+  ],
+  "sfx": [
+    { "id": "dust", "seconds": 0.5, "influence": 0.6, "prompt": "Stardust crystal collected, delicate high glassy chime with a soft sparkle, space racing game, clean and dry, single hit" },
+    { "id": "gate", "seconds": 0.8, "influence": 0.6, "prompt": "Racing checkpoint gate passed, two-note rising bright synth bell with a short whoosh, space-age, clean" },
+    { "id": "tick", "seconds": 0.5, "influence": 0.65, "prompt": "Race countdown beep, single short clean electronic tone, retro space console, dry" },
+    { "id": "go", "seconds": 0.9, "influence": 0.65, "prompt": "Race start go signal, long bright electronic horn tone with a rising shimmer, retro space console, clean" },
+    { "id": "jump", "seconds": 0.5, "influence": 0.6, "prompt": "Hoverboard launching off a ramp, short rising air whoosh with a soft magnetic hum lift, close, dry" },
+    { "id": "stunt", "seconds": 0.7, "influence": 0.6, "prompt": "Stunt trick landed, quick two-note sparkling synth reward with a crowdless arena shimmer, space racing game, clean" },
+    { "id": "sling", "seconds": 1.0, "influence": 0.55, "prompt": "Gravity sling activated, deep rising sci-fi energy sweep with a warping whoosh, space-age, clean" },
+    { "id": "route", "seconds": 0.5, "influence": 0.6, "prompt": "Route split ahead notification, single soft electronic ping with a short echo, retro space console, clean" },
+    { "id": "loop", "seconds": 0.9, "influence": 0.6, "prompt": "Entering a skate loop track section, smooth rising magnetic whoosh with a tonal hum, space racing, clean" },
+    { "id": "resonance", "seconds": 1.0, "influence": 0.6, "prompt": "Crystal resonance chain, two singing glass harmonics ringing together with a shimmering tail, space-age, clean" },
+    { "id": "finish", "seconds": 1.6, "influence": 0.6, "prompt": "Lap or race finish fanfare, four-note rising bright synth brass arpeggio with a shimmering cymbal swell, triumphant, retro space-age, no voices" },
+    { "id": "land", "seconds": 0.6, "influence": 0.6, "prompt": "Hoverboard landing on lunar rock, solid low thump with a short gravel and dust scuff, close, dry" },
+    { "id": "launch", "seconds": 1.0, "influence": 0.55, "prompt": "Hoverboard launched into zero gravity, rising rushing air whoosh with a sci-fi thruster sweep, clean" },
+    { "id": "hit", "seconds": 0.6, "influence": 0.6, "prompt": "Hoverboard clipping a moon rock, crunchy stone impact with a low metallic thud, close, dry" },
+    { "id": "lost", "seconds": 1.6, "influence": 0.55, "prompt": "Drifting lost into space, long descending sci-fi tone fading into a hollow airy whoosh, ominous, clean" },
+    { "id": "ambience", "seconds": 20, "influence": 0.4, "loop": true, "class": "ambience", "prompt": "Quiet lunar surface ambience, low distant airless rumble with faint electronic hum and sparse cosmic shimmer, seamless loop" }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "game": "ion-circuit",
+  "music": [
+    {
+      "id": "music-main",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Driving cyber-electro racing track for an anti-gravity drone race through an alien twilight canyon: pulsing sawtooth bass sequence, punchy four-on-the-floor electronic drums, crisp hi-hats, glassy arpeggiated synth leads, wide dark synth pads, 140 BPM, tense, fast and propulsive, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-title",
+      "seconds": 48,
+      "loop": true,
+      "prompt": "Atmospheric cyber-electro menu loop for a futuristic drone racing game: slow pulsing analog bass, soft filtered arpeggio, airy dark synth pads, sparse electronic percussion, 100 BPM, cool, anticipatory, low energy, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals"
+    },
+    {
+      "id": "sting-results",
+      "seconds": 6,
+      "loop": false,
+      "prompt": "Short futuristic race-finish sting: rising synth arpeggio and electronic drum fill resolving on a wide bright synth chord with a shimmering tail, 140 BPM, victorious, instrumental, clean ending, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "fire-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Small sci-fi energy blaster shot from a racing drone, short sharp electric zap pew, tight and punchy, close and dry"
+    },
+    {
+      "id": "fire-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Rapid-fire plasma bolt shot, quick high electric laser zip, short and crisp, close and dry"
+    },
+    {
+      "id": "fire-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Light pulse-cannon shot, short descending electric zap with a tiny crackle, punchy, close and dry"
+    },
+    {
+      "id": "hit-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Plasma bolt hitting an armored metal sentry, sharp electric spark crack on metal, short, close"
+    },
+    {
+      "id": "hit-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Energy shot impact on a steel drone hull, metallic clank with an electric fizz, short, close"
+    },
+    {
+      "id": "kill",
+      "seconds": 1.2,
+      "influence": 0.65,
+      "prompt": "Sci-fi sentry turret destroyed, punchy electric explosion with metal debris and a descending power-down whine, medium distance, outdoor canyon"
+    },
+    {
+      "id": "barrel",
+      "seconds": 1.5,
+      "influence": 0.65,
+      "prompt": "Explosive fuel canister detonating, deep heavy boom with a fiery whoosh and metal shrapnel, outdoor rocky canyon, medium distance"
+    },
+    {
+      "id": "overheat",
+      "seconds": 0.8,
+      "influence": 0.7,
+      "prompt": "Weapon overheating warning, harsh descending electronic buzz with a steam vent hiss, sci-fi cockpit, close"
+    },
+    {
+      "id": "medal",
+      "seconds": 1.8,
+      "influence": 0.65,
+      "prompt": "Futuristic medal award chime, ascending four-note crystalline synth bell arpeggio with a shimmering reverb tail, triumphant, sci-fi game reward"
+    },
+    {
+      "id": "count",
+      "seconds": 0.5,
+      "influence": 0.75,
+      "prompt": "Race countdown beep, single clean electronic tone blip, sci-fi start-light sound, close and dry"
+    },
+    {
+      "id": "go",
+      "seconds": 0.9,
+      "influence": 0.75,
+      "prompt": "Race start GO signal, bright higher electronic tone with a quick rising synth swell, sci-fi start-light sound, close"
+    },
+    {
+      "id": "checkpoint",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Passing a racing checkpoint gate, quick rising electronic chirp with a soft whoosh, sci-fi, close and dry"
+    },
+    {
+      "id": "lap",
+      "seconds": 0.9,
+      "influence": 0.7,
+      "prompt": "New lap chime in a futuristic race, two-note rising synth bell with a short shimmer, clean, sci-fi game UI"
+    },
+    {
+      "id": "boost-pad",
+      "seconds": 1,
+      "influence": 0.65,
+      "prompt": "Anti-gravity drone hitting a boost pad, rising electric whoosh and energy surge with a sharp zap at the start, sci-fi"
+    },
+    {
+      "id": "pickup",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Energy cell pickup, quick rising glassy electronic ping, bright, sci-fi game UI, close and dry"
+    },
+    {
+      "id": "crash",
+      "seconds": 1.5,
+      "influence": 0.65,
+      "prompt": "Hovering racing drone crashing into a rock wall, heavy metal impact crunch with electric sparks and a power-failure whine, outdoor canyon"
+    },
+    {
+      "id": "dnf",
+      "seconds": 1.4,
+      "influence": 0.7,
+      "prompt": "Race failed sting, three descending synth tones with a low electronic power-down, disappointing, sci-fi game UI"
+    },
+    {
+      "id": "engine-loop",
+      "seconds": 4,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Anti-gravity racing drone engine hum, steady electric turbine whine with a pulsing low thrum, constant pitch, sci-fi hovercraft, seamless loop"
+    }
+  ]
+}

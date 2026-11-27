@@ -1,0 +1,306 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "beat-hopper",
+  "entries": [
+    {
+      "id": "duck",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7af40bd15cadf260",
+      "prompt": "Quick crouch slide, short soft downward whoosh with a low synth dip, rhythm game, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:59.201Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -10.79,
+      "sourceTruePeakDb": 0.27,
+      "gainDb": -1.27,
+      "files": {
+        "opus": "assets/packs/beat-hopper/duck.opus.webm",
+        "m4a": "assets/packs/beat-hopper/duck.m4a",
+        "url": "/packs/beat-hopper/duck.{format}"
+      },
+      "sha256": {
+        "source": "d7ba43503a74416ad04fcebf71c602d00045163fbd5617223de6f18ed538aca8",
+        "opus": "db36e13a2c8359b72e421e168806149c135a70aa9eaadf04e8519f8ebb104c8a",
+        "m4a": "a1b0d15d3629ef4d64586af96ff811a27269a6a1a2365e069c513cba08a0ac8c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gameover",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d43f5ec76568a6b6",
+      "prompt": "Rhythm game over sting, two descending warm synth notes with a filtered fade, mellow and final, no voices",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:10.833Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -15.87,
+      "sourceTruePeakDb": -5.66,
+      "gainDb": 4.66,
+      "files": {
+        "opus": "assets/packs/beat-hopper/gameover.opus.webm",
+        "m4a": "assets/packs/beat-hopper/gameover.m4a",
+        "url": "/packs/beat-hopper/gameover.{format}"
+      },
+      "sha256": {
+        "source": "b39cc30aeee65e147acd0d44f4a4f5aac444e0d247159fa8796cafb509171e4c",
+        "opus": "84d558e8c5730080bf1670861d072772ebc71e583991cf893a61e1eef4c2a4c7",
+        "m4a": "c5f29b7ff5a9c67e60472169635325deaee1684e47b5b95b18631a87b19c83ff"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "good",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c1e6ad9723a91808",
+      "prompt": "Good timing hit in a rhythm game, soft rounded synth pluck, pleasant and short, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:04.071Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -37.81,
+      "sourceTruePeakDb": -19.78,
+      "gainDb": 18.78,
+      "files": {
+        "opus": "assets/packs/beat-hopper/good.opus.webm",
+        "m4a": "assets/packs/beat-hopper/good.m4a",
+        "url": "/packs/beat-hopper/good.{format}"
+      },
+      "sha256": {
+        "source": "0caa5e1b8ded405832eca6c170f192714904cc20c6d72578f1c8f077ecea39d0",
+        "opus": "12410c77b9eba47e52c7ea3be4f1c959b73f20663f130530b819e386d1a3517e",
+        "m4a": "a79961d3918ef8564d4e20f344d69d68ecf074ca8f519af90f60c8a08da0cc88"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hop-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a597bbecb6f49de4",
+      "prompt": "Light springy hop on a glowing stage floor, short soft rubber bounce with a tiny rising synth chirp, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:54.996Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -27.94,
+      "sourceTruePeakDb": -12.59,
+      "gainDb": 11.59,
+      "files": {
+        "opus": "assets/packs/beat-hopper/hop-1.opus.webm",
+        "m4a": "assets/packs/beat-hopper/hop-1.m4a",
+        "url": "/packs/beat-hopper/hop-1.{format}"
+      },
+      "sha256": {
+        "source": "fcd791ca651b8864040df9b32e7c29125dbd59db174e3c5fc85250b5dfcfe8aa",
+        "opus": "c1ca944b28570f5b898e099ad9c8cd5e670e13bf0ab1542824d65c3c6f577f3c",
+        "m4a": "97d0f4e24c384b029813632e7c9cb3bb8518e9efa1071a6bb98febba8f22b7e5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hop-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2f547c04a46aec73",
+      "prompt": "Quick springy jump, soft bouncy thump with a small upward synth blip, rhythm game, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:57.323Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -14.72,
+      "sourceTruePeakDb": -5.24,
+      "gainDb": 4.24,
+      "files": {
+        "opus": "assets/packs/beat-hopper/hop-2.opus.webm",
+        "m4a": "assets/packs/beat-hopper/hop-2.m4a",
+        "url": "/packs/beat-hopper/hop-2.{format}"
+      },
+      "sha256": {
+        "source": "3ce96f3062ca409259883efbf1de6ceebce449f0edf40423296edd20c850e08b",
+        "opus": "d89e871cd63c5305596402c532ed714c936169f318e982031481f9bd4924d825",
+        "m4a": "aa1f769d9b23b741724e29c526246a3ef5ec2e73f1e60cdd0a1d9e98691b1941"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "milestone",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "76d698ed67e4eb2b",
+      "prompt": "Combo milestone, crowd-pleasing rising four-note synth arpeggio with a bright cymbal swell, concert stage energy, no voices",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:08.177Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -13.28,
+      "sourceTruePeakDb": -0.73,
+      "gainDb": -0.27,
+      "files": {
+        "opus": "assets/packs/beat-hopper/milestone.opus.webm",
+        "m4a": "assets/packs/beat-hopper/milestone.m4a",
+        "url": "/packs/beat-hopper/milestone.{format}"
+      },
+      "sha256": {
+        "source": "f12995ec991a0b1c0c26fc87f2f88328fc47333593543a7172f5a2c67e468e68",
+        "opus": "1a45e0eae03a89a0aa31a272760fb00dc3210e1c502f19f84a241b4c8d5504bf",
+        "m4a": "60096b78dd775f0b3f6687c41702b45d4cf2d22e2b603b67279d4549fa1ef073"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "miss",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e0b97bca45d4c62d",
+      "prompt": "Missed beat in a rhythm game, muffled record-scratch style synth thud with a downward pitch slide, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:06.327Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -13.2,
+      "sourceTruePeakDb": -0.22,
+      "gainDb": -0.78,
+      "files": {
+        "opus": "assets/packs/beat-hopper/miss.opus.webm",
+        "m4a": "assets/packs/beat-hopper/miss.m4a",
+        "url": "/packs/beat-hopper/miss.{format}"
+      },
+      "sha256": {
+        "source": "a6a3cf532567e6facd788eac68434de0de9a26b0094086a4d1e76dc953ae49b3",
+        "opus": "9515111ba66994f27fd386d21d17231aa8d059d26b598644333588e95e75d0c8",
+        "m4a": "deff0b33688af6efee780c3fe68c9c9694c3596f8e456507d7f96c6040eb9fae"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "953d3446db0d3557",
+      "prompt": "Night concert stage warm-up for a rhythm game menu: deep sustained analog synth pads, soft filtered house chords, distant shimmering arpeggio, subtle sub bass swells and light ambient percussion, around 100 BPM, anticipating and cool, low to medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:52.810Z",
+      "durationSeconds": 60.082,
+      "sourceLufs": -14.22,
+      "sourceTruePeakDb": -1.41,
+      "gainDb": -1.78,
+      "files": {
+        "opus": "assets/packs/beat-hopper/music-title.opus.webm",
+        "m4a": "assets/packs/beat-hopper/music-title.m4a",
+        "url": "/packs/beat-hopper/music-title.{format}"
+      },
+      "sha256": {
+        "source": "26c44ba0ee5da946c6634f166099b51f38080e4206ffd9792c7cfcf7e793687f",
+        "opus": "311f7e1eff52e84cac00445da7dda150df264544a6b4567d80c8b41a76946d65",
+        "m4a": "1ed8b79653253a2184b60ee029196b7f740e9c79d702f96ccdebb986e066b2c6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "perfect",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e12979078b47cd05",
+      "prompt": "Perfect timing hit in a rhythm game, bright crystalline synth stab with a sparkling shimmer tail, rewarding, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:01.549Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -25,
+      "sourceTruePeakDb": -11,
+      "gainDb": 10,
+      "files": {
+        "opus": "assets/packs/beat-hopper/perfect.opus.webm",
+        "m4a": "assets/packs/beat-hopper/perfect.m4a",
+        "url": "/packs/beat-hopper/perfect.{format}"
+      },
+      "sha256": {
+        "source": "9db5ec5ec4a4e77a91b6bb948824fb5291efc623d32f02398dabfc70c545b05c",
+        "opus": "3d005b7f53af3bbcb601508d3ef3262f41dd2b1fe9f8ebfabf69338b52169d2a",
+        "m4a": "5200bd05c03375fa04f10fe353689dca7fd7ee602103e412367618841ce9eb37"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "start",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2cfcb4bdcf689ce4",
+      "prompt": "Rhythm game start, three-note rising bright synth fanfare with a quick riser whoosh, energetic, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:13.574Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -5.24,
+      "sourceTruePeakDb": 0.48,
+      "gainDb": -1.48,
+      "files": {
+        "opus": "assets/packs/beat-hopper/start.opus.webm",
+        "m4a": "assets/packs/beat-hopper/start.m4a",
+        "url": "/packs/beat-hopper/start.{format}"
+      },
+      "sha256": {
+        "source": "9a1fc05caeed7a8f246c0e9b2adb7a9f4f4e8df971defe8cd1e7e0fe70d45828",
+        "opus": "cd4f26c740bdd0469b2d9d3dcedf52a6f5cedeef017b40bf082b42529e958779",
+        "m4a": "d771066ceec24ee6d85a1c1ca1213967dcc01a59fd375d6b88e6de97c798fe98"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

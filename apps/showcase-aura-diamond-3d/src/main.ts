@@ -755,29 +755,32 @@ function boot(): void {
   });
 
   /* ---------- Audio ---------- */
+  // ElevenLabs pack (apps/showcase-aura-diamond-3d/audio/elevenlabs.spec.json); `{format}` resolves to .opus.webm or .m4a.
+  const pack = (id: string) => ({ url: `/packs/aura-diamond-3d/${id}.{format}` });
   const audio = createGameAudio({
     browserContext: true,
     cues: {
-      crack: { id: "crack", asset: assets.diamondBatCrackSfx as any, volume: 0.75 },
-      contact: { id: "contact", asset: assets.diamondContactSfx as any, volume: 0.4 },
-      pitch: { id: "pitch", asset: assets.diamondPitchWhooshSfx as any, volume: 0.4 },
-      pop: { id: "pop", asset: assets.diamondMittPopSfx as any, volume: 0.55 },
-      foul: { id: "foul", asset: assets.diamondFoulSfx as any, volume: 0.5 },
-      strikeout: { id: "strikeout", asset: assets.diamondStrikeoutSfx as any, volume: 0.6 },
-      homer: { id: "homer", asset: assets.diamondHomerSfx as any, volume: 0.85 },
-      homerBig: { id: "homerBig", asset: assets.diamondHomerBigSfx as any, volume: 0.9 },
-      quad: { id: "quad", asset: assets.diamondQuadSfx as any, volume: 0.9 },
-      crowd: { id: "crowd", asset: assets.diamondCrowdSfx as any, volume: 0.3, loop: true },
-      uiClick: { id: "uiClick", asset: assets.diamondClickSfx as any, volume: 0.4 },
-      uiConfirm: { id: "uiConfirm", asset: assets.diamondConfirmSfx as any, volume: 0.5 },
-      swing: { id: "swing", asset: assets.diamondSwingSfx as any, volume: 0.5 },
-      win: { id: "win", asset: assets.diamondOrganSfx as any, volume: 0.8 },
-      lose: { id: "lose", asset: assets.diamondWindSfx as any, volume: 0.7 },
-      walk: { id: "walk", asset: assets.diamondWalkSfx as any, volume: 0.5 }
+      crack: { id: "crack", asset: pack("bat-crack"), volume: 0.8 },
+      contact: { id: "contact", asset: pack("bat-contact"), volume: 0.5 },
+      pitch: { id: "pitch", asset: pack("pitch-whoosh"), volume: 0.4 },
+      pop: { id: "pop", asset: pack("mitt-pop"), volume: 0.55 },
+      foul: { id: "foul", asset: pack("foul"), volume: 0.5 },
+      strikeout: { id: "strikeout", asset: pack("strikeout"), volume: 0.6 },
+      homer: { id: "homer", asset: pack("homer"), volume: 0.8 },
+      homerBig: { id: "homerBig", asset: pack("homer-big"), volume: 0.85 },
+      quad: { id: "quad", asset: pack("grand-slam"), volume: 0.8 },
+      crowd: { id: "crowd", asset: pack("crowd-bed"), volume: 0.3, loop: true },
+      uiClick: { id: "uiClick", asset: pack("ui-click"), volume: 0.4 },
+      uiConfirm: { id: "uiConfirm", asset: pack("ui-confirm"), volume: 0.5 },
+      swing: { id: "swing", asset: pack("bat-swing"), volume: 0.5 },
+      win: { id: "win", asset: pack("pa-sting"), volume: 0.75 },
+      lose: { id: "lose", asset: pack("lose-groan"), volume: 0.65 },
+      walk: { id: "walk", asset: pack("walk"), volume: 0.5 },
+      music: { id: "music", bus: "music", asset: pack("music-bed"), volume: 0.36, loop: true }
     },
     buses: [{ id: "sfx" } as any]
   } as any);
-  const unlockAudio = () => void audio.unlock();
+  const unlockAudio = () => { void audio.unlock(); void (audio as any).cue("music"); };
   window.addEventListener("pointerdown", unlockAudio, { once: true });
   window.addEventListener("keydown", unlockAudio, { once: true });
   const cue = (id: string) => {

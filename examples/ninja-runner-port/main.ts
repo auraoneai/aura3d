@@ -388,7 +388,7 @@ const loop = createFixedStepLoop({
       $("countdown").textContent = countdown <= 0.35 ? "GO" : String(Math.ceil((countdown - 0.35) / 0.62));
       if (countdown <= 0) begin();
     }
-    audio.update({ form: z.form, speed: z.speed, running: z.phase === "running" });
+    audio.update({ form: z.form, speed: z.speed, running: z.phase === "running", screen: z.phase === "intro" ? (countdown > 0 ? "play" : "title") : z.phase === "won" ? "won" : z.phase === "lost" ? "lost" : "play" });
     footsteps();
     charges();
     if (ready && z.phase === "intro" && countdown <= 0) watchFrameTime(dt);
@@ -555,7 +555,7 @@ const api = {
   setAutopilot(on: boolean, next?: PolicyParams) { autopilotOn = on; if (next) policy = next; },
   /** Render `frames` real-time frames of `dt` seconds (animation clocks, particles) without advancing the sim; for captures. */
   settle(frames = 6, dt = 1 / 60) { for (let i = 0; i < frames; i++) { renderTime += dt; render(dt); } updateHud(); },
-  audio: () => ({ supported: audio.supported, active: audio.active, muted: audio.muted, suspended: audio.suspended }),
+  audio: () => ({ supported: audio.supported, active: audio.active, muted: audio.muted, suspended: audio.suspended, samples: audio.sampleState }),
   reducedMotion: () => reducedMotion,
   best: () => readBest(),
   setPaused: (on: boolean) => setPaused(on),

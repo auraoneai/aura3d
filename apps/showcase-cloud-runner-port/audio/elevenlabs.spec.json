@@ -1,0 +1,43 @@
+{
+  "game": "cumulus-dash",
+  "music": [
+    { "id": "music-main", "seconds": 90, "loop": true, "prompt": "Bright storybook adventure theme for a kid running high mountain trails above a cloud inversion after a passing storm: plucked acoustic guitar and mandolin, warm pizzicato strings, light hand percussion and brushed snare, whistle-like flute melody in G major, 116 BPM, hopeful, breezy and playful, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects and wind, no vocals" }
+  ],
+  "sfx": [
+    { "id": "footstep-1", "seconds": 0.5, "influence": 0.65, "prompt": "Single light running footstep on a damp dirt mountain trail, small sneaker, close-mic, dry" },
+    { "id": "footstep-2", "seconds": 0.5, "influence": 0.65, "prompt": "One quick child footstep on gravelly wet rock trail, soft scuff, close-mic, dry" },
+    { "id": "footstep-3", "seconds": 0.5, "influence": 0.65, "prompt": "Single soft running footfall on packed earth and pebbles, light, close-mic, dry" },
+    { "id": "jump", "seconds": 0.5, "influence": 0.6, "prompt": "Kid hopping up on a mountain trail, cloth flutter with a short rising airy whoosh, close, dry, no voice" },
+    { "id": "land", "seconds": 0.5, "influence": 0.6, "prompt": "Landing on a muddy rock ledge, soft solid thud with a small dirt scuff, close, dry" },
+    { "id": "orb", "seconds": 0.5, "influence": 0.6, "prompt": "Small glowing orb collected, soft bright bell ping with a light sparkle, storybook adventure, clean and dry" },
+    { "id": "skypearl", "seconds": 1.0, "influence": 0.6, "prompt": "Rare sky pearl collected, rising five-note sparkling celesta run with a magical shimmer, storybook, clean" },
+    { "id": "checkpoint", "seconds": 0.8, "influence": 0.6, "prompt": "Trail checkpoint reached, three-note rising soft chime with a warm wooden marimba, encouraging, clean" },
+    { "id": "perfect", "seconds": 0.8, "influence": 0.6, "prompt": "Perfect move bonus, four-note bright rising celesta flourish, rewarding, storybook adventure, clean" },
+    { "id": "rps", "seconds": 0.5, "influence": 0.65, "prompt": "Hand game beat count, single short wooden block knock, crisp, close, dry" },
+    { "id": "dodge", "seconds": 0.5, "influence": 0.6, "prompt": "Narrow dodge, quick swishing air whoosh with a light rising pluck, close, dry" },
+    { "id": "fall-start", "seconds": 1.2, "influence": 0.55, "prompt": "Slipping off a cliff edge, long descending cartoon whistle with rushing wind, dramatic but friendly, clean" },
+    { "id": "respawn", "seconds": 0.6, "influence": 0.6, "prompt": "Respawn on the trail, soft rising magical swoosh with a bell tone, gentle, storybook, clean" },
+    { "id": "glider-ready", "seconds": 0.6, "influence": 0.6, "prompt": "Cloud glider ready notification, two soft rising bell tones, airy, storybook, clean" },
+    { "id": "glider-end", "seconds": 0.6, "influence": 0.6, "prompt": "Cloud glider ride ending, soft descending airy whoosh with a fading bell, gentle, clean" },
+    { "id": "glider-empty", "seconds": 0.5, "influence": 0.65, "prompt": "Unavailable action, short muted wooden clunk, soft negative, close, dry" },
+    { "id": "finish", "seconds": 2.0, "influence": 0.6, "prompt": "Trail finish fanfare, rising six-note bright pizzicato strings and flute flourish with a cymbal swell, joyful, no voices" },
+    { "id": "dead", "seconds": 1.6, "influence": 0.6, "prompt": "Run failed, four descending soft marimba notes with a gentle low tail, sad but friendly, no voices" },
+    { "id": "screech", "seconds": 1.0, "influence": 0.55, "prompt": "Large prehistoric flying reptile screech overhead, high raspy cry with a distant echo across mountains" },
+    { "id": "splash", "seconds": 0.8, "influence": 0.6, "prompt": "Running through a shallow rain puddle, bright water splash with droplets, close, outdoors" },
+    { "id": "meat", "seconds": 0.8, "influence": 0.6, "prompt": "Eating a quick snack, two crunchy bites followed by a soft cheerful rising pluck, cartoon, close, dry, no voice" },
+    { "id": "extend", "seconds": 0.7, "influence": 0.6, "prompt": "Magic staff extending fast, rising wooden creak with a quick zing whoosh, close, clean" },
+    { "id": "launch", "seconds": 0.9, "influence": 0.55, "prompt": "Springing high into the air, strong rising wind whoosh with a soft boing, energetic, clean" },
+    { "id": "vault", "seconds": 0.5, "influence": 0.6, "prompt": "Agile vault off a rock or wall, quick cloth whoosh with a soft hand slap on stone, close, dry" },
+    { "id": "dismount", "seconds": 0.6, "influence": 0.6, "prompt": "Hopping down from a cloud glider onto dirt, airy puff and a soft landing thud, close, dry" },
+    { "id": "strike", "seconds": 0.5, "influence": 0.6, "prompt": "Swinging a wooden staff, fast sharp swish through the air, close, dry" },
+    { "id": "strike-hit", "seconds": 0.6, "influence": 0.6, "prompt": "Wooden staff striking a big creature, solid hollow whack with a deep thump, cartoon action, close, dry" },
+    { "id": "duel-won", "seconds": 1.4, "influence": 0.6, "prompt": "Duel won, bright rising five-note celesta and pizzicato flourish with a sparkle burst, triumphant, no voices" },
+    { "id": "hit", "seconds": 0.7, "influence": 0.6, "prompt": "Kid knocked back by a creature, heavy cartoon thump with a dirt scuff, close, dry, no voice" },
+    { "id": "rumble", "seconds": 2.0, "influence": 0.5, "prompt": "Distant heavy footsteps of a huge creature shaking the ground, deep low rumble, outdoors mountains" },
+    { "id": "boulder", "seconds": 1.2, "influence": 0.55, "prompt": "Large boulder rolling down a rocky slope, heavy grinding rumble with pebbles, outdoors" },
+    { "id": "glider-call", "seconds": 1.0, "influence": 0.55, "prompt": "Summoning a fluffy cloud glider, rising magical airy whoosh with a soft chime, storybook, clean" },
+    { "id": "glider-knocked", "seconds": 0.8, "influence": 0.6, "prompt": "Knocked off a cloud glider, falling airy whoosh with a soft puff impact, cartoon, clean" },
+    { "id": "ui", "seconds": 0.5, "influence": 0.65, "prompt": "Menu confirm click, soft short wooden tick with a tiny bright tone, clean, dry" },
+    { "id": "wind", "seconds": 20, "influence": 0.4, "loop": true, "class": "ambience", "prompt": "Steady mountain wind across a high ridge above the clouds, soft airy gusts, no birds, seamless loop" }
+  ]
+}

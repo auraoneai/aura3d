@@ -1,0 +1,123 @@
+{
+  "game": "lamplight-line",
+  "music": [
+    {
+      "id": "music-main",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Gentle seaside tram-ride music through lamplit coastal towns: warm accordion melody, nylon-string guitar arpeggios, soft upright bass, light brushed percussion and a celesta countermelody, 84 BPM, nostalgic, cosy and unhurried, instrumental, seamless loop, mixed as a quiet background bed under train sound effects, no vocals"
+    },
+    {
+      "id": "music-title",
+      "seconds": 48,
+      "loop": true,
+      "prompt": "Quiet evening title-screen waltz for a seaside tram game: soft music-box and celesta melody, warm accordion chords, gentle upright bass, distant sea breeze feel, 76 BPM, tender and nostalgic, low energy, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals"
+    },
+    {
+      "id": "sting-complete",
+      "seconds": 6,
+      "loop": false,
+      "prompt": "Short warm end-of-service sting for a seaside tram game: accordion and guitar flourish rising to a bright sustained major chord with celesta and a soft bell, satisfied and gentle, instrumental, clean ending, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "doors",
+      "seconds": 1.4,
+      "influence": 0.65,
+      "prompt": "Old tram doors opening, two-tone soft door chime followed by a pneumatic hiss and sliding wooden-and-brass door rumble, close"
+    },
+    {
+      "id": "depart",
+      "seconds": 1.6,
+      "influence": 0.65,
+      "prompt": "Vintage tram departure signal, two short brass bell clangs and a gentle electric motor wind-up, street, close"
+    },
+    {
+      "id": "arrive",
+      "seconds": 1.6,
+      "influence": 0.65,
+      "prompt": "Tram arriving at a station, soft three-note station chime with a gentle brake sigh and air release, close"
+    },
+    {
+      "id": "fare-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Coins dropping into a brass fare box, short bright metallic clink, close and dry"
+    },
+    {
+      "id": "fare-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Paper ticket punched by a conductor's clipper with a small coin clink, short, close and dry"
+    },
+    {
+      "id": "tip",
+      "seconds": 0.8,
+      "influence": 0.7,
+      "prompt": "Passenger tip reward, quick rising four-note celesta and small bell sparkle, delighted, close and dry, game UI"
+    },
+    {
+      "id": "lost",
+      "seconds": 0.8,
+      "influence": 0.7,
+      "prompt": "Passenger stumbles as the tram lurches, a short disappointed descending muted trombone slide with a luggage thump"
+    },
+    {
+      "id": "precision-chime",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "prompt": "Precision stop award, three quick ascending brass station-bell strikes with a warm ring, rewarding, close"
+    },
+    {
+      "id": "clack-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single tram wheel clack over a rail joint, short metallic click-clack, close, dry"
+    },
+    {
+      "id": "clack-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single steel wheel striking a rail joint, sharp metallic knock, short, close, dry"
+    },
+    {
+      "id": "clack-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Rail joint thump under a light tram, short dull metallic clack, close, dry"
+    },
+    {
+      "id": "rumble-loop",
+      "seconds": 5,
+      "influence": 0.55,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Steady low rumble of a small electric tram rolling on steel rails, continuous wheel roll and motor hum, constant speed, seamless loop"
+    },
+    {
+      "id": "wind-loop",
+      "seconds": 5,
+      "influence": 0.55,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Soft sea breeze blowing past an open-sided tram, steady gentle coastal wind, no gusts, seamless loop"
+    },
+    {
+      "id": "rain-loop",
+      "seconds": 5,
+      "influence": 0.55,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Steady light rain falling on a tram roof and cobbled street, continuous soft hiss and patter, seamless loop"
+    },
+    {
+      "id": "squeal-loop",
+      "seconds": 3,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Continuous high steel wheel flange squeal of a tram taking a tight curve, steady metallic screech, seamless loop"
+    }
+  ]
+}

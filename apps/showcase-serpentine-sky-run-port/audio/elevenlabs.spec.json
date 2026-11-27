@@ -1,0 +1,16 @@
+{
+  "game": "serpentine-sky-run",
+  "music": [
+    { "id": "music-main", "seconds": 90, "loop": true, "prompt": "Soaring golden-hour adventure theme for a runner sprinting along a winding ridge road above a sea of clouds: taiko-style drums and frame drums, pentatonic bamboo flute melody, plucked zither, warm string section swells and low brass, 140 BPM, heroic, uplifting and determined, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" }
+  ],
+  "sfx": [
+    { "id": "pickup", "seconds": 0.5, "influence": 0.6, "prompt": "Glowing energy orb collected, bright warm chime with a soft airy shimmer, adventure game, clean and dry, single hit" },
+    { "id": "jump", "seconds": 0.5, "influence": 0.6, "prompt": "Athletic runner leaping off a stone road, quick cloth rustle with a rising air whoosh, close, dry" },
+    { "id": "land", "seconds": 0.5, "influence": 0.6, "prompt": "Runner landing on a stone path, soft solid footfall thump with a light dust scuff, close, dry" },
+    { "id": "hit", "seconds": 0.7, "influence": 0.6, "prompt": "Runner stumbling into an obstacle, heavy body thud with a stone scrape and grunt-free impact, close, dry" },
+    { "id": "surge", "seconds": 1.2, "influence": 0.55, "prompt": "Golden energy aura surging up, rising crackling power hum with a bright swelling whoosh, heroic, clean" },
+    { "id": "whoosh", "seconds": 1.0, "influence": 0.55, "prompt": "Fast flight through cloud tops, long rushing wind whoosh passing by, airy and smooth, clean" },
+    { "id": "fall", "seconds": 1.8, "influence": 0.55, "prompt": "Falling off a ridge into the clouds, long descending wind whoosh with a fading low tone, dramatic, clean" },
+    { "id": "fanfare", "seconds": 2.0, "influence": 0.6, "prompt": "Arrival victory fanfare, rising four-note bright brass and flute flourish over a taiko hit, triumphant, no voices" }
+  ]
+}

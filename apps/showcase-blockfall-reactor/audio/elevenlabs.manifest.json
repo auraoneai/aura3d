@@ -1,0 +1,456 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "blockfall-reactor",
+  "entries": [
+    {
+      "id": "game-over",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a2ab9a9f00e85a18",
+      "prompt": "Reactor overload shutdown: alarm blip, electrical failure crackle, power winding down with a long descending synth tone and a final heavy thunk, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:26.681Z",
+      "durationSeconds": 2.48,
+      "sourceLufs": -10.42,
+      "sourceTruePeakDb": -0.09,
+      "gainDb": -0.91,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/game-over.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/game-over.m4a",
+        "url": "/packs/blockfall-reactor/game-over.{format}"
+      },
+      "sha256": {
+        "source": "6da5c0db09baa514b51440fe9e270356118f57b15312073eee541bbb43cdbb1c",
+        "opus": "79cf23f886588940b694c49da45e8248100f09a2f2cf46c8d20c9a5bf65e8538",
+        "m4a": "3aefe2e79191ffc99d59f0db85179147d894c501779ec918c49f52980b163010"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hard-drop",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e2b1e8ded4006a72",
+      "prompt": "Heavy energized block slamming down a metal shaft, fast downward whoosh into a deep electric thud, punchy, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:12.469Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -12.36,
+      "sourceTruePeakDb": 0.56,
+      "gainDb": -1.56,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/hard-drop.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/hard-drop.m4a",
+        "url": "/packs/blockfall-reactor/hard-drop.{format}"
+      },
+      "sha256": {
+        "source": "d0bbd13bb8e6a266c4c815939b8133741c6ccfc8b4e3558a38a25c8e216b5f8f",
+        "opus": "3b1a798660602c1efe73a0a011f6672302a85685d1a1b5504a878db67fea1f70",
+        "m4a": "3c3451226faa4f09f6da3814cf0e5ddd1d55f5a04cab6227dee749d35e224a1e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "level-up",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c8345698e93fea25",
+      "prompt": "Reactor core spinning up to a higher power level, rising turbine whine and electric coil charge ending in a bright synth chime, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:24.361Z",
+      "durationSeconds": 1.76,
+      "sourceLufs": -7.84,
+      "sourceTruePeakDb": 0.64,
+      "gainDb": -1.64,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/level-up.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/level-up.m4a",
+        "url": "/packs/blockfall-reactor/level-up.{format}"
+      },
+      "sha256": {
+        "source": "04f97b8c0761a8e76030d990fab0a8c6f6d32cdfc0f14edf69f94ea01e085011",
+        "opus": "b313ae11797e76908c8cf47d7de09a02000204524b093d4549e68dcbdbc68142",
+        "m4a": "37a70a713a6fef2d2f2c49ca0b0993eba97e4ff52b2735b2293cc9fa48bd779c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "line-clear",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6a31653edd20cae5",
+      "prompt": "Row of energy cells discharging through reactor vents, bright electric sweep zap with a sparkling crackle and rising tone, satisfying, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:20.392Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -6.8,
+      "sourceTruePeakDb": 0.52,
+      "gainDb": -1.52,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/line-clear.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/line-clear.m4a",
+        "url": "/packs/blockfall-reactor/line-clear.{format}"
+      },
+      "sha256": {
+        "source": "8b13c425f26d4108d2b0d9be80371cc7f8a74568c8bad064b7934287eb6eb3d0",
+        "opus": "0e1761fd3d74bf11dfa5a94294a57f5b604843130cedb7f696f89565ca22cf5a",
+        "m4a": "d03a0998c4a85cc0c2dbfd9d1bb024fe42c5e263f2433ae1ce7eb6f41673a873"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "move-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9a13269f1783484c",
+      "prompt": "Tiny crisp electronic tick of a puzzle block shifting one step sideways, soft digital click with a faint electric buzz, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:02.798Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.21,
+      "sourceTruePeakDb": -3.99,
+      "gainDb": 2.99,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/move-1.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/move-1.m4a",
+        "url": "/packs/blockfall-reactor/move-1.{format}"
+      },
+      "sha256": {
+        "source": "7ea67fa01071ed41e5ba6ec6e558b0fc52ccdaf810630158356f6bc507b2dd5a",
+        "opus": "fffac8b3a2832f4652f66a877912dd7ae08ef78d23becb514dedeaa7db1d7f53",
+        "m4a": "11384e02b1fc7afc49f406d75556ebcdc501293fa347aecde86147d8d1dad30a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "move-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2268d1f2f1e8d598",
+      "prompt": "Short soft synthetic blip of a block sliding one cell, clean electronic tick, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:04.627Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.34,
+      "sourceTruePeakDb": 0.73,
+      "gainDb": -1.73,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/move-2.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/move-2.m4a",
+        "url": "/packs/blockfall-reactor/move-2.{format}"
+      },
+      "sha256": {
+        "source": "0ce9d949a9da82a4e14967168f183f9d5367a9d0785f6209404b541762939fc7",
+        "opus": "89ca086690995c3e6bf3ee74351c247b74647e6a0a713d67e46e07672e262bec",
+        "m4a": "9afd084e9628bad2a1fd454d1ad43cada30efad50105704d33f0e61cc18c8e99"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "move-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e960c67c2bc192b8",
+      "prompt": "Very short muted digital click with a hint of charged static, user interface step, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:06.309Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.63,
+      "sourceTruePeakDb": -2.1,
+      "gainDb": 1.1,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/move-3.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/move-3.m4a",
+        "url": "/packs/blockfall-reactor/move-3.{format}"
+      },
+      "sha256": {
+        "source": "72869a5c0a1153bbc3687ee63274855ede39f4bfb998b9098270fef576946408",
+        "opus": "7ce77722cf23aaf1421b3c053652177b865f1b4792dccc89a800c70c3e86d63c",
+        "m4a": "98fbbd8c601caf836889256f02df7ceb3b50dcbe3c6a147ab406596090f72ca5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "3ba44da7c22f89de",
+      "prompt": "Driving synthwave puzzle groove for a glowing reactor-core falling-block game: pulsing analog bass sequence, tight electronic drums, shimmering arpeggiated synth leads, warm pads, subtle electrical hum texture, 128 BPM, focused and energetic, steady mid energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:01.198Z",
+      "durationSeconds": 120.033,
+      "sourceLufs": -13.82,
+      "sourceTruePeakDb": 0.68,
+      "gainDb": -2.18,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/music-bed.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/music-bed.m4a",
+        "url": "/packs/blockfall-reactor/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "e55116abc2dedb9b7a3af4d70b373a0aa21fa7116bfc4f67b7a02afd70b314e1",
+        "opus": "c89a9fc132c83bad909ceeceb02c86757d332095d45ff1ca1855e7d790880ba7",
+        "m4a": "3589ba1cd6474d66840409fbbe853539edf74bb8c929d39e0bafead3fe14f6ff"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "quad-clear",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "34d1d654b04bab7d",
+      "prompt": "Massive reactor power discharge: deep electric boom, roaring energy shockwave sweep and cascading sparks, triumphant rising synth tone, powerful, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:22.430Z",
+      "durationSeconds": 2.2,
+      "sourceLufs": -9.7,
+      "sourceTruePeakDb": 1.13,
+      "gainDb": -2.13,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/quad-clear.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/quad-clear.m4a",
+        "url": "/packs/blockfall-reactor/quad-clear.{format}"
+      },
+      "sha256": {
+        "source": "7979873c2b960b47c8af435b741b46d06585aa59a3e445ffa348941be6cd1450",
+        "opus": "d3fe6b15c9250e1c2d4e0acbfa502d7dcf69f03a087734829a2518f9cc6affb9",
+        "m4a": "217f4030938e0a6b58b69d507b2cd6606e2d3c68079b994ccec40857f9bdc3c1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "reactor-hum",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "37d772c8410cabc2",
+      "prompt": "Low steady hum of a glowing reactor core inside a sealed machine cabinet, deep electrical drone with soft coolant flow and faint coil whine, calm and constant, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:30.931Z",
+      "durationSeconds": 10,
+      "sourceLufs": -22.2,
+      "sourceTruePeakDb": -9.55,
+      "gainDb": 2.2,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/reactor-hum.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/reactor-hum.m4a",
+        "url": "/packs/blockfall-reactor/reactor-hum.{format}"
+      },
+      "sha256": {
+        "source": "978cc98daab7a18973aeed25aa6987c1a1cad794e2d324fc2e78854b21a5776f",
+        "opus": "14160a71c31ae100d5ff2c344bf4ddf1bdf476921df6603e61d5fd01cd6307e5",
+        "m4a": "e6cfac8ab9c963f31655c0010821921f8f7db914c5ad01a6b39ead28aa9f84a6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rotate-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9dd95ca166ee7941",
+      "prompt": "Quick electronic swish click of a charged puzzle block rotating, short rising synth chirp, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:08.583Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.92,
+      "sourceTruePeakDb": -4.43,
+      "gainDb": 3.43,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/rotate-1.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/rotate-1.m4a",
+        "url": "/packs/blockfall-reactor/rotate-1.{format}"
+      },
+      "sha256": {
+        "source": "8c6d61b0fa536262267f834b54cd2a48a2aad116660eaa9b6dbe7202000a4677",
+        "opus": "6e4f7275de154b1bdba6e60c9b790ab2aa3791f7b7456fc075e120f116511c73",
+        "m4a": "5461169e532877227266248323068aa13cc7d356518c74db510fc911cc549e06"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rotate-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5412273f00200c17",
+      "prompt": "Short bright synthetic twist sound, small energy zap and click as a block turns, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:10.703Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -5.86,
+      "sourceTruePeakDb": 0.64,
+      "gainDb": -1.64,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/rotate-2.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/rotate-2.m4a",
+        "url": "/packs/blockfall-reactor/rotate-2.{format}"
+      },
+      "sha256": {
+        "source": "b3b4f059e8d8bf4db1b508f1de18f62091909469150bd34d9724683f29d365d7",
+        "opus": "f3d87dfa61251edc76c22bf159c1704d1876cb1f7111f2d6de0b6b677bf6ed76",
+        "m4a": "ed7f1a4fe7c63e5e918e8eddc4219905c425671a2cc18a8a2cc5ee35ee701769"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "tile-lock-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f7234c1961882a61",
+      "prompt": "Charged metal block locking into place, solid magnetic clunk with a short electric hum, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:14.546Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.82,
+      "sourceTruePeakDb": -1.78,
+      "gainDb": 0.78,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/tile-lock-1.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/tile-lock-1.m4a",
+        "url": "/packs/blockfall-reactor/tile-lock-1.{format}"
+      },
+      "sha256": {
+        "source": "e20cab20f256da739163a4ab06c7f3ad5d047790ad7d7e93fdc058921b150a77",
+        "opus": "f6462cf0f05d4715c3776e7cacff8c23d16f68c43e975eda7f25a48edda4cc68",
+        "m4a": "703bb7eb8e34d0a9b656ceaf62b7dbc6700101286e3671461b82c9bdf75d6d50"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "tile-lock-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "726eeeb3d356d2d0",
+      "prompt": "Heavy reactor cell seating into a slot, firm mechanical latch thunk with a faint electrical buzz, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:16.959Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -25.33,
+      "sourceTruePeakDb": -9.3,
+      "gainDb": 8.3,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/tile-lock-2.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/tile-lock-2.m4a",
+        "url": "/packs/blockfall-reactor/tile-lock-2.{format}"
+      },
+      "sha256": {
+        "source": "ba135878b864487f24d9bf387dd98571c423c824a429611f228808fca3672d93",
+        "opus": "df403466001bdc0b25dfb759cc29e89e57856cc4948da2b02690c6f63f4fa46a",
+        "m4a": "c30256bacaa70da53743213268bf0b5b135f2650a3cd49cd4e5724e901e0dda8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "tile-lock-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c08118ddf42c6f1c",
+      "prompt": "Short magnetic lock clunk of a metal tile snapping into a grid, tight and punchy, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:18.674Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.28,
+      "sourceTruePeakDb": 1.18,
+      "gainDb": -2.18,
+      "files": {
+        "opus": "assets/packs/blockfall-reactor/tile-lock-3.opus.webm",
+        "m4a": "assets/packs/blockfall-reactor/tile-lock-3.m4a",
+        "url": "/packs/blockfall-reactor/tile-lock-3.{format}"
+      },
+      "sha256": {
+        "source": "6c04f890569eb80aa26c79e924d6bd787f95fb38c7dfc8cacceea8d7f22e8a40",
+        "opus": "91747cda8b79edad6ec4f1ed97512545b18e4a078dd23882aceace1e5dd1e3c8",
+        "m4a": "7fcefa224c5c3666fc4642ef555438903da27e99c88102a1bb3ea6c46e2c3ba1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

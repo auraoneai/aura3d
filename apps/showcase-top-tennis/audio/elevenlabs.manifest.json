@@ -1,0 +1,486 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "top-tennis",
+  "entries": [
+    {
+      "id": "applause",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a49a18b0eabbfe0b",
+      "prompt": "Tennis stadium crowd applause after a great point, warm burst of clapping from thousands of spectators with a few cheers, then tapering off, large open-air stadium, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:36.993Z",
+      "durationSeconds": 4,
+      "sourceLufs": -16.37,
+      "sourceTruePeakDb": -2.97,
+      "gainDb": 1.97,
+      "files": {
+        "opus": "assets/packs/top-tennis/applause.opus.webm",
+        "m4a": "assets/packs/top-tennis/applause.m4a",
+        "url": "/packs/top-tennis/applause.{format}"
+      },
+      "sha256": {
+        "source": "bf08870f21c64da1d8b5efd8b95dc0f91d44f48da6aa455fe9ca8f14b9d05895",
+        "opus": "6ae4f8428a063421fea13da7b02efbb6392f0a0859987593d032cf5735d4ac8d",
+        "m4a": "57785a04d25f977024ddbc2afc58bd2222efbea92f543f43ceb9c98231b6dcfc"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "backstop",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fe77293e53042453",
+      "prompt": "Tennis ball thudding into a padded canvas backstop wall at the back of a stadium court, muffled fabric thump, medium distance, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:18.791Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -18.52,
+      "sourceTruePeakDb": -0.24,
+      "gainDb": -0.76,
+      "files": {
+        "opus": "assets/packs/top-tennis/backstop.opus.webm",
+        "m4a": "assets/packs/top-tennis/backstop.m4a",
+        "url": "/packs/top-tennis/backstop.{format}"
+      },
+      "sha256": {
+        "source": "8948a7aa7d236659d7afa73a7594627bb044db30c8181b85b409f03993447b59",
+        "opus": "30f347b4e5cde5d6df0c587e5022a3f0a1f4e7146843f8b7aba3dca2965d9cc9",
+        "m4a": "77c8872cb46413ac6f4288814ba879cca6da26d043375394f971acd6f202a851"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ball-bounce-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "bcce1bc1f1c24cbf",
+      "prompt": "Pressurised tennis ball bouncing once on a hard acrylic court, short rubbery felt thump, close microphone, outdoor stadium, single bounce",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:07.720Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -20.68,
+      "sourceTruePeakDb": 0.04,
+      "gainDb": -1.04,
+      "files": {
+        "opus": "assets/packs/top-tennis/ball-bounce-1.opus.webm",
+        "m4a": "assets/packs/top-tennis/ball-bounce-1.m4a",
+        "url": "/packs/top-tennis/ball-bounce-1.{format}"
+      },
+      "sha256": {
+        "source": "1f4ef8a77108cd438d5e3b04aea71243fee8a3f48da893f7ab3b94e1c534d0a4",
+        "opus": "a8dc90c1661726612427d177ac827516f579a1d611e5d0803516fb9f1df5ee42",
+        "m4a": "901dff1bb7bbf147d5370cf63c2d31299f79c2586e5e68589fa50d7ff9d67393"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ball-bounce-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "31984773832b525e",
+      "prompt": "Tennis ball single bounce on a hard court surface, dull hollow pock, slightly softer, close microphone, outdoor, single bounce",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:09.808Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -29.09,
+      "sourceTruePeakDb": -5.93,
+      "gainDb": 4.93,
+      "files": {
+        "opus": "assets/packs/top-tennis/ball-bounce-2.opus.webm",
+        "m4a": "assets/packs/top-tennis/ball-bounce-2.m4a",
+        "url": "/packs/top-tennis/ball-bounce-2.{format}"
+      },
+      "sha256": {
+        "source": "c30979391cca8a5edfcef9fb6c43c49feb2f33eb0a3da0ec2929d6b5ed36ba3d",
+        "opus": "1eb337167fdc9b92e1e42f0bf357a5f87d075861502c9926bbbbe2562b9fc1c2",
+        "m4a": "02c881d3ccf9c56a68d7e99d405554aaca20b8dee20502cb5a5ccc5bbd31a2a2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ball-bounce-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "421adb58ae325b4b",
+      "prompt": "Fast tennis ball skidding bounce on a hard court, punchy felt thud, close microphone, open air, single bounce",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:12.080Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -35.62,
+      "sourceTruePeakDb": -15.89,
+      "gainDb": 14.89,
+      "files": {
+        "opus": "assets/packs/top-tennis/ball-bounce-3.opus.webm",
+        "m4a": "assets/packs/top-tennis/ball-bounce-3.m4a",
+        "url": "/packs/top-tennis/ball-bounce-3.{format}"
+      },
+      "sha256": {
+        "source": "c582c3237cfe5f4a8dcee6d41f1de231fa6a62968d4a439c718b11dfdfc8a0d1",
+        "opus": "87285e1d6cca84edefda1aa7c9cc2f63722ecd2895062b97a288caf53018393f",
+        "m4a": "9e6cce14a5ffd1ec3ae6c6c8edf8ce6b3842e852f3a0267e5d71edea49921868"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ball-toss",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "965eb246957ef895",
+      "prompt": "Tennis player tossing a ball up for a serve, soft felt ball leaving the palm and a faint cloth rustle, very quiet, close microphone, outdoor court",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:14.418Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -55.96,
+      "sourceTruePeakDb": -34.52,
+      "gainDb": 33.52,
+      "files": {
+        "opus": "assets/packs/top-tennis/ball-toss.opus.webm",
+        "m4a": "assets/packs/top-tennis/ball-toss.m4a",
+        "url": "/packs/top-tennis/ball-toss.{format}"
+      },
+      "sha256": {
+        "source": "da924082ddf3b139e2508bf3071be94d70f35be6a50e80cdf2008dcaa0fd9671",
+        "opus": "2605516b55d4be084296a9adec5cf332eb9f1cb932ad4eb89e8b721c1aa365d4",
+        "m4a": "6e5e2122bd74c5ff98ecded40a3874fcffbe69503f8f7d288ffc3c407dcc67ff"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crowd-bed",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "9a214fa73a8c632c",
+      "prompt": "Tennis stadium crowd ambience between points, thousands of spectators murmuring quietly, distant rustling, occasional faint shuffle, large open-air stadium, no distinct words, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:32.946Z",
+      "durationSeconds": 22,
+      "sourceLufs": -28.05,
+      "sourceTruePeakDb": -10.6,
+      "gainDb": 8.05,
+      "files": {
+        "opus": "assets/packs/top-tennis/crowd-bed.opus.webm",
+        "m4a": "assets/packs/top-tennis/crowd-bed.m4a",
+        "url": "/packs/top-tennis/crowd-bed.{format}"
+      },
+      "sha256": {
+        "source": "54d6d0a5a91d8698ac6fa6d6b2d6a08d88110fdd432c08c4ebafc13bdd1f8aae",
+        "opus": "9a5c33d68f0baa826ac301e435e5a1e224346e8514bfb3749aa57d85287dbe49",
+        "m4a": "f4dd5d8a6158076b0ca2869d6dd37a3e22d92f5c9aaf85829c8b1eab972140f1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fault-beep",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2b41b44216772142",
+      "prompt": "Electronic line-call system fault beep at a tennis stadium, single short mid-pitch tone through a stadium speaker, slight outdoor reverb, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:20.337Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -10.4,
+      "sourceTruePeakDb": -0.73,
+      "gainDb": -0.27,
+      "files": {
+        "opus": "assets/packs/top-tennis/fault-beep.opus.webm",
+        "m4a": "assets/packs/top-tennis/fault-beep.m4a",
+        "url": "/packs/top-tennis/fault-beep.{format}"
+      },
+      "sha256": {
+        "source": "6e78ab12396d62b3df6504da1313c81be8a90f885bedd7b2de57b2c7b464aa5c",
+        "opus": "14a8ffc8fb25513053510981b498066f48b505807f4584a2f3508858d0b1e349",
+        "m4a": "8c56ca6c8db728ec179add30015abaa7a16b480b9679a1677da7e3e96f2eabd7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "8303f89d795e3297",
+      "prompt": "Elegant modern sports-broadcast underscore for a world tour tennis match: crisp pizzicato strings, light felt piano, soft brushed electronic percussion, warm synth pad, 104 BPM, poised and confident, medium-low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:00.510Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -21.05,
+      "sourceTruePeakDb": -1.27,
+      "gainDb": 0.27,
+      "files": {
+        "opus": "assets/packs/top-tennis/music-bed.opus.webm",
+        "m4a": "assets/packs/top-tennis/music-bed.m4a",
+        "url": "/packs/top-tennis/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "be3a80f38a74545566fa36491ae895589a5bfe3d0f3b3117b3ffe86f00b5b58c",
+        "opus": "5ee9973fd0011a0c31f02afd3be916e36038ee9f676dab2267f5c80d65bcaaa5",
+        "m4a": "f808be4ccf7adebcd57aa5d5a5c7d08be5f75967f7cd244afc2025cbe94ab5cf"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "net-cord",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9d26bd09550c14fa",
+      "prompt": "Tennis ball clipping the top tape of a tennis net, soft taut cord thwap and net rattle, close microphone, outdoor court, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:16.687Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -50.42,
+      "sourceTruePeakDb": -30.91,
+      "gainDb": 29.91,
+      "files": {
+        "opus": "assets/packs/top-tennis/net-cord.opus.webm",
+        "m4a": "assets/packs/top-tennis/net-cord.m4a",
+        "url": "/packs/top-tennis/net-cord.{format}"
+      },
+      "sha256": {
+        "source": "744e51a315d7a72cf011a6af644ac5b8a69b21dd2081f4c5751f6ddff9b16e33",
+        "opus": "42f7f764242ffaa2dba8689af84ab204b3e68571b0c214851daa89bf63727fa3",
+        "m4a": "4ad1981052530f3a9c8dafae62f3b249de91c0873824e9980e332cbba5022373"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pa-sting",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "68f2cb942acfefd2",
+      "prompt": "Short stadium public address chime sting announcing the start of a tennis match, bright two-note electronic chime through large outdoor PA speakers with natural stadium reverb, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:22.591Z",
+      "durationSeconds": 2.48,
+      "sourceLufs": -13.46,
+      "sourceTruePeakDb": -0.03,
+      "gainDb": -0.97,
+      "files": {
+        "opus": "assets/packs/top-tennis/pa-sting.opus.webm",
+        "m4a": "assets/packs/top-tennis/pa-sting.m4a",
+        "url": "/packs/top-tennis/pa-sting.{format}"
+      },
+      "sha256": {
+        "source": "0c67649e29961a5ba333165fcdaf645b68f2658c2167debc0061cc5132e5e1bf",
+        "opus": "66e365f8e38564fcdf960a4fe84e3aa84dc3bd09f02198e24391f2365c151f71",
+        "m4a": "150c0c118631b6a9ec705dfa44a437586941d31f19d432d3f3380a52fcd5e611"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "point-lost",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "32360ec896c406b0",
+      "prompt": "Short soft falling two-note mallet sting for losing a point in a sports broadcast, muted, gentle, dry studio, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:26.095Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -22.93,
+      "sourceTruePeakDb": -6.42,
+      "gainDb": 5.42,
+      "files": {
+        "opus": "assets/packs/top-tennis/point-lost.opus.webm",
+        "m4a": "assets/packs/top-tennis/point-lost.m4a",
+        "url": "/packs/top-tennis/point-lost.{format}"
+      },
+      "sha256": {
+        "source": "69aa97a3a1620fc343c0c18850a1e52ed22a5852dc4d7fc27acabc22e9bb1dc6",
+        "opus": "b1dd13cac11a6d0e04991f47dfc66e27c1dd518fed02b7415aa81d9f862666d4",
+        "m4a": "64e06d28a810dbe809c54b9931826973fe944e24a250d7b35438e5d72953017a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "point-won",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d736f8ba787b002b",
+      "prompt": "Short bright rising two-note mallet and synth bell sting for winning a point in a sports broadcast, clean, positive, dry studio, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:24.243Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -21.75,
+      "sourceTruePeakDb": -3.67,
+      "gainDb": 2.67,
+      "files": {
+        "opus": "assets/packs/top-tennis/point-won.opus.webm",
+        "m4a": "assets/packs/top-tennis/point-won.m4a",
+        "url": "/packs/top-tennis/point-won.{format}"
+      },
+      "sha256": {
+        "source": "9d0ec3f3e1ca960100022daba4a1c82dad7f524f862222899defedc942045748",
+        "opus": "f5c86027154677e9e830302cbd165775dc708d0c4502cc738980c02cafe75ce8",
+        "m4a": "b4516ae8edcda6d01a0399823f67b0f8f4305fcb50accbb5fcaff691e2a79154"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "racket-hit-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "33a3d661bb247929",
+      "prompt": "Tennis racket strings striking a felt tennis ball hard on a forehand drive, crisp taut string pop with a hollow ball thock, close microphone, outdoor stadium court, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:02.132Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -64.77,
+      "sourceTruePeakDb": -48.26,
+      "gainDb": 47.26,
+      "files": {
+        "opus": "assets/packs/top-tennis/racket-hit-1.opus.webm",
+        "m4a": "assets/packs/top-tennis/racket-hit-1.m4a",
+        "url": "/packs/top-tennis/racket-hit-1.{format}"
+      },
+      "sha256": {
+        "source": "acf52182f450c465b319c4f20c0cb50b53e9ce47151a5a50c93ed2813ebf718d",
+        "opus": "e64ce792ad8f67b55991148bf00f84e2d09b9a2bf2cdd58b4537f5b8f5dc6c85",
+        "m4a": "51646382548ed625fe86f81aa8b2869dc4d6973c53c895d41f0fd63ff0a1a277"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "racket-hit-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b4d5bf96a435e53d",
+      "prompt": "Tennis racket strings hitting a tennis ball on a clean backhand, tight string ping and felt ball pock, close microphone, outdoor court, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:04.074Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -27.83,
+      "sourceTruePeakDb": -7.56,
+      "gainDb": 6.56,
+      "files": {
+        "opus": "assets/packs/top-tennis/racket-hit-2.opus.webm",
+        "m4a": "assets/packs/top-tennis/racket-hit-2.m4a",
+        "url": "/packs/top-tennis/racket-hit-2.{format}"
+      },
+      "sha256": {
+        "source": "e01f849a5d612fc614c2b11a207ff5d5816af492f7324e7ca842372c91c49c5a",
+        "opus": "6b87f41e4ff8f1dcebf1bcb1c09413e7cb438caf94832359ea5815fe4b7dc2a4",
+        "m4a": "b2bc6a31c9f804dc60484bf73042f90b0be90370dded083081d614099a069b9a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "racket-hit-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5a42001a8c0b039d",
+      "prompt": "Powerful tennis serve impact, racket strings smashing a felt ball, sharp string crack, close microphone, open-air stadium, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:05.894Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -67.6,
+      "sourceTruePeakDb": -45.51,
+      "gainDb": 44.51,
+      "files": {
+        "opus": "assets/packs/top-tennis/racket-hit-3.opus.webm",
+        "m4a": "assets/packs/top-tennis/racket-hit-3.m4a",
+        "url": "/packs/top-tennis/racket-hit-3.{format}"
+      },
+      "sha256": {
+        "source": "4b5107395fd72c2eeb4f5984f330c8cc7890a0fb91f0d06adbfd5a99a12b6e24",
+        "opus": "7e56980066526d0efb645c8baa520529bbac3f5a7ba9062b6ee29bacfdcfe9fe",
+        "m4a": "a037e45c64b6db047829e609eea5baccfb682cdfa559384e322dab85fc0c9468"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

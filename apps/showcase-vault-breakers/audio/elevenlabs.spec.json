@@ -1,0 +1,17 @@
+{
+  "game": "vault-breakers",
+  "music": [
+    { "id": "music-bed", "seconds": 120, "loop": true, "prompt": "Retro heist funk with a neon arcade edge for a bank-vault pinball table: tight slap bass groove, crisp funk drum kit, wah electric guitar chops, short brass stabs, bright analog synth arpeggios, 116 BPM, sly and energetic, steady mid energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" }
+  ],
+  "sfx": [
+    { "id": "flipper-1", "seconds": 0.5, "influence": 0.7, "prompt": "Pinball flipper solenoid firing, sharp mechanical clack of a plastic flipper bat snapping up against its stop, close-mic, dry, single hit" },
+    { "id": "flipper-2", "seconds": 0.5, "influence": 0.7, "prompt": "Pinball machine flipper coil snap, quick metallic thunk and plastic slap, close-mic under the playfield, dry, single hit" },
+    { "id": "flipper-3", "seconds": 0.5, "influence": 0.7, "prompt": "Electromechanical pinball flipper kick, punchy solenoid clunk with a short spring rattle, close-mic, dry, single hit" },
+    { "id": "bumper-1", "seconds": 0.6, "influence": 0.65, "prompt": "Pinball pop bumper hit, loud solenoid thwack kicking a steel ball away with a bright electric ding, close-mic, dry arcade cabinet" },
+    { "id": "bumper-2", "seconds": 0.6, "influence": 0.65, "prompt": "Steel pinball slamming a pop bumper, sharp mechanical pop with a short ringing metallic tone, close-mic, dry" },
+    { "id": "bumper-3", "seconds": 0.6, "influence": 0.65, "prompt": "Arcade pinball bumper strike, punchy coil thump and steel ball ricochet ping, close-mic, dry, single hit" },
+    { "id": "plunger", "seconds": 0.9, "influence": 0.6, "prompt": "Pinball plunger released, coiled spring snapping forward and launching a steel ball up a metal shooter lane, close-mic, dry" },
+    { "id": "mission", "seconds": 2.0, "influence": 0.5, "prompt": "Bank vault cracked jackpot sting: heavy steel vault bolts unlocking with a deep clunk, followed by a bright rising brass and synth fanfare with coin shimmer, arcade reward, short" },
+    { "id": "drain", "seconds": 1.6, "influence": 0.5, "prompt": "Pinball ball drain: steel ball rolling down the outlane and dropping into the trough with a hollow thunk, then a short descending low synth tone, arcade loss, dry" }
+  ]
+}

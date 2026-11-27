@@ -1,0 +1,516 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "the-bellkeepers-walk",
+  "entries": [
+    {
+      "id": "bell",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "47010bfa70a091a9",
+      "prompt": "Large old bronze church bell tolled three times on a hilltop by the sea, deep resonant strikes with long rich humming decay, outdoors, distant open valley",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:21.874Z",
+      "durationSeconds": 8,
+      "sourceLufs": -11.09,
+      "sourceTruePeakDb": -0.13,
+      "gainDb": -0.87,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/bell.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/bell.m4a",
+        "url": "/packs/the-bellkeepers-walk/bell.{format}"
+      },
+      "sha256": {
+        "source": "89a981f6f28b926f6d9195d6f1dcce44e95bcb4a3fc4c6cee07127f3f9a65c24",
+        "opus": "2388f91752718a51571715aa48bb770fe4f7c5bd750b860cd53e9ea99584f0f8",
+        "m4a": "10e2d3dbb7082be9f9faffcda7fc8ef26bcc4e8b7487c6da43b545775cd76b32"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bird-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "47676be181e804d6",
+      "prompt": "Small songbird chirping a short bright phrase in a meadow, distant, outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:23.988Z",
+      "durationSeconds": 1,
+      "sourceLufs": -9.71,
+      "sourceTruePeakDb": -3.17,
+      "gainDb": 2.17,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/bird-1.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/bird-1.m4a",
+        "url": "/packs/the-bellkeepers-walk/bird-1.{format}"
+      },
+      "sha256": {
+        "source": "5d1e18cfea24c74f5cbbf21d8e9d9a2048bbe58346f1ea20e88f4b3b3b910fc8",
+        "opus": "562835e676569e0103d9e2d44bb3f72fc6010003e4eada8b323cd53dc94f6e77",
+        "m4a": "c889dfcb8038641fbfae24adc8d5d03785eb386c005ada49b808eaf60b274200"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bird-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "bd98728b36643c25",
+      "prompt": "Short cheerful finch twitter, two quick notes, meadow, medium distance, outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:26.703Z",
+      "durationSeconds": 1,
+      "sourceLufs": -9.84,
+      "sourceTruePeakDb": -0.99,
+      "gainDb": -0.01,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/bird-2.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/bird-2.m4a",
+        "url": "/packs/the-bellkeepers-walk/bird-2.{format}"
+      },
+      "sha256": {
+        "source": "c8242489bd46ea4b37521c7a167be74da9a019f721e3d6d8437ad7ce125d760a",
+        "opus": "8999fe78cb1ddc7391316738925258d7b4311a6ac9b665d8afaa92d70aa0dc87",
+        "m4a": "80f0eac884b42ab687fa46ade782810d07fb8fbfa98d6cd8490be7245d2281a4"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bird-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a4da1769de8c1f87",
+      "prompt": "Skylark trill, quick sweet warbling phrase far above a grassy hillside, outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:29.275Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -15.53,
+      "sourceTruePeakDb": -5.78,
+      "gainDb": 4.78,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/bird-3.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/bird-3.m4a",
+        "url": "/packs/the-bellkeepers-walk/bird-3.{format}"
+      },
+      "sha256": {
+        "source": "efb41792df2c0488db062ef7eab2fa99615b1c027518233bd05eab7f9aea545f",
+        "opus": "4dd0844ddd7bdcdfd02e199fcc3b5871f47ce9d0809a223d3984383fe5346023",
+        "m4a": "44cc838ec15ee3be0180b90663bf0d019867eb6fe8727d4c17b01dcdfb0d1860"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "chime-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f50e26ebb71ee57d",
+      "prompt": "Finding a lost letter, gentle ascending four-note glass wind-chime arpeggio with a soft magical shimmer, warm and wondrous",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:13.019Z",
+      "durationSeconds": 2,
+      "sourceLufs": -25.83,
+      "sourceTruePeakDb": -9.87,
+      "gainDb": 8.87,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/chime-1.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/chime-1.m4a",
+        "url": "/packs/the-bellkeepers-walk/chime-1.{format}"
+      },
+      "sha256": {
+        "source": "636b7d0f82b2c267428ea0247c1d815645c39cec2f4470c3077b559468e737e0",
+        "opus": "f1972d93ca7355753edd60ecaf7ed2e1653c6a7384aa1eec1f0e2a16f6ddadc3",
+        "m4a": "0c8e6836be7346f4c0d2aad06c9ee51c80cd6c33b5bd110ca135cbb08d0dc348"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "chime-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f0c3863118427c45",
+      "prompt": "Discovering a hidden letter, soft rising celesta and wind-chime arpeggio with a sparkling tail, tender",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:15.870Z",
+      "durationSeconds": 2,
+      "sourceLufs": -36.24,
+      "sourceTruePeakDb": -24.7,
+      "gainDb": 23.7,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/chime-2.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/chime-2.m4a",
+        "url": "/packs/the-bellkeepers-walk/chime-2.{format}"
+      },
+      "sha256": {
+        "source": "4b82e98ec1fce3986e78dcc7172bacfc6151e41dfc8e18c3c949f010566b0b0d",
+        "opus": "9d829f5c5ee7587456afa75bbc43dfc8fd589c0381c06688a2b80b7e6f34ea0b",
+        "m4a": "10969edfdd3fc2ac996483afb89de810afd93dd521aa65ac293e64b26c566567"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "chime-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a466e7b8b0e8ce10",
+      "prompt": "Last letter found, warm ascending harp and bell arpeggio blooming into a shimmering chord, joyful and gentle",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:18.321Z",
+      "durationSeconds": 2,
+      "sourceLufs": -12.79,
+      "sourceTruePeakDb": 0.66,
+      "gainDb": -1.66,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/chime-3.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/chime-3.m4a",
+        "url": "/packs/the-bellkeepers-walk/chime-3.{format}"
+      },
+      "sha256": {
+        "source": "051b85b612e89900644ee158c91fa74635a910394ab199f9288e5e8b53df4609",
+        "opus": "80a0743f71655469e16642c8e7ae58e5ff58a4b79f247362b4eb3e188a5db971",
+        "m4a": "db1ff5fbff04dc1852a94501932253330c2f6e9c40504e7c559cbbd1176ca115"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hop",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3ea52ea96fb496a4",
+      "prompt": "Small child-like hop, light cloth swish and gentle airy whoosh upward, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:09.765Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -19.39,
+      "sourceTruePeakDb": -0.25,
+      "gainDb": -0.75,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/hop.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/hop.m4a",
+        "url": "/packs/the-bellkeepers-walk/hop.{format}"
+      },
+      "sha256": {
+        "source": "1aaa8ed22963f8ed0c1ae9606a16985c865e1e29b42a9c3525b3121bfd953679",
+        "opus": "edaa1b98b34315c4149c9be6cb77937cbe56a552a593609636d12733a4c52910",
+        "m4a": "86f61c26dcd4b2b5850a6a42c344098482ca9f3a6d90a6adabcc0d77e6e67d45"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "land",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c9fee3365d016ed6",
+      "prompt": "Light landing on soft grass after a small hop, gentle muffled thump with grass rustle, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:11.362Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -45.82,
+      "sourceTruePeakDb": -29.22,
+      "gainDb": 28.22,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/land.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/land.m4a",
+        "url": "/packs/the-bellkeepers-walk/land.{format}"
+      },
+      "sha256": {
+        "source": "3623ac909028f68583329d1c0da2ae48e8b43f1f7ad22c1b1fc6a27d4b7d32ff",
+        "opus": "4de2bca3e2ed6e61bbf32ba284aaf6559a3ee4e41d38be529dd6747c57be49ad",
+        "m4a": "2a35206c8ba4f9c3fa19f601f5e9f583235443ec730a41973e1df4092de98a46"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "5e43962a26f03065",
+      "prompt": "Gentle storybook exploration music for a walk through a sunlit gouache meadow valley by the sea: soft fingerpicked harp, warm wooden flute melody, light pizzicato strings, delicate glockenspiel accents, airy string pad, 72 BPM, peaceful, curious and tender, sparse, instrumental, seamless loop, mixed as a quiet background bed under nature ambience and footsteps, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:48.707Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -14.62,
+      "sourceTruePeakDb": -1.21,
+      "gainDb": -1.38,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/music-main.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/music-main.m4a",
+        "url": "/packs/the-bellkeepers-walk/music-main.{format}"
+      },
+      "sha256": {
+        "source": "539eee0931164fdfe6e66cdf50190fefe41decc1b0702906105ccb00178925a2",
+        "opus": "91194f946736f8539ac7b87a1398febc0ff6769b0c18715edfdd74dc31c06f15",
+        "m4a": "47604e56129f4656b786532daac63001b5855082a2d73e0d44f34fb1131fa24f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "bc3aca79853426f3",
+      "prompt": "Quiet storybook title-screen loop: slow celesta and harp lullaby melody over a soft string pad with a distant wooden flute, 66 BPM, warm, hopeful, very gentle, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:00.907Z",
+      "durationSeconds": 48.065,
+      "sourceLufs": -14.1,
+      "sourceTruePeakDb": -0.63,
+      "gainDb": -1.9,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/music-title.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/music-title.m4a",
+        "url": "/packs/the-bellkeepers-walk/music-title.{format}"
+      },
+      "sha256": {
+        "source": "076286811713809aa944db3694b3414620467deac1e2a4f5b427c8b136d5c5ad",
+        "opus": "6fdc929fc5dd1969bebb6020376fa2bf0dec96f51e943c14e83703eb16eb9e49",
+        "m4a": "abedeaa7d6a507b1992bf6c88585a9e8efcfb3d6c010882fead29b75703fbe29"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "shore-loop",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "e25269585a810ed5",
+      "prompt": "Gentle sea waves washing on a pebble shore, slow continuous surf wash, calm, no birds, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:41.400Z",
+      "durationSeconds": 8,
+      "sourceLufs": -14.52,
+      "sourceTruePeakDb": -1.84,
+      "gainDb": -5.48,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/shore-loop.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/shore-loop.m4a",
+        "url": "/packs/the-bellkeepers-walk/shore-loop.{format}"
+      },
+      "sha256": {
+        "source": "a536facde61dbc0528e64c6e63024321771d1d022952a9e1453903b69c7e6465",
+        "opus": "291001dd450f152361b0ef238167fa4c99018babf459db3304bf3db6332b7111",
+        "m4a": "21c9b0574dbac9a1645650f8ab2dcb2e26edd55a461dd863f7332c8538f4c4c3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "beb1e40ee44adfab",
+      "prompt": "Single soft footstep on meadow grass, light leather shoe brushing through grass, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:02.496Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -44.45,
+      "sourceTruePeakDb": -32.72,
+      "gainDb": 31.72,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/step-1.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/step-1.m4a",
+        "url": "/packs/the-bellkeepers-walk/step-1.{format}"
+      },
+      "sha256": {
+        "source": "19777e0c88d63ac6f6e7e1101d9602d5b75a7dcb44389189280c37e92e02ea1a",
+        "opus": "17d86b0f13415fb157467546ffe1befc4b5ff7b4a41666bb6bcedccf57f7397c",
+        "m4a": "5231235c3873feb8280b31dbf2003c20d23ef405a005c2278453ada5b93c0a4b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ae4a3085c912adcb",
+      "prompt": "Single footstep on soft grass and earth, gentle swish and muffled tap, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:04.419Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -36.25,
+      "sourceTruePeakDb": -14.28,
+      "gainDb": 13.28,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/step-2.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/step-2.m4a",
+        "url": "/packs/the-bellkeepers-walk/step-2.{format}"
+      },
+      "sha256": {
+        "source": "66b204c2c309788874e731a5431f6dfc036a32dcb42f22a16f597ef4882a30da",
+        "opus": "441d71c08335aaa670c9d9df8f050f73bd187c5de6115a44ed6d3ac80269f769",
+        "m4a": "7c6a98c6ec0b49e24c70ddd28eddf789777fff58493c008b05d4918844989d67"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d38236a02c5ddb5a",
+      "prompt": "Single light footstep in tall dry grass, soft rustle crunch, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:06.107Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -43.65,
+      "sourceTruePeakDb": -30.26,
+      "gainDb": 29.26,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/step-3.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/step-3.m4a",
+        "url": "/packs/the-bellkeepers-walk/step-3.{format}"
+      },
+      "sha256": {
+        "source": "ecc830b81b8a42ebb071a5cc322adb1dd0a0dfa07ba68bcc91481cdc7f421d5a",
+        "opus": "d56e0739a48de47ad373447075ee4592a0cf69f4fc38e011a83aae70778f6883",
+        "m4a": "0a8f1aa5931e12bd10911132c31030d3f71cf438aad3d3570905ddccd6269d35"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-4",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0738df4053a3f4bf",
+      "prompt": "Single soft footstep on a grassy path with a little dirt, quiet pad, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:07.968Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -48.03,
+      "sourceTruePeakDb": -27.38,
+      "gainDb": 26.38,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/step-4.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/step-4.m4a",
+        "url": "/packs/the-bellkeepers-walk/step-4.{format}"
+      },
+      "sha256": {
+        "source": "137ff6e1435aea62d5e44531c10859377012839f7d3c040a64f840225e1c3b77",
+        "opus": "442648006ceba92e7c5dc3e98d08b72b64265364ece877e4ba00c1eefea86b4d",
+        "m4a": "f1f82b80052f978999d55c9ed1d50fc8c02a34d67c409a6efa6e944413571611"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind-loop",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "9463c62d85c4aba1",
+      "prompt": "Soft breathing wind across an open grassy valley, gentle continuous breeze through grass, no birds, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:34.642Z",
+      "durationSeconds": 6,
+      "sourceLufs": -35.6,
+      "sourceTruePeakDb": -9.94,
+      "gainDb": 8.94,
+      "files": {
+        "opus": "assets/packs/the-bellkeepers-walk/wind-loop.opus.webm",
+        "m4a": "assets/packs/the-bellkeepers-walk/wind-loop.m4a",
+        "url": "/packs/the-bellkeepers-walk/wind-loop.{format}"
+      },
+      "sha256": {
+        "source": "55ead7b00ba29c636c8bf1bffa3fe961485903763c7bf6fe9a0a4d7991f488e2",
+        "opus": "dc4a31e28724d35834a9bba850191a0b572a789f5af735def7b943d68aae2d22",
+        "m4a": "4526b3633406ba0ed4cc8e8031708d9dc97a2a2e5c4974517bb4e87adaf110d5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

@@ -1,0 +1,516 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "aura-diamond-3d",
+  "entries": [
+    {
+      "id": "bat-contact",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "467ec62f948b5d71",
+      "prompt": "Baseball bat making softer contact with a ball, dull wooden tock of a weak hit, close microphone, outdoor ballpark, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:41.635Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -41.44,
+      "sourceTruePeakDb": -19.06,
+      "gainDb": 18.06,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/bat-contact.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/bat-contact.m4a",
+        "url": "/packs/aura-diamond-3d/bat-contact.{format}"
+      },
+      "sha256": {
+        "source": "ccfe8fdfb45387ce95fd59e244142883c941e6a7dcf14f6d720a8710cc09dccd",
+        "opus": "dfc57774422c35cd70f25f9989d6cd7c738658ed7898678510e70fd2129c6e11",
+        "m4a": "c4125c099fb2b5268151291983ae4cd489af627d378eab02579f02824614beea"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bat-crack",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cca1520810094d80",
+      "prompt": "Solid maple baseball bat crushing a leather baseball, loud sharp wooden crack with a short ringing tail, close microphone, open-air ballpark, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:39.796Z",
+      "durationSeconds": 1,
+      "sourceLufs": -56.11,
+      "sourceTruePeakDb": -36.07,
+      "gainDb": 35.07,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/bat-crack.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/bat-crack.m4a",
+        "url": "/packs/aura-diamond-3d/bat-crack.{format}"
+      },
+      "sha256": {
+        "source": "f3cabf17ae86a729fc51290bc3c1477a93119cd16d0ce4ca02633ba5a40fd699",
+        "opus": "d47696810108c01b8e6469aa8b9c42b31a72645ad9c463565b8f46f1aa8a6410",
+        "m4a": "e0fa70d9f1c97f63b7441a50a4a99d03e7eee5f6e4594969cb2eb785424b560f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bat-swing",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "00bbb0958e3aa301",
+      "prompt": "Baseball bat swung hard through the air and missing, deep fast whoosh, close microphone, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:09.029Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -18.67,
+      "sourceTruePeakDb": -0.18,
+      "gainDb": -0.82,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/bat-swing.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/bat-swing.m4a",
+        "url": "/packs/aura-diamond-3d/bat-swing.{format}"
+      },
+      "sha256": {
+        "source": "73c16181e73070b4d920eba0c675a42c517226501e8ca8aaa12537a95c567334",
+        "opus": "2d641bbaeff5095698a97a9babf34959d19143c1ba5c800c5251d69dfcebd071",
+        "m4a": "7aef8d7f13abe4960e7025cbcc1a9cb68aafe612d89e0604259ac2369e38f063"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crowd-bed",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "1120fd0840babb74",
+      "prompt": "Baseball stadium crowd ambience during a game, thousands of fans chatting in a relaxed murmur, distant vendor calls without clear words, light clapping, open-air ballpark, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:09.487Z",
+      "durationSeconds": 22,
+      "sourceLufs": -29.37,
+      "sourceTruePeakDb": -0.15,
+      "gainDb": -0.85,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/crowd-bed.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/crowd-bed.m4a",
+        "url": "/packs/aura-diamond-3d/crowd-bed.{format}"
+      },
+      "sha256": {
+        "source": "58f9812180ee06d6f232d8d358df59e7658fc9a74d14011c216e42daa306a6fc",
+        "opus": "74300c852181b53bd269d9eb3b737a900432dcde70601f9bf56347df0c465f5f",
+        "m4a": "f766046604a71028617dbb5a2fc546a06f2508fa80832b929a8025c41c04c343"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "foul",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "831be06de8ef21c8",
+      "prompt": "Baseball foul ball: a glancing bat tick followed by the crowd groaning briefly and the ball clattering into the stands, open-air ballpark, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:48.282Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -16.25,
+      "sourceTruePeakDb": -0.25,
+      "gainDb": -0.75,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/foul.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/foul.m4a",
+        "url": "/packs/aura-diamond-3d/foul.{format}"
+      },
+      "sha256": {
+        "source": "73dd6133d1ec61b1cbcb5451c4009c8c6a1314e8fc1033a971538c81670e95fd",
+        "opus": "12d5b5b0d8e34f2f412843eec72982976edd1f09d90d94c543229c6333b8390d",
+        "m4a": "6d42e68df9855d856c92a9ba97d824a6f7ada56a6e42cbcda632913aeebc4600"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "grand-slam",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c667dcfeb796900d",
+      "prompt": "Grand slam celebration: rapid stadium fireworks crackling and popping above a roaring ballpark crowd, celebratory, open-air stadium, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:00.779Z",
+      "durationSeconds": 5,
+      "sourceLufs": -10.12,
+      "sourceTruePeakDb": 0.5,
+      "gainDb": -1.5,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/grand-slam.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/grand-slam.m4a",
+        "url": "/packs/aura-diamond-3d/grand-slam.{format}"
+      },
+      "sha256": {
+        "source": "090cf84c09a517037c76f6cdf7667445c1a382a2dfd3328e16dbdf1c18cfea83",
+        "opus": "81668f10f287742fac1794c22a358414caa468988004c6f4b210ced810b28724",
+        "m4a": "8b24fcf8ec1eb2836c5426e691306b84bbd9899a8e58d48c475c0d2e31f6635e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "homer",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "440898da9d65f35b",
+      "prompt": "Home run crowd reaction: thousands of baseball fans erupting into a huge roar and applause rising and holding, open-air ballpark, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:53.360Z",
+      "durationSeconds": 4,
+      "sourceLufs": -7.51,
+      "sourceTruePeakDb": 0.1,
+      "gainDb": -1.1,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/homer.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/homer.m4a",
+        "url": "/packs/aura-diamond-3d/homer.{format}"
+      },
+      "sha256": {
+        "source": "633e9cccc5684e9edc17499b3b71683c49d96a6adf2df02ceeaa86d37ffb446e",
+        "opus": "57d8da19ecf92f6f1f9c64da9fba353cce56c44d7960898b7b9dc652c6ddaee9",
+        "m4a": "03fc6f39f69ed35b773afe024e04ed5e94004eff25d10778cffd5025791f3d6c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "homer-big",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8e70817133286692",
+      "prompt": "Walk-off home run celebration: deafening ballpark crowd eruption, stadium horn blast and fireworks bursting overhead, open-air stadium, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:57.086Z",
+      "durationSeconds": 6,
+      "sourceLufs": -17.49,
+      "sourceTruePeakDb": 0.13,
+      "gainDb": -1.13,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/homer-big.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/homer-big.m4a",
+        "url": "/packs/aura-diamond-3d/homer-big.{format}"
+      },
+      "sha256": {
+        "source": "dace5071ec52c0d33b2965724accc27850a5c60d0ce4026409974d9f6df5e82e",
+        "opus": "0df4578bcfe653c8facbe2f5a7547fa87435daeb45aad47678b9785c5cdffd4e",
+        "m4a": "2c273100e1028f8fc6fe5643d71af9ecb73d85015dbfdf191ea9064fb0265f3a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "lose-groan",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "85875e18ea7e5ed1",
+      "prompt": "Ballpark crowd groaning in disappointment after a loss, a deflated sigh from thousands of fans fading into scattered murmurs, open-air stadium, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:16.145Z",
+      "durationSeconds": 3,
+      "sourceLufs": -17.04,
+      "sourceTruePeakDb": -5.12,
+      "gainDb": 4.12,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/lose-groan.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/lose-groan.m4a",
+        "url": "/packs/aura-diamond-3d/lose-groan.{format}"
+      },
+      "sha256": {
+        "source": "b0d74bd64e744a91da85d5f57a32c00b3d7c9e1ab7967834c9e31323c263837d",
+        "opus": "1430ff5384915020aa0c7c47b558488e8541d8f34bf9db417f063ec2cacc49cf",
+        "m4a": "3d7b1ccb2e26372502560f33dc560a30896341e2e381b0d4e49e306c9f5ad857"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "mitt-pop",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a5c02a594151dfb7",
+      "prompt": "Baseball slamming into a leather catcher's mitt, loud deep leather pop, close microphone, outdoor ballpark, single catch",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:46.105Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -25.34,
+      "sourceTruePeakDb": -5.15,
+      "gainDb": 4.15,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/mitt-pop.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/mitt-pop.m4a",
+        "url": "/packs/aura-diamond-3d/mitt-pop.{format}"
+      },
+      "sha256": {
+        "source": "57940af13be4bddd80a49253963fb09c8f9346560eb9a6a0ac14ac5a133b6fde",
+        "opus": "577894fa0f3a891d0150757d45a6c9b822d09f82683690f51d80008a04f4ed64",
+        "m4a": "b741f9dc7604b852c966dc08553232fe8e55a3b40618fbea23ffdb0ac19926a3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "e1bafb4264169522",
+      "prompt": "Sunny summer ballpark broadcast underscore: warm vintage stadium organ, upbeat clean electric guitar, bright horn section, clapping snare groove, 112 BPM, nostalgic and cheerful, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:38.021Z",
+      "durationSeconds": 89.992,
+      "sourceLufs": -14,
+      "sourceTruePeakDb": -0.3,
+      "gainDb": -2,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/music-bed.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/music-bed.m4a",
+        "url": "/packs/aura-diamond-3d/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "259a471316e99988dc114c38d3a617d8e6d0f7c9e26fcc8d2a1520d6aceb54b6",
+        "opus": "04cfb530517c497e71b830a7b671258f133f1c533e2f5a95792b172398d046ae",
+        "m4a": "7c43fb69213228a5c70b01b12e738dfc29454ee4a9b6a2783b0ab0f917957b96"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pa-sting",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "393cdce1cfdc1118",
+      "prompt": "Ballpark victory sting: bright stadium organ playing a short triumphant flourish through big outdoor PA speakers with the crowd cheering, no voice",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:12.943Z",
+      "durationSeconds": 4,
+      "sourceLufs": -7.91,
+      "sourceTruePeakDb": -0.17,
+      "gainDb": -0.83,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/pa-sting.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/pa-sting.m4a",
+        "url": "/packs/aura-diamond-3d/pa-sting.{format}"
+      },
+      "sha256": {
+        "source": "c449d89c2405a1d4c4807befc6b9945eae67deb6745e0a40b082a692a7a8564a",
+        "opus": "a478086467424c97dc4ed6501fc8e11efdfc8cdcfccfc6d00acea90aa4838059",
+        "m4a": "5826ba974727a5276a1cb5e106a7b78eca992fc1a6ea78bc04e8b91eabd18f65"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pitch-whoosh",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5ac508d2f27b165f",
+      "prompt": "Fastball whizzing past through the air, short tight whoosh of a baseball, close microphone, outdoor ballpark",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:43.947Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -13.82,
+      "sourceTruePeakDb": 0.24,
+      "gainDb": -1.24,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/pitch-whoosh.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/pitch-whoosh.m4a",
+        "url": "/packs/aura-diamond-3d/pitch-whoosh.{format}"
+      },
+      "sha256": {
+        "source": "6858af25d65c3d47e5582ecd8b21bdb4d9b8d86f82f4cfb12275b006d887cf61",
+        "opus": "4946be47703f5b3ea25350acaed676916b2d0851cab7e830f24ae971ae40504f",
+        "m4a": "432e5c5d0fb9ea0488bc57369286e4073537538bce57209662761ebb45c7acca"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "strikeout",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a1061b8d4f31a719",
+      "prompt": "Ballpark crowd cheering a strikeout: a sharp leather mitt pop then thousands of fans roaring and clapping, open-air stadium, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:50.560Z",
+      "durationSeconds": 2.48,
+      "sourceLufs": -14.61,
+      "sourceTruePeakDb": -1.28,
+      "gainDb": 0.28,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/strikeout.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/strikeout.m4a",
+        "url": "/packs/aura-diamond-3d/strikeout.{format}"
+      },
+      "sha256": {
+        "source": "95451f41aa2f669fdb1f3328b01b20ab24e9793517486a598d9d846c237e396a",
+        "opus": "e636fc7640c0b25b45c26ba3e84a28590e552a214c5bcbb17b81219584a51571",
+        "m4a": "461c13d3f1d1ab7589248ea7064f3495e40523f14e49c21d8932f100e214e169"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ui-click",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "153b3242380c08a5",
+      "prompt": "Short clean soft menu click tick, wooden and warm, dry, user interface sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:03.825Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -39.9,
+      "sourceTruePeakDb": -28.65,
+      "gainDb": 27.65,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/ui-click.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/ui-click.m4a",
+        "url": "/packs/aura-diamond-3d/ui-click.{format}"
+      },
+      "sha256": {
+        "source": "0b475d6f618a062497d69431a71aae6c9e970a4c7e19a50b3d8280922409d66b",
+        "opus": "2c45045a0206c9b65834029731108d26454e0f2bf3eb0006e857e12d9a83e7f2",
+        "m4a": "344bedde8d6e7fd85ebb287c962d2d74c5987104fec3568ce67bb565615a94ef"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ui-confirm",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "70f61f85904b13a2",
+      "prompt": "Short bright warm confirm chime for a sports game menu, two quick soft mallet notes, dry, user interface sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:06.641Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -20.01,
+      "sourceTruePeakDb": -6.57,
+      "gainDb": 5.57,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/ui-confirm.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/ui-confirm.m4a",
+        "url": "/packs/aura-diamond-3d/ui-confirm.{format}"
+      },
+      "sha256": {
+        "source": "3a5e7d5f38c9ce10202de240a53ac4a1b98044ad2c4abd03a9d3043d2e257ad1",
+        "opus": "b7209aa5e56c094daa60d5d6914d96df60008fa96727b2d1e9528530412fed42",
+        "m4a": "5d45484b46a883a7169b4e07f7b67201c02150addc9893162243eba9286111e6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "walk",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5b40a75bba1b30ad",
+      "prompt": "Ballpark crowd giving light polite applause and a few claps as a batter takes first base, open-air stadium, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:18.967Z",
+      "durationSeconds": 2,
+      "sourceLufs": -20.13,
+      "sourceTruePeakDb": -0.08,
+      "gainDb": -0.92,
+      "files": {
+        "opus": "assets/packs/aura-diamond-3d/walk.opus.webm",
+        "m4a": "assets/packs/aura-diamond-3d/walk.m4a",
+        "url": "/packs/aura-diamond-3d/walk.{format}"
+      },
+      "sha256": {
+        "source": "ce53aa77a0870ed4db95e7031359c8445897c38552407fc59abe4fb4c925c5b4",
+        "opus": "a89b4667352a452584b3d38aa2930c197a20e428a8f0e6cfaf103e79aa6a4251",
+        "m4a": "9440a7cc9580d31d569b4acd16e805b731b4b46b131aa701c5a214ca49fb28ec"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

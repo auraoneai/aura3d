@@ -1,0 +1,276 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "aura-fc-3d",
+  "entries": [
+    {
+      "id": "crowd-bed",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "c29ee6f717a3caf3",
+      "prompt": "Football stadium crowd ambience on a rainy night: tens of thousands of fans with a steady low roar, distant drums and rhythmic clapping, rain hiss on the stands, no distinct words, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:01.196Z",
+      "durationSeconds": 24,
+      "sourceLufs": -17.07,
+      "sourceTruePeakDb": -6.25,
+      "gainDb": -2.93,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/crowd-bed.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/crowd-bed.m4a",
+        "url": "/packs/aura-fc-3d/crowd-bed.{format}"
+      },
+      "sha256": {
+        "source": "c661bc7d771f4ea49c7f664c0460cb8312f869498032748072654464c79832a9",
+        "opus": "5c61230099a07082a2dce614bbcd5f2c0ad535fb0a4e90912241b33588a95a99",
+        "m4a": "aec5d07a866d76be5896025ec8cbdde3e4b8db1ba51369e17353942efafa0c19"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fulltime",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "07b7e54dc79f7cf9",
+      "prompt": "Referee pea whistle blowing three blasts for full time, two short and one long, close microphone, open-air football stadium, crowd reacting underneath, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:51.081Z",
+      "durationSeconds": 2.56,
+      "sourceLufs": -3.95,
+      "sourceTruePeakDb": 0.31,
+      "gainDb": -1.31,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/fulltime.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/fulltime.m4a",
+        "url": "/packs/aura-fc-3d/fulltime.{format}"
+      },
+      "sha256": {
+        "source": "85609d14fc814599407c2455c2360bbccaf7c6bef3e79aab268a48268744dd68",
+        "opus": "16c151a3a1f2864c97149e367633a7ba25d408955286849d8083b1492187eca1",
+        "m4a": "cb861c5ee4235cc6200f5bd280c98a2a80ad2867d0f9bad1828777789c1f14f5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "goal-roar",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7b5a3f7cdfe989f7",
+      "prompt": "Football goal celebration: a stadium goal horn blasts as tens of thousands of fans erupt into a massive roar and chant-like cheering, rain falling, open-air stadium at night, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:40.974Z",
+      "durationSeconds": 6,
+      "sourceLufs": -3.28,
+      "sourceTruePeakDb": 0.32,
+      "gainDb": -1.32,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/goal-roar.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/goal-roar.m4a",
+        "url": "/packs/aura-fc-3d/goal-roar.{format}"
+      },
+      "sha256": {
+        "source": "8abd83b46e2545fb243bf9da780cadc5a160c417fabb902db2467911249dc3c9",
+        "opus": "b4a71b1020e69c8ed3cc57293543756d70be3a730a46e875abdae3b16a0d02f4",
+        "m4a": "36cc8faea9f3288429ed2df704c9c4a7be9bb8e3c327f79245bfd863d6bc0e1e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "kick",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "782abf7de1a46445",
+      "prompt": "Football boot striking a leather match ball hard on a shot, deep punchy thump, close microphone, wet grass pitch in an open stadium, single kick",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:36.959Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -12.6,
+      "sourceTruePeakDb": -0.13,
+      "gainDb": -0.87,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/kick.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/kick.m4a",
+        "url": "/packs/aura-fc-3d/kick.{format}"
+      },
+      "sha256": {
+        "source": "2eb902d98de8143b667f05ac5eb54525f24034de841d682a9f9bd5cc9ffafd6b",
+        "opus": "5370bdcfc821059b98a20011660d16a83f47434c34e6f5e88c23a63ea1530390",
+        "m4a": "051a7d10cc0c00ee340ba5d1d84fcbcf381d8fffc98ab6009f0e605d93f86b9a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "002e495e2186032a",
+      "prompt": "Driving European football broadcast theme for a rainy night match: pulsing cinematic strings, big tom-tom drums, dark synth bass, rising brass swells, 124 BPM, tense and anthemic, medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:35.012Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -13.75,
+      "sourceTruePeakDb": -0.09,
+      "gainDb": -2.25,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/music-bed.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/music-bed.m4a",
+        "url": "/packs/aura-fc-3d/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "8fb2e4683fbf87c08b644db300da1f3539ff61108eabf77edf035843bc257472",
+        "opus": "f5d2d226331f5a4e236801abe3bc379fc09fe28bd5998766966cee6d0b0a57a2",
+        "m4a": "612017a966c92874d293d9b9d350ea7200becdc8fbf08999bb2c0f6524f912ae"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "net",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d05e41711581ab0c",
+      "prompt": "Football smashing into the back of a goal net, soft rope net swish and ripple with the frame rattling, close microphone, open stadium",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:42.937Z",
+      "durationSeconds": 1,
+      "sourceLufs": -20.73,
+      "sourceTruePeakDb": -5.57,
+      "gainDb": 4.57,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/net.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/net.m4a",
+        "url": "/packs/aura-fc-3d/net.{format}"
+      },
+      "sha256": {
+        "source": "b9af42b405bb8fe77e48f97b936bad9badaf59ec628f819eec231993923cb67d",
+        "opus": "70b383d5b570a286c62647da24865f1c80a0168bf337769934c5b1bc5dbe18a5",
+        "m4a": "58baf7f4d689d74c922af434f20494ef7cb0b06085953ba075db194aec9418b2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "post",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5a4e0b216e3ca25b",
+      "prompt": "Football ball hitting the aluminium goal post, loud resonant metallic clang ringing out, close microphone, open-air stadium, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:46.538Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -40.76,
+      "sourceTruePeakDb": -19.47,
+      "gainDb": 18.47,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/post.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/post.m4a",
+        "url": "/packs/aura-fc-3d/post.{format}"
+      },
+      "sha256": {
+        "source": "f4cf05fc4c6b97ec2ae7009e116e9dbc1a7d8688756548a2f2fd85ad7fd8bb4a",
+        "opus": "9edded5c78dab332870feb79eeeccf6452c67aa4824f3a93c861edd12e4acbc1",
+        "m4a": "9fc6aef0050952cb96fbbbbbbc708c27cb58a09b49414d58e6deb2e9da167438"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "save",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "da86e8362ceaa772",
+      "prompt": "Goalkeeper gloves catching a hard-struck football, padded leather smack and a grunt-free dive onto wet grass, close microphone, open stadium",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:44.710Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -21.03,
+      "sourceTruePeakDb": -0.17,
+      "gainDb": -0.83,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/save.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/save.m4a",
+        "url": "/packs/aura-fc-3d/save.{format}"
+      },
+      "sha256": {
+        "source": "ef26ba5d17d631271fcb572a28a93eedd9254c1d039c6b6919761f3bf2476b90",
+        "opus": "7b2f3818baa3f06207aa9e35d3538ce21fed0eb5a4f52c83b7d4e29b3b3b5925",
+        "m4a": "ac07ef5e0cdc2d7866838c58e208fc5be02fbf84fc47097aef9bb6ca44bdff7e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "whistle",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e3f88cce1261620a",
+      "prompt": "Referee pea whistle, one short sharp blast, close microphone, open-air football stadium at night",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:48.710Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -4.88,
+      "sourceTruePeakDb": -0.21,
+      "gainDb": -0.79,
+      "files": {
+        "opus": "assets/packs/aura-fc-3d/whistle.opus.webm",
+        "m4a": "assets/packs/aura-fc-3d/whistle.m4a",
+        "url": "/packs/aura-fc-3d/whistle.{format}"
+      },
+      "sha256": {
+        "source": "3ef3497f9908c1f7dad1fa569868b0d92efff8c2a2543ca8ae1e6e51f2b672ff",
+        "opus": "6f1f197c2ca96a9bbad83c104410ed7a5886ccfc80a124c1c76a201ce299e40c",
+        "m4a": "3999bf8620b8b7aa90076f00372c5f919c2c5f610933f12813312c716a785047"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

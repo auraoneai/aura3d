@@ -1,9 +1,12 @@
 /**
- * Polarity Orbs audio: 126 BPM synth bed + one cue per game event, derived from sim-state diffs (never fired from
- * the sim). Silent until the first user gesture unlocks it; mute persists in main.ts.
+ * Polarity Orbs audio: ElevenLabs samples and a 126 BPM music bed from `/packs/polarity-orbs/`
+ * (apps/showcase-polarity-orbs/audio/elevenlabs.spec.json), with the synth cues and step sequencer below as the
+ * fallback until a sample decodes. One cue per game event, derived from sim-state diffs (never fired from
+ * the sim; the sim never reads the music clock). Silent until the first user gesture unlocks it; mute persists in main.ts.
  */
 import { noteFrom } from "@aura3d/engine/audio";
-import { createGameSound, type GameSound, type GameSoundOptions, type SoundEvent } from "../../../examples/shared/runner-kit/audio-kit";
+import { createGameSound, type GameSound, type GameSoundOptions, type GameSoundSamples, type SoundEvent } from "../../../examples/shared/runner-kit/audio-kit";
+import { packBase } from "../../../examples/shared/runner-kit/sample-bank";
 import type { GameState } from "./sim";
 
 export const BPM = 126;
@@ -113,12 +116,30 @@ export const CUES: GameSoundOptions<PolaritySound>["cues"] = {
   }
 };
 
-export function createPolaritySound(options: { context?: Parameters<typeof createGameSound>[0]["context"] } = {}): GameSound<PolaritySound> {
+/** ElevenLabs samples; `collect` keeps its combo pitch ladder through playback rate (capped at an octave). */
+export const SAMPLES: GameSoundSamples<PolaritySound> = {
+  base: packBase("polarity-orbs"),
+  music: { id: "music-main", gain: 3 },
+  cues: {
+    flip: { ids: ["flip-1", "flip-2"], gain: 0.45 },
+    collect: { ids: "collect", gain: 0.55, rate: (level) => Math.pow(2, Math.min(12, LADDER[Math.min(LADDER.length - 1, Math.max(0, level))] as number) / 24) },
+    wrong: { ids: "wrong", gain: 0.75 },
+    block: { ids: "block", gain: 0.65 },
+    powerup: { ids: "powerup", gain: 0.7 },
+    milestone: { ids: "milestone", gain: 0.7 },
+    burst: { ids: "burst", gain: 0.85 },
+    gameover: { ids: "gameover", gain: 0.75 },
+    start: { ids: "start", gain: 0.65 }
+  }
+};
+
+export function createPolaritySound(options: { context?: Parameters<typeof createGameSound>[0]["context"]; samples?: GameSoundSamples<PolaritySound> | false } = {}): GameSound<PolaritySound> {
   return createGameSound<PolaritySound>({
     cues: CUES,
     bpm: BPM,
     noiseSeed: 0x504f4c52,
     ...(options.context ? { context: options.context } : {}),
+    ...(options.samples === false ? {} : { samples: options.samples ?? SAMPLES }),
     sequence: (n, at, eighth, voice) => {
       voice({ type: "triangle", freq: note(ARP[n % ARP.length] as number), at, dur: 0.9 * eighth, gain: 0.06 });
       if (n % 2 === 0) voice({ type: "sine", freq: note(BASS[(n / 2) % BASS.length] as number), at, dur: 1.8 * eighth, gain: 0.09 });

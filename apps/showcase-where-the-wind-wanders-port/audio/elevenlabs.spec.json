@@ -1,0 +1,113 @@
+{
+  "game": "the-bellkeepers-walk",
+  "music": [
+    {
+      "id": "music-main",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Gentle storybook exploration music for a walk through a sunlit gouache meadow valley by the sea: soft fingerpicked harp, warm wooden flute melody, light pizzicato strings, delicate glockenspiel accents, airy string pad, 72 BPM, peaceful, curious and tender, sparse, instrumental, seamless loop, mixed as a quiet background bed under nature ambience and footsteps, no vocals"
+    },
+    {
+      "id": "music-title",
+      "seconds": 48,
+      "loop": true,
+      "prompt": "Quiet storybook title-screen loop: slow celesta and harp lullaby melody over a soft string pad with a distant wooden flute, 66 BPM, warm, hopeful, very gentle, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "step-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single soft footstep on meadow grass, light leather shoe brushing through grass, close and dry"
+    },
+    {
+      "id": "step-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single footstep on soft grass and earth, gentle swish and muffled tap, close and dry"
+    },
+    {
+      "id": "step-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single light footstep in tall dry grass, soft rustle crunch, close and dry"
+    },
+    {
+      "id": "step-4",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single soft footstep on a grassy path with a little dirt, quiet pad, close and dry"
+    },
+    {
+      "id": "hop",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Small child-like hop, light cloth swish and gentle airy whoosh upward, close"
+    },
+    {
+      "id": "land",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Light landing on soft grass after a small hop, gentle muffled thump with grass rustle, close"
+    },
+    {
+      "id": "chime-1",
+      "seconds": 2,
+      "influence": 0.65,
+      "prompt": "Finding a lost letter, gentle ascending four-note glass wind-chime arpeggio with a soft magical shimmer, warm and wondrous"
+    },
+    {
+      "id": "chime-2",
+      "seconds": 2,
+      "influence": 0.65,
+      "prompt": "Discovering a hidden letter, soft rising celesta and wind-chime arpeggio with a sparkling tail, tender"
+    },
+    {
+      "id": "chime-3",
+      "seconds": 2,
+      "influence": 0.65,
+      "prompt": "Last letter found, warm ascending harp and bell arpeggio blooming into a shimmering chord, joyful and gentle"
+    },
+    {
+      "id": "bell",
+      "seconds": 8,
+      "influence": 0.6,
+      "prompt": "Large old bronze church bell tolled three times on a hilltop by the sea, deep resonant strikes with long rich humming decay, outdoors, distant open valley"
+    },
+    {
+      "id": "bird-1",
+      "seconds": 1,
+      "influence": 0.65,
+      "prompt": "Small songbird chirping a short bright phrase in a meadow, distant, outdoors"
+    },
+    {
+      "id": "bird-2",
+      "seconds": 1,
+      "influence": 0.65,
+      "prompt": "Short cheerful finch twitter, two quick notes, meadow, medium distance, outdoors"
+    },
+    {
+      "id": "bird-3",
+      "seconds": 1.2,
+      "influence": 0.65,
+      "prompt": "Skylark trill, quick sweet warbling phrase far above a grassy hillside, outdoors"
+    },
+    {
+      "id": "wind-loop",
+      "seconds": 6,
+      "influence": 0.55,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Soft breathing wind across an open grassy valley, gentle continuous breeze through grass, no birds, seamless loop"
+    },
+    {
+      "id": "shore-loop",
+      "seconds": 8,
+      "influence": 0.55,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Gentle sea waves washing on a pebble shore, slow continuous surf wash, calm, no birds, seamless loop"
+    }
+  ]
+}

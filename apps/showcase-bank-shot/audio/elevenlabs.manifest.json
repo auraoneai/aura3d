@@ -3,6 +3,96 @@
   "game": "bank-shot",
   "entries": [
     {
+      "id": "ball-impact-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6bc9a967d5158440",
+      "prompt": "Two resin billiard balls colliding, sharp clean click-clack, close-mic, quiet carpeted pool hall, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:46.245Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -66.7,
+      "sourceTruePeakDb": -50.2,
+      "gainDb": 49.2,
+      "files": {
+        "opus": "assets/packs/bank-shot/ball-impact-1.opus.webm",
+        "m4a": "assets/packs/bank-shot/ball-impact-1.m4a",
+        "url": "/packs/bank-shot/ball-impact-1.{format}"
+      },
+      "sha256": {
+        "source": "aa5cb583f1829d78322cdf0e6c88b17641d8514c5dff546560ecdad1bef3d77a",
+        "opus": "7169f09eaf54962df8912c9094f5c68076a72269d4756d3d0c9e3456f1660fe7",
+        "m4a": "2ebf52d4b84a76edd89e7e5646290dea6bbbdbe46a9fe3e978e030bdc1bfd73a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ball-impact-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3a31299f5558deda",
+      "prompt": "Billiard ball hitting another billiard ball, solid bright clack with a short ring, close-mic, dry pool hall, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:48.284Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -48.67,
+      "sourceTruePeakDb": -31.1,
+      "gainDb": 30.1,
+      "files": {
+        "opus": "assets/packs/bank-shot/ball-impact-2.opus.webm",
+        "m4a": "assets/packs/bank-shot/ball-impact-2.m4a",
+        "url": "/packs/bank-shot/ball-impact-2.{format}"
+      },
+      "sha256": {
+        "source": "76f55af6ba3236a6aa00151a9ff083654f4557276aafa3803f9990a269667831",
+        "opus": "a7d9e4739e915d8c56864db1ad30e8001fcb758f0a87ea8f6e0d7d90286b7e7b",
+        "m4a": "d0119d68d0ab8434787f8f93646d7c206a7d29f9dced48d5d472f803363b06cd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ball-impact-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a3b47a67c8a4611b",
+      "prompt": "Pool balls knocking together firmly, hard phenolic resin click, close-mic, small quiet room, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:50.468Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -60.36,
+      "sourceTruePeakDb": -47.48,
+      "gainDb": 46.48,
+      "files": {
+        "opus": "assets/packs/bank-shot/ball-impact-3.opus.webm",
+        "m4a": "assets/packs/bank-shot/ball-impact-3.m4a",
+        "url": "/packs/bank-shot/ball-impact-3.{format}"
+      },
+      "sha256": {
+        "source": "232974d7c9a63de66a75dc73cd1ad5d9a3ea8e2193cacb40caf938c811229344",
+        "opus": "828e4adc74478daa8f78be3009825ed5033473f62a53cb3c505b9f6e76b55602",
+        "m4a": "d13d63c1ca7c3ba6f5b8521ebdc303b4161f32fb529f7767c6d940764695bf4b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
       "id": "cue-strike",
       "kind": "sfx",
       "class": "one-shot",
@@ -33,6 +123,66 @@
       "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
     },
     {
+      "id": "cushion-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7b8afcfca2df5678",
+      "prompt": "Billiard ball bouncing off a rubber cushion rail of a felt pool table, soft muffled thump, close-mic, dry pool hall",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:52.563Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -52.5,
+      "sourceTruePeakDb": -31.24,
+      "gainDb": 30.24,
+      "files": {
+        "opus": "assets/packs/bank-shot/cushion-1.opus.webm",
+        "m4a": "assets/packs/bank-shot/cushion-1.m4a",
+        "url": "/packs/bank-shot/cushion-1.{format}"
+      },
+      "sha256": {
+        "source": "86ad3c4424ebd224425f50cf1091493bd7a2b54f095ce8a34cf948611220b51a",
+        "opus": "8d26937f73afc66009254a8392b199eda335ed3433e090fa9b4ca25eff273756",
+        "m4a": "fd18a3251c18aaade94788bade1de5a0c99588026bcb04eba5d839a78cb8b1bf"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "cushion-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "bba897bcb13526e8",
+      "prompt": "Pool ball hitting the cloth-covered rubber rail of a wooden pool table, dull padded knock, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:54.488Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -27.09,
+      "sourceTruePeakDb": -3.04,
+      "gainDb": 2.04,
+      "files": {
+        "opus": "assets/packs/bank-shot/cushion-2.opus.webm",
+        "m4a": "assets/packs/bank-shot/cushion-2.m4a",
+        "url": "/packs/bank-shot/cushion-2.{format}"
+      },
+      "sha256": {
+        "source": "fea63b9c191beced71653742d50413cf9b705cd9cc4fbd1edb8c7ffdc2013ebc",
+        "opus": "2d5a5260dd99caa77e54f0fdcf163a34e946cf5f793bcd1649b7e3a9853d6b44",
+        "m4a": "9052f915845dbdc5926bddcf6cd27bba412aad048ea95313ebee7b0b6e3a82d9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
       "id": "music-bed",
       "kind": "music",
       "class": "music",
@@ -58,6 +208,96 @@
         "source": "22b3304202002c6bb4cc6cb6ff8f7bba55f3eafb9875ee0edd732444b1cb23c8",
         "opus": "8006c2fe2f9e152b862d19154269b71a08696e2477b32bc8ed2edd3ec31cdb40",
         "m4a": "a6088f3ecdec7293a564ad9200b54b0a6d9b6728533a1f8dca145fea40ab493e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pocket",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fc86a0e6d58e3b41",
+      "prompt": "Billiard ball dropping into a pool table corner pocket, hollow wooden knock and the ball rolling down the leather-lined return channel, close-mic, dry pool hall",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:55.999Z",
+      "durationSeconds": 1,
+      "sourceLufs": -30.82,
+      "sourceTruePeakDb": -5.84,
+      "gainDb": 4.84,
+      "files": {
+        "opus": "assets/packs/bank-shot/pocket.opus.webm",
+        "m4a": "assets/packs/bank-shot/pocket.m4a",
+        "url": "/packs/bank-shot/pocket.{format}"
+      },
+      "sha256": {
+        "source": "34bdc534a0bab3e8aaeae874940658be3af11fd11ef4105672e08663863625e3",
+        "opus": "87c4edec41d70b322f7ae62fbdb5d638f2f15eaa95b44399cd04abeb7959e3b5",
+        "m4a": "ae58d45e4e7b9fa744272efd0a6df9b43de487aa6d16587f94aec5cc337d123d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-rack-clear",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "ea1b08347da32a44",
+      "prompt": "Short smoky jazz lounge victory sting: muted trumpet flourish over a warm Rhodes chord and a brushed cymbal swell, upright bass resolving up, confident and satisfied, 92 BPM, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:36.710Z",
+      "durationSeconds": 4.023,
+      "sourceLufs": -13.65,
+      "sourceTruePeakDb": -1.19,
+      "gainDb": -2.35,
+      "files": {
+        "opus": "assets/packs/bank-shot/sting-rack-clear.opus.webm",
+        "m4a": "assets/packs/bank-shot/sting-rack-clear.m4a",
+        "url": "/packs/bank-shot/sting-rack-clear.{format}"
+      },
+      "sha256": {
+        "source": "ce0dd358b5b1b09d85985e71537e4d20a2438917f93acdbd6b2234c0bd2574f6",
+        "opus": "4b5c0f762c2f3c337c50f3497873e86ca1fe978711a1fe6df057839aa0495fbc",
+        "m4a": "eb7f326d51223f558ce5906b3728335e6f1cda092b6f243ec41a730d407a9680"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-rack-lost",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "de569a142f0b8a82",
+      "prompt": "Short smoky jazz lounge defeat sting: muted trumpet slow descending phrase over a dark minor Rhodes chord, soft brushed snare, upright bass falling to a low note, wry and mellow, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:20:43.939Z",
+      "durationSeconds": 6.087,
+      "sourceLufs": -13.14,
+      "sourceTruePeakDb": -1.28,
+      "gainDb": -2.86,
+      "files": {
+        "opus": "assets/packs/bank-shot/sting-rack-lost.opus.webm",
+        "m4a": "assets/packs/bank-shot/sting-rack-lost.m4a",
+        "url": "/packs/bank-shot/sting-rack-lost.{format}"
+      },
+      "sha256": {
+        "source": "11c77df18f3c97f960cb4f809878b2c9096a78e9139b0b6398665bb6157b70e2",
+        "opus": "14a8f9a323dd943534dc7295d38025a34fe04eb3958c4fa62080205d59cca039",
+        "m4a": "86fa4139a2eabebf557292a9b43b0fe0acd22a578ce85dbb142f74e1c996ac6c"
       },
       "license": "LicenseRef-elevenlabs-paid-output",
       "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."

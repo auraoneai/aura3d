@@ -150,11 +150,14 @@ const outDir = join(repoRoot, "assets", "packs", spec.game);
 const srcDir = join("/tmp", "elevenlabs-audio-src", spec.game);
 const jobs: { kind: "music" | "sfx"; id: string; cls: MasteringClass; loop: boolean; endpoint: string; body: Record<string, unknown>; model: string; prompt: string }[] = [];
 for (const m of spec.music ?? []) {
+  if (m.seconds < 3 || m.seconds > 600) throw new Error(`music "${m.id}": seconds must be 3-600 (got ${m.seconds})`);
   const model = m.model ?? "music_v1";
   jobs.push({ kind: "music", id: m.id, cls: "music", loop: m.loop ?? true, endpoint: "/v1/music", model, prompt: m.prompt,
     body: { prompt: m.prompt, music_length_ms: Math.round(m.seconds * 1000), model_id: model, force_instrumental: true } });
 }
 for (const s of spec.sfx ?? []) {
+  // ElevenLabs rejects duration_seconds outside 0.5-30 (a 0.4 s request came back from Prism as a 409); fail fast instead.
+  if (s.seconds !== undefined && (s.seconds < 0.5 || s.seconds > 30)) throw new Error(`sfx "${s.id}": seconds must be 0.5-30 (got ${s.seconds})`);
   const model = s.model ?? "eleven_text_to_sound_v2";
   const cls = s.class ?? (s.loop ? "loop" : "one-shot");
   jobs.push({ kind: "sfx", id: s.id, cls, loop: s.loop ?? false, endpoint: "/v1/sound-generation", model, prompt: s.prompt,

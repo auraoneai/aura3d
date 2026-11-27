@@ -231,6 +231,7 @@ addEventListener("blur", () => {
   if (!suppressAutoPause && racing()) setPaused(true, "blur");
 });
 document.addEventListener("visibilitychange", () => {
+  audio?.setHidden(document.hidden);
   if (document.hidden) {
     stopTick();
     releaseAll();
@@ -403,7 +404,7 @@ function render(dt: number, live = false): void {
   if (!app || !runtime) return;
   const v = lastHud ?? hudModel.current.update(0, race);
   updateHud(v, dt);
-  audio?.update(race, { count: lastCount, throttle: lastThrottle, active: started && !paused && !faulted });
+  audio?.update(race, { count: lastCount, throttle: lastThrottle, active: started && !paused && !faulted, screen: !started ? "title" : race.resultsOpen ? "results" : "play" });
   const shownRace = live ? viewOf(race, presenter.present(loop, true)) : race;
   runtime.update(shownRace, v, dt, renderTime, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   const liveLock = projectTargetLock(shownRace, runtime.cameraPose());
@@ -555,6 +556,8 @@ const hooks = installQaHooks("heatsink", {
     return { steps: n, ...state(), laps: race.laps, events: race.events.slice() };
   },
   extras: {
+    /** ElevenLabs samples decoded / failed and the current music bed (null before the first gesture) */
+    audioSamples: () => audio?.samples() ?? null,
     applyInput(input: Input | null) { heldInput = input; },
     /** begin a stepwise replay of a recorded script on a fresh race (see `replayTo`) */
     replayStart(text: string) {

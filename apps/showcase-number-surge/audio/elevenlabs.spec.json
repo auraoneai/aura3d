@@ -1,0 +1,17 @@
+{
+  "game": "number-surge",
+  "music": [
+    { "id": "music-main", "seconds": 90, "loop": true, "prompt": "Upbeat neon arcade synthwave for a number-racing runner at dusk: punchy four-on-the-floor kick, tight claps, pulsing sidechained bass, bright arpeggiated analog synth leads in A minor, glassy pads, 128 BPM, driving and optimistic, high energy but uncluttered, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" }
+  ],
+  "sfx": [
+    { "id": "pick-good", "seconds": 0.5, "influence": 0.6, "prompt": "Bright positive arcade pickup chime, short rising glassy synth pluck with a sparkle tail, clean, close and dry, single hit" },
+    { "id": "pick-bad", "seconds": 0.5, "influence": 0.6, "prompt": "Short negative arcade blip, descending buzzy square synth bloop, disappointed tone, clean and dry, single hit" },
+    { "id": "smash", "seconds": 1.2, "influence": 0.55, "prompt": "Big glass wall shattering under a heavy impact, crisp crystal shards scattering, deep synth boom underneath, arcade game smash, punchy, close" },
+    { "id": "wall-fail", "seconds": 1.2, "influence": 0.55, "prompt": "Heavy thud against an unbreakable energy wall, low synth crunch with a downward pitch drop and electric fizzle, failure, punchy and dry" },
+    { "id": "wall-block", "seconds": 0.6, "influence": 0.6, "prompt": "Energy shield deflecting a hit, bright metallic zap with a rising synth ping, protective, short and clean" },
+    { "id": "powerup", "seconds": 0.8, "influence": 0.6, "prompt": "Arcade power-up collected, fast rising sparkling synth sweep with a shimmering whoosh, exciting, clean and dry" },
+    { "id": "milestone", "seconds": 1.2, "influence": 0.6, "prompt": "Celebratory arcade milestone jingle, quick four-note rising major synth arpeggio with bright bell sparkle, triumphant, clean" },
+    { "id": "gameover", "seconds": 1.5, "influence": 0.6, "prompt": "Arcade game over sting, two descending soft synth notes with a gentle low tail, mellow and final, clean, no voice" },
+    { "id": "start", "seconds": 0.8, "influence": 0.6, "prompt": "Arcade run start cue, quick three-note rising bright synth fanfare with a whoosh, energetic, clean and dry" }
+  ]
+}

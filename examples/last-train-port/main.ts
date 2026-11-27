@@ -340,6 +340,7 @@ function updateAudio(dt: number): void {
     if (cue === "lost") toast(`Lurch! Tips lost: ${state.lost - (prevAudio?.lost ?? 0)}`);
   }
   prevAudio = state;
+  sound.setScreen(titleMode ? "title" : resultsShown ? "results" : "play");
   sound.update(state, dt);
   if (toastUntil && performance.now() > toastUntil) { toastUntil = 0; $("toast").classList.add("off"); }
 }
@@ -621,6 +622,8 @@ const qa = installQaHooks("last-train", {
   press: (code: string) => press(code),
   release: (code: string) => release(code),
   audio: () => sound.status(),
+  /** ElevenLabs samples decoded / failed and the current music bed (null before the first gesture) */
+  audioSamples: () => sound.samplesStatus(),
   applyInput: (input: StepInput) => stepOnce(input),
   advance: (n: number, input?: StepInput) => { for (let i = 0; i < n; i++) stepOnce(input); return summary(); },
   stepFrames: (n: number, input?: StepInput) => { for (let i = 0; i < n; i++) stepOnce(input); render(); updateHud(); return summary(); },

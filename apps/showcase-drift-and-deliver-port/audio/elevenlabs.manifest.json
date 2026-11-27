@@ -1,0 +1,426 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "gridlock-courier",
+  "entries": [
+    {
+      "id": "delivered",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cd47b55ce3c6f445",
+      "prompt": "Parcel delivered success jingle for an arcade driving game: cheerful bicycle-bell ding followed by a bright rising synth-brass and glockenspiel flourish, rewarding, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:32.525Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -13.86,
+      "sourceTruePeakDb": -0.43,
+      "gainDb": -0.57,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/delivered.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/delivered.m4a",
+        "url": "/packs/gridlock-courier/delivered.{format}"
+      },
+      "sha256": {
+        "source": "a84cde0d4b7df9d9681bf2c6c7e58620c24c382ea8395a92d40452780b4d2b16",
+        "opus": "8a4eaf911cb3942fd97a5c96ebfd2b1f8be2a7ef1ca3629336e61dc873de9eb2",
+        "m4a": "9a2a8e409c3c33688deae4cbebef6460048c435dc42190e8d68a9f02122b96ad"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "engine-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "fb47384f90f7d993",
+      "prompt": "Small four-cylinder hatchback car engine at steady mid revs, smooth continuous exhaust hum and intake note, constant pitch, recorded from behind the car, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:39.392Z",
+      "durationSeconds": 4,
+      "sourceLufs": -9.86,
+      "sourceTruePeakDb": -0.3,
+      "gainDb": -10.14,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/engine-loop.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/engine-loop.m4a",
+        "url": "/packs/gridlock-courier/engine-loop.{format}"
+      },
+      "sha256": {
+        "source": "e4c1202e7d1d3ab0ed3b9eb72e0ad111accdcb273512079164c8561367c4a008",
+        "opus": "8ee6af41c1f79ee3c30923028cf50db3c17a22988f469248e0a8d04dc47461bd",
+        "m4a": "0af99841bb80c42f8c9b7995cd01fc41fa954dc3bf4002b012f0381b0190ce90"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "37e47e4b4477c7a2",
+      "prompt": "Upbeat retro city-pop driving groove for an arcade courier racing through a sunny pastel harbour town at golden hour: slap electric bass, clean funky guitar chops, bright analog synth brass stabs, punchy live drum kit with open hi-hats, warm electric piano, 116 BPM, energetic and sunny, high energy but uncluttered, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:04.507Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -13.23,
+      "sourceTruePeakDb": 0.04,
+      "gainDb": -2.77,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/music-main.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/music-main.m4a",
+        "url": "/packs/gridlock-courier/music-main.{format}"
+      },
+      "sha256": {
+        "source": "7b36343606272dcca6c2bfdbd7edfdf448f88aa4ae756d5aefbec5803361faa3",
+        "opus": "9583f66a6c1e69ba76a1dbffa5d25fcbcc9338906988d686118450548437cc58",
+        "m4a": "8734d417b8ef7c0f8946cdbc71c5c6cd6a7fca2da2caae9e00eb30dad0661112"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "2f9e645181fd9c74",
+      "prompt": "Relaxed retro city-pop lounge loop for an arcade driving game title screen at blue hour by the harbour: mellow electric piano chords, soft fretless bass, brushed drum machine, gentle synth pad and a light guitar melody, 96 BPM, warm, nostalgic, low energy, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:15.097Z",
+      "durationSeconds": 48.091,
+      "sourceLufs": -14.77,
+      "sourceTruePeakDb": -0.75,
+      "gainDb": -1.23,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/music-title.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/music-title.m4a",
+        "url": "/packs/gridlock-courier/music-title.{format}"
+      },
+      "sha256": {
+        "source": "0d26d4fb7e9199307e0230b3f8808b405e31b382573528a40cc1ceb7ec9d3bd7",
+        "opus": "ce1593b59beb4604d66130e374d06a938716bc1897f4b0da4942bff7cddc703b",
+        "m4a": "89c8cd3ce94dd8d260ed6a64b16605f402b714b72b8f3b7074bed1890fc67dc2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup-coin-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "966a019a967ce24e",
+      "prompt": "Bright arcade coin pickup chime, two quick rising glassy bell notes, clean and sparkly, close and dry, game UI sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:22.379Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -16.68,
+      "sourceTruePeakDb": -4.83,
+      "gainDb": 3.83,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/pickup-coin-1.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/pickup-coin-1.m4a",
+        "url": "/packs/gridlock-courier/pickup-coin-1.{format}"
+      },
+      "sha256": {
+        "source": "9043eb08e1b25ae656f1c6bae95f63e553fee9741b03398040f18c393a8f0b1e",
+        "opus": "d31dc75c9f9fc064f76af5a88456f7a8bf542b83c274f322320d1e8f05b70ac6",
+        "m4a": "1b5924ffb32f0a00ed66ce47e7b0512f39d003f991a85b7b067c630fa5763b4c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup-coin-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d62a14a9dc755099",
+      "prompt": "Bright arcade coin collect sound, short rising two-note marimba and glockenspiel ping, cheerful, close and dry, game UI sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:24.281Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -23.65,
+      "sourceTruePeakDb": -8.99,
+      "gainDb": 7.99,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/pickup-coin-2.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/pickup-coin-2.m4a",
+        "url": "/packs/gridlock-courier/pickup-coin-2.{format}"
+      },
+      "sha256": {
+        "source": "114f69b1e1804a77ce992063e3974971aa2b078ef29770214557e562febe554f",
+        "opus": "4ae13a8056aa3ca543d4840311131d875d26e70b45678b83d5bf818db6de532c",
+        "m4a": "52ccfba08704bb12c8cd62b88ce72d9d7b283fddf80d84ee034735ec76923f08"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup-coin-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2d13adc43bae63ee",
+      "prompt": "Sparkly arcade token pickup, quick metallic bell ding with a tiny shimmer tail, upbeat, close and dry, game UI sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:26.217Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -19.51,
+      "sourceTruePeakDb": -7.07,
+      "gainDb": 6.07,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/pickup-coin-3.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/pickup-coin-3.m4a",
+        "url": "/packs/gridlock-courier/pickup-coin-3.{format}"
+      },
+      "sha256": {
+        "source": "201218249b0968ff187478f202ed1032129b2a6ac8adf7cc3a8faf4b7e7703cd",
+        "opus": "bff9a85331b7c7cec603576f8623a0a15dd961b6a0683dafdf35dcab9bfc3ee1",
+        "m4a": "cfd8a92500dfd7facd2db99078681d7625a6f6d98c9aa3e74d77768e0645c00b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup-heart",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6a144a7852e29d77",
+      "prompt": "Warm arcade health pickup, soft two-note rising mallet chime with a gentle round pad swell, friendly, close and dry, game UI sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:29.750Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -25.07,
+      "sourceTruePeakDb": -7.61,
+      "gainDb": 6.61,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/pickup-heart.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/pickup-heart.m4a",
+        "url": "/packs/gridlock-courier/pickup-heart.{format}"
+      },
+      "sha256": {
+        "source": "52040c92c6c75f8f430cac5ff027b71f4e48a1ff640b91496046e667f7d62864",
+        "opus": "92d0412f31d855235e2e6f0aef87111ae7a3fa9a78b657dd648408b256e03c39",
+        "m4a": "890463f6450cab1d9bc3097e7dd856ddff119a8b00080bf09cd4f09d5dc882c6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup-star",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2ef5cfbee896abc0",
+      "prompt": "Arcade star bonus pickup, fast rising four-note glockenspiel and synth bell arpeggio ending on a bright shimmering chord, joyful, close and dry, game reward sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:28.074Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -22.4,
+      "sourceTruePeakDb": -4.67,
+      "gainDb": 3.67,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/pickup-star.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/pickup-star.m4a",
+        "url": "/packs/gridlock-courier/pickup-star.{format}"
+      },
+      "sha256": {
+        "source": "d8db960487eb6ae81369699c00da772bd52618e4ee0b9c6affad1a2434862d4f",
+        "opus": "a35b3de7b2ea71bedccf1f6005fbd44cbf0349c9cc0df755f237379939af2240",
+        "m4a": "a36223021c7f7ada30139a7f80b4a24b373860f48d4e9ab2f28cc583f3ad5251"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rush-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "b2a8dea22dd7f657",
+      "prompt": "Nitro boost rushing air, steady high-speed wind roar with a turbo whoosh hiss, constant intensity, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:45.103Z",
+      "durationSeconds": 3,
+      "sourceLufs": -8.73,
+      "sourceTruePeakDb": 0.12,
+      "gainDb": -11.27,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/rush-loop.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/rush-loop.m4a",
+        "url": "/packs/gridlock-courier/rush-loop.{format}"
+      },
+      "sha256": {
+        "source": "e64bbad8ef89fbf8f0c94b0adbb6965c4ed0fa13b406d29191c5af91f16d188d",
+        "opus": "be1c72c754a4404f8d8b3b5f3ebfabf1af0ec718c03d280bf64b94b4e0ea3bc0",
+        "m4a": "c21c7a8aed3e65f4762cbc9c1944913acc3a59308818a7e1065eee4d4f79c430"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "squeal-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "bb13e69438c522b7",
+      "prompt": "Continuous car tyre squeal while drifting on dry asphalt, steady high rubber screech, constant level, exterior, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:42.177Z",
+      "durationSeconds": 3,
+      "sourceLufs": -11.99,
+      "sourceTruePeakDb": -1.34,
+      "gainDb": -8.01,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/squeal-loop.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/squeal-loop.m4a",
+        "url": "/packs/gridlock-courier/squeal-loop.{format}"
+      },
+      "sha256": {
+        "source": "87c223128b9a558a6220235484796ce2dd84d76ea664c35773d98febb175ec61",
+        "opus": "36df860317f33e592a0c93984032d40c827db033790d4f4a65223cb36d734d77",
+        "m4a": "9b53ec9561bf95e7c87b307d7f2a38a119f7eb609016ffb3fab7be11802965b5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-results",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "7c668eb1b83a0d58",
+      "prompt": "Short triumphant retro city-pop end-of-shift sting: synth brass fanfare, slap bass run and a drum fill landing on a bright sustained major chord with electric piano, 116 BPM, celebratory, instrumental, clean ending with a natural tail, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:19.773Z",
+      "durationSeconds": 9.091,
+      "sourceLufs": -12.76,
+      "sourceTruePeakDb": -0.83,
+      "gainDb": -3.24,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/sting-results.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/sting-results.m4a",
+        "url": "/packs/gridlock-courier/sting-results.{format}"
+      },
+      "sha256": {
+        "source": "8160ed3a2dc7fe909f01fffe5ae82af190398e43fafe7e30f4193a0728f34077",
+        "opus": "2162661611118d3cd068cd52fb1e20199d209cb32dc0df52efb60608a8c1d230",
+        "m4a": "3409076d1ce98780c5c065f0092c7811b035a957104ddd74e14057249c0c3d44"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "thud-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0a4688d070b0d3f8",
+      "prompt": "Small hatchback car bumping into another car at low speed, dull hollow sheet-metal thump with a plastic bumper knock, short, exterior city street, no glass breaking",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:34.348Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -18.35,
+      "sourceTruePeakDb": -0.33,
+      "gainDb": -0.67,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/thud-1.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/thud-1.m4a",
+        "url": "/packs/gridlock-courier/thud-1.{format}"
+      },
+      "sha256": {
+        "source": "fbe1a17a838eb130a50b128c5c7878f3eacba604a493edea66009a4d0ab291a0",
+        "opus": "496b4d6489250c162ff62e5f41dc6f7408fe38e0876759b0cc72d7748bf5fb59",
+        "m4a": "8aef02819fe3d6ef1fddcfca7f5bb9b0a25ae7bf6b2d931ea0f564099435bb3c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "thud-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "141d110877188bf5",
+      "prompt": "Light fender-bender knock between two compact cars, muted body-panel thud and bumper scrape, short, exterior street, no glass",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:36.247Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -22.81,
+      "sourceTruePeakDb": -1.97,
+      "gainDb": 0.97,
+      "files": {
+        "opus": "assets/packs/gridlock-courier/thud-2.opus.webm",
+        "m4a": "assets/packs/gridlock-courier/thud-2.m4a",
+        "url": "/packs/gridlock-courier/thud-2.{format}"
+      },
+      "sha256": {
+        "source": "6dffda85659985ec67f4d018e5c05890cfc347dcbfa97dd85279e6999980eed1",
+        "opus": "6a0526c714ff4f084990936e54fa7c000551da457b2bb5c59adde2670eff7776",
+        "m4a": "d4db269e6026814d93a5b749291513d2a6e144ad6c11e1507f5d61c21967b26c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

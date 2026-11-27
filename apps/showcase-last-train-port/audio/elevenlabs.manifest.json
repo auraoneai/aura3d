@@ -1,0 +1,546 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "lamplight-line",
+  "entries": [
+    {
+      "id": "arrive",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "dc34373dbfc3a8d8",
+      "prompt": "Tram arriving at a station, soft three-note station chime with a gentle brake sigh and air release, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:46.446Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -18.61,
+      "sourceTruePeakDb": -8.25,
+      "gainDb": 7.25,
+      "files": {
+        "opus": "assets/packs/lamplight-line/arrive.opus.webm",
+        "m4a": "assets/packs/lamplight-line/arrive.m4a",
+        "url": "/packs/lamplight-line/arrive.{format}"
+      },
+      "sha256": {
+        "source": "92712f93ede90681383a2470e92022fa059f686be6e5016d2d60464424f2d6b2",
+        "opus": "4527ab08c9eed5f1d9124b3ee8f9ed3f263c885303a75fabe0a1e106f5926746",
+        "m4a": "eb51355c4aa6b92dce0bfec0dad2c1d70a892c96251ad5e2846a5ae367ac90fb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "clack-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "80770e108a6253ad",
+      "prompt": "Single tram wheel clack over a rail joint, short metallic click-clack, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:57.109Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -21.95,
+      "sourceTruePeakDb": -2.59,
+      "gainDb": 1.59,
+      "files": {
+        "opus": "assets/packs/lamplight-line/clack-1.opus.webm",
+        "m4a": "assets/packs/lamplight-line/clack-1.m4a",
+        "url": "/packs/lamplight-line/clack-1.{format}"
+      },
+      "sha256": {
+        "source": "b3ba857f7f3e5c2808af3ae08897f4ea568c3c4d2c4d28b9629e09b6101b30a3",
+        "opus": "d941c0df624eef4c685dd4d9bbf2e16c0ae7410ec18eb9859d0982ce87fe0c6d",
+        "m4a": "b2dd2dfd3ff2821b35b3e8d8794c9cde8a23b3e3b6c65ec768545892080f9fd4"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "clack-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "64ff61ca7fca66dc",
+      "prompt": "Single steel wheel striking a rail joint, sharp metallic knock, short, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:59.463Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -53.78,
+      "sourceTruePeakDb": -36.99,
+      "gainDb": 35.99,
+      "files": {
+        "opus": "assets/packs/lamplight-line/clack-2.opus.webm",
+        "m4a": "assets/packs/lamplight-line/clack-2.m4a",
+        "url": "/packs/lamplight-line/clack-2.{format}"
+      },
+      "sha256": {
+        "source": "938d05dd242e5349e90a0e41a44fd414c702a87f70e8d0cb669b2f1182924312",
+        "opus": "adb75a1fe20002f2fe63825533de597fa9db8d0ed8bc17ec633262abac9982f6",
+        "m4a": "694ef7a1807c548874be45b25111487356a425457a9d666056fe05b8d398d02a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "clack-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "46b1f207742f8597",
+      "prompt": "Rail joint thump under a light tram, short dull metallic clack, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:01.170Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -28.19,
+      "sourceTruePeakDb": -9.11,
+      "gainDb": 8.11,
+      "files": {
+        "opus": "assets/packs/lamplight-line/clack-3.opus.webm",
+        "m4a": "assets/packs/lamplight-line/clack-3.m4a",
+        "url": "/packs/lamplight-line/clack-3.{format}"
+      },
+      "sha256": {
+        "source": "052b0e6ff69ef45791395e98b7109644bd841d67eb1fb8407639cb958f170e70",
+        "opus": "4fe5d48aa080f90e7f207eb8369517a728cab3c9b9a5803f15f2ea1f06863e8d",
+        "m4a": "72750c2547bda778aa466d3463fbd613b0aa0255d4129bee875a7bcd9a4e370a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "depart",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fe1de09723a8c24c",
+      "prompt": "Vintage tram departure signal, two short brass bell clangs and a gentle electric motor wind-up, street, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:44.336Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -12.23,
+      "sourceTruePeakDb": 0.05,
+      "gainDb": -1.05,
+      "files": {
+        "opus": "assets/packs/lamplight-line/depart.opus.webm",
+        "m4a": "assets/packs/lamplight-line/depart.m4a",
+        "url": "/packs/lamplight-line/depart.{format}"
+      },
+      "sha256": {
+        "source": "5fc24634d4a940760657389c153f4ec274f6edb528aea26e9002672fbb58e1ec",
+        "opus": "a3c5e059f9fe312377bcc81477f83d32c275cf726027c48a56129cb3c2feac4f",
+        "m4a": "4a7b36ef82ccd03b1993e9448ec191493f70bdbe300d635bb20e2b7d71ae055c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "doors",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a63d97f4a6874277",
+      "prompt": "Old tram doors opening, two-tone soft door chime followed by a pneumatic hiss and sliding wooden-and-brass door rumble, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:42.286Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -11.22,
+      "sourceTruePeakDb": -1.06,
+      "gainDb": 0.06,
+      "files": {
+        "opus": "assets/packs/lamplight-line/doors.opus.webm",
+        "m4a": "assets/packs/lamplight-line/doors.m4a",
+        "url": "/packs/lamplight-line/doors.{format}"
+      },
+      "sha256": {
+        "source": "257779dcefb3e4609185e460a287b840e1a64147e91b5c64ba12f67ec4be6dc7",
+        "opus": "ba753b5f740c6f292d70ed68d8664b63e2f333e358b49d189330e0b1ace366f5",
+        "m4a": "89e1218fccd0d35b257eeae4dcbb688555d67c847b1da02ee7f58c138bd150fa"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fare-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cdd105cc64276054",
+      "prompt": "Coins dropping into a brass fare box, short bright metallic clink, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:47.805Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -20.22,
+      "sourceTruePeakDb": -7.02,
+      "gainDb": 6.02,
+      "files": {
+        "opus": "assets/packs/lamplight-line/fare-1.opus.webm",
+        "m4a": "assets/packs/lamplight-line/fare-1.m4a",
+        "url": "/packs/lamplight-line/fare-1.{format}"
+      },
+      "sha256": {
+        "source": "5fc9bc6c87731f734b309e0e75df34d64f3a9c5e424bd704a4c5faacdfee3125",
+        "opus": "9a507701d3909780ce9a82c393cbfd192bd2869c0e49aa72ad546d73eeaeb094",
+        "m4a": "50b3ae5cfe2bba88478f79a244c4893b8755641a54dabd6917477a267cfd38bb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fare-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8b6c650713610b2f",
+      "prompt": "Paper ticket punched by a conductor's clipper with a small coin clink, short, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:49.575Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -32.03,
+      "sourceTruePeakDb": -16.45,
+      "gainDb": 15.45,
+      "files": {
+        "opus": "assets/packs/lamplight-line/fare-2.opus.webm",
+        "m4a": "assets/packs/lamplight-line/fare-2.m4a",
+        "url": "/packs/lamplight-line/fare-2.{format}"
+      },
+      "sha256": {
+        "source": "bf4aa561ceb358a7ebb3169be26a1e89df26e1a1509fd75e1f38ab3d8d88f300",
+        "opus": "f4d735922792ebec3bd4d1b9d7028002b45b0af9e33af5e1eae2a43c97b57494",
+        "m4a": "6271df435d9700a3b3a7fb4885a3ec416e792d2b34f6de1badca2192716f8b2f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "lost",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c9fc4780a7548027",
+      "prompt": "Passenger stumbles as the tram lurches, a short disappointed descending muted trombone slide with a luggage thump",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:53.710Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -11.9,
+      "sourceTruePeakDb": -0.08,
+      "gainDb": -0.92,
+      "files": {
+        "opus": "assets/packs/lamplight-line/lost.opus.webm",
+        "m4a": "assets/packs/lamplight-line/lost.m4a",
+        "url": "/packs/lamplight-line/lost.{format}"
+      },
+      "sha256": {
+        "source": "8f131c06745e51ed9a4e9a93ae96ecaec7ad8068c724e06284a78ad333a4b87b",
+        "opus": "43cbc28c11c18bae4757eaf2f35fe3c7bcddeadbb85d7a8f1537c8a882c5c47b",
+        "m4a": "599d6a915f93a732b1e06aec1a0f40ad12a317fe936dbf12e70b1e534d90a5d5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "e51140a2a79d9f0e",
+      "prompt": "Gentle seaside tram-ride music through lamplit coastal towns: warm accordion melody, nylon-string guitar arpeggios, soft upright bass, light brushed percussion and a celesta countermelody, 84 BPM, nostalgic, cosy and unhurried, instrumental, seamless loop, mixed as a quiet background bed under train sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:20.819Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -15.51,
+      "sourceTruePeakDb": -0.22,
+      "gainDb": -0.78,
+      "files": {
+        "opus": "assets/packs/lamplight-line/music-main.opus.webm",
+        "m4a": "assets/packs/lamplight-line/music-main.m4a",
+        "url": "/packs/lamplight-line/music-main.{format}"
+      },
+      "sha256": {
+        "source": "b84cfbbcfb5fcf2233178c0814c47f32fd6af398588700e886fb1685cb33474b",
+        "opus": "2599054db04d8784aa8a4df4d18f6c5924756e40e7f9c4be41b5b104e80a6b8a",
+        "m4a": "02befd0c447177aaee404f3c9c764b9ff6d6066f2817e29af7da6858a83f7e78"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "665b6eaa51867725",
+      "prompt": "Quiet evening title-screen waltz for a seaside tram game: soft music-box and celesta melody, warm accordion chords, gentle upright bass, distant sea breeze feel, 76 BPM, tender and nostalgic, low energy, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:33.967Z",
+      "durationSeconds": 48.091,
+      "sourceLufs": -15.2,
+      "sourceTruePeakDb": -0.84,
+      "gainDb": -0.8,
+      "files": {
+        "opus": "assets/packs/lamplight-line/music-title.opus.webm",
+        "m4a": "assets/packs/lamplight-line/music-title.m4a",
+        "url": "/packs/lamplight-line/music-title.{format}"
+      },
+      "sha256": {
+        "source": "f1126118e239d25ceba1738f51000e00964217215b6582eb310d188cbabd4e2f",
+        "opus": "c9a5fb280875578c2685a6cfa10ee1342a027b0ec79fec79bdaaed220655a99f",
+        "m4a": "3e0c573ce63eec667cd3b62cbd570c437464246fa1602d90d2f4461165ca1380"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "precision-chime",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "41bc939bb95a613e",
+      "prompt": "Precision stop award, three quick ascending brass station-bell strikes with a warm ring, rewarding, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:55.645Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -22.32,
+      "sourceTruePeakDb": -9.58,
+      "gainDb": 8.58,
+      "files": {
+        "opus": "assets/packs/lamplight-line/precision-chime.opus.webm",
+        "m4a": "assets/packs/lamplight-line/precision-chime.m4a",
+        "url": "/packs/lamplight-line/precision-chime.{format}"
+      },
+      "sha256": {
+        "source": "d86b6f4dddc71281f319cb6fceb6d99d857dcb92a3842b1b1f0c616905a72fe3",
+        "opus": "02ca90b9bb7f7b2fbeceb2adeb8cbc3d11c9fa6100eafed9cd799aea677835c0",
+        "m4a": "bf42115ffd580d1a77081f085428d9da968e74bc543dcb7180023850540f5c54"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rain-loop",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "7fbe82f64532d1e5",
+      "prompt": "Steady light rain falling on a tram roof and cobbled street, continuous soft hiss and patter, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:13.810Z",
+      "durationSeconds": 5,
+      "sourceLufs": -17.42,
+      "sourceTruePeakDb": -8.53,
+      "gainDb": -2.58,
+      "files": {
+        "opus": "assets/packs/lamplight-line/rain-loop.opus.webm",
+        "m4a": "assets/packs/lamplight-line/rain-loop.m4a",
+        "url": "/packs/lamplight-line/rain-loop.{format}"
+      },
+      "sha256": {
+        "source": "2339a18329d3baaee6dabd9d5d795e452c5d2a836a7e257a35fd90035e8a3f93",
+        "opus": "4bfc34efb398abdf4f7be62ddd1814aed4b9449c99f8d80bc2b6eff6fa4f40d8",
+        "m4a": "aaede530b08e466a8e8a6d77593329505eb1d27e67f9b955c56501569dbbb29b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rumble-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "a01fd0c1bc0b7cf4",
+      "prompt": "Steady low rumble of a small electric tram rolling on steel rails, continuous wheel roll and motor hum, constant speed, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:05.349Z",
+      "durationSeconds": 5,
+      "sourceLufs": -19.79,
+      "sourceTruePeakDb": -8.71,
+      "gainDb": -0.21,
+      "files": {
+        "opus": "assets/packs/lamplight-line/rumble-loop.opus.webm",
+        "m4a": "assets/packs/lamplight-line/rumble-loop.m4a",
+        "url": "/packs/lamplight-line/rumble-loop.{format}"
+      },
+      "sha256": {
+        "source": "01ac9428c230d4c784c5e9fed2401422dc692f381a84ef78cd135420c57801f7",
+        "opus": "260663a5c19f6b48134692b0aaf56fe825baa0b32fee3564f3375140c7188f02",
+        "m4a": "0ee9e1ba058d34fe4ebdca7321856791dd416e1f11e1d0b1442204522158a2dd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "squeal-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "6b11d30166df7484",
+      "prompt": "Continuous high steel wheel flange squeal of a tram taking a tight curve, steady metallic screech, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:17.030Z",
+      "durationSeconds": 3,
+      "sourceLufs": -7.55,
+      "sourceTruePeakDb": 0.11,
+      "gainDb": -12.45,
+      "files": {
+        "opus": "assets/packs/lamplight-line/squeal-loop.opus.webm",
+        "m4a": "assets/packs/lamplight-line/squeal-loop.m4a",
+        "url": "/packs/lamplight-line/squeal-loop.{format}"
+      },
+      "sha256": {
+        "source": "6023456b1a4da9d0800b00b8c7c5eac129f6956ac306ee9e0d5bd36e9ef268d0",
+        "opus": "81b81c421859400199732046a482ba58654b86dfce7427f5140f85a946c54a17",
+        "m4a": "c38dfa81e126393f9c49b3ed52c3d276d1d6cb7049c84d1c640b7178cfa9226b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-complete",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "3a599cbc34cbd3cc",
+      "prompt": "Short warm end-of-service sting for a seaside tram game: accordion and guitar flourish rising to a bright sustained major chord with celesta and a soft bell, satisfied and gentle, instrumental, clean ending, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:39.891Z",
+      "durationSeconds": 7.053,
+      "sourceLufs": -12.88,
+      "sourceTruePeakDb": -1.28,
+      "gainDb": -3.12,
+      "files": {
+        "opus": "assets/packs/lamplight-line/sting-complete.opus.webm",
+        "m4a": "assets/packs/lamplight-line/sting-complete.m4a",
+        "url": "/packs/lamplight-line/sting-complete.{format}"
+      },
+      "sha256": {
+        "source": "8b5c8bb94f5e945697feeed1df96b79ac22b3afc7314db3b13070d4b3d10f07d",
+        "opus": "4d15a31fe4b3bd1cc29dabf46981fc42735bbadad672d4a5ade2af772ca27427",
+        "m4a": "24cfd38c334d280ac9b18db690a2baaa959d69a7e57237094f346337ac1b7128"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "tip",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1a27c5204f7da236",
+      "prompt": "Passenger tip reward, quick rising four-note celesta and small bell sparkle, delighted, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:51.743Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -28.35,
+      "sourceTruePeakDb": -16.9,
+      "gainDb": 15.9,
+      "files": {
+        "opus": "assets/packs/lamplight-line/tip.opus.webm",
+        "m4a": "assets/packs/lamplight-line/tip.m4a",
+        "url": "/packs/lamplight-line/tip.{format}"
+      },
+      "sha256": {
+        "source": "c089e20a5021eef366f3f87b0679d60316bdff2983229406bbf4164a2280fb2c",
+        "opus": "819516dc2d907ebe669506c983a9ffe00b97e22551f199bfcee6fe40f7384c05",
+        "m4a": "f32a2503df0226c57017b063c9db9b4407490c72e079dd230eec8ce7bccc364c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind-loop",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "ee64144560d27167",
+      "prompt": "Soft sea breeze blowing past an open-sided tram, steady gentle coastal wind, no gusts, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:09.586Z",
+      "durationSeconds": 5,
+      "sourceLufs": -25.06,
+      "sourceTruePeakDb": -1.23,
+      "gainDb": 0.23,
+      "files": {
+        "opus": "assets/packs/lamplight-line/wind-loop.opus.webm",
+        "m4a": "assets/packs/lamplight-line/wind-loop.m4a",
+        "url": "/packs/lamplight-line/wind-loop.{format}"
+      },
+      "sha256": {
+        "source": "02f8dd61855704b27fd687e074d9b5dd27b4680202cc2790320409c90cecddf2",
+        "opus": "62373fc28f53e05212ded3eb052e6a94f913147ff523688c7803f4c559f2651f",
+        "m4a": "1c506d008fa80a81f4ee949fa0eb996e32b9332201aaff45eb8138cbe166cf35"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

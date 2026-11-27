@@ -1,0 +1,18 @@
+{
+  "game": "chroma-roll",
+  "music": [
+    { "id": "music-main", "seconds": 90, "loop": true, "prompt": "Cheerful fairground paint festival theme for a rolling ball arcade game at sunset: bouncy bass, crisp funky drum kit with tambourine, plucky ukulele and glockenspiel arpeggios in C major, playful brass stabs, 132 BPM, joyful and colourful, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" }
+  ],
+  "sfx": [
+    { "id": "match", "seconds": 0.5, "influence": 0.6, "prompt": "Matching paint gate passed, wet paint splat with a bright cheerful bell pluck, toon arcade, close and dry" },
+    { "id": "perfect", "seconds": 0.7, "influence": 0.6, "prompt": "Perfect paint gate, juicy paint splash with a sparkling rising glockenspiel flourish, rewarding, toon arcade" },
+    { "id": "hit", "seconds": 0.7, "influence": 0.6, "prompt": "Rolling ball hitting the wrong colour wall, rubbery thud with a sad cartoon descending wobble, toon arcade, dry" },
+    { "id": "block", "seconds": 0.6, "influence": 0.6, "prompt": "Bubble shield popping as it absorbs a hit, bright pop with a springy metallic ping, toon arcade, clean" },
+    { "id": "pickup", "seconds": 0.8, "influence": 0.6, "prompt": "Power-up pickup at a fairground, sparkling rising chime run with a soft whoosh, cheerful, toon arcade, clean" },
+    { "id": "switch", "seconds": 0.5, "influence": 0.6, "prompt": "Ball changing paint colour, short squishy paint swirl with a bright upward chirp, toon arcade, clean and dry" },
+    { "id": "burst", "seconds": 1.5, "influence": 0.55, "prompt": "Huge paint bomb burst, big wet splatter explosion with a deep cartoon boom and droplets raining down, punchy" },
+    { "id": "milestone", "seconds": 1.2, "influence": 0.6, "prompt": "Score milestone, quick rising four-note glockenspiel and brass fanfare, fairground celebration, no voices" },
+    { "id": "gameover", "seconds": 1.5, "influence": 0.6, "prompt": "Gentle toon game over sting, two descending soft xylophone notes with a deflating slide whistle, light and friendly" },
+    { "id": "start", "seconds": 0.8, "influence": 0.6, "prompt": "Round start, three-note rising bright xylophone fanfare with a paint swoosh, upbeat, toon arcade, clean" }
+  ]
+}

@@ -1,0 +1,846 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "iron-crown",
+  "entries": [
+    {
+      "id": "amb-city-day",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "92159ed98d142ef1",
+      "prompt": "Busy tropical river dock in the daytime, water lapping on wooden pilings, distant boat engines and market chatter, gulls far off, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:58.749Z",
+      "durationSeconds": 12,
+      "sourceLufs": -29.3,
+      "sourceTruePeakDb": -9.3,
+      "gainDb": 8.3,
+      "files": {
+        "opus": "assets/packs/iron-crown/amb-city-day.opus.webm",
+        "m4a": "assets/packs/iron-crown/amb-city-day.m4a",
+        "url": "/packs/iron-crown/amb-city-day.{format}"
+      },
+      "sha256": {
+        "source": "3254577e1dc7e6e50bfb1283e4fa627a422948d23167fdc0bc760db6aa2c9013",
+        "opus": "224228daae432cada1c573d9eb0739c5a977687f7124a1394a98e492fca59e78",
+        "m4a": "c718acc9472a9e4c15c709b71d64a805c109d11b65fe3d71cf9db08d7888c331"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "amb-city-night",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "73f879d2dd7380d0",
+      "prompt": "Rooftop high above a big city at night, distant traffic hum, faint sirens far away, light wind and buzzing neon signs, calm, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:52.868Z",
+      "durationSeconds": 12,
+      "sourceLufs": -39.18,
+      "sourceTruePeakDb": -25.93,
+      "gainDb": 19.18,
+      "files": {
+        "opus": "assets/packs/iron-crown/amb-city-night.opus.webm",
+        "m4a": "assets/packs/iron-crown/amb-city-night.m4a",
+        "url": "/packs/iron-crown/amb-city-night.{format}"
+      },
+      "sha256": {
+        "source": "806f87f2ad3e946cd72e3e10b8d4c9cbdd28072b226105384939b305b528ca9e",
+        "opus": "8bd91825b0387215016fd02a079da94fe207a6293c132672232df354a2849cdb",
+        "m4a": "a0f55e7eb963c9531a53774a57892a49a5d99151c83bc1a16374c2aafb9a47b5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "amb-crowd-arena",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "2d9afb2645cd2d6e",
+      "prompt": "Packed indoor fight arena crowd, large excited audience roaring and chanting in a huge hall, rumbling and energetic, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:18.847Z",
+      "durationSeconds": 12,
+      "sourceLufs": -12.3,
+      "sourceTruePeakDb": -1.7,
+      "gainDb": -7.7,
+      "files": {
+        "opus": "assets/packs/iron-crown/amb-crowd-arena.opus.webm",
+        "m4a": "assets/packs/iron-crown/amb-crowd-arena.m4a",
+        "url": "/packs/iron-crown/amb-crowd-arena.{format}"
+      },
+      "sha256": {
+        "source": "7960b95799588c44c2af220422c51e6adb932fae2dcd845de9bf1a3dee4da80b",
+        "opus": "85ea34dc267581b8462bfd275b0f4bd8960da957adf27939dce9647a21c41085",
+        "m4a": "40b9767ddf537d5f77036a61a8bba8e03485c4f45c7442cbf5c93f9e2d014494"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "amb-crowd-sports",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "97eaa81d1e2e97cf",
+      "prompt": "Ancient stone colosseum ruins at noon with a restless crowd murmuring and cheering at a distance, warm wind, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:03.962Z",
+      "durationSeconds": 12,
+      "sourceLufs": -13.15,
+      "sourceTruePeakDb": -0.83,
+      "gainDb": -6.85,
+      "files": {
+        "opus": "assets/packs/iron-crown/amb-crowd-sports.opus.webm",
+        "m4a": "assets/packs/iron-crown/amb-crowd-sports.m4a",
+        "url": "/packs/iron-crown/amb-crowd-sports.{format}"
+      },
+      "sha256": {
+        "source": "c9157f8a38f6ec9a08b6e19326ad752b3158e31ba94d68746793da1faa41b4d1",
+        "opus": "500d6096c8e91f09dc6a4a12feb5e8fff90382eb015ffe55bdb0b28aada6da5e",
+        "m4a": "07f580f7af56f97067b9a3d283d4dfcc9dae53dd7c75a9d12755f98f1e486092"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "amb-wind-high",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "4d2addbc0b5e6942",
+      "prompt": "High mountain monastery courtyard, cold howling wind over peaks, faint prayer flags flapping and a distant bronze bell, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:13.498Z",
+      "durationSeconds": 12,
+      "sourceLufs": -31.39,
+      "sourceTruePeakDb": -5.61,
+      "gainDb": 4.61,
+      "files": {
+        "opus": "assets/packs/iron-crown/amb-wind-high.opus.webm",
+        "m4a": "assets/packs/iron-crown/amb-wind-high.m4a",
+        "url": "/packs/iron-crown/amb-wind-high.{format}"
+      },
+      "sha256": {
+        "source": "704b7e175979661eb448c7154851b6faa512d74bab7e64a22219cbd5999233bc",
+        "opus": "e1c6cb7d900c822d573d0620d3620dab6dcb1ec12a9d96a519e61e13196d0a41",
+        "m4a": "c5790a1b9818e3d7f0caf99a11abe25c7106a571db68c89b3e6130ad95e789b0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "amb-wind-open",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "45d3e33a0151bcc1",
+      "prompt": "Open desert airbase runway, steady dry wind gusts, distant jet engine idle and a flapping windsock, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:08.708Z",
+      "durationSeconds": 12,
+      "sourceLufs": -29.77,
+      "sourceTruePeakDb": -6.53,
+      "gainDb": 5.53,
+      "files": {
+        "opus": "assets/packs/iron-crown/amb-wind-open.opus.webm",
+        "m4a": "assets/packs/iron-crown/amb-wind-open.m4a",
+        "url": "/packs/iron-crown/amb-wind-open.{format}"
+      },
+      "sha256": {
+        "source": "25ea70a611a99a30bf311ba4fb342a8ad8d3c9fecca8418cf83ca32646a54578",
+        "opus": "e9232a01ae7171b249185ae393540fc96953ac7d832d1f6c67be87df84bbc103",
+        "m4a": "972115fae7aab4670103a5dd83e62f31f9bc1f77d14288219ba64b093fa7c7b9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "blocked-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "abc610eced03e2b4",
+      "prompt": "Strike blocked by iron arm guards, sharp metallic clank with a dull padded thud, close-mic, dry fighting game",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:28.978Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -48.2,
+      "sourceTruePeakDb": -27.71,
+      "gainDb": 26.71,
+      "files": {
+        "opus": "assets/packs/iron-crown/blocked-1.opus.webm",
+        "m4a": "assets/packs/iron-crown/blocked-1.m4a",
+        "url": "/packs/iron-crown/blocked-1.{format}"
+      },
+      "sha256": {
+        "source": "25954ee529ff5311998c222aa7b59dd18f34184f5d0e99f4fe17ab7aa7ee89c5",
+        "opus": "ba8a72681cfb21c508151fd82dc4db20db9dcfcd6fd0770f015c072dbd7a65b7",
+        "m4a": "37f1f6508f13790df6822aa6a0e48f05f173dd9aed9cf808f4f00d73cbf1fe4b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "blocked-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5f5c1f09c93530e3",
+      "prompt": "Punch blocked on a forearm gauntlet, short metal clang and grunt-free cloth thump, close-mic, dry fighting game",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:31.310Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -14.79,
+      "sourceTruePeakDb": 0.44,
+      "gainDb": -1.44,
+      "files": {
+        "opus": "assets/packs/iron-crown/blocked-2.opus.webm",
+        "m4a": "assets/packs/iron-crown/blocked-2.m4a",
+        "url": "/packs/iron-crown/blocked-2.{format}"
+      },
+      "sha256": {
+        "source": "1ae09f43420d96181eec910e901a547d2bd6da55abf6d4216546e514a4d50eaa",
+        "opus": "16aef34764d40f946074569017439b76d6a7a126594d00dd67d0e112b9f4c713",
+        "m4a": "dc7f5b31ed321cfa52b529ca62034b6510866b9ead022e6f7f1a8863bfff881d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f3a15b2ee2f7fede",
+      "prompt": "Fast forward dash of a fighter, quick cloth swoosh and sharp foot scuff on stone floor, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:34.792Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.06,
+      "sourceTruePeakDb": -0.15,
+      "gainDb": -0.85,
+      "files": {
+        "opus": "assets/packs/iron-crown/dash.opus.webm",
+        "m4a": "assets/packs/iron-crown/dash.m4a",
+        "url": "/packs/iron-crown/dash.{format}"
+      },
+      "sha256": {
+        "source": "3a69bda3a9210e6b291eff41cb57e29acba045070831f47385c72419f43fabee",
+        "opus": "bad2e69a108330bdc52e54748ce588deebcbcc9267ceeb669b6e8b5fbeb97242",
+        "m4a": "4291cdd863d9b82a5db922a98fe8d6e5dfd962fc95a05cbd1fd15617c881fdb3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "denied",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "330bc0e80545df60",
+      "prompt": "Short low dull buzzer error tone, game menu action denied, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:25:47.551Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -25.89,
+      "sourceTruePeakDb": -10.5,
+      "gainDb": 9.5,
+      "files": {
+        "opus": "assets/packs/iron-crown/denied.opus.webm",
+        "m4a": "assets/packs/iron-crown/denied.m4a",
+        "url": "/packs/iron-crown/denied.{format}"
+      },
+      "sha256": {
+        "source": "3bd08dffd041dcdb86dda89b812c247e1c0be6f85062f7102665fd1a89604e09",
+        "opus": "6c896247adc47e065bb74d6026417eefa55cb1e4e7de42b2db3feeb21fab2995",
+        "m4a": "a7df90492ae4837538e02e48b82b9e2673a5f9aec4a5451ec7db878a58e73412"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fight",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "755ea38cdc3ae9a6",
+      "prompt": "Deep male arena announcer shouting the word Fight, booming and intense with large hall reverb, single word",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:45.081Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -9.57,
+      "sourceTruePeakDb": 0.04,
+      "gainDb": -1.04,
+      "files": {
+        "opus": "assets/packs/iron-crown/fight.opus.webm",
+        "m4a": "assets/packs/iron-crown/fight.m4a",
+        "url": "/packs/iron-crown/fight.{format}"
+      },
+      "sha256": {
+        "source": "500d8b159979b08eebafebd59bf3f52f14d10ad40f964788f70ce69a25855ec9",
+        "opus": "57f62371e1a3600c6fa074f2e6ab79db25a267954e897dda1a8077520c28d539",
+        "m4a": "49a0ad7b44723702886e1cb5c8feddf12b1e3e3ae9685c89c57ec53346780319"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "59057e49177c16d2",
+      "prompt": "Solid punch landing hard on a body, meaty thump with a sharp crack, close-mic, dry fighting game impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:18.997Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -12.35,
+      "sourceTruePeakDb": 0.61,
+      "gainDb": -1.61,
+      "files": {
+        "opus": "assets/packs/iron-crown/hit-1.opus.webm",
+        "m4a": "assets/packs/iron-crown/hit-1.m4a",
+        "url": "/packs/iron-crown/hit-1.{format}"
+      },
+      "sha256": {
+        "source": "271416ccb695f9dc498cc1985b8c21068ef66d595456fb42c81248865cd1718d",
+        "opus": "83f105850073ec715cf4a4e78a78eb76b785f9bf4cca403e03e10d9b88cf949a",
+        "m4a": "7e8180f1bcc52b30f0a4a757abfe30593419452a611036f4bc8f1ffeb4e1f457"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3ca5b1da41e01ac7",
+      "prompt": "Strong kick hitting a fighter's ribs, punchy deep smack, close-mic, dry fighting game impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:20.878Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -39.31,
+      "sourceTruePeakDb": -19.49,
+      "gainDb": 18.49,
+      "files": {
+        "opus": "assets/packs/iron-crown/hit-2.opus.webm",
+        "m4a": "assets/packs/iron-crown/hit-2.m4a",
+        "url": "/packs/iron-crown/hit-2.{format}"
+      },
+      "sha256": {
+        "source": "a63acfdafba6fcf7c41678c6cb72e08870e527f10d340d85b486dfb5fadd23d5",
+        "opus": "b6e6d9816e378c4bbcf28dd4872bb9161628eb24482c728582772beeadb6e24e",
+        "m4a": "83a6c2f9f7aee3aa9f86d89f89317f2f722e0c9454605b452192da9a37183285"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-heavy-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "01e786405b63d5ac",
+      "prompt": "Crushing heavy blow landing on a fighter, deep bone-jarring body thud with a cracking whip snap and low boom, close-mic, cinematic fighting game impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:23.071Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -10.1,
+      "sourceTruePeakDb": 0.32,
+      "gainDb": -1.32,
+      "files": {
+        "opus": "assets/packs/iron-crown/hit-heavy-1.opus.webm",
+        "m4a": "assets/packs/iron-crown/hit-heavy-1.m4a",
+        "url": "/packs/iron-crown/hit-heavy-1.{format}"
+      },
+      "sha256": {
+        "source": "f4105dfc61c58b7e54086357285f3777c98cb9f46bb892447701a3690ea886b5",
+        "opus": "a1f1165d6983c51ae9abae2a01235b7dc70c96d370e327f6192ddd59f6147cfc",
+        "m4a": "ccfa0d37fd0a379a1ca72ac1bca4454d04685d60eea8341e0a047aa79f927d34"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-heavy-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9d63063b0825a3c7",
+      "prompt": "Powerful roundhouse kick slamming into a body, huge meaty impact with a low thump tail, close-mic, cinematic fighting game impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:25.062Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -12.1,
+      "sourceTruePeakDb": 0.52,
+      "gainDb": -1.52,
+      "files": {
+        "opus": "assets/packs/iron-crown/hit-heavy-2.opus.webm",
+        "m4a": "assets/packs/iron-crown/hit-heavy-2.m4a",
+        "url": "/packs/iron-crown/hit-heavy-2.{format}"
+      },
+      "sha256": {
+        "source": "6419fcc043ca2f0631ab77f4feeaa9424ca2f062b894a99161c1d6ce399f0279",
+        "opus": "b0cbd062f0704f44deb65858d9c827f4b929dc9b1046e4c23fea2e5270ad59e3",
+        "m4a": "f265e6bc428bf9b5331a8365b7dd17187b4de8084ace3e5287fe25a00aa1a606"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-light-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1700794fc9d345d8",
+      "prompt": "Quick light punch landing on a body, sharp snappy fist slap on clothing, close-mic, dry fighting game impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:13.267Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.78,
+      "sourceTruePeakDb": 0.32,
+      "gainDb": -1.32,
+      "files": {
+        "opus": "assets/packs/iron-crown/hit-light-1.opus.webm",
+        "m4a": "assets/packs/iron-crown/hit-light-1.m4a",
+        "url": "/packs/iron-crown/hit-light-1.{format}"
+      },
+      "sha256": {
+        "source": "430ee5f15260255a6903f74cc5aa2c92a012dd009c1e0f18291107d54d143e55",
+        "opus": "acd628e568f652c09879e2903d861836cceae21147c1a8e0ce264a5d0a99ce90",
+        "m4a": "1ec5e2c59b56dd1800ba93f8dc06dab7c4950532770dbae46e85c6329190a4fc"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-light-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9a2343c83d9b1c98",
+      "prompt": "Fast jab hitting a fighter, crisp short flesh smack, close-mic, dry fighting game impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:14.938Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.11,
+      "sourceTruePeakDb": 0.77,
+      "gainDb": -1.77,
+      "files": {
+        "opus": "assets/packs/iron-crown/hit-light-2.opus.webm",
+        "m4a": "assets/packs/iron-crown/hit-light-2.m4a",
+        "url": "/packs/iron-crown/hit-light-2.{format}"
+      },
+      "sha256": {
+        "source": "4cac592d717f32e25bf680e5be80a66eee576077d07ecdb2cfb85037e6342ca8",
+        "opus": "c34951901e05f07a0cc3162bb47dd52de9fe519b6001d4774c08880986fa6047",
+        "m4a": "03b39bec14360c001656de9b6a69a48cc7def3ba049f04e46c45b4a76b171aa8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-light-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1b028d463284c083",
+      "prompt": "Light kick connecting with a torso, quick thwack with a cloth rustle, close-mic, dry fighting game impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:16.893Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -18.67,
+      "sourceTruePeakDb": 0.03,
+      "gainDb": -1.03,
+      "files": {
+        "opus": "assets/packs/iron-crown/hit-light-3.opus.webm",
+        "m4a": "assets/packs/iron-crown/hit-light-3.m4a",
+        "url": "/packs/iron-crown/hit-light-3.{format}"
+      },
+      "sha256": {
+        "source": "2995c6ed32c09851459c233bca9e4bd545bb66f06689059a7c3af8b4167f70cb",
+        "opus": "003d8a1c2b11c2b8cb3fe0e122fcf7873696ee0f7a472280a176ab155b11061a",
+        "m4a": "3cecd18f7aefbd8037425b15b9a9c9a7f5089f8fd708c8c6f67153e36981649a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-special",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3b71f773e30358af",
+      "prompt": "Super move strike connecting, massive impact with a burst of fiery energy, molten metal sparks crackling and a deep resonant boom, cinematic fighting game",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:26.807Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -11.73,
+      "sourceTruePeakDb": 1.03,
+      "gainDb": -2.03,
+      "files": {
+        "opus": "assets/packs/iron-crown/hit-special.opus.webm",
+        "m4a": "assets/packs/iron-crown/hit-special.m4a",
+        "url": "/packs/iron-crown/hit-special.{format}"
+      },
+      "sha256": {
+        "source": "16070003f081a44e5aa28338f7ff686c01d08a5d53191b5533aef3b6f5441b6f",
+        "opus": "35bce2f38326420d412db3889e662b5f32abd715bf7b3a9e98e775c076ebeefe",
+        "m4a": "878c18456d03890cd5f54d5955a2fe4e8eb5f003febd6a02ddf340a4e1fd0c40"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ko",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a1d7e1b7434bef94",
+      "prompt": "Knockout final blow in a fighting game: enormous impact boom with a metal anvil ring, slow-motion low whoosh and rumbling tail, cinematic",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:40.134Z",
+      "durationSeconds": 2,
+      "sourceLufs": -13.51,
+      "sourceTruePeakDb": 0.26,
+      "gainDb": -1.26,
+      "files": {
+        "opus": "assets/packs/iron-crown/ko.opus.webm",
+        "m4a": "assets/packs/iron-crown/ko.m4a",
+        "url": "/packs/iron-crown/ko.{format}"
+      },
+      "sha256": {
+        "source": "25278c818bfc3cf7bfab1a23d4cb70ec016ab0b8a923b730581766e7605decef",
+        "opus": "fe176da9c883c9f26bbbadea778ba36165d27952e7592f7a0697d0b75c3690dd",
+        "m4a": "af3b52bf40eb43b686f3c6262824750a322e8dd75923902e8a90ee0023a4c974"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ko-voice",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "16b62e2b6b684145",
+      "prompt": "Deep male arena announcer shouting the letters K O, booming and dramatic with large hall reverb, single shout",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:41.711Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -5.13,
+      "sourceTruePeakDb": 0.14,
+      "gainDb": -1.14,
+      "files": {
+        "opus": "assets/packs/iron-crown/ko-voice.opus.webm",
+        "m4a": "assets/packs/iron-crown/ko-voice.m4a",
+        "url": "/packs/iron-crown/ko-voice.{format}"
+      },
+      "sha256": {
+        "source": "178540ccd297b6294727f30232b210fd4b5609cfae30a3e2d5e87799a29258f1",
+        "opus": "8ba3d88bd230ffacb13f7cfc2e96b11d79ba3ba1635f09e93279233fa66139fe",
+        "m4a": "d560deb215435b8e6c7507d69b11c6ee667cac0f6ce629b6db86f4a383503d9b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "lose",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "a9379a2815c94d02",
+      "prompt": "Short dark fighting tournament defeat sting: low brass and cellos in a heavy falling minor phrase, single deep drum hit and metal clang fading out, grim, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:11.097Z",
+      "durationSeconds": 6.087,
+      "sourceLufs": -14.59,
+      "sourceTruePeakDb": -1.15,
+      "gainDb": -1.41,
+      "files": {
+        "opus": "assets/packs/iron-crown/lose.opus.webm",
+        "m4a": "assets/packs/iron-crown/lose.m4a",
+        "url": "/packs/iron-crown/lose.{format}"
+      },
+      "sha256": {
+        "source": "a53522941073ee214b5a5ab02901679fc70c708ec871ff94426fdf0b65aefb98",
+        "opus": "bec9cd2db0ba46e1cc8c8fc70d997a2562708449ac63307a98f6645f4efa5663",
+        "m4a": "ed3f1f9ee44a8da10531e0e9b409a544a021577377780c2ccba65a8a6a26b3d9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "8bf27813457baf99",
+      "prompt": "Dark industrial arena fight score for a tournament under a single spotlight: pounding taiko and big orchestral drums, distorted low cello and bass ostinato, hammered anvil metal percussion, brooding brass swells, gritty synth pulse, 140 BPM, tense, aggressive and focused, steady high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:02.186Z",
+      "durationSeconds": 120.033,
+      "sourceLufs": -12.37,
+      "sourceTruePeakDb": 0.87,
+      "gainDb": -3.63,
+      "files": {
+        "opus": "assets/packs/iron-crown/music-bed.opus.webm",
+        "m4a": "assets/packs/iron-crown/music-bed.m4a",
+        "url": "/packs/iron-crown/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "f6425785ce81ed72cc29ea66e08cf9e493529d49c3a25af5593a53902f543bbb",
+        "opus": "cb931af305f1944d735ae31521be49ba09afe2f93d3e41284f19aaace3035463",
+        "m4a": "b5c240d8ed05be94e32c120ac1e33d8d3febc739c03c35e2f373d5392ab47287"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "round",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1434d6e74c5a091d",
+      "prompt": "Deep male arena announcer calling out the word Round, booming and dramatic with large hall reverb, single word",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:43.464Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -9.15,
+      "sourceTruePeakDb": 0.11,
+      "gainDb": -1.11,
+      "files": {
+        "opus": "assets/packs/iron-crown/round.opus.webm",
+        "m4a": "assets/packs/iron-crown/round.m4a",
+        "url": "/packs/iron-crown/round.{format}"
+      },
+      "sha256": {
+        "source": "14eb16899f6fb128fda07d3e46249cc3ef767f6215967cb08953ba9b0f6a2b94",
+        "opus": "dffdecf5477e670d85cde31b17975ea9ec4c9d46f995a876c4a6bb8346780d33",
+        "m4a": "348bfaa5a538252035c6119b9e4309eeb4323cc77e5f881d9a269f22fd8d5e80"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "special",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cc0d4d725e79bc86",
+      "prompt": "Fighter powering up a special move, rising roar of forge fire and crackling energy ending in a sharp release whoosh, cinematic, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:32.948Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -9.1,
+      "sourceTruePeakDb": 0.54,
+      "gainDb": -1.54,
+      "files": {
+        "opus": "assets/packs/iron-crown/special.opus.webm",
+        "m4a": "assets/packs/iron-crown/special.m4a",
+        "url": "/packs/iron-crown/special.{format}"
+      },
+      "sha256": {
+        "source": "f6ea4c1fca17c9f1f6e8c1c146a65fff0bd0e64496021169aa07157f9ca040db",
+        "opus": "e978f30eeb01262aa3e88880bc1b70b6e532bdf039612ef0c72d53e4b2082f04",
+        "m4a": "6578c5bc87f19d897b079579df4c878ba1d56364f7d80245dc1bf5fa318f3a73"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "tech",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1bdf7ce4b4852681",
+      "prompt": "Throw broken in a fighting game, two fighters' hands slapping apart with a sharp clap and bright metallic ring, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:38.300Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -30.66,
+      "sourceTruePeakDb": -13.6,
+      "gainDb": 12.6,
+      "files": {
+        "opus": "assets/packs/iron-crown/tech.opus.webm",
+        "m4a": "assets/packs/iron-crown/tech.m4a",
+        "url": "/packs/iron-crown/tech.{format}"
+      },
+      "sha256": {
+        "source": "1a567d3a50154111703ae1bfd3ed2cd921852b434de5571cebd892081a8ba14c",
+        "opus": "7fdaace27f98e37a8fd59d5979e19f8491bc2c245f7eb3ad830c4a238efbfd64",
+        "m4a": "00c2c05d8a8e7417c5f6a01a14d6695c5996460d9e036f79e969d7949fa95ec7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "throw",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3f0f46ac176f0bc2",
+      "prompt": "Fighter grabbed and slammed to a stone floor, cloth grab rustle then a heavy body crash thud, close-mic, cinematic fighting game",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:36.513Z",
+      "durationSeconds": 1,
+      "sourceLufs": -16.06,
+      "sourceTruePeakDb": -0.09,
+      "gainDb": -0.91,
+      "files": {
+        "opus": "assets/packs/iron-crown/throw.opus.webm",
+        "m4a": "assets/packs/iron-crown/throw.m4a",
+        "url": "/packs/iron-crown/throw.{format}"
+      },
+      "sha256": {
+        "source": "7f0aace331f8766c7d52669fa1f6ec6701784e0bcc3d79761a0697d11f9da44f",
+        "opus": "ed6e1b43d2eb1ccdf1abd5b649312254f22115a22d7d144ff3335087aa59e18c",
+        "m4a": "4ca655e85ba7a06fab3a5c4d28ed99cac4f38c4d8fb1f8b69383f3947bcbf64a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "win",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "d181fc3ef108fe2d",
+      "prompt": "Short triumphant fighting tournament victory sting: huge brass fanfare over pounding taiko drums and an anvil strike, crowd-roar-like orchestral swell, heroic, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:21:07.015Z",
+      "durationSeconds": 6.087,
+      "sourceLufs": -11.41,
+      "sourceTruePeakDb": -1.72,
+      "gainDb": -4.59,
+      "files": {
+        "opus": "assets/packs/iron-crown/win.opus.webm",
+        "m4a": "assets/packs/iron-crown/win.m4a",
+        "url": "/packs/iron-crown/win.{format}"
+      },
+      "sha256": {
+        "source": "7b8e5385db117ffd51c2e10b55103efc70296564f032ec4cfcb773c2b28876b9",
+        "opus": "2e25cd4fa17c76e549d9896bf74a81b81127bf5b4d2a29331b7d0b19d4c7a57a",
+        "m4a": "b1b2d4adeba521f2667f6a3a2528271072d7bdf740fcb43eaf1e85e45067cf84"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

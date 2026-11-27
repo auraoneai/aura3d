@@ -1,0 +1,69 @@
+{
+  "game": "aura-links-3d",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Calm golf broadcast underscore for a coastal links tour: fingerpicked acoustic guitar, soft piano, warm cello, light shaker, 84 BPM, serene and refined, low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "drive",
+      "seconds": 0.8,
+      "influence": 0.75,
+      "prompt": "Titanium golf driver striking a golf ball off a tee, crisp high-pitched metallic ping and a fast whoosh away, close microphone, open coastal golf course, single shot"
+    },
+    {
+      "id": "putt",
+      "seconds": 0.5,
+      "influence": 0.75,
+      "prompt": "Golf putter gently tapping a golf ball on a green, soft clean click, close microphone, quiet outdoor course, single tap"
+    },
+    {
+      "id": "cup",
+      "seconds": 0.9,
+      "influence": 0.75,
+      "prompt": "Golf ball rolling in and dropping into the plastic cup at the bottom of the hole, hollow rattling clunk, close microphone, quiet outdoor green"
+    },
+    {
+      "id": "splash",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "prompt": "Golf ball plunging into a pond water hazard, small sharp plop splash, medium distance, open golf course"
+    },
+    {
+      "id": "gallery-applause",
+      "seconds": 3.5,
+      "influence": 0.6,
+      "prompt": "Golf tournament gallery applauding a birdie, warm appreciative clapping from a few hundred spectators with a few cheers, outdoor course, no words"
+    },
+    {
+      "id": "gallery-groan",
+      "seconds": 2.5,
+      "influence": 0.6,
+      "prompt": "Golf tournament gallery reacting to a missed putt with a soft sympathetic groan and sigh, a few hundred spectators outdoors, no words"
+    },
+    {
+      "id": "pa-sting",
+      "seconds": 4,
+      "influence": 0.6,
+      "prompt": "Golf broadcast eagle celebration sting: a big gallery roar of cheering and applause with a short bright orchestral flourish, outdoor course, no voice"
+    },
+    {
+      "id": "ui-tick",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Short soft wooden menu tick, crisp and quiet, dry, user interface sound"
+    },
+    {
+      "id": "wind-bed",
+      "seconds": 22,
+      "influence": 0.45,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Coastal links golf course ambience: steady sea breeze over dune grass, distant waves on the shore, faint seabirds, open air, seamless loop"
+    }
+  ]
+}

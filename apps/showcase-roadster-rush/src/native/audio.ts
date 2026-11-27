@@ -1,4 +1,5 @@
 import { AudioContextManager } from "@aura3d/engine/audio";
+import { createPackAudio, type PackAudio, type PackVoice } from "../../../showcase-port-shared/pack-audio";
 import type { GameAudio } from "./game";
 
 interface Tone {
@@ -17,9 +18,39 @@ const ARP: Readonly<Record<"title" | "run" | "rocket", readonly number[]>> = {
   rocket: [0, 12, 7, 19, 0, 12, 10, 22]
 };
 const BASE_HZ = 110;
+
+/** ElevenLabs pack (apps/showcase-roadster-rush/audio/elevenlabs.spec.json), played on this context and master gain. */
+const PACK = "roadster-rush";
+const SFX_SAMPLES: Readonly<Record<string, { readonly id: string; readonly gain: number }>> = {
+  ui: { id: "ui", gain: 0.35 },
+  hop: { id: "hop", gain: 0.55 },
+  thrust: { id: "thrust", gain: 0.4 },
+  roll: { id: "roll", gain: 0.5 },
+  land: { id: "land", gain: 0.7 },
+  boost: { id: "boost", gain: 0.6 },
+  scrape: { id: "scrape", gain: 0.6 },
+  crash: { id: "crash", gain: 0.9 },
+  nearMiss: { id: "near-miss", gain: 0.5 },
+  bolt: { id: "bolt", gain: 0.35 },
+  air: { id: "air", gain: 0.45 },
+  powerup: { id: "powerup", gain: 0.5 },
+  whoosh: { id: "whoosh", gain: 0.45 },
+  honk: { id: "honk", gain: 0.4 }
+};
+/** Voiced stingers that have a sample; `roll`, `sky` and `closeCall` keep their short synth chirps. */
+const SAY_SAMPLES: Readonly<Record<string, string>> = { start: "sting-start", crash: "sting-crash", combo: "sting-combo", milestone: "sting-milestone", airLow: "sting-low" };
+const MUSIC_SAMPLES: Readonly<Record<"title" | "run" | "rocket", string>> = { title: "music-title", run: "music-run", rocket: "music-rocket" };
+const MUSIC_GAIN = 0.32;
+const PACK_IDS: readonly string[] = [
+  ...new Set(Object.values(SFX_SAMPLES).map((s) => s.id)), ...Object.values(SAY_SAMPLES), ...Object.values(MUSIC_SAMPLES), "engine-loop"
+];
 const noteHz = (semis: number): number => BASE_HZ * Math.pow(2, semis / 12);
 
-/** Synthesised sound for Apex Overdrive on the shared AudioContextManager: every effect and the music bed is generated here, nothing is sampled or loaded. */
+/**
+ * Sound for Apex Overdrive on the shared AudioContextManager. ElevenLabs samples (effects, stingers, three music beds and
+ * an engine loop whose playbackRate and gain follow speed) play on this context and master gain once decoded; until
+ * then, or if a file fails, the original synthesised cue plays.
+ */
 export class RoadsterAudio implements GameAudio {
   private manager: AudioContextManager | null = null;
   private master: GainNode | null = null;
@@ -31,6 +62,10 @@ export class RoadsterAudio implements GameAudio {
   private musicStep = 0;
   private noiseBuffer: AudioBuffer | null = null;
   private backgrounded = false;
+  private packs: PackAudio | null = null;
+  private engineSample: PackVoice | null = null;
+  private musicSample: PackVoice | null = null;
+  private engineTarget = { rate: 1, gain: 0 };
 
   setMuted(muted: boolean): boolean {
     this.muted = muted;
@@ -47,6 +82,10 @@ export class RoadsterAudio implements GameAudio {
     const ctx = this.ensure();
     if (!ctx || this.backgrounded) return;
     void this.manager?.unlock().catch(() => undefined);
+    if (!this.packs) {
+      this.packs = createPackAudio({ game: PACK });
+      void this.packs.load(ctx, PACK_IDS).then(() => this.startMusicSample());
+    }
   }
 
   /** `running` once a gesture has unlocked sound; `locked` or `suspended` otherwise; `none` without Web Audio. */
@@ -67,6 +106,8 @@ export class RoadsterAudio implements GameAudio {
     if (!ctx || this.muted) return;
     const v = options.volume ?? 1;
     const pitch = options.pitch ?? 1;
+    const sample = SFX_SAMPLES[name];
+    if (sample && this.playSample(sample.id, sample.gain * v, name === "bolt" ? pitch : 1)) return;
     switch (name) {
       case "ui":
         this.tone({ freq: 520, dur: 0.08, type: "triangle", gain: 0.12 * v });
@@ -121,6 +162,8 @@ export class RoadsterAudio implements GameAudio {
   /** Short vocal-style stinger (no speech is shipped); only the stronger cues are voiced. */
   say(name: string, options: { force?: boolean | string } = {}): void {
     if (!options.force || this.muted) return;
+    const sample = SAY_SAMPLES[name];
+    if (sample && this.playSample(sample, 0.45)) return;
     const cue: Record<string, number[]> = { start: [392, 523, 659], crash: [330, 247, 196], roll: [494, 622], combo: [523, 659, 784, 988], airLow: [330, 262], milestone: [523, 784], sky: [659, 880], closeCall: [740] };
     (cue[name] ?? []).forEach((f, i) => this.tone({ freq: f, dur: 0.1, type: "triangle", gain: 0.08, delay: i * 0.08 }));
   }
@@ -129,12 +172,24 @@ export class RoadsterAudio implements GameAudio {
     const ctx = this.ensure();
     if (!ctx || !this.engineOsc || !this.engineGain) return;
     const t = ctx.currentTime;
+    // Same speed, thrust and boost mapping as the synth drone: rate 55-185 Hz relative to the loop's ~100 Hz idle.
+    this.engineTarget = { rate: (55 + speed01 * 90 + (boosting ? 40 : 0)) / 100, gain: this.muted ? 0 : (0.035 + thrust * 0.03 + speed01 * 0.02) * 6 };
+    if (!this.engineSample?.playing && this.packs?.has("engine-loop") && this.master) {
+      this.engineSample = this.packs.play(ctx, this.master, "engine-loop", { loop: true, gain: 0, rate: this.engineTarget.rate });
+    }
+    if (this.engineSample?.playing) {
+      this.engineSample.setRate(this.engineTarget.rate, 0.08);
+      this.engineSample.setGain(this.engineTarget.gain, 0.1);
+      this.engineGain.gain.setTargetAtTime(0, t, 0.1);
+      return;
+    }
     this.engineOsc.frequency.setTargetAtTime(55 + speed01 * 90 + (boosting ? 40 : 0), t, 0.08);
     this.engineGain.gain.setTargetAtTime(this.muted ? 0 : 0.035 + thrust * 0.03 + speed01 * 0.02, t, 0.1);
   }
 
   quiet(): void {
     if (this.engineGain && this.manager) this.engineGain.gain.setTargetAtTime(0, this.manager.context.currentTime, 0.05);
+    this.engineSample?.setGain(0, 0.05);
   }
 
   music(kind: "title" | "run" | "rocket" | null): void {
@@ -144,10 +199,35 @@ export class RoadsterAudio implements GameAudio {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
     }
+    this.musicSample?.stop(0.6);
+    this.musicSample = null;
     if (!kind) return;
     this.ensure();
+    if (this.startMusicSample()) return;
     this.musicStep = 0;
     this.musicTimer = setInterval(() => this.musicTick(), MUSIC_STEP_SECONDS * 1000);
+  }
+
+  /** Start the current kind's ElevenLabs bed (replacing the arpeggiator) once it is decoded. */
+  private startMusicSample(): boolean {
+    const kind = this.musicKind;
+    const ctx = this.manager?.context as unknown as AudioContext | undefined;
+    if (!kind || !ctx || !this.master || !this.packs?.has(MUSIC_SAMPLES[kind])) return false;
+    if (this.musicSample?.playing && this.musicSample.id === MUSIC_SAMPLES[kind]) return true;
+    this.musicSample?.stop(0.6);
+    this.musicSample = this.packs.play(ctx, this.master, MUSIC_SAMPLES[kind], { loop: true, gain: MUSIC_GAIN, fadeIn: 0.8 });
+    if (this.musicSample && this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    return this.musicSample !== null;
+  }
+
+  /** One-shot sample on the master gain; false when it is not decoded (the caller then synthesises the cue). */
+  private playSample(id: string, gain: number, rate = 1): boolean {
+    const ctx = this.manager?.context as unknown as AudioContext | undefined;
+    if (!ctx || !this.master || this.muted || !this.packs?.has(id)) return false;
+    return this.packs.play(ctx, this.master, id, { gain, rate }) !== null;
   }
 
   private musicTick(): void {

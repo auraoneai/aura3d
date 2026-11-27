@@ -1,15 +1,41 @@
 /**
- * Ion Circuit sound, synthesised in code on the shared cue bank (no samples, no original audio): the strike layer's cues,
- * the race cues (countdown, GO, checkpoint, lap, boost pad, pickup, crash, DNF), a 138 BPM cyber-electro step sequencer
- * on the music bus, and a speed-pitched engine (HP-16). The context is created only from a user gesture (`install`
- * listens for the first one) so autoplay policies and headless runs stay quiet; M or the HUD button toggles mute.
+ * Ion Circuit sound. Music, the strike and race cues and the drone engine are ElevenLabs samples from
+ * `/packs/ion-circuit/` (spec and provenance: apps/showcase-heatsink-port/audio/): a title bed on the menu, a 140 BPM
+ * cyber-electro race bed during the race, and a results sting. The engine is a looped turbine sample whose playback rate
+ * and level follow `engineVoice` (speed, throttle, active), exactly as the synth voice did. Until a sample decodes (or
+ * if it fails to), the original synth cue, step sequencer or saw voice plays in its place. The context is created only
+ * from a user gesture (`install` listens for the first one) so autoplay policies and headless runs stay quiet; M or the
+ * HUD button toggles mute and a hidden tab suspends the context (`setHidden`).
  *
  * The engine is deliberately not a fixed low drone (a 55 Hz sine bed at constant level read as a "permanent buzz" in
- * earlier games): two detuned saws through a low-pass, pitched 70 to 210 Hz with speed, at a low level that follows
- * throttle and speed and falls silent when the drone stops, crashes, the race ends or the game pauses.
+ * earlier games): it follows throttle and speed and falls silent when the drone stops, crashes, the race ends or the
+ * game pauses.
  */
 import { AudioContextManager, createCueBank, createStepSequencer, midiToHz, type CueSpec } from "@aura3d/engine/audio";
 import type { Race } from "./race";
+import { createSampleBank, type SampleBank, type SampleLoop } from "../../apps/showcase-port-shared/sample-bank";
+
+const PACK = "ion-circuit";
+const MUSIC = ["music-main", "music-title", "sting-results"] as const;
+const SAMPLE_IDS = [
+  ...MUSIC, "fire-1", "fire-2", "fire-3", "hit-1", "hit-2", "kill", "barrel", "overheat", "medal", "count", "go", "checkpoint",
+  "lap", "boost-pad", "pickup", "crash", "dnf", "engine-loop"
+] as const;
+/** Cue name -> sample id (a base name picks one of its numbered variants) and level under the -1 dBTP masters. */
+const SAMPLE_FOR: Record<keyof typeof CUES, readonly [string, number]> = {
+  fire: ["fire", 0.22], hit: ["hit", 0.4], kill: ["kill", 0.7], barrel: ["barrel", 0.8], overheat: ["overheat", 0.45],
+  medal: ["medal", 0.6], count: ["count", 0.5], go: ["go", 0.6], checkpoint: ["checkpoint", 0.45], lap: ["lap", 0.55],
+  boostPad: ["boost-pad", 0.55], pickup: ["pickup", 0.45], crash: ["crash", 0.8], dnf: ["dnf", 0.6]
+};
+/** Engine loop trim over `engineVoice().gain` (the loop is mastered to -20 LUFS; the saw pair peaked near 0.06). */
+const ENGINE_TRIM = 5;
+
+/** Engine loop playback rate for the synth voice's pitch: 0.7 at 70 Hz (rest) to 1.5 at 210 Hz (top speed). */
+export function engineRate(freq: number): number {
+  return 0.7 + ((Math.max(70, Math.min(210, freq)) - 70) / 140) * 0.8;
+}
+
+export type IonScreen = "title" | "play" | "results";
 
 export const CUES = {
   fire: { cooldownMs: 55, maxConcurrent: 4, layers: [{ freq: 1040, slideTo: 380, type: "square" as const, dur: 0.07, gain: 0.05, attack: 0.002 }, { kind: "noise" as const, type: "highpass" as const, freq: 3200, dur: 0.04, gain: 0.05 }] },
@@ -48,7 +74,11 @@ export interface HeatsinkAudio {
    * play the cues for the strike and race events not yet heard and steer the engine voice; call once per rendered
    * frame. `count` is the countdown banner text; `active` is false while paused or on a menu.
    */
-  update(race: Race, frame?: { count: string; throttle: number; active: boolean }): void;
+  update(race: Race, frame?: { count: string; throttle: number; active: boolean; screen?: IonScreen }): void;
+  /** Suspend the context while the tab is hidden; resume when it is shown again (after a gesture started sound). */
+  setHidden(hidden: boolean): void;
+  /** Sample ids decoded and failed so far and the current music bed (QA; null before the first gesture). */
+  samples(): { loaded: readonly string[]; failed: readonly string[]; music: string | null } | null;
   /** forget the event cursor (a new race clears the event list) */
   reset(): void;
   readonly muted: boolean;
@@ -107,6 +137,36 @@ export function createHeatsinkAudio(): HeatsinkAudio {
   let locked = false;
   let lastCount = "";
   let engine: { a: OscillatorNode; b: OscillatorNode; filter: BiquadFilterNode; gain: GainNode } | null = null;
+  let samples: SampleBank | null = null;
+  let engineLoop: SampleLoop | null = null;
+  let hidden = false;
+  let screen: IonScreen | null = null;
+  const sampleBank = (): SampleBank | null => {
+    if (samples) return samples;
+    const ctx = bank.context as unknown as AudioContext | null;
+    const out = bank.sfxDestination, musicOut = bank.musicDestination;
+    if (!ctx || !out || !musicOut || typeof fetch !== "function" || typeof ctx.decodeAudioData !== "function") return null;
+    // the bank's music bus sits at 0.28 for the old sequencer; the mastered bed (-16 LUFS) needs about the same trim
+    samples = createSampleBank({ ctx, out, musicOut, game: PACK, ids: SAMPLE_IDS, music: MUSIC, sfxGain: 1, musicGain: 1.1 });
+    return samples;
+  };
+  /** Play a cue from its sample, or its synth recipe until the sample has decoded. */
+  const play = (name: keyof typeof CUES, level?: number): void => {
+    if (bank.muted) return;
+    const [id, gain] = SAMPLE_FOR[name];
+    const rate = name === "kill" && level ? Math.pow(2, Math.min(8, Math.max(0, level - 1)) / 24) : name === "fire" || name === "hit" ? 0.95 + Math.random() * 0.1 : 1;
+    if (samples?.play(id, { gain, rate })) return;
+    bank.play(name, level !== undefined ? { level } : {});
+  };
+  const applyScreen = (next: IonScreen, s: SampleBank): void => {
+    if (next === screen && s.currentMusic) return;
+    const prev = screen;
+    screen = next;
+    if (next === "play") s.setMusic("music-main", 1);
+    else if (next === "title") s.setMusic("music-title", 1.5);
+    else if (prev !== "results" && s.sting("sting-results", { duck: 0 })) s.setMusic("music-title", 2, Math.max(0, s.duration("sting-results") - 1));
+    else s.setMusic("music-title", 2);
+  };
   const engineNode = () => {
     if (engine) return engine;
     const ctx = bank.context as unknown as AudioContext | null;
@@ -127,22 +187,30 @@ export function createHeatsinkAudio(): HeatsinkAudio {
       if (raceSeen > racing.length) raceSeen = 0;
       for (; raceSeen < racing.length; raceSeen++) {
         const ev = racing[raceSeen]!;
-        if (ev.type === "checkpoint") bank.play("checkpoint");
-        else if (ev.type === "lap") { bank.play("lap"); bank.duck(0.35, 220); }
-        else if (ev.type === "boostPad") bank.play("boostPad");
-        else if (ev.type === "pickup") bank.play("pickup");
-        else if (ev.type === "crash") { bank.play("crash"); bank.duck(0.65, 420); }
-        else if (ev.type === "dnf") bank.play("dnf");
+        if (ev.type === "checkpoint") play("checkpoint");
+        else if (ev.type === "lap") { play("lap"); bank.duck(0.35, 220); }
+        else if (ev.type === "boostPad") play("boostPad");
+        else if (ev.type === "pickup") play("pickup");
+        else if (ev.type === "crash") { play("crash"); bank.duck(0.65, 420); }
+        else if (ev.type === "dnf") play("dnf");
       }
       const count = frame?.count ?? "";
       if (count !== lastCount) {
-        if (count === "GO") bank.play("go");
-        else if (count) bank.play("count");
+        if (count === "GO") play("go");
+        else if (count) play("count");
         lastCount = count;
       }
       const p = race.player;
       const activeRace = (frame?.active ?? true) && race.state === "race" && !p.crashed && !race.resultsOpen;
-      if (bank.running && !bank.muted && activeRace) {
+      const s = bank.running ? sampleBank() : null;
+      const beds = !!s && s.has("music-main");
+      if (s && beds) {
+        if (music.playing) music.stop();
+        const next: IonScreen = frame?.screen ?? (race.resultsOpen ? "results" : "play");
+        applyScreen(next, s);
+        // paused or between screens the bed sits lower instead of stopping (the old sequencer stopped outright)
+        s.music.gain.setTargetAtTime(next !== "play" || frame?.active !== false ? 1.1 : 0.45, (bank.context as unknown as AudioContext).currentTime, 0.3);
+      } else if (bank.running && !bank.muted && activeRace) {
         music.setBpm(138 + Math.round(Math.max(0, Math.min(1, p.v01)) * 8));
         if (!music.playing) music.start();
       } else if (music.playing) {
@@ -152,27 +220,42 @@ export function createHeatsinkAudio(): HeatsinkAudio {
       if (e) {
         const v = engineVoice(p.v01, frame?.throttle ?? 0, activeRace);
         const now = (bank.context as unknown as AudioContext).currentTime;
-        e.a.frequency.setTargetAtTime(v.freq, now, 0.08);
-        e.b.frequency.setTargetAtTime(v.freq * 1.5, now, 0.08);
-        e.filter.frequency.setTargetAtTime(v.cutoff, now, 0.1);
+        if (!engineLoop && s) {
+          engineLoop = s.loop("engine-loop", e.gain, ENGINE_TRIM);
+          if (engineLoop) { e.filter.disconnect(); e.a.stop(); e.b.stop(); }
+        }
+        if (engineLoop) engineLoop.source.playbackRate.setTargetAtTime(engineRate(v.freq), now, 0.08);
+        else {
+          e.a.frequency.setTargetAtTime(v.freq, now, 0.08);
+          e.b.frequency.setTargetAtTime(v.freq * 1.5, now, 0.08);
+          e.filter.frequency.setTargetAtTime(v.cutoff, now, 0.1);
+        }
         e.gain.gain.setTargetAtTime(v.gain, now, 0.12);
       }
       const events = race.ops.events;
       if (seen > events.length) seen = 0;
       for (; seen < events.length; seen++) {
         const ev = events[seen]!;
-        if (ev.type === "fire") bank.play("fire");
-        else if (ev.type === "hit") bank.play("hit");
-        else if (ev.type === "kill") { bank.play("kill", { level: race.ops.chain }); bank.duck(0.3, 180); }
-        else if (ev.type === "ram") { bank.play("barrel"); bank.duck(0.5, 260); }
-        else if (ev.type === "barrel") { bank.play("barrel"); bank.duck(0.5, 320); }
-        else if (ev.type === "medal" && ev.detail !== "none") bank.play("medal");
+        if (ev.type === "fire") play("fire");
+        else if (ev.type === "hit") play("hit");
+        else if (ev.type === "kill") { play("kill", race.ops.chain); bank.duck(0.3, 180); }
+        else if (ev.type === "ram") { play("barrel"); bank.duck(0.5, 260); }
+        else if (ev.type === "barrel") { play("barrel"); bank.duck(0.5, 320); }
+        else if (ev.type === "medal" && ev.detail !== "none") play("medal");
       }
       const now = race.player.gunLocked;
-      if (now && !locked) bank.play("overheat");
+      if (now && !locked) play("overheat");
       locked = now;
     },
     reset() { seen = 0; raceSeen = 0; locked = false; lastCount = ""; if (music.playing) music.stop(); },
+    setHidden(value) {
+      hidden = value;
+      const ctx = bank.context as unknown as AudioContext | null;
+      if (!ctx) return;
+      if (hidden && ctx.state === "running") void ctx.suspend().catch(() => undefined);
+      else if (!hidden && ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+    },
+    samples() { return samples ? { loaded: samples.loaded, failed: samples.failed, music: samples.currentMusic } : null; },
     get muted() { return bank.muted; },
     setMuted(muted) { bank.setMuted(muted); if (muted && music.playing) music.stop(); }
   };

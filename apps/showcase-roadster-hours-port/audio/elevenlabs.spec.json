@@ -1,0 +1,215 @@
+{
+  "game": "saltwind-highway",
+  "music": [
+    {
+      "id": "music-main",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Cinematic synthwave road-trip track for a sports car driving a windswept Atlantic coast highway from late afternoon into blue hour: warm analog synth pads, pulsing eighth-note bass, gated electronic drums, shimmering clean electric guitar, soaring lead synth melody, 100 BPM, free, wistful and propulsive, instrumental, seamless loop, mixed as a background bed under car sound effects, no vocals"
+    },
+    {
+      "id": "music-title",
+      "seconds": 48,
+      "loop": true,
+      "prompt": "Mellow synthwave menu loop at a coastal lookout at dusk: soft analog pads, slow arpeggiated synth, gentle electric piano, light electronic percussion, distant guitar swells, 84 BPM, calm, wistful, low energy, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals"
+    },
+    {
+      "id": "sting-finish",
+      "seconds": 6,
+      "loop": false,
+      "prompt": "Short triumphant synthwave finish-line sting: big drum fill into a soaring lead synth and electric guitar resolving on a wide bright major chord with a shimmering tail, 100 BPM, victorious, instrumental, clean ending, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "beep",
+      "seconds": 0.5,
+      "influence": 0.75,
+      "prompt": "Race countdown beep, single clean electronic tone, dashboard start light, close and dry"
+    },
+    {
+      "id": "go",
+      "seconds": 0.9,
+      "influence": 0.75,
+      "prompt": "Race start GO signal, bright higher electronic tone with a short rising synth swell, close"
+    },
+    {
+      "id": "gate",
+      "seconds": 0.7,
+      "influence": 0.7,
+      "prompt": "Passing a relay checkpoint gate, two-note rising bright electronic chime with a soft whoosh, close and dry"
+    },
+    {
+      "id": "cell",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Collecting a glowing energy cell, quick rising glassy ping, bright, close and dry, game UI"
+    },
+    {
+      "id": "crash",
+      "seconds": 1.4,
+      "influence": 0.65,
+      "prompt": "Sports car crashing into a guardrail, heavy metal crunch, scraping steel and tumbling debris, outdoor coastal road"
+    },
+    {
+      "id": "landing-1",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Sports car landing cleanly after a jump, firm suspension thump and tyre chirp on asphalt, close"
+    },
+    {
+      "id": "landing-2",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Car touching down from a small jump, solid shock absorber bump and rubber squeak, close"
+    },
+    {
+      "id": "landing-3",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Sports car suspension compressing on landing, deep springy thud with a short tyre scrub, close"
+    },
+    {
+      "id": "landed",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Car landing hard and badly after a jump, heavy bottoming-out chassis thud with a scrape, close"
+    },
+    {
+      "id": "nearmiss-1",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Close pass of a car at high speed, fast doppler whoosh of air and engine passing by"
+    },
+    {
+      "id": "nearmiss-2",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Near miss with a truck on a highway, quick loud wind whoosh passing close, doppler"
+    },
+    {
+      "id": "combo",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "prompt": "Combo bonus, two-note rising bright synth pluck, upbeat, close and dry, game UI"
+    },
+    {
+      "id": "clear",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Vehicle cleared bonus, single quick rising sine chirp, light, close and dry, game UI"
+    },
+    {
+      "id": "boost",
+      "seconds": 1.2,
+      "influence": 0.65,
+      "prompt": "Sports car engaging thrust boost, rising rocket whoosh with a turbo spool, powerful, close"
+    },
+    {
+      "id": "scrape",
+      "seconds": 0.8,
+      "influence": 0.65,
+      "prompt": "Car body scraping along a concrete barrier, harsh metal grind with sparks, short, close"
+    },
+    {
+      "id": "impact",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Car side-swiping another vehicle, solid metal panel bang, short, close"
+    },
+    {
+      "id": "overheat",
+      "seconds": 0.7,
+      "influence": 0.7,
+      "prompt": "Engine overheating warning, two descending dashboard alarm tones with a steam hiss, close"
+    },
+    {
+      "id": "trick",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Air trick bonus, quick rising bright synth chirp, close and dry, game UI"
+    },
+    {
+      "id": "roll",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Car barrel roll in mid-air, quick spinning air whoosh with a bright bonus ping"
+    },
+    {
+      "id": "hop",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Car hopping over another car, quick two-note rising marimba bonus pluck, close and dry, game UI"
+    },
+    {
+      "id": "trailer",
+      "seconds": 0.7,
+      "influence": 0.7,
+      "prompt": "Jumping over a long truck trailer bonus, quick three-note rising marimba run, close and dry, game UI"
+    },
+    {
+      "id": "shortcut",
+      "seconds": 0.7,
+      "influence": 0.7,
+      "prompt": "Secret shortcut found, two bright ascending bell tones with a soft shimmer, close and dry, game UI"
+    },
+    {
+      "id": "nitro-1",
+      "seconds": 0.9,
+      "influence": 0.65,
+      "prompt": "Nitro burst from a sports car, sharp pressurized gas whoosh and exhaust pop, close"
+    },
+    {
+      "id": "nitro-2",
+      "seconds": 0.9,
+      "influence": 0.65,
+      "prompt": "Short nitrous injection blast, hissing whoosh with an engine roar surge, close"
+    },
+    {
+      "id": "nitro-3",
+      "seconds": 0.9,
+      "influence": 0.65,
+      "prompt": "Nitro kick, quick air rush and turbo blow-off pop, close"
+    },
+    {
+      "id": "perfect",
+      "seconds": 1,
+      "influence": 0.65,
+      "prompt": "Perfect nitro timing, pressurized gas whoosh followed by a bright two-note rising synth chime, rewarding"
+    },
+    {
+      "id": "shockwave",
+      "seconds": 1.6,
+      "influence": 0.6,
+      "prompt": "Massive nitro shockwave from a sports car, deep sub boom with a huge expanding air whoosh, powerful"
+    },
+    {
+      "id": "miss",
+      "seconds": 0.7,
+      "influence": 0.7,
+      "prompt": "Missed checkpoint, two descending soft synth tones, disappointed, close and dry, game UI"
+    },
+    {
+      "id": "flare",
+      "seconds": 0.7,
+      "influence": 0.65,
+      "prompt": "Car flaring its nose just before landing, short rising air whoosh, close"
+    },
+    {
+      "id": "engine-loop",
+      "seconds": 4,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Six-cylinder sports roadster engine at steady mid revs, smooth throaty exhaust note, constant pitch, recorded from behind the car, seamless loop"
+    },
+    {
+      "id": "wind-loop",
+      "seconds": 5,
+      "influence": 0.55,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Steady wind rushing past an open-top car at highway speed on a coastal road, continuous air roar, no gusts, seamless loop"
+    }
+  ]
+}

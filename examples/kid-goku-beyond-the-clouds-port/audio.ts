@@ -1,8 +1,12 @@
 /**
- * Procedural audio for the Cloud Runner (Web Audio, synthesised from scratch: no samples, nothing to license):
- * a warm looping ridge theme, wind that follows the run speed, footsteps, and a sound for every game event.
+ * Audio for the Cloud Runner: an ElevenLabs music bed, a mountain-wind loop whose level follows the run speed, footsteps
+ * and a sample for every game event (apps/showcase-cloud-runner-port/audio/elevenlabs.spec.json, served at
+ * `/packs/cumulus-dash/`). The original procedural synth (looping ridge theme, noise wind, tone and noise cues) stays as
+ * the fallback for anything not decoded yet or that fails to load. Samples share this file's AudioContext and master
+ * gain, so the sound toggle, the first-gesture unlock and hidden-tab suspension work as before.
  */
 import { AudioContextManager, createCueBank, type CueSpec, type ToneLayer } from "@aura3d/engine/audio";
+import { createSampleBank, packBase, type SampleLoopHandle } from "../shared/runner-kit/sample-bank";
 
 type Ctx = AudioContext;
 
@@ -45,6 +49,29 @@ export const TONE_EVENTS: Readonly<Record<string, ToneCue>> = {
   finish: "finish", dead: "dead", screech: "screech"
 };
 
+/** Event name -> ElevenLabs sample ids (variants picked by a seeded LCG) and level (linear, into the SFX gain). */
+export const SAMPLE_EVENTS: Readonly<Record<string, { ids: readonly string[]; gain: number }>> = (() => {
+  const out: Record<string, { ids: readonly string[]; gain: number }> = {};
+  const add = (names: readonly string[], ids: string | readonly string[], gain: number): void => {
+    for (const n of names) out[n] = { ids: typeof ids === "string" ? [ids] : ids, gain };
+  };
+  add(["footstep"], ["footstep-1", "footstep-2", "footstep-3"], 0.22);
+  add(["jump"], "jump", 0.5); add(["land"], "land", 0.55); add(["orb"], "orb", 0.4); add(["skypearl"], "skypearl", 0.6);
+  add(["checkpoint"], "checkpoint", 0.55); add(["perfect"], "perfect", 0.6); add(["jan", "ken", "guu", "paa", "choki"], "rps", 0.5);
+  add(["dodge", "close-call"], "dodge", 0.5); add(["fall-start"], "fall-start", 0.6); add(["respawn"], "respawn", 0.5);
+  add(["glider-ready"], "glider-ready", 0.5); add(["glider-end"], "glider-end", 0.5); add(["glider-empty", "glider-wait"], "glider-empty", 0.45);
+  add(["finish"], "finish", 0.7); add(["dead"], "dead", 0.65); add(["screech"], "screech", 0.55); add(["splash"], "splash", 0.55);
+  add(["meat"], "meat", 0.55); add(["extend"], "extend", 0.5); add(["launch", "power-launch"], "launch", 0.6);
+  add(["vault", "air-step", "wall-kick", "pole-kick"], "vault", 0.5); add(["dismount"], "dismount", 0.5); add(["strike"], "strike", 0.55);
+  add(["strike-hit"], "strike-hit", 0.65); add(["duel-won"], "duel-won", 0.7);
+  add(["hit", "boulder-hit", "trex-bite", "trex-swipe", "ptera-grab"], "hit", 0.7); add(["rumble"], "rumble", 0.65);
+  add(["boulder"], "boulder", 0.6); add(["glider-call", "glider-mount"], "glider-call", 0.55); add(["glider-knocked"], "glider-knocked", 0.6);
+  add(["ui"], "ui", 0.45);
+  return out;
+})();
+export const MUSIC_BED = "music-main";
+export const WIND_BED = "wind";
+
 export class GameAudio {
   enabled = true;
   private readonly manager = new AudioContextManager();
@@ -60,6 +87,11 @@ export class GameAudio {
   private beat = 0;
   private musicOn = false;
   private orbPitch = 0;
+  private readonly samples = createSampleBank({ base: packBase("cumulus-dash"), seed: 1234567 });
+  private bed: SampleLoopHandle | null = null;
+  private windBed: SampleLoopHandle | null = null;
+  private bedOn = false;
+  private windSampled = false;
 
   /** Must be called from a user gesture (key or click) the first time. */
   unlock(): void {
@@ -82,6 +114,14 @@ export class GameAudio {
     this.wind = ctx.createGain(); this.wind.gain.value = 0;
     src.connect(this.windFilter).connect(this.wind).connect(this.master); src.start();
     this.nextBeat = ctx.currentTime + 0.1;
+    this.samples.attach(ctx);
+    void this.samples.preload(new Set(Object.values(SAMPLE_EVENTS).flatMap((e) => e.ids)));
+    const bed = this.samples.loop(MUSIC_BED, this.musicGain, 0);
+    void bed.started.then((ok) => { if (ok) this.bedOn = true; });
+    this.bed = bed;
+    const wind = this.samples.loop(WIND_BED, this.master, 0);
+    void wind.started.then((ok) => { if (ok) this.windSampled = true; });
+    this.windBed = wind;
   }
   setEnabled(on: boolean): void { this.enabled = on; this.bank.setMuted(!on); if (this.ctx) this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.05); }
 
@@ -104,6 +144,16 @@ export class GameAudio {
   /** One short sound per event name raised by the game layer. */
   event(name: string, count = 0): void {
     if (!this.ctx || !this.enabled) return;
+    const sample = SAMPLE_EVENTS[name];
+    if (sample) {
+      const id = this.samples.pick(sample.ids);
+      if (this.samples.isReady(id) && this.ctx.state === "running") {
+        // orbs keep the original's rising pentatonic pitch walk
+        const rate = name === "orb" ? Math.pow(2, [0, 2, 4, 7, 9][this.orbPitch++ % 5]! / 12) : 1;
+        this.samples.play(id, this.sfxGain, { gain: sample.gain, rate });
+        return;
+      }
+    }
     const cue = TONE_EVENTS[name];
     if (cue) {
       if (cue === "orb") {
@@ -139,9 +189,19 @@ export class GameAudio {
   update(opts: { running: boolean; speed: number; s: number; grounded: boolean; playing: boolean; menu: boolean }): void {
     const ctx = this.ctx; if (!ctx || !this.enabled) return;
     const now = ctx.currentTime;
-    this.wind.gain.setTargetAtTime(opts.running ? Math.min(0.2, 0.02 + opts.speed * 0.006) : 0.03, now, 0.2);
+    const windLevel = opts.running ? Math.min(0.2, 0.02 + opts.speed * 0.006) : 0.03;
+    if (this.windSampled) {
+      // the wind loop follows the same speed curve (x2.5: a -20 LUFS recording against the original's raw noise level)
+      this.wind.gain.setTargetAtTime(0, now, 0.2);
+      this.windBed?.setGain(windLevel * 2.5, 0.2);
+      this.windBed?.setRate(0.9 + Math.min(0.25, opts.speed * 0.01), 0.3);
+    } else this.wind.gain.setTargetAtTime(windLevel, now, 0.2);
     this.windFilter.frequency.setTargetAtTime(380 + opts.speed * 30, now, 0.3);
     this.musicOn = opts.playing || opts.menu;
+    if (this.bedOn) {
+      this.bed?.setGain(this.musicOn ? 1 : 0, this.musicOn ? 0.6 : 0.3);
+      return;
+    }
     if (!this.musicOn) return;
     const bpm = opts.playing ? 112 + Math.min(14, opts.speed) : 84, dur = 60 / bpm / 2;
     while (this.nextBeat < now + 0.25) {

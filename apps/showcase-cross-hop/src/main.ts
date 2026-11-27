@@ -1,6 +1,6 @@
 /** Cross Hop — endless lane-hopper showcase (PRD: docs/prd/cross-hop.md). */
 import { game, createFixedStepLoop } from "@aura3d/engine";
-import { createGame, createGradingLut, createImpactRig, createProceduralSfx, sfxUrl, warmPrograms } from "@aura3d/engine/game";
+import { createGame, createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } from "@aura3d/engine/game";
 import { buildScene, probeScene, bindApp, step, syncVisuals, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, SIM_STEP } from "./game/core";
 import { qaCrops } from "./game/qa";
 import { idolAssets } from "./aura-assets.idol";
@@ -14,6 +14,9 @@ import { labAppOptions, parseLabFlags } from "../../showcase-port-shared/lab-fla
 import "./styles.css";
 import { installBlackFrameGuard } from "@aura3d/debug";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
+
+/** ElevenLabs sample pack for this route; `{format}` is resolved by the sound engine's format probe. */
+const packUrl = (id: string): string => `/packs/cross-hop/${id}.{format}`;
 
 installBlackFrameGuard();
 
@@ -122,17 +125,24 @@ const g = createGame({
   },
   sound: {
     cues: {
-      hop: { id: "hop", asset: { url: sfxUrl("whoosh.swing-light.00") }, volume: 0.5 },
-      land: { id: "land", asset: { url: sfxUrl("footsteps.grass.00") }, volume: 0.4 },
-      coin: { id: "coin", asset: { url: sfxUrl("pickup.coin.00") }, volume: 0.7 },
-      splat: { id: "splat", asset: { url: sfxUrl("impact.plastic.medium.00") }, volume: 0.8 },
-      splash: { id: "splash", asset: { url: sfxUrl("footsteps.water.00") }, volume: 0.75 },
-      burn: { id: "burn", asset: { url: sfxUrl("explosion.small.00") }, volume: 0.7 },
-      hawk: { id: "hawk", asset: { url: sfxUrl("whoosh.pass-by-large.00") }, volume: 0.8 },
-      horn: { id: "horn", asset: { url: sfxUrl("stinger.alarm.00") }, volume: 0.6 },
-      rescue: { id: "rescue", asset: { url: sfxUrl("pickup.extra-life.00") }, volume: 0.85 },
-      theme: { id: "theme", asset: { url: sfxUrl("stinger.level-start.00") }, volume: 0.6 },
-      ui: { id: "ui", asset: { url: sfxUrl("ui.click.00") }, volume: 0.5 }
+      // ElevenLabs-made samples (audio/elevenlabs.spec.json, assets/packs/cross-hop). Hop and land fire on
+      // every step, so they have numbered variants picked at random (see playCue()).
+      hop: { id: "hop", asset: { url: packUrl("hop-1") }, volume: 0.36 },
+      "hop-2": { id: "hop-2", asset: { url: packUrl("hop-2") }, volume: 0.36 },
+      "hop-3": { id: "hop-3", asset: { url: packUrl("hop-3") }, volume: 0.36 },
+      land: { id: "land", asset: { url: packUrl("land-1") }, volume: 0.28 },
+      "land-2": { id: "land-2", asset: { url: packUrl("land-2") }, volume: 0.28 },
+      coin: { id: "coin", asset: { url: packUrl("coin") }, volume: 0.55 },
+      splat: { id: "splat", asset: { url: packUrl("splat") }, volume: 0.75 },
+      splash: { id: "splash", asset: { url: packUrl("splash") }, volume: 0.7 },
+      burn: { id: "burn", asset: { url: packUrl("burn") }, volume: 0.65 },
+      hawk: { id: "hawk", asset: { url: packUrl("hawk") }, volume: 0.75 },
+      horn: { id: "horn", asset: { url: packUrl("horn") }, volume: 0.55 },
+      rescue: { id: "rescue", asset: { url: packUrl("rescue") }, volume: 0.75 },
+      theme: { id: "theme", bus: "music", asset: { url: packUrl("theme") }, volume: 0.55 },
+      "run-over": { id: "run-over", bus: "music", asset: { url: packUrl("sting-run-over") }, volume: 0.45 },
+      music: { id: "music", bus: "music", loop: true, asset: { url: packUrl("music-bed") }, volume: 0.26 },
+      ui: { id: "ui", asset: { url: packUrl("ui") }, volume: 0.4 }
     }
   },
   juice: (REDUCED_MOTION ? tameJuice(JUICE) : JUICE) as never,
@@ -146,6 +156,11 @@ const g = createGame({
 });
 
 const app = g.app;
+/** Hop and land variants, picked at random so every step does not sound identical. */
+function playCue(cue: "hop" | "land"): void {
+  const k = 1 + Math.floor(Math.random() * (cue === "hop" ? 3 : 2));
+  void g.sound?.cue(k === 1 ? cue : (`${cue}-${k}` as "hop-2" | "hop-3" | "land-2"));
+}
 // A1: feed the engine loading screen from the shared helper (the game's one load promise is `g.ready()`).
 const loading = createLoadingProgress({ shell: g.shell });
 loading.set(0.05, "Loading Cross Hop");
@@ -170,6 +185,7 @@ function idolModelsDownloaded(capMs: number): Promise<void> {
 }
 bindApp(app);
 g.start();
+void g.sound?.cue("music");
 
 const rawInput = g.input;
 const uiQueuedUntil: Record<HopAction, number> = { up: 0, down: 0, left: 0, right: 0 };
@@ -264,8 +280,8 @@ let frames = 0;
 let prevDead = false, prevHop = false, prevCoins = 0, prevTheme = 0, prevRescues = 0, prevRailAlert = false, prevNearMisses = 0;
 
 function fireTransitions(): void {
-  if (st.hop.active && !prevHop) { g.sound?.cue("hop"); g.juice.fire("hop"); }
-  if (!st.hop.active && prevHop) g.sound?.cue("land");
+  if (st.hop.active && !prevHop) { playCue("hop"); g.juice.fire("hop"); }
+  if (!st.hop.active && prevHop) playCue("land");
   prevHop = st.hop.active;
   if (st.coins !== prevCoins) { if (st.coins > prevCoins) { g.sound?.cue("coin"); g.juice.fire("coin"); } prevCoins = st.coins; }
   if (st.themeIdx !== prevTheme) { g.sound?.cue("theme"); g.juice.fire("theme"); prevTheme = st.themeIdx; }
@@ -285,6 +301,7 @@ function fireTransitions(): void {
     const cueMap = { squashed: "splat", flattened: "splat", drowned: "splash", burned: "burn", snatched: "hawk" } as const;
     const c = cueMap[st.dead.kind];
     g.sound?.cue(c);
+    g.sound?.cue("run-over");
     g.juice.fire(c);
     if (st.dead.kind === "squashed" || st.dead.kind === "flattened") {
       impactRig.trigger({ freezeSeconds: 0.065, trauma: 0.36, fovKickDeg: 2.3 });

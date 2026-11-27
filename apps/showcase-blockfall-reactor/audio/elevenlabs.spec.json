@@ -1,0 +1,22 @@
+{
+  "game": "blockfall-reactor",
+  "music": [
+    { "id": "music-bed", "seconds": 120, "loop": true, "prompt": "Driving synthwave puzzle groove for a glowing reactor-core falling-block game: pulsing analog bass sequence, tight electronic drums, shimmering arpeggiated synth leads, warm pads, subtle electrical hum texture, 128 BPM, focused and energetic, steady mid energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" }
+  ],
+  "sfx": [
+    { "id": "move-1", "seconds": 0.5, "influence": 0.7, "prompt": "Tiny crisp electronic tick of a puzzle block shifting one step sideways, soft digital click with a faint electric buzz, very short, dry" },
+    { "id": "move-2", "seconds": 0.5, "influence": 0.7, "prompt": "Short soft synthetic blip of a block sliding one cell, clean electronic tick, very short, dry" },
+    { "id": "move-3", "seconds": 0.5, "influence": 0.7, "prompt": "Very short muted digital click with a hint of charged static, user interface step, dry" },
+    { "id": "rotate-1", "seconds": 0.5, "influence": 0.7, "prompt": "Quick electronic swish click of a charged puzzle block rotating, short rising synth chirp, very short, dry" },
+    { "id": "rotate-2", "seconds": 0.5, "influence": 0.7, "prompt": "Short bright synthetic twist sound, small energy zap and click as a block turns, very short, dry" },
+    { "id": "hard-drop", "seconds": 0.7, "influence": 0.65, "prompt": "Heavy energized block slamming down a metal shaft, fast downward whoosh into a deep electric thud, punchy, close, dry" },
+    { "id": "tile-lock-1", "seconds": 0.5, "influence": 0.7, "prompt": "Charged metal block locking into place, solid magnetic clunk with a short electric hum, close, dry" },
+    { "id": "tile-lock-2", "seconds": 0.5, "influence": 0.7, "prompt": "Heavy reactor cell seating into a slot, firm mechanical latch thunk with a faint electrical buzz, close, dry" },
+    { "id": "tile-lock-3", "seconds": 0.5, "influence": 0.7, "prompt": "Short magnetic lock clunk of a metal tile snapping into a grid, tight and punchy, close, dry" },
+    { "id": "line-clear", "seconds": 1.2, "influence": 0.6, "prompt": "Row of energy cells discharging through reactor vents, bright electric sweep zap with a sparkling crackle and rising tone, satisfying, short" },
+    { "id": "quad-clear", "seconds": 2.2, "influence": 0.55, "prompt": "Massive reactor power discharge: deep electric boom, roaring energy shockwave sweep and cascading sparks, triumphant rising synth tone, powerful, short" },
+    { "id": "level-up", "seconds": 1.8, "influence": 0.55, "prompt": "Reactor core spinning up to a higher power level, rising turbine whine and electric coil charge ending in a bright synth chime, short" },
+    { "id": "game-over", "seconds": 2.5, "influence": 0.55, "prompt": "Reactor overload shutdown: alarm blip, electrical failure crackle, power winding down with a long descending synth tone and a final heavy thunk, short" },
+    { "id": "reactor-hum", "seconds": 10, "influence": 0.5, "loop": true, "class": "ambience", "prompt": "Low steady hum of a glowing reactor core inside a sealed machine cabinet, deep electrical drone with soft coolant flow and faint coil whine, calm and constant, seamless loop" }
+  ]
+}

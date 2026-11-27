@@ -1,0 +1,516 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "craterline-gp",
+  "entries": [
+    {
+      "id": "ambience",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "d4163eb4efe7a941",
+      "prompt": "Quiet lunar surface ambience, low distant airless rumble with faint electronic hum and sparse cosmic shimmer, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:45.810Z",
+      "durationSeconds": 20,
+      "sourceLufs": -28.63,
+      "sourceTruePeakDb": -15.39,
+      "gainDb": 8.63,
+      "files": {
+        "opus": "assets/packs/craterline-gp/ambience.opus.webm",
+        "m4a": "assets/packs/craterline-gp/ambience.m4a",
+        "url": "/packs/craterline-gp/ambience.{format}"
+      },
+      "sha256": {
+        "source": "b94d4c3ace90d2f0e85d1e5d3583667fb75b9778b8991043a825b29be9c23714",
+        "opus": "40295c8412bf6c541f30c15c241f5af9eb4059e232ee936449ed36fdc5265b53",
+        "m4a": "52df2b6a1e373b7203e0ba5b1e146784930e5a2a380ffcd66c04e9b3f8d9839e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dust",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d43b3fb9c7aa344b",
+      "prompt": "Stardust crystal collected, delicate high glassy chime with a soft sparkle, space racing game, clean and dry, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:39.129Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -12.74,
+      "sourceTruePeakDb": -3.97,
+      "gainDb": 2.97,
+      "files": {
+        "opus": "assets/packs/craterline-gp/dust.opus.webm",
+        "m4a": "assets/packs/craterline-gp/dust.m4a",
+        "url": "/packs/craterline-gp/dust.{format}"
+      },
+      "sha256": {
+        "source": "9ccb9bac5bab853b9ee18805b0bcb5613ddfe26a312c2612d3ae25af3d110108",
+        "opus": "2c2824f6d1fbc628495cc397415b6f10f223d72965b591a9fac511826ef1491f",
+        "m4a": "5d7549d616f3f8ce893dcbbd89d39ff0d0f49e0d18730ff59bb9d61d2faeba01"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "finish",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "62e0c929aa84cb64",
+      "prompt": "Lap or race finish fanfare, four-note rising bright synth brass arpeggio with a shimmering cymbal swell, triumphant, retro space-age, no voices",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:28.728Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -9.79,
+      "sourceTruePeakDb": 0.18,
+      "gainDb": -1.18,
+      "files": {
+        "opus": "assets/packs/craterline-gp/finish.opus.webm",
+        "m4a": "assets/packs/craterline-gp/finish.m4a",
+        "url": "/packs/craterline-gp/finish.{format}"
+      },
+      "sha256": {
+        "source": "7178dd6beb524aa6ec557860d1ab12798ad551383da663425ac34436ee893d2f",
+        "opus": "b8679a15aa0a67fdaa8d91bbd39cca5b0725224f6fbb60e83a54ae5952397c17",
+        "m4a": "83ed19c270017bcd364254e6fd5c74793e1003f02730880e9446d9c7b96aace2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gate",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f57d9c40a48bdcaf",
+      "prompt": "Racing checkpoint gate passed, two-note rising bright synth bell with a short whoosh, space-age, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:41.155Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -7.44,
+      "sourceTruePeakDb": 0.03,
+      "gainDb": -1.03,
+      "files": {
+        "opus": "assets/packs/craterline-gp/gate.opus.webm",
+        "m4a": "assets/packs/craterline-gp/gate.m4a",
+        "url": "/packs/craterline-gp/gate.{format}"
+      },
+      "sha256": {
+        "source": "351d1769d84b7d2fc66ef9ebe3aa7470728da2802df90c219daa6218dabe6a28",
+        "opus": "a22e04df1f56750ef134e9538d76a2eee3888fda10a61d167123a3bcba8be363",
+        "m4a": "906f2e9a09dba6a3114cf5ebebcfab04374368bdf237bdff331c70eb01a27b0b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "go",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8cc7a4531ea93190",
+      "prompt": "Race start go signal, long bright electronic horn tone with a rising shimmer, retro space console, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:13.555Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -3.71,
+      "sourceTruePeakDb": 0.31,
+      "gainDb": -1.31,
+      "files": {
+        "opus": "assets/packs/craterline-gp/go.opus.webm",
+        "m4a": "assets/packs/craterline-gp/go.m4a",
+        "url": "/packs/craterline-gp/go.{format}"
+      },
+      "sha256": {
+        "source": "c54ba28a1744dd32d7941d497a04543f504cced15a242e79f7949b13293c813a",
+        "opus": "2bb83c7fc1ae359bc605197d341c44bdb307621afb728c8be86ed0ec1d3f378b",
+        "m4a": "65e6d4871436b19b73a55b0b9f0171867c4da9bd71ec1e4c6c7aee10bcfa6177"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d8cb02116d7c50b1",
+      "prompt": "Hoverboard clipping a moon rock, crunchy stone impact with a low metallic thud, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:35.502Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -20.49,
+      "sourceTruePeakDb": -0.18,
+      "gainDb": -0.82,
+      "files": {
+        "opus": "assets/packs/craterline-gp/hit.opus.webm",
+        "m4a": "assets/packs/craterline-gp/hit.m4a",
+        "url": "/packs/craterline-gp/hit.{format}"
+      },
+      "sha256": {
+        "source": "af0b06df98e3a6685f4dcc624c8453b1fdcfb20697a06debf58ac57ae522144c",
+        "opus": "d843c6e7953bee48b9c28f63577538b2df799b09236a36c9cc2fc9be150f8722",
+        "m4a": "ce01752036bc887ab731413b46e97dcafa772888385dd86994d685913a8caef6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "jump",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d0e68f9b8fe7a325",
+      "prompt": "Hoverboard launching off a ramp, short rising air whoosh with a soft magnetic hum lift, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:15.341Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.06,
+      "sourceTruePeakDb": -0.12,
+      "gainDb": -0.88,
+      "files": {
+        "opus": "assets/packs/craterline-gp/jump.opus.webm",
+        "m4a": "assets/packs/craterline-gp/jump.m4a",
+        "url": "/packs/craterline-gp/jump.{format}"
+      },
+      "sha256": {
+        "source": "b3acfd4a42c7267fab36892b853ddced2475e6f21ad69dd28b94ef02ce9ba6d6",
+        "opus": "d1d2f8bd1a1951c08db6d242b5286bdf90496b2227020d66749d239869661ff8",
+        "m4a": "d0d3e7eb567e07929acb1fb2a985370c05f6ee1742c2031ce3ed5e78ae779eef"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "land",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e3472d2c10eff204",
+      "prompt": "Hoverboard landing on lunar rock, solid low thump with a short gravel and dust scuff, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:31.238Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -50.35,
+      "sourceTruePeakDb": -28.72,
+      "gainDb": 27.72,
+      "files": {
+        "opus": "assets/packs/craterline-gp/land.opus.webm",
+        "m4a": "assets/packs/craterline-gp/land.m4a",
+        "url": "/packs/craterline-gp/land.{format}"
+      },
+      "sha256": {
+        "source": "775ef7b3b5be7b1ff65d2bc49b0596f5346a3fe6d828df256fdd73ac0dc89f28",
+        "opus": "48f66011dcb5816e174d5a5f530f25c6bf5d837a0257467ade14a4ccfca0b456",
+        "m4a": "f3fb7e067b710867946ae6f1d6caff661bef052a72ce163e11c04fe092c1b154"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "launch",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6b04184b28347788",
+      "prompt": "Hoverboard launched into zero gravity, rising rushing air whoosh with a sci-fi thruster sweep, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:33.504Z",
+      "durationSeconds": 1,
+      "sourceLufs": -10.69,
+      "sourceTruePeakDb": 0.66,
+      "gainDb": -1.66,
+      "files": {
+        "opus": "assets/packs/craterline-gp/launch.opus.webm",
+        "m4a": "assets/packs/craterline-gp/launch.m4a",
+        "url": "/packs/craterline-gp/launch.{format}"
+      },
+      "sha256": {
+        "source": "7f001ff1bdc2a3f33137565f3a35a5e36f62f636c9691e57b959d1dd2bcc0d11",
+        "opus": "58ad582d6bacd8dcde6f8737dedd5d49fa9e02564cf8aacdf219c7d23ad7040a",
+        "m4a": "fca1ed9cf852d9248548241cd57f0441d47af4a60ed93717a71f0dfd2680c29e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "loop",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7984ada1912ca113",
+      "prompt": "Entering a skate loop track section, smooth rising magnetic whoosh with a tonal hum, space racing, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:24.770Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -7,
+      "sourceTruePeakDb": 0.27,
+      "gainDb": -1.27,
+      "files": {
+        "opus": "assets/packs/craterline-gp/loop.opus.webm",
+        "m4a": "assets/packs/craterline-gp/loop.m4a",
+        "url": "/packs/craterline-gp/loop.{format}"
+      },
+      "sha256": {
+        "source": "a0282b23eb6bf380bf1146ea1afeab26aef952c657487fa5582085a8c54a3c20",
+        "opus": "7ab8025a4353c76b2fa6318ac75428521f6b45385463ca2da22270dffc2f1036",
+        "m4a": "69bae88d94471ed7bf006ce267ca20c4294daab579a6d95b537f7f12b7c81ad4"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "lost",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a22f3f76b41a2fae",
+      "prompt": "Drifting lost into space, long descending sci-fi tone fading into a hollow airy whoosh, ominous, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:37.727Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -12.13,
+      "sourceTruePeakDb": -1.68,
+      "gainDb": 0.68,
+      "files": {
+        "opus": "assets/packs/craterline-gp/lost.opus.webm",
+        "m4a": "assets/packs/craterline-gp/lost.m4a",
+        "url": "/packs/craterline-gp/lost.{format}"
+      },
+      "sha256": {
+        "source": "f0edbb76dd2927c1359c6bc5c03b4e19384ce87fc8904f813c89e2b30b1a774b",
+        "opus": "7c4b35aea19004c9850309fb3b408d32d4bf82bc47de8344692ced392cb72faf",
+        "m4a": "225f9d2cfde8ba9039050bc246e5eb0dd2ac35c338be4d0d15382e7b680a6e75"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "f4330241a772ad46",
+      "prompt": "Retro space-age racing theme for a hoverboard grand prix on a lunar crater rim: warm analog synth bass ostinato, punchy live-sounding drums with brushed toms, vintage string-machine pads, bright theremin-like lead melody, 120 BPM, adventurous and wondrous, medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects and engine hum, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:37.245Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -11.01,
+      "sourceTruePeakDb": -0.64,
+      "gainDb": -4.99,
+      "files": {
+        "opus": "assets/packs/craterline-gp/music-main.opus.webm",
+        "m4a": "assets/packs/craterline-gp/music-main.m4a",
+        "url": "/packs/craterline-gp/music-main.{format}"
+      },
+      "sha256": {
+        "source": "65fb16cbe2a4f7dae7aa4d7f56b31688bb50d316393f705f3c1f5b843fa48fae",
+        "opus": "f6c096f6bc80757cb8014bd0c7758d7319c8542fa807c3a703b320d61e8eb717",
+        "m4a": "a7f76f507ff71c254585fdf8a3e3d04566ec99e498979b8747cc72f9d06fc0c6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "resonance",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "71041189b3c85a13",
+      "prompt": "Crystal resonance chain, two singing glass harmonics ringing together with a shimmering tail, space-age, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:26.693Z",
+      "durationSeconds": 1,
+      "sourceLufs": -17.46,
+      "sourceTruePeakDb": -9.23,
+      "gainDb": 8.23,
+      "files": {
+        "opus": "assets/packs/craterline-gp/resonance.opus.webm",
+        "m4a": "assets/packs/craterline-gp/resonance.m4a",
+        "url": "/packs/craterline-gp/resonance.{format}"
+      },
+      "sha256": {
+        "source": "80786e7d714c4f372d0411c4a02ba14ee81f3ca4e09f833869b0e2686dd4bd09",
+        "opus": "31e844d20d75576ddf8f0277520e0e41c0672478667e2a4b0336df2ce49d8f25",
+        "m4a": "9ea3529ad44106fe9bc96c48a499237c71430748967d52f881a3aac9498badcd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "route",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "df6a5870a48163b2",
+      "prompt": "Route split ahead notification, single soft electronic ping with a short echo, retro space console, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:22.174Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -45.07,
+      "sourceTruePeakDb": -31.75,
+      "gainDb": 30.75,
+      "files": {
+        "opus": "assets/packs/craterline-gp/route.opus.webm",
+        "m4a": "assets/packs/craterline-gp/route.m4a",
+        "url": "/packs/craterline-gp/route.{format}"
+      },
+      "sha256": {
+        "source": "8e1bb250c41b73f89153befa183b005a1307f97d429b120cbfb98c340795d1e5",
+        "opus": "e84b58ca5e22db0ae33cb6ef727d58aaf887ca879d45fb57c499d04938e1cabc",
+        "m4a": "9b974ca90e9af1c0830e2f098816c2dde92c4bbbe96eb53540122cd386761024"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sling",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c95e19348e50494d",
+      "prompt": "Gravity sling activated, deep rising sci-fi energy sweep with a warping whoosh, space-age, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:19.550Z",
+      "durationSeconds": 1,
+      "sourceLufs": -11.69,
+      "sourceTruePeakDb": -1.85,
+      "gainDb": 0.85,
+      "files": {
+        "opus": "assets/packs/craterline-gp/sling.opus.webm",
+        "m4a": "assets/packs/craterline-gp/sling.m4a",
+        "url": "/packs/craterline-gp/sling.{format}"
+      },
+      "sha256": {
+        "source": "866d2fc0177c2d4dc605e8a020678f42e60410b9f659e369b922ae2013a2dd21",
+        "opus": "6be538da316f41fede84b6e899d8731a4d7311cd609bdb8476bae09747a2dc09",
+        "m4a": "60ff999b65b3aa422cf85347fb747b8c965eb083d43c7db3b46953395f8fa766"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "stunt",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ea522f1af0f49cb4",
+      "prompt": "Stunt trick landed, quick two-note sparkling synth reward with a crowdless arena shimmer, space racing game, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:17.132Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -11.53,
+      "sourceTruePeakDb": -1.53,
+      "gainDb": 0.53,
+      "files": {
+        "opus": "assets/packs/craterline-gp/stunt.opus.webm",
+        "m4a": "assets/packs/craterline-gp/stunt.m4a",
+        "url": "/packs/craterline-gp/stunt.{format}"
+      },
+      "sha256": {
+        "source": "43f3ec6ec0feddc7cd038ec881433f2c42b14f00c0e46873daa196a6fa7354fa",
+        "opus": "b596bb8d49aafda9fb18766e8c0e8294f84418b962f84fe95dcb48e19f2f9893",
+        "m4a": "35cbdd6c4017d715b0a8a2651f627d867cf1f30b1c65563e8d758442520e8170"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "tick",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b44bbe0d669747e0",
+      "prompt": "Race countdown beep, single short clean electronic tone, retro space console, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:29:10.967Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -23.07,
+      "sourceTruePeakDb": -3.12,
+      "gainDb": 2.12,
+      "files": {
+        "opus": "assets/packs/craterline-gp/tick.opus.webm",
+        "m4a": "assets/packs/craterline-gp/tick.m4a",
+        "url": "/packs/craterline-gp/tick.{format}"
+      },
+      "sha256": {
+        "source": "59bb830d470273ca5a3b083da881935d3349f311cc69a964d9284e2a75bcd863",
+        "opus": "1608536e0454ff035a1d60c88de4b28aee7acd46a5d90430b924cf776270d061",
+        "m4a": "9c6e0c0f8cf6385c92eaa0f1c54574b27c3ec0e6a29adc90fb18f5374948e70f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

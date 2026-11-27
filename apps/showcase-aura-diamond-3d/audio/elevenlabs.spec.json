@@ -1,0 +1,111 @@
+{
+  "game": "aura-diamond-3d",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Sunny summer ballpark broadcast underscore: warm vintage stadium organ, upbeat clean electric guitar, bright horn section, clapping snare groove, 112 BPM, nostalgic and cheerful, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "bat-crack",
+      "seconds": 1.0,
+      "influence": 0.75,
+      "prompt": "Solid maple baseball bat crushing a leather baseball, loud sharp wooden crack with a short ringing tail, close microphone, open-air ballpark, single hit"
+    },
+    {
+      "id": "bat-contact",
+      "seconds": 0.7,
+      "influence": 0.7,
+      "prompt": "Baseball bat making softer contact with a ball, dull wooden tock of a weak hit, close microphone, outdoor ballpark, single hit"
+    },
+    {
+      "id": "pitch-whoosh",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Fastball whizzing past through the air, short tight whoosh of a baseball, close microphone, outdoor ballpark"
+    },
+    {
+      "id": "mitt-pop",
+      "seconds": 0.5,
+      "influence": 0.75,
+      "prompt": "Baseball slamming into a leather catcher's mitt, loud deep leather pop, close microphone, outdoor ballpark, single catch"
+    },
+    {
+      "id": "foul",
+      "seconds": 1.6,
+      "influence": 0.6,
+      "prompt": "Baseball foul ball: a glancing bat tick followed by the crowd groaning briefly and the ball clattering into the stands, open-air ballpark, no words"
+    },
+    {
+      "id": "strikeout",
+      "seconds": 2.5,
+      "influence": 0.6,
+      "prompt": "Ballpark crowd cheering a strikeout: a sharp leather mitt pop then thousands of fans roaring and clapping, open-air stadium, no words"
+    },
+    {
+      "id": "homer",
+      "seconds": 4,
+      "influence": 0.6,
+      "prompt": "Home run crowd reaction: thousands of baseball fans erupting into a huge roar and applause rising and holding, open-air ballpark, no words"
+    },
+    {
+      "id": "homer-big",
+      "seconds": 6,
+      "influence": 0.6,
+      "prompt": "Walk-off home run celebration: deafening ballpark crowd eruption, stadium horn blast and fireworks bursting overhead, open-air stadium, no words"
+    },
+    {
+      "id": "grand-slam",
+      "seconds": 5,
+      "influence": 0.6,
+      "prompt": "Grand slam celebration: rapid stadium fireworks crackling and popping above a roaring ballpark crowd, celebratory, open-air stadium, no words"
+    },
+    {
+      "id": "crowd-bed",
+      "seconds": 22,
+      "influence": 0.5,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Baseball stadium crowd ambience during a game, thousands of fans chatting in a relaxed murmur, distant vendor calls without clear words, light clapping, open-air ballpark, seamless loop"
+    },
+    {
+      "id": "ui-click",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Short clean soft menu click tick, wooden and warm, dry, user interface sound"
+    },
+    {
+      "id": "ui-confirm",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Short bright warm confirm chime for a sports game menu, two quick soft mallet notes, dry, user interface sound"
+    },
+    {
+      "id": "bat-swing",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Baseball bat swung hard through the air and missing, deep fast whoosh, close microphone, outdoor"
+    },
+    {
+      "id": "pa-sting",
+      "seconds": 4,
+      "influence": 0.6,
+      "prompt": "Ballpark victory sting: bright stadium organ playing a short triumphant flourish through big outdoor PA speakers with the crowd cheering, no voice"
+    },
+    {
+      "id": "lose-groan",
+      "seconds": 3,
+      "influence": 0.6,
+      "prompt": "Ballpark crowd groaning in disappointment after a loss, a deflated sigh from thousands of fans fading into scattered murmurs, open-air stadium, no words"
+    },
+    {
+      "id": "walk",
+      "seconds": 2,
+      "influence": 0.6,
+      "prompt": "Ballpark crowd giving light polite applause and a few claps as a batter takes first base, open-air stadium, no words"
+    }
+  ]
+}

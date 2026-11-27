@@ -9,6 +9,7 @@
  */
 import { createCueBank, createSampleSlices, type CueLayer, type CueSpec, type SampleSlices, type SynthContext, type SynthCueBank } from "@aura3d/engine/audio";
 import type { ContactPresentation, SimEvent } from "../contract";
+import { createPackAudio, type PackAudio, type PackVoice } from "../../../apps/showcase-port-shared/pack-audio";
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
 const finite = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
@@ -150,6 +151,12 @@ export interface TennisAudioOptions {
   readonly ambience?: boolean;
   /** Umpire voice when `ambience` is on; defaults to the browser's speech synthesis (null disables calls). */
   readonly speak?: Speaker | null;
+  /**
+   * ElevenLabs pack slug (`/packs/<slug>/`): racket, bounce, net, crowd, applause, stings and the music bed play as
+   * samples on this bank's context and buses once decoded; the synth cues and sprite sheets stay as the fallback.
+   * Default off, so the ported surface keeps the original's sounds; the shell turns it on.
+   */
+  readonly pack?: string;
 }
 
 export interface TennisAudio {
@@ -177,6 +184,27 @@ export interface TennisAudio {
 
 const SPRITE_OFFSETS = [0, 0.3, 0.6] as const;
 const SPRITE_SECONDS = 0.24;
+
+/** Pack samples (apps/showcase-top-tennis/audio/elevenlabs.spec.json). */
+const PACK_TAKES: Readonly<Record<ImpactKind, readonly string[]>> = {
+  hit: ["racket-hit-1", "racket-hit-2", "racket-hit-3"],
+  bounce: ["ball-bounce-1", "ball-bounce-2", "ball-bounce-3"]
+};
+/** Sim tones that have a pack sample, keyed `freq:duration` (serve.ts toss and fault, engine.ts backstop and net, the match-start blip). */
+const PACK_TONES: Readonly<Record<string, { readonly id: string; readonly gain: number }>> = {
+  "360:0.05": { id: "ball-toss", gain: 0.35 },
+  "165:0.16": { id: "fault-beep", gain: 0.3 },
+  "105:0.07": { id: "backstop", gain: 0.45 },
+  "105:0.075": { id: "net-cord", gain: 0.55 },
+  "310:0.06": { id: "pa-sting", gain: 0.4 }
+};
+const PACK_IDS: readonly string[] = [
+  ...PACK_TAKES.hit, ...PACK_TAKES.bounce, ...Object.values(PACK_TONES).map((t) => t.id),
+  "point-won", "point-lost", "crowd-bed", "applause", "music-bed"
+];
+/** Music bed level on the bank's music bus (sits under the effects). */
+const PACK_MUSIC_LEVEL = 0.32;
+const PACK_CROWD_GAIN = 0.32;
 
 export function createTennisAudio(options: TennisAudioOptions = {}): TennisAudio {
   const random = options.random ?? Math.random;
@@ -206,7 +234,31 @@ export function createTennisAudio(options: TennisAudioOptions = {}): TennisAudio
   const ambience = options.ambience === true;
   const speak = !ambience ? null : options.speak === undefined ? browserSpeaker : options.speak;
   const crowdOn = (): boolean => ambience && enabled && venue !== "moon";
-  const crowd = (): void => { if (crowdOn()) bank.play("crowd", {}); };
+  const packs: PackAudio | null = options.pack ? createPackAudio({ game: options.pack, ...(options.fetch ? { fetch: options.fetch } : {}) }) : null;
+  let crowdBed: PackVoice | null = null;
+  let musicBed: PackVoice | null = null;
+  const packPlay = (id: string, gain: number, extra: { rate?: number; lowpass?: number; pan?: number; loop?: boolean; fadeIn?: number; music?: boolean } = {}): PackVoice | null => {
+    const ctx = bank.context as unknown as BaseAudioContext | null;
+    const dest = extra.music ? bank.musicDestination : bank.sfxDestination;
+    if (!packs || !ctx || !dest || !enabled || bank.muted || !bank.running || !packs.has(id)) return null;
+    const { music: _music, ...params } = extra;
+    return packs.play(ctx, dest, id, { gain, ...params });
+  };
+  const music = (): void => {
+    if (musicBed?.playing || !enabled) return;
+    bank.setMusicLevel(PACK_MUSIC_LEVEL, 0.05);
+    musicBed = packPlay("music-bed", 1, { loop: true, fadeIn: 2, music: true });
+  };
+  const crowd = (): void => {
+    if (!crowdOn()) {
+      crowdBed?.stop(0.8);
+      crowdBed = null;
+      return;
+    }
+    if (crowdBed?.playing) return;
+    crowdBed = packPlay("crowd-bed", PACK_CROWD_GAIN, { loop: true, fadeIn: 1.2 });
+    if (!crowdBed) bank.play("crowd", {});
+  };
 
   const init = (): void => {
     if (!enabled || disposed) return;
@@ -214,7 +266,13 @@ export function createTennisAudio(options: TennisAudioOptions = {}): TennisAudio
     // The graph exists as soon as unlock() starts, so the fallback impacts are ready for the very first contact.
     const unlocking = bank.unlock();
     slices.buildFallbacks();
-    void unlocking.then((ok) => { if (ok && !disposed) { crowd(); return slices.prepare(); } return undefined; });
+    void unlocking.then((ok) => {
+      if (!ok || disposed) return undefined;
+      crowd();
+      const ctx = bank.context as unknown as BaseAudioContext | null;
+      const loadingPacks = packs && ctx ? packs.load(ctx, PACK_IDS).then(() => { if (!disposed) { music(); crowd(); } }) : undefined;
+      return Promise.all([slices.prepare(), loadingPacks]);
+    });
   };
 
   const impact = (kind: ImpactKind, pitch: unknown, contact: ContactLike = {}): void => {
@@ -223,15 +281,20 @@ export function createTennisAudio(options: TennisAudioOptions = {}): TennisAudio
     // Draw order matches the original: playback-rate jitter, gain jitter, then (inside play) the take choice.
     const rate = 1 + (random() - 0.5) * 0.045 + shape.pitchRate;
     const gain = shape.baseGain * (0.96 + random() * 0.08);
+    const take = packs?.pick(kind, PACK_TAKES[kind]);
+    if (take && packPlay(take, gain, { rate, lowpass: shape.cutoff, pan: shape.pan })) return;
     slices.play(kind, { rate, lowpass: shape.cutoff, q: 0.5, gain, pan: shape.pan });
   };
 
   const tone = (freq: number, duration: number, type: OscillatorType = "sine", volume = 0.04, delay = 0): void => {
     if (!enabled) return;
+    const sample = PACK_TONES[`${freq}:${duration}`];
+    if (sample && delay === 0 && packPlay(sample.id, sample.gain)) return;
     bank.play("tone", { data: [freq, duration, type, volume, delay] satisfies ToneArgs });
   };
 
   const pointSound = (won: boolean): void => {
+    if (packPlay(won ? "point-won" : "point-lost", 0.45)) return;
     if (won) {
       tone(410, 0.12, "triangle", 0.045);
       tone(620, 0.18, "triangle", 0.04, 0.09);
@@ -249,6 +312,9 @@ export function createTennisAudio(options: TennisAudioOptions = {}): TennisAudio
         bank.setMuted(true);
         // Stop sounding takes as well, so unmuting cannot resurrect them.
         slices.stopAll();
+        packs?.stopAll();
+        crowdBed = null;
+        musicBed = null;
       } else {
         init();
         bank.setMuted(false);
@@ -270,7 +336,8 @@ export function createTennisAudio(options: TennisAudioOptions = {}): TennisAudio
       else if (event.type === "pointSound") pointSound(event.won);
       else if (event.type === "point") {
         if (crowdOn()) {
-          bank.play("applause", { level: (event as { winner?: string }).winner === "player" ? 1 : 0.55 });
+          const level = (event as { winner?: string }).winner === "player" ? 1 : 0.55;
+          if (!packPlay("applause", 0.55 * level)) bank.play("applause", { level });
           crowd();
         }
         const call = umpireCall(event);
@@ -280,7 +347,7 @@ export function createTennisAudio(options: TennisAudioOptions = {}): TennisAudio
         if (call && enabled) speak?.(call);
       }
     },
-    setVenue(next: string): void { venue = next || "hard"; },
+    setVenue(next: string): void { venue = next || "hard"; if (crowdBed || venue === "moon") crowd(); },
     crowd,
     install: (target, installOptions) => bank.install(target, installOptions),
     bank,
@@ -288,6 +355,7 @@ export function createTennisAudio(options: TennisAudioOptions = {}): TennisAudio
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      packs?.stopAll();
       slices.dispose();
       bank.dispose();
     }

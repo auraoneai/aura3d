@@ -387,7 +387,7 @@ function onShiftEvent(e: ShiftEvent): void {
     game.score += e.score;
     if (shiftLook && !config.manual) slamStamp(hud.stamp, `DELIVERED  +${e.score}`);
     else popup(`DELIVERED  +${e.score}`, "job");
-    audio?.chime("star", 4);
+    audio?.delivered();
   } else if (e.kind === "missed") popup("JOB MISSED", "miss");
   else if (e.kind === "drift") {
     game.score += e.score;
@@ -870,6 +870,7 @@ function begin(): void {
   cinemaTime = 0;
   sideShotTime = Infinity;
   $("splash").classList.add("hidden");
+  audio?.setScreen("play");
   audio?.resume();
 }
 
@@ -908,6 +909,7 @@ function endShift(): void {
   game.phase = "results";
   cinemaTime = 0;
   silence();
+  audio?.setScreen("results");
   const { best, isNew } = recordBest(safeStorage(), BEST_KEY, game.score);
   $("r-title").textContent = shift.reason === "cleared" ? "City cleared" : "Shift over";
   $("r-score").textContent = String(game.score);
@@ -960,6 +962,7 @@ function restart(): void {
   $("results").classList.add("hidden");
   $("pause").classList.add("hidden");
   game.phase = "playing";
+  audio?.setScreen("play");
   audio?.resume();
   syncQa();
   updateHud();
@@ -1073,6 +1076,8 @@ const hooks = installQaHooks("drift-and-deliver", {
     traffic: () => traffic.map((t) => ({ x: t.x, z: t.z, horiz: t.horiz, dir: t.dir, v: t.v, wait: t.wait })),
     /** the audio beds' gain targets (zero while paused or hidden) */
     audioBeds: () => audio?.beds() ?? null,
+    /** ElevenLabs samples decoded / failed and the current music bed (null before the first gesture) */
+    audioSamples: () => audio?.samples() ?? null,
     /** restart the shift (the results screen's Restart button) */
     restart() {
       restart();

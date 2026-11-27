@@ -1,0 +1,336 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "chroma-roll",
+  "entries": [
+    {
+      "id": "block",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "75d10a96cfa3c291",
+      "prompt": "Bubble shield popping as it absorbs a hit, bright pop with a springy metallic ping, toon arcade, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:22.820Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -15,
+      "sourceTruePeakDb": -0.2,
+      "gainDb": -0.8,
+      "files": {
+        "opus": "assets/packs/chroma-roll/block.opus.webm",
+        "m4a": "assets/packs/chroma-roll/block.m4a",
+        "url": "/packs/chroma-roll/block.{format}"
+      },
+      "sha256": {
+        "source": "9e6156636e35122fbecf9104e21c5dc774cf20f04a9d07ce322f9e60b73a543f",
+        "opus": "08d563c35789bb338b7b37a0a127c83b3525ceacd3100016ae20fbd21e8b733b",
+        "m4a": "b05d590f32b4a24ab51944e3ce93110cb30d102d2208e71bfe0092b1dd199c75"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "burst",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d8d07721cee411b5",
+      "prompt": "Huge paint bomb burst, big wet splatter explosion with a deep cartoon boom and droplets raining down, punchy",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:29.186Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -17.72,
+      "sourceTruePeakDb": -0.23,
+      "gainDb": -0.77,
+      "files": {
+        "opus": "assets/packs/chroma-roll/burst.opus.webm",
+        "m4a": "assets/packs/chroma-roll/burst.m4a",
+        "url": "/packs/chroma-roll/burst.{format}"
+      },
+      "sha256": {
+        "source": "5871511c01a70bf68d5d15054a563e5e4f7b64b5f34fcd10435f3c78930677f0",
+        "opus": "a3f4da4d1f4c6ef52ae4c1878ac502c07af2ade8aedc9d55a9f5e9e587581cbc",
+        "m4a": "56654294b36fd8f8ad109275aae133fd5d2751e55583317128642cae0f15316f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gameover",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6f3655cae1ffa3fd",
+      "prompt": "Gentle toon game over sting, two descending soft xylophone notes with a deflating slide whistle, light and friendly",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:34.128Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -10.33,
+      "sourceTruePeakDb": -0.19,
+      "gainDb": -0.81,
+      "files": {
+        "opus": "assets/packs/chroma-roll/gameover.opus.webm",
+        "m4a": "assets/packs/chroma-roll/gameover.m4a",
+        "url": "/packs/chroma-roll/gameover.{format}"
+      },
+      "sha256": {
+        "source": "8e51882dc7133c6171b8e48f7da46aeea1eec1b73fe9501fbb68158714c4cee1",
+        "opus": "22e2f15609151405edcf6ce2e321068368104f072facd4864957917e1a4239e6",
+        "m4a": "2cb7860893c36d3c3096c3990f0d7601b7c3f80db2aa199496f12660e65c77ec"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ae25805516bd6df8",
+      "prompt": "Rolling ball hitting the wrong colour wall, rubbery thud with a sad cartoon descending wobble, toon arcade, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:20.390Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -16.29,
+      "sourceTruePeakDb": -0.42,
+      "gainDb": -0.58,
+      "files": {
+        "opus": "assets/packs/chroma-roll/hit.opus.webm",
+        "m4a": "assets/packs/chroma-roll/hit.m4a",
+        "url": "/packs/chroma-roll/hit.{format}"
+      },
+      "sha256": {
+        "source": "e419eba4ad9fa59f75c5b512dd736c71a2a824dc4d8030b995e600add81cd3b7",
+        "opus": "fff52e801e2510a20abb8436c2c21deea1640a1a55d27601de7365b92a825903",
+        "m4a": "45a25bfadffb39c4d8bc36c47ee28272ddd5bb8ddd00b42bc227de0de40fb031"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "match",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "82a2d563cb72f05c",
+      "prompt": "Matching paint gate passed, wet paint splat with a bright cheerful bell pluck, toon arcade, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:15.586Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.84,
+      "sourceTruePeakDb": -0.02,
+      "gainDb": -0.98,
+      "files": {
+        "opus": "assets/packs/chroma-roll/match.opus.webm",
+        "m4a": "assets/packs/chroma-roll/match.m4a",
+        "url": "/packs/chroma-roll/match.{format}"
+      },
+      "sha256": {
+        "source": "a6b061295364db8123fe9026e6d825958dc167c5395a9bdd4d450c3a436ba60a",
+        "opus": "267eabd44aaad64f35f9a13aa3ac93599b48e6cc0209a7f77c15a631e0435ddb",
+        "m4a": "5d094c38b7ebf17b05ec060eba18cc5f8f4f24f743ad33287607aa40a74df591"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "milestone",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cd04c327e230e182",
+      "prompt": "Score milestone, quick rising four-note glockenspiel and brass fanfare, fairground celebration, no voices",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:31.476Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -10.97,
+      "sourceTruePeakDb": 0.36,
+      "gainDb": -1.36,
+      "files": {
+        "opus": "assets/packs/chroma-roll/milestone.opus.webm",
+        "m4a": "assets/packs/chroma-roll/milestone.m4a",
+        "url": "/packs/chroma-roll/milestone.{format}"
+      },
+      "sha256": {
+        "source": "d24b84d106c5a38ea73fddb9c14489958472c4beed8bbf35369b921a715ab59e",
+        "opus": "4b808468ab9636554fe5bbf487c8bd8e4d6f437b5802caff524d5badc881b9fb",
+        "m4a": "34f4913113104f7f86e23a020a0c5346a72d0e4fbf2ccda4ef5834e6c171a155"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "e841354b070fd3fe",
+      "prompt": "Cheerful fairground paint festival theme for a rolling ball arcade game at sunset: bouncy bass, crisp funky drum kit with tambourine, plucky ukulele and glockenspiel arpeggios in C major, playful brass stabs, 132 BPM, joyful and colourful, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:13.601Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -13.12,
+      "sourceTruePeakDb": 0.25,
+      "gainDb": -2.88,
+      "files": {
+        "opus": "assets/packs/chroma-roll/music-main.opus.webm",
+        "m4a": "assets/packs/chroma-roll/music-main.m4a",
+        "url": "/packs/chroma-roll/music-main.{format}"
+      },
+      "sha256": {
+        "source": "494907a99b8e0ef0cad7daaefba11dd331e6e0acf55eb6e192f2d3ee23ee9013",
+        "opus": "3b4cc772052d249de31e095f278f246e911b600b81e95f05a366d53676b767fb",
+        "m4a": "6c4bdd2ddc539895b6eb6284494acb135a1c489702897e93b78c9a5cc0df2aa6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "perfect",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "59d659bdeb0a8f7c",
+      "prompt": "Perfect paint gate, juicy paint splash with a sparkling rising glockenspiel flourish, rewarding, toon arcade",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:18.110Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -18.51,
+      "sourceTruePeakDb": -4.85,
+      "gainDb": 3.85,
+      "files": {
+        "opus": "assets/packs/chroma-roll/perfect.opus.webm",
+        "m4a": "assets/packs/chroma-roll/perfect.m4a",
+        "url": "/packs/chroma-roll/perfect.{format}"
+      },
+      "sha256": {
+        "source": "5a519c619e30c56712abef294a0542fad22fe7f92bcfbc56fbd4d05b44ab080c",
+        "opus": "ebe350ec363b5346542fe6fe26abefb94ec0732f72b71141c8430cbfd1e801d9",
+        "m4a": "b344ce263a2764e8296be97f56ebbaaac2f00569d9d35e26e42d93593ef6c824"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2ca965c14e27c5a8",
+      "prompt": "Power-up pickup at a fairground, sparkling rising chime run with a soft whoosh, cheerful, toon arcade, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:24.924Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -12.66,
+      "sourceTruePeakDb": -0.87,
+      "gainDb": -0.13,
+      "files": {
+        "opus": "assets/packs/chroma-roll/pickup.opus.webm",
+        "m4a": "assets/packs/chroma-roll/pickup.m4a",
+        "url": "/packs/chroma-roll/pickup.{format}"
+      },
+      "sha256": {
+        "source": "ef6620b4fffaff656e43b1bac0f2bf90031124d8696f43fbed8a301bcb75194b",
+        "opus": "8c2c89f6c793a9d42e98eaa075d4ea487bf5710d3427b080c658ee48205e1882",
+        "m4a": "c900b4e7acd0f77643363ee6a2adaf30bc6dd1331ad90a9c9b06ba0d78367384"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "start",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "96bbcae9aa4cfaf9",
+      "prompt": "Round start, three-note rising bright xylophone fanfare with a paint swoosh, upbeat, toon arcade, clean",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:36.859Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -14.01,
+      "sourceTruePeakDb": -0.09,
+      "gainDb": -0.91,
+      "files": {
+        "opus": "assets/packs/chroma-roll/start.opus.webm",
+        "m4a": "assets/packs/chroma-roll/start.m4a",
+        "url": "/packs/chroma-roll/start.{format}"
+      },
+      "sha256": {
+        "source": "46d1f2d2b5775912f3c39a9c411dcd2186db3e88080a645e9dd742d4f0b66307",
+        "opus": "be157c0b3193abca011d6bae16211b76c00c76da9e632a051e0b4be29d89ab4e",
+        "m4a": "dc38e6668644fb095ccca7ba0c9837b513266089e84c5dc48f31644d26022281"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "switch",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "40b4175233c9cad8",
+      "prompt": "Ball changing paint colour, short squishy paint swirl with a bright upward chirp, toon arcade, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:27.268Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -19.08,
+      "sourceTruePeakDb": -4.33,
+      "gainDb": 3.33,
+      "files": {
+        "opus": "assets/packs/chroma-roll/switch.opus.webm",
+        "m4a": "assets/packs/chroma-roll/switch.m4a",
+        "url": "/packs/chroma-roll/switch.{format}"
+      },
+      "sha256": {
+        "source": "a97cd60c93a121e37e0711ae30c66e5ace9490a6b353544e4e7d5608ad2e0cb7",
+        "opus": "1076231e306dcb19f334e1d1ac54fb449e39b1b2f76abf8deab614a9bc1b943f",
+        "m4a": "5c7615c6d7500886cd6652475a9153e5091f22e05e45fb8e0f2b80fc2f1af9a8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

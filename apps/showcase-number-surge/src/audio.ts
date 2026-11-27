@@ -1,10 +1,12 @@
 /**
- * Number Surge audio: 128 BPM neon-arcade synth on the kit `createGameSound`.
+ * Number Surge audio on the kit `createGameSound`: ElevenLabs samples and a 128 BPM music bed from
+ * `/packs/number-surge/` (apps/showcase-number-surge/audio/elevenlabs.spec.json). The synth cues and step sequencer
+ * below stay as the fallback until a sample decodes (or if it fails to load). The sim never reads the music clock.
  * Cues are derived from sim event-counter diffs (`diffSounds`, pure/unit-tested);
  * silent until the first user gesture unlocks it; mute is persisted by main.ts.
  */
 import { noteFrom, type CueSpec, type SynthContext } from "@aura3d/engine/audio";
-import { createGameSound, type GameSound, type SoundEvent } from "../../../examples/shared/runner-kit/index";
+import { createGameSound, packBase, type GameSound, type GameSoundSamples, type SoundEvent } from "../../../examples/shared/runner-kit/index";
 import type { EventCounters, Phase } from "./sim";
 
 export const BPM = 128;
@@ -83,12 +85,30 @@ export const CUES: Record<Cue, CueSpec> = {
   }
 };
 
-export function createNumberSurgeSound(options: { context?: SynthContext } = {}): GameSound<Cue> {
+/** ElevenLabs samples; `pick-good` keeps its combo pitch ladder through playback rate (capped at an octave). */
+export const SAMPLES: GameSoundSamples<Cue> = {
+  base: packBase("number-surge"),
+  music: { id: "music-main", gain: 3 },
+  cues: {
+    "pick-good": { ids: "pick-good", gain: 0.55, rate: (level) => Math.pow(2, Math.min(12, LADDER[Math.min(LADDER.length - 1, Math.max(0, level))] as number) / 24) },
+    "pick-bad": { ids: "pick-bad", gain: 0.55 },
+    smash: { ids: "smash", gain: 0.85 },
+    "wall-fail": { ids: "wall-fail", gain: 0.85 },
+    "wall-block": { ids: "wall-block", gain: 0.65 },
+    powerup: { ids: "powerup", gain: 0.7 },
+    milestone: { ids: "milestone", gain: 0.7 },
+    gameover: { ids: "gameover", gain: 0.75 },
+    start: { ids: "start", gain: 0.65 }
+  }
+};
+
+export function createNumberSurgeSound(options: { context?: SynthContext; samples?: GameSoundSamples<Cue> | false } = {}): GameSound<Cue> {
   return createGameSound<Cue>({
     cues: CUES,
     bpm: BPM,
     noiseSeed: 0x51d2b7,
     ...(options.context ? { context: options.context } : {}),
+    ...(options.samples === false ? {} : { samples: options.samples ?? SAMPLES }),
     sequence: (n, at, eighth, voice) => {
       voice({ type: "triangle", freq: note(ARP[n % ARP.length] as number), at, dur: 0.85 * eighth, gain: 0.05 });
       if (n % 2 === 0) voice({ type: "sine", freq: note(BASS[(n / 2) % BASS.length] as number), at, dur: 1.7 * eighth, gain: 0.08 });

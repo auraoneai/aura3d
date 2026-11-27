@@ -69,6 +69,7 @@ let lastHopPhase = "idle";
 let completeClock = 0;
 let epilogueClock: number | null = null;
 const audio = createAudio(!manual);
+if (started) audio.setScreen("walk");
 const ui = createUi();
 const captions = createCaptionQueue({ show: (text) => ui.showCaption(text), hide: () => ui.showCaption(null) });
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -140,6 +141,7 @@ function beginWalk(): void {
   if (started && !ui.titleVisible) return;
   started = true;
   ui.hideTitle();
+  audio.setScreen("walk");
   audio.resume();
   ui.setSound(audio.muted, audio.started);
   captions.play(STORY.intro.map((text, i) => ({ text, at: INTRO_CUES[i] ?? i * 5.6, seconds: 5 })));
@@ -189,6 +191,7 @@ function walkAgain(): void {
     if (paused) { paused = false; ui.setPaused(false); audio.setPaused(false); }
     started = false;
     ui.showTitle();
+    audio.setScreen("title");
   });
 }
 
@@ -456,6 +459,8 @@ installQaHooks("wind", {
     get caption() { return captions.current; },
     get bellAngle() { return runtime?.bellAngle ?? null; },
     get audioState() { return audio.snapshot; },
+    /** ElevenLabs samples decoded / failed and the current music bed (null before the first gesture) */
+    get audioSamples() { return audio.samples; },
     get reducedMotion() { return reducedMotion.matches; },
     /** Capture hook: place the traveller somewhere and settle the follow camera on it (resets the run). */
     teleport(x: number, z: number): void {

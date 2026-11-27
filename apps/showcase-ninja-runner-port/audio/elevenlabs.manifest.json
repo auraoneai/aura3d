@@ -1,0 +1,1086 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "shadowstep-gauntlet",
+  "entries": [
+    {
+      "id": "charge-caster",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c3b31ad7ab7b5f84",
+      "prompt": "Enemy mystic charging a spell, rising eerie magical hum with crackling energy, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:52.433Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -8.87,
+      "sourceTruePeakDb": 0.29,
+      "gainDb": -1.29,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/charge-caster.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/charge-caster.m4a",
+        "url": "/packs/shadowstep-gauntlet/charge-caster.{format}"
+      },
+      "sha256": {
+        "source": "29a62ab30576295cd9e39415ce8c49af73151392c58ebdf4698dbfbf47b46349",
+        "opus": "2566a67b9b7143ad5d34476c9bf369a359cb1b6890c70c62a6df146fa4a5075d",
+        "m4a": "4c170699db24f2e86cdbbbf896657d0456e76aedf6d82c5bee46b419a601fd59"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "charge-heavy",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "4f5329d009ebb647",
+      "prompt": "Heavy armored brute charging, low rumbling stomps and armor clank, ominous, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:54.186Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -14.47,
+      "sourceTruePeakDb": 0.04,
+      "gainDb": -1.04,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/charge-heavy.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/charge-heavy.m4a",
+        "url": "/packs/shadowstep-gauntlet/charge-heavy.{format}"
+      },
+      "sha256": {
+        "source": "6c1d4a1a44114ef131a96aac16d0bc274562a9438d8ec123fc9200950955bc97",
+        "opus": "94e3d9e961319ed2269ddfb826be515cdc786644b335b8dadf7da65b4b6ef9c5",
+        "m4a": "306c37886a01dbf06f114f219bcdd00520706edfd5f5927f400c1cd19d28f44c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "charge-scout",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7c62c09c2a80d6da",
+      "prompt": "Enemy scout dashing in, quick high whistle and fast footstep patter, alert cue, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:48.733Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -7.12,
+      "sourceTruePeakDb": -0.42,
+      "gainDb": -0.58,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/charge-scout.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/charge-scout.m4a",
+        "url": "/packs/shadowstep-gauntlet/charge-scout.{format}"
+      },
+      "sha256": {
+        "source": "adec005ead7a69d559b4498020b142d98872f764721ca01be2593bbb78cfd2ca",
+        "opus": "898d04eb7eef58c04d7077397c372046edded4cc052c9a49fbff5f63a959009c",
+        "m4a": "104a1d9ae8e76c6b2f092d131821758ee69a113784de76653dd85045b0c2e7b8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "charge-swordsman",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "20c7c2c5f72393a3",
+      "prompt": "Enemy swordsman drawing a katana, crisp steel blade unsheathing ring, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:50.334Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -11.48,
+      "sourceTruePeakDb": 0.66,
+      "gainDb": -1.66,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/charge-swordsman.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/charge-swordsman.m4a",
+        "url": "/packs/shadowstep-gauntlet/charge-swordsman.{format}"
+      },
+      "sha256": {
+        "source": "019e6859ac6699211b6c63461eb1c48264c330455e4df0ecf6d6996e7b448c3d",
+        "opus": "09e910a80135225df5dacbb807abf43ac9cc694326f90aec1b092c80d9db9daf",
+        "m4a": "d379886ba56befeba18185a37683187ebedae20a59ec92bed315b3d594e72ec9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "click",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d85500c6a0db36a0",
+      "prompt": "Menu confirm click, single short wooden block tock, clean, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:47.201Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -50.01,
+      "sourceTruePeakDb": -37.19,
+      "gainDb": 36.19,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/click.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/click.m4a",
+        "url": "/packs/shadowstep-gauntlet/click.{format}"
+      },
+      "sha256": {
+        "source": "575a17958c7a490a84644bae219936e43b90887b620d6ecce1525fdf1179818e",
+        "opus": "c0f75ecf4764b0567e19b055ddd10cfc2f62d2cb5e510523089b8439cbaa7a7f",
+        "m4a": "2b25546b1df66eda8f9e4a6eedc567ee5cd51ad2c93fc2ab30ab8a815a6033ea"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "clones",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fce1f555fba751fd",
+      "prompt": "Ninja shadow clone technique, quick triple puff of smoke with a magical shimmering chime, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:11.433Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -22.47,
+      "sourceTruePeakDb": -10.02,
+      "gainDb": 9.02,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/clones.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/clones.m4a",
+        "url": "/packs/shadowstep-gauntlet/clones.{format}"
+      },
+      "sha256": {
+        "source": "f76f1743a4987dc30681af4f93f8c79b900c37d2a5a2e8373fd773a3929cee8e",
+        "opus": "e44dad660723b5711284c76fbd7756a540113abff445b65b3e326a4b9f0c1857",
+        "m4a": "022ecffb2c8ec59322899bd3470720745edf8af61b8401ffb5271c6503faafd5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crate",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2d311eb78a669504",
+      "prompt": "Glancing knock against a wooden crate, hollow wood thud and creak, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:25.541Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -37.9,
+      "sourceTruePeakDb": -16.76,
+      "gainDb": 15.76,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/crate.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/crate.m4a",
+        "url": "/packs/shadowstep-gauntlet/crate.{format}"
+      },
+      "sha256": {
+        "source": "fc12b6e4adeed123390a4849417dcc63ba8d46f729340e69b23454c34f5b1006",
+        "opus": "fd74b5d8c8201d8444e46e8ee583b6872596d3acd6596391871f19a2b268cbb5",
+        "m4a": "fcaf134fdede8a61210608840a1317c775204a8c42e7af565690d0910fee1f9c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "crate-smash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "33069e8c49dfb1fe",
+      "prompt": "Wooden crate smashed apart, sharp wood splintering crack and scattering planks, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:32.634Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -10.65,
+      "sourceTruePeakDb": 1.06,
+      "gainDb": -2.06,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/crate-smash.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/crate-smash.m4a",
+        "url": "/packs/shadowstep-gauntlet/crate-smash.{format}"
+      },
+      "sha256": {
+        "source": "bd84b60d8bdae9fa53b19e2d0f70c823876018a60709a8982aea4d0b6fb8afdf",
+        "opus": "ce3b8a13c0d2c1f839a453880f5fcb4a82a6c91833e2830824df40796e3179e8",
+        "m4a": "dec5abd90a1bed00a1925f2b1e768fcb22fe18f1622dcc1e55ca8e9eee649347"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9f8a03cfd6d1bde8",
+      "prompt": "Ninja speed dash, sharp fast air whoosh with a rising wind swish, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:01.175Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -11.8,
+      "sourceTruePeakDb": 0.33,
+      "gainDb": -1.33,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/dash.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/dash.m4a",
+        "url": "/packs/shadowstep-gauntlet/dash.{format}"
+      },
+      "sha256": {
+        "source": "ac1dbfada49e12d7cc7515ad9ba4fcda08d23fc992a19bc7528ce1c944fb4f7d",
+        "opus": "5c4bed915186c9f0704a508c4a725e00e1beb1fc1deac6e3ee03e2e4b3c0bef9",
+        "m4a": "f80a2a97703baa0ed7ff6b70e1d8c144197b326a1c93b779052f35d6331fecb9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "form-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c8b4c3ab06e87739",
+      "prompt": "Ninja transforming into a new spirit form, rising mystical whoosh with a deep gong swell and sparkling chimes",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:36.720Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -13.34,
+      "sourceTruePeakDb": -0.19,
+      "gainDb": -0.81,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/form-1.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/form-1.m4a",
+        "url": "/packs/shadowstep-gauntlet/form-1.{format}"
+      },
+      "sha256": {
+        "source": "ff9cf2097cf3a417eb977137eac74b220bf43e84767b625733bbb5da675ba57f",
+        "opus": "b3b80e0667277389a76d0a92ada78cfb6d7603eea948dadbc3795b6efd2ec3aa",
+        "m4a": "4d00c5eea5629bda15c196045281e311da9c36587199ff1e0e07738dac4cb04f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "form-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3a1052faddcf9490",
+      "prompt": "Magical form change, swirling energy rise with a resonant metal bowl ring and wind shimmer",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:38.697Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -12.3,
+      "sourceTruePeakDb": -2.71,
+      "gainDb": 1.71,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/form-2.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/form-2.m4a",
+        "url": "/packs/shadowstep-gauntlet/form-2.{format}"
+      },
+      "sha256": {
+        "source": "c7fb3a5b505dbda5dd7ed7117cf85c778337f56e835cc17b1df785958eadc31f",
+        "opus": "af0a55ffce83c2e12c1e4762886b9b2930024d29a6e1530a6078b0d1c861d846",
+        "m4a": "1beeb89cba5489df1904309244aa234457092732e5663215f38a62378b0f6722"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gale",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "95ffbfc5166c8e26",
+      "prompt": "Ninja wind-star technique, powerful rising gust of wind with a spinning shuriken whirr and a bright magical swell",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:07.062Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -15.97,
+      "sourceTruePeakDb": -7.88,
+      "gainDb": 6.88,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/gale.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/gale.m4a",
+        "url": "/packs/shadowstep-gauntlet/gale.{format}"
+      },
+      "sha256": {
+        "source": "23e906d820a9fe81b8b750cffb3a4984cbcbe25591ca2a5e2dc58eea92708b89",
+        "opus": "7b4f982772fb5545aa591e116bce1405909df61470420b72812c4039c986489e",
+        "m4a": "1c41e13d2f1ecefde442be882cdce0d55f7d0bb49d1eae5c102117054cf2dc48"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gale-hit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "efcc3668d90a0285",
+      "prompt": "Huge gust of magical wind blasting into enemies, heavy whooshing impact with debris, medium distance outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:08.895Z",
+      "durationSeconds": 1,
+      "sourceLufs": -11.67,
+      "sourceTruePeakDb": 0.64,
+      "gainDb": -1.64,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/gale-hit.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/gale-hit.m4a",
+        "url": "/packs/shadowstep-gauntlet/gale-hit.{format}"
+      },
+      "sha256": {
+        "source": "ce978a5b9790ad824b78c68f4b4bb8727517ee3667fe18bfc89830a8256814c3",
+        "opus": "2f9014f9060345d88d84a86c1b7693d0d7ec35dbbc192b20660486d6c65319a2",
+        "m4a": "1a4e0ba52d352919c68fa55899b9bb668c3a8ac70489ed5ea0aa7520df5d26dc"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "heavy-kill",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c55da0fec9afab90",
+      "prompt": "Defeating a heavily armored brute, deep heavy armor crash with a big blunt impact and clattering plates, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:23.760Z",
+      "durationSeconds": 1,
+      "sourceLufs": -11,
+      "sourceTruePeakDb": 0.53,
+      "gainDb": -1.53,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/heavy-kill.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/heavy-kill.m4a",
+        "url": "/packs/shadowstep-gauntlet/heavy-kill.{format}"
+      },
+      "sha256": {
+        "source": "803af534aa05d2c5a8d1033b8a79d286809fa645bb592ba66ed290d221c6f138",
+        "opus": "29d28607f6bd6e640bfa75bcad8f1ecb4b8eb7442639aab147480446bf72869b",
+        "m4a": "777998f6ab38ae120c70c639f6d660d7f51994efea8cbfc7158c1c1c45bcec8c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hurt",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fabb3667e5b0bc4a",
+      "prompt": "Ninja hit by a blow, dull body punch thud with cloth impact and a short exhale grunt, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:15.835Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -16.11,
+      "sourceTruePeakDb": 0.2,
+      "gainDb": -1.2,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/hurt.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/hurt.m4a",
+        "url": "/packs/shadowstep-gauntlet/hurt.{format}"
+      },
+      "sha256": {
+        "source": "df9dcfbb8bef8a54bdc6665264ee077c0c2faee69f7da6766f62c1df29c46cd7",
+        "opus": "1b23bf32b843169545ee25fe7a5845755e6e38bc540a17c752391703c84f7003",
+        "m4a": "6a37f8d2d33dc57b6c03dee34433b10a2da661b178913ebb2c566189a7fddec0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "jump",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6614ed95904a1218",
+      "prompt": "Ninja leaping, quick cloth whoosh with a soft foot push-off on wooden boards, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:54.926Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -14.61,
+      "sourceTruePeakDb": 0.07,
+      "gainDb": -1.07,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/jump.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/jump.m4a",
+        "url": "/packs/shadowstep-gauntlet/jump.{format}"
+      },
+      "sha256": {
+        "source": "0d50f541b0a1124e8c5587ae3b3ae79c1bebd28789b67ceea82dc55fb55370b4",
+        "opus": "84efedbcc499288db79e58644e08c6e8d24257595caffafb5f4c15883ef47e13",
+        "m4a": "560f32bb7f906af1f9f2af0924d03566cf5b8648f881acba053e688a5f09c378"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "kill-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d5f22103cdd6003a",
+      "prompt": "Katana slash striking a foe, sharp blade whoosh into a cloth and armor hit, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:17.574Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -9.36,
+      "sourceTruePeakDb": 0.86,
+      "gainDb": -1.86,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/kill-1.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/kill-1.m4a",
+        "url": "/packs/shadowstep-gauntlet/kill-1.{format}"
+      },
+      "sha256": {
+        "source": "dbc12dc6c65db721eefd0ff23c36bf0533d2a1bc0b019adaa5cf16a35c5937fe",
+        "opus": "e1010c90cd74e572fd197706fc2fa8a76a175308a2b4eba33525d16a396d3371",
+        "m4a": "929c538929cea0b82af5f1915448b80612a6da85b7d9d78d30a895ede941519a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "kill-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0b266ab0e1f4a6c5",
+      "prompt": "Quick sword strike connecting, crisp blade swipe and solid impact thwack, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:20.041Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -55.32,
+      "sourceTruePeakDb": -38.25,
+      "gainDb": 37.25,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/kill-2.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/kill-2.m4a",
+        "url": "/packs/shadowstep-gauntlet/kill-2.{format}"
+      },
+      "sha256": {
+        "source": "220bea32f2f34dcfa9f39ad369371634e08a7ee49197b45968af75fae453d1b4",
+        "opus": "4728af167f3e1212aa7130e0e8addb0df9cd77fd8db75657967e33235648b53d",
+        "m4a": "ddf2cf4ced95bcbe916458965757023cdf9f0e88fcc07ded8eb4ffd59031933b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "kill-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ddf21adffe943ab6",
+      "prompt": "Fast ninja strike knocking out a foe, steel swish and punchy body hit, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:21.955Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -16.34,
+      "sourceTruePeakDb": 0,
+      "gainDb": -1,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/kill-3.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/kill-3.m4a",
+        "url": "/packs/shadowstep-gauntlet/kill-3.{format}"
+      },
+      "sha256": {
+        "source": "66cb59fc58970c855bccc2a2ccf570d45cf4591efd544f603e0e6edd65d07c13",
+        "opus": "9fb89bf424daf153af54372ee6e48d26e8d7746811c522c4f4e21bb4a07381fb",
+        "m4a": "e0f76ab300c10f82b82c0f7984b752f0d978de6c1da599275acff5dc4df310eb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "land",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "244b909828b43340",
+      "prompt": "Ninja landing on a stone path, soft heavy foot thump with a cloth rustle, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:56.656Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -25.93,
+      "sourceTruePeakDb": -8.38,
+      "gainDb": 7.38,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/land.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/land.m4a",
+        "url": "/packs/shadowstep-gauntlet/land.{format}"
+      },
+      "sha256": {
+        "source": "f5ab2c84fef54833d89ab2410337673afe0ba9005cb913a29f2cc0d50a8570d4",
+        "opus": "4fdcf95e36a0cd7a9d8e72fe14f2ed92e337a3de4832638acc169c30b6fd368c",
+        "m4a": "2719ce54188c15bb9a1b0714a0badc2cb810119aba72cf984b6c6d42a515c79f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "ef67bed7fed48dac",
+      "prompt": "Energetic East Asian action-runner track for a ninja gauntlet run through a golden-hour village and forest: driving taiko drums, shamisen and koto riffs in a minor pentatonic scale, breathy shakuhachi melody, low string ostinato and light electronic pulse, 104 BPM, heroic and urgent, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:30.241Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -12.27,
+      "sourceTruePeakDb": 1.03,
+      "gainDb": -3.73,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/music-main.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/music-main.m4a",
+        "url": "/packs/shadowstep-gauntlet/music-main.{format}"
+      },
+      "sha256": {
+        "source": "28f032dc59d46f301413955ef8a1f39b82e3520e128f61e5f676da3b8034e649",
+        "opus": "7688de10a179d98d11d52549960a59c4171fdbcef5e354741e92a4d2ee3d7011",
+        "m4a": "3da0b26410c34fa1f8b7e021cb4a6d6ad343f74808d530df8fcd6ae5a738c678"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "350426a6c97d1a53",
+      "prompt": "Calm East Asian title-screen loop at sunset: slow koto plucks in a minor pentatonic scale, soft shakuhachi phrases, distant temple bell, gentle frame drum, warm low string drone, 72 BPM, contemplative and poised, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:43.386Z",
+      "durationSeconds": 48.065,
+      "sourceLufs": -19.61,
+      "sourceTruePeakDb": -6.94,
+      "gainDb": 3.61,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/music-title.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/music-title.m4a",
+        "url": "/packs/shadowstep-gauntlet/music-title.{format}"
+      },
+      "sha256": {
+        "source": "34a21c59f524c5393d23667e2c95a7b7a7fa4b09ca024834dce0d5064929f444",
+        "opus": "39ed3d11aa61b5744a2e93a15cc3435f906f03061b378960c4a86ba5b27cec42",
+        "m4a": "a46360c52ba837cbf8e0d2894de2e71b2edc59f09bda90847d0fb6f36fc918bd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "orb",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ba9d76b0e568d370",
+      "prompt": "Magical spinning spirit orb cast, swirling rising wind with a shimmering chime, mystical, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:03.309Z",
+      "durationSeconds": 1,
+      "sourceLufs": -12.89,
+      "sourceTruePeakDb": -0.23,
+      "gainDb": -0.77,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/orb.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/orb.m4a",
+        "url": "/packs/shadowstep-gauntlet/orb.{format}"
+      },
+      "sha256": {
+        "source": "bfb2c68bfd7a45ccc9a1ed16e7362d32ca3ac8cff509866bbf09266bd977f6ec",
+        "opus": "bddc0b4ea76cbdb696f80eefcba1dea5706b705db9ddc26ad81369a7cf0183fd",
+        "m4a": "4fdfd84444df0e267d852807c2111bdf38d741210fc8ddd96c0d0fe49935dd1b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "orb-hit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9e92dcdbe0848e71",
+      "prompt": "Magic spirit orb striking an enemy, punchy energy burst impact with a sharp crackle, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:05.103Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -12.98,
+      "sourceTruePeakDb": 0.45,
+      "gainDb": -1.45,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/orb-hit.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/orb-hit.m4a",
+        "url": "/packs/shadowstep-gauntlet/orb-hit.{format}"
+      },
+      "sha256": {
+        "source": "bb77ea7c9e27b7e386ee40b97dc4a6738cbbd2af18cb93b77f3b55401a7a7ba0",
+        "opus": "564a3015f235be510b1559fadd06d50340eea8e2341cd58e90e8c9ad1e369031",
+        "m4a": "8481f9f9afb155c249cc2a605fde89a21cd8a7f00f37ee131050edc42e6084e5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "df1874acf6ed0168",
+      "prompt": "Spirit charm pickup, single clear wooden chime and small bell ping, bright and warm, close and dry, game UI",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:13.911Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -16.66,
+      "sourceTruePeakDb": -6.47,
+      "gainDb": 5.47,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/pickup.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/pickup.m4a",
+        "url": "/packs/shadowstep-gauntlet/pickup.{format}"
+      },
+      "sha256": {
+        "source": "031100a3f884c731b706d7dbc0377c74549a600cc7ecc528b85a73ace2455e76",
+        "opus": "46eeb9c3c1f0165f915b1daa3a6966ee12e523d07f261e8cf7afea50e6e9a666",
+        "m4a": "d3113d374c391477a54d850f1759a8293a6b5566b6f61da5ff566ed50c4511f1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ram-bump",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "180385f68e48ec53",
+      "prompt": "Shoulder-bumping into a wooden cart, heavy wood thump with a rattle, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:27.387Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -15.42,
+      "sourceTruePeakDb": -0.39,
+      "gainDb": -0.61,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/ram-bump.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/ram-bump.m4a",
+        "url": "/packs/shadowstep-gauntlet/ram-bump.{format}"
+      },
+      "sha256": {
+        "source": "af4cbebb714c04a51dd484cc4ff04fce261021d16347595e943943852e474c68",
+        "opus": "b875bfede82761c0084d83d02640e73fa8234e9ee965ced49674d8399fc88148",
+        "m4a": "955536607bb28226dd3a508cae18e51f923758c64161681adcdd43f30ce6e0f3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ram-crash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "38f4edf935a03d6f",
+      "prompt": "Crashing hard into a heavy wooden barricade, loud wood crunch with splintering and a deep thud, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:30.362Z",
+      "durationSeconds": 1,
+      "sourceLufs": -10.13,
+      "sourceTruePeakDb": 0.19,
+      "gainDb": -1.19,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/ram-crash.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/ram-crash.m4a",
+        "url": "/packs/shadowstep-gauntlet/ram-crash.{format}"
+      },
+      "sha256": {
+        "source": "ff8545bd9fbb41b76bd163143a41d56b4a71664fd9ea4289ce42b61af821b6c4",
+        "opus": "56015ce3b0f34b7aff16b68a035db2f260a2cdd8e0293f69751a16ba6f350934",
+        "m4a": "3b201315e65ab38f14a86113bef774bf3f1431cc749863db585752727a1baef6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "slide",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1e87bff0c688893e",
+      "prompt": "Ninja sliding low across a wooden floor, short fabric and sandal scrape whoosh, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:59.211Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -14.33,
+      "sourceTruePeakDb": -0.17,
+      "gainDb": -0.83,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/slide.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/slide.m4a",
+        "url": "/packs/shadowstep-gauntlet/slide.{format}"
+      },
+      "sha256": {
+        "source": "ce657dac28d78f58c77f01b27b7ae184195bb3ac8b042d610494de3bd80a6845",
+        "opus": "1f3951595005ed7883bfd0832049cd6b59cc17c9574b28fa5ddc0dce7d3f63e2",
+        "m4a": "8105cc31b7c4630cc9c87f3e5de89ab1aecc92290d2038eb0cd71644a52699fe"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5750d57ad40c1ae5",
+      "prompt": "Single soft ninja footstep on a stone path, light sandal tap, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:42.259Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -30.45,
+      "sourceTruePeakDb": -6.09,
+      "gainDb": 5.09,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/step-1.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/step-1.m4a",
+        "url": "/packs/shadowstep-gauntlet/step-1.{format}"
+      },
+      "sha256": {
+        "source": "5f24929bcfa8c2817ce4ec77ee1c6e393445f81754f787dc27ccee9cb7a47846",
+        "opus": "a68944baf508a5281be7cf942287d9ff5682c24e742bd88c1a9014fa0bc1866f",
+        "m4a": "5ffd3e42abe0a2da552bdbb910758e4029ae9f8db8800556a7e4473ae897a7ec"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "aa64c8ef2237a45e",
+      "prompt": "Single quick running footstep on packed earth and stone, soft tap, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:43.764Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -33.11,
+      "sourceTruePeakDb": -13.33,
+      "gainDb": 12.33,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/step-2.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/step-2.m4a",
+        "url": "/packs/shadowstep-gauntlet/step-2.{format}"
+      },
+      "sha256": {
+        "source": "e7f0861448e4bb811b5c0a6d6cd11eb007280469296da8d5ee6dce72f8495e6f",
+        "opus": "cbb5f6958aa6bc1fc391368f82c9703006ea59b5c152377dd78445c1707ebda7",
+        "m4a": "cf5fc4d1abf3c5c5c0d9b8540835b17ae066b33a397c7289c62634d671acd840"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "203eb6651a19d99e",
+      "prompt": "Single light running footstep on a wooden walkway, soft muffled tap, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:45.503Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -38.61,
+      "sourceTruePeakDb": -21.07,
+      "gainDb": 20.07,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/step-3.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/step-3.m4a",
+        "url": "/packs/shadowstep-gauntlet/step-3.{format}"
+      },
+      "sha256": {
+        "source": "07c89ae560335b69e81a21d0478d1276d60da642a9c71e3ac335c2d9cc040b93",
+        "opus": "77c60ae883f825136c071d407bf8e0eb821138b5f8f5e6f67887523b1345dfe8",
+        "m4a": "f1c6b522addb72035371aff3b74714d29ad20b3b22164acf194396cd890389ba"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-lose",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "5049175f760e455e",
+      "prompt": "Short defeat sting in East Asian style: low taiko hit, descending shakuhachi bend and a dark koto minor chord fading out, somber, instrumental, clean ending, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:53.325Z",
+      "durationSeconds": 6.269,
+      "sourceLufs": -13.08,
+      "sourceTruePeakDb": -1.33,
+      "gainDb": -2.92,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/sting-lose.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/sting-lose.m4a",
+        "url": "/packs/shadowstep-gauntlet/sting-lose.{format}"
+      },
+      "sha256": {
+        "source": "87736f2261e6f7983337f52714ed50773513801e5bb2a5fd2b4b21334ae93360",
+        "opus": "d795fbc9cc8e55a7d2a5afe7b60a57eee1a4ab1ef37163691799a0d5b90ee030",
+        "m4a": "fc724a0ded284fa3d81736e10cc0c6cc7641ddd544a6b19e7b9f3a0b982c0ee4"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-win",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "e681eb47a23753cd",
+      "prompt": "Short victorious East Asian finish sting: taiko drum roll into a bright rising koto and shamisen run, ending on a sustained major pentatonic chord with a temple bell, triumphant, instrumental, clean ending, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:27:47.785Z",
+      "durationSeconds": 6.531,
+      "sourceLufs": -15.15,
+      "sourceTruePeakDb": -0.56,
+      "gainDb": -0.85,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/sting-win.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/sting-win.m4a",
+        "url": "/packs/shadowstep-gauntlet/sting-win.{format}"
+      },
+      "sha256": {
+        "source": "bc021dac67e0460814174e44f82210da55f03d4fb3f20d72ec24f2a7e2eb3215",
+        "opus": "53e2101ee815a5e9d6380e0e30f0afcc4d169b63208f38c0748ec97d4cb913ea",
+        "m4a": "73f3d60af192f76135a8ce9ba76f8fa22915c686c614f5b4352447e18c5af226"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "unlock",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c114faab625e3f80",
+      "prompt": "New ninja ability unlocked, ascending four-note koto pluck arpeggio with a temple bell shimmer, rewarding",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:34.646Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -41.63,
+      "sourceTruePeakDb": -25.57,
+      "gainDb": 24.57,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/unlock.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/unlock.m4a",
+        "url": "/packs/shadowstep-gauntlet/unlock.{format}"
+      },
+      "sha256": {
+        "source": "085595e22482ca434cd75b100a8c63e9f45f30d3823985351ada62578392fc9e",
+        "opus": "b542bef51a719f163594799bd3daa289dee27a8357fab08de36939457f8d1bbf",
+        "m4a": "954cfe96b0ce8d0bef1ed704e398db85997c22af152f13a628530cccf6d1b5e4"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "warn",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a94abfcddb5c24d0",
+      "prompt": "Danger warning, two quick sharp wooden clapper knocks, alert, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:40.690Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -34.88,
+      "sourceTruePeakDb": -20.67,
+      "gainDb": 19.67,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/warn.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/warn.m4a",
+        "url": "/packs/shadowstep-gauntlet/warn.{format}"
+      },
+      "sha256": {
+        "source": "6400fb9abe80a1e0c013610fd2ce46467c8b52cf531c2499d39caef8114e6fa4",
+        "opus": "c1537efee99068650fa11c4ec11217b4bccb89ba3a03decb342c8753f9de4abb",
+        "m4a": "a2c19f4a4b864e93c7bead5c15648ae03515b3bd9682d8112a2d147bb2f821af"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind-loop",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "bf1891b9eb39ccaf",
+      "prompt": "Steady rushing wind past a running figure, soft continuous outdoor air movement with light whoosh, no gusts, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:28:58.404Z",
+      "durationSeconds": 5,
+      "sourceLufs": -27.3,
+      "sourceTruePeakDb": -4.81,
+      "gainDb": 3.81,
+      "files": {
+        "opus": "assets/packs/shadowstep-gauntlet/wind-loop.opus.webm",
+        "m4a": "assets/packs/shadowstep-gauntlet/wind-loop.m4a",
+        "url": "/packs/shadowstep-gauntlet/wind-loop.{format}"
+      },
+      "sha256": {
+        "source": "c15cb4c7878020b0cb5b7b97e03c7fde65bfa00b340613acb9d2aff5e01d5194",
+        "opus": "8317c83f6a5cb4fa02e4d8e95e9ac4035260234177c40da69993d130372de8fe",
+        "m4a": "00fbf55dc0b6f2cf71cd1867d985037005171f8370f452b68a177feb4608be94"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

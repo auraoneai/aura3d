@@ -1,0 +1,636 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "pips-big-leap",
+  "entries": [
+    {
+      "id": "amb-high",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "7c7aab8068f6b3fe",
+      "prompt": "High in the sky among clouds, soft steady wind, occasional creak of rope and wooden sky-dock planks, airy and calm, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:37.183Z",
+      "durationSeconds": 12,
+      "sourceLufs": -34.62,
+      "sourceTruePeakDb": -9.44,
+      "gainDb": 8.44,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/amb-high.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/amb-high.m4a",
+        "url": "/packs/pips-big-leap/amb-high.{format}"
+      },
+      "sha256": {
+        "source": "969ee88cbf714c1a9b32bf3121e1b6773e0915395c5c34bdab812becc1f70a5b",
+        "opus": "7c585926bfcfaaf2ce028dde2097e638430705b4431dce44911610ded0439681",
+        "m4a": "fd0091799cb6a74d44d21b2a7833ef866c2bd1e2687aa9deebefffeb95457cff"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "amb-hum",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "6ac369bc70b7fd89",
+      "prompt": "Warm underground basalt cellar over a lava lake, low rumbling lava bubbling, soft crackling embers and distant geyser hiss, cozy not scary, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:43.283Z",
+      "durationSeconds": 12,
+      "sourceLufs": -18.78,
+      "sourceTruePeakDb": -2.4,
+      "gainDb": -1.22,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/amb-hum.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/amb-hum.m4a",
+        "url": "/packs/pips-big-leap/amb-hum.{format}"
+      },
+      "sha256": {
+        "source": "1df336f9b3ab598e03d31d19211bcea6a4a05b1477dbeece08d83fea1cd4093c",
+        "opus": "0fd4a46876587823cc18d96ddaf55be3befbb324ab6e67f024a04e079f9b812f",
+        "m4a": "9f6add3650c1358a86c2fc9604a4927bc0d936ce8964888bf261293ae15ddc4a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "amb-open",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "9e46e10a17e66748",
+      "prompt": "Gentle sunny forest meadow, soft breeze through leaves, distant songbirds chirping and a faint creek, peaceful, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:28.204Z",
+      "durationSeconds": 12,
+      "sourceLufs": -36.42,
+      "sourceTruePeakDb": -18,
+      "gainDb": 16.42,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/amb-open.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/amb-open.m4a",
+        "url": "/packs/pips-big-leap/amb-open.{format}"
+      },
+      "sha256": {
+        "source": "263c69ddf5f151a4287feee429862550ce1a0caae20b87fd5761e9e104f70564",
+        "opus": "b0a12e7512c2d7675ae54b62e98e9c7cffefc77c5d68286890b5ed1c71af21ff",
+        "m4a": "60dac7722846ceca9d6726327968833f9cb21d08455799354005b44d1aea5ab1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "amb-space",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "162858e738c59689",
+      "prompt": "Dreamy low-gravity crystal meadow at night, soft shimmering crystal chimes in a gentle breeze, airy magical drone, calm, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:48.853Z",
+      "durationSeconds": 12,
+      "sourceLufs": -17.94,
+      "sourceTruePeakDb": -7.41,
+      "gainDb": -2.06,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/amb-space.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/amb-space.m4a",
+        "url": "/packs/pips-big-leap/amb-space.{format}"
+      },
+      "sha256": {
+        "source": "e205476005813357b0f21693518e08ede645781542e5694d6c1a41752ca780b6",
+        "opus": "e8c1ccea20633e2fba97560988613c5a92b687dd4805beb833e45267f95763b7",
+        "m4a": "c9f48e4ea7c8a44cf76e06b7f666418bc9b8ad61935eaa98070e0190a773bf68"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bounce",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "76042f9923bf0546",
+      "prompt": "Cartoon spring boing, a small character bouncing off a springy mushroom cap, bright rubbery boing, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:41.679Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -31.41,
+      "sourceTruePeakDb": -15,
+      "gainDb": 14,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/bounce.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/bounce.m4a",
+        "url": "/packs/pips-big-leap/bounce.{format}"
+      },
+      "sha256": {
+        "source": "58a6f85267dbc606984ec9207a0b266db67184806a16fc2649c38879a138d9b5",
+        "opus": "dd9964121b5d6915d0d7303cefbfdd6243a4f95994fbd21269802c530f10ec4a",
+        "m4a": "35d04f97204a1c07ad55171313fd00a88e1b17b138f5a7438a014d9621464785"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bumper",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "03a986a5f53bd37b",
+      "prompt": "Small felt toy character bumped and hurt, soft cartoon bonk with a squeaky rubber pop, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:43.788Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -14.07,
+      "sourceTruePeakDb": -0.14,
+      "gainDb": -0.86,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/bumper.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/bumper.m4a",
+        "url": "/packs/pips-big-leap/bumper.{format}"
+      },
+      "sha256": {
+        "source": "a69e6ec7726b71be8483d7589e764031f77065521874a5c82925b35830499e3e",
+        "opus": "e2c9453b0a4bf647396f1478451e9f9638cd6faf5b98f07a173bb4470c06b8fe",
+        "m4a": "079aa4d7be13689334e8316446744b59cd0672b02e30e7abf8adaed2715abac3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "checkpoint",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f614d16b4822ea0f",
+      "prompt": "Checkpoint flag raised, cloth flag flapping up a wooden pole with a bright celesta chime, cheerful, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:50.875Z",
+      "durationSeconds": 1.48,
+      "sourceLufs": -28.04,
+      "sourceTruePeakDb": -14.28,
+      "gainDb": 13.28,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/checkpoint.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/checkpoint.m4a",
+        "url": "/packs/pips-big-leap/checkpoint.{format}"
+      },
+      "sha256": {
+        "source": "857731be620fc59f0b16d4a20bebd1a2a9619ff3b14d00b6cf0110f533cce035",
+        "opus": "1af924101f739fa705b9dad83eff805fca71fb947b06d16a20b4c603cc149f0b",
+        "m4a": "b8486f9159895181ec46a0cc0aa860723fda7856e0156ce4ab579c52e7173cf2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "coin-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f5492c2ce0ada31f",
+      "prompt": "Collecting a little wooden acorn, bright short xylophone pluck with a tiny sparkle, cheerful, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:45.830Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -26.02,
+      "sourceTruePeakDb": -9.5,
+      "gainDb": 8.5,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/coin-1.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/coin-1.m4a",
+        "url": "/packs/pips-big-leap/coin-1.{format}"
+      },
+      "sha256": {
+        "source": "39bcacaaa5316e66b73dcc3554f2aafb01fe9983e6c47c01843c47b0afbc6f22",
+        "opus": "1d68369d847d4b2736ddb66f855580b72302e52f62bf64d7104637aae1f4ea49",
+        "m4a": "e4ad0924ca740e01dca83f4e2159f1ed69ae16dd9a33d65b0e3a34f3ff68e826"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "coin-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7e8c8e91a00dfa9c",
+      "prompt": "Small pickup chime, two quick bright marimba notes with a soft twinkle, cheerful, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:47.476Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -13.93,
+      "sourceTruePeakDb": -0.21,
+      "gainDb": -0.79,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/coin-2.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/coin-2.m4a",
+        "url": "/packs/pips-big-leap/coin-2.{format}"
+      },
+      "sha256": {
+        "source": "22363dc261414a64bbb05ffd588c913edf40d6eef1e1cf1c6a604f19c87f90c6",
+        "opus": "84895eae0337f77064f6e284dee2a92d5292bb96a91205f8938b4d36cf7a9579",
+        "m4a": "9c02fc1348414ae3c675a035d5ea666d80c852a1e661fec7accd312a9b0a7f68"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "heart",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "20a9b781bc2692ce",
+      "prompt": "Extra heart collected, warm soft harp gliss up ending in a gentle bell, sweet, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:53.229Z",
+      "durationSeconds": 1,
+      "sourceLufs": -13.47,
+      "sourceTruePeakDb": -0.8,
+      "gainDb": -0.2,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/heart.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/heart.m4a",
+        "url": "/packs/pips-big-leap/heart.{format}"
+      },
+      "sha256": {
+        "source": "d01c6d53386d633fef3b5696a6b73a2e0d82af56cb927ce6a1b664f82d96ada4",
+        "opus": "16f9b8f44ce6344530d990c33e4cbf91e4c314cd6acffea5b715b7942b14b4ac",
+        "m4a": "dfd4bf9cf8a0db154c7e15be614104cdcacdb4c10fa38cd653daf1b58481c956"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "level-start",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "f91d0fe41b17fd9d",
+      "prompt": "Short cheerful storybook level-start sting: bright glockenspiel and marimba run up into a warm pizzicato and flute flourish, whimsical, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:24.359Z",
+      "durationSeconds": 3.056,
+      "sourceLufs": -18.15,
+      "sourceTruePeakDb": -1.37,
+      "gainDb": 0.37,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/level-start.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/level-start.m4a",
+        "url": "/packs/pips-big-leap/level-start.{format}"
+      },
+      "sha256": {
+        "source": "c89086c0e461bf856985e156eba59f01df6aa3d7413436f800a566f84cd6fa72",
+        "opus": "8c719707c77310b1cc91f39ba68960d08164265c6679bc61542477702d5569e8",
+        "m4a": "cc333d2a9f322f6a3def37e998b63b2059a6815c5fb1c0ae74eefd23f5c32ef2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "lose",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "9d59cb7f83156c62",
+      "prompt": "Short gentle storybook fail sting: soft descending clarinet and pizzicato phrase ending on a comic low bassoon note, light and forgiving, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:32.840Z",
+      "durationSeconds": 3.056,
+      "sourceLufs": -16.78,
+      "sourceTruePeakDb": -1.22,
+      "gainDb": 0.22,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/lose.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/lose.m4a",
+        "url": "/packs/pips-big-leap/lose.{format}"
+      },
+      "sha256": {
+        "source": "7b73fd8124954d21b5fcbdd0d6e59d762c33fd2babd29167f48e1014bb3dd641",
+        "opus": "bf1f6a6ddf6f5e29922fc4ab03a2bc3740f6b46000b7b7a871bcbfa5ed52987c",
+        "m4a": "068e9b08696e56a0bc245b5b56a52c4a93a38dcdd3668a2e7018e6e9f1860b93"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "a4684cf490180399",
+      "prompt": "Playful storybook adventure tune for a felt-and-clay miniature platformer: bouncy pizzicato strings, marimba and glockenspiel melody, warm ukulele strums, light woodwinds with flute and clarinet, soft hand percussion and brushed kit, 112 BPM, cheerful, whimsical and cozy, steady mid energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:21.256Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -15.08,
+      "sourceTruePeakDb": -0.92,
+      "gainDb": -0.92,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/music-bed.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/music-bed.m4a",
+        "url": "/packs/pips-big-leap/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "1e9721d109880eeea31c1e8b0fd329726a6392f114e8762faf21e4fba3d9c0dd",
+        "opus": "4438971a91297a5ba47b36507ebacd21c7bd86e7401810cb33c59baac07ed682",
+        "m4a": "f492539c69065e250deacd3369cfcadae9fc421f286ab3dcba4bc0216f94d7d8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "power",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "57131017723fe437",
+      "prompt": "Collecting a glowing sun seed, warm rising glockenspiel arpeggio with a magical shimmer, cheerful, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:49.089Z",
+      "durationSeconds": 1,
+      "sourceLufs": -42.4,
+      "sourceTruePeakDb": -25.82,
+      "gainDb": 24.82,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/power.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/power.m4a",
+        "url": "/packs/pips-big-leap/power.{format}"
+      },
+      "sha256": {
+        "source": "9716975a69426cc35092f353c0d0c56c738a7662f043bdfc8e816585284b524c",
+        "opus": "5739100a2f20005f27652f00aad9dfe3104470c6d020a579f771601a9a9f46b1",
+        "m4a": "e9bd8fbadaf247195fc3446fec3ad45e67a42b2d668e87f2b228f486a49c6233"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "respawn",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0d0c9f8948f96ac6",
+      "prompt": "Small character popping back into the level, soft magical poof with a rising twinkly chime, gentle, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:55.092Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -44.23,
+      "sourceTruePeakDb": -22.41,
+      "gainDb": 21.41,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/respawn.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/respawn.m4a",
+        "url": "/packs/pips-big-leap/respawn.{format}"
+      },
+      "sha256": {
+        "source": "e7bbb06a07526541e53b6cf00be4b881ad986c1a243b4977cb2366cda8df39cd",
+        "opus": "a49aaea0e27a12540d515ebec33c5565f9bda734321ac716a8f6c49cc2de07cc",
+        "m4a": "26c871e79c87c66a55dc851d2d6c1d2672878619c9df281666cb1aaf7f118d52"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "thud",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9f2c17dbf68de135",
+      "prompt": "Small clay figure ground-pounding a wooden diorama floor, soft heavy thump with a muffled felt cushion, cartoon, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:39.525Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -53.01,
+      "sourceTruePeakDb": -33.79,
+      "gainDb": 32.79,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/thud.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/thud.m4a",
+        "url": "/packs/pips-big-leap/thud.{format}"
+      },
+      "sha256": {
+        "source": "7b9112c2a5660e5929e9de750f99ed9870e334033681e3f87dc23c09ed4cf0c5",
+        "opus": "502eb39b603850a05315db158fc67c84acf686421fdffe589741d4012711ed69",
+        "m4a": "5cdc93c5f74a74291b2063ec5947685c944bd8c14e83eef9fb0323368ca82d80"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ui",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "969651813913b302",
+      "prompt": "Soft wooden button click, tiny cozy menu tick, very short, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:26:21.456Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -20.95,
+      "sourceTruePeakDb": -0.19,
+      "gainDb": -0.81,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/ui.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/ui.m4a",
+        "url": "/packs/pips-big-leap/ui.{format}"
+      },
+      "sha256": {
+        "source": "cb61a3aedd5df452980a938dacc6c5b24ae981268e8af039f14d6fdf1145a4b0",
+        "opus": "0b8b6ac37c8c94b54272a3d54c9769ec773b2ba53db901cbeb98c94c2f2fd9fd",
+        "m4a": "6da3add916de8578019b9aad62581ba909c5b227e47aa8e591b67fbbe0a83117"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "whoosh-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c74e0a37e51b6c0e",
+      "prompt": "Small cartoon character jumping, soft quick airy whoosh with a light felt cloth flutter, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:34.732Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.75,
+      "sourceTruePeakDb": -0.11,
+      "gainDb": -0.89,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/whoosh-1.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/whoosh-1.m4a",
+        "url": "/packs/pips-big-leap/whoosh-1.{format}"
+      },
+      "sha256": {
+        "source": "d99a26cbf22ed941447fb8eba7031077053012a10cbaa8d35a013019ed40aadb",
+        "opus": "ea5d25e315c872e0f0199676f47f609769d2185cb02edc6d898e3b92822bda87",
+        "m4a": "93d2c97ae5669248a774128a684e8fcc589834c46f5313fb0e2ae2dadd65d205"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "whoosh-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "62d52c9aac8b5a74",
+      "prompt": "Tiny springy jump swish, short rising air whoosh, gentle and playful, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:36.281Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -19.23,
+      "sourceTruePeakDb": -9.53,
+      "gainDb": 8.53,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/whoosh-2.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/whoosh-2.m4a",
+        "url": "/packs/pips-big-leap/whoosh-2.{format}"
+      },
+      "sha256": {
+        "source": "e8c17ea4174a55d89680bb445ac9d873836333d3e6b0fdfe1ce2167a65311626",
+        "opus": "4ebf127f93e6f042fe0d4eaa30603c2c48b8189293bd2f30d84b18b0206da2fa",
+        "m4a": "38d5224fd57a67b924a7f8f48d721252912111f6c62962d614991ad7d54a5900"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "whoosh-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b4624fe04493fb52",
+      "prompt": "Light soft swoosh of a small toy figure leaping through the air, short and airy, close-mic, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:37.850Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -17.57,
+      "sourceTruePeakDb": -1.44,
+      "gainDb": 0.44,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/whoosh-3.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/whoosh-3.m4a",
+        "url": "/packs/pips-big-leap/whoosh-3.{format}"
+      },
+      "sha256": {
+        "source": "b889eeacfcae8fda9f827f6b64165ec29593b4f3324bb68ea28f9f9c04e04206",
+        "opus": "b53580657c803b78977f368daded6e8becbb8150e92b577a1cc33879dc2afa59",
+        "m4a": "64a9f81089fb2e1733dc1fe79dff473676ae46b496f802f3635c95acdc356131"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "win",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "3e67fcb3632a63a6",
+      "prompt": "Short joyful storybook victory fanfare: flute and clarinet melody over plucked strings, glockenspiel sparkle and a cymbal swell, celebratory and cozy, instrumental, no vocals, ends cleanly",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:23:27.989Z",
+      "durationSeconds": 6.087,
+      "sourceLufs": -11.85,
+      "sourceTruePeakDb": -1.23,
+      "gainDb": -4.15,
+      "files": {
+        "opus": "assets/packs/pips-big-leap/win.opus.webm",
+        "m4a": "assets/packs/pips-big-leap/win.m4a",
+        "url": "/packs/pips-big-leap/win.{format}"
+      },
+      "sha256": {
+        "source": "2022150f80d075f10cc8e61a70713de7c6681ee748b635b03f1d468122d1b895",
+        "opus": "485b9acdc83cb6c2ad9608ee43b3d323430a0951aa0682b7b509739fcb1a3bbf",
+        "m4a": "c62a3ed7fed05a9854fd9425922ca07e9906fd7e4105db6505babffbbdd1c8a2"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

@@ -1,0 +1,396 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "duneglide",
+  "entries": [
+    {
+      "id": "attach",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "00a44830d31c612e",
+      "prompt": "Locking onto a relay lamp, two-note rising warm metallic pluck with a gentle electric hum, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:01.354Z",
+      "durationSeconds": 1,
+      "sourceLufs": -28.52,
+      "sourceTruePeakDb": -5.04,
+      "gainDb": 4.04,
+      "files": {
+        "opus": "assets/packs/duneglide/attach.opus.webm",
+        "m4a": "assets/packs/duneglide/attach.m4a",
+        "url": "/packs/duneglide/attach.{format}"
+      },
+      "sha256": {
+        "source": "8c471859789886a35f61537783b51a5a522c5340ff6999a4936ab00f1be249c3",
+        "opus": "231193b85189ddc597a0e602f3c3c9c6822c33f49e903e76f9f0bc0ec90a0203",
+        "m4a": "48d5486cd73af587cc0381b0368ea33dc28acdbf690e7f10d85f10f5e97002f0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "complete",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9d6ce166fbd8cc7e",
+      "prompt": "Objective complete, ascending four-note warm brass bell and dulcimer arpeggio ringing out, rewarding, open desert air",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:05.723Z",
+      "durationSeconds": 2,
+      "sourceLufs": -12.47,
+      "sourceTruePeakDb": 0.57,
+      "gainDb": -1.57,
+      "files": {
+        "opus": "assets/packs/duneglide/complete.opus.webm",
+        "m4a": "assets/packs/duneglide/complete.m4a",
+        "url": "/packs/duneglide/complete.{format}"
+      },
+      "sha256": {
+        "source": "040d32db3187957de87b534686e6ec32fc6e4b6ed15d83dcd57f8c7af5e196b7",
+        "opus": "46575b30dfdbe12903df4d163e25ceabd9d0bd0f9be2cb6c5badf94e59c8db1e",
+        "m4a": "ee8406da12b3611ede0ffa6c56fce187e48e2611e355b136cbdfccf73f9ab2b1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hum-loop",
+      "kind": "sfx",
+      "class": "loop",
+      "paramsHash": "464319d7188cb53e",
+      "prompt": "Hoverboard levitation engine hum, smooth steady low electric drone with a soft whirring fan, constant pitch, close, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:26.535Z",
+      "durationSeconds": 4,
+      "sourceLufs": -12.57,
+      "sourceTruePeakDb": -3.29,
+      "gainDb": -7.43,
+      "files": {
+        "opus": "assets/packs/duneglide/hum-loop.opus.webm",
+        "m4a": "assets/packs/duneglide/hum-loop.m4a",
+        "url": "/packs/duneglide/hum-loop.{format}"
+      },
+      "sha256": {
+        "source": "011196a45ede75f15a0d7711db8d60a2438e04d8e383945a8e9a50611f0de6b3",
+        "opus": "0ef580c39abc8604c921f8c2b309a65c467194b9866fd5de15d1c69f429f7871",
+        "m4a": "7dac0a4642e615efd5a3fa93d54f768b2d5c9ec96c96d5dc24890a16438e9b4c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "impact-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "60a601aeb2d405bd",
+      "prompt": "Hoverboard bumping into a sandstone wall, dull heavy thud with sand spray and a board rattle, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:10.854Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -17.54,
+      "sourceTruePeakDb": -3.51,
+      "gainDb": 2.51,
+      "files": {
+        "opus": "assets/packs/duneglide/impact-1.opus.webm",
+        "m4a": "assets/packs/duneglide/impact-1.m4a",
+        "url": "/packs/duneglide/impact-1.{format}"
+      },
+      "sha256": {
+        "source": "cc367a30c3fb34b7deda6a8b91921ad9af334f128b3691e4183154eff28540ab",
+        "opus": "c0f2ad29d87c800ca55c536b92832ea7c79e968b279c839e7c81f5fb03568cb8",
+        "m4a": "c021219583b5ee631326886d4d672831bc5709e45c1395bce92a2a7999054142"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "impact-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "422ab0ed066381c4",
+      "prompt": "Hoverboard hitting rock, solid hollow knock with grit and pebbles scattering, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:12.618Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -18.35,
+      "sourceTruePeakDb": -0.13,
+      "gainDb": -0.87,
+      "files": {
+        "opus": "assets/packs/duneglide/impact-2.opus.webm",
+        "m4a": "assets/packs/duneglide/impact-2.m4a",
+        "url": "/packs/duneglide/impact-2.{format}"
+      },
+      "sha256": {
+        "source": "b45518d466be4c197d66cedc7d053818976ab69c5582ab36d9d518245be163e7",
+        "opus": "d7fa0bb3403c4270e0b613f48dad24a510ab01025cad5f130e70da1dd65381c5",
+        "m4a": "06f13fd464c9628f9a03b3f0acef4eca7b5077553d8fb6f9d1c882362c1428c9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-main",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "210b7df69cb0ea0d",
+      "prompt": "Expansive ambient desert journey music for a hoverboard courier gliding over sun-bleached sandstone canals: warm evolving analog synth pads, soft plucked oud and hammered dulcimer motifs, deep sustained drone, gentle hand-drum pulse, airy breath-like textures, 80 BPM, vast, serene and hopeful, instrumental, seamless loop, mixed as a quiet background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:23.639Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -15.09,
+      "sourceTruePeakDb": -1.21,
+      "gainDb": -0.91,
+      "files": {
+        "opus": "assets/packs/duneglide/music-main.opus.webm",
+        "m4a": "assets/packs/duneglide/music-main.m4a",
+        "url": "/packs/duneglide/music-main.{format}"
+      },
+      "sha256": {
+        "source": "ee7abcfa4fefef8c3803bf5ee07ecbbf93d92a8a83170d2ad4252890d2243379",
+        "opus": "f52e20db1368bf7693d03204a381062b3b816bfcb76f1e2b1037e21d400ac3bb",
+        "m4a": "2f1be0e035598de795b817c16d7093f8bc43c31abc853e5a077e0cc748387d23"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "0e66904778b75197",
+      "prompt": "Slow ambient desert title loop at dawn: soft wide synth pad, distant solo oud phrase, gentle wind-like texture and a low drone, 64 BPM, still, mysterious and calm, instrumental, seamless loop, mixed as a background bed under menu sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:48.669Z",
+      "durationSeconds": 48.065,
+      "sourceLufs": -17.37,
+      "sourceTruePeakDb": -5.33,
+      "gainDb": 1.37,
+      "files": {
+        "opus": "assets/packs/duneglide/music-title.opus.webm",
+        "m4a": "assets/packs/duneglide/music-title.m4a",
+        "url": "/packs/duneglide/music-title.{format}"
+      },
+      "sha256": {
+        "source": "f4a4a75f84bfdde6fe7be47328f9aa57e599161a4661970d447921a112dc0688",
+        "opus": "c37903e284b81c9fc68e16f10553ce4c0da8ef2745ed3941da034830fc8ca7fb",
+        "m4a": "90e1fa17de6f56990c1dd0e1115a2bdf74e6a1a12325678ffd053d9ab600a08e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ring",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cb448ab9650a7bd2",
+      "prompt": "Gliding through a signal ring beacon, two-note rising clear crystal chime with a soft airy shimmer, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:58.350Z",
+      "durationSeconds": 1,
+      "sourceLufs": -10.39,
+      "sourceTruePeakDb": -1.17,
+      "gainDb": 0.17,
+      "files": {
+        "opus": "assets/packs/duneglide/ring.opus.webm",
+        "m4a": "assets/packs/duneglide/ring.m4a",
+        "url": "/packs/duneglide/ring.{format}"
+      },
+      "sha256": {
+        "source": "05552ed18f2f44514f3582632c2981365f50f68aa39a404cdd78419d6d07981b",
+        "opus": "0ae9119a70d8f16196d7a1acbe6b2cc02f86cc1fa564f3600f6abdff1a234067",
+        "m4a": "5dfd344505fda75242a39278ef7587c909d49a49a644f467249a4ab04887b96e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "scene",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "4d377faedcc4136c",
+      "prompt": "Story card opening, single soft resonant singing-bowl tone, calm, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:08.146Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -25.07,
+      "sourceTruePeakDb": -0.86,
+      "gainDb": -0.14,
+      "files": {
+        "opus": "assets/packs/duneglide/scene.opus.webm",
+        "m4a": "assets/packs/duneglide/scene.m4a",
+        "url": "/packs/duneglide/scene.{format}"
+      },
+      "sha256": {
+        "source": "dbf92c4686a616c5f55cb9e81ef2511d52660565de37b876a41bdae7d5166e08",
+        "opus": "c9c9c63632df4680da46944f1ee58677a4cbe9ed97f14fc9bf25086375a2d169",
+        "m4a": "020dedab155e5a477c819f5df5d90bcdfcdcad57723f5d1b17d41183eae1cfb5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "sting-done",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "1d4539469b6cae64",
+      "prompt": "Short end-of-journey sting in ambient desert style: rising dulcimer and oud arpeggio blooming into a warm sustained major synth chord with a soft bell, peaceful and fulfilled, instrumental, clean ending, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:56.260Z",
+      "durationSeconds": 7.001,
+      "sourceLufs": -13.82,
+      "sourceTruePeakDb": -3.31,
+      "gainDb": -2.18,
+      "files": {
+        "opus": "assets/packs/duneglide/sting-done.opus.webm",
+        "m4a": "assets/packs/duneglide/sting-done.m4a",
+        "url": "/packs/duneglide/sting-done.{format}"
+      },
+      "sha256": {
+        "source": "e57b53e4ff183703b396b3bc72aac5833114079ad8e0f4dd2c365f01a017f572",
+        "opus": "d419d0062999466590a97b172a17c4faa0de4698e288efee4a01c137c451777f",
+        "m4a": "bc446a8eee9a944d0e3ecdb7c95122285b93b4ef91bc77dfe7c0d77a7057639e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "thunder-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c2b774d4fcf2dfea",
+      "prompt": "Thunder crack over a desert, sharp close lightning crack rolling into a long low rumble, outdoors",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:16.375Z",
+      "durationSeconds": 4,
+      "sourceLufs": -12.84,
+      "sourceTruePeakDb": -0.14,
+      "gainDb": -0.86,
+      "files": {
+        "opus": "assets/packs/duneglide/thunder-1.opus.webm",
+        "m4a": "assets/packs/duneglide/thunder-1.m4a",
+        "url": "/packs/duneglide/thunder-1.{format}"
+      },
+      "sha256": {
+        "source": "441d9b1a8caec17c527d4da4f2e236e1a4d1948a36c5f6b33f1a74ce68a841e0",
+        "opus": "6ab9a5c1066a89c3ff31d38f286cd0d459f10e2b836e8db0480ab06d911395d6",
+        "m4a": "72e77a4031eeda96f351390d8aeb0d5cc0d93ae5c7ad807d99d48c5d6aea06df"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "thunder-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "afc023378207e6f7",
+      "prompt": "Distant desert thunder, deep rolling rumble across open sand, outdoors, far away",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:20.805Z",
+      "durationSeconds": 4,
+      "sourceLufs": -21.48,
+      "sourceTruePeakDb": -4.73,
+      "gainDb": 3.73,
+      "files": {
+        "opus": "assets/packs/duneglide/thunder-2.opus.webm",
+        "m4a": "assets/packs/duneglide/thunder-2.m4a",
+        "url": "/packs/duneglide/thunder-2.{format}"
+      },
+      "sha256": {
+        "source": "9ef7fe3dba1ada225b2483533cafe1b81e84a2c9784f33bdc9d9ad7c00635d84",
+        "opus": "32e057b5aaf38883ff882675cf1c67611ae7027f5e432345024333c000078b9a",
+        "m4a": "2ffe09be773cee6cf168a6dbf0fad9750620a01e8d5b85966d5ad085e0f07916"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind-loop",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "a5f8eb367ed387f7",
+      "prompt": "Steady desert wind rushing past while gliding fast, continuous air roar with fine blowing sand hiss, no gusts, seamless loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:30.901Z",
+      "durationSeconds": 6,
+      "sourceLufs": -22.35,
+      "sourceTruePeakDb": -3.18,
+      "gainDb": 2.18,
+      "files": {
+        "opus": "assets/packs/duneglide/wind-loop.opus.webm",
+        "m4a": "assets/packs/duneglide/wind-loop.m4a",
+        "url": "/packs/duneglide/wind-loop.{format}"
+      },
+      "sha256": {
+        "source": "cc392e35415c081edf4a30863b9109ada6dbe94065273da3535d25c22d56a1a4",
+        "opus": "28a8125afc3ab285f7c144420d917b102f20965ade6903d4e1f3354f665448ce",
+        "m4a": "db595d58d3edecf1765f2a78db964552b1257a2c421334de4571a0f47efe9c5e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

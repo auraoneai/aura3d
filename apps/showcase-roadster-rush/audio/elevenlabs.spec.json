@@ -1,0 +1,147 @@
+{
+  "game": "roadster-rush",
+  "music": [
+    {
+      "id": "music-title",
+      "seconds": 60,
+      "loop": true,
+      "prompt": "Sunset synthwave title theme over a city skyline: warm analog synth pads, gated reverb drums, slow arpeggio, 100 BPM, dreamy and anticipating, low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-run",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "High-speed driving synthwave for an elevated skyway race at sunset: punchy four-on-the-floor drums, driving octave bassline, bright analog lead arpeggios, electric guitar stabs, 132 BPM, euphoric and fast, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-rocket",
+      "seconds": 60,
+      "loop": true,
+      "prompt": "Overdrive rocket boost section: intense fast synthwave with double-time drums, distorted bass, soaring lead synth, rising tension, 150 BPM, maximum adrenaline, very high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "engine-loop",
+      "seconds": 4,
+      "influence": 0.6,
+      "loop": true,
+      "class": "loop",
+      "prompt": "Sports car engine at steady mid revs from inside the cabin, smooth constant six-cylinder drone and exhaust burble, no gear changes, close microphone, seamless loop"
+    },
+    {
+      "id": "ui",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Short bright digital menu blip, clean and crisp, dry, user interface sound"
+    },
+    {
+      "id": "hop",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Car suspension hop: hydraulic thump and quick upward whoosh as a sports car jumps, close microphone, outdoor highway"
+    },
+    {
+      "id": "thrust",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Short rocket thruster burst from a futuristic car, hissing jet puff, close microphone, outdoor"
+    },
+    {
+      "id": "roll",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Sports car barrel roll in the air, spinning whoosh with tyres whirring, close microphone, open sky"
+    },
+    {
+      "id": "land",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "prompt": "Sports car landing hard on asphalt after a jump, heavy suspension slam and tyre thump, close microphone, outdoor highway"
+    },
+    {
+      "id": "boost",
+      "seconds": 1.4,
+      "influence": 0.6,
+      "prompt": "Nitro boost kicking in on a sports car, turbo spool whine and roaring exhaust surge with a whoosh, close microphone, outdoor highway"
+    },
+    {
+      "id": "scrape",
+      "seconds": 1.0,
+      "influence": 0.65,
+      "prompt": "Sports car scraping along a steel highway barrier with screeching tyres, metal grinding and sparks, close microphone, outdoor"
+    },
+    {
+      "id": "crash",
+      "seconds": 2.0,
+      "influence": 0.7,
+      "prompt": "Sports car crashing at high speed into traffic, violent metal crunch, shattering glass and debris tumbling, close microphone, outdoor highway"
+    },
+    {
+      "id": "near-miss",
+      "seconds": 0.7,
+      "influence": 0.6,
+      "prompt": "Car passing another car inches away at high speed, sharp doppler whoosh, close microphone, open highway"
+    },
+    {
+      "id": "bolt",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Collecting an energy bolt pickup in an arcade racing game, bright electric zap ping, short, clean, dry"
+    },
+    {
+      "id": "air",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Short rising airborne whoosh with a light sparkle, arcade racing game jump reward, clean, dry"
+    },
+    {
+      "id": "powerup",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Arcade racing power-up collected, quick ascending four-note bright synth arpeggio with sparkle, clean, dry, no voice"
+    },
+    {
+      "id": "whoosh",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Fast air whoosh of a vehicle flying past overhead, wide stereo doppler, outdoor"
+    },
+    {
+      "id": "honk",
+      "seconds": 0.6,
+      "influence": 0.7,
+      "prompt": "Car horn honk from a passing traffic car, two short beeps, medium distance, outdoor highway"
+    },
+    {
+      "id": "sting-start",
+      "seconds": 1.2,
+      "influence": 0.7,
+      "prompt": "Short bright three-note ascending synth brass sting for the start of a run in an arcade racing game, energetic, dry, no voice"
+    },
+    {
+      "id": "sting-crash",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Short descending synth sting for a crash in an arcade racing game, three falling notes, dramatic, dry, no voice"
+    },
+    {
+      "id": "sting-combo",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Short rising bright synth sting for a combo in an arcade racing game, four quick ascending notes, energetic, dry, no voice"
+    },
+    {
+      "id": "sting-milestone",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Short triumphant two-note synth brass sting for reaching a distance milestone in an arcade racing game, dry, no voice"
+    },
+    {
+      "id": "sting-low",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Short low two-note warning synth sting, falling, arcade racing game alert, dry, no voice"
+    }
+  ]
+}
