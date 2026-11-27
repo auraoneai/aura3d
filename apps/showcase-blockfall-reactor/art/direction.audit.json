@@ -1,0 +1,455 @@
+{
+  "schema": "aura3d.art-direction-audit/1",
+  "source": "apps/showcase-blockfall-reactor/art/direction.ts",
+  "sourceSha256": "3e163ca8524d8f46ba3301bc4fa711551a91818aa7506fc5f185b39a1c63f53f",
+  "id": "showcase-blockfall-reactor",
+  "genre": "falling-blocks",
+  "signatureEffect": "Four-line discharge: gold bars sweep the cleared rows while the cabinet vents flare and the coils spin up with core heat.",
+  "palette": {
+    "primary": [
+      "#0a0c14",
+      "#141a28",
+      "#36c8ff",
+      "#fff1d6"
+    ],
+    "accent": "#ffc934",
+    "reservedObjective": "#ff3048"
+  },
+  "environment": {
+    "hdri": "neon-arcade-look-fill",
+    "background": "enclosed"
+  },
+  "violations": [],
+  "snapshot": {
+    "lights": [
+      {
+        "type": "directional",
+        "shadow": true,
+        "intensity": 1.6
+      },
+      {
+        "type": "directional",
+        "shadow": false,
+        "intensity": 1.1
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 2.2
+      }
+    ],
+    "hasAmbient": false,
+    "environment": {
+      "kind": "preset",
+      "background": true
+    },
+    "models": [
+      {
+        "assetKey": "reactorCabinet",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "reactorCabinet",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "reactorCoreVessel",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "reactorCoil",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "reactorCoil",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "reactorConsole",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "reactorWarningPylon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "reactorWarningPylon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
+    "materials": [
+      {
+        "node": "pylon beacon left",
+        "emissiveIntensity": 0.6,
+        "practical": true
+      },
+      {
+        "node": "pylon beacon right",
+        "emissiveIntensity": 0.6,
+        "practical": true
+      },
+      {
+        "node": "discharge vents left",
+        "emissiveIntensity": 0.35,
+        "practical": true
+      },
+      {
+        "node": "discharge vents right",
+        "emissiveIntensity": 0.35,
+        "practical": true
+      },
+      {
+        "node": "reactor deck",
+        "practical": false
+      },
+      {
+        "node": "well backplate",
+        "practical": false
+      },
+      {
+        "node": "well rail left",
+        "emissiveIntensity": 0.25,
+        "practical": true
+      },
+      {
+        "node": "well rail right",
+        "emissiveIntensity": 0.25,
+        "practical": true
+      },
+      {
+        "node": "well rail floor",
+        "emissiveIntensity": 0.25,
+        "practical": true
+      },
+      {
+        "node": "well rail lintel",
+        "emissiveIntensity": 0.25,
+        "practical": true
+      },
+      {
+        "node": "well column guides",
+        "emissiveIntensity": 0.2,
+        "practical": true
+      },
+      {
+        "node": "settled cell bodies",
+        "practical": false
+      },
+      {
+        "node": "settled cell cores",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      },
+      {
+        "node": "active cell body 0",
+        "practical": false
+      },
+      {
+        "node": "active cell core 0",
+        "emissiveIntensity": 1.4,
+        "practical": true
+      },
+      {
+        "node": "ghost cell 0",
+        "emissiveIntensity": 0.35,
+        "practical": true
+      },
+      {
+        "node": "active cell body 1",
+        "practical": false
+      },
+      {
+        "node": "active cell core 1",
+        "emissiveIntensity": 1.4,
+        "practical": true
+      },
+      {
+        "node": "ghost cell 1",
+        "emissiveIntensity": 0.35,
+        "practical": true
+      },
+      {
+        "node": "active cell body 2",
+        "practical": false
+      },
+      {
+        "node": "active cell core 2",
+        "emissiveIntensity": 1.4,
+        "practical": true
+      },
+      {
+        "node": "ghost cell 2",
+        "emissiveIntensity": 0.35,
+        "practical": true
+      },
+      {
+        "node": "active cell body 3",
+        "practical": false
+      },
+      {
+        "node": "active cell core 3",
+        "emissiveIntensity": 1.4,
+        "practical": true
+      },
+      {
+        "node": "ghost cell 3",
+        "emissiveIntensity": 0.35,
+        "practical": true
+      },
+      {
+        "node": "discharge bar 0",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "node": "discharge bar 1",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "node": "discharge bar 2",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "node": "discharge bar 3",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "node": "hold bay",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "node": "hold cell 0",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      },
+      {
+        "node": "hold cell 1",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      },
+      {
+        "node": "hold cell 2",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      },
+      {
+        "node": "hold cell 3",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      }
+    ],
+    "drawCalls": 0
+  },
+  "direction": {
+    "id": "showcase-blockfall-reactor",
+    "genre": "falling-blocks",
+    "fantasy": "Reactor cabinet housing a falling-blocks core: charged cells stack in the well and full rows discharge through the cabinet vents.",
+    "rebuildTier": "S-presentation",
+    "wave": 4,
+    "references": [
+      {
+        "file": "references/arcade-cabinet.json",
+        "source": "shipped comparable: arcade cabinet presentation (Tetris Effect: Connected stage framing / Arcade Paradise cabinet close-ups)",
+        "licence": "reference-only",
+        "why": "The cabinet-as-hero framing with marquee, bezel and floor reflections the room rebuild targets"
+      },
+      {
+        "file": "references/jewel-tiles.json",
+        "source": "shipped comparable: emissive jewel-block language (Tetris Effect particle tiles / Columns remaster glow)",
+        "licence": "reference-only",
+        "why": "Bevelled emissive tiles that catch HDRI reflections without clipping to white under bloom"
+      },
+      {
+        "file": "references/clear-detonation.json",
+        "source": "shipped comparable: line-clear detonation staging (Tetris Effect Zone clears / Lumines block sweeps)",
+        "licence": "reference-only",
+        "why": "Per-cell lock flash, hard-drop trail and GPU clear bursts replacing the single orange ring"
+      }
+    ],
+    "palette": {
+      "primary": [
+        "#0a0c14",
+        "#141a28",
+        "#36c8ff",
+        "#fff1d6"
+      ],
+      "accent": "#ffc934",
+      "reservedObjective": "#ff3048"
+    },
+    "lighting": {
+      "key": {
+        "type": "directional",
+        "colorTemperatureK": 4200,
+        "shadow": true
+      },
+      "fill": "ibl",
+      "practicals": 3,
+      "environment": {
+        "hdri": "neon-arcade-look-fill",
+        "background": "enclosed"
+      },
+      "exposureEV": 0.1
+    },
+    "framing": {
+      "rig": "static",
+      "subjectHeightFraction": [
+        0.55,
+        0.75
+      ],
+      "fovDeg": [
+        40,
+        50
+      ],
+      "mobile": "landscape"
+    },
+    "assets": [
+      {
+        "role": "world",
+        "assetKey": "reactorCabinet",
+        "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM+E",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "reactorCoreVessel",
+        "maxTriangles": 22000,
+        "textureSet": "BC+N+ORM+E",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "reactorCoil",
+        "maxTriangles": 8000,
+        "textureSet": "BC+N+ORM+E",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "reactorConsole",
+        "maxTriangles": 14000,
+        "textureSet": "BC+N+ORM+E",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "reactorWarningPylon",
+        "maxTriangles": 12000,
+        "textureSet": "BC+N+ORM+E",
+        "maxTextureSize": 2048
+      }
+    ],
+    "vfx": [
+      {
+        "event": "lock-flash",
+        "kind": "burst"
+      },
+      {
+        "event": "hard-drop",
+        "kind": "trail"
+      },
+      {
+        "event": "line-clear",
+        "kind": "burst",
+        "flipbook": "k9-shockwave"
+      },
+      {
+        "event": "quad-detonation",
+        "kind": "explosion",
+        "flipbook": "k9-explosion"
+      },
+      {
+        "event": "danger-pulse",
+        "kind": "ring"
+      }
+    ],
+    "audio": [
+      {
+        "event": "tile-lock",
+        "cue": "block-lock-thud",
+        "variants": 3
+      },
+      {
+        "event": "line-clear",
+        "cue": "clear-sweep",
+        "variants": 3
+      },
+      {
+        "event": "quad-clear",
+        "cue": "quad-detonation",
+        "variants": 2
+      },
+      {
+        "event": "level-up",
+        "cue": "level-fanfare",
+        "variants": 1
+      },
+      {
+        "event": "reactor-hum",
+        "cue": "arcade-ambience-bed",
+        "variants": 1
+      }
+    ],
+    "signatureEffect": "Four-line discharge: gold bars sweep the cleared rows while the cabinet vents flare and the coils spin up with core heat.",
+    "standIns": [],
+    "criticalCategories": [
+      "vfx",
+      "camera",
+      "polish_juice"
+    ],
+    "tiers": {
+      "low": {
+        "particles": 300,
+        "shadowMap": 1024,
+        "cascades": 2,
+        "textureMax": 1024
+      },
+      "medium": {
+        "particles": 600,
+        "shadowMap": 2048,
+        "cascades": 3,
+        "textureMax": 2048
+      },
+      "high": {
+        "particles": 1000,
+        "shadowMap": 2048,
+        "cascades": 3,
+        "textureMax": 2048
+      },
+      "ultra": {
+        "particles": 1800,
+        "shadowMap": 4096,
+        "cascades": 4,
+        "textureMax": 4096
+      }
+    }
+  }
+}

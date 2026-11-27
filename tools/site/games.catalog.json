@@ -551,6 +551,22 @@
     "detail": "After touchdown the propeller winds down and the plane rolls out while the grade is shown.",
     "source": "apps/showcase-patrol-wing/src/landed-motion.ts"
    }
+  },
+  {
+   "appFolder": "showcase-blockfall-reactor",
+   "previewSlug": "blockfall-reactor",
+   "url": "/apps/showcase-blockfall-reactor/",
+   "title": "Blockfall Reactor",
+   "genre": "arcade",
+   "verification": "playable",
+   "evidenceFolder": "blockfall-reactor",
+   "text": "A falling-block puzzle inside a reactor cabinet: clear lines to vent the core before the stack overheats.",
+   "guide": {
+    "summary": "Clear four rows at once to discharge the core.",
+    "heading": "Smooth pieces on a 30 Hz rule set",
+    "detail": "The rules tick at 30 Hz; the falling piece glides between cells at the display rate, so it never jumps on a fast screen.",
+    "source": "apps/showcase-blockfall-reactor/src/present.ts"
+   }
   }
  ]
 }

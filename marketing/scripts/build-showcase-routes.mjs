@@ -87,13 +87,13 @@ const showcaseRoutes = [
   "showcase-ramayan",
   "showcase-vault-breakers",
   "showcase-bank-shot",
-  "showcase-patrol-wing"
+  "showcase-patrol-wing",
+  "showcase-blockfall-reactor"
 ];
 
 const retiredPrototypeRoutes = [
   "aura-clash-showcase",
   "showcase-neon-corridor-strike",
-  "showcase-blockfall-reactor",
   "showcase-neon-swarm",
   "showcase-aurora-lander",
   "showcase-courier-rush",
@@ -825,7 +825,7 @@ export function assertBuiltRoutes(onlyRoute = undefined, outDir = distDir, catal
 
   const retiredRedirectPaths = [
     ...retiredPrototypeRoutes.map((route) => `/apps/${route}`),
-    "/showcase/aura-clash/playable", "/showcase/aura-clash", "/apps/aura-clash"
+    "/showcase/aura-clash/playable", "/showcase/aura-clash", "/apps/aura-clash", "/apps/parapet-duel", "/apps/rain-relay-dispatch", "/examples/neon-corridor-strike"
   ];
   const builtRedirects = path.join(distDir, "_redirects");
   const existing = dropRedirectRulesForCataloguedRoutes(existsSync(builtRedirects) ? readFileSync(builtRedirects, "utf8") : "", catalog);

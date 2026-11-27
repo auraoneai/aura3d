@@ -62,7 +62,7 @@
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/apps/showcase-index/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/apps/ember-courier/</loc>
@@ -347,5 +347,13 @@
   <url>
     <loc>https://aura3d.auraone.ai/games/patrol-wing/</loc>
     <lastmod>2026-11-26</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/apps/showcase-blockfall-reactor/</loc>
+    <lastmod>2026-11-27</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/games/blockfall-reactor/</loc>
+    <lastmod>2026-11-27</lastmod>
   </url>
 </urlset>

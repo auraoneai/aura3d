@@ -12,10 +12,10 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - Website: https://aura3d.auraone.ai
 - Current release: Aura3D 5.7.2 (per the repo manifest — the same source the build's version guard uses)
 - Docs: https://aura3d.auraone.ai/docs/api
-- Showcase gallery: https://aura3d.auraone.ai/apps/showcase-index/ (34 playable games; add `?autoplay=1` to any game URL and the computer plays it)
+- Showcase gallery: https://aura3d.auraone.ai/apps/showcase-index/ (35 playable games; add `?autoplay=1` to any game URL and the computer plays it)
 - Sitemap: https://aura3d.auraone.ai/sitemap.xml
 - Crawl policy: https://aura3d.auraone.ai/robots.txt (public content allow-all; build internals and source maps disallowed)
-- Last updated: 2026-11-26
+- Last updated: 2026-11-27
 
 ## Pages
 
@@ -74,10 +74,11 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Vault Breakers | Making the Aura3D game](https://aura3d.auraone.ai/games/vault-breakers/): Clear five banks and the vault opens.
 - [Bank Shot | Making the Aura3D game](https://aura3d.auraone.ai/games/bank-shot/): Aim, draw back, and strike with the right power.
 - [Patrol Wing | Making the Aura3D game](https://aura3d.auraone.ai/games/patrol-wing/): Hold the ring line, then flare onto the pad.
+- [Blockfall Reactor | Making the Aura3D game](https://aura3d.auraone.ai/games/blockfall-reactor/): Clear four rows at once to discharge the core.
 
 ### Playable games and interactive examples
 
-- [Browser games built with Aura3D](https://aura3d.auraone.ai/apps/showcase-index/): Play 34 browser games built with Aura3D. Explore five genres, inspect the source behind each game, and build your own with a TypeScript starter.
+- [Browser games built with Aura3D](https://aura3d.auraone.ai/apps/showcase-index/): Play 35 browser games built with Aura3D. Explore five genres, inspect the source behind each game, and build your own with a TypeScript starter.
 - [Ember Courier — Play the Relay Run | Aura3D](https://aura3d.auraone.ai/apps/ember-courier/): Pilot an armored courier across a floodlit industrial relay deck. Dash through three signal gates in this playable third-person Aura3D game.
 - [Vesper GT — Aura3D Automotive Studio](https://aura3d.auraone.ai/apps/vesper-gt/): Orbit the Vesper GT, an original grand touring coupe in gloss oxblood. Inspect its front wheel, change the studio light and download the model or explore…
 - [Relay Workcell — Interactive Robotics Simulation | Aura3D](https://aura3d.auraone.ai/apps/relay-workcell/): Program a pick-and-place cycle for an articulated six-axis robot. Move the workstations and inspect tool position, joint angles and cycle timing in a…
@@ -115,6 +116,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Vault Breakers](https://aura3d.auraone.ai/apps/showcase-vault-breakers/): Aura3D Vault Breakers showcase: heist pinball with motorised flipper joints, five target banks, tilt, and a vault multiball.
 - [Bank Shot](https://aura3d.auraone.ai/apps/showcase-bank-shot/): Aura3D Bank Shot: arcade 8-ball with 16 dynamic physics spheres, pocket sensors, fouls, and three clocked racks.
 - [Patrol Wing](https://aura3d.auraone.ai/apps/showcase-patrol-wing/): Aura3D Patrol Wing showcase: authored arcade flight over an island arena, ordered ring gates, drone dogfights, and a non-scoring ghost replay.
+- [Blockfall Reactor](https://aura3d.auraone.ai/apps/showcase-blockfall-reactor/): Aura3D Blockfall Reactor showcase, a deterministic falling-block puzzle game with hold, line clears, and runtime-node visuals.
 
 <!-- agent-guide: everything below this marker is the long-form agent guide; gen-seo.mjs preserves it verbatim -->
 Aura3D agent guide — a typed scene API for building real 3D apps: scenes, looks,
