@@ -22,7 +22,6 @@ import {
   createImpactRig,
   createSnapshotInterpolator,
   mixNumber,
-  sfxUrl,
   warmPrograms,
   type ForwardAxis,
   type ImpactRig
@@ -1061,37 +1060,64 @@ function shade(hex: string, amt: number) {
 }
 
 // ---------------------------------------------------------------------------
-// audio cues — game-sfx-core pack (served under /packs/)
+// audio cues — ElevenLabs pack (audio/elevenlabs.spec.json → /packs/bunker-zero/<id>.{format}; the sound engine's
+// format probe picks Opus or AAC). Frequent cues have takes `<cue>-2`, `<cue>-3` that `cue()` rotates through.
+const pack = (id: string): { url: string } => ({ url: `/packs/bunker-zero/${id}.{format}` });
 const CUES = {
-  pistol: { id: "pistol", asset: { url: sfxUrl("explosion.laser.00", "opus.webm") }, volume: 0.5, bus: "sfx" },
-  mg: { id: "mg", asset: { url: sfxUrl("explosion.zap.00", "opus.webm") }, volume: 0.4, bus: "sfx" },
-  rocket: { id: "rocket", asset: { url: sfxUrl("explosion.large.00", "opus.webm") }, volume: 0.8, bus: "sfx" },
-  knife: { id: "knife", asset: { url: sfxUrl("whoosh.swing-light.00", "opus.webm") }, volume: 0.6, bus: "sfx" },
-  dry: { id: "dry", asset: { url: sfxUrl("ui.error.00", "opus.webm") }, volume: 0.5, bus: "ui" },
-  reload: { id: "reload", asset: { url: sfxUrl("ui.toggle.00", "opus.webm") }, volume: 0.6, bus: "ui" },
-  hit: { id: "hit", asset: { url: sfxUrl("impact.flesh.medium.00", "opus.webm") }, volume: 0.55, bus: "sfx" },
-  kill: { id: "kill", asset: { url: sfxUrl("creature.grunt-heavy.00", "opus.webm") }, volume: 0.65, bus: "sfx" },
-  hurt: { id: "hurt", asset: { url: sfxUrl("impact.flesh.heavy.00", "opus.webm") }, volume: 0.6, bus: "sfx" },
-  bite: { id: "bite", asset: { url: sfxUrl("impact.flesh.light.00", "opus.webm") }, volume: 0.7, bus: "sfx" },
-  boom: { id: "boom", asset: { url: sfxUrl("explosion.medium.00", "opus.webm") }, volume: 0.75, bus: "sfx" },
-  step: { id: "step", asset: { url: sfxUrl("footsteps.concrete.00", "opus.webm") }, volume: 0.28, bus: "sfx" },
-  secret: { id: "secret", asset: { url: sfxUrl("stinger.checkpoint.00", "opus.webm") }, volume: 0.8, bus: "ui" },
-  pickup: { id: "pickup", asset: { url: sfxUrl("pickup.coin.00", "opus.webm") }, volume: 0.55, bus: "ui" },
-  key: { id: "key", asset: { url: sfxUrl("ui.unlock.00", "opus.webm") }, volume: 0.8, bus: "ui" },
-  weapon: { id: "weapon", asset: { url: sfxUrl("pickup.power-up.00", "opus.webm") }, volume: 0.7, bus: "ui" },
-  door: { id: "door", asset: { url: sfxUrl("impact.metal.medium.00", "opus.webm") }, volume: 0.4, bus: "sfx" },
-  alert: { id: "alert", asset: { url: sfxUrl("creature.grunt-light.00", "opus.webm") }, volume: 0.5, bus: "sfx" },
-  boss: { id: "boss", asset: { url: sfxUrl("stinger.alarm.00", "opus.webm") }, volume: 0.7, bus: "sfx" },
+  pistol: { id: "pistol", asset: pack("pistol-1"), volume: 0.5, bus: "sfx" },
+  "pistol-2": { id: "pistol-2", asset: pack("pistol-2"), volume: 0.5, bus: "sfx" },
+  "pistol-3": { id: "pistol-3", asset: pack("pistol-3"), volume: 0.5, bus: "sfx" },
+  mg: { id: "mg", asset: pack("mg-1"), volume: 0.4, bus: "sfx" },
+  "mg-2": { id: "mg-2", asset: pack("mg-2"), volume: 0.4, bus: "sfx" },
+  "mg-3": { id: "mg-3", asset: pack("mg-3"), volume: 0.4, bus: "sfx" },
+  rocket: { id: "rocket", asset: pack("rocket"), volume: 0.75, bus: "sfx" },
+  knife: { id: "knife", asset: pack("knife-1"), volume: 0.55, bus: "sfx" },
+  "knife-2": { id: "knife-2", asset: pack("knife-2"), volume: 0.55, bus: "sfx" },
+  dry: { id: "dry", asset: pack("dry"), volume: 0.5, bus: "ui" },
+  reload: { id: "reload", asset: pack("reload"), volume: 0.6, bus: "ui" },
+  hit: { id: "hit", asset: pack("hit-1"), volume: 0.5, bus: "sfx" },
+  "hit-2": { id: "hit-2", asset: pack("hit-2"), volume: 0.5, bus: "sfx" },
+  kill: { id: "kill", asset: pack("kill-1"), volume: 0.6, bus: "sfx" },
+  "kill-2": { id: "kill-2", asset: pack("kill-2"), volume: 0.6, bus: "sfx" },
+  hurt: { id: "hurt", asset: pack("hurt-1"), volume: 0.6, bus: "sfx" },
+  "hurt-2": { id: "hurt-2", asset: pack("hurt-2"), volume: 0.6, bus: "sfx" },
+  bite: { id: "bite", asset: pack("bite"), volume: 0.65, bus: "sfx" },
+  boom: { id: "boom", asset: pack("boom"), volume: 0.75, bus: "sfx" },
+  step: { id: "step", asset: pack("step-1"), volume: 0.22, bus: "sfx" },
+  "step-2": { id: "step-2", asset: pack("step-2"), volume: 0.22, bus: "sfx" },
+  "step-3": { id: "step-3", asset: pack("step-3"), volume: 0.22, bus: "sfx" },
+  secret: { id: "secret", asset: pack("secret"), volume: 0.75, bus: "ui" },
+  pickup: { id: "pickup", asset: pack("pickup"), volume: 0.55, bus: "ui" },
+  key: { id: "key", asset: pack("key"), volume: 0.75, bus: "ui" },
+  weapon: { id: "weapon", asset: pack("weapon"), volume: 0.7, bus: "ui" },
+  door: { id: "door", asset: pack("door"), volume: 0.5, bus: "sfx" },
+  alert: { id: "alert", asset: pack("alert"), volume: 0.5, bus: "sfx" },
+  boss: { id: "boss", asset: pack("boss"), volume: 0.6, bus: "sfx" },
   // C9: the Warden's volley, vent and summon each get their own cue
-  launch: { id: "launch", asset: { url: sfxUrl("whoosh.swing-light.00", "opus.webm") }, volume: 0.75, bus: "sfx" },
-  vent: { id: "vent", asset: { url: sfxUrl("ui.unlock.00", "opus.webm") }, volume: 0.7, bus: "sfx" },
+  launch: { id: "launch", asset: pack("launch"), volume: 0.7, bus: "sfx" },
+  vent: { id: "vent", asset: pack("vent"), volume: 0.65, bus: "sfx" },
   // C8: positional enemy gunfire
-  enemyShot: { id: "enemyShot", asset: { url: sfxUrl("explosion.laser.00", "opus.webm") }, volume: 0.42, bus: "sfx" },
-  win: { id: "win", asset: { url: sfxUrl("stinger.win.00", "opus.webm") }, volume: 0.9, bus: "ui" },
-  lose: { id: "lose", asset: { url: sfxUrl("stinger.lose.00", "opus.webm") }, volume: 0.8, bus: "ui" },
-  switch: { id: "switch", asset: { url: sfxUrl("ui.click.00", "opus.webm") }, volume: 0.5, bus: "ui" },
-  ambience: { id: "ambience", asset: { url: sfxUrl("ambience.interior-hum", "opus.webm") }, volume: 0.32, loop: true, bus: "ambience" }
+  enemyShot: { id: "enemyShot", asset: pack("enemy-shot-1"), volume: 0.42, bus: "sfx" },
+  "enemyShot-2": { id: "enemyShot-2", asset: pack("enemy-shot-2"), volume: 0.42, bus: "sfx" },
+  win: { id: "win", asset: pack("win"), volume: 0.85, bus: "ui" },
+  lose: { id: "lose", asset: pack("lose"), volume: 0.8, bus: "ui" },
+  switch: { id: "switch", asset: pack("switch"), volume: 0.5, bus: "ui" },
+  ambience: { id: "ambience", asset: pack("ambience"), volume: 0.26, loop: true, bus: "ambience" },
+  // Music: a gameplay bed and a quieter menu/intro bed on the music bus (`setMusic` swaps them).
+  music: { id: "music", asset: pack("music-bed"), volume: 0.32, loop: true, bus: "music" },
+  "music-menu": { id: "music-menu", asset: pack("music-menu"), volume: 0.3, loop: true, bus: "music" }
 } as const;
+/** Extra takes per cue, rotated by `cue()` so a held trigger or a run of footsteps never repeats the same file. */
+const TAKES: Partial<Record<keyof typeof CUES, readonly (keyof typeof CUES)[]>> = {
+  pistol: ["pistol", "pistol-2", "pistol-3"],
+  mg: ["mg", "mg-2", "mg-3"],
+  knife: ["knife", "knife-2"],
+  hit: ["hit", "hit-2"],
+  kill: ["kill", "kill-2"],
+  hurt: ["hurt", "hurt-2"],
+  step: ["step", "step-2", "step-3"],
+  enemyShot: ["enemyShot", "enemyShot-2"]
+};
 type CueId = keyof typeof CUES;
 
 // ---------------------------------------------------------------------------
@@ -1144,7 +1170,27 @@ let impactFrame: ReturnType<ImpactRig["step"]> = {
   shakeRoll: 0
 };
 let recoilKick = 0;
-const cue = (id: CueId) => { void mg.sound?.cue(id); };
+const takeTurn = new Map<CueId, number>();
+/** Next take for `id`: a fixed stride through its takes (deterministic, never the same file twice in a row). */
+function take(id: CueId): CueId {
+  const takes = TAKES[id];
+  if (!takes) return id;
+  const n = (takeTurn.get(id) ?? -1) + 1;
+  takeTurn.set(id, n);
+  return takes[n % takes.length] as CueId;
+}
+const cue = (id: CueId) => { void mg.sound?.cue(take(id)); };
+/** Music bed for the current screen: `menu` while the intro or menu is open, `play` otherwise. Started after unlock. */
+let musicNow: "music" | "music-menu" | null = null;
+function setMusic(which: "play" | "menu"): void {
+  const next = which === "menu" ? "music-menu" : "music";
+  if (!mg.sound) return;
+  // A looping cue keeps its one voice, so re-cueing the current bed (each click) only restarts it after a mute or a
+  // locked first try.
+  if (musicNow && musicNow !== next) mg.sound.stopCue?.(musicNow, 600);
+  musicNow = next;
+  void mg.sound.cue(next).catch(() => { /* audio locked until the first click */ });
+}
 
 // ---------------------------------------------------------------------------
 // sim + node-handle caches
@@ -1616,6 +1662,7 @@ canvas.addEventListener("click", () => {
   if (!DEMO && !pilotKeepsMouse()) { autoPilot = false; if (!touchMode) requestLock(); }
   void mg.sound?.unlock();
   cue("ambience");
+  setMusic(elMenu.classList.contains("open") || !elIntro.hidden ? "menu" : "play");
 });
 document.addEventListener("pointerlockchange", () => {
   const was = pointerLocked;
@@ -2455,7 +2502,7 @@ function eventVfx(event: "door-slide" | "push-wall" | "pickup") {
 }
 function positional(id: CueId, at: [number, number, number] | null) {
   if (!at || !mg.sound?.playPositional) { cue(id); return; }
-  mg.sound.playPositional(id, { x: at[0], y: at[1], z: at[2] }).catch(() => { /* audio locked until the first click */ });
+  mg.sound.playPositional(take(id), { x: at[0], y: at[1], z: at[2] }).catch(() => { /* audio locked until the first click */ });
 }
 function bossPos(): [number, number, number] | null {
   const e = sim.state.enemies.find((en) => en.kind === "boss");
@@ -2865,8 +2912,8 @@ if (elFloorPickerBtn && elFloorsStrip) {
     elFloorPickerBtn.setAttribute("aria-expanded", open ? "true" : "false");
   });
 }
-function openMenu() { elMenu.classList.add("open"); setPaused("menu", true); if (pointerLocked) document.exitPointerLock(); renderRemap(); }
-function closeMenu() { elMenu.classList.remove("open"); setPaused("menu", false); }
+function openMenu() { elMenu.classList.add("open"); if (musicNow) setMusic("menu"); setPaused("menu", true); if (pointerLocked) document.exitPointerLock(); renderRemap(); }
+function closeMenu() { elMenu.classList.remove("open"); if (musicNow) setMusic("play"); setPaused("menu", false); }
 // C11: buttons give focus back to the game after a click, so Enter or Space never re-clicks them
 document.addEventListener("click", (e) => {
   const b = (e.target as HTMLElement | null)?.closest?.("button");
@@ -2948,7 +2995,7 @@ $("bz-tour-stats").replaceChildren(...[
 
 // onboarding card (C27): controls and the objective before floor 1, once per browser
 function dismissIntro() { elIntro.hidden = true; setPaused("intro", false); store.set("bz-intro-seen", "1"); }
-$("bz-intro-go").addEventListener("click", () => { dismissIntro(); if (!touchMode) requestLock(); void mg.sound?.unlock(); cue("ambience"); });
+$("bz-intro-go").addEventListener("click", () => { dismissIntro(); if (!touchMode) requestLock(); void mg.sound?.unlock(); cue("ambience"); setMusic("play"); });
 if (!DEMO && !autoPilot && !BOOT_FLOOR && store.get("bz-intro-seen") !== "1") { elIntro.hidden = false; setPaused("intro", true); }
 
 // ---------------------------------------------------------------------------

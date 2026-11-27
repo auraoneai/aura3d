@@ -1,0 +1,366 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "splat-turf",
+  "entries": [
+    {
+      "id": "burst",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "48e21f03ad994fe7",
+      "prompt": "Paint reservoir bursting, big wet paint explosion splash with dripping splatter, close, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:06.140Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -32.51,
+      "sourceTruePeakDb": -15.18,
+      "gainDb": 14.18,
+      "files": {
+        "opus": "assets/packs/splat-turf/burst.opus.webm",
+        "m4a": "assets/packs/splat-turf/burst.m4a",
+        "url": "/packs/splat-turf/burst.{format}"
+      },
+      "sha256": {
+        "source": "045b72c81bf738f5f0a2c0e3b76c6b10b05a11e2b83fae752a5f30120d83a438",
+        "opus": "d7edd302f476a61a794b8904629c38db8fecf492bcc6b31b96cd912265a6aa67",
+        "m4a": "711f51f66ca582b0e6ed617f3d28066426c46721c3df69893c21be84ce5f30ba"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "can",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f4ac960d91c3d57f",
+      "prompt": "Picking up a spray paint can, metal can rattle with the mixing ball clacking and a quick aerosol psst, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:48.485Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -22.26,
+      "sourceTruePeakDb": -2.85,
+      "gainDb": 1.85,
+      "files": {
+        "opus": "assets/packs/splat-turf/can.opus.webm",
+        "m4a": "assets/packs/splat-turf/can.m4a",
+        "url": "/packs/splat-turf/can.{format}"
+      },
+      "sha256": {
+        "source": "71a0fd252c6a6a1d5669f1e7dda798891c82155d6693cda2ef325262fa9cb95b",
+        "opus": "0d2cb36bbbafd1a4abd2826b41b2b83007292f77887ca22e546c61bc4d9c4cc4",
+        "m4a": "1d58ab161349a5d77b40853a233569f28960d71a1f0f5c1f51f594f1aa292321"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "eraser",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "104fe1a8af6d3349",
+      "prompt": "Big rubber eraser scrubbing across a painted road, squeaky rubbery smear and dull thump, close, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:52.994Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -20.15,
+      "sourceTruePeakDb": -8.07,
+      "gainDb": 7.07,
+      "files": {
+        "opus": "assets/packs/splat-turf/eraser.opus.webm",
+        "m4a": "assets/packs/splat-turf/eraser.m4a",
+        "url": "/packs/splat-turf/eraser.{format}"
+      },
+      "sha256": {
+        "source": "076dbce7cebb9c13b5934f05fa2c198640bb82c583747bbfa0f99e83aba054ad",
+        "opus": "b61d070dc4c2c442195e8d2f7ae57e2e551a065ba6be49b56a3b4d38c74b13c6",
+        "m4a": "61d68c9c57ea5aae3484d8837c1527f52afce6ea008690ec256e9aa47f66b58b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "finish",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "31e698885885f14a",
+      "prompt": "Finish line reached, short celebratory horn and marimba fanfare with a crowd-like whoosh, funky and bright, instrumental, about two seconds",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:58.804Z",
+      "durationSeconds": 2.48,
+      "sourceLufs": -7.72,
+      "sourceTruePeakDb": 0.21,
+      "gainDb": -1.21,
+      "files": {
+        "opus": "assets/packs/splat-turf/finish.opus.webm",
+        "m4a": "assets/packs/splat-turf/finish.m4a",
+        "url": "/packs/splat-turf/finish.{format}"
+      },
+      "sha256": {
+        "source": "b497b3a1cce2aaa62d2b9ac7ed8a3aa2ea36cb72f2eac7e61d40309cc6fc5828",
+        "opus": "69e6dcc7c8698a77ce8bd24f12e28faf67bb33904ab81c7d9745818f3619f12b",
+        "m4a": "875b684d7493ac709844e0bed0589857a2c1dd694d9f6669c9e9207f67307c25"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gameover",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "2033a49a4a1e2d8a",
+      "prompt": "Game over, short deflating trombone-like wah down with a soft paint drip plop, comic and light, about two seconds",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:00.553Z",
+      "durationSeconds": 2,
+      "sourceLufs": -6.95,
+      "sourceTruePeakDb": -0.1,
+      "gainDb": -0.9,
+      "files": {
+        "opus": "assets/packs/splat-turf/gameover.opus.webm",
+        "m4a": "assets/packs/splat-turf/gameover.m4a",
+        "url": "/packs/splat-turf/gameover.{format}"
+      },
+      "sha256": {
+        "source": "1f03b13df728e70d8719b58ca61192b323554bcb06f670220a1b02c8dce9eb41",
+        "opus": "e8e897de6cdb2cc138a3df90a1149b69669880c118481fdf768cb3e969ae078c",
+        "m4a": "62056e6d88dc1153e5c130e99541911e6517a7bbd6bf80f8196df6651f41db22"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "milestone",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "72ae581d5ebb42dc",
+      "prompt": "Coverage milestone reached, cheerful marimba and horn arpeggio flourish, short and bright, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:04.187Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -9.11,
+      "sourceTruePeakDb": -0.16,
+      "gainDb": -0.84,
+      "files": {
+        "opus": "assets/packs/splat-turf/milestone.opus.webm",
+        "m4a": "assets/packs/splat-turf/milestone.m4a",
+        "url": "/packs/splat-turf/milestone.{format}"
+      },
+      "sha256": {
+        "source": "fdafe730e769706c29537bd470f524ac2a781f031e32f37d69a2b7ccbc28f643",
+        "opus": "9f1142c002d2371f4344076283b878137509d24bd54b2e122b99ca1901222e6f",
+        "m4a": "1c80df85e319a9ee5c01b518eaeb278e92756964a5a99f183cecb8f059e54f63"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "5ef75468af05356a",
+      "prompt": "Sunny street-sport skate-park music for a paint-roller race: funky slap bass, bright wah guitar chops, warm marimba hook, breakbeat drums with crisp hi-hats and claps, horn stabs, 112 BPM, upbeat, cheeky and summery, medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:43.145Z",
+      "durationSeconds": 105.091,
+      "sourceLufs": -11.6,
+      "sourceTruePeakDb": 0.54,
+      "gainDb": -4.4,
+      "files": {
+        "opus": "assets/packs/splat-turf/music-bed.opus.webm",
+        "m4a": "assets/packs/splat-turf/music-bed.m4a",
+        "url": "/packs/splat-turf/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "e81e6392d2c9103bf6dc95546eccf61f573b082f4590f3ee4ffcf1180d2771fb",
+        "opus": "a34926e16b7e3b50f5d665ab83ecbf79df37ab8a672fff0fb7e52d53226d806e",
+        "m4a": "5805e5fb3062c0454d4e9a4f9b97a1cc953195cbd752dc94ed6441b69e6ab6b8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "results-sting",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "a98ee4e4bb284fdc",
+      "prompt": "Short funky results sting: horn section stab, slap bass run and a drum fill ending on a bright chord, celebratory, instrumental, about four seconds",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:46.901Z",
+      "durationSeconds": 6.531,
+      "sourceLufs": -14.79,
+      "sourceTruePeakDb": -1.31,
+      "gainDb": -1.21,
+      "files": {
+        "opus": "assets/packs/splat-turf/results-sting.opus.webm",
+        "m4a": "assets/packs/splat-turf/results-sting.m4a",
+        "url": "/packs/splat-turf/results-sting.{format}"
+      },
+      "sha256": {
+        "source": "8538854ac7fa3165f2030a4a8379954aef260ee5d864f34993ab1291d8547fd2",
+        "opus": "663726bba9541df649e69d8fad2cab7a4b1a7bfaccccefb74b96712b01beae1b",
+        "m4a": "9fb26b59698eb38fd96ef053639371bfc71015f3c63e2b3b08b512a414688ac6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "solvent",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ce061525086e983f",
+      "prompt": "Paint roller hitting a slick of solvent, wet slosh and fizzing hiss as paint washes off, close, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:50.714Z",
+      "durationSeconds": 1,
+      "sourceLufs": -37.53,
+      "sourceTruePeakDb": -24.36,
+      "gainDb": 23.36,
+      "files": {
+        "opus": "assets/packs/splat-turf/solvent.opus.webm",
+        "m4a": "assets/packs/splat-turf/solvent.m4a",
+        "url": "/packs/splat-turf/solvent.{format}"
+      },
+      "sha256": {
+        "source": "36c7c0fc3e2ebf30ec899728a6984fe7c95e01d0afb56f80f45d3e9ac7e48cb7",
+        "opus": "5031effc64151d081947119d85d7f7719f2d251510e14598a4a5062bbefc423f",
+        "m4a": "766eb8bab35f4e0f59f303dc0f8834c9016b212e61203a6767baf95dcc20714f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "start",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3aee88938fb0431f",
+      "prompt": "Race start, quick aerosol spray burst and a bright rising marimba three-note pickup, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:02.621Z",
+      "durationSeconds": 1,
+      "sourceLufs": -9.74,
+      "sourceTruePeakDb": -2.27,
+      "gainDb": 1.27,
+      "files": {
+        "opus": "assets/packs/splat-turf/start.opus.webm",
+        "m4a": "assets/packs/splat-turf/start.m4a",
+        "url": "/packs/splat-turf/start.{format}"
+      },
+      "sha256": {
+        "source": "e802d39550b9b3ea15680260649384bace2c1cbf427ad8d7149828801688a85b",
+        "opus": "f2e6cc0523c44c486116f0401de442d3c2edc4c2776213b3f0b64ddba94f1d7f",
+        "m4a": "6860ccd6f27215c732ed95e75afe9db0bcc253741036485ea5a5b3759adea43c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "stretch-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6a3ca1913073276b",
+      "prompt": "Fresh wet paint stretch completed, juicy wet splat with a bright short marimba ping, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:55.317Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -16.4,
+      "sourceTruePeakDb": 0.13,
+      "gainDb": -1.13,
+      "files": {
+        "opus": "assets/packs/splat-turf/stretch-1.opus.webm",
+        "m4a": "assets/packs/splat-turf/stretch-1.m4a",
+        "url": "/packs/splat-turf/stretch-1.{format}"
+      },
+      "sha256": {
+        "source": "9ca306b11c5906cd6f73cf5720537f10bf83e35cc7647bcbb96dcf7fe7763385",
+        "opus": "f9f2cb0ebe7d66f42846e06b82f773f2460a7eed1a9ab6bc68e25cdea09f4cd4",
+        "m4a": "a3eb09cbfc4dc8e6219e700eb2c31b589b9742f2c4aba782ce37ad0c6b2034ae"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "stretch-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a3996c036ece44d2",
+      "prompt": "Paint roller laying a glossy coat, short wet squelch with a light rising chime, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:56.858Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -24.57,
+      "sourceTruePeakDb": -16.03,
+      "gainDb": 15.03,
+      "files": {
+        "opus": "assets/packs/splat-turf/stretch-2.opus.webm",
+        "m4a": "assets/packs/splat-turf/stretch-2.m4a",
+        "url": "/packs/splat-turf/stretch-2.{format}"
+      },
+      "sha256": {
+        "source": "907558f7030a4c60cc997d06fc8d89335a4ad5695b79247946c753e744707392",
+        "opus": "a0887dcc8f04f5acca0e998e7c7da0a4c111323ba33ca947bf5d4d451dae7604",
+        "m4a": "9028b279a82a7b0a54b78180f48ea9f6caf182789c361d9bf29aa5a2324df738"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

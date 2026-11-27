@@ -1,0 +1,396 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "shape-shift-sprint",
+  "entries": [
+    {
+      "id": "gameover",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "21e5b2e1b64bb109",
+      "prompt": "Toy shattering into confetti pieces, plasticky burst with deflating whoosh and scattered little plastic clatters, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:07.016Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -20.39,
+      "sourceTruePeakDb": -2.13,
+      "gainDb": 1.13,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/gameover.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/gameover.m4a",
+        "url": "/packs/shape-shift-sprint/gameover.{format}"
+      },
+      "sha256": {
+        "source": "aea291662f52d1cd954a9ea2da75db3b219021c5dc9fa4f368d1f9f69e3d173e",
+        "opus": "1e2acd4f082f3c5d643b1a0fed7c632e4999cf624a2462e767ce2c376dffa2c6",
+        "m4a": "b68fc451d143acdd405fb04479fce7ec330cebd1fca129324cce71db842c7a34"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gameover-sting",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "66046b09e99e17a8",
+      "prompt": "Short playful game-over sting: toy xylophone and soft synth falling down a few notes to a gentle low chord, bittersweet but cute, instrumental, about four seconds",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:44.943Z",
+      "durationSeconds": 4.023,
+      "sourceLufs": -13.25,
+      "sourceTruePeakDb": -0.54,
+      "gainDb": -2.75,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/gameover-sting.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/gameover-sting.m4a",
+        "url": "/packs/shape-shift-sprint/gameover-sting.{format}"
+      },
+      "sha256": {
+        "source": "3c432ef222ec4d38800717a63b18af7d3ed22689a9a770902938b87ffcbc6319",
+        "opus": "5e7a0fd7fb697c7fd75715d8a5f0b1951639ceb088a606fc74b1fe1822f81bb9",
+        "m4a": "65ab4d5e61f466ad750bef9b3c399a72c235b589628a900573ca71bfc3073a82"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "71955e2a8ec853ae",
+      "prompt": "Plastic toy bonking into a wall, hollow plasticky thud with a cartoon wobble boing, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:55.860Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -20.96,
+      "sourceTruePeakDb": -5.51,
+      "gainDb": 4.51,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/hit.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/hit.m4a",
+        "url": "/packs/shape-shift-sprint/hit.{format}"
+      },
+      "sha256": {
+        "source": "2fe27bb794dd7902871a6efcec54cbd3929977d27062756171b4010869855eea",
+        "opus": "e038c2c9990b08c69de551ab8b6509830e80b0263dd87378e661f9f97173732c",
+        "m4a": "3c6f0d98e74ede23e62b4684385e39217783993e98625e0d4ecda78674858099"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "match-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c7ec125dbfce87e1",
+      "prompt": "Toy shape popping cleanly through a matching hole, bright plastic pop with a rising sparkle chime, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:47.257Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -21.58,
+      "sourceTruePeakDb": -3.89,
+      "gainDb": 2.89,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/match-1.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/match-1.m4a",
+        "url": "/packs/shape-shift-sprint/match-1.{format}"
+      },
+      "sha256": {
+        "source": "e7d09ab3e5e00177ca46bcefb8c6fac0d07c67f14c9cc905220757907cb96a6a",
+        "opus": "131ff3a0d18fb1baf512642a37e6a96095213e99ff99bf5a80a79ddd970c909f",
+        "m4a": "c13a5fd4580bdafd80439819f4b1ee0354b37509a9978ce98a44de60a4651a8c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "match-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "73e6158093abe1e6",
+      "prompt": "Vinyl toy block slipping through a shape-sorter slot, satisfying soft pop and short glossy chime, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:49.563Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -22.51,
+      "sourceTruePeakDb": -7.57,
+      "gainDb": 6.57,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/match-2.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/match-2.m4a",
+        "url": "/packs/shape-shift-sprint/match-2.{format}"
+      },
+      "sha256": {
+        "source": "4ad085cd594851b4e62744e74126ec87af4334e19d839b704aa3146a972da0f3",
+        "opus": "13815df3c8038d38df153a55d8f435b89ea60b3515683963aef7397dc6fb43a6",
+        "m4a": "8ad9a29fed914aa18836a33c80ee70912b80a39c10de596e875f944e7ae6238c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "milestone",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6cf3fa18253cb0ef",
+      "prompt": "Distance milestone reached, quick cheerful glockenspiel and synth arpeggio flourish ending on a happy chord, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:04.863Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -13.34,
+      "sourceTruePeakDb": -3.81,
+      "gainDb": 2.81,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/milestone.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/milestone.m4a",
+        "url": "/packs/shape-shift-sprint/milestone.{format}"
+      },
+      "sha256": {
+        "source": "e7f1373c1eafc5c4f807bacb625f15d57df7b52fdef6e2c78b4e40467786a480",
+        "opus": "6ceeb4adf5cf579d333c21259fa3cfcc9cd7dc9d3d3f2011884bd6812f154854",
+        "m4a": "b45422d0e78c9f4239845e5e2fb4f1717094e0aaef03ec18f2ec1c66b4ba7d47"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "morph",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "48b6a9e48cd22bd6",
+      "prompt": "Toy shape-shifting into a new form, quick squishy rubbery morph with a rising magical zip, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:53.498Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -16.6,
+      "sourceTruePeakDb": -4.51,
+      "gainDb": 3.51,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/morph.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/morph.m4a",
+        "url": "/packs/shape-shift-sprint/morph.{format}"
+      },
+      "sha256": {
+        "source": "9276b1bc13107cefb0fbb554977eb684afd8ad3e1fc71dcbb404247a4cb57e54",
+        "opus": "b54ec8c86c44cbb131730b02cc2ecf637c6273f0d856f27b20a9aacb98ea4c8a",
+        "m4a": "ac1eba827c83a196554e801d6bf241d0a6e9f94ec3498373dbfe1d7067a17195"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "3ddf33c201f68f7b",
+      "prompt": "Bright candy-pop runner music for a shape-shifting toy sprinting across a sky bridge: bouncy synth bass, sparkly plucked synth and glockenspiel arpeggios, claps and punchy pop drums, playful marimba hook, 124 BPM, cheerful, energetic and kinetic, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:41.440Z",
+      "durationSeconds": 105.038,
+      "sourceLufs": -13.45,
+      "sourceTruePeakDb": 0.26,
+      "gainDb": -2.55,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/music-bed.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/music-bed.m4a",
+        "url": "/packs/shape-shift-sprint/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "acf60909ff9e23259b7df64f26f8401d251dcb61e550620ed2af071abf4145f6",
+        "opus": "449a8e8eb060cabc7046e38e64a892e2113e0f14ae905585ab7dadfaae5fae5c",
+        "m4a": "9ac9f50d9d48f22378e4fc2d0eb4c608f4c924a1677e5c2bdd2a8a80ceba8737"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "perfect",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c13733de7c0a9297",
+      "prompt": "Perfect fit reward: crisp toy pop followed by a bright sparkling glockenspiel shimmer and soft confetti burst, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:51.440Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -18.53,
+      "sourceTruePeakDb": -0.07,
+      "gainDb": -0.93,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/perfect.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/perfect.m4a",
+        "url": "/packs/shape-shift-sprint/perfect.{format}"
+      },
+      "sha256": {
+        "source": "cbdcb8c9fd3e90dd978432dc2f48f872195b4f1c5a0f198be9253568a39151b8",
+        "opus": "c5523f2aea1cd40c543e7de1555e9359113fa5bd15793ab795408431cb4bb8fc",
+        "m4a": "00e414596d3d9c52e33de2661552ffbf1091604d00fcbb111b9cb371dc78761f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "shield-break",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c595293f18308163",
+      "prompt": "Bubble shield popping and absorbing a hit, glassy pop and fizz sparkle, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:59.301Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -35.27,
+      "sourceTruePeakDb": -11.97,
+      "gainDb": 10.97,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/shield-break.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/shield-break.m4a",
+        "url": "/packs/shape-shift-sprint/shield-break.{format}"
+      },
+      "sha256": {
+        "source": "75ca7219a3865bb2ff1b4693fb5fde54cd34c2c19170ba95b384c5539c9ef0a3",
+        "opus": "eebe98f8632d7a5b19f234f6635820ec02d40e30ae4603c2c75eef49bcf544f6",
+        "m4a": "a46bbc130c6e661bd362e3d3c6bc54971417680fc774915a233ee25c9b181e38"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "shield-up",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f000f9811c9384c0",
+      "prompt": "Magic bubble shield activating around a toy, soft rising shimmering whoosh with a glassy hum, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:57.804Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -15.43,
+      "sourceTruePeakDb": -0.09,
+      "gainDb": -0.91,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/shield-up.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/shield-up.m4a",
+        "url": "/packs/shape-shift-sprint/shield-up.{format}"
+      },
+      "sha256": {
+        "source": "eb6fe165e4e3478221b046950f1e2794b70a8041bf0bf1c066197a25e178f712",
+        "opus": "26b154d5c8f0473792a0f50784cb84d1e68ba757b082c3c4afe33f82bc31917c",
+        "m4a": "2822418355d96848c7d002176fcaa61a0354a55988fceaacfb18b042b539ab15"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wildcard",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c2c89d5f984fbad4",
+      "prompt": "Rainbow wildcard power-up collected, cascading bright chimes rising with a magical twinkle, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:00.870Z",
+      "durationSeconds": 1,
+      "sourceLufs": -10.16,
+      "sourceTruePeakDb": 0.3,
+      "gainDb": -1.3,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/wildcard.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/wildcard.m4a",
+        "url": "/packs/shape-shift-sprint/wildcard.{format}"
+      },
+      "sha256": {
+        "source": "1e93e3e9f7c8b3f410c53e662bd9c856b40143edda2baa19871b16e62c65d762",
+        "opus": "d521a629af1742a3016c5a17e873a54fd1b39aedf8c5122cbe35028a64819702",
+        "m4a": "f6491bf1114bac35367c1e131a8ebad18f120268ef614d0ad1986814b09ffc7d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "x2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "190ab20b2a32af0f",
+      "prompt": "Double score power-up, punchy two-note bright synth stab with a coin-like sparkle, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:03.050Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -19.47,
+      "sourceTruePeakDb": -3.79,
+      "gainDb": 2.79,
+      "files": {
+        "opus": "assets/packs/shape-shift-sprint/x2.opus.webm",
+        "m4a": "assets/packs/shape-shift-sprint/x2.m4a",
+        "url": "/packs/shape-shift-sprint/x2.{format}"
+      },
+      "sha256": {
+        "source": "fb7c6b71c09293c53fddf9ab0c84192357f70beb71e6759c8e41649ba8f1226b",
+        "opus": "e5fb79692ea5edc4ee40e785da565d6d3ddcc6062ece89aa9ceab347a8179020",
+        "m4a": "e2bbec939a61bd2bdead18b5676bc447b38d4b7f2f23719d1ab481708b49cbcf"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

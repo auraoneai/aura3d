@@ -1,7 +1,7 @@
 /** Glint Courier — circuit-board chase (PRD: docs/prd/dot-dash-3d.md). */
 import { createFixedStepLoop, game, installQaHooks } from "@aura3d/engine";
 import {
-  createAutoplayHarness, createGame, createImpactRig, readAutoplayFlag, sfxUrl, warmPrograms
+  createAutoplayHarness, createGame, createImpactRig, readAutoplayFlag, warmPrograms
 } from "@aura3d/engine/game";
 import {
   buildScene, bindApp, syncVisuals, wx, wz, cameraPose, setMotionPrefs, tileToScreen,
@@ -58,6 +58,7 @@ const pixelRatioMax = dprParam > 0 ? dprParam : Math.min(isCoarsePointer ? 1.35 
 const isPageHidden = (): boolean =>
   typeof document !== "undefined" && (document.visibilityState === "hidden" || document.hidden);
 
+const pack = (id: string): string => `/packs/dot-dash-3d/${id}.{format}`;
 const g = createGame({
   id: "dot-dash-3d",
   target: "#app",
@@ -90,18 +91,23 @@ const g = createGame({
   },
   sound: {
     cues: {
-      dot: { id: "dot", asset: { url: sfxUrl("ui.score-tick.00") }, volume: 0.16 },
-      orb: { id: "orb", asset: { url: sfxUrl("pickup.power-up.00") }, volume: 0.8 },
-      ghost: { id: "ghost", asset: { url: sfxUrl("pickup.combo-up.00") }, volume: 0.85 },
-      fruit: { id: "fruit", asset: { url: sfxUrl("pickup.gem.00") }, volume: 0.8 },
-      fruitSpawn: { id: "fruitSpawn", asset: { url: sfxUrl("ui.unlock.00") }, volume: 0.55 },
-      death: { id: "death", asset: { url: sfxUrl("stinger.lose.00") }, volume: 0.8 },
-      clear: { id: "clear", asset: { url: sfxUrl("stinger.win.00") }, volume: 0.8 },
-      ready: { id: "ready", asset: { url: sfxUrl("stinger.level-start.00") }, volume: 0.6 },
-      dash: { id: "dash", asset: { url: sfxUrl("whoosh.dash.00") }, volume: 0.6 },
-      eyes: { id: "eyes", asset: { url: sfxUrl("whoosh.pass-by-small.00") }, volume: 0.45 },
-      hum: { id: "hum", asset: { url: sfxUrl("ambience.space-hum") }, volume: 0.22, loop: true },
-      ui: { id: "ui", asset: { url: sfxUrl("ui.click.00") }, volume: 0.5 }
+      // ElevenLabs pack (audio/elevenlabs.spec.json); `{format}` is resolved by the sound engine's Opus/AAC probe.
+      // `dot` fires on every pellet: three takes rotated by cueDot().
+      dot: { id: "dot", asset: { url: pack("dot-1") }, volume: 0.14 },
+      "dot-2": { id: "dot-2", asset: { url: pack("dot-2") }, volume: 0.14 },
+      "dot-3": { id: "dot-3", asset: { url: pack("dot-3") }, volume: 0.14 },
+      orb: { id: "orb", asset: { url: pack("orb") }, volume: 0.75 },
+      ghost: { id: "ghost", asset: { url: pack("ghost") }, volume: 0.8 },
+      fruit: { id: "fruit", asset: { url: pack("fruit") }, volume: 0.75 },
+      fruitSpawn: { id: "fruitSpawn", asset: { url: pack("fruit-spawn") }, volume: 0.5 },
+      death: { id: "death", asset: { url: pack("death") }, volume: 0.8 },
+      clear: { id: "clear", asset: { url: pack("clear") }, volume: 0.8 },
+      ready: { id: "ready", asset: { url: pack("ready") }, volume: 0.6 },
+      dash: { id: "dash", asset: { url: pack("dash") }, volume: 0.55 },
+      eyes: { id: "eyes", asset: { url: pack("eyes") }, volume: 0.45 },
+      hum: { id: "hum", asset: { url: pack("hum") }, volume: 0.16, loop: true },
+      music: { id: "music", asset: { url: pack("music-bed") }, volume: 0.3, loop: true, bus: "music" },
+      "music-title": { id: "music-title", asset: { url: pack("music-title") }, volume: 0.3, loop: true, bus: "music" }
     }
   },
   juice: {
@@ -297,11 +303,26 @@ installQaHooks("dot-dash-3d", {
   extras: { sim: () => st, pose: () => cameraPose(), sync: () => syncVisuals(0) }
 });
 
-// ambient hum loop — start on first user gesture (audio unlock)
+// ambient hum loop + music bed — start on first user gesture (audio unlock)
 let humStarted = false;
+const DOT_TAKES = ["dot", "dot-2", "dot-3"] as const;
+let dotTurn = 0;
+/** Rotate the pellet takes (deterministic, never the same file twice in a row). */
+function cueDot(): void { g.sound?.cue(DOT_TAKES[dotTurn++ % DOT_TAKES.length]!); }
+/** `music-title` on the title card, `music` everywhere else; looping cues keep one voice, so re-cueing is safe. */
+let musicNow: "music" | "music-title" | null = null;
+function syncMusic(): void {
+  if (!humStarted || !g.sound) return;
+  const next = st.mode === "title" ? "music-title" : "music";
+  if (next === musicNow) return;
+  if (musicNow) g.sound.stopCue?.(musicNow, 500);
+  musicNow = next;
+  void g.sound.cue(next).catch(() => { musicNow = null; });
+}
 const tryHum = (): void => {
   if (humStarted) return;
   try { g.sound?.cue("hum"); humStarted = true; } catch { /* audio locked */ }
+  syncMusic();
 };
 document.addEventListener("pointerdown", tryHum, { once: false });
 document.addEventListener("keydown", tryHum, { once: false });
@@ -350,7 +371,7 @@ const presenter = createActorInterpolator();
 function handleStepEvents(): void {
   const ev = st.events;
   if (ev.dot) {
-    g.sound?.cue("dot");
+    cueDot();
     spawnSparkBurst(st.player.px, st.player.py, ARCADE.pellet, 0.68);
   }
   if (ev.orb) {
@@ -448,6 +469,7 @@ app.onFrame(({ dt }) => {
     const blended = presenter.present(simLoop, st.mode === "play" && !feel.frozen);
     syncVisuals(d, blended, { shakeOffset: feel.shakeOffset, fovDeltaDeg: feel.fovDeltaDeg });
   }
+  if (st.mode !== lastMode) syncMusic();
   lastMode = st.mode;
 
   // duck the looped hum while the board is paused

@@ -1,0 +1,199 @@
+{
+  "game": "ramayan",
+  "music": [
+    {
+      "id": "music-valley",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Heroic Indian cinematic adventure music for a golden-hour river valley: warm tanpura drone, soaring bansuri flute melody, rippling sitar phrases, tabla groove with soft dholak, sweeping strings underneath, raga-inspired major mode, 96 BPM, hopeful and noble, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-forest",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Dark tense Indian cinematic battle music for a misty shadow forest and a demon fight: low tanpura drone, driving pakhawaj and large taiko-style war drums, aggressive sitar ostinato, piercing shehnai cries, deep brass and low strings, minor raga feel, 120 BPM, menacing and urgent, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-flight",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Soaring Indian cinematic flight music above sunset canyon pillars: shimmering tanpura drone, long airy bansuri lines, sitar arpeggios, rolling tabla and frame drums, lush string swells and choir-like pads without words, bright raga-inspired mode, 108 BPM, exhilarating and majestic, medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "victory-sting",
+      "seconds": 8,
+      "loop": false,
+      "prompt": "Short triumphant Indian cinematic victory fanfare: bold shehnai melody over a tanpura drone, pakhawaj and large drum hits building to a final crash, bright string swell resolving on a major chord, glorious and uplifting, instrumental, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "bow-loose-1",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Wooden longbow string released, taut bowstring thrum with an arrow whooshing away, close perspective, outdoor valley, dry"
+    },
+    {
+      "id": "bow-loose-2",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Recurve bow firing an arrow, sharp string twang and quick feathered arrow whoosh, close perspective, outdoor, dry"
+    },
+    {
+      "id": "bow-loose-3",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Archer loosing an arrow from a heavy bow, deep bowstring snap and short air hiss, close perspective, dry"
+    },
+    {
+      "id": "arrow-hit-1",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Arrow striking a wooden shield and a body, solid thunk with slight wooden quiver, close, outdoor, dry"
+    },
+    {
+      "id": "arrow-hit-2",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Arrow hitting a target hard, short punchy thud with feathered shaft vibration, close, outdoor, dry"
+    },
+    {
+      "id": "headshot",
+      "seconds": 0.7,
+      "influence": 0.6,
+      "prompt": "Critical arrow hit on an armored helmet, sharp metallic ping with a heavy thunk and a short bright shimmer, close, dry"
+    },
+    {
+      "id": "fire-blast",
+      "seconds": 1.4,
+      "influence": 0.6,
+      "prompt": "Mystic fire arrow exploding into flames, deep whooshing ignition burst with crackling fire tail, medium distance, outdoor"
+    },
+    {
+      "id": "wind-gust",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Magical gust of wind blast, strong rushing air surge sweeping past with a soft whistling tail, outdoor, medium distance"
+    },
+    {
+      "id": "rope-zip",
+      "seconds": 0.9,
+      "influence": 0.6,
+      "prompt": "Grappling rope zipping taut and a person sliding fast along it, rope creak and rising whizz, close, outdoor"
+    },
+    {
+      "id": "melee-swing-1",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Wooden staff swung fast through the air, short heavy whoosh, close, dry"
+    },
+    {
+      "id": "melee-swing-2",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Bow limb swung as a weapon, quick sharp air swish, close, dry"
+    },
+    {
+      "id": "melee-hit-1",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Wooden staff striking a demon warrior, heavy blunt body punch with a leather armor slap, close, dry"
+    },
+    {
+      "id": "melee-hit-2",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Hard melee strike landing on a shield and body, thick wooden crack and dull thud, close, dry"
+    },
+    {
+      "id": "takedown",
+      "seconds": 0.9,
+      "influence": 0.6,
+      "prompt": "Silent stealth takedown: quick grab, muffled grunt and a body slumping onto forest leaves, close, dry"
+    },
+    {
+      "id": "dodge",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Agile warrior dodge roll on grass and dirt, cloth rustle with a quick body whoosh, close, outdoor"
+    },
+    {
+      "id": "prayer-bowl",
+      "seconds": 3.0,
+      "influence": 0.55,
+      "prompt": "Brass temple bell and singing bowl struck once, warm resonant shimmering tone with long sacred ringing tail, close, gentle stone temple reverb"
+    },
+    {
+      "id": "hearth-lit",
+      "seconds": 1.8,
+      "influence": 0.6,
+      "prompt": "Sacred fire altar igniting, whoosh of flames catching with a warm crackle and a soft rising bell shimmer, close, outdoor"
+    },
+    {
+      "id": "boss-roar",
+      "seconds": 2.0,
+      "influence": 0.6,
+      "prompt": "Giant forest demon roaring, deep guttural monstrous bellow with growling rumble, large creature, outdoor forest, medium distance"
+    },
+    {
+      "id": "boss-slam",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Huge demon fist slamming the ground, heavy earth-shaking boom with rubble and dirt debris, outdoor forest, medium distance"
+    },
+    {
+      "id": "wing-flap-1",
+      "seconds": 0.7,
+      "influence": 0.6,
+      "prompt": "Huge eagle wings beating once, heavy feathered whump and air push, close, outdoor sky"
+    },
+    {
+      "id": "wing-flap-2",
+      "seconds": 0.7,
+      "influence": 0.6,
+      "prompt": "Giant bird flapping its wings strongly, deep feathery whoosh, close, open sky"
+    },
+    {
+      "id": "flight-boost",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Rider on a giant eagle surging forward, rushing wind acceleration whoosh with a powerful wingbeat, open sky"
+    },
+    {
+      "id": "ring-chime",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Flying through a golden ring, bright temple bell chime with a soft sparkling shimmer, clean and magical, close"
+    },
+    {
+      "id": "eagle-cry",
+      "seconds": 1.6,
+      "influence": 0.6,
+      "prompt": "Majestic large eagle screech, piercing raptor cry echoing across a canyon, medium distance, outdoor"
+    },
+    {
+      "id": "player-hurt-1",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Warrior taking a blow, sharp body impact thud with a short pained male grunt, close, dry"
+    },
+    {
+      "id": "player-hurt-2",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Hero hit by a spear, dull body thump and cloth tear with a brief effort grunt, close, dry"
+    },
+    {
+      "id": "bird-chirp-1",
+      "seconds": 1.2,
+      "influence": 0.55,
+      "prompt": "Small songbird chirping a short tweet phrase in a sunny river valley, distant, outdoor, soft"
+    },
+    {
+      "id": "bird-chirp-2",
+      "seconds": 1.2,
+      "influence": 0.55,
+      "prompt": "Pair of tiny birds trilling briefly in trees by a river, distant, gentle outdoor"
+    }
+  ]
+}

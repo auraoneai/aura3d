@@ -1,0 +1,336 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "teleoperator",
+  "entries": [
+    {
+      "id": "collision-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7c7511a665c81d69",
+      "prompt": "Small electric car bumping into another car at low speed, dull plastic bumper crunch with a metal thud, close perspective on a city street, slight outdoor reverb, single impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:10.519Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -26.88,
+      "sourceTruePeakDb": -7.62,
+      "gainDb": 6.62,
+      "files": {
+        "opus": "assets/packs/teleoperator/collision-1.opus.webm",
+        "m4a": "assets/packs/teleoperator/collision-1.m4a",
+        "url": "/packs/teleoperator/collision-1.{format}"
+      },
+      "sha256": {
+        "source": "66dfbe1002870a06061f30f5513fe0542fa21996f2f7dd68d8371f69b62507ac",
+        "opus": "d48d8521e662798fed6dbd9f53c910694e700040bcdb4d72271e495e38ae8259",
+        "m4a": "68ff47bed361cd7749a87f837a037240b596474daf99414a4df4c88f32a20b00"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "collision-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d8bdb70e50a44b0f",
+      "prompt": "Compact car side-swiping a parked car, short scraping plastic and sheet-metal knock, close perspective on an urban avenue, slight outdoor reverb, single impact",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:12.922Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -30.51,
+      "sourceTruePeakDb": -17.46,
+      "gainDb": 16.46,
+      "files": {
+        "opus": "assets/packs/teleoperator/collision-2.opus.webm",
+        "m4a": "assets/packs/teleoperator/collision-2.m4a",
+        "url": "/packs/teleoperator/collision-2.{format}"
+      },
+      "sha256": {
+        "source": "a3cbac509c1cb9cd2783b00baab3a19ecb04fd8c4df8dc06fc4e831a340b497f",
+        "opus": "cacc4b45ce795efa1e0f83797a7a9e582d837703f05811704369bb43773545c6",
+        "m4a": "cdc5d8b4055880dd199307d3a52cc3997679187677fedb1a49cdb234dc76f157"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dropoff",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "51f472fd79eb569f",
+      "prompt": "Car door closing with a soft solid thunk followed by a friendly two-note falling digital chime from a vehicle dashboard, close and dry, modern electric taxi interior",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:17.093Z",
+      "durationSeconds": 1,
+      "sourceLufs": -17.35,
+      "sourceTruePeakDb": 0.01,
+      "gainDb": -1.01,
+      "files": {
+        "opus": "assets/packs/teleoperator/dropoff.opus.webm",
+        "m4a": "assets/packs/teleoperator/dropoff.m4a",
+        "url": "/packs/teleoperator/dropoff.{format}"
+      },
+      "sha256": {
+        "source": "907f6d66274019d05728bc97d622e37e5e6a0b78e2210f254bcf343f55bc3a68",
+        "opus": "8aae42aab15a66f5491675e57a47acf8a8febd47a949c43083ad9f452e7bdf0b",
+        "m4a": "1c1cd733e4f2128dc0d82ebcfb0edb143e22beb88c846b61ee3e4a3e7d2457dd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "earn",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "10fafef14d820e86",
+      "prompt": "Bright clean digital payment confirmation chime, two quick sparkling notes rising, soft glassy tone, close and dry, user interface sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:19.367Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -16.48,
+      "sourceTruePeakDb": -1.4,
+      "gainDb": 0.4,
+      "files": {
+        "opus": "assets/packs/teleoperator/earn.opus.webm",
+        "m4a": "assets/packs/teleoperator/earn.m4a",
+        "url": "/packs/teleoperator/earn.{format}"
+      },
+      "sha256": {
+        "source": "588da1cf3166d4fe12da1b0113a684f7755bd77214b6d6829b1e94657d71d6fc",
+        "opus": "ef1937340bf11d6d862ac0c3ed1b6651cd37cfe13743bbe5d25d7c1f62b39ccd",
+        "m4a": "04fa49fe6342b0a264bb075e5754d4280dfa983ca54d6f368409d64b1b9ad083"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "miss",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "974822c41c8cbc2e",
+      "prompt": "Soft low descending two-note digital error tone from a car dashboard, muted and gentle, close and dry, user interface sound",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:21.538Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -33.86,
+      "sourceTruePeakDb": -18.84,
+      "gainDb": 17.84,
+      "files": {
+        "opus": "assets/packs/teleoperator/miss.opus.webm",
+        "m4a": "assets/packs/teleoperator/miss.m4a",
+        "url": "/packs/teleoperator/miss.{format}"
+      },
+      "sha256": {
+        "source": "0f046d9fc1193019738330b81b5812a0bcb80534d0160df97ae4c2e1d1b36c18",
+        "opus": "752139fe6580f8088a202bb1f27f9ef5cccbf066d116fd422dc1fe6411265506",
+        "m4a": "f1a6caacd86f384b35cac88d64fd34adb23bdda37624df0ab4b9f6f17b1e7949"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "24f747c52ebf64d7",
+      "prompt": "Cool nocturnal electronic driving music for a remote robotaxi operator crossing a foggy coastal city at dusk: warm analog synth pads, pulsing arpeggiated bass, soft four-on-the-floor kick with brushed hi-hats, glassy plucked synth motif, light tape delay, steady 104 BPM, focused and calm with gentle forward momentum, medium-low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:04.221Z",
+      "durationSeconds": 90.044,
+      "sourceLufs": -14.6,
+      "sourceTruePeakDb": -0.58,
+      "gainDb": -1.4,
+      "files": {
+        "opus": "assets/packs/teleoperator/music-bed.opus.webm",
+        "m4a": "assets/packs/teleoperator/music-bed.m4a",
+        "url": "/packs/teleoperator/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "8a52da761a5dbc111156d5a3ea8eb3182cc8618a64e2fcc74cb4458090805716",
+        "opus": "ba08471eb03bcb6520f180922d3462763130a8cb7bcef33ae39ad00754be51cc",
+        "m4a": "d62d9f891d77249e98031ad9c215f2c50d919247d6f17cc4d34d75853e0df275"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "near-miss-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "39210f785f04be97",
+      "prompt": "Car passing very close at speed, quick tyre and air whoosh rushing past from left to right, outdoor city street, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:25.854Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -14.01,
+      "sourceTruePeakDb": -0.12,
+      "gainDb": -0.88,
+      "files": {
+        "opus": "assets/packs/teleoperator/near-miss-1.opus.webm",
+        "m4a": "assets/packs/teleoperator/near-miss-1.m4a",
+        "url": "/packs/teleoperator/near-miss-1.{format}"
+      },
+      "sha256": {
+        "source": "4fa757aff3e08eb86074e1047d270c6c1701595d4e8409aad93e244cc2d119bb",
+        "opus": "1f43ade671983d8514835f10b3e9d3c551f404960782344ec6bf843e8cbaafad",
+        "m4a": "98c8cb2a6fa69a17a26fcc3b11c56a8b50b269238f4036f32eee0efc0c929d5b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "near-miss-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6c7608b008519851",
+      "prompt": "Vehicle whizzing by within inches, fast air rush and tyre hiss doppler pass, outdoor urban avenue, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:27.931Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -5.25,
+      "sourceTruePeakDb": 0.88,
+      "gainDb": -1.88,
+      "files": {
+        "opus": "assets/packs/teleoperator/near-miss-2.opus.webm",
+        "m4a": "assets/packs/teleoperator/near-miss-2.m4a",
+        "url": "/packs/teleoperator/near-miss-2.{format}"
+      },
+      "sha256": {
+        "source": "23bf1132d837374baf2738789d58355abdb8126aa5ecf18a6e189045d9d2520a",
+        "opus": "9ec1373d0debd6ce585edd8581c69dd4a3402f6632ffca26239cf92af0215fdb",
+        "m4a": "0a02b74f91d5b350f215e6beaead0245b1ea00a52e1a2ffaa99c642cf00116e8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ba1eb8178528a3ed",
+      "prompt": "Car door opening and closing with a soft solid thunk followed by a friendly two-note rising digital chime from a vehicle dashboard, close and dry, modern electric taxi interior",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:14.719Z",
+      "durationSeconds": 1,
+      "sourceLufs": -12.82,
+      "sourceTruePeakDb": 0.09,
+      "gainDb": -1.09,
+      "files": {
+        "opus": "assets/packs/teleoperator/pickup.opus.webm",
+        "m4a": "assets/packs/teleoperator/pickup.m4a",
+        "url": "/packs/teleoperator/pickup.{format}"
+      },
+      "sha256": {
+        "source": "daf5f0386950a39635ab379e0b776fbf198cdd9be52d6aa415340fce6ecf891b",
+        "opus": "1c5e2f1f9d68b47e15b7e63874fc50038923dcf4d8300dc7564cdefae9422b25",
+        "m4a": "fd2c5bcbac8c71ecd9a5a474e47660608df7c25ab9e528b836d1ce6b331fb472"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "results-sting",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "f2b3fc4c65bb9c04",
+      "prompt": "Short warm electronic results sting for the end of a successful taxi shift: rising analog synth chord swell, soft sub bass, sparkling arpeggio resolving on a major chord, gentle tape-delay tail, 104 BPM feel, satisfied and calm, instrumental, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:08.659Z",
+      "durationSeconds": 7.053,
+      "sourceLufs": -13.95,
+      "sourceTruePeakDb": -1.26,
+      "gainDb": -2.05,
+      "files": {
+        "opus": "assets/packs/teleoperator/results-sting.opus.webm",
+        "m4a": "assets/packs/teleoperator/results-sting.m4a",
+        "url": "/packs/teleoperator/results-sting.{format}"
+      },
+      "sha256": {
+        "source": "44cfaf219855ee6fd0b3a456ae318e7177c64441bd852f320306a5e3df94849a",
+        "opus": "3ce8143a9d84179686401f64ad8676c84789cb34a913751b96ec0deef12089a3",
+        "m4a": "86905d9dc00c910512767d3f3d5317a5091d38f7456a55af4fb448f0f92cac5d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "warn",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "030ae99e1ed2b2d4",
+      "prompt": "Two short clipped beeps from a car collision warning system, mid pitch square tone, close and dry dashboard speaker",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:24.041Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -2.15,
+      "sourceTruePeakDb": -0.18,
+      "gainDb": -0.82,
+      "files": {
+        "opus": "assets/packs/teleoperator/warn.opus.webm",
+        "m4a": "assets/packs/teleoperator/warn.m4a",
+        "url": "/packs/teleoperator/warn.{format}"
+      },
+      "sha256": {
+        "source": "cfb8c1e264c62fabf4381289ddcf2f8baf45a7b8195d7567265cb7d4d870033c",
+        "opus": "7d0bac6ac997662bcd0d0eac619e4570da5b7a7f614c99aec464280aa30b424b",
+        "m4a": "1ea4c64ed75ffa4754594a6274f3c0ec0c7b66c6db1c669f80fd9aa2aeaf99dc"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

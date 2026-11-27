@@ -1,0 +1,99 @@
+{
+  "game": "dot-dash-3d",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 105,
+      "loop": true,
+      "prompt": "Upbeat neon arcade chase music for a glowing courier robot racing through a circuit maze: punchy chiptune square-wave lead, bubbling synth bass arpeggio, crisp electronic drum machine with snappy snare, bright analog synth stabs, 140 BPM, playful, energetic and slightly frantic, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-title",
+      "seconds": 45,
+      "loop": true,
+      "prompt": "Inviting retro-futuristic arcade attract-mode music: shimmering synth pads, gentle chiptune melody, soft pulsing bass and light electronic beat, 120 BPM, bright and welcoming, medium-low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "dot-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Tiny bright digital blip for collecting a data pellet, very short soft electronic tick, clean and dry"
+    },
+    {
+      "id": "dot-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Very short soft electronic pip, small glassy digital tick slightly higher in pitch, clean and dry"
+    },
+    {
+      "id": "dot-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Tiny crisp electronic bloop for eating a pellet, short and soft, clean and dry"
+    },
+    {
+      "id": "orb",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Power cell pickup, rising electric synth surge with a glowing energy hum swell, arcade, clean and dry"
+    },
+    {
+      "id": "ghost",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Arcade robot zapping a frightened drone, bright electric zap with a quick descending synth chirp and a little digital pop, clean and dry"
+    },
+    {
+      "id": "fruit",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Collecting a bonus gem in an arcade game, sparkling crystalline chime with a rising digital twinkle, clean and dry"
+    },
+    {
+      "id": "fruit-spawn",
+      "seconds": 0.7,
+      "influence": 0.6,
+      "prompt": "Bonus item appearing, soft shimmering synth sparkle pop, arcade, clean and dry"
+    },
+    {
+      "id": "death",
+      "seconds": 2.0,
+      "influence": 0.55,
+      "prompt": "Arcade robot getting caught, descending glitchy synth power-down whine with crackling electric sputter, clean and dry"
+    },
+    {
+      "id": "clear",
+      "seconds": 3.0,
+      "influence": 0.5,
+      "prompt": "Short victory sting for clearing an arcade maze: bright chiptune major arpeggio run with a synth chord stab, joyful, instrumental, about three seconds"
+    },
+    {
+      "id": "ready",
+      "seconds": 2.5,
+      "influence": 0.5,
+      "prompt": "Short arcade round-start jingle: catchy chiptune melody and bass with a snappy drum fill, upbeat, instrumental, about two seconds"
+    },
+    {
+      "id": "dash",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Small robot boosting forward, quick electric whoosh dash with a synth zip, clean and dry"
+    },
+    {
+      "id": "eyes",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Small drone eyes zooming home, fast quirky high-pitched synth zip sweep passing by, clean and dry"
+    },
+    {
+      "id": "hum",
+      "seconds": 20,
+      "influence": 0.4,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Low soft electrical hum of a glowing neon circuit board, gentle warm buzz with faint high digital shimmer, calm and continuous loop"
+    }
+  ]
+}

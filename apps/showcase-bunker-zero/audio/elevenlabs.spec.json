@@ -1,0 +1,243 @@
+{
+  "game": "bunker-zero",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 120,
+      "loop": true,
+      "prompt": "Dark industrial action music for a first-person fight through a buried Cold-War concrete bunker: driving distorted bass synth, heavy mechanical drum loop with metallic hits, low brass stabs, tense tremolo strings, analog synth pulses and distant clanking machinery texture, 128 BPM, gritty, menacing and propulsive, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "music-menu",
+      "seconds": 60,
+      "loop": true,
+      "prompt": "Brooding ambient menu music for a Cold-War bunker shooter: low analog drone, sparse deep piano notes, distant metal resonance, slow sub-bass swells and faint radio static texture, 70 BPM, ominous and still, low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "pistol-1",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Single 9mm service pistol gunshot fired indoors, sharp crack with tight concrete room slap-back, close, first-person perspective"
+    },
+    {
+      "id": "pistol-2",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Semi-automatic pistol shot in a concrete corridor, punchy report and short hard reflections, close, first-person perspective"
+    },
+    {
+      "id": "pistol-3",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Handgun firing once in an underground bunker room, crisp bang with brass casing ring, close, first-person perspective"
+    },
+    {
+      "id": "mg-1",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single submachine gun shot from a burst, short snappy report in a concrete corridor, close, first-person, very short"
+    },
+    {
+      "id": "mg-2",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "One round from a rapid-fire machine pistol, tight punchy crack with brief room echo, close, first-person, very short"
+    },
+    {
+      "id": "mg-3",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Single automatic rifle shot indoors, quick sharp bang with metallic bolt clack, close, first-person, very short"
+    },
+    {
+      "id": "rocket",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Shoulder rocket launcher firing, deep thump of ignition and a roaring rocket whoosh flying away down a concrete tunnel, first-person"
+    },
+    {
+      "id": "knife-1",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Combat knife slashing fast through the air, sharp steel swish, close, dry"
+    },
+    {
+      "id": "knife-2",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Quick knife swipe whoosh with a slight blade ring, close, dry"
+    },
+    {
+      "id": "dry",
+      "seconds": 0.5,
+      "influence": 0.7,
+      "prompt": "Empty gun dry fire, hollow metallic trigger click with no shot, close, dry"
+    },
+    {
+      "id": "reload",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Pistol reload, magazine sliding out and a fresh magazine slapping in, followed by a slide rack, close and dry"
+    },
+    {
+      "id": "hit-1",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Bullet hitting a soldier's body armor, dull thwack with a fabric snap, close, dry"
+    },
+    {
+      "id": "hit-2",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Bullet impact on a guard, meaty punch and padded vest thud, close, dry"
+    },
+    {
+      "id": "kill-1",
+      "seconds": 0.9,
+      "influence": 0.6,
+      "prompt": "Enemy soldier death: short pained male groan and body collapsing onto concrete with gear rattle, medium distance, bunker room"
+    },
+    {
+      "id": "kill-2",
+      "seconds": 0.9,
+      "influence": 0.6,
+      "prompt": "Guard going down: brief choked grunt and a heavy body thud on a concrete floor, medium distance, bunker room"
+    },
+    {
+      "id": "hurt-1",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "First-person player hit by a bullet, close sharp body impact and a short pained male grunt, dry"
+    },
+    {
+      "id": "hurt-2",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Player taking damage, hard body thump with a muffled ringing and a strained breath, close, dry"
+    },
+    {
+      "id": "bite",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Aggressive guard dog lunging and biting, snarl and snapping jaws with a cloth tear, close, concrete room"
+    },
+    {
+      "id": "boom",
+      "seconds": 1.6,
+      "influence": 0.6,
+      "prompt": "Explosive barrel detonating inside a concrete bunker, heavy blast with metal shrapnel and debris rain, long concrete room rumble, medium distance"
+    },
+    {
+      "id": "step-1",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Single military boot footstep on a gritty concrete floor, close, small concrete corridor, very short"
+    },
+    {
+      "id": "step-2",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "One heavy boot step on dusty concrete with faint grit crunch, close, very short"
+    },
+    {
+      "id": "step-3",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Single soldier footfall on a concrete bunker floor, slightly softer heel, close, very short"
+    },
+    {
+      "id": "secret",
+      "seconds": 2.0,
+      "influence": 0.55,
+      "prompt": "Hidden concrete wall panel grinding open on old rails, heavy stone scrape ending in a clunk, followed by a short low tense synth swell, bunker interior"
+    },
+    {
+      "id": "pickup",
+      "seconds": 0.5,
+      "influence": 0.6,
+      "prompt": "Picking up ammunition, rattle of brass cartridges and a cardboard ammo box, close and dry, short"
+    },
+    {
+      "id": "key",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Heavy brass key picked up off a metal shelf, metallic jingle of a key ring, close and dry"
+    },
+    {
+      "id": "weapon",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Picking up a heavy gun, solid metal weapon lifted and a charging handle racked, close and dry"
+    },
+    {
+      "id": "door",
+      "seconds": 1.4,
+      "influence": 0.6,
+      "prompt": "Heavy steel blast door sliding open on a rail, deep metal rumble and hydraulic hiss ending in a clank, concrete bunker interior"
+    },
+    {
+      "id": "alert",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Enemy soldier spotting the player, short sharp shouted alarmed grunt, medium distance, concrete corridor, no words"
+    },
+    {
+      "id": "boss",
+      "seconds": 2.0,
+      "influence": 0.55,
+      "prompt": "Bunker alarm klaxon sounding twice, old electromechanical siren blare echoing in concrete halls, medium distance"
+    },
+    {
+      "id": "launch",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Heavy mech launching a rocket, deep thump and a roaring missile whoosh flying overhead, concrete hall, medium distance"
+    },
+    {
+      "id": "vent",
+      "seconds": 1.6,
+      "influence": 0.6,
+      "prompt": "Armored war machine venting steam, loud pressurized hiss release and metal panels clanking open, concrete hall, medium distance"
+    },
+    {
+      "id": "enemy-shot-1",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Enemy rifle shot from across a concrete room, gunshot crack with distant echo, medium distance"
+    },
+    {
+      "id": "enemy-shot-2",
+      "seconds": 0.6,
+      "influence": 0.65,
+      "prompt": "Guard firing a pistol down a bunker corridor, sharp report with concrete reflections, medium distance"
+    },
+    {
+      "id": "win",
+      "seconds": 4.0,
+      "influence": 0.5,
+      "prompt": "Short gritty victory sting: heavy drum hit, low brass chord and a distorted synth rising to a strong resolved chord, triumphant but dark, instrumental, about four seconds"
+    },
+    {
+      "id": "lose",
+      "seconds": 3.5,
+      "influence": 0.5,
+      "prompt": "Short grim failure sting: low brass falling, a muffled heavy drum and a dark synth drone fading out, defeated, instrumental, about three seconds"
+    },
+    {
+      "id": "switch",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Switching weapons, quick metallic gun handling clack and holster rustle, close and dry, short"
+    },
+    {
+      "id": "ambience",
+      "seconds": 25,
+      "influence": 0.4,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Underground Cold-War bunker room tone: low electrical hum from old fluorescent fixtures, distant ventilation fan drone, faint pipe drips and occasional far metallic creaks, continuous loop"
+    }
+  ]
+}

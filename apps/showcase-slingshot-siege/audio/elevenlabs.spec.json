@@ -1,0 +1,123 @@
+{
+  "game": "slingshot-siege",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 120,
+      "loop": true,
+      "prompt": "Playful seaside folk-orchestral music for a toy wooden siege on a chalk island: plucked mandolin and acoustic guitar, pizzicato strings, light wooden marimba, accordion counter-melody, soft frame drum and shaker, bouncy 112 BPM, cheeky and sunny with a hint of mischief, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "launch-1",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Wooden toy catapult arm releasing, taut rubber band thwack and a creaking wooden arm snapping forward with a quick whoosh, close and dry, small tabletop scale"
+    },
+    {
+      "id": "launch-2",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Small wooden slingshot firing, stretched leather pouch snapping with a rubber twang and a short air whoosh, close and dry, tabletop scale"
+    },
+    {
+      "id": "wood-crack-1",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Painted wooden toy block cracking and tumbling, sharp splintering wood crack with a hollow knock, close and dry, small tabletop scale"
+    },
+    {
+      "id": "wood-crack-2",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Wooden toy plank snapping in two and clattering onto a wooden table, crisp crack and hollow bounce, close and dry"
+    },
+    {
+      "id": "wood-crack-3",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Small wooden beam splitting under impact, dry woody crunch followed by small block clatter, close microphone, dry"
+    },
+    {
+      "id": "stone-thud-1",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Heavy chalk stone block hit by a projectile, dull stony thud with gritty crumble, close and dry, small tabletop scale"
+    },
+    {
+      "id": "stone-thud-2",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Small stone brick knocking against another stone and toppling, solid clunk with a little gravel rattle, close and dry"
+    },
+    {
+      "id": "glass-shatter-1",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Small clear glass block shattering into tinkling shards on a wooden table, bright crisp break with light tinkle tail, close and dry"
+    },
+    {
+      "id": "glass-shatter-2",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Pane of thin ice cracking and bursting into small crystalline shards, bright brittle smash and sparkling tinkle, close and dry"
+    },
+    {
+      "id": "gull-squash",
+      "seconds": 0.9,
+      "influence": 0.55,
+      "prompt": "Cartoonish seagull being bonked: soft feathery poof, a startled squawk cut short and a comic squeaky toy squish, close and dry, playful"
+    },
+    {
+      "id": "gull-scare",
+      "seconds": 1.0,
+      "influence": 0.6,
+      "prompt": "Single seagull letting out an alarmed raucous squawk and flapping its wings, outdoor seaside, close, short"
+    },
+    {
+      "id": "ability",
+      "seconds": 0.8,
+      "influence": 0.55,
+      "prompt": "Magical whoosh power activation, quick rising sparkle shimmer with a soft airy burst, bright and playful, close and dry"
+    },
+    {
+      "id": "windmill-snap",
+      "seconds": 1.2,
+      "influence": 0.6,
+      "prompt": "Small wooden toy windmill breaking apart, creaking wooden sails snapping off and clattering down onto a table, close and dry"
+    },
+    {
+      "id": "star-chime",
+      "seconds": 0.7,
+      "influence": 0.6,
+      "prompt": "Single bright glockenspiel star award chime with a soft sparkle tail, warm and cheerful, close and dry"
+    },
+    {
+      "id": "level-clear",
+      "seconds": 3.0,
+      "influence": 0.5,
+      "prompt": "Short triumphant folk victory fanfare: plucked mandolin flourish, pizzicato strings and a bright accordion chord, finishing on a happy major chord, instrumental, about three seconds"
+    },
+    {
+      "id": "level-fail",
+      "seconds": 2.5,
+      "influence": 0.5,
+      "prompt": "Short comic failure sting: descending accordion wheeze and plucked strings sliding down to a soft low note, cheeky and light, instrumental, about two seconds"
+    },
+    {
+      "id": "ui-confirm",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Soft wooden toy click, a crisp light wooden tap for a menu button, close and dry, very short"
+    },
+    {
+      "id": "wind",
+      "seconds": 20,
+      "influence": 0.4,
+      "loop": true,
+      "class": "ambience",
+      "prompt": "Gentle seaside cliff-top ambience: soft steady sea breeze, distant waves washing on rocks below and very occasional far-off gulls, calm and airy, continuous loop"
+    }
+  ]
+}

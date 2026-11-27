@@ -1,0 +1,19 @@
+{
+  "game": "splat-turf",
+  "music": [
+    { "id": "music-bed", "seconds": 105, "loop": true, "prompt": "Sunny street-sport skate-park music for a paint-roller race: funky slap bass, bright wah guitar chops, warm marimba hook, breakbeat drums with crisp hi-hats and claps, horn stabs, 112 BPM, upbeat, cheeky and summery, medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" },
+    { "id": "results-sting", "seconds": 5, "loop": false, "prompt": "Short funky results sting: horn section stab, slap bass run and a drum fill ending on a bright chord, celebratory, instrumental, about four seconds" }
+  ],
+  "sfx": [
+    { "id": "can", "seconds": 0.7, "influence": 0.6, "prompt": "Picking up a spray paint can, metal can rattle with the mixing ball clacking and a quick aerosol psst, close and dry" },
+    { "id": "solvent", "seconds": 1.0, "influence": 0.6, "prompt": "Paint roller hitting a slick of solvent, wet slosh and fizzing hiss as paint washes off, close, outdoor" },
+    { "id": "eraser", "seconds": 0.8, "influence": 0.6, "prompt": "Big rubber eraser scrubbing across a painted road, squeaky rubbery smear and dull thump, close, outdoor" },
+    { "id": "stretch-1", "seconds": 0.5, "influence": 0.6, "prompt": "Fresh wet paint stretch completed, juicy wet splat with a bright short marimba ping, close and dry" },
+    { "id": "stretch-2", "seconds": 0.5, "influence": 0.6, "prompt": "Paint roller laying a glossy coat, short wet squelch with a light rising chime, close and dry" },
+    { "id": "finish", "seconds": 2.5, "influence": 0.5, "prompt": "Finish line reached, short celebratory horn and marimba fanfare with a crowd-like whoosh, funky and bright, instrumental, about two seconds" },
+    { "id": "gameover", "seconds": 2.0, "influence": 0.55, "prompt": "Game over, short deflating trombone-like wah down with a soft paint drip plop, comic and light, about two seconds" },
+    { "id": "start", "seconds": 1.0, "influence": 0.6, "prompt": "Race start, quick aerosol spray burst and a bright rising marimba three-note pickup, close and dry" },
+    { "id": "milestone", "seconds": 1.2, "influence": 0.55, "prompt": "Coverage milestone reached, cheerful marimba and horn arpeggio flourish, short and bright, close and dry" },
+    { "id": "burst", "seconds": 1.2, "influence": 0.6, "prompt": "Paint reservoir bursting, big wet paint explosion splash with dripping splatter, close, outdoor" }
+  ]
+}

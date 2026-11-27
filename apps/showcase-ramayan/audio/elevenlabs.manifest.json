@@ -1,0 +1,966 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "ramayan",
+  "entries": [
+    {
+      "id": "arrow-hit-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6c774c07aafb52fb",
+      "prompt": "Arrow striking a wooden shield and a body, solid thunk with slight wooden quiver, close, outdoor, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:04.572Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -32.54,
+      "sourceTruePeakDb": -14.1,
+      "gainDb": 13.1,
+      "files": {
+        "opus": "assets/packs/ramayan/arrow-hit-1.opus.webm",
+        "m4a": "assets/packs/ramayan/arrow-hit-1.m4a",
+        "url": "/packs/ramayan/arrow-hit-1.{format}"
+      },
+      "sha256": {
+        "source": "81d4027fd5a22e1f4825d093cc43374b06ab5c28973ce7ec37cc3cc8b141488b",
+        "opus": "1c92e0eeaf997e13bf949d5052dedd834155ca7977871974d36c9c5b02d05a77",
+        "m4a": "72bd69bbd102e8425c7808acc3d4a7c0c0df31e303c750316ff855d61615f8ea"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "arrow-hit-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5dc2a9e53d76a348",
+      "prompt": "Arrow hitting a target hard, short punchy thud with feathered shaft vibration, close, outdoor, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:07.400Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -56.15,
+      "sourceTruePeakDb": -40.89,
+      "gainDb": 39.89,
+      "files": {
+        "opus": "assets/packs/ramayan/arrow-hit-2.opus.webm",
+        "m4a": "assets/packs/ramayan/arrow-hit-2.m4a",
+        "url": "/packs/ramayan/arrow-hit-2.{format}"
+      },
+      "sha256": {
+        "source": "243d7fec8fa690dc4fbf487a12ba86eac26c7da1e14cb7424a46b180e6ccf683",
+        "opus": "fcdf7354cdaffe8c7ad2f34332a368cba65f515bdb0f17da00f720539c12cd45",
+        "m4a": "c8b18badba6b06596003e66ef50bd0527be6d2fd8a9cde5a91500966498cf3ae"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bird-chirp-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1fe3f2d003cf940e",
+      "prompt": "Small songbird chirping a short tweet phrase in a sunny river valley, distant, outdoor, soft",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:57.942Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -13.42,
+      "sourceTruePeakDb": -2.86,
+      "gainDb": 1.86,
+      "files": {
+        "opus": "assets/packs/ramayan/bird-chirp-1.opus.webm",
+        "m4a": "assets/packs/ramayan/bird-chirp-1.m4a",
+        "url": "/packs/ramayan/bird-chirp-1.{format}"
+      },
+      "sha256": {
+        "source": "b0d66fc5d86c80c463ca042e7bbbf3e5daad2867a8f816fb74e0abe6764fd89b",
+        "opus": "8c8a8861134315be47f83bc8b318f296766bd222248eda1c84a11acd06e0fc44",
+        "m4a": "6a91f4eecff2f23f1da84d302a368dbe36540da1a99393710720ae01d7a0b8cb"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bird-chirp-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c4f80544e3728d31",
+      "prompt": "Pair of tiny birds trilling briefly in trees by a river, distant, gentle outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:35:00.827Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -11.74,
+      "sourceTruePeakDb": -1.85,
+      "gainDb": 0.85,
+      "files": {
+        "opus": "assets/packs/ramayan/bird-chirp-2.opus.webm",
+        "m4a": "assets/packs/ramayan/bird-chirp-2.m4a",
+        "url": "/packs/ramayan/bird-chirp-2.{format}"
+      },
+      "sha256": {
+        "source": "5de2923f1af8665c6059fee569ae4c79aaa8c8fa6226a04a27db0a4069855e4c",
+        "opus": "86f13a61398cfd289b1d2baee393a1dbb5ffff8e6a96bf5e2448e67d45ab99ae",
+        "m4a": "3511651948276f70a65bbb097a15b01b7c5084798338edc491761d600b03b6ef"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "boss-roar",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0ed4fd29c832f9c6",
+      "prompt": "Giant forest demon roaring, deep guttural monstrous bellow with growling rumble, large creature, outdoor forest, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:37.423Z",
+      "durationSeconds": 2,
+      "sourceLufs": -4.78,
+      "sourceTruePeakDb": -0.07,
+      "gainDb": -0.93,
+      "files": {
+        "opus": "assets/packs/ramayan/boss-roar.opus.webm",
+        "m4a": "assets/packs/ramayan/boss-roar.m4a",
+        "url": "/packs/ramayan/boss-roar.{format}"
+      },
+      "sha256": {
+        "source": "d676961657737537680e134e8e262882b934b7b4f738781b46d5805b1cf29a04",
+        "opus": "189124e2779cfe464b14d1f5dac8537e3ba9294b731f661dd5efe1b5f18d80e9",
+        "m4a": "d41507de6926631bef23b4ff316f741fbd7310befb8bff9774cbaa550935b94c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "boss-slam",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "497805b40640d518",
+      "prompt": "Huge demon fist slamming the ground, heavy earth-shaking boom with rubble and dirt debris, outdoor forest, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:40.069Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -16.66,
+      "sourceTruePeakDb": -0.08,
+      "gainDb": -0.92,
+      "files": {
+        "opus": "assets/packs/ramayan/boss-slam.opus.webm",
+        "m4a": "assets/packs/ramayan/boss-slam.m4a",
+        "url": "/packs/ramayan/boss-slam.{format}"
+      },
+      "sha256": {
+        "source": "764dab8000e590dcbf318a65d62431df2f174abbd0f71fa8249b171cb351fdd5",
+        "opus": "6fc379c23d18c0e057c7e01f046ad21229a4f4d86c2ed5c9fa1c0c10654f39b3",
+        "m4a": "c97609c21ebfaea42b958c25ee147e9466534406875ea979d8f7c1c9517ff061"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bow-loose-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f9ca5a4a4de2346f",
+      "prompt": "Wooden longbow string released, taut bowstring thrum with an arrow whooshing away, close perspective, outdoor valley, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:56.501Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -47.63,
+      "sourceTruePeakDb": -31.9,
+      "gainDb": 30.9,
+      "files": {
+        "opus": "assets/packs/ramayan/bow-loose-1.opus.webm",
+        "m4a": "assets/packs/ramayan/bow-loose-1.m4a",
+        "url": "/packs/ramayan/bow-loose-1.{format}"
+      },
+      "sha256": {
+        "source": "d78fd9d504cb219663030004cc824dc3b3466ec650caf6ae90de99c65a94c677",
+        "opus": "1011b4078ccf10b3fbed87ed9551d2fd54c29b24896a4c98f4668bca4e19d659",
+        "m4a": "cd79c8e4f28dcbcf8c2dde2097394344c9f0f1958a77d6246062adf1074996c8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bow-loose-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "465ea41eaf75e818",
+      "prompt": "Recurve bow firing an arrow, sharp string twang and quick feathered arrow whoosh, close perspective, outdoor, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:59.518Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -68.48,
+      "sourceTruePeakDb": -55.19,
+      "gainDb": 54.19,
+      "files": {
+        "opus": "assets/packs/ramayan/bow-loose-2.opus.webm",
+        "m4a": "assets/packs/ramayan/bow-loose-2.m4a",
+        "url": "/packs/ramayan/bow-loose-2.{format}"
+      },
+      "sha256": {
+        "source": "c18f04a1ce1b4b0f933b6210115109b9bbcff4c1b106f136217ec1d7c28edc1f",
+        "opus": "3873f230ed530555e87e03e200a9d221cd67efdc135b3ffdc9911e3dc445ffdf",
+        "m4a": "02fc8299eceb48789df83089024aceda2f4c7a932a6b43d6360483b1c1a73b87"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bow-loose-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "776b49be8f293e0a",
+      "prompt": "Archer loosing an arrow from a heavy bow, deep bowstring snap and short air hiss, close perspective, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:02.231Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -13.53,
+      "sourceTruePeakDb": 0.57,
+      "gainDb": -1.57,
+      "files": {
+        "opus": "assets/packs/ramayan/bow-loose-3.opus.webm",
+        "m4a": "assets/packs/ramayan/bow-loose-3.m4a",
+        "url": "/packs/ramayan/bow-loose-3.{format}"
+      },
+      "sha256": {
+        "source": "08b80610f8adc0cc424523eaced07e1c071f9a632f5758c18217a9ffc879d9d5",
+        "opus": "6e3789374a59befd144b6578cbe2263682332d2fa6f92a6ab1de7082cd388b08",
+        "m4a": "6f824ccef769c4073c2d55c224928d4f1a87a954345c69a044bb700bd91f9bb8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dodge",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3daaf888973592c7",
+      "prompt": "Agile warrior dodge roll on grass and dirt, cloth rustle with a quick body whoosh, close, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:28.882Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -12.88,
+      "sourceTruePeakDb": 0,
+      "gainDb": -1,
+      "files": {
+        "opus": "assets/packs/ramayan/dodge.opus.webm",
+        "m4a": "assets/packs/ramayan/dodge.m4a",
+        "url": "/packs/ramayan/dodge.{format}"
+      },
+      "sha256": {
+        "source": "be00ec0b2da1e63baa15864d201accbe402eaee21ae7501c5b8e4c5127b56013",
+        "opus": "1c7b80c71009b4a5e8e987c1e2117920454eead9e470484656707cc91bee559b",
+        "m4a": "f7a4e218539119f5d937945ab7fbfa51d8ed64cd755e8dd4f35fb9dc42dc1d43"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "eagle-cry",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "33677ec4acfa972d",
+      "prompt": "Majestic large eagle screech, piercing raptor cry echoing across a canyon, medium distance, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:51.390Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -6.56,
+      "sourceTruePeakDb": 0.22,
+      "gainDb": -1.22,
+      "files": {
+        "opus": "assets/packs/ramayan/eagle-cry.opus.webm",
+        "m4a": "assets/packs/ramayan/eagle-cry.m4a",
+        "url": "/packs/ramayan/eagle-cry.{format}"
+      },
+      "sha256": {
+        "source": "55b74a430c5884713196e832d91817f14df22c323517cc9ce039dbf853d82a92",
+        "opus": "eebc777ed0ba97e62457f2ee66589842a62a7c4ab9f59b91e67263c3e6500f40",
+        "m4a": "afa8a6f8de8f2297962a2b3515afad582a47b22cb88b88d06ce81606445c819f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fire-blast",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8d02fdae9b8cef73",
+      "prompt": "Mystic fire arrow exploding into flames, deep whooshing ignition burst with crackling fire tail, medium distance, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:11.555Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -14.58,
+      "sourceTruePeakDb": -0.09,
+      "gainDb": -0.91,
+      "files": {
+        "opus": "assets/packs/ramayan/fire-blast.opus.webm",
+        "m4a": "assets/packs/ramayan/fire-blast.m4a",
+        "url": "/packs/ramayan/fire-blast.{format}"
+      },
+      "sha256": {
+        "source": "72cbc669bca7d885673c755620760593ec10172a967ee28baec6a52bf83414c4",
+        "opus": "24622fed778fd14d427c82cbda54d7004ed83bd3eb795973768dee7e1d2e0b84",
+        "m4a": "506b8dbd710199e8818844f871c0bd6b0f0f32e50b4bd4b071a0bc6fa62c4058"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "flight-boost",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a0d3d3cf7d725988",
+      "prompt": "Rider on a giant eagle surging forward, rushing wind acceleration whoosh with a powerful wingbeat, open sky",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:46.578Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -14.89,
+      "sourceTruePeakDb": -0.1,
+      "gainDb": -0.9,
+      "files": {
+        "opus": "assets/packs/ramayan/flight-boost.opus.webm",
+        "m4a": "assets/packs/ramayan/flight-boost.m4a",
+        "url": "/packs/ramayan/flight-boost.{format}"
+      },
+      "sha256": {
+        "source": "e7fd0777e6bbfe2d68f67c31f11e0095373afa3da2e8e41f7f7079b43cc74d99",
+        "opus": "e3e4669ddc7efe7b0fe67b275319d7b0f725388ff6dc8b7e9046b72f481132b7",
+        "m4a": "a45a1846a0f169bca123aaacf7bbd2a38f7f1c933d2f9bdb47d5723fd70a7f21"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "headshot",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c955161a78dc83e1",
+      "prompt": "Critical arrow hit on an armored helmet, sharp metallic ping with a heavy thunk and a short bright shimmer, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:09.174Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -10.95,
+      "sourceTruePeakDb": 0.99,
+      "gainDb": -1.99,
+      "files": {
+        "opus": "assets/packs/ramayan/headshot.opus.webm",
+        "m4a": "assets/packs/ramayan/headshot.m4a",
+        "url": "/packs/ramayan/headshot.{format}"
+      },
+      "sha256": {
+        "source": "0245bf3e5ea5eeac4d8aeae4628fae3a36143c181e9fd3c233c2f515c114fac1",
+        "opus": "9f4181f6eceb3efdebcccf6ac331b1dc90d7245f269f0be4a4292b5d681993ed",
+        "m4a": "5f4e03020c59978707e88dcc287aa660363c8ce26d9a2254cde6d9f06da23092"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hearth-lit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "9a3934b2cddbf41b",
+      "prompt": "Sacred fire altar igniting, whoosh of flames catching with a warm crackle and a soft rising bell shimmer, close, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:34.646Z",
+      "durationSeconds": 1.76,
+      "sourceLufs": -11.39,
+      "sourceTruePeakDb": 0.24,
+      "gainDb": -1.24,
+      "files": {
+        "opus": "assets/packs/ramayan/hearth-lit.opus.webm",
+        "m4a": "assets/packs/ramayan/hearth-lit.m4a",
+        "url": "/packs/ramayan/hearth-lit.{format}"
+      },
+      "sha256": {
+        "source": "6eef2fc155b38cfe3faa4d8ce29967a196ea8bf7c9d1055f69c08b29e1441468",
+        "opus": "3f24d1a10e1296df985d2ef1bc882c3bcf2df1cf242966c2a7c71c77d735039d",
+        "m4a": "7208144ccd243696e0d9eba8440063ca1bbe07d86fb74ccc944c0ea3abb1ec93"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "melee-hit-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "66269198bab9b671",
+      "prompt": "Wooden staff striking a demon warrior, heavy blunt body punch with a leather armor slap, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:22.856Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.57,
+      "sourceTruePeakDb": 0.74,
+      "gainDb": -1.74,
+      "files": {
+        "opus": "assets/packs/ramayan/melee-hit-1.opus.webm",
+        "m4a": "assets/packs/ramayan/melee-hit-1.m4a",
+        "url": "/packs/ramayan/melee-hit-1.{format}"
+      },
+      "sha256": {
+        "source": "7593b17b3cbf153f66a077d366e837078ab03fc78f0777cea199172f084adb01",
+        "opus": "7d9867e42f47f1ce5b34a10987c129a6fd4156c0e60e8c238c1d0e04e976c5e8",
+        "m4a": "79b9607841ef8b7261b517f94af413d8ae1084732a20b2a88c0e3a0a161ad85b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "melee-hit-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ce4bef992cf4dccc",
+      "prompt": "Hard melee strike landing on a shield and body, thick wooden crack and dull thud, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:24.507Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -34.97,
+      "sourceTruePeakDb": -17.79,
+      "gainDb": 16.79,
+      "files": {
+        "opus": "assets/packs/ramayan/melee-hit-2.opus.webm",
+        "m4a": "assets/packs/ramayan/melee-hit-2.m4a",
+        "url": "/packs/ramayan/melee-hit-2.{format}"
+      },
+      "sha256": {
+        "source": "8a306a53e9a5738a1352092ed943f0afbe4eeb1df7a4f1b2c5f9718588ecd8da",
+        "opus": "98f70b5b9b8b7cea30d3fc7458ffa9fdbd66630a60a5d29d9898368f00c326ab",
+        "m4a": "15892b8bf030e4b6909d0660a001f0f44c7e52216af1154c60a790f9bc67f99d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "melee-swing-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "904b953556aa46ba",
+      "prompt": "Wooden staff swung fast through the air, short heavy whoosh, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:18.192Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -9.95,
+      "sourceTruePeakDb": 0.48,
+      "gainDb": -1.48,
+      "files": {
+        "opus": "assets/packs/ramayan/melee-swing-1.opus.webm",
+        "m4a": "assets/packs/ramayan/melee-swing-1.m4a",
+        "url": "/packs/ramayan/melee-swing-1.{format}"
+      },
+      "sha256": {
+        "source": "bedefd2b1c713b83450f43939f143196113acb8115f74b6925d0380fc9d40448",
+        "opus": "7a9effdbdbe7c0063b99affd5d4ee289fbb799f203a1ada357dd2e0772690c93",
+        "m4a": "97432c875d15c90b48714a4ef5c99f1ce807542fc8e2997e89bfbd0c251476c9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "melee-swing-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "849094f42b80e4d5",
+      "prompt": "Bow limb swung as a weapon, quick sharp air swish, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:20.424Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -18.51,
+      "sourceTruePeakDb": -0.2,
+      "gainDb": -0.8,
+      "files": {
+        "opus": "assets/packs/ramayan/melee-swing-2.opus.webm",
+        "m4a": "assets/packs/ramayan/melee-swing-2.m4a",
+        "url": "/packs/ramayan/melee-swing-2.{format}"
+      },
+      "sha256": {
+        "source": "92711402bf86aac42da616aaf313ab41478ac7a829835a82946a71845b19e4ca",
+        "opus": "0cb11cd96956efb0e8089743ca92648e7f0ae1a0bcfd52a3699aa695249856b0",
+        "m4a": "376ad8723a179189d9ee0c579cc8d307a5467c9a6831648746f656d8f99192fa"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-flight",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "998a2192a5a138d5",
+      "prompt": "Soaring Indian cinematic flight music above sunset canyon pillars: shimmering tanpura drone, long airy bansuri lines, sitar arpeggios, rolling tabla and frame drums, lush string swells and choir-like pads without words, bright raga-inspired mode, 108 BPM, exhilarating and majestic, medium-high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:45.753Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -13.67,
+      "sourceTruePeakDb": -0.81,
+      "gainDb": -2.33,
+      "files": {
+        "opus": "assets/packs/ramayan/music-flight.opus.webm",
+        "m4a": "assets/packs/ramayan/music-flight.m4a",
+        "url": "/packs/ramayan/music-flight.{format}"
+      },
+      "sha256": {
+        "source": "e795a9ba568991c97319bf016383b6c685c8087a5409b0126710ab8c88f0da36",
+        "opus": "d453664c51d7473329a3224afcb4c6089a1ed0c45168dcdb91ece48543cbc327",
+        "m4a": "dab80e5cb5299d868e0d5552347789dd1d68117ebe9605e6367a40fd1c708567"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-forest",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "89d34772c3c440c1",
+      "prompt": "Dark tense Indian cinematic battle music for a misty shadow forest and a demon fight: low tanpura drone, driving pakhawaj and large taiko-style war drums, aggressive sitar ostinato, piercing shehnai cries, deep brass and low strings, minor raga feel, 120 BPM, menacing and urgent, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:09.593Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -11.86,
+      "sourceTruePeakDb": -0.27,
+      "gainDb": -4.14,
+      "files": {
+        "opus": "assets/packs/ramayan/music-forest.opus.webm",
+        "m4a": "assets/packs/ramayan/music-forest.m4a",
+        "url": "/packs/ramayan/music-forest.{format}"
+      },
+      "sha256": {
+        "source": "5eb27dc943461d20bea7d75f8af11cc5134da5c15fc6d96ab0131c083871df52",
+        "opus": "68f1ec6df2b7f8adf87b71c8a351f91c8008a3e0fb4a072e8a70b2db59d125a5",
+        "m4a": "19fc627babf9ce8f984d1de7c80ac55c61eb1c084395f962bb40e82a8a16f666"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-valley",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "64bd6cf0d28d2bc8",
+      "prompt": "Heroic Indian cinematic adventure music for a golden-hour river valley: warm tanpura drone, soaring bansuri flute melody, rippling sitar phrases, tabla groove with soft dholak, sweeping strings underneath, raga-inspired major mode, 96 BPM, hopeful and noble, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:32:51.633Z",
+      "durationSeconds": 90.096,
+      "sourceLufs": -14.01,
+      "sourceTruePeakDb": -0.8,
+      "gainDb": -1.99,
+      "files": {
+        "opus": "assets/packs/ramayan/music-valley.opus.webm",
+        "m4a": "assets/packs/ramayan/music-valley.m4a",
+        "url": "/packs/ramayan/music-valley.{format}"
+      },
+      "sha256": {
+        "source": "ef23c5f2ab5399fc1dffc7b243264d31c04f950a92a92a569f8eda628791857a",
+        "opus": "1223a130b903ed5cf7925cdc7ca37c172d75a4d20a418cf7756537edf7675be7",
+        "m4a": "86f3ae0e1dfbd5a1c72b62271c4102e48b50c54a7009c176273bfce69b32c2be"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "player-hurt-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "57af968174d79886",
+      "prompt": "Warrior taking a blow, sharp body impact thud with a short pained male grunt, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:53.331Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -9.11,
+      "sourceTruePeakDb": -0.04,
+      "gainDb": -0.96,
+      "files": {
+        "opus": "assets/packs/ramayan/player-hurt-1.opus.webm",
+        "m4a": "assets/packs/ramayan/player-hurt-1.m4a",
+        "url": "/packs/ramayan/player-hurt-1.{format}"
+      },
+      "sha256": {
+        "source": "78b087210d44f604b7accc97d7a418fba6ce8ba4e084d213ecef18c1e52a8621",
+        "opus": "8104a7395ec3820d5e74a51afd23905d4f44f539003721d2df329556235bc706",
+        "m4a": "7f7dc42f74162bd42cfedd1ec59046efc48a7db70c3d5092525721e601cae5be"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "player-hurt-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d5152245244c7a1c",
+      "prompt": "Hero hit by a spear, dull body thump and cloth tear with a brief effort grunt, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:55.370Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -11.76,
+      "sourceTruePeakDb": 0.53,
+      "gainDb": -1.53,
+      "files": {
+        "opus": "assets/packs/ramayan/player-hurt-2.opus.webm",
+        "m4a": "assets/packs/ramayan/player-hurt-2.m4a",
+        "url": "/packs/ramayan/player-hurt-2.{format}"
+      },
+      "sha256": {
+        "source": "a63a2bd22da141a1e0d5af7f0ff99a50a6b2e6a20afdb311e5cdfdad0c525ecd",
+        "opus": "da057b5542218233e6ed22142ff62389a503fc2a8aec94739f687601f80a185e",
+        "m4a": "21d383196017dfcfd29ab8c71cd44de7d3d9c1a5da4e17f5ee3238f9055f52e1"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "prayer-bowl",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d4f90f40e763fca6",
+      "prompt": "Brass temple bell and singing bowl struck once, warm resonant shimmering tone with long sacred ringing tail, close, gentle stone temple reverb",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:32.027Z",
+      "durationSeconds": 3,
+      "sourceLufs": -10.79,
+      "sourceTruePeakDb": -0.78,
+      "gainDb": -0.22,
+      "files": {
+        "opus": "assets/packs/ramayan/prayer-bowl.opus.webm",
+        "m4a": "assets/packs/ramayan/prayer-bowl.m4a",
+        "url": "/packs/ramayan/prayer-bowl.{format}"
+      },
+      "sha256": {
+        "source": "ac718a8983618038b16f887fe4e4c2ceeacf1e1eaa5c1ea9fd2ac9001f83074c",
+        "opus": "633b5aff90708cea4548f2e6f80fdd0fb408264102b4420f7e72126a2b700923",
+        "m4a": "6c313fc6f49b3a4b6964e5695eea24ffd4ad514530650a344c3ab6a01ec21369"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ring-chime",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "25399d45a0e7f255",
+      "prompt": "Flying through a golden ring, bright temple bell chime with a soft sparkling shimmer, clean and magical, close",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:48.695Z",
+      "durationSeconds": 1,
+      "sourceLufs": -19.83,
+      "sourceTruePeakDb": -7.94,
+      "gainDb": 6.94,
+      "files": {
+        "opus": "assets/packs/ramayan/ring-chime.opus.webm",
+        "m4a": "assets/packs/ramayan/ring-chime.m4a",
+        "url": "/packs/ramayan/ring-chime.{format}"
+      },
+      "sha256": {
+        "source": "48acb830e39f7cfc9213b636f980ea90006c302f7479a4436ede9956980b1026",
+        "opus": "c13d73f40a920150079408079238b91a0fd8c0954be6c9c53326331bd7e15f1b",
+        "m4a": "2bb746f42ef561a2209df6c943af1bc71d83c1abfa2bf9927f77a3213b986849"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rope-zip",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3e1258783bad3fbe",
+      "prompt": "Grappling rope zipping taut and a person sliding fast along it, rope creak and rising whizz, close, outdoor",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:16.300Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -10.16,
+      "sourceTruePeakDb": 0.35,
+      "gainDb": -1.35,
+      "files": {
+        "opus": "assets/packs/ramayan/rope-zip.opus.webm",
+        "m4a": "assets/packs/ramayan/rope-zip.m4a",
+        "url": "/packs/ramayan/rope-zip.{format}"
+      },
+      "sha256": {
+        "source": "6143eb92069db4ea3924aed34bf93387ee0230c38d4dd2e12fcb596331fe0ef2",
+        "opus": "28a264320c80faffb737c1df21fb96c6388e1cd4215b02fd3ff9f91dec0bb4c6",
+        "m4a": "90946c89dc5709f1581507e95d970e7325c72e32dd9e10dc09a07b6dd156df06"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "takedown",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f650e6b013c01ed4",
+      "prompt": "Silent stealth takedown: quick grab, muffled grunt and a body slumping onto forest leaves, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:27.002Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -30.3,
+      "sourceTruePeakDb": -5.33,
+      "gainDb": 4.33,
+      "files": {
+        "opus": "assets/packs/ramayan/takedown.opus.webm",
+        "m4a": "assets/packs/ramayan/takedown.m4a",
+        "url": "/packs/ramayan/takedown.{format}"
+      },
+      "sha256": {
+        "source": "ddb81c91c4d10fa9663421f64eb965fab259db0f0c3e9e525fbcd7ae2e318e59",
+        "opus": "22a7625551c8bac7303f2750262a662c9c7662e4b734d901144aab394cf957b8",
+        "m4a": "ce4ff5f5295b3e7d8ee8e28706c6866854a4ff8ed211c7ceba6aa09a1b3e93fa"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "victory-sting",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "2b9c86e2b194d235",
+      "prompt": "Short triumphant Indian cinematic victory fanfare: bold shehnai melody over a tanpura drone, pakhawaj and large drum hits building to a final crash, bright string swell resolving on a major chord, glorious and uplifting, instrumental, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:33:54.211Z",
+      "durationSeconds": 8.02,
+      "sourceLufs": -13.61,
+      "sourceTruePeakDb": -1.19,
+      "gainDb": -2.39,
+      "files": {
+        "opus": "assets/packs/ramayan/victory-sting.opus.webm",
+        "m4a": "assets/packs/ramayan/victory-sting.m4a",
+        "url": "/packs/ramayan/victory-sting.{format}"
+      },
+      "sha256": {
+        "source": "465541e9366ccc05cdfc4b4ae7f18d33df745bb9241cc6b6d984bf3b287aa7c4",
+        "opus": "4c7b13ab6e018a717201c7fc8ce58211ce6bf8cefa2d2fbe39561850cea0a147",
+        "m4a": "83ac9a7ffc59447c9f44a7af8454263c394f026ba391fdf19540b7cbe23d8783"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind-gust",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "3a3a7909d97bf34f",
+      "prompt": "Magical gust of wind blast, strong rushing air surge sweeping past with a soft whistling tail, outdoor, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:13.819Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -10.5,
+      "sourceTruePeakDb": -0.13,
+      "gainDb": -0.87,
+      "files": {
+        "opus": "assets/packs/ramayan/wind-gust.opus.webm",
+        "m4a": "assets/packs/ramayan/wind-gust.m4a",
+        "url": "/packs/ramayan/wind-gust.{format}"
+      },
+      "sha256": {
+        "source": "e125bc59124dfab44b0aedd16b889ab1e9f7b802b34767f426fb544f07c5ed5b",
+        "opus": "e71a4a3674af943d6c4df17b10686fca12670dd6c30ae23c9565a0319f2584e3",
+        "m4a": "04bef4f8a370241cc89a541af883d44fa2f0f550efaaf8ba59ffc6f06fc69f61"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wing-flap-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "331e815357bddae7",
+      "prompt": "Huge eagle wings beating once, heavy feathered whump and air push, close, outdoor sky",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:42.187Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -20.61,
+      "sourceTruePeakDb": -0.24,
+      "gainDb": -0.76,
+      "files": {
+        "opus": "assets/packs/ramayan/wing-flap-1.opus.webm",
+        "m4a": "assets/packs/ramayan/wing-flap-1.m4a",
+        "url": "/packs/ramayan/wing-flap-1.{format}"
+      },
+      "sha256": {
+        "source": "cf6932f2474fa373221a3534254b9c2c20d00af604585d59cf465daf3d6c7dad",
+        "opus": "552950c195afdc78ec54cbff789411d2799fe2d0c1de0e25edab31f4433ce083",
+        "m4a": "06435a78a959191283c424e3d3c23b4bca5a806efa41a5328993b954dd3de8c5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wing-flap-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c660379ad80ad572",
+      "prompt": "Giant bird flapping its wings strongly, deep feathery whoosh, close, open sky",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:34:43.932Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -18.1,
+      "sourceTruePeakDb": -0.23,
+      "gainDb": -0.77,
+      "files": {
+        "opus": "assets/packs/ramayan/wing-flap-2.opus.webm",
+        "m4a": "assets/packs/ramayan/wing-flap-2.m4a",
+        "url": "/packs/ramayan/wing-flap-2.{format}"
+      },
+      "sha256": {
+        "source": "340c65cf52f10cafa5025c2f77f45b232c47e931e2b4e2598dbd0371fb6c780f",
+        "opus": "0ca88d6eb3d41a4468ad5fb4bbbd56b39d81304da8de0fba27c5304760a8336d",
+        "m4a": "d3190dc87a0b180f4b2f59999b0e0ff390d6cd9ef8a0ebc5536d29af1d82dca3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

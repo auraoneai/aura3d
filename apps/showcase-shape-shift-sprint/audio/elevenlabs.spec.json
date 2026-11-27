@@ -1,0 +1,20 @@
+{
+  "game": "shape-shift-sprint",
+  "music": [
+    { "id": "music-bed", "seconds": 105, "loop": true, "prompt": "Bright candy-pop runner music for a shape-shifting toy sprinting across a sky bridge: bouncy synth bass, sparkly plucked synth and glockenspiel arpeggios, claps and punchy pop drums, playful marimba hook, 124 BPM, cheerful, energetic and kinetic, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals" },
+    { "id": "gameover-sting", "seconds": 4, "loop": false, "prompt": "Short playful game-over sting: toy xylophone and soft synth falling down a few notes to a gentle low chord, bittersweet but cute, instrumental, about four seconds" }
+  ],
+  "sfx": [
+    { "id": "match-1", "seconds": 0.5, "influence": 0.6, "prompt": "Toy shape popping cleanly through a matching hole, bright plastic pop with a rising sparkle chime, close and dry" },
+    { "id": "match-2", "seconds": 0.5, "influence": 0.6, "prompt": "Vinyl toy block slipping through a shape-sorter slot, satisfying soft pop and short glossy chime, close and dry" },
+    { "id": "perfect", "seconds": 0.9, "influence": 0.6, "prompt": "Perfect fit reward: crisp toy pop followed by a bright sparkling glockenspiel shimmer and soft confetti burst, close and dry" },
+    { "id": "morph", "seconds": 0.6, "influence": 0.6, "prompt": "Toy shape-shifting into a new form, quick squishy rubbery morph with a rising magical zip, close and dry" },
+    { "id": "hit", "seconds": 0.7, "influence": 0.6, "prompt": "Plastic toy bonking into a wall, hollow plasticky thud with a cartoon wobble boing, close and dry" },
+    { "id": "shield-up", "seconds": 0.7, "influence": 0.6, "prompt": "Magic bubble shield activating around a toy, soft rising shimmering whoosh with a glassy hum, close and dry" },
+    { "id": "shield-break", "seconds": 0.6, "influence": 0.6, "prompt": "Bubble shield popping and absorbing a hit, glassy pop and fizz sparkle, close and dry" },
+    { "id": "wildcard", "seconds": 1.0, "influence": 0.6, "prompt": "Rainbow wildcard power-up collected, cascading bright chimes rising with a magical twinkle, close and dry" },
+    { "id": "x2", "seconds": 0.8, "influence": 0.6, "prompt": "Double score power-up, punchy two-note bright synth stab with a coin-like sparkle, close and dry" },
+    { "id": "milestone", "seconds": 1.4, "influence": 0.55, "prompt": "Distance milestone reached, quick cheerful glockenspiel and synth arpeggio flourish ending on a happy chord, close and dry" },
+    { "id": "gameover", "seconds": 1.2, "influence": 0.6, "prompt": "Toy shattering into confetti pieces, plasticky burst with deflating whoosh and scattered little plastic clatters, close and dry" }
+  ]
+}

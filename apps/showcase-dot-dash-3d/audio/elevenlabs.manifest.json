@@ -1,0 +1,456 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "dot-dash-3d",
+  "entries": [
+    {
+      "id": "clear",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c23888957ba6db9a",
+      "prompt": "Short victory sting for clearing an arcade maze: bright chiptune major arpeggio run with a synth chord stab, joyful, instrumental, about three seconds",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:10.373Z",
+      "durationSeconds": 3,
+      "sourceLufs": -10.59,
+      "sourceTruePeakDb": 0.02,
+      "gainDb": -1.02,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/clear.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/clear.m4a",
+        "url": "/packs/dot-dash-3d/clear.{format}"
+      },
+      "sha256": {
+        "source": "879da17a48a99e967fbfeb65c880baab4826b54234141551b2cc107f87bba465",
+        "opus": "1e8738568f2567c18300c9543737bc57138cef3533d681764438ebb041fd2f4b",
+        "m4a": "f07c939e4d3905c3cb9209a57b6bb8664e5ec2cddb4a40b99300a136f31a0677"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1fcd59d646121ff5",
+      "prompt": "Small robot boosting forward, quick electric whoosh dash with a synth zip, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:13.987Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -14.53,
+      "sourceTruePeakDb": -0.53,
+      "gainDb": -0.47,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/dash.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/dash.m4a",
+        "url": "/packs/dot-dash-3d/dash.{format}"
+      },
+      "sha256": {
+        "source": "136eb45a44d889c3e5495e4fc359192e73cc1d78e67520be3bbcb7ad0fc17322",
+        "opus": "f9bbe1628998e09d240a291d862f74ea05e030160cbe9b147a0427afab4962ea",
+        "m4a": "90dda3cc84e26fd0f9a34f8cb379fa567e4c5c7b3c031d7dd5b623ce305d31d6"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "death",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6cc3b8d7a9eda6d3",
+      "prompt": "Arcade robot getting caught, descending glitchy synth power-down whine with crackling electric sputter, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:08.030Z",
+      "durationSeconds": 2,
+      "sourceLufs": -11.3,
+      "sourceTruePeakDb": 0.12,
+      "gainDb": -1.12,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/death.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/death.m4a",
+        "url": "/packs/dot-dash-3d/death.{format}"
+      },
+      "sha256": {
+        "source": "4ded0ea852979ce594ced88d066486b2b4be438baf23c1d66fb7c63c7f7b527c",
+        "opus": "ac7cdd6fb073838369cbeaebe73b5b8069e021474f14d2993c071a4061ae7124",
+        "m4a": "a6874677ce42be4f0273d3cb977d96cefd5f49fbe5ee795cdc01b7115cf2fb9b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dot-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ba0a4ce072c385e6",
+      "prompt": "Tiny bright digital blip for collecting a data pellet, very short soft electronic tick, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:55.401Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.52,
+      "sourceTruePeakDb": -4.4,
+      "gainDb": 3.4,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/dot-1.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/dot-1.m4a",
+        "url": "/packs/dot-dash-3d/dot-1.{format}"
+      },
+      "sha256": {
+        "source": "cc9c0e245a3a9ddaf403054d078bc57894a51a11c1cd1529244c322adc36dc55",
+        "opus": "7d5db974f8e89d516ede6a83006295d6ebe85c1cd2f80f5289f4cb6dd34358ac",
+        "m4a": "971e67bf01a30a50879eede8865237b970d65cd70f9f2f768c3ce7ebf77f4591"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dot-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "13c0d2f65cb411e5",
+      "prompt": "Very short soft electronic pip, small glassy digital tick slightly higher in pitch, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:56.835Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.64,
+      "sourceTruePeakDb": -7.59,
+      "gainDb": 6.59,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/dot-2.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/dot-2.m4a",
+        "url": "/packs/dot-dash-3d/dot-2.{format}"
+      },
+      "sha256": {
+        "source": "b0cfa4a9ce1441a0e13590f23011e9f7df525b4230bb63bfe41f279dd950480c",
+        "opus": "529771a848ea26e59de029ab9d738c11a2f0d875c9340bb184de0d9c7357f5dc",
+        "m4a": "fd7e43ff7f3478ef999f6b34f8d03accf5d9bbcbee5c29da6bb32c1b1663c6fd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dot-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "be31b7285dbbac55",
+      "prompt": "Tiny crisp electronic bloop for eating a pellet, short and soft, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:58.265Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -22.64,
+      "sourceTruePeakDb": -4.41,
+      "gainDb": 3.41,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/dot-3.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/dot-3.m4a",
+        "url": "/packs/dot-dash-3d/dot-3.{format}"
+      },
+      "sha256": {
+        "source": "1e848bde775fe5f55879998ca3fbd2b60cf22747ecb9661f27967fd125bea47e",
+        "opus": "49654f8092cba17fdae8b92754dfdc205583a29124fc78207f2414ccff4db392",
+        "m4a": "e44e7fd583708096e97792163369ad72619b19702d41c890ae0da079d84e4098"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "eyes",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "13b9431382bfdaa0",
+      "prompt": "Small drone eyes zooming home, fast quirky high-pitched synth zip sweep passing by, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:16.213Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -8.17,
+      "sourceTruePeakDb": 0.16,
+      "gainDb": -1.16,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/eyes.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/eyes.m4a",
+        "url": "/packs/dot-dash-3d/eyes.{format}"
+      },
+      "sha256": {
+        "source": "ee978eb1ba79aa402ea251c39a7afa5e00adde1dd327cd8e18edf8ab1063e371",
+        "opus": "e84a0040818ed6ba1cd354d4314f7de23468171cf8542f1cf762426082e389c6",
+        "m4a": "36b7b99561afc8f052b5bdeaba847f0a1cf0570b637cfbdd108de276ae8fb9d9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fruit",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b89da0773fc4f996",
+      "prompt": "Collecting a bonus gem in an arcade game, sparkling crystalline chime with a rising digital twinkle, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:04.350Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -13.97,
+      "sourceTruePeakDb": -2.55,
+      "gainDb": 1.55,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/fruit.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/fruit.m4a",
+        "url": "/packs/dot-dash-3d/fruit.{format}"
+      },
+      "sha256": {
+        "source": "03703e201a4ce4d0bd2c752f56278f8fd0277fc2370022a3acf252ac920f131f",
+        "opus": "ed29fe61d753fb5c1755457ba575ccc6d400725adb2427e975d5e7b710284ead",
+        "m4a": "d21c2e135566f1710e2ff55743b960d933a0a54e3ef2d263481339910db190dd"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "fruit-spawn",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "4611195386b5964e",
+      "prompt": "Bonus item appearing, soft shimmering synth sparkle pop, arcade, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:06.096Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -43.78,
+      "sourceTruePeakDb": -29.59,
+      "gainDb": 28.59,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/fruit-spawn.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/fruit-spawn.m4a",
+        "url": "/packs/dot-dash-3d/fruit-spawn.{format}"
+      },
+      "sha256": {
+        "source": "6ee5502e4c270a1e0a3ac04d858bb5ad68ecb7821c27d943db2218cfd6978ad4",
+        "opus": "7078ac74538ad8bfc7f9e9a46fff3c36146b039a3ee39693d86712464643abdd",
+        "m4a": "f58afba184d97ad3c432e1b86c8d5397ca1a15b47483fb757c6524ecdaee59df"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ghost",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b5851d890ba023c0",
+      "prompt": "Arcade robot zapping a frightened drone, bright electric zap with a quick descending synth chirp and a little digital pop, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:02.440Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -12.17,
+      "sourceTruePeakDb": 0.96,
+      "gainDb": -1.96,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/ghost.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/ghost.m4a",
+        "url": "/packs/dot-dash-3d/ghost.{format}"
+      },
+      "sha256": {
+        "source": "b5a3c710bbd1c41c2a1ee63521c258600412eb491f471da54091de607f0885e2",
+        "opus": "fce2680206688df5fb16723d5518d508bc80b41cff4f5f107ab1e61a9fa7c8fe",
+        "m4a": "b59e3eadf7dea2c771b5237cf3fbcfcb4942b58552898e844054952da3a4d4f7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hum",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "5d3c5e38fc8aeb59",
+      "prompt": "Low soft electrical hum of a glowing neon circuit board, gentle warm buzz with faint high digital shimmer, calm and continuous loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:22.260Z",
+      "durationSeconds": 20,
+      "sourceLufs": -16.97,
+      "sourceTruePeakDb": -7.98,
+      "gainDb": -3.03,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/hum.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/hum.m4a",
+        "url": "/packs/dot-dash-3d/hum.{format}"
+      },
+      "sha256": {
+        "source": "28e92d337e74008856c250f70f9126e35e5fb4fd52cf58733539c70286d17d7b",
+        "opus": "7d581761255784a91cf07db057ea4e289a5501470b62422478be6a94345f6a48",
+        "m4a": "1447271ede4201dff4f5722b38b782cbc7520b8b057238c6d2d4abbd6fbdc2c9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "b893a772f621dbbf",
+      "prompt": "Upbeat neon arcade chase music for a glowing courier robot racing through a circuit maze: punchy chiptune square-wave lead, bubbling synth bass arpeggio, crisp electronic drum machine with snappy snare, bright analog synth stabs, 140 BPM, playful, energetic and slightly frantic, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:43.279Z",
+      "durationSeconds": 105.038,
+      "sourceLufs": -14.75,
+      "sourceTruePeakDb": 0.36,
+      "gainDb": -1.36,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/music-bed.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/music-bed.m4a",
+        "url": "/packs/dot-dash-3d/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "3424178fa8bdbd99e0a166cf7f58a2292dddfebcdfe5ed418acf2ab8090224aa",
+        "opus": "544b99bb2e7caf66be49c62d69ccd283b44e379a3bee3bd54b71c917508b2adb",
+        "m4a": "0e07a3814ff1d51f0e934abac1e517baeaa5733beaa653e49bda9d1fb643b99a"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-title",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "d0fb304df34b0d00",
+      "prompt": "Inviting retro-futuristic arcade attract-mode music: shimmering synth pads, gentle chiptune melody, soft pulsing bass and light electronic beat, 120 BPM, bright and welcoming, medium-low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:53.327Z",
+      "durationSeconds": 45.035,
+      "sourceLufs": -13.9,
+      "sourceTruePeakDb": -1.16,
+      "gainDb": -2.1,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/music-title.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/music-title.m4a",
+        "url": "/packs/dot-dash-3d/music-title.{format}"
+      },
+      "sha256": {
+        "source": "f16b2ac161d29c1a4e0d647776ffa2b40b081648c82d2faa337346687ee7ef14",
+        "opus": "30777f48253a4c459cc3ac09cb07a0cf414e5b7bd0bbdcc5f4174717b6239e89",
+        "m4a": "58caddf336ade48dfdcca7c064c8a8099e999993dd574a5b2d62bcab58efc9a0"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "orb",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6284d634b93fc83e",
+      "prompt": "Power cell pickup, rising electric synth surge with a glowing energy hum swell, arcade, clean and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:00.443Z",
+      "durationSeconds": 1,
+      "sourceLufs": -8.92,
+      "sourceTruePeakDb": -1.37,
+      "gainDb": 0.37,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/orb.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/orb.m4a",
+        "url": "/packs/dot-dash-3d/orb.{format}"
+      },
+      "sha256": {
+        "source": "59a8979093e03a436a9b58edc9002f970d264aa3312bbb5baca5124147a9b2a9",
+        "opus": "6ff54123a956a030809ed6253001e78d1b01522274bd849822d442a0844414b1",
+        "m4a": "f8b839e3cf7d57c8d7478d15e3d7a4c6f8397861c5820271f1617f4e63f31128"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ready",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a635a800cf2c2586",
+      "prompt": "Short arcade round-start jingle: catchy chiptune melody and bass with a snappy drum fill, upbeat, instrumental, about two seconds",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:12.373Z",
+      "durationSeconds": 2.48,
+      "sourceLufs": -9.67,
+      "sourceTruePeakDb": -0.03,
+      "gainDb": -0.97,
+      "files": {
+        "opus": "assets/packs/dot-dash-3d/ready.opus.webm",
+        "m4a": "assets/packs/dot-dash-3d/ready.m4a",
+        "url": "/packs/dot-dash-3d/ready.{format}"
+      },
+      "sha256": {
+        "source": "5e34e3f7ae0faf99a1def8feebc88c28f3fb34afc5c50fb75075cdfde8cf253e",
+        "opus": "115cb14281301401f8b2912560c66575a2f44b64f1f55e1a15af9ceefc3c7042",
+        "m4a": "cd5d4d5c7a82560176b27341eb500af81db197f2c2b965ac4a277aa21a89b610"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

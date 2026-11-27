@@ -1,0 +1,1176 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "bunker-zero",
+  "entries": [
+    {
+      "id": "alert",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "582c9e0d08cc1e50",
+      "prompt": "Enemy soldier spotting the player, short sharp shouted alarmed grunt, medium distance, concrete corridor, no words",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:06.478Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -8.14,
+      "sourceTruePeakDb": 0.16,
+      "gainDb": -1.16,
+      "files": {
+        "opus": "assets/packs/bunker-zero/alert.opus.webm",
+        "m4a": "assets/packs/bunker-zero/alert.m4a",
+        "url": "/packs/bunker-zero/alert.{format}"
+      },
+      "sha256": {
+        "source": "1b442d63faeaaa99057606e8f4ea7ebda9cb26b06b788e23a6220d8e52e85d0b",
+        "opus": "2c9b5338931160bd70c22883c2f206995fa34223506995828de082954991c0c7",
+        "m4a": "6aeeee5f6e3453ec603b0cd041df7469fa3ec50b5336fe0ef850c6c3f88585f7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ambience",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "835bc5304548e741",
+      "prompt": "Underground Cold-War bunker room tone: low electrical hum from old fluorescent fixtures, distant ventilation fan drone, faint pipe drips and occasional far metallic creaks, continuous loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:37.010Z",
+      "durationSeconds": 25,
+      "sourceLufs": -47.37,
+      "sourceTruePeakDb": -31.31,
+      "gainDb": 27.37,
+      "files": {
+        "opus": "assets/packs/bunker-zero/ambience.opus.webm",
+        "m4a": "assets/packs/bunker-zero/ambience.m4a",
+        "url": "/packs/bunker-zero/ambience.{format}"
+      },
+      "sha256": {
+        "source": "672191378fd6efca914178ac1992bf0825203d61191d7602bc1fc2e30c5a3013",
+        "opus": "55ef3be6e4cb37570cf10f7b0b72080df2e42a50525951d041354e5541bc152a",
+        "m4a": "89b33b877a2d33d12ca8673229dc9b586b006d5ba2a12f5871a471135ffda07d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "bite",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "90c237dd40465186",
+      "prompt": "Aggressive guard dog lunging and biting, snarl and snapping jaws with a cloth tear, close, concrete room",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:44.977Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -17.59,
+      "sourceTruePeakDb": -1.58,
+      "gainDb": 0.58,
+      "files": {
+        "opus": "assets/packs/bunker-zero/bite.opus.webm",
+        "m4a": "assets/packs/bunker-zero/bite.m4a",
+        "url": "/packs/bunker-zero/bite.{format}"
+      },
+      "sha256": {
+        "source": "24829e272ac029bb8961152788f7f5a66cbf156805a396cec2070c9f4f035dc0",
+        "opus": "87cbe548c9f24bf436d8504a33269a2a75d978bc39ebf3dd40fe0b9353905232",
+        "m4a": "b65e7d7d294216bf0710a30001cb96f5c9383c6cb732345f4ff0c2446da2c929"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "boom",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6b4c6c177cfca1f0",
+      "prompt": "Explosive barrel detonating inside a concrete bunker, heavy blast with metal shrapnel and debris rain, long concrete room rumble, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:47.489Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -20.87,
+      "sourceTruePeakDb": -3.49,
+      "gainDb": 2.49,
+      "files": {
+        "opus": "assets/packs/bunker-zero/boom.opus.webm",
+        "m4a": "assets/packs/bunker-zero/boom.m4a",
+        "url": "/packs/bunker-zero/boom.{format}"
+      },
+      "sha256": {
+        "source": "2fc3a9df742fc1872c4b41587c00268d6822e885c80bb626984ec406c9fe0bc6",
+        "opus": "3370343ab815dbbaec3a4b1c072f4e2419eb549aefbada3e2e2d8cf64656fc7f",
+        "m4a": "0c0235d3c77c21f5cae5161c80d57de3aa294aa57ca7ba4eec8ca2ca46555ead"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "boss",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "99800ebf5c2b8150",
+      "prompt": "Bunker alarm klaxon sounding twice, old electromechanical siren blare echoing in concrete halls, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:08.493Z",
+      "durationSeconds": 2,
+      "sourceLufs": -9.14,
+      "sourceTruePeakDb": 0.07,
+      "gainDb": -1.07,
+      "files": {
+        "opus": "assets/packs/bunker-zero/boss.opus.webm",
+        "m4a": "assets/packs/bunker-zero/boss.m4a",
+        "url": "/packs/bunker-zero/boss.{format}"
+      },
+      "sha256": {
+        "source": "4549dff5228947838416f4639cda15c262c149b87ef5004bd912f4bbb20495a8",
+        "opus": "26e1e7ee51b1ec95af22520f1ec97ddf123e527d511b9b2f3a0eef3bd724a457",
+        "m4a": "fb2ff360d2e586a9f3a347eb858ddb12a3a4fb0e1f2f8b8142fd325f4bcb868b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "door",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7e5fb6669f7057b6",
+      "prompt": "Heavy steel blast door sliding open on a rail, deep metal rumble and hydraulic hiss ending in a clank, concrete bunker interior",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:04.638Z",
+      "durationSeconds": 1.36,
+      "sourceLufs": -14.87,
+      "sourceTruePeakDb": -1.98,
+      "gainDb": 0.98,
+      "files": {
+        "opus": "assets/packs/bunker-zero/door.opus.webm",
+        "m4a": "assets/packs/bunker-zero/door.m4a",
+        "url": "/packs/bunker-zero/door.{format}"
+      },
+      "sha256": {
+        "source": "9ac79a13273c3a4c56978d966778e81af002dc7a6a0e9ffde7a73b91a632810f",
+        "opus": "98e956ffbddc4b73d99d6532ca90d805c2d13c60c8f975d06362dc5f4e5944a7",
+        "m4a": "587821cd1a0f4ac9f1ae2766f51658f63b893b497eae91d970b50d5a372b8363"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "dry",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "105d9738791c1c5b",
+      "prompt": "Empty gun dry fire, hollow metallic trigger click with no shot, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:27.611Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -16.46,
+      "sourceTruePeakDb": 0.52,
+      "gainDb": -1.52,
+      "files": {
+        "opus": "assets/packs/bunker-zero/dry.opus.webm",
+        "m4a": "assets/packs/bunker-zero/dry.m4a",
+        "url": "/packs/bunker-zero/dry.{format}"
+      },
+      "sha256": {
+        "source": "ed4fe16f9f77875c3ed8ff962fdecc7df176e3a40975063c21eba76a1f403de0",
+        "opus": "25d43c24dd7bc5e53afa09d6355d0c814e4dadd90f417018859036ff194e48eb",
+        "m4a": "f6aea48f99560a0e281bdd1369630cd88018a01dbd6fa828be3b5a950259a8f7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "enemy-shot-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e2947baedfaa915e",
+      "prompt": "Enemy rifle shot from across a concrete room, gunshot crack with distant echo, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:15.782Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -39.44,
+      "sourceTruePeakDb": -20.07,
+      "gainDb": 19.07,
+      "files": {
+        "opus": "assets/packs/bunker-zero/enemy-shot-1.opus.webm",
+        "m4a": "assets/packs/bunker-zero/enemy-shot-1.m4a",
+        "url": "/packs/bunker-zero/enemy-shot-1.{format}"
+      },
+      "sha256": {
+        "source": "d9f9d35b2a8efdc317fffe119aaef8e087c9eafed28181ad44443481c109e7d2",
+        "opus": "0f4dcacf3be2e554101a445c22fc23e6bf9f62b9f646379cb1f1c7aef35bb6b6",
+        "m4a": "3414859c85bd2a22cb79ea1361de2fd826eee4e542ecf1e8a971b3215e6ee830"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "enemy-shot-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cb39c07032119207",
+      "prompt": "Guard firing a pistol down a bunker corridor, sharp report with concrete reflections, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:18.440Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -44.52,
+      "sourceTruePeakDb": -26.76,
+      "gainDb": 25.76,
+      "files": {
+        "opus": "assets/packs/bunker-zero/enemy-shot-2.opus.webm",
+        "m4a": "assets/packs/bunker-zero/enemy-shot-2.m4a",
+        "url": "/packs/bunker-zero/enemy-shot-2.{format}"
+      },
+      "sha256": {
+        "source": "90aa396f1ac0236086276180ce59983b2ac181d2b7d9d83e76643bb4ed5a2760",
+        "opus": "af757adb92d13af52f96d6b256be1a13dd914006aa628864a848aa70d0b71402",
+        "m4a": "dad989deac8b7217175f28a051a95a1709270fa1c8bc6f58b5aa535110757dab"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b69dc65ece7f7a55",
+      "prompt": "Bullet hitting a soldier's body armor, dull thwack with a fabric snap, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:31.275Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -18.93,
+      "sourceTruePeakDb": 0.2,
+      "gainDb": -1.2,
+      "files": {
+        "opus": "assets/packs/bunker-zero/hit-1.opus.webm",
+        "m4a": "assets/packs/bunker-zero/hit-1.m4a",
+        "url": "/packs/bunker-zero/hit-1.{format}"
+      },
+      "sha256": {
+        "source": "e4dabffcb289f6e8dc286111b539210f52c079c318252c8d7fde1713dee470c2",
+        "opus": "46a01e748712fa22952fc5121cd7e593941102d849d95682c741a33499370fcd",
+        "m4a": "d4af5f2143e252fe7f0b0a10786d813e61759e125f2b37d7f5b508c84d65bed9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hit-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6b8e1bbb589ffa0e",
+      "prompt": "Bullet impact on a guard, meaty punch and padded vest thud, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:33.542Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -41.32,
+      "sourceTruePeakDb": -21.09,
+      "gainDb": 20.09,
+      "files": {
+        "opus": "assets/packs/bunker-zero/hit-2.opus.webm",
+        "m4a": "assets/packs/bunker-zero/hit-2.m4a",
+        "url": "/packs/bunker-zero/hit-2.{format}"
+      },
+      "sha256": {
+        "source": "45f8e1c26d49e1daf9dc8116b6a483987f4fa0dc1f45f59c0ba8ef9d2121179b",
+        "opus": "2f86deffb77798f768b156d7d6e52e0eaaed22c1f9a5dac6eafce4ca220778cd",
+        "m4a": "481256198446ff73d6d18c8d78882c2b8a79dbdfd470ac97989cab5a8a980484"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hurt-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e5ce41a55b9e9b66",
+      "prompt": "First-person player hit by a bullet, close sharp body impact and a short pained male grunt, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:40.558Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -10.86,
+      "sourceTruePeakDb": 0.59,
+      "gainDb": -1.59,
+      "files": {
+        "opus": "assets/packs/bunker-zero/hurt-1.opus.webm",
+        "m4a": "assets/packs/bunker-zero/hurt-1.m4a",
+        "url": "/packs/bunker-zero/hurt-1.{format}"
+      },
+      "sha256": {
+        "source": "2b3ddd74b10646bca40bd2aa497ccbe8b3c6515825d34cc9c7a6c59b47f07b0e",
+        "opus": "b5bcb50a549469f2d1de8e021d68a962b386f4f8c3512fff3f85ed5da19319d7",
+        "m4a": "546a620886499426fb86bbc030148e47a01a4723cd3e59191b844bd6835de718"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "hurt-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "11076652e9e2bf50",
+      "prompt": "Player taking damage, hard body thump with a muffled ringing and a strained breath, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:42.661Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -24.13,
+      "sourceTruePeakDb": -6.15,
+      "gainDb": 5.15,
+      "files": {
+        "opus": "assets/packs/bunker-zero/hurt-2.opus.webm",
+        "m4a": "assets/packs/bunker-zero/hurt-2.m4a",
+        "url": "/packs/bunker-zero/hurt-2.{format}"
+      },
+      "sha256": {
+        "source": "8664745b8d17c3c8c8c811e31c071eca2f70ed097ee81f5504fa3bb3560df788",
+        "opus": "4727f90e2a5b6c28084c25de4bdc1b30f1915fa7b282b4ff15730d74f99f6614",
+        "m4a": "2d939453566c50ec50a0ee908d1de39790b983633c12e67b3b70579816f15012"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "key",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "c7bf2d875f4b3eb4",
+      "prompt": "Heavy brass key picked up off a metal shelf, metallic jingle of a key ring, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:59.925Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -25.71,
+      "sourceTruePeakDb": -8.17,
+      "gainDb": 7.17,
+      "files": {
+        "opus": "assets/packs/bunker-zero/key.opus.webm",
+        "m4a": "assets/packs/bunker-zero/key.m4a",
+        "url": "/packs/bunker-zero/key.{format}"
+      },
+      "sha256": {
+        "source": "239542ef72e97b7906172d08a699982f638217c5a7b6b0683afecb65b1957102",
+        "opus": "c6d9569160cf47fc22f76f3a76d76b54a62c7cad988d6e9e8ca2d0624d9d2b43",
+        "m4a": "c87889675fb94274cdf0839e3eaf9edaffa0200bef3ab0e5130b8de135e7e068"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "kill-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "909b8bd5d90a7a62",
+      "prompt": "Enemy soldier death: short pained male groan and body collapsing onto concrete with gear rattle, medium distance, bunker room",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:35.852Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -7.91,
+      "sourceTruePeakDb": -0.01,
+      "gainDb": -0.99,
+      "files": {
+        "opus": "assets/packs/bunker-zero/kill-1.opus.webm",
+        "m4a": "assets/packs/bunker-zero/kill-1.m4a",
+        "url": "/packs/bunker-zero/kill-1.{format}"
+      },
+      "sha256": {
+        "source": "412b02865491a3444d05142437eb135c4714a46913d0c8c6f34fa6427106d371",
+        "opus": "4397c0dd849a33ccb6621289b7f573a583d4e46417b81af19325d898c0e819f7",
+        "m4a": "89e90fd351bf9332fc1ad12e39f2559754978b97571bd38b1705b24f25b6082f"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "kill-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e69eab9dc8fbad01",
+      "prompt": "Guard going down: brief choked grunt and a heavy body thud on a concrete floor, medium distance, bunker room",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:38.536Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -8.61,
+      "sourceTruePeakDb": 0.13,
+      "gainDb": -1.13,
+      "files": {
+        "opus": "assets/packs/bunker-zero/kill-2.opus.webm",
+        "m4a": "assets/packs/bunker-zero/kill-2.m4a",
+        "url": "/packs/bunker-zero/kill-2.{format}"
+      },
+      "sha256": {
+        "source": "8591ed4499231619642d137bd40c42ab63b9f9ce4b9e9e52459237bb8efe6d89",
+        "opus": "3cc2dae0d7d327f05877284d9a5924bb2affa9651b1823b7c16a780e032544a4",
+        "m4a": "be80014350fd0c1fd91099a96201a81b5695fc4edfb0ad4fcedc1e2d633f75bf"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "knife-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "104c4d68acd0d580",
+      "prompt": "Combat knife slashing fast through the air, sharp steel swish, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:24.083Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.53,
+      "sourceTruePeakDb": 0.02,
+      "gainDb": -1.02,
+      "files": {
+        "opus": "assets/packs/bunker-zero/knife-1.opus.webm",
+        "m4a": "assets/packs/bunker-zero/knife-1.m4a",
+        "url": "/packs/bunker-zero/knife-1.{format}"
+      },
+      "sha256": {
+        "source": "3410ae9010a99fc7f4248e427e605ce3dd214bae183b0dced383838b08f7e5cb",
+        "opus": "5ae2052bab931590b01e942d2dde457e9351891e2f7b72c398b1ed02754362bf",
+        "m4a": "c8a3ef0599e15d9e950b7ae649a5dd26ee256a9476b7fa84beb0319bb53ebd24"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "knife-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "361a9cb64789df7b",
+      "prompt": "Quick knife swipe whoosh with a slight blade ring, close, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:25.748Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -11.26,
+      "sourceTruePeakDb": 1.09,
+      "gainDb": -2.09,
+      "files": {
+        "opus": "assets/packs/bunker-zero/knife-2.opus.webm",
+        "m4a": "assets/packs/bunker-zero/knife-2.m4a",
+        "url": "/packs/bunker-zero/knife-2.{format}"
+      },
+      "sha256": {
+        "source": "0554279fd5e3d5246297eaa0383cfa5c3ea33e2feb03d30eac334e8e41a20466",
+        "opus": "58eaa7ceef4f1c559bbd18a1e427c6f75790af18b16ee2f02ca031551d691f5d",
+        "m4a": "ae48055f9cf3e5ec438edc1bb928eb814daa6efa92c3ad93f683039216da8639"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "launch",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "5fa55e0318f378f1",
+      "prompt": "Heavy mech launching a rocket, deep thump and a roaring missile whoosh flying overhead, concrete hall, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:10.570Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -8.95,
+      "sourceTruePeakDb": 0.92,
+      "gainDb": -1.92,
+      "files": {
+        "opus": "assets/packs/bunker-zero/launch.opus.webm",
+        "m4a": "assets/packs/bunker-zero/launch.m4a",
+        "url": "/packs/bunker-zero/launch.{format}"
+      },
+      "sha256": {
+        "source": "0601e7ae89ab7dc4845485888b440644ebfeb5e5af63db2530dcfa42f4961372",
+        "opus": "735b66a02e094c6e90b75f84df330cfabe774fcbb508b98e2f3ccfc59925002c",
+        "m4a": "5e70035ecb52bc02cfd2e2d5716de3a1913d80223f979a4960e041c02e9ddf87"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "lose",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "ec085a1621525bc4",
+      "prompt": "Short grim failure sting: low brass falling, a muffled heavy drum and a dark synth drone fading out, defeated, instrumental, about three seconds",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:26.238Z",
+      "durationSeconds": 3.48,
+      "sourceLufs": -11.52,
+      "sourceTruePeakDb": -1.17,
+      "gainDb": 0.17,
+      "files": {
+        "opus": "assets/packs/bunker-zero/lose.opus.webm",
+        "m4a": "assets/packs/bunker-zero/lose.m4a",
+        "url": "/packs/bunker-zero/lose.{format}"
+      },
+      "sha256": {
+        "source": "32c4e3c5375f4ff0237d8894efc9edcbfadb967ec1c1968df63a181b2c7525c4",
+        "opus": "fb9fa0238537bb1003ead68d93a892fbbf4f89390518a65b4a66a80ec1e1a327",
+        "m4a": "50e94b1352cf09b5725278a4a79f20c509af16a0a966a1c66d3b083daa37d8c3"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "mg-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7d94f975d0a1c7fe",
+      "prompt": "Single submachine gun shot from a burst, short snappy report in a concrete corridor, close, first-person, very short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:14.989Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -63.05,
+      "sourceTruePeakDb": -45.05,
+      "gainDb": 44.05,
+      "files": {
+        "opus": "assets/packs/bunker-zero/mg-1.opus.webm",
+        "m4a": "assets/packs/bunker-zero/mg-1.m4a",
+        "url": "/packs/bunker-zero/mg-1.{format}"
+      },
+      "sha256": {
+        "source": "ee7e80794c8f948603573b6b06f90e440c7bae9d154f81686c719a77d7706f21",
+        "opus": "84ec696fc195cbac843327440111ee3f809d86a96c59e36663b5510cc97604fe",
+        "m4a": "88f251f8ac7c2591bff5e363d260c87fef49f69ceb46b684f0a435186b28bf7d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "mg-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b129c435984482d5",
+      "prompt": "One round from a rapid-fire machine pistol, tight punchy crack with brief room echo, close, first-person, very short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:17.367Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -9.65,
+      "sourceTruePeakDb": 1.47,
+      "gainDb": -2.47,
+      "files": {
+        "opus": "assets/packs/bunker-zero/mg-2.opus.webm",
+        "m4a": "assets/packs/bunker-zero/mg-2.m4a",
+        "url": "/packs/bunker-zero/mg-2.{format}"
+      },
+      "sha256": {
+        "source": "a8dee6612bde9f838dc38f69830f5412d372abc86674bba9fee276df34501ba7",
+        "opus": "846f614489cf076c944d44dbf1f8c8a490ba9c6643c6aeaeade16a1d7fda96b6",
+        "m4a": "5bc2539982e3c01d97c3eb2e0e7cf64241ddb56019ba788b3618712dba2aafac"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "mg-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "6badefc9b491ab56",
+      "prompt": "Single automatic rifle shot indoors, quick sharp bang with metallic bolt clack, close, first-person, very short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:20.084Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -40.46,
+      "sourceTruePeakDb": -22.99,
+      "gainDb": 21.99,
+      "files": {
+        "opus": "assets/packs/bunker-zero/mg-3.opus.webm",
+        "m4a": "assets/packs/bunker-zero/mg-3.m4a",
+        "url": "/packs/bunker-zero/mg-3.{format}"
+      },
+      "sha256": {
+        "source": "993eeddb86fd69ac7a643b5dd56154cb26313e3b8636ffaf7353f63b803725db",
+        "opus": "5b6270bed9267db7a2379391b55a13730976d11e17ad1b7f5db0b3033676b42f",
+        "m4a": "3d8c88d8beef9af545dd1d5d18eb60f6bc53a8cffca4df41c8391b81c913027b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "48a6128c8d957826",
+      "prompt": "Dark industrial action music for a first-person fight through a buried Cold-War concrete bunker: driving distorted bass synth, heavy mechanical drum loop with metallic hits, low brass stabs, tense tremolo strings, analog synth pulses and distant clanking machinery texture, 128 BPM, gritty, menacing and propulsive, high energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:43.043Z",
+      "durationSeconds": 120.033,
+      "sourceLufs": -11.68,
+      "sourceTruePeakDb": 0.68,
+      "gainDb": -4.32,
+      "files": {
+        "opus": "assets/packs/bunker-zero/music-bed.opus.webm",
+        "m4a": "assets/packs/bunker-zero/music-bed.m4a",
+        "url": "/packs/bunker-zero/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "075da3704d229c8ea95f3e65463937be3f09140b04e885976cb62afd87abc2c5",
+        "opus": "32a0ce8d7555a7f30079640953d985f89413765501f05c825b31f60f8b487249",
+        "m4a": "927ca5a57320c6ce9111f0214738662aa0b992cb6c313a47da2bebb1d05cd903"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-menu",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "18689cca8622c52e",
+      "prompt": "Brooding ambient menu music for a Cold-War bunker shooter: low analog drone, sparse deep piano notes, distant metal resonance, slow sub-bass swells and faint radio static texture, 70 BPM, ominous and still, low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:55.102Z",
+      "durationSeconds": 60.082,
+      "sourceLufs": -15.2,
+      "sourceTruePeakDb": -1.27,
+      "gainDb": -0.8,
+      "files": {
+        "opus": "assets/packs/bunker-zero/music-menu.opus.webm",
+        "m4a": "assets/packs/bunker-zero/music-menu.m4a",
+        "url": "/packs/bunker-zero/music-menu.{format}"
+      },
+      "sha256": {
+        "source": "c02980bb60f8b9d22e48db125724939addc50281645dab3bd977f85efc85869d",
+        "opus": "3d094a8787e7c6b0479a01476473451e8937b596257fdf84238781a7f6fd35c7",
+        "m4a": "41f47a32389cf237703dcf8d5370fa09fe21e439b5c87aeead3f256a83052e21"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pickup",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "236b45154084e6f8",
+      "prompt": "Picking up ammunition, rattle of brass cartridges and a cardboard ammo box, close and dry, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:57.702Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -35.17,
+      "sourceTruePeakDb": -18.89,
+      "gainDb": 17.89,
+      "files": {
+        "opus": "assets/packs/bunker-zero/pickup.opus.webm",
+        "m4a": "assets/packs/bunker-zero/pickup.m4a",
+        "url": "/packs/bunker-zero/pickup.{format}"
+      },
+      "sha256": {
+        "source": "34d7713fd18b0361f5976febb14424a2ccf9c62a638f00905ecbc6d54dc52b86",
+        "opus": "eb15f7484f3f5ab2e3276b77528fbc9e4d6a258886f59891eba1fb217826d06f",
+        "m4a": "0dab13702b5da67e70bb4ce95fd56d7239c6a682a0322666116f116200d99157"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pistol-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "a1afabf4ad74f6de",
+      "prompt": "Single 9mm service pistol gunshot fired indoors, sharp crack with tight concrete room slap-back, close, first-person perspective",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:56.685Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -47.11,
+      "sourceTruePeakDb": -27.73,
+      "gainDb": 26.73,
+      "files": {
+        "opus": "assets/packs/bunker-zero/pistol-1.opus.webm",
+        "m4a": "assets/packs/bunker-zero/pistol-1.m4a",
+        "url": "/packs/bunker-zero/pistol-1.{format}"
+      },
+      "sha256": {
+        "source": "932a52f324b1f8692fff1e762ef1f0de4d42ed5be5ec94ed329661b1298fde00",
+        "opus": "bd6e4a3756809618eb8b47d2bc733e92bd1ed1dabb9da2f610fc55102579d125",
+        "m4a": "5acc30e6119358c8049351d6bf03cea3d370edd09cd4b84f5ebab20514630559"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pistol-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "58da46b2c5801255",
+      "prompt": "Semi-automatic pistol shot in a concrete corridor, punchy report and short hard reflections, close, first-person perspective",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:58.404Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -33.07,
+      "sourceTruePeakDb": -16.74,
+      "gainDb": 15.74,
+      "files": {
+        "opus": "assets/packs/bunker-zero/pistol-2.opus.webm",
+        "m4a": "assets/packs/bunker-zero/pistol-2.m4a",
+        "url": "/packs/bunker-zero/pistol-2.{format}"
+      },
+      "sha256": {
+        "source": "435c3a65e51abb7c2065406521d2916bd8ba4ff2b43f9b7078d767e80307a981",
+        "opus": "b3900f218fae9250198d25e5362d4d1ae88f68069246cc586fdea8b6fe6fb076",
+        "m4a": "b0e1363d151a7d2d43264ec6c146b7ef07f05410ce71f765fc1b1f925609d9f9"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "pistol-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "614b528e95cf7570",
+      "prompt": "Handgun firing once in an underground bunker room, crisp bang with brass casing ring, close, first-person perspective",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:00.342Z",
+      "durationSeconds": 0.6,
+      "sourceLufs": -51.75,
+      "sourceTruePeakDb": -32.86,
+      "gainDb": 31.86,
+      "files": {
+        "opus": "assets/packs/bunker-zero/pistol-3.opus.webm",
+        "m4a": "assets/packs/bunker-zero/pistol-3.m4a",
+        "url": "/packs/bunker-zero/pistol-3.{format}"
+      },
+      "sha256": {
+        "source": "cfa0bbc47a651cedc9ec5d10cf43a833fbdf550b5876c75badb32c6e125ea14c",
+        "opus": "c88912c19b6991a6d9f8e244f1f36e9bf738857529ba4e75a0602dc13deb6b9c",
+        "m4a": "101e22f660e3a79049eb670776da6f49006823e0c3592fd6c2a45aef5318cc2d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "reload",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7e3271ce45da27b8",
+      "prompt": "Pistol reload, magazine sliding out and a fresh magazine slapping in, followed by a slide rack, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:29.577Z",
+      "durationSeconds": 1,
+      "sourceLufs": -16.34,
+      "sourceTruePeakDb": 0.86,
+      "gainDb": -1.86,
+      "files": {
+        "opus": "assets/packs/bunker-zero/reload.opus.webm",
+        "m4a": "assets/packs/bunker-zero/reload.m4a",
+        "url": "/packs/bunker-zero/reload.{format}"
+      },
+      "sha256": {
+        "source": "185d035b8a8be03972ed8f0a7bf0e5dfd2718c54a2705dfb2714ff9db56f5e07",
+        "opus": "b4d507904aafa041830d065e65c3c769c456be8885184fa3ea05206049731c1a",
+        "m4a": "183d7305ea78ad285a2339d1b22b472c6f2bf6ead13f39af8e29110e41940d63"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "rocket",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "453d872e88f063fb",
+      "prompt": "Shoulder rocket launcher firing, deep thump of ignition and a roaring rocket whoosh flying away down a concrete tunnel, first-person",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:22.318Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -9.78,
+      "sourceTruePeakDb": 0.14,
+      "gainDb": -1.14,
+      "files": {
+        "opus": "assets/packs/bunker-zero/rocket.opus.webm",
+        "m4a": "assets/packs/bunker-zero/rocket.m4a",
+        "url": "/packs/bunker-zero/rocket.{format}"
+      },
+      "sha256": {
+        "source": "c1da9c7f5dc1498ea2ce73599460f1fae269e434f3f36b720f9b87c86e1bc813",
+        "opus": "1348f5d674dd422359a0fdb5a88100ed23470dd583f0373598dd38e98b8d9c2a",
+        "m4a": "9b3e21edfb983a51977e97f72bd42273314b8977cac785989e811f1fff77c54d"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "secret",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "fe330fbc8e83cced",
+      "prompt": "Hidden concrete wall panel grinding open on old rails, heavy stone scrape ending in a clunk, followed by a short low tense synth swell, bunker interior",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:56.085Z",
+      "durationSeconds": 2,
+      "sourceLufs": -5.73,
+      "sourceTruePeakDb": 0.84,
+      "gainDb": -1.84,
+      "files": {
+        "opus": "assets/packs/bunker-zero/secret.opus.webm",
+        "m4a": "assets/packs/bunker-zero/secret.m4a",
+        "url": "/packs/bunker-zero/secret.{format}"
+      },
+      "sha256": {
+        "source": "e6e6268bda76f4dec5710aaef67c79785fe03a3b96cf0a7623c4180ba74cb0c3",
+        "opus": "d68060a02152b8f0de39967723901b49021875ce249d130b59052481857097ac",
+        "m4a": "9a302ea4483f3dbcfdab7dadedc511f8172c5745a22af30ce8a2f8103f91bf38"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "d31744af5f8ff058",
+      "prompt": "Single military boot footstep on a gritty concrete floor, close, small concrete corridor, very short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:50.240Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -44.52,
+      "sourceTruePeakDb": -26.71,
+      "gainDb": 25.71,
+      "files": {
+        "opus": "assets/packs/bunker-zero/step-1.opus.webm",
+        "m4a": "assets/packs/bunker-zero/step-1.m4a",
+        "url": "/packs/bunker-zero/step-1.{format}"
+      },
+      "sha256": {
+        "source": "3449a422ad003d042cc5e1a76ddfa3a2b1a9cff69e4b3c5eda2196b8039e9d87",
+        "opus": "aa895f9887e316ac06f5f12493bac3f20e5e450257379fb994ab82bfb3f48939",
+        "m4a": "6784dfae9ed20be3c1f48a0d72fbe081bf03e9956a97395703748bced92ec54b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "cb81c1712a6db0e8",
+      "prompt": "One heavy boot step on dusty concrete with faint grit crunch, close, very short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:51.949Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -21.85,
+      "sourceTruePeakDb": -5.42,
+      "gainDb": 4.42,
+      "files": {
+        "opus": "assets/packs/bunker-zero/step-2.opus.webm",
+        "m4a": "assets/packs/bunker-zero/step-2.m4a",
+        "url": "/packs/bunker-zero/step-2.{format}"
+      },
+      "sha256": {
+        "source": "8fc60b4ed185926a18b4cb477d60162acb540f4a25a55f94d153d5445d28413d",
+        "opus": "bb37c842a432981d37ee3291879eae15fcc56a80ae4d7d92f69e7850be03e810",
+        "m4a": "af17e87b7546cc33b39140206ebca6338fa9e51816cbebe3ff74b7c4106d6674"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "step-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0d25dc59f0ba5991",
+      "prompt": "Single soldier footfall on a concrete bunker floor, slightly softer heel, close, very short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:53.721Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -22.69,
+      "sourceTruePeakDb": -2.28,
+      "gainDb": 1.28,
+      "files": {
+        "opus": "assets/packs/bunker-zero/step-3.opus.webm",
+        "m4a": "assets/packs/bunker-zero/step-3.m4a",
+        "url": "/packs/bunker-zero/step-3.{format}"
+      },
+      "sha256": {
+        "source": "1fed9ea2604bb743921989a28e7c512c4195bc1f635b13ede5df953fce9e608e",
+        "opus": "99f3657efad752d815f0d4d8d8c0715eb2b11e2aa06fa66cd524376756fa2224",
+        "m4a": "ea584b311522c2540a1e54e2e690820e11c6863ff7b9c7528fb69c1edca3ed6c"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "switch",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "7c4e1bd3c7c02f35",
+      "prompt": "Switching weapons, quick metallic gun handling clack and holster rustle, close and dry, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:27.857Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -15.11,
+      "sourceTruePeakDb": 1.3,
+      "gainDb": -2.3,
+      "files": {
+        "opus": "assets/packs/bunker-zero/switch.opus.webm",
+        "m4a": "assets/packs/bunker-zero/switch.m4a",
+        "url": "/packs/bunker-zero/switch.{format}"
+      },
+      "sha256": {
+        "source": "5eb0347b3bacc09b21edb7e56c9f7fd16593b15774205cfadeb49be8237f8224",
+        "opus": "1a4d7954984bf8e7db184f6e03d7c80ea3517026447046b70dbec2fbe84e7c11",
+        "m4a": "4ec0900dc1f02ce0922c659e0bfcc478796bd65484edfa4186397604b5b1abb5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "vent",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "506837b5ab05511f",
+      "prompt": "Armored war machine venting steam, loud pressurized hiss release and metal panels clanking open, concrete hall, medium distance",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:13.357Z",
+      "durationSeconds": 1.6,
+      "sourceLufs": -7.76,
+      "sourceTruePeakDb": 0.05,
+      "gainDb": -1.05,
+      "files": {
+        "opus": "assets/packs/bunker-zero/vent.opus.webm",
+        "m4a": "assets/packs/bunker-zero/vent.m4a",
+        "url": "/packs/bunker-zero/vent.{format}"
+      },
+      "sha256": {
+        "source": "5978795dc9a7e33fab6cce01ff0810ea85b03586acd21359aa1fa4b0da41c5d9",
+        "opus": "d9247a9743338883001ac8838ae47ff0ac0314fb0084f422354cec7c80d22f69",
+        "m4a": "d41f67839e4f48e0e3ed84e7a12e238a14ed7a71d6a70f6b620d7c7a13357852"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "weapon",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8533e68a0681ec7d",
+      "prompt": "Picking up a heavy gun, solid metal weapon lifted and a charging handle racked, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:02.463Z",
+      "durationSeconds": 1,
+      "sourceLufs": -12.45,
+      "sourceTruePeakDb": 1.83,
+      "gainDb": -2.83,
+      "files": {
+        "opus": "assets/packs/bunker-zero/weapon.opus.webm",
+        "m4a": "assets/packs/bunker-zero/weapon.m4a",
+        "url": "/packs/bunker-zero/weapon.{format}"
+      },
+      "sha256": {
+        "source": "7bceaff1719b7237aaf2719219d0d1fdbbcdcf3db2171ac64de6535a2ffbf681",
+        "opus": "13cecd3c1d000c51b0874921185a3c7099f94138118e1c7aee8b8b2746f32e19",
+        "m4a": "70bb055b4a33c8675aed059bc0c30de73d1b0bfcbce8f9324b8a7e5d8f6a0fa7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "win",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8d9f3a095c534caf",
+      "prompt": "Short gritty victory sting: heavy drum hit, low brass chord and a distorted synth rising to a strong resolved chord, triumphant but dark, instrumental, about four seconds",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:31:21.889Z",
+      "durationSeconds": 4,
+      "sourceLufs": -7.44,
+      "sourceTruePeakDb": 0.36,
+      "gainDb": -1.36,
+      "files": {
+        "opus": "assets/packs/bunker-zero/win.opus.webm",
+        "m4a": "assets/packs/bunker-zero/win.m4a",
+        "url": "/packs/bunker-zero/win.{format}"
+      },
+      "sha256": {
+        "source": "58081260354b3b032934a46a4690de879a9006d8cefae1a5df29f11ac03c6a6c",
+        "opus": "8c2d0d53bb732123219b272c3e026bd8f266b5607f7875362d74f68aba99c654",
+        "m4a": "f4069ae41ff823756e875af2ff240780adc68a5cf91a473b0fb99770a9f26bd8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

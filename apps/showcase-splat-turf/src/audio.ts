@@ -3,7 +3,7 @@
  * event, derived from state diffs (`diffSounds`, pure and unit-tested); silent until the first user
  * gesture unlocks it. The noise buffer is seeded by the kit — no Math.random anywhere.
  */
-import { createGameSound, type GameSound, type SoundEvent } from "../../../examples/shared/runner-kit/index";
+import { createGameSound, packBase, type GameSound, type GameSoundSamples, type SoundEvent } from "../../../examples/shared/runner-kit/index";
 import { noteFrom, type CueSpec, type SynthContext } from "@aura3d/engine/audio";
 
 export const BPM = 112;
@@ -102,12 +102,34 @@ export const CUES: Record<TurfCue, CueSpec> = {
   }
 };
 
+/**
+ * ElevenLabs samples (audio/elevenlabs.spec.json → /packs/splat-turf/). Each cue keeps its synth spec above as the
+ * fallback until the sample decodes; the bed replaces the marimba sequencer (which returns only if the bed fails).
+ * `stretch` keeps the combo pitch ladder through playback rate.
+ */
+export const SAMPLES: GameSoundSamples<TurfCue> = {
+  base: packBase("splat-turf"),
+  cues: {
+    can: { ids: "can", gain: 0.6 },
+    solvent: { ids: "solvent", gain: 0.6 },
+    eraser: { ids: "eraser", gain: 0.6 },
+    stretch: { ids: ["stretch-1", "stretch-2"], gain: 0.5, rate: (level) => 2 ** ((LADDER[Math.min(LADDER.length - 1, Math.max(0, level))] as number) / 24) },
+    finish: { ids: "finish", gain: 0.7 },
+    gameover: { ids: "gameover", gain: 0.65 },
+    start: { ids: "start", gain: 0.6 },
+    milestone: { ids: "milestone", gain: 0.6 },
+    burst: { ids: "burst", gain: 0.7 }
+  },
+  music: { id: "music-bed", gain: 3 }
+};
+
 /** `context` is for tests and offline rendering; in the page the shared AudioContextManager owns it. */
 export function createTurfSound(options: { context?: SynthContext } = {}): GameSound<TurfCue> {
   return createGameSound<TurfCue>({
     cues: CUES,
     bpm: BPM,
     noiseSeed: 0x5a1c7e3,
+    samples: SAMPLES,
     ...(options.context ? { context: options.context } : {}),
     sequence: (n, at, eighth, voice) => {
       voice({ type: "triangle", freq: note(ARP[n % ARP.length] as number), at, dur: 0.85 * eighth, gain: 0.055 });

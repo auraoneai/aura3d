@@ -1,12 +1,12 @@
 /**
- * Slingshot Siege audio — typed siege-catalog cues over `createGameAudio`
- * (@aura3d/engine). Every cue is a registered CC0 asset synthesized in-repo
- * for the siege family; playback only starts after a user gesture (pointer or
- * key) unlocks the AudioContext. The mute toggle silences the master bus and
- * is remembered across visits.
+ * Slingshot Siege audio — typed siege cues over `createGameAudio` (@aura3d/engine). Every cue and the music bed are
+ * ElevenLabs renders from audio/elevenlabs.spec.json, served from `/packs/slingshot-siege/<id>.{format}` (the sound
+ * engine's format probe picks Opus or AAC). Frequent cues have 2-3 takes that `cue()` rotates through so repeats never
+ * play the same file twice in a row. Playback only starts after a user gesture (pointer or key) unlocks the
+ * AudioContext; the shared context suspends while the tab is hidden. The mute toggle silences the master bus and is
+ * remembered across visits.
  */
 import { createGameAudio, type GameAudio } from "@aura3d/engine";
-import { assets } from "../aura-assets.route";
 
 export type SiegeCue =
   | "launch"
@@ -23,21 +23,21 @@ export type SiegeCue =
   | "ui-confirm"
   | "wind";
 
-/** Static `assets.<id>` references, so per-route typegen sees every sound this game ships. */
-const CUE_ASSETS: Record<SiegeCue, { readonly url: string; readonly hash: string }> = {
-  launch: assets.gullSiegeDriveHitSfx,
-  "wood-crack": assets.gullSiegeWoodCrackSfx,
-  "stone-thud": assets.gullSiegeMetalClangSfx,
-  "glass-shatter": assets.gullSiegeTargetDownSfx,
-  "gull-squash": assets.gullSiegeTargetDownSfx,
-  "gull-scare": assets.gullSiegeBogeyStingSfx,
-  ability: assets.gullSiegeParChimeSfx,
-  "windmill-snap": assets.gullSiegeWoodCrackSfx,
-  "star-chime": assets.gullSiegeParChimeSfx,
-  "level-clear": assets.gullSiegeParChimeSfx,
-  "level-fail": assets.gullSiegeBogeyStingSfx,
-  "ui-confirm": assets.gullSiegeUiConfirmSfx,
-  wind: assets.gullSiegeAmbientWindSfx
+/** Pack file ids per cue (first entry is the primary take). */
+const CUE_TAKES: Record<SiegeCue, readonly string[]> = {
+  launch: ["launch-1", "launch-2"],
+  "wood-crack": ["wood-crack-1", "wood-crack-2", "wood-crack-3"],
+  "stone-thud": ["stone-thud-1", "stone-thud-2"],
+  "glass-shatter": ["glass-shatter-1", "glass-shatter-2"],
+  "gull-squash": ["gull-squash"],
+  "gull-scare": ["gull-scare"],
+  ability: ["ability"],
+  "windmill-snap": ["windmill-snap"],
+  "star-chime": ["star-chime"],
+  "level-clear": ["level-clear"],
+  "level-fail": ["level-fail"],
+  "ui-confirm": ["ui-confirm"],
+  wind: ["wind"]
 };
 
 const CUE_BUS: Record<SiegeCue, "sfx" | "ui" | "ambience"> = {
@@ -56,6 +56,11 @@ const CUE_BUS: Record<SiegeCue, "sfx" | "ui" | "ambience"> = {
   wind: "ambience"
 };
 
+/** Engine cue ids: one per pack file, plus the music bed. */
+type EngineCue = string;
+const packUrl = (id: string): string => `/packs/slingshot-siege/${id}.{format}`;
+const MUSIC_CUE = "music-bed";
+
 export const MUTE_STORE_KEY = "slingshot-siege-audio";
 
 export interface SiegeAudio {
@@ -72,33 +77,32 @@ export function readStoredMute(): boolean {
   try { return localStorage.getItem(MUTE_STORE_KEY) === "muted"; } catch { return false; }
 }
 
-let cached: GameAudio<SiegeCue> | null = null;
+let cached: GameAudio<EngineCue> | null = null;
 let api: SiegeAudio | null = null;
 
 export function siegeAudio(): SiegeAudio {
   if (api) return api;
   if (!cached) {
-    const cues = Object.fromEntries(
-      (Object.keys(CUE_ASSETS) as SiegeCue[]).map((cue) => {
-        const asset = CUE_ASSETS[cue];
-        return [
-          cue,
-          {
-            id: cue,
-            bus: CUE_BUS[cue],
-            volume: cue === "wind" ? 0.28 : CUE_BUS[cue] === "ui" ? 0.6 : 0.72,
-            loop: cue === "wind",
-            asset: { url: asset.url, hash: asset.hash, format: "wav" as const, license: "CC0-1.0", author: "Aura3D synthesis" }
-          }
-        ];
-      })
-    ) as unknown as Record<SiegeCue, Parameters<typeof createGameAudio<SiegeCue>>[0]["cues"][SiegeCue]>;
-    cached = createGameAudio({
+    const cues: Record<EngineCue, Parameters<typeof createGameAudio<EngineCue>>[0]["cues"][EngineCue]> = {};
+    for (const cue of Object.keys(CUE_TAKES) as SiegeCue[]) {
+      for (const id of CUE_TAKES[cue]) {
+        cues[id] = {
+          id,
+          bus: CUE_BUS[cue],
+          volume: cue === "wind" ? 0.22 : CUE_BUS[cue] === "ui" ? 0.6 : 0.68,
+          loop: cue === "wind",
+          asset: { url: packUrl(id), license: "LicenseRef-elevenlabs-paid-output" }
+        };
+      }
+    }
+    cues[MUSIC_CUE] = { id: MUSIC_CUE, bus: "music", volume: 0.3, loop: true, asset: { url: packUrl(MUSIC_CUE), license: "LicenseRef-elevenlabs-paid-output" } };
+    cached = createGameAudio<EngineCue>({
       browserContext: true,
       buses: [
         { id: "sfx", volume: 0.85 },
         { id: "ui", volume: 0.6 },
-        { id: "ambience", volume: 0.4 }
+        { id: "ambience", volume: 0.4 },
+        { id: "music", volume: 0.8 }
       ],
       cues
     });
@@ -107,9 +111,16 @@ export function siegeAudio(): SiegeAudio {
   let muted = readStoredMute();
   let unlocked = false;
   let windStarted = false;
+  let musicStarted = false;
+  const turns = new Map<SiegeCue, number>();
   audio.setMuted(muted);
   api = {
-    cue(name) { void audio.cue(name).catch(() => undefined); },
+    cue(name) {
+      const takes = CUE_TAKES[name];
+      const n = turns.get(name) ?? 0;
+      turns.set(name, n + 1);
+      void audio.cue(takes[n % takes.length]!).catch(() => undefined);
+    },
     async unlock() {
       if (unlocked) return;
       unlocked = true;
@@ -118,10 +129,19 @@ export function siegeAudio(): SiegeAudio {
         windStarted = true;
         void audio.cue("wind").catch(() => { windStarted = false; });
       }
+      if (!musicStarted) {
+        musicStarted = true;
+        void audio.cue(MUSIC_CUE).catch(() => { musicStarted = false; });
+      }
     },
     setMuted(next) {
       muted = next;
       audio.setMuted(next);
+      // A loop cued while muted was suppressed; re-cue both loops on unmute (a playing loop keeps its one voice).
+      if (!next && unlocked) {
+        void audio.cue("wind").catch(() => undefined);
+        void audio.cue(MUSIC_CUE).catch(() => undefined);
+      }
       try { localStorage.setItem(MUTE_STORE_KEY, next ? "muted" : "on"); } catch { /* private mode */ }
     },
     get muted() { return muted; },

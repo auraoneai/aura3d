@@ -1,0 +1,73 @@
+{
+  "game": "teleoperator",
+  "music": [
+    {
+      "id": "music-bed",
+      "seconds": 90,
+      "loop": true,
+      "prompt": "Cool nocturnal electronic driving music for a remote robotaxi operator crossing a foggy coastal city at dusk: warm analog synth pads, pulsing arpeggiated bass, soft four-on-the-floor kick with brushed hi-hats, glassy plucked synth motif, light tape delay, steady 104 BPM, focused and calm with gentle forward momentum, medium-low energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals"
+    },
+    {
+      "id": "results-sting",
+      "seconds": 6,
+      "loop": false,
+      "prompt": "Short warm electronic results sting for the end of a successful taxi shift: rising analog synth chord swell, soft sub bass, sparkling arpeggio resolving on a major chord, gentle tape-delay tail, 104 BPM feel, satisfied and calm, instrumental, no vocals"
+    }
+  ],
+  "sfx": [
+    {
+      "id": "collision-1",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Small electric car bumping into another car at low speed, dull plastic bumper crunch with a metal thud, close perspective on a city street, slight outdoor reverb, single impact"
+    },
+    {
+      "id": "collision-2",
+      "seconds": 0.8,
+      "influence": 0.6,
+      "prompt": "Compact car side-swiping a parked car, short scraping plastic and sheet-metal knock, close perspective on an urban avenue, slight outdoor reverb, single impact"
+    },
+    {
+      "id": "pickup",
+      "seconds": 1.0,
+      "influence": 0.55,
+      "prompt": "Car door opening and closing with a soft solid thunk followed by a friendly two-note rising digital chime from a vehicle dashboard, close and dry, modern electric taxi interior"
+    },
+    {
+      "id": "dropoff",
+      "seconds": 1.0,
+      "influence": 0.55,
+      "prompt": "Car door closing with a soft solid thunk followed by a friendly two-note falling digital chime from a vehicle dashboard, close and dry, modern electric taxi interior"
+    },
+    {
+      "id": "earn",
+      "seconds": 0.7,
+      "influence": 0.6,
+      "prompt": "Bright clean digital payment confirmation chime, two quick sparkling notes rising, soft glassy tone, close and dry, user interface sound"
+    },
+    {
+      "id": "miss",
+      "seconds": 0.6,
+      "influence": 0.6,
+      "prompt": "Soft low descending two-note digital error tone from a car dashboard, muted and gentle, close and dry, user interface sound"
+    },
+    {
+      "id": "warn",
+      "seconds": 0.5,
+      "influence": 0.65,
+      "prompt": "Two short clipped beeps from a car collision warning system, mid pitch square tone, close and dry dashboard speaker"
+    },
+    {
+      "id": "near-miss-1",
+      "seconds": 0.9,
+      "influence": 0.55,
+      "prompt": "Car passing very close at speed, quick tyre and air whoosh rushing past from left to right, outdoor city street, short"
+    },
+    {
+      "id": "near-miss-2",
+      "seconds": 0.9,
+      "influence": 0.55,
+      "prompt": "Vehicle whizzing by within inches, fast air rush and tyre hiss doppler pass, outdoor urban avenue, short"
+    }
+  ]
+}

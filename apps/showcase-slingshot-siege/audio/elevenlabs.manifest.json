@@ -1,0 +1,576 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "slingshot-siege",
+  "entries": [
+    {
+      "id": "ability",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "521b3cd09f436baa",
+      "prompt": "Magical whoosh power activation, quick rising sparkle shimmer with a soft airy burst, bright and playful, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:07.673Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -10.48,
+      "sourceTruePeakDb": 0.78,
+      "gainDb": -1.78,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/ability.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/ability.m4a",
+        "url": "/packs/slingshot-siege/ability.{format}"
+      },
+      "sha256": {
+        "source": "efbdb58e61b53ba80c0dd6f0e6b03857f6de5e2ca883ef3f33dcfcf57fcf0267",
+        "opus": "5d04305f70cd93487a8e7732b2504ee09da893aa501cc3a0ff29cf3fda2b4cc7",
+        "m4a": "fcc23852e4deee49d5122e19139707b3610255561e9965b6178ec4d4e9720659"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "glass-shatter-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "8d8337846ff76eab",
+      "prompt": "Small clear glass block shattering into tinkling shards on a wooden table, bright crisp break with light tinkle tail, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:00.685Z",
+      "durationSeconds": 1,
+      "sourceLufs": -40.91,
+      "sourceTruePeakDb": -20.22,
+      "gainDb": 19.22,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/glass-shatter-1.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/glass-shatter-1.m4a",
+        "url": "/packs/slingshot-siege/glass-shatter-1.{format}"
+      },
+      "sha256": {
+        "source": "e1f9247c2b46456bba7a4d091d54fc003cfd5c824630894bc0547b14f224b72f",
+        "opus": "f9fc6d715365a4e41dde98bf1d784ef6e45c5f3b983a66abed9b910b58bd0fb5",
+        "m4a": "d8d0339c941b94ae003491618920b2c3090c61f4e8cbc4ca6505725e1bcc9978"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "glass-shatter-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "45587b620cbf64ea",
+      "prompt": "Pane of thin ice cracking and bursting into small crystalline shards, bright brittle smash and sparkling tinkle, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:02.444Z",
+      "durationSeconds": 1,
+      "sourceLufs": -23.12,
+      "sourceTruePeakDb": -0.08,
+      "gainDb": -0.92,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/glass-shatter-2.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/glass-shatter-2.m4a",
+        "url": "/packs/slingshot-siege/glass-shatter-2.{format}"
+      },
+      "sha256": {
+        "source": "10e0c206c33aab50ed69c42c3943c43b95c066e9a71c7d6be1fccffed4c652ba",
+        "opus": "49c8acb45af1d04f961083c670db373087b0ffae695d253f1ce6a6417cdf1183",
+        "m4a": "daec044d49cb2dd5534f13e0b3fe77cda52c3c7a1bf26042d8438737b182e795"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gull-scare",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "185c1d50c3046407",
+      "prompt": "Single seagull letting out an alarmed raucous squawk and flapping its wings, outdoor seaside, close, short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:06.121Z",
+      "durationSeconds": 1,
+      "sourceLufs": -9.54,
+      "sourceTruePeakDb": 0.55,
+      "gainDb": -1.55,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/gull-scare.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/gull-scare.m4a",
+        "url": "/packs/slingshot-siege/gull-scare.{format}"
+      },
+      "sha256": {
+        "source": "9773d29a6b9c6607bfe2bceeac2dc729263877a448581c3b4ace2b4ea418afc2",
+        "opus": "9129e5320a2d5632e9134e461de1af46dea8ef7839cf0601b265d12ce49e5614",
+        "m4a": "8cf36220247fc1f42d9cae30c0608068364e441ae863a3cc9c74dd676fe4964b"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "gull-squash",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "57387aa16dd0f83d",
+      "prompt": "Cartoonish seagull being bonked: soft feathery poof, a startled squawk cut short and a comic squeaky toy squish, close and dry, playful",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:04.330Z",
+      "durationSeconds": 0.88,
+      "sourceLufs": -14.48,
+      "sourceTruePeakDb": -2.21,
+      "gainDb": 1.21,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/gull-squash.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/gull-squash.m4a",
+        "url": "/packs/slingshot-siege/gull-squash.{format}"
+      },
+      "sha256": {
+        "source": "fc98f991a7b32f99bb66884e603a4ea094b80166cdaba0d7c18c9072d318ae95",
+        "opus": "c6265aa679b496a5dd8c3433923207e6c65fd6ce06beaa64c14f91480f731f95",
+        "m4a": "abb4e08b80229b0476b709d4061d536e869998fdb8c885655fda71f9ca615638"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "launch-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "eca9ed7ed9b78a29",
+      "prompt": "Wooden toy catapult arm releasing, taut rubber band thwack and a creaking wooden arm snapping forward with a quick whoosh, close and dry, small tabletop scale",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:47.469Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -25.67,
+      "sourceTruePeakDb": -1.7,
+      "gainDb": 0.7,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/launch-1.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/launch-1.m4a",
+        "url": "/packs/slingshot-siege/launch-1.{format}"
+      },
+      "sha256": {
+        "source": "91942cc158114a061fe37f5fca1efba5cb7e298445405a23c692ee7a6df9e1fa",
+        "opus": "ca5d203f08dbef0c6c4c25b024096ffd769961642122d3e84edfbac23e4c3740",
+        "m4a": "ec3d33cdcacde548e8eb78ce6eee7fc44c3578456a094fe8e02287e02e21bae5"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "launch-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "93ca91d24ab0bd1e",
+      "prompt": "Small wooden slingshot firing, stretched leather pouch snapping with a rubber twang and a short air whoosh, close and dry, tabletop scale",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:49.669Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -31.86,
+      "sourceTruePeakDb": -8.26,
+      "gainDb": 7.26,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/launch-2.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/launch-2.m4a",
+        "url": "/packs/slingshot-siege/launch-2.{format}"
+      },
+      "sha256": {
+        "source": "22a1926c573d30d666c8bf619241dfa0ae43ed1b301d0e5f653f966f74b0bcf7",
+        "opus": "47f920cebeab7b10f29781124372310f7078f1af82a1f8a080c5dcfcbd3ed621",
+        "m4a": "9f6426c3e43c69b9e4ea337d7bdebd1dfc14b6cc038b2e56b2ce4ac92babf1d7"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "level-clear",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b0adc76b3e59e91a",
+      "prompt": "Short triumphant folk victory fanfare: plucked mandolin flourish, pizzicato strings and a bright accordion chord, finishing on a happy major chord, instrumental, about three seconds",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:14.476Z",
+      "durationSeconds": 3,
+      "sourceLufs": -11.82,
+      "sourceTruePeakDb": 0.06,
+      "gainDb": -1.06,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/level-clear.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/level-clear.m4a",
+        "url": "/packs/slingshot-siege/level-clear.{format}"
+      },
+      "sha256": {
+        "source": "2088ae99a3ccbf51348dc585cae2a2fd2bc0623091f64a08966ceb11cdd09f7f",
+        "opus": "63c88ed3050a327e48985c44f7d205f7a603045189e11de0fe9c51977dc6b49b",
+        "m4a": "54d527916359a011672d4f405ea9cdba30374bc65aefa2e21604beed5511fc3e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "level-fail",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "e06047390f5c9c3d",
+      "prompt": "Short comic failure sting: descending accordion wheeze and plucked strings sliding down to a soft low note, cheeky and light, instrumental, about two seconds",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:16.205Z",
+      "durationSeconds": 2.48,
+      "sourceLufs": -10.47,
+      "sourceTruePeakDb": -0.3,
+      "gainDb": -0.7,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/level-fail.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/level-fail.m4a",
+        "url": "/packs/slingshot-siege/level-fail.{format}"
+      },
+      "sha256": {
+        "source": "d6a528682f2b21db3af6d601595b77f2732558c4aaf63fe6cea506a1ee514df6",
+        "opus": "17c97c5c1f670f2003add7a7dcec0aef00abf953427b15b0f9065718396077cd",
+        "m4a": "ded29a1b25b31e85bf6d82f9862e30e6548dfe63d4de2d311dd2163259205a34"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "8cbcfda85adf2de6",
+      "prompt": "Playful seaside folk-orchestral music for a toy wooden siege on a chalk island: plucked mandolin and acoustic guitar, pizzicato strings, light wooden marimba, accordion counter-melody, soft frame drum and shaker, bouncy 112 BPM, cheeky and sunny with a hint of mischief, medium energy, instrumental, seamless loop, mixed as a background bed under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:45.789Z",
+      "durationSeconds": 120.033,
+      "sourceLufs": -16.18,
+      "sourceTruePeakDb": -0.91,
+      "gainDb": -0.09,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/music-bed.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/music-bed.m4a",
+        "url": "/packs/slingshot-siege/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "93072c2298b52ceef5cf5a8c0f7c9eece123c3c59eca937c8da5c5b32285425c",
+        "opus": "b7a9ce3293928631d28d1cfa8341886b661dfef0d023dfe15f82b23e8f7780a6",
+        "m4a": "611706582c292bd12ccc51583f5dcc66b05e5986b12b8bf27948ca587e8eac87"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "star-chime",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1cac43524522e249",
+      "prompt": "Single bright glockenspiel star award chime with a soft sparkle tail, warm and cheerful, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:11.982Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -30.86,
+      "sourceTruePeakDb": -15.43,
+      "gainDb": 14.43,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/star-chime.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/star-chime.m4a",
+        "url": "/packs/slingshot-siege/star-chime.{format}"
+      },
+      "sha256": {
+        "source": "172e6998a7285297984777681b4ed7eba1c76ce9e451764bdb5c6b9078dbe054",
+        "opus": "5293955cb66a6c2156ef6c3e64c39ddfb5e11fe96f0304e4a53cdce47ee0df33",
+        "m4a": "d643a6b69f9e2d1afddfde10066e9b32945b4eeb048ce86ff7473e94fc0293ca"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "stone-thud-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "945253c01f2849a0",
+      "prompt": "Heavy chalk stone block hit by a projectile, dull stony thud with gritty crumble, close and dry, small tabletop scale",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:57.029Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -36.83,
+      "sourceTruePeakDb": -18.36,
+      "gainDb": 17.36,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/stone-thud-1.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/stone-thud-1.m4a",
+        "url": "/packs/slingshot-siege/stone-thud-1.{format}"
+      },
+      "sha256": {
+        "source": "e6ffe88011e850f6f57288ffa25b1a194422cf0f86700cd432830fd0f0c9a9d1",
+        "opus": "89ab3960d2d3e285efb863892ffc87813508b5cecade50c2d9f47d772cee197a",
+        "m4a": "0536d3d1f2c468668e4b0b841bad3fff230b8d940a2e4ac167cfc5a90fcad9cc"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "stone-thud-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "0c731b51940f2ff7",
+      "prompt": "Small stone brick knocking against another stone and toppling, solid clunk with a little gravel rattle, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:58.796Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -24.34,
+      "sourceTruePeakDb": -2.59,
+      "gainDb": 1.59,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/stone-thud-2.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/stone-thud-2.m4a",
+        "url": "/packs/slingshot-siege/stone-thud-2.{format}"
+      },
+      "sha256": {
+        "source": "da2368367982812b509b7baa7a7b4f668101f4dfab3ce33c813a328e6a490da5",
+        "opus": "468275a8e8ffea8155c443c3d7cf7d817824e0b1f3de9d99cc6ad9f0951a5781",
+        "m4a": "8f851eb9691746f12536703ff798fcc914ed1d49982e15f76966ead9e65aa490"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "ui-confirm",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "b3a8ec301a8f2d03",
+      "prompt": "Soft wooden toy click, a crisp light wooden tap for a menu button, close and dry, very short",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:03.684Z",
+      "durationSeconds": 0.48,
+      "sourceLufs": -20.3,
+      "sourceTruePeakDb": 0.38,
+      "gainDb": -1.38,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/ui-confirm.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/ui-confirm.m4a",
+        "url": "/packs/slingshot-siege/ui-confirm.{format}"
+      },
+      "sha256": {
+        "source": "97fecc70c419dee9228711817c2d37c3f1e0615708a57c3c5e69cd0db4d6630c",
+        "opus": "2ad3c10c5da8a71406e31e0ac464f0af7a9a07913dcbec9a3ec94a74de99a7aa",
+        "m4a": "152c586b18abee55f72fb5c78eccacb7ce4595aae1f2fec10ebe524da4c7bd57"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wind",
+      "kind": "sfx",
+      "class": "ambience",
+      "paramsHash": "0557294902fa7085",
+      "prompt": "Gentle seaside cliff-top ambience: soft steady sea breeze, distant waves washing on rocks below and very occasional far-off gulls, calm and airy, continuous loop",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:30:11.957Z",
+      "durationSeconds": 20,
+      "sourceLufs": -35.02,
+      "sourceTruePeakDb": -19.79,
+      "gainDb": 15.02,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/wind.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/wind.m4a",
+        "url": "/packs/slingshot-siege/wind.{format}"
+      },
+      "sha256": {
+        "source": "dd712a4c14bd1b06f7a5f085825091f95a6d5dc0854ebfcaa77bbd184482956b",
+        "opus": "e30f927f176355a5518a7543fc8a191e5ff7eb76bd8863241c7452cfc9f245bb",
+        "m4a": "ca92ca0714466f863e0a64d5e37ec6f5c13ec2fcc8190176f2dc689df800cd51"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "windmill-snap",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "167dfccf1b6a3060",
+      "prompt": "Small wooden toy windmill breaking apart, creaking wooden sails snapping off and clattering down onto a table, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:19:09.648Z",
+      "durationSeconds": 1.2,
+      "sourceLufs": -13.68,
+      "sourceTruePeakDb": 1.07,
+      "gainDb": -2.07,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/windmill-snap.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/windmill-snap.m4a",
+        "url": "/packs/slingshot-siege/windmill-snap.{format}"
+      },
+      "sha256": {
+        "source": "14cfb0d196f3f5dcf5b42f84b0d65b0a401143355cdc66e2e302a170929f9ed2",
+        "opus": "5d04ee0eb28e449f31b522ec7a6b81c0c5ea9e0599f150ccf51d6bdee60f4cba",
+        "m4a": "efcc9ff1597c56941c7d917e0614fd47bdb7d02d09f5a8f04dbb5e4562308f02"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wood-crack-1",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "85ca2df9956f4299",
+      "prompt": "Painted wooden toy block cracking and tumbling, sharp splintering wood crack with a hollow knock, close and dry, small tabletop scale",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:51.579Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -23.79,
+      "sourceTruePeakDb": -0.1,
+      "gainDb": -0.9,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/wood-crack-1.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/wood-crack-1.m4a",
+        "url": "/packs/slingshot-siege/wood-crack-1.{format}"
+      },
+      "sha256": {
+        "source": "c228b95bacd236fa2f83377fbf5e2dbc1c4806fc3d0d9d42baa60adcf085df97",
+        "opus": "109886b909900e4f590858290c02edba6ae640daa9be5f921da69eeca1ead1f9",
+        "m4a": "98e2bd3709bf0030e9d753934e0ec831e0027d876209b5c92169d74fd35ae201"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wood-crack-2",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "f6d39f8df25328db",
+      "prompt": "Wooden toy plank snapping in two and clattering onto a wooden table, crisp crack and hollow bounce, close and dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:53.592Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -22.04,
+      "sourceTruePeakDb": -0.29,
+      "gainDb": -0.71,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/wood-crack-2.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/wood-crack-2.m4a",
+        "url": "/packs/slingshot-siege/wood-crack-2.{format}"
+      },
+      "sha256": {
+        "source": "d57cbfb0a98cabdff8b5fd346016e76845f48278388a65a8d25935bfc6100f73",
+        "opus": "5709e1d6a6d3363c6383172147172668fed7e7c06edd2936af0f89bdf378a3d7",
+        "m4a": "a820c3d58c096a052187abf3c7dd8a7fee2938bf6b4040c979c356742b3b1ccc"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "wood-crack-3",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "173ed87c0260a1e1",
+      "prompt": "Small wooden beam splitting under impact, dry woody crunch followed by small block clatter, close microphone, dry",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:18:55.360Z",
+      "durationSeconds": 0.8,
+      "sourceLufs": -25.22,
+      "sourceTruePeakDb": -2.46,
+      "gainDb": 1.46,
+      "files": {
+        "opus": "assets/packs/slingshot-siege/wood-crack-3.opus.webm",
+        "m4a": "assets/packs/slingshot-siege/wood-crack-3.m4a",
+        "url": "/packs/slingshot-siege/wood-crack-3.{format}"
+      },
+      "sha256": {
+        "source": "b4ecbc35c14efc983e69b732cbf8bcae44c2a3e597ea1b2e001508075bc73587",
+        "opus": "907f1278ad12b3bbeb7cce78166caabd7854e1307e07ed813d7c2affbb7901d5",
+        "m4a": "35f0849544571141ab6de6d3a734e36c246a68a50c069be288aee0a6718474de"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}

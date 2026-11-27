@@ -489,6 +489,7 @@ async function bootGridDispatch(): Promise<void> {
         saveCareer(storage, S.career);
       } else if (e.kind === "shiftOver") {
         hud.showResults(S.shift, e.score, e.best, e.newBest);
+        audio?.results();
         setResultsDof(true);
       }
     }

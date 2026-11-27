@@ -1,10 +1,12 @@
 /**
- * Ramayan Audio Engine — Streaming looping mythic Indian orchestral soundtrack (generated via
- * fal.ai `fal-ai/lyria2` per act with smooth crossfade) + subtle ambient forest soundscape +
- * deterministic `@aura3d/engine/audio` procedural SFX cue bank.
- * Headless tests stay silent automatically when `Audio` / `window` are unavailable.
+ * Ramayan Audio Engine — one streaming looping Indian cinematic bed per act (HTML `<audio>`, crossfaded) plus sampled
+ * SFX. Beds, the victory sting and every SFX are ElevenLabs renders (audio/elevenlabs.spec.json) served from
+ * `/packs/ramayan/<id>.<opus.webm|m4a>`. SFX play through the `@aura3d/engine/audio` cue bank's buses (its unlock,
+ * mute and hidden-tab suspension cover them); each procedural cue below stays as the fallback until its sample
+ * decodes. Beds pause while the tab is hidden. Headless tests stay silent when `Audio` / `window` are unavailable.
  */
 import { createCueBank } from "@aura3d/engine/audio";
+import { createSamplePlayer, type SamplePlayer } from "./samples";
 import type { SimEvent } from "./sim";
 import type { ActId } from "./terrain";
 
@@ -33,13 +35,46 @@ export type EmberbowCue =
 
 type MusicTrackKey = "valley" | "forest" | "flight";
 
-const TRACK_URLS: Readonly<Record<MusicTrackKey, string>> = {
-  valley: "./ramayan-media/valley-theme.mp3",
-  forest: "./ramayan-media/forest-boss.mp3",
-  flight: "./ramayan-media/flight-theme.mp3"
-};
+const PACK = "/packs/ramayan/";
+const TRACK_IDS: Readonly<Record<MusicTrackKey, string>> = { valley: "music-valley", forest: "music-forest", flight: "music-flight" };
 
-const MUSIC_BASE_VOLUME = 0.42;
+/** HTML audio picks its own encoding: Opus in WebM where supported, else AAC in M4A (Safari). */
+function packExtension(): string {
+  try {
+    return typeof Audio !== "undefined" && new Audio().canPlayType('audio/webm; codecs="opus"') !== "" ? "opus.webm" : "m4a";
+  } catch {
+    return "m4a";
+  }
+}
+
+const MUSIC_BASE_VOLUME = 0.34;
+
+/** Pack ids per cue; several ids rotate per play so repeats never use the same take twice in a row. */
+const CUE_SAMPLES: Readonly<Record<EmberbowCue, readonly string[]>> = {
+  bowLoose: ["bow-loose-1", "bow-loose-2", "bow-loose-3"],
+  arrowHit: ["arrow-hit-1", "arrow-hit-2"],
+  headshot: ["headshot"],
+  fireBlast: ["fire-blast"],
+  windGust: ["wind-gust"],
+  ropeZip: ["rope-zip"],
+  meleeSwing: ["melee-swing-1", "melee-swing-2"],
+  meleeHit: ["melee-hit-1", "melee-hit-2"],
+  takedown: ["takedown"],
+  dodge: ["dodge"],
+  prayerBowl: ["prayer-bowl"],
+  hearthLit: ["hearth-lit"],
+  bossRoar: ["boss-roar"],
+  bossSlam: ["boss-slam"],
+  wingFlap: ["wing-flap-1", "wing-flap-2"],
+  flightBoost: ["flight-boost"],
+  ringChime: ["ring-chime"],
+  eagleCry: ["eagle-cry"],
+  playerHurt: ["player-hurt-1", "player-hurt-2"],
+  victory: ["victory-sting"],
+  birdChirp: ["bird-chirp-1", "bird-chirp-2"]
+};
+/** Sample level (files are mastered to −1 dBTP; the music bed sits under them). */
+const SAMPLE_GAIN = 0.5;
 
 function trackForAct(act: ActId): MusicTrackKey {
   if (act === "forest") return "forest";
@@ -57,6 +92,13 @@ export class EmberbowSound {
   private readonly tracks = new Map<MusicTrackKey, HTMLAudioElement>();
   private fadeTimer: ReturnType<typeof setInterval> | null = null;
   private chirpTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly samples: SamplePlayer;
+  private readonly turns = new Map<EmberbowCue, number>();
+  private hidden = false;
+  private readonly onVisibility = (): void => {
+    this.hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    this.syncMusic();
+  };
 
   constructor() {
     this.bank = createCueBank<EmberbowCue>({
@@ -220,11 +262,15 @@ export class EmberbowSound {
         }
       }
     });
+    this.samples = createSamplePlayer(this.bank as never, { base: PACK, ids: [...new Set(Object.values(CUE_SAMPLES).flat())] });
   }
 
   install(): void {
     this.bank.install();
+    if (!this.installed && typeof document !== "undefined") document.addEventListener("visibilitychange", this.onVisibility);
     this.installed = true;
+    // install() runs from a user gesture: unlock the bank now and decode the SFX samples ahead of the first event.
+    void this.bank.unlock().then((ok) => { if (ok) void this.samples.load(); });
     this.ensureMusicLoop();
     this.syncMusic();
   }
@@ -260,7 +306,7 @@ export class EmberbowSound {
         tick++;
         if (this.muted || this.paused || this.activeAct !== "valley") return;
         if (tick % 3 === 0) {
-          this.bank.play("birdChirp", { gain: 0.55 + (tick % 2) * 0.25 });
+          this.cue("birdChirp", 0.55 + (tick % 2) * 0.25);
         }
       }, 2800);
     }
@@ -270,7 +316,7 @@ export class EmberbowSound {
     if (typeof Audio === "undefined") return undefined;
     let el = this.tracks.get(key);
     if (!el) {
-      el = new Audio(TRACK_URLS[key]);
+      el = new Audio(`${PACK}${TRACK_IDS[key]}.${packExtension()}`);
       el.loop = true;
       el.preload = "auto";
       el.volume = 0;
@@ -281,7 +327,7 @@ export class EmberbowSound {
 
   private syncMusic(): void {
     if (typeof Audio === "undefined") return;
-    const want = this.muted || this.paused || !this.installed ? null : trackForAct(this.activeAct);
+    const want = this.muted || this.paused || this.hidden || !this.installed ? null : trackForAct(this.activeAct);
     this.activeTrack = want;
     if (want) {
       const el = this.getOrCreateTrack(want);
@@ -296,7 +342,8 @@ export class EmberbowSound {
   private stepCrossfade(): void {
     const step = 0.035;
     for (const [key, el] of this.tracks.entries()) {
-      const target = key === this.activeTrack && !this.muted && !this.paused ? MUSIC_BASE_VOLUME : 0;
+      const level = Date.now() < this.duckUntil ? MUSIC_BASE_VOLUME * 0.3 : MUSIC_BASE_VOLUME;
+      const target = key === this.activeTrack && !this.muted && !this.paused && !this.hidden ? level : 0;
       const cur = el.volume;
       if (Math.abs(target - cur) <= step) {
         el.volume = target;
@@ -311,11 +358,33 @@ export class EmberbowSound {
     if (this.muted || events.length === 0) return;
     for (const ev of events) {
       const cue = mapEventToCue(ev.kind);
-      if (cue) this.bank.play(cue, { gain: Math.min(1.25, Math.max(0.45, ev.strength)) });
+      if (cue) this.cue(cue, Math.min(1.25, Math.max(0.45, ev.strength)));
     }
   }
 
+  /** Sample when decoded, else the procedural cue. Loading starts once the bank is unlocked and running. */
+  private cue(cue: EmberbowCue, gain: number): void {
+    if (this.bank.running) void this.samples.load();
+    const ids = CUE_SAMPLES[cue];
+    const n = this.turns.get(cue) ?? 0;
+    const id = ids[n % ids.length]!;
+    if (this.samples.has(id)) {
+      this.turns.set(cue, n + 1);
+      this.samples.play(id, { gain: SAMPLE_GAIN * gain });
+      if (cue === "victory") this.duckMusic(8000);
+      return;
+    }
+    this.bank.play(cue, { gain });
+  }
+
+  /** Dip the act bed under the victory sting, then let the crossfade bring it back. */
+  private duckUntil = 0;
+  private duckMusic(ms: number): void {
+    this.duckUntil = Date.now() + ms;
+  }
+
   dispose(): void {
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.onVisibility);
     if (this.fadeTimer) {
       clearInterval(this.fadeTimer);
       this.fadeTimer = null;

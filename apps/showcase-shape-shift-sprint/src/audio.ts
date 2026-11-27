@@ -5,7 +5,7 @@
  * mute is persisted by main.ts under `splatSiblings.shape-shift-sprint.mute`.
  */
 import { noteFrom, type CueSpec, type SynthContext } from "@aura3d/engine/audio";
-import { createGameSound, type GameSound, type GameSoundOptions, type SoundEvent } from "../../../examples/shared/runner-kit/index";
+import { createGameSound, packBase, type GameSound, type GameSoundOptions, type GameSoundSamples, type SoundEvent } from "../../../examples/shared/runner-kit/index";
 
 const note = noteFrom(523.25); // C5
 
@@ -105,11 +105,34 @@ export const CUES: Record<CueName, CueSpec> = {
   }
 };
 
+/**
+ * ElevenLabs samples (audio/elevenlabs.spec.json → /packs/shape-shift-sprint/). Each cue keeps its synth spec above as
+ * the fallback until the sample decodes; the bed replaces the arpeggio sequencer (which returns only if the bed fails).
+ * `match`/`perfect` keep the combo pitch ladder through playback rate.
+ */
+const ladderRate = (level: number): number => 2 ** ((LADDER[Math.min(LADDER.length - 1, Math.max(0, level))] as number) / 24);
+export const SAMPLES: GameSoundSamples<CueName> = {
+  base: packBase("shape-shift-sprint"),
+  cues: {
+    match: { ids: ["match-1", "match-2"], gain: 0.55, rate: ladderRate },
+    perfect: { ids: "perfect", gain: 0.6, rate: ladderRate },
+    morph: { ids: "morph", gain: 0.5 },
+    hit: { ids: "hit", gain: 0.65 },
+    shield: { ids: ["shield-up", "shield-break"], gain: 0.55 },
+    wildcard: { ids: "wildcard", gain: 0.6 },
+    x2: { ids: "x2", gain: 0.6 },
+    milestone: { ids: "milestone", gain: 0.6 },
+    gameover: { ids: "gameover", gain: 0.75 }
+  },
+  music: { id: "music-bed", gain: 3 }
+};
+
 export function soundOptions(options: { context?: SynthContext } = {}): GameSoundOptions<CueName> {
   return {
     cues: CUES,
     bpm: BPM,
     noiseSeed: 0x53517b,
+    samples: SAMPLES,
     ...(options.context ? { context: options.context } : {}),
     sequence: (n, at, eighth, voice) => {
       voice({ type: "triangle", freq: note(ARP[n % ARP.length] as number), at, dur: 0.85 * eighth, gain: 0.055 });
