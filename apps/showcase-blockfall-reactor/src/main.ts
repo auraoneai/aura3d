@@ -3,11 +3,13 @@
 // the stack reaches the spawn rows (overload).
 //
 // Rules live in ./sim.ts (pure, unit-tested); the falling-blocks kit owns the
-// grid, bag and scoring. This module mounts the reactor cabinet assembly
-// (typed idol assets), draws the board with procedural two-part cells, and
-// animates every moving part from the simulation: vents flare on discharge,
-// coils spin with core heat, warning pylons pulse at overload.
+// grid, bag and scoring. This module mounts the procedural reactor cabinet
+// (./scene.ts), draws the board with bevelled two-part cells, and animates
+// every moving part from the simulation: vents flare and sparks fly on
+// discharge, the core pulses, coils spin with core heat, heat gauges rise and
+// warning pylons pulse at overload.
 import "../../showcase-port-shared/hud-tokens.css";
+import "./reactor-hud.css";
 import {
   game,
   installQaHooks,
@@ -42,28 +44,45 @@ import {
   type RunOutcome
 } from "./sim";
 import {
-  CABINET_ASSETS,
-  CELL_BODY,
+  CORE_Z,
+  HOUSING_FRONT,
+  HOUSING_X,
+  dischargeBarMaterial,
+  scanLineY,
+  streakMaterial,
+  GAUGE_MAX,
+  gaugeFillPosition,
   FLASH_MS,
   HEAT_ORANGE,
   ION,
   LOOK_ID,
-  ORTHOGRAPHIC_SIZE,
+  NEXT_COUNT,
   OVERLOAD_RED,
   QUAD_GOLD,
+  REACTOR_PARTS,
+  SPARK_POOL,
+  STREAKS,
+  VENT_SLATS,
+  WARM_WHITE,
+  activeBodyMaterial,
+  bayLayout,
+  baySlotCell,
+  baySlotCentre,
   boardCenterY,
   boardOrigin,
   boardTop,
   buildScene,
   cellPosition,
+  framingFor,
   pieceColors,
   railSize,
   settledTransforms,
   shade,
-  subjectWidth,
+  wellWidth,
   cellSize,
   coreAmbient,
-  ventMaterial
+  ventMaterial,
+  type ReactorFraming
 } from "./scene";
 import { PIECE_GLIDE_S, createPieceGlide } from "./present";
 
@@ -101,10 +120,11 @@ interface BlockfallReactorEvidence {
     readonly filledCells: number;
     readonly rendering: "instanced-procedural";
     readonly cell: { readonly parts: readonly string[]; readonly metres: number };
+    readonly next: readonly Piece[];
     readonly drawCalls: number;
   };
-  readonly cabinet: { readonly assets: readonly string[] };
-  readonly flash: { readonly modelBased: boolean; readonly activeRows: readonly number[] };
+  readonly cabinet: { readonly assets: readonly string[]; readonly procedural: readonly string[] };
+  readonly flash: { readonly modelBased: boolean; readonly activeRows: readonly number[]; readonly liveSparks: number; readonly corePulse: number };
   readonly framing: { readonly rig: string; readonly subjectScreenHeightFraction: number | null };
   readonly audio: {
     readonly requestedEvents: readonly string[];
@@ -171,9 +191,10 @@ const blockfallGame = createGame({
       { id: "objective", kind: "objective", anchor: "bottom", label: "OBJECTIVE" }
     ]
   },
+  // Seven-button pad (glyphs drawn by reactor-hud.css): move, soft drop, both rotations, hard drop and hold.
   touch: {
-    preset: "dpad-2btn",
-    bindings: { left: "left", right: "right", dash: "softDrop", jump: "rotateRight", attack: "hardDrop" }
+    preset: "dpad-4btn",
+    bindings: { left: "left", right: "right", block: "softDrop", light: "rotateRight", jump: "rotateLeft", heavy: "hardDrop", special: "hold" }
   },
   sound: {
     cues: {
@@ -207,13 +228,29 @@ const input = maybeInput;
 blockfallGame.start();
 void blockfallGame.sound?.cue("reactor-hum");
 
-app.camera?.use(
-  camera.rigs.static({
-    position: [2.6, boardCenterY + 1.55, 9.2],
-    target: [0, boardCenterY - 0.1, 0],
-    orthographicSize: ORTHOGRAPHIC_SIZE
-  })
-);
+// Framing follows the viewport aspect: the whole cabinet in landscape, the well lifted above the touch pad in portrait.
+let framing: ReactorFraming = framingFor(viewportAspect());
+function viewportAspect(): number {
+  const el = document.querySelector<HTMLElement>("#app");
+  const w = el?.clientWidth || window.innerWidth || 16;
+  const h = el?.clientHeight || window.innerHeight || 9;
+  return w / Math.max(1, h);
+}
+function applyFraming(): void {
+  framing = framingFor(viewportAspect());
+  app.camera?.use(camera.rigs.static({ position: framing.position, target: framing.target, orthographicSize: framing.orthographicSize }));
+  const bays = bayLayout(framing.portrait);
+  app.nodes.get("hold-bay")?.setPosition(...bays.hold.position).setScale(bays.hold.scale);
+  app.nodes.get("next-bay")?.setPosition(...bays.next.position).setScale(bays.next.scale);
+}
+let framingKey = "";
+function maybeReframe(): void {
+  const next = framingFor(viewportAspect());
+  const key = `${next.portrait}|${next.orthographicSize.toFixed(2)}`;
+  if (key === framingKey) return;
+  framingKey = key;
+  applyFraming();
+}
 // Feel is the createGame juice map above (hit-stop + gold flash on a four-line discharge, shake on hard drop and
 // overload); no separate gameFeel instance.
 app.feel?.preset("puzzle");
@@ -264,6 +301,9 @@ function resetBlockfallRun(): void {
   resets += 1;
   flashRows = { rows: [], until: 0, quad: false };
   ventGlow = 0;
+  corePulse = 0;
+  sparks.length = 0;
+  shockwave = { t: 1, y: 0 };
   dischargeCount = 0;
   lastDischargeLines = 0;
   quadCount = 0;
@@ -342,19 +382,32 @@ function applyPlayerInput(): void {
 
 // ------------------------------------------------------------ handles --
 
+type InstancedHandle = AuraRuntimeNodeHandle & { setInstances?: (t: readonly AuraTransformSpec[], c?: readonly AuraColor[]) => void };
 const h = {
   activeBody: Array.from({ length: 4 }, (_, i) => app.nodes.require(`active-body-${i}`)),
   activeCore: Array.from({ length: 4 }, (_, i) => app.nodes.require(`active-core-${i}`)),
   ghost: Array.from({ length: 4 }, (_, i) => app.nodes.require(`ghost-${i}`)),
   flash: Array.from({ length: 4 }, (_, i) => app.nodes.require(`flash-row-${i}`)),
   hold: Array.from({ length: 4 }, (_, i) => app.nodes.require(`hold-cell-${i}`)),
+  next: Array.from({ length: NEXT_COUNT * 4 }, (_, i) => app.nodes.require(`next-cell-${i}`)),
   coils: [app.nodes.require("coil-left"), app.nodes.require("coil-right")],
-  vents: [app.nodes.require("vent-left"), app.nodes.require("vent-right")],
+  coilGlow: [app.nodes.require("coil-glow-left"), app.nodes.require("coil-glow-right")],
+  gauges: [app.nodes.require("gauge-left"), app.nodes.require("gauge-right")],
+  vents: [
+    app.nodes.require("vent-left"),
+    app.nodes.require("vent-right"),
+    ...(["left", "right"] as const).flatMap((side) => Array.from({ length: VENT_SLATS }, (_, i) => app.nodes.require(`vent-${side}-${i}`)))
+  ],
   beacons: [app.nodes.require("beacon-left"), app.nodes.require("beacon-right")],
+  consoleDisplays: [app.nodes.require("console-display-left"), app.nodes.require("console-display-right")],
   coreVessel: app.nodes.require("core-vessel"),
-  coreLight: app.nodes.require("core-light")
+  coreHeart: app.nodes.require("core-heart"),
+  coreLight: app.nodes.require("core-light"),
+  sparks: app.nodes.require("sparks") as InstancedHandle,
+  shockwave: app.nodes.require("shockwave"),
+  scans: [app.nodes.require("scan-left"), app.nodes.require("scan-right")],
+  streaks: Array.from({ length: STREAKS }, (_, i) => app.nodes.require(`streak-${i}`))
 };
-type InstancedHandle = AuraRuntimeNodeHandle & { setInstances?: (t: readonly AuraTransformSpec[], c?: readonly AuraColor[]) => void };
 
 function rebuildSettled(state: KitState): void {
   const signature = state.checksum + String(resets);
@@ -363,25 +416,167 @@ function rebuildSettled(state: KitState): void {
   const cores = app.nodes.get("settled-cores") as InstancedHandle | undefined;
   if (!bodies?.setInstances || !cores?.setInstances) return;
   const { body, core, colors } = settledTransforms(state.board);
-  bodies.setInstances(body, colors.map(shade));
+  bodies.setInstances(body, colors.map((c) => shade(c)));
   cores.setInstances(core, colors);
   settledSignature = signature;
 }
 
 let activeKind: Piece | null = null;
 let holdKind: Piece | null = null;
+let nextKey = "";
 let lastVentKey = "";
 let lastBeaconKey = "";
+let lastCoreKey = "";
+let lastGaugeKey = "";
+let lastBarKey = "line";
+let scanPhase = 0;
 // The rules move the piece in whole cells at the 30 Hz tick; the drawn piece glides to each new cell over
 // PIECE_GLIDE_S so it presents at the display rate. Reduced motion snaps (duration 0).
 const pieceGlide = createPieceGlide(reducedMotion ? 0 : PIECE_GLIDE_S);
+const bayMaterials = new Map<Piece, ReturnType<typeof activeBodyMaterial>>();
+function bayMaterial(kind: Piece) {
+  let m = bayMaterials.get(kind);
+  if (!m) {
+    m = activeBodyMaterial(kind);
+    bayMaterials.set(kind, m);
+  }
+  return m;
+}
+
+// ------------------------------------------------------------ effects --
+
+/** Discharge sparks: a fixed pool drawn as one instanced mesh; each spark flies, falls and shrinks over its life. */
+interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; color: AuraColor }
+const sparks: Spark[] = [];
+let sparkSeed = 1;
+let sparksDrawn = false;
+const rand = () => {
+  sparkSeed = (sparkSeed * 16807) % 2147483647;
+  return sparkSeed / 2147483647;
+};
+function emitSparks(rows: readonly number[], quad: boolean): void {
+  if (reducedMotion) return;
+  const perRow = quad ? 18 : 10;
+  for (const row of rows) {
+    const [, py] = cellPosition(0, row);
+    for (let i = 0; i < perRow; i += 1) {
+      if (sparks.length >= SPARK_POOL) sparks.shift();
+      const fromLeft = i % 2 === 0;
+      const x = fromLeft ? boardOrigin.x + rand() * wellWidth * 0.5 : -boardOrigin.x - rand() * wellWidth * 0.5;
+      const speed = (quad ? 3.4 : 2.4) * (0.5 + rand());
+      const max = 0.45 + rand() * (quad ? 0.5 : 0.3);
+      sparks.push({
+        x, y: py, z: 0.25,
+        vx: (fromLeft ? -1 : 1) * speed * (0.4 + rand()),
+        vy: (rand() - 0.25) * speed,
+        vz: rand() * 1.2,
+        life: max, max,
+        size: 0.05 + rand() * 0.05,
+        color: quad ? (rand() < 0.6 ? QUAD_GOLD : WARM_WHITE) : rand() < 0.7 ? ION : WARM_WHITE
+      });
+    }
+  }
+}
+function renderSparks(dt: number): void {
+  const step = paused ? 0 : dt;
+  for (let i = sparks.length - 1; i >= 0; i -= 1) {
+    const sp = sparks[i]!;
+    sp.life -= step;
+    if (sp.life <= 0) {
+      sparks.splice(i, 1);
+      continue;
+    }
+    sp.vy -= 6 * step;
+    sp.x += sp.vx * step;
+    sp.y += sp.vy * step;
+    sp.z += sp.vz * step;
+  }
+  if (!h.sparks.setInstances || (sparks.length === 0 && !sparksDrawn)) return;
+  const transforms: AuraTransformSpec[] = [];
+  const colors: AuraColor[] = [];
+  for (let i = 0; i < SPARK_POOL; i += 1) {
+    const sp = sparks[i];
+    if (!sp) {
+      transforms.push({ position: [0, -50, 0], scale: 0 });
+      colors.push(ION);
+      continue;
+    }
+    const k = sp.life / sp.max;
+    const s = sp.size * (0.35 + 0.65 * k);
+    const stretch = Math.min(3, 1 + Math.hypot(sp.vx, sp.vy) * 0.25);
+    transforms.push({ position: [sp.x, sp.y, sp.z], rotation: [0, 0, Math.atan2(sp.vy, sp.vx)], scale: [s * stretch, s, s] });
+    colors.push(sp.color);
+  }
+  h.sparks.setInstances(transforms, colors);
+  sparksDrawn = sparks.length > 0;
+}
+
+/** Quad shockwave ring and core pulse; both decay on real time. */
+let shockwave = { t: 1, y: 0 };
+let corePulse = 0;
+const SHOCKWAVE_S = 0.7;
+function renderShockwave(dt: number): void {
+  if (shockwave.t >= 1) {
+    h.shockwave.setVisible(false);
+    return;
+  }
+  shockwave.t = Math.min(1, shockwave.t + (paused ? 0 : dt) / SHOCKWAVE_S);
+  const ease = 1 - (1 - shockwave.t) ** 3;
+  const size = 0.4 + ease * 7.5;
+  h.shockwave.setVisible(true).setPosition(0, shockwave.y, 0.3).setScale([size, size, 1]);
+  h.shockwave.setMaterial(material.neon({ color: QUAD_GOLD, emissive: QUAD_GOLD, emissiveIntensity: 2.2 * (1 - shockwave.t), opacity: 1 - shockwave.t }));
+}
+
+/** Hard-drop streaks: a fading column from where the piece started to where it landed. */
+let streak = { until: 0, color: ION as AuraColor, cells: [] as { x: number; top: number; bottom: number }[] };
+const STREAK_MS = 160;
+let lastStreakKey = "";
+function renderStreaks(now: number): void {
+  const live = now < streak.until && !reducedMotion;
+  const k = live ? (streak.until - now) / STREAK_MS : 0;
+  const key = `${streak.color}|${Math.round(k * 6)}`;
+  if (live && key !== lastStreakKey) {
+    lastStreakKey = key;
+    const m = streakMaterial(streak.color, k);
+    h.streaks.forEach((node) => node.setMaterial(m));
+  }
+  h.streaks.forEach((node, i) => {
+    const c = streak.cells[i];
+    if (!live || !c || c.top - c.bottom < 0.01) {
+      node.setVisible(false);
+      return;
+    }
+    node.setVisible(true).setPosition(c.x, (c.top + c.bottom) / 2, -0.02).setScale([cellSize * 0.5 * (0.4 + 0.6 * k), c.top - c.bottom, 0.01]);
+  });
+}
+
+function renderPreview(nodes: readonly AuraRuntimeNodeHandle[], bay: "hold" | "next", slot: number, kind: Piece | null, offset = 0): void {
+  if (!kind) {
+    for (let i = 0; i < 4; i += 1) nodes[offset + i]!.setVisible(false);
+    return;
+  }
+  const cells = pieceCells({ kind, x: 0, y: 0, rotation: 0 });
+  const minX = Math.min(...cells.map((c) => c.x)), maxX = Math.max(...cells.map((c) => c.x));
+  const minY = Math.min(...cells.map((c) => c.y)), maxY = Math.max(...cells.map((c) => c.y));
+  const size = baySlotCell(bay, slot);
+  const [cx, cy] = baySlotCentre(bay, slot);
+  cells.forEach((cell, i) => {
+    const node = nodes[offset + i]!;
+    node.setVisible(true)
+      .setPosition(cx + (cell.x - (minX + maxX) / 2) * size * 1.06, cy - (cell.y - (minY + maxY) / 2) * size * 1.06, 0.1)
+      .setScale(size);
+  });
+}
 
 function renderBoard(state: KitState, dt: number): void {
+  const now = performance.now();
   if (state.active && outcome === null) {
     const kind = state.active.kind;
     if (kind !== activeKind) {
-      const body = material.pbr({ color: shade(pieceColors[kind]), roughness: 0.25, metalness: 0.4 });
+      const body = activeBodyMaterial(kind);
       h.activeBody.forEach((node) => node.setMaterial(body));
+      const ghost = material.neon({ color: pieceColors[kind], emissive: pieceColors[kind], emissiveIntensity: 0.3, opacity: 0.2 });
+      h.ghost.forEach((node) => node.setMaterial(ghost));
       activeKind = kind;
     }
     const cells = pieceCells(state.active);
@@ -391,18 +586,23 @@ function renderBoard(state: KitState, dt: number): void {
       const [px, py] = drawn[index]!;
       const visible = cell.y >= HIDDEN_ROWS;
       h.activeBody[index]!.setVisible(visible).setPosition(px, py, 0.12);
-      h.activeCore[index]!.setVisible(visible).setPosition(px, py, 0.12 + CELL_BODY * 0.42);
+      h.activeCore[index]!.setVisible(visible).setPosition(px, py, 0.12 + CORE_Z);
       const ghost = ghostCells[index]!;
       const [gx, gy] = cellPosition(ghost.x, ghost.y);
-      h.ghost[index]!.setVisible(ghost.y >= HIDDEN_ROWS && ghost.y !== cell.y).setPosition(gx, gy, -0.08);
+      h.ghost[index]!.setVisible(ghost.y >= HIDDEN_ROWS && ghost.y !== cell.y).setPosition(gx, gy, -0.06);
     });
   } else {
     [...h.activeBody, ...h.activeCore, ...h.ghost].forEach((node) => node.setVisible(false));
   }
 
-  const now = performance.now();
   const flashing = now < flashRows.until;
-  const flashT = flashing ? (flashRows.until - now) / FLASH_MS : 0;
+  const barKey = flashing && flashRows.quad ? "quad" : "line";
+  if (barKey !== lastBarKey) {
+    lastBarKey = barKey;
+    const m = dischargeBarMaterial(barKey === "quad");
+    h.flash.forEach((node) => node.setMaterial(m));
+  }
+  const flashT = flashing ? (flashRows.until - now) / (FLASH_MS * (flashRows.quad ? 1.6 : 1)) : 0;
   h.flash.forEach((node, index) => {
     const row = flashRows.rows[index];
     if (!flashing || row === undefined) {
@@ -410,52 +610,83 @@ function renderBoard(state: KitState, dt: number): void {
       return;
     }
     const [, py] = cellPosition(0, row);
-    const widen = reducedMotion ? 1 : 1 + (1 - flashT) * 0.25;
-    node.setVisible(true).setPosition(0, py, 0.18).setScale([(subjectWidth + 0.5) * widen, cellSize * 0.82 * Math.max(0.2, flashT), 0.08]);
+    const widen = reducedMotion ? 1 : 1 + (1 - flashT) * (flashRows.quad ? 0.9 : 0.35);
+    node.setVisible(true).setPosition(0, py, 0.2).setScale([wellWidth * widen, cellSize * 0.85 * Math.max(0.15, flashT), 0.04]);
   });
+  renderSparks(dt);
+  renderShockwave(dt);
+  renderStreaks(now);
 
-  // Hold preview: the held piece's own shape in the hold bay.
-  if (state.hold) {
-    if (state.hold !== holdKind) {
-      holdKind = state.hold;
-      const m = material.neon({ color: pieceColors[holdKind], emissive: pieceColors[holdKind], emissiveIntensity: 0.9 });
-      h.hold.forEach((node) => node.setMaterial(m));
+  // Hold and next previews: each piece in its own hue inside the bays.
+  if (state.hold !== holdKind) {
+    holdKind = state.hold;
+    if (holdKind) h.hold.forEach((node) => node.setMaterial(bayMaterial(holdKind!)));
+  }
+  renderPreview(h.hold, "hold", 0, state.hold);
+  const queue = state.queue.slice(0, NEXT_COUNT);
+  const key = queue.join("");
+  if (key !== nextKey) {
+    nextKey = key;
+    for (let slot = 0; slot < NEXT_COUNT; slot += 1) {
+      const kind = queue[slot] ?? null;
+      if (kind) for (let i = 0; i < 4; i += 1) h.next[slot * 4 + i]!.setMaterial(bayMaterial(kind));
+      renderPreview(h.next, "next", slot, kind, slot * 4);
     }
-    pieceCells({ kind: state.hold, x: 0, y: 0, rotation: 0 }).forEach((cell, index) => {
-      h.hold[index]!.setVisible(true).setPosition(boardOrigin.x - 0.95 + (cell.x - 1.5) * 0.12, boardTop - 0.45 - (cell.y - 0.5) * 0.12, 0.36);
-    });
-  } else {
-    h.hold.forEach((node) => node.setVisible(false));
   }
 
-  // Sim-driven cabinet motion. Vents flare on discharge and decay; coils
-  // spin faster with core heat; pylon beacons pulse orange then red.
+  // Sim-driven cabinet motion. Vents flare on discharge and decay; the core pulses; coils spin faster with core
+  // heat; gauges rise with the stack; pylon beacons pulse orange then red.
   const heat = coreHeat(state.board);
-  ventGlow = Math.max(0, ventGlow - dt * 1.6);
-  // Core vessel turns, its practical light sweeps and breathes with core heat; the vents shimmer on the same phase.
-  const ambient = coreAmbient(corePhase, coreSpin, heat, paused ? 0 : dt, reducedMotion, coreOrbit);
+  const step = paused ? 0 : dt;
+  ventGlow = Math.max(0, ventGlow - step * 1.6);
+  corePulse = Math.max(0, corePulse - step * 1.8);
+  const ambient = coreAmbient(corePhase, coreSpin, heat, step, reducedMotion, coreOrbit);
   corePhase = ambient.phase;
   coreSpin = ambient.spin;
   coreOrbit = ambient.orbit;
-  h.coreVessel.setRotation(0, coreSpin, 0);
-  h.coreLight.setLight?.({ intensity: ambient.light, position: ambient.lightPosition });
-  const ventKey = `${Math.round(ventGlow * 20)}|${flashRows.quad && flashing}|${Math.round(ambient.shimmer * 40)}`;
+  h.coreVessel.setRotation(coreSpin * 0.6, coreSpin, 0);
+  h.coreLight.setLight?.({ intensity: ambient.light * (1 + corePulse * 1.6), position: ambient.lightPosition });
+  const heartScale = 0.34 * (1 + corePulse * (reducedMotion ? 0.1 : 0.45) + ambient.shimmer * 0.06);
+  h.coreHeart.setScale(heartScale);
+  const quadFlash = flashRows.quad && flashing;
+  const overload = heat >= OVERLOAD_HEAT || outcome === "overload";
+  const coreColor = quadFlash ? QUAD_GOLD : overload ? OVERLOAD_RED : heat > 0.45 ? HEAT_ORANGE : ION;
+  const coreKey = `${coreColor}|${Math.round((corePulse + ambient.shimmer * 0.3) * 20)}`;
+  if (coreKey !== lastCoreKey) {
+    lastCoreKey = coreKey;
+    h.coreHeart.setMaterial(material.neon({ color: coreColor, emissive: coreColor, emissiveIntensity: 1.3 + corePulse * 2.2 + ambient.shimmer * 0.4 }));
+  }
+  const ventKey = `${Math.round(ventGlow * 20)}|${quadFlash}|${Math.round(ambient.shimmer * 40)}`;
   if (ventKey !== lastVentKey) {
     lastVentKey = ventKey;
-    const m = ventMaterial(ventGlow, flashRows.quad && flashing, ambient.shimmer);
+    const m = ventMaterial(ventGlow, quadFlash, ambient.shimmer);
     h.vents.forEach((node) => node.setMaterial(m));
   }
+  const gaugeKey = `${Math.round(heat * 40)}|${overload}`;
+  if (gaugeKey !== lastGaugeKey) {
+    lastGaugeKey = gaugeKey;
+    const fill = Math.max(0.06, Math.min(1, heat / OVERLOAD_HEAT)) * GAUGE_MAX;
+    const color = overload ? OVERLOAD_RED : heat > 0.45 ? HEAT_ORANGE : ION;
+    const gm = material.neon({ color, emissive: color, emissiveIntensity: 1.1 });
+    h.gauges.forEach((node, i) => node.setMaterial(gm).setScale([0.11, fill, 0.11]).setPosition(...gaugeFillPosition(i === 0 ? -1 : 1, fill)));
+  }
+  scanPhase = (scanPhase + step * (reducedMotion ? 0.05 : 0.32 + heat * 0.4)) % 1;
+  h.scans.forEach((node, i) => node.setPosition(i === 0 ? -HOUSING_X : HOUSING_X, scanLineY((scanPhase + i * 0.5) % 1), HOUSING_FRONT + 0.08));
   if (!paused) coilAngle += dt * (reducedMotion ? 0.3 : 0.6 + heat * 5 + ventGlow * 6);
   h.coils[0]!.setRotation(0, coilAngle, 0);
   h.coils[1]!.setRotation(0, -coilAngle, 0);
-  const overload = heat >= OVERLOAD_HEAT || outcome === "overload";
   const pulse = reducedMotion ? 1 : 0.5 + 0.5 * Math.sin(now / (overload ? 120 : 420));
-  const beaconKey = `${overload}|${Math.round(pulse * 8)}`;
+  const beaconKey = `${overload}|${Math.round(pulse * 8)}|${Math.round(ventGlow * 6)}`;
   if (beaconKey !== lastBeaconKey) {
     lastBeaconKey = beaconKey;
     const color = overload ? OVERLOAD_RED : HEAT_ORANGE;
     const m = material.neon({ color, emissive: color, emissiveIntensity: 0.4 + pulse * (overload ? 2.6 : 0.9) });
     h.beacons.forEach((node) => node.setMaterial(m));
+    const coilColor = quadFlash ? QUAD_GOLD : ION;
+    const cm = material.neon({ color: coilColor, emissive: coilColor, emissiveIntensity: 1.1 + ventGlow * 2 + heat * 0.8 });
+    h.coilGlow.forEach((node) => node.setMaterial(cm));
+    const sm = material.neon({ color: overload ? "#3a0c14" : "#0b2236", emissive: overload ? OVERLOAD_RED : "#3fb6ff", emissiveIntensity: 0.55 + pulse * 0.3 + ventGlow * 0.8 });
+    h.consoleDisplays.forEach((node) => node.setMaterial(sm));
   }
 }
 
@@ -483,11 +714,31 @@ function recordKitEvents(state: KitState): void {
       dischargeCount += 1;
       lastDischargeLines = event.lines ?? cleared.length;
       requestedAudioEvents.add("line-clear");
+      emitSparks(cleared, quad);
+      corePulse = quad ? 1 : 0.35 + 0.12 * (event.lines ?? 1);
+      if (quad && !reducedMotion) {
+        const ys = cleared.map((row) => cellPosition(0, row)[1]);
+        shockwave = { t: 0, y: ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : boardCenterY };
+      }
       if (quad) {
         quadCount += 1;
         cueDirectionEvent("quad-clear");
         blockfallGame.juice.fire("quad-clear");
       }
+    }
+    if (event.type === "hard-drop" && previousActive) {
+      const landed = pieceCells(dropPosition(previousBoard, previousActive));
+      const start = pieceCells(previousActive);
+      streak = {
+        until: performance.now() + STREAK_MS,
+        color: pieceColors[previousActive.kind],
+        // A short tail (at most 4 cells) above each landed cell, so the streak reads as motion, not as a column.
+        cells: start.map((c, i) => {
+          const bottom = cellPosition(landed[i]!.x, landed[i]!.y)[1];
+          const top = Math.min(cellPosition(c.x, Math.max(HIDDEN_ROWS, c.y))[1], bottom + cellSize * 4);
+          return { x: cellPosition(c.x, c.y)[0], top, bottom };
+        })
+      };
     }
     if (event.type === "move" || event.type === "rotate") void blockfallGame.sound?.cue(event.type);
     if (event.type === "hard-drop" || event.type === "line-clear" || event.type === "game-over") {
@@ -654,10 +905,11 @@ function publishEvidence(state: KitState): void {
       filledCells: filledCellCount(state.board),
       rendering: "instanced-procedural",
       cell: { parts: ["bevel-body", "emissive-core"], metres: cellSize },
+      next: state.queue.slice(0, NEXT_COUNT),
       drawCalls: diagnostics.drawCalls
     },
-    cabinet: { assets: CABINET_ASSETS },
-    flash: { modelBased: true, activeRows: performance.now() < flashRows.until ? flashRows.rows : [] },
+    cabinet: { assets: [], procedural: REACTOR_PARTS },
+    flash: { modelBased: true, activeRows: performance.now() < flashRows.until ? flashRows.rows : [], liveSparks: sparks.length, corePulse },
     get framing() {
       return framingEvidence();
     },
@@ -736,6 +988,7 @@ app.onRender?.(() => {
 });
 
 app.onFrame(({ dt }) => {
+  maybeReframe();
   input.update(dt);
   applyPlayerInput();
   if (!paused && app.diagnostics().drawCalls > 0) {
@@ -755,7 +1008,9 @@ app.onFrame(({ dt }) => {
 renderBoard(falling.snapshot(), 0);
 renderHud(falling.snapshot());
 publishEvidence(falling.snapshot());
+maybeReframe();
 void blockfallGame.ready().then(() => {
+  maybeReframe();
   qaReady = true;
   rebuildSettled(falling.snapshot());
   publishEvidence(falling.snapshot());

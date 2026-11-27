@@ -14,11 +14,11 @@
     <meta property="og:description" content="Aura3D Patrol Wing showcase: authored arcade flight over an island arena, ordered ring gates, drone dogfights, and a non-scoring ghost replay." />
     <meta property="og:url" content="https://aura3d.auraone.ai/apps/showcase-patrol-wing/" />
 
-    <meta property="og:image" content="https://aura3d.auraone.ai/previews/social/play/patrol-wing.jpg?v=476fa0592e31" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Patrol Wing gameplay captured in Aura3D. Hold the ring line, then flare onto the pad." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/social/play/patrol-wing.jpg?v=476fa0592e31" /><meta name="twitter:image:alt" content="Patrol Wing gameplay captured in Aura3D. Hold the ring line, then flare onto the pad." /><meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="https://aura3d.auraone.ai/previews/social/play/patrol-wing.jpg?v=f86a27b7e386" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Patrol Wing gameplay captured in Aura3D. Hold the ring line, then flare onto the pad." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/social/play/patrol-wing.jpg?v=f86a27b7e386" /><meta name="twitter:image:alt" content="Patrol Wing gameplay captured in Aura3D. Hold the ring line, then flare onto the pad." /><meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Patrol Wing" />
     <meta name="twitter:description" content="Aura3D Patrol Wing showcase: authored arcade flight over an island arena, ordered ring gates, drone dogfights, and a non-scoring ghost replay." />
 
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Patrol Wing","url":"https://aura3d.auraone.ai/apps/showcase-patrol-wing/","description":"Dieselpunk patrol flights: fly the beacon ring, land on the pad and earn a grade.","genre":"Racing and driving","gamePlatform":["Web Browser"],"applicationCategory":"Game","inLanguage":"en","isAccessibleForFree":true,"image":"https://aura3d.auraone.ai/previews/social/play/patrol-wing.jpg?v=476fa0592e31","publisher":{"@type":"Organization","name":"Aura3D","url":"https://aura3d.auraone.ai"},"softwareVersion":"5.7.2"}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Patrol Wing","url":"https://aura3d.auraone.ai/apps/showcase-patrol-wing/","description":"Dieselpunk patrol flights: fly the beacon ring, land on the pad and earn a grade.","genre":"Racing and driving","gamePlatform":["Web Browser"],"applicationCategory":"Game","inLanguage":"en","isAccessibleForFree":true,"image":"https://aura3d.auraone.ai/previews/social/play/patrol-wing.jpg?v=f86a27b7e386","publisher":{"@type":"Organization","name":"Aura3D","url":"https://aura3d.auraone.ai"},"softwareVersion":"5.7.2"}</script>
 
     <style>
       html,
@@ -30,12 +30,63 @@
         overflow: hidden;
         background: #1b2f47;
       }
+      /* Loading veil: covers the ~3 s while the bundle, models and shader programs load (src/main.ts removes it). */
+      #pw-veil {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(120% 80% at 50% 100%, #e7a865 0%, #b56a43 28%, #3b3f57 62%, #16233a 100%);
+        color: #f6ead6;
+        font: 500 15px/1.3 "Aeonik Pro", system-ui, sans-serif;
+        letter-spacing: 0.08em;
+        transition: opacity 600ms ease;
+      }
+      #pw-veil.pw-gone { opacity: 0; pointer-events: none; }
+      #pw-veil .pw-title { font-size: clamp(28px, 5vw, 56px); letter-spacing: 0.16em; font-weight: 500; text-transform: uppercase; }
+      #pw-veil .pw-sub { margin-top: 10px; opacity: 0.8; text-transform: uppercase; font-size: 12px; }
+      #pw-veil .pw-bar { width: min(240px, 50vw); height: 3px; margin: 22px auto 0; background: rgba(246, 234, 214, 0.18); overflow: hidden; border-radius: 2px; }
+      #pw-veil .pw-bar i { display: block; width: 40%; height: 100%; background: #ffb454; animation: pw-run 1.2s ease-in-out infinite; }
+      @keyframes pw-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { #pw-veil .pw-bar i { animation: none; width: 100%; opacity: 0.5; } #pw-veil { transition: none; } }
+      /* Portrait phones: score and hull share the top row, the mission gets its own wrapping line under them,
+         all inside the safe area (the kit's 3-column grid squeezed the three panels into ~120 px each). */
+      @media (orientation: portrait) and (max-width: 480px) {
+        html body .a3g-hud { grid-template-columns: auto 1fr auto; grid-template-rows: auto auto 1fr auto; row-gap: 6px; align-content: stretch; }
+        .a3g-hud .a3g-hud-slot { align-self: start; }
+        .a3g-hud .a3g-a-bottom, .a3g-hud .a3g-a-bottom-left, .a3g-hud .a3g-a-bottom-right { align-self: end; }
+        .a3g-hud .a3g-a-top-left { grid-area: 1 / 1; }
+        .a3g-hud .a3g-a-top-right { grid-area: 1 / 3; }
+        .a3g-hud .a3g-a-top { grid-area: 2 / 1 / 3 / 4; align-items: stretch; }
+        .a3g-hud .a3g-a-top .a3g-w { white-space: normal; text-align: center; font-size: 13px; line-height: 1.25; }
+        .a3g-hud .a3g-a-bottom { grid-area: 4 / 2; }
+        .a3g-hud .a3g-w-meter .a3g-meter-track { width: 132px; }
+        .a3g-hud .a3g-a-left, .a3g-hud .a3g-a-center, .a3g-hud .a3g-a-right { grid-row: 3; }
+        .a3g-hud .a3g-a-bottom-left, .a3g-hud .a3g-a-bottom-right { grid-row: 4; }
+      }
+      /* Touch controls: glyph + label on each button, a label under the stick. */
+      .a3g-touch .a3g-tc-btn { display: grid; place-items: center; color: #f6ead6; font: 600 11px/1.1 "Aeonik Pro", system-ui, sans-serif;
+        letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+      .a3g-touch .a3g-tc-btn::before { display: block; font-size: 24px; line-height: 1; margin-bottom: 2px; }
+      .a3g-touch .a3g-tc-btn::after { display: block; }
+      .a3g-touch .a3g-tc-btn[data-control="fire"] { background: rgba(214, 70, 40, .38); border-color: rgba(255, 170, 120, .75); }
+      .a3g-touch .a3g-tc-btn[data-control="fire"]::before { content: "\25CE"; }
+      .a3g-touch .a3g-tc-btn[data-control="fire"]::after { content: "Fire"; }
+      .a3g-touch .a3g-tc-btn[data-control="throttle"] { background: rgba(255, 170, 60, .3); border-color: rgba(255, 200, 120, .75); }
+      .a3g-touch .a3g-tc-btn[data-control="throttle"]::before { content: "\25B2"; }
+      .a3g-touch .a3g-tc-btn[data-control="throttle"]::after { content: "Boost"; }
+      .a3g-touch .a3g-tc-btn[data-control="pause"]::before { content: "\2759\2759"; font-size: 14px; }
+      .a3g-touch .a3g-tc-stick::after { content: "Steer"; position: absolute; left: 0; right: 0; bottom: -18px; text-align: center;
+        color: #f6ead6; font: 600 11px/1 "Aeonik Pro", system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
     </style>
+    <link rel="stylesheet" href="/fonts/local.css?v=678426714795" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23071126%27/%3E%3Cpath d=%27M8 23 16 7l8 16-8-4z%27 fill=%27%2359d7ff%27/%3E%3C/svg%3E" />
 </head>
   <body>
     <h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0">Patrol Wing — an Aura3D browser game</h1>
     <div id="app" aria-label="Patrol Wing island arena"></div>
+    <div id="pw-veil" role="status" aria-live="polite"><div style="text-align:center"><div class="pw-title">Patrol Wing</div><div class="pw-sub">Coastal airbase · fuelling up</div><div class="pw-bar"><i></i></div></div></div>
     <script type="module" src="./src/main.ts"></script>
       <a class="a3d-credit" href="/apps/showcase-index/" title="Built with Aura3D" style="position:fixed;right:10px;bottom:10px;z-index:40;font:500 10px/1.2 system-ui,sans-serif;color:rgba(255,255,255,.6);text-decoration:none;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.35);pointer-events:auto">Built with Aura3D</a>
 </body>

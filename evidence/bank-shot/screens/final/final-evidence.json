@@ -3,12 +3,12 @@
   "game": "bank-shot",
   "displayName": null,
   "app": "apps/showcase-bank-shot",
-  "capturedAt": "2026-11-27T00:07:22.298Z",
+  "capturedAt": "2026-11-27T11:45:12.868Z",
   "outDir": "/Users/gurbakshchahal/platforms/A-LIVE/aura3d/evidence/bank-shot/screens/final",
   "tool": "tools/retired17/final-evidence-capture.mjs",
   "method": "headless Chrome --headless=new, isolated temp profile, loopback CDP, real GPU",
   "dist": {
-    "builtAt": "2026-11-27T00:07:22.077Z",
+    "builtAt": "2026-11-27T11:45:12.592Z",
     "staleSources": [],
     "stale": false
   },
@@ -19,8 +19,8 @@
   },
   "lock": {
     "path": "/tmp/a3d-rea.lock",
-    "takenAt": "2026-11-27T00:07:22.300Z",
-    "releasedAt": "2026-11-27T00:09:34.795Z"
+    "takenAt": "2026-11-27T11:45:12.869Z",
+    "releasedAt": "2026-11-27T11:47:43.520Z"
   },
   "desktop": {
     "viewport": [
@@ -43,7 +43,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 3011,
+        "tMs": 3001,
         "file": "bank-shot/screens/final/timeline/1280-t003.0s.jpg",
         "state": {
           "shots": 0,
@@ -52,7 +52,7 @@
       },
       {
         "label": "signature-01",
-        "tMs": 3213,
+        "tMs": 3304,
         "file": "bank-shot/screens/final/signature/1280-signature-01.png",
         "state": {
           "shots": 1,
@@ -61,7 +61,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 6000,
+        "tMs": 6012,
         "file": "bank-shot/screens/final/timeline/1280-t006.0s.jpg",
         "state": {
           "shots": 1,
@@ -70,7 +70,7 @@
       },
       {
         "label": "signature-02",
-        "tMs": 7566,
+        "tMs": 7704,
         "file": "bank-shot/screens/final/signature/1280-signature-02.png",
         "state": {
           "shots": 2,
@@ -79,7 +79,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 9013,
+        "tMs": 9012,
         "file": "bank-shot/screens/final/timeline/1280-t009.0s.jpg",
         "state": {
           "shots": 2,
@@ -87,17 +87,8 @@
         }
       },
       {
-        "label": "periodic",
-        "tMs": 12013,
-        "file": "bank-shot/screens/final/timeline/1280-t012.0s.jpg",
-        "state": {
-          "shots": 2,
-          "state": "shooting"
-        }
-      },
-      {
         "label": "signature-03",
-        "tMs": 12225,
+        "tMs": 9925,
         "file": "bank-shot/screens/final/signature/1280-signature-03.png",
         "state": {
           "shots": 3,
@@ -106,17 +97,35 @@
       },
       {
         "label": "periodic",
-        "tMs": 16499,
+        "tMs": 12008,
+        "file": "bank-shot/screens/final/timeline/1280-t012.0s.jpg",
+        "state": {
+          "shots": 3,
+          "state": "shooting"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 16482,
         "file": "bank-shot/screens/final/timeline/1280-t016.5s.jpg",
         "state": {
           "shots": 4,
+          "state": "shooting"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 19488,
+        "file": "bank-shot/screens/final/timeline/1280-t019.5s.jpg",
+        "state": {
+          "shots": 5,
           "state": "aiming"
         }
       },
       {
         "label": "periodic",
-        "tMs": 19487,
-        "file": "bank-shot/screens/final/timeline/1280-t019.5s.jpg",
+        "tMs": 22483,
+        "file": "bank-shot/screens/final/timeline/1280-t022.5s.jpg",
         "state": {
           "shots": 5,
           "state": "shooting"
@@ -124,16 +133,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 22488,
-        "file": "bank-shot/screens/final/timeline/1280-t022.5s.jpg",
-        "state": {
-          "shots": 6,
-          "state": "aiming"
-        }
-      },
-      {
-        "label": "periodic",
-        "tMs": 25497,
+        "tMs": 25491,
         "file": "bank-shot/screens/final/timeline/1280-t025.5s.jpg",
         "state": {
           "shots": 6,
@@ -142,8 +142,17 @@
       },
       {
         "label": "periodic",
-        "tMs": 28492,
+        "tMs": 28477,
         "file": "bank-shot/screens/final/timeline/1280-t028.5s.jpg",
+        "state": {
+          "shots": 7,
+          "state": "aiming"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 31479,
+        "file": "bank-shot/screens/final/timeline/1280-t031.5s.jpg",
         "state": {
           "shots": 7,
           "state": "shooting"
@@ -151,17 +160,17 @@
       },
       {
         "label": "periodic",
-        "tMs": 31495,
-        "file": "bank-shot/screens/final/timeline/1280-t031.5s.jpg",
+        "tMs": 34492,
+        "file": "bank-shot/screens/final/timeline/1280-t034.5s.jpg",
         "state": {
-          "shots": 8,
-          "state": "shooting"
+          "shots": 9,
+          "state": "aiming"
         }
       },
       {
         "label": "periodic",
-        "tMs": 34497,
-        "file": "bank-shot/screens/final/timeline/1280-t034.5s.jpg",
+        "tMs": 37485,
+        "file": "bank-shot/screens/final/timeline/1280-t037.5s.jpg",
         "state": {
           "shots": 9,
           "state": "shooting"
@@ -169,17 +178,17 @@
       },
       {
         "label": "periodic",
-        "tMs": 37501,
-        "file": "bank-shot/screens/final/timeline/1280-t037.5s.jpg",
+        "tMs": 40494,
+        "file": "bank-shot/screens/final/timeline/1280-t040.5s.jpg",
         "state": {
           "shots": 10,
-          "state": "aiming"
+          "state": "shooting"
         }
       },
       {
         "label": "periodic",
-        "tMs": 40494,
-        "file": "bank-shot/screens/final/timeline/1280-t040.5s.jpg",
+        "tMs": 43477,
+        "file": "bank-shot/screens/final/timeline/1280-t043.5s.jpg",
         "state": {
           "shots": 11,
           "state": "shooting"
@@ -187,8 +196,8 @@
       },
       {
         "label": "periodic",
-        "tMs": 43491,
-        "file": "bank-shot/screens/final/timeline/1280-t043.5s.jpg",
+        "tMs": 46486,
+        "file": "bank-shot/screens/final/timeline/1280-t046.5s.jpg",
         "state": {
           "shots": 12,
           "state": "shooting"
@@ -196,8 +205,8 @@
       },
       {
         "label": "periodic",
-        "tMs": 46496,
-        "file": "bank-shot/screens/final/timeline/1280-t046.5s.jpg",
+        "tMs": 49477,
+        "file": "bank-shot/screens/final/timeline/1280-t049.5s.jpg",
         "state": {
           "shots": 13,
           "state": "shooting"
@@ -205,34 +214,79 @@
       },
       {
         "label": "periodic",
-        "tMs": 49490,
-        "file": "bank-shot/screens/final/timeline/1280-t049.5s.jpg",
+        "tMs": 52479,
+        "file": "bank-shot/screens/final/timeline/1280-t052.5s.jpg",
+        "state": {
+          "shots": 13,
+          "state": "shooting"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 55484,
+        "file": "bank-shot/screens/final/timeline/1280-t055.5s.jpg",
         "state": {
           "shots": 14,
           "state": "shooting"
         }
       },
       {
+        "label": "periodic",
+        "tMs": 58489,
+        "file": "bank-shot/screens/final/timeline/1280-t058.5s.jpg",
+        "state": {
+          "shots": 16,
+          "state": "aiming"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 61485,
+        "file": "bank-shot/screens/final/timeline/1280-t061.5s.jpg",
+        "state": {
+          "shots": 16,
+          "state": "shooting"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 64485,
+        "file": "bank-shot/screens/final/timeline/1280-t064.5s.jpg",
+        "state": {
+          "shots": 17,
+          "state": "shooting"
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 67478,
+        "file": "bank-shot/screens/final/timeline/1280-t067.5s.jpg",
+        "state": {
+          "shots": 18,
+          "state": "rack-lost"
+        }
+      },
+      {
         "label": "results-edge",
-        "tMs": 51583,
+        "tMs": 67666,
         "file": "bank-shot/screens/final/timeline/1280-results-edge.jpg",
         "state": {
-          "shots": 15,
+          "shots": 18,
           "state": "rack-lost"
         }
       },
       {
         "label": "results",
-        "tMs": 52588,
+        "tMs": 68636,
         "file": "bank-shot/screens/final/1280-05-results.jpg",
         "state": {
-          "shots": 15,
+          "shots": 18,
           "state": "rack-lost"
         }
       },
       {
         "label": "early",
-        "tMs": 3011,
+        "tMs": 3001,
         "file": "bank-shot/screens/final/1280-02-early.jpg",
         "state": {
           "shots": 0,
@@ -242,17 +296,17 @@
       },
       {
         "label": "mid",
-        "tMs": 25497,
+        "tMs": 34492,
         "file": "bank-shot/screens/final/1280-04-mid.jpg",
         "state": {
-          "shots": 6,
-          "state": "shooting"
+          "shots": 9,
+          "state": "aiming"
         },
-        "from": "bank-shot/screens/final/timeline/1280-t025.5s.jpg"
+        "from": "bank-shot/screens/final/timeline/1280-t034.5s.jpg"
       },
       {
         "label": "action",
-        "tMs": 3213,
+        "tMs": 3304,
         "file": "bank-shot/screens/final/1280-03-action.jpg",
         "from": "bank-shot/screens/final/signature/1280-signature-01.png"
       }
@@ -260,7 +314,7 @@
     "signatureEvents": [
       {
         "index": 0,
-        "pageFrame": 189,
+        "pageFrame": 198,
         "watched": {
           "shots": 1,
           "state": "aiming"
@@ -270,13 +324,13 @@
           "state": "shooting"
         },
         "frozen": true,
-        "latencyMs": 3134,
-        "tMs": 3213,
+        "latencyMs": 3304,
+        "tMs": 3304,
         "file": "bank-shot/screens/final/signature/1280-signature-01.png"
       },
       {
         "index": 1,
-        "pageFrame": 412,
+        "pageFrame": 417,
         "watched": {
           "shots": 2,
           "state": "aiming"
@@ -286,13 +340,13 @@
           "state": "shooting"
         },
         "frozen": true,
-        "latencyMs": 7566,
-        "tMs": 7566,
+        "latencyMs": 7704,
+        "tMs": 7704,
         "file": "bank-shot/screens/final/signature/1280-signature-02.png"
       },
       {
         "index": 2,
-        "pageFrame": 647,
+        "pageFrame": 505,
         "watched": {
           "shots": 3,
           "state": "aiming"
@@ -302,29 +356,29 @@
           "state": "shooting"
         },
         "frozen": true,
-        "latencyMs": 12151,
-        "tMs": 12225,
+        "latencyMs": 9925,
+        "tMs": 9925,
         "file": "bank-shot/screens/final/signature/1280-signature-03.png"
       },
       {
         "index": 3,
-        "pageFrame": 838,
+        "pageFrame": 739,
         "watched": {
           "shots": 4,
-          "state": "aiming"
+          "state": "ball-in-hand"
         },
         "previous": {
           "shots": 3,
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 16049,
-        "tMs": 16049,
+        "latencyMs": 14588,
+        "tMs": 14588,
         "file": null
       },
       {
         "index": 4,
-        "pageFrame": 996,
+        "pageFrame": 1009,
         "watched": {
           "shots": 5,
           "state": "aiming"
@@ -334,13 +388,13 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 18682,
-        "tMs": 18682,
+        "latencyMs": 19087,
+        "tMs": 19087,
         "file": null
       },
       {
         "index": 5,
-        "pageFrame": 1230,
+        "pageFrame": 1295,
         "watched": {
           "shots": 6,
           "state": "aiming"
@@ -350,13 +404,13 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 22598,
-        "tMs": 22598,
+        "latencyMs": 23853,
+        "tMs": 23853,
         "file": null
       },
       {
         "index": 6,
-        "pageFrame": 1448,
+        "pageFrame": 1546,
         "watched": {
           "shots": 7,
           "state": "aiming"
@@ -366,13 +420,13 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 26233,
-        "tMs": 26233,
+        "latencyMs": 28036,
+        "tMs": 28036,
         "file": null
       },
       {
         "index": 7,
-        "pageFrame": 1600,
+        "pageFrame": 1786,
         "watched": {
           "shots": 8,
           "state": "aiming"
@@ -382,13 +436,13 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 28766,
-        "tMs": 28766,
+        "latencyMs": 32038,
+        "tMs": 32038,
         "file": null
       },
       {
         "index": 8,
-        "pageFrame": 1878,
+        "pageFrame": 1918,
         "watched": {
           "shots": 9,
           "state": "aiming"
@@ -398,13 +452,13 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 33415,
-        "tMs": 33415,
+        "latencyMs": 34237,
+        "tMs": 34237,
         "file": null
       },
       {
         "index": 9,
-        "pageFrame": 2099,
+        "pageFrame": 2118,
         "watched": {
           "shots": 10,
           "state": "aiming"
@@ -414,13 +468,13 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 37099,
-        "tMs": 37099,
+        "latencyMs": 37579,
+        "tMs": 37579,
         "file": null
       },
       {
         "index": 10,
-        "pageFrame": 2205,
+        "pageFrame": 2316,
         "watched": {
           "shots": 11,
           "state": "aiming"
@@ -430,13 +484,13 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 38865,
-        "tMs": 38865,
+        "latencyMs": 40870,
+        "tMs": 40870,
         "file": null
       },
       {
         "index": 11,
-        "pageFrame": 2330,
+        "pageFrame": 2574,
         "watched": {
           "shots": 12,
           "state": "aiming"
@@ -446,13 +500,13 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 40948,
-        "tMs": 40948,
+        "latencyMs": 45169,
+        "tMs": 45169,
         "file": null
       },
       {
         "index": 12,
-        "pageFrame": 2536,
+        "pageFrame": 2784,
         "watched": {
           "shots": 13,
           "state": "ball-in-hand"
@@ -462,52 +516,100 @@
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 44381,
-        "tMs": 44381,
+        "latencyMs": 48686,
+        "tMs": 48686,
         "file": null
       },
       {
         "index": 13,
-        "pageFrame": 2761,
+        "pageFrame": 3030,
         "watched": {
           "shots": 14,
-          "state": "ball-in-hand"
+          "state": "aiming"
         },
         "previous": {
           "shots": 13,
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 48132,
-        "tMs": 48132,
+        "latencyMs": 52787,
+        "tMs": 52787,
         "file": null
       },
       {
         "index": 14,
-        "pageFrame": 2968,
+        "pageFrame": 3252,
         "watched": {
           "shots": 15,
-          "state": "rack-lost"
+          "state": "aiming"
         },
         "previous": {
           "shots": 14,
           "state": "shooting"
         },
         "frozen": false,
-        "latencyMs": 51582,
-        "tMs": 51582,
+        "latencyMs": 56487,
+        "tMs": 56487,
+        "file": null
+      },
+      {
+        "index": 15,
+        "pageFrame": 3376,
+        "watched": {
+          "shots": 16,
+          "state": "aiming"
+        },
+        "previous": {
+          "shots": 15,
+          "state": "shooting"
+        },
+        "frozen": false,
+        "latencyMs": 58553,
+        "tMs": 58553,
+        "file": null
+      },
+      {
+        "index": 16,
+        "pageFrame": 3627,
+        "watched": {
+          "shots": 17,
+          "state": "aiming"
+        },
+        "previous": {
+          "shots": 16,
+          "state": "shooting"
+        },
+        "frozen": false,
+        "latencyMs": 62735,
+        "tMs": 62735,
+        "file": null
+      },
+      {
+        "index": 17,
+        "pageFrame": 3914,
+        "watched": {
+          "shots": 18,
+          "state": "rack-lost"
+        },
+        "previous": {
+          "shots": 17,
+          "state": "shooting"
+        },
+        "frozen": false,
+        "latencyMs": 67520,
+        "tMs": 67520,
         "file": null
       }
     ],
     "results": {
-      "tMs": 51583,
-      "pageFrame": 2968,
+      "tMs": 67666,
+      "pageFrame": 3914,
       "watched": {
-        "shots": 15,
+        "shots": 18,
         "state": "rack-lost"
       }
     },
-    "readyMs": 2235,
+    "readyMs": 2897,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       2560,
@@ -515,41 +617,41 @@
     ],
     "burst": {
       "method": "Page.startScreencast (compositor frames, presentation timestamps)",
-      "sourceFrames": 71,
+      "sourceFrames": 70,
       "frames": [
         {
           "i": 0,
-          "tMs": 15078,
+          "tMs": 15067,
           "presentedMs": 0,
           "file": "bank-shot/screens/final/burst/1280-burst-0.jpg"
         },
         {
           "i": 1,
-          "tMs": 15132,
+          "tMs": 15114,
           "presentedMs": 50,
           "file": "bank-shot/screens/final/burst/1280-burst-1.jpg"
         },
         {
           "i": 2,
-          "tMs": 15182,
+          "tMs": 15164,
           "presentedMs": 100,
           "file": "bank-shot/screens/final/burst/1280-burst-2.jpg"
         },
         {
           "i": 3,
-          "tMs": 15233,
+          "tMs": 15214,
           "presentedMs": 150,
           "file": "bank-shot/screens/final/burst/1280-burst-3.jpg"
         },
         {
           "i": 4,
-          "tMs": 15284,
+          "tMs": 15264,
           "presentedMs": 200,
           "file": "bank-shot/screens/final/burst/1280-burst-4.jpg"
         },
         {
           "i": 5,
-          "tMs": 15333,
+          "tMs": 15314,
           "presentedMs": 250,
           "file": "bank-shot/screens/final/burst/1280-burst-5.jpg"
         },
@@ -561,7 +663,7 @@
         },
         {
           "i": 7,
-          "tMs": 15432,
+          "tMs": 15433,
           "presentedMs": 350,
           "file": "bank-shot/screens/final/burst/1280-burst-7.jpg"
         }
@@ -571,55 +673,55 @@
           "from": 0,
           "to": 1,
           "dtMs": 50,
-          "diff": 0.277,
+          "diff": 0.923,
           "moving": true
         },
         {
           "from": 1,
           "to": 2,
           "dtMs": 50,
-          "diff": 0.28,
+          "diff": 0.82,
           "moving": true
         },
         {
           "from": 2,
           "to": 3,
           "dtMs": 50,
-          "diff": 0.275,
+          "diff": 0.721,
           "moving": true
         },
         {
           "from": 3,
           "to": 4,
           "dtMs": 50,
-          "diff": 0.269,
+          "diff": 0.646,
           "moving": true
         },
         {
           "from": 4,
           "to": 5,
           "dtMs": 50,
-          "diff": 0.329,
+          "diff": 0.702,
           "moving": true
         },
         {
           "from": 5,
           "to": 6,
           "dtMs": 50,
-          "diff": 0.301,
+          "diff": 2.096,
           "moving": true
         },
         {
           "from": 6,
           "to": 7,
           "dtMs": 50,
-          "diff": 0.269,
+          "diff": 1.365,
           "moving": true
         }
       ],
       "threshold": 0.2,
       "movingPairs": 7,
-      "meanDiff": 0.286,
+      "meanDiff": 1.039,
       "intervalMs": {
         "target": 50,
         "min": 50,
@@ -629,13 +731,13 @@
       "cadenceOk": true
     },
     "watcher": {
-      "frames": 3040,
-      "signatureCount": 15,
-      "resultsAt": 54219,
+      "frames": 3991,
+      "signatureCount": 18,
+      "resultsAt": 71001.29999999702,
       "watchErrors": 0
     },
     "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-23:table-plinth-shadow:table-plinth-shadow\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
+      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-41:table-plinth-shadow:table-plinth-shadow\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
     ]
   },
   "cards": {
@@ -692,7 +794,7 @@
       },
       {
         "label": "active-play",
-        "tMs": 8008,
+        "tMs": 8014,
         "file": "bank-shot/screens/final/390-02-action.jpg",
         "state": {
           "shots": 2,
@@ -701,7 +803,7 @@
       },
       {
         "label": "results",
-        "tMs": 66915,
+        "tMs": 66884,
         "file": "bank-shot/screens/final/390-03-results.jpg",
         "state": {
           "shots": 18,
@@ -711,28 +813,28 @@
     ],
     "signatureEvents": [],
     "results": {
-      "tMs": 66113,
-      "pageFrame": 3970,
+      "tMs": 66082,
+      "pageFrame": 3966,
       "watched": {
         "shots": 18,
         "state": "rack-lost"
       }
     },
-    "readyMs": 2071,
+    "readyMs": 2748,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       390,
       844
     ],
     "watcher": {
-      "frames": 4024,
+      "frames": 4020,
       "signatureCount": 0,
-      "resultsAt": 68588,
+      "resultsAt": 69342,
       "watchErrors": 0
     },
     "touchLayout": "captured for visual review (clipping/occlusion/target size are reviewer judgements, §8.2.10)",
     "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-23:table-plinth-shadow:table-plinth-shadow\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
+      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-41:table-plinth-shadow:table-plinth-shadow\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
     ]
   },
   "reducedMotion": {
@@ -747,7 +849,7 @@
     "frames": [
       {
         "label": "reduced-motion",
-        "tMs": 4001,
+        "tMs": 4002,
         "file": "bank-shot/screens/final/1280-reduced-motion.jpg",
         "state": {
           "shots": 1,
@@ -757,7 +859,7 @@
     ],
     "signatureEvents": [],
     "results": null,
-    "readyMs": 2209,
+    "readyMs": 2798,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       1280,
@@ -765,13 +867,13 @@
     ],
     "reducedMotionMatches": true,
     "watcher": {
-      "frames": 250,
+      "frames": 248,
       "signatureCount": 0,
       "resultsAt": null,
       "watchErrors": 0
     },
     "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-23:table-plinth-shadow:table-plinth-shadow\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
+      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-41:table-plinth-shadow:table-plinth-shadow\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster."
     ]
   },
   "consoleErrors": [],
@@ -782,7 +884,7 @@
     "status": "mapped",
     "detected": true,
     "captured": true,
-    "events": 15,
+    "events": 18,
     "firstFile": "bank-shot/screens/final/signature/1280-signature-01.png",
     "missing": []
   },

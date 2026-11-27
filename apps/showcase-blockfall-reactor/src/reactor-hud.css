@@ -1,0 +1,84 @@
+/* Blockfall Reactor HUD and touch pad. The kit HUD owns the values; this sheet
+   keeps every widget inside the safe area (the objective wraps instead of
+   running off the screen edges) and draws a glyph on every touch button. */
+
+.a3g-hud {
+  font-family: var(--font-ui);
+}
+.a3g-hud .a3g-w {
+  background: rgba(7, 11, 20, 0.82);
+  border-color: rgba(54, 200, 255, 0.38);
+  box-shadow: 0 0 0 1px rgba(54, 200, 255, 0.08), 0 8px 22px rgba(0, 0, 0, 0.45);
+  border-radius: 6px;
+}
+.a3g-hud .a3g-w-value {
+  font-family: var(--font-metric);
+  letter-spacing: 0.02em;
+}
+.a3g-hud .a3g-w-label {
+  color: #8fc9e6;
+}
+
+/* Objective: spans the bottom slot, wraps, never clips. */
+.a3g-hud .a3g-a-bottom {
+  grid-column: 1 / 4;
+  justify-self: center;
+  max-width: min(720px, 100%);
+}
+.a3g-hud .a3g-w-objective {
+  white-space: normal;
+  text-align: center;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* Touch pad: glyphs on each button, tinted per action. */
+.a3g-touch .a3g-tc-btn {
+  background: rgba(8, 14, 26, 0.72) center / 56% no-repeat;
+  border: 1px solid rgba(54, 200, 255, 0.55);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 12px rgba(54, 200, 255, 0.18);
+}
+.a3g-touch .a3g-tc-btn.a3g-tc-down {
+  background-color: rgba(54, 200, 255, 0.32);
+}
+.a3g-touch .a3g-tc-btn[data-control="left"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15.5 4 7 12l8.5 8' fill='none' stroke='%23e9f8ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.a3g-touch .a3g-tc-btn[data-control="right"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 4 17 12l-8.5 8' fill='none' stroke='%23e9f8ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.a3g-touch .a3g-tc-btn[data-control="block"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 8.5 12 17l8-8.5' fill='none' stroke='%23e9f8ff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.a3g-touch .a3g-tc-btn[data-control="light"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M18.5 12a6.5 6.5 0 1 1-2.2-4.9' fill='none' stroke='%23ffd23f' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M17.6 2.8v4.9h-4.9' fill='none' stroke='%23ffd23f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  border-color: rgba(255, 210, 63, 0.6);
+}
+.a3g-touch .a3g-tc-btn[data-control="jump"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.5 12a6.5 6.5 0 1 0 2.2-4.9' fill='none' stroke='%23ffd23f' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M6.4 2.8v4.9h4.9' fill='none' stroke='%23ffd23f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  border-color: rgba(255, 210, 63, 0.6);
+}
+.a3g-touch .a3g-tc-btn[data-control="heavy"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4.5 12 11l7-6.5M5 11.5 12 18l7-6.5' fill='none' stroke='%23fff1d6' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5 21h14' stroke='%23fff1d6' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  border-color: rgba(255, 241, 214, 0.65);
+}
+.a3g-touch .a3g-tc-btn[data-control="special"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 20'%3E%3Ctext x='16' y='14.5' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='11' fill='%2336c8ff'%3EHOLD%3C/text%3E%3C/svg%3E");
+  background-size: 78%;
+}
+
+/* Phones: the objective sits above the touch pad, compact type. */
+@media (orientation: portrait) and (max-width: 480px), (orientation: landscape) and (max-height: 500px) {
+  .a3g-hud .a3g-w-objective {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+}
+@media (pointer: coarse) {
+  .a3g-hud .a3g-a-bottom {
+    padding-bottom: 24vh;
+  }
+}

@@ -631,7 +631,7 @@ function syncVisuals(alpha = 1): void {
     if (!node) continue;
     const impact = sortie.impacts[index];
     if (impact) {
-      const k = 0.5 + (1 - impact.life / IMPACT_LIFE) * 0.9;
+      const k = 0.25 + (1 - impact.life / IMPACT_LIFE) * 0.55;
       node.setVisible(true).setPosition(impact.position[0], impact.position[1], impact.position[2]).setScale([k, k, k]);
     } else {
       node.setVisible(false).setPosition(0, -80 - index, 0);
@@ -810,7 +810,18 @@ syncRingMaterials();
 syncVisuals();
 renderHud();
 publishEvidence();
+// Loading veil (index.html): lift it once the app is ready and two frames
+// have been drawn behind it, so the first thing the player sees is the lit
+// airbase, never a black canvas. A timeout lifts it even if ready() stalls.
+const veil = document.getElementById("pw-veil");
+const liftVeil = (): void => {
+  if (!veil || veil.classList.contains("pw-gone")) return;
+  veil.classList.add("pw-gone");
+  window.setTimeout(() => veil.remove(), 700);
+};
+window.setTimeout(liftVeil, 15000);
 void patrolGame.ready().then(() => {
   qaReady = true;
   publishEvidence();
+  requestAnimationFrame(() => requestAnimationFrame(liftVeil));
 });

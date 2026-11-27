@@ -1,22 +1,26 @@
-// Blockfall Reactor scene: the reactor cabinet assembly (typed idol assets)
-// around the 10x20 well, plus the procedural board surfaces. Side-effect
-// free, so the art-direction test can audit the authored scene without
-// mounting the game.
+// Blockfall Reactor scene: a procedural reactor cabinet assembled from
+// multi-part, multi-material Aura3D primitives around the 10x20 well (PRD
+// §6.1, §7.8: abstract arcade sets stay procedural, never one-material
+// stand-ins). The generated idol GLBs this replaced drew as shattered shards
+// (PRD A.7 item 2), so none are mounted. Side-effect free, so the
+// art-direction test can audit the authored scene without mounting the game.
 import {
   camera,
   game,
+  group,
   instances,
   lights,
   looks,
   material,
-  model,
   primitives,
   scene,
+  text3D,
   type AuraColor,
+  type AuraMaterialSpec,
   type AuraNodeInput,
-  type AuraTransformSpec
+  type AuraTransformSpec,
+  type AuraVec3
 } from "@aura3d/engine";
-import { assets } from "./aura-assets.route";
 import { BOARD_HEIGHT, BOARD_WIDTH, HIDDEN_ROWS, VISIBLE_ROWS, type Board, type Piece } from "./sim";
 
 export const LOOK_ID = "neon-arcade" as const;
@@ -30,16 +34,13 @@ export const railSize = 0.09;
 export const subjectWidth = wellWidth + 2 * railSize;
 export const subjectHeight = wellHeight + 2 * railSize;
 export const floorY = boardOrigin.y - railSize - 0.32;
-// Near-orthographic three-quarter front: the whole cabinet plus a margin so
-// the 10x20 well sits centred at ~0.6 of screen height.
-export const ORTHOGRAPHIC_SIZE = 3.55;
 export const FLASH_MS = 340;
-export const CELL_BODY = cellSize * 0.9;
-export const CELL_CORE = cellSize * 0.5;
+export const CELL_BODY = cellSize * 0.92;
+export const CELL_CORE = cellSize * 0.56;
 
 // Palette (§6.1): obsidian cabinet, ion-blue cells, warm-white active piece,
 // orange heat, red overload, gold quad clear. Piece hues stay saturated and
-// separate by value as well as hue (the I piece is the brightest).
+// separate by value as well as hue.
 export const OBSIDIAN = "#0a0c14";
 export const ION = "#36c8ff";
 export const WARM_WHITE = "#fff1d6";
@@ -47,89 +48,287 @@ export const HEAT_ORANGE = "#ff8a2a";
 export const OVERLOAD_RED = "#ff3048";
 export const QUAD_GOLD = "#ffc934";
 export const pieceColors: Record<Piece, AuraColor> = {
-  I: "#5ee6ff",
-  J: "#3d7bff",
-  L: "#ff9d3a",
-  O: "#ffd84a",
-  S: "#3cf0a4",
-  T: "#c278ff",
-  Z: "#ff4f7a"
+  I: "#4fe3ff",
+  J: "#3d6dff",
+  L: "#ff9233",
+  O: "#ffd23f",
+  S: "#2ee68f",
+  T: "#b45cff",
+  Z: "#ff3f6c"
 };
 
-export const CABINET_ASSETS = ["reactorCabinet", "reactorCoreVessel", "reactorCoil", "reactorConsole", "reactorWarningPylon"] as const;
+// ------------------------------------------------------------ framing --
 
-// Cabinet housings: the source is 2.623 x 3.3 x 2.887 m; at HOUSING_HEIGHT the
-// footprint is scaled by HOUSING_HEIGHT / 3.3. Each housing stands outside the
-// well rails and behind the backplate, so no part of it covers a cell at the
-// three-quarter camera (screen x of its inner front edge stays beyond the rail).
-export const HOUSING_HEIGHT = 4.8;
-const HOUSING_HALF_WIDTH = (2.623 * HOUSING_HEIGHT) / 3.3 / 2;
-const HOUSING_HALF_DEPTH = (2.887 * HOUSING_HEIGHT) / 3.3 / 2;
-export const HOUSING_X = subjectWidth / 2 + HOUSING_HALF_WIDTH + 0.2;
-export const HOUSING_Z = 0.22 - HOUSING_HALF_DEPTH;
+/** Camera pose per viewport: landscape shows the whole cabinet; portrait tightens on the well and lifts it clear of the touch controls. */
+export interface ReactorFraming {
+  readonly position: AuraVec3;
+  readonly target: AuraVec3;
+  readonly orthographicSize: number;
+  readonly portrait: boolean;
+}
+export const ORTHOGRAPHIC_SIZE = 3.85;
+const CAMERA_OFFSET: AuraVec3 = [2.4, 1.55, 9.2];
+export function framingFor(aspect: number): ReactorFraming {
+  const portrait = aspect < 0.9;
+  // Portrait: the well spans ~58% of the screen height between the HUD row and the objective above the touch buttons.
+  const orthographicSize = portrait ? Math.max(4.85, 2.2 / Math.max(0.3, aspect)) : ORTHOGRAPHIC_SIZE;
+  const ty = portrait ? boardCenterY - 1.05 : boardCenterY + 0.12;
+  const target: AuraVec3 = [0, ty, 0];
+  return { position: [CAMERA_OFFSET[0] * (portrait ? 0.45 : 1), ty + CAMERA_OFFSET[1], CAMERA_OFFSET[2]], target, orthographicSize, portrait };
+}
 
-export function cabinetNodes(): AuraNodeInput[] {
-  const halfW = subjectWidth / 2;
+/** Hold and next bays: beside the well in landscape, in the top band (flanking the core vessel) in portrait. */
+export function bayLayout(portrait: boolean): { hold: { position: AuraVec3; scale: number }; next: { position: AuraVec3; scale: number } } {
+  return portrait
+    ? { hold: { position: [-1.66, boardTop - 0.55, 0.15], scale: 0.6 }, next: { position: [1.66, boardTop - 0.82, 0.15], scale: 0.6 } }
+    : { hold: { position: [-2.12, boardTop - 0.42, 0.1], scale: 1 }, next: { position: [2.12, boardTop - 0.86, 0.1], scale: 1 } };
+}
+
+// ---------------------------------------------------------- materials --
+
+const mat = {
+  obsidian: material.clearcoat({ name: "obsidian lacquer", color: "#0c0f19", roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.08 }),
+  panel: material.pbr({ name: "inset panel", color: "#141a28", roughness: 0.55, metalness: 0.35 }),
+  gunmetal: material.pbr({ name: "gunmetal", color: "#2b3242", roughness: 0.34, metalness: 0.85 }),
+  steel: material.pbr({ name: "machined steel", color: "#8b97aa", roughness: 0.22, metalness: 1 }),
+  copper: material.pbr({ name: "coil copper", color: "#c8703c", roughness: 0.28, metalness: 1 }),
+  rubber: material.rubber({ name: "black rubber", color: "#0d0f14" }),
+  hazard: material.pbr({ name: "hazard enamel", color: "#ff8a2a", roughness: 0.42, metalness: 0.05 }),
+  glass: material.glass({ name: "containment glass", color: "#bfeeff", opacity: 0.18, roughness: 0.03 }),
+  wall: material.pbr({ name: "bay wall", color: "#0a0d16", roughness: 0.62, metalness: 0.25 }),
+  floor: material.reflectiveFloor({ name: "reactor deck", color: "#0b0e17", roughness: 0.32 }),
+  ion: material.neon({ name: "ion strip", color: ION, emissive: ION, emissiveIntensity: 1.1 }),
+  ionDim: material.neon({ name: "ion trim", color: "#1c5f86", emissive: ION, emissiveIntensity: 0.35 }),
+  grid: material.neon({ name: "well grid", color: "#13243a", emissive: "#2a5c8c", emissiveIntensity: 0.28 }),
+  screen: material.neon({ name: "console screen", color: "#0b2236", emissive: "#3fb6ff", emissiveIntensity: 0.75 }),
+  label: material.neon({ name: "bay label", color: "#9fdcff", emissive: "#9fdcff", emissiveIntensity: 0.55 })
+} satisfies Record<string, AuraMaterialSpec>;
+
+const RB = { radius: 0.08, widthSegments: 3 } as const;
+
+/** A bevelled box sized in metres. */
+function rb(name: string, size: AuraVec3, m: AuraMaterialSpec, position: AuraVec3, extra: { castShadow?: boolean; rotation?: AuraVec3 } = {}) {
+  const node = primitives.roundedBox({ name, size, material: m, params: RB, castShadow: extra.castShadow ?? true, receiveShadow: true }).position(...position);
+  return extra.rotation ? node.rotation(...extra.rotation) : node;
+}
+function box(name: string, size: AuraVec3, m: AuraMaterialSpec, position: AuraVec3, castShadow = false) {
+  return primitives.box({ name, material: m, castShadow, receiveShadow: true }).position(...position).scale(size);
+}
+function cyl(name: string, diameter: number, height: number, m: AuraMaterialSpec, position: AuraVec3, castShadow = true) {
+  return primitives.cylinder({ name, material: m, castShadow, receiveShadow: true, params: { radialSegments: 40 } }).position(...position).scale([diameter, height, diameter]);
+}
+function ring(name: string, size: number, m: AuraMaterialSpec, position: AuraVec3, rotation: AuraVec3 = [Math.PI / 2, 0, 0], tube = 0.06) {
+  return primitives.torus({ name, material: m, castShadow: false, params: { tube, radialSegments: 64, tubularSegments: 16 } }).position(...position).rotation(...rotation).scale(size);
+}
+
+// ------------------------------------------------------------ cabinet --
+
+export const HOUSING_X = 3.6;
+const HOUSING_Z = -0.95;
+const HOUSING_BODY: AuraVec3 = [1.4, 3.3, 1.2];
+/** Front face z of the housing bodies (scan lines and vents sit just proud of it). */
+export const HOUSING_FRONT = HOUSING_Z + HOUSING_BODY[2] / 2;
+export const VENT_SLATS = 6;
+
+/** Heat gauge fill: the tube spans 2.2 m on the housing's well-facing flank; the fill grows up from its foot. */
+export const GAUGE_MAX = 2.1;
+export function gaugeFillPosition(side: -1 | 1, length: number): AuraVec3 {
+  const bodyY = floorY + 0.36 + HOUSING_BODY[1] / 2;
+  return [side * HOUSING_X - side * 0.74, bodyY - 1.05 + length / 2, HOUSING_Z + 0.3];
+}
+
+/** Scan line height on a housing panel for a 0..1 sweep phase (top to bottom). */
+export function scanLineY(phase: number): number {
+  const bodyY = floorY + 0.36 + HOUSING_BODY[1] / 2;
+  return bodyY + 1.2 - phase * 2.4;
+}
+
+/** Procedural set parts by kind (evidence + the art-direction test). */
+export const REACTOR_PARTS = ["housing", "coil-stack", "core-vessel", "control-console", "warning-pylon", "well-frame", "hold-bay", "next-bay", "deck", "bay-wall"] as const;
+
+function housing(side: -1 | 1): AuraNodeInput[] {
+  const id = side < 0 ? "left" : "right";
+  const x = side * HOUSING_X;
+  const baseY = floorY + 0.36;
+  const bodyY = baseY + HOUSING_BODY[1] / 2;
+  const front = HOUSING_Z + HOUSING_BODY[2] / 2;
+  const top = baseY + HOUSING_BODY[1];
+  const nodes: AuraNodeInput[] = [
+    rb(`housing ${id} plinth`, [1.72, 0.36, 1.5], mat.gunmetal, [x, floorY + 0.18, HOUSING_Z]),
+    rb(`housing ${id} body`, HOUSING_BODY, mat.obsidian, [x, bodyY, HOUSING_Z]),
+    rb(`housing ${id} cap`, [1.56, 0.2, 1.34], mat.gunmetal, [x, top + 0.1, HOUSING_Z]),
+    box(`housing ${id} lower band`, [1.46, 0.07, 1.26], mat.steel, [x, baseY + 0.5, HOUSING_Z]),
+    box(`housing ${id} upper band`, [1.46, 0.07, 1.26], mat.steel, [x, top - 0.36, HOUSING_Z]),
+    box(`housing ${id} inset panel`, [1.02, 2.5, 0.05], mat.panel, [x, bodyY + 0.05, front + 0.02]),
+    box(`housing ${id} ion strip a`, [0.035, 2.3, 0.03], mat.ion, [x - 0.44, bodyY + 0.05, front + 0.05]),
+    box(`housing ${id} ion strip b`, [0.035, 2.3, 0.03], mat.ion, [x + 0.44, bodyY + 0.05, front + 0.05]),
+    // Heat gauge: a glass tube on the well-facing flank whose ion fill rises with core heat.
+    cyl(`housing ${id} heat gauge tube`, 0.17, 2.2, mat.glass, [x - side * 0.74, bodyY, HOUSING_Z + 0.3], false),
+    cyl(`housing ${id} heat gauge cap top`, 0.22, 0.08, mat.steel, [x - side * 0.74, bodyY + 1.12, HOUSING_Z + 0.3]),
+    cyl(`housing ${id} heat gauge cap bottom`, 0.22, 0.08, mat.steel, [x - side * 0.74, bodyY - 1.12, HOUSING_Z + 0.3]),
+    cyl(`housing ${id} heat gauge fill`, 0.11, 0.2, material.neon({ color: ION, emissive: ION, emissiveIntensity: 1.2 }), gaugeFillPosition(side, 0.2), false)
+      .runtime(game.runtimeNode(`gauge-${id}`, { tags: ["gauge", "sim-driven"] }))
+  ];
+  // Ion scan line: sweeps down the inset panel continuously (ambient set motion, never a gameplay cue).
+  nodes.push(
+    box(`housing ${id} scan line`, [0.9, 0.025, 0.02], mat.ion, [x, bodyY, front + 0.08]).runtime(game.runtimeNode(`scan-${id}`, { tags: ["scan", "sim-driven"] }))
+  );
+  // Discharge vents: slats across the inset panel that flare on every line clear.
+  for (let i = 0; i < VENT_SLATS; i += 1) {
+    nodes.push(
+      rb(`housing ${id} vent slat ${i}`, [0.78, 0.075, 0.06], ventMaterial(0, false), [x, bodyY - 0.95 + i * 0.3, front + 0.06], { castShadow: false })
+        .runtime(game.runtimeNode(`vent-${id}-${i}`, { tags: ["vent", "sim-driven"] }))
+    );
+  }
+  // Coil stack on the cap: a spinning group (struts make the turn visible) with copper windings round an ion core.
+  const coilChildren: AuraNodeInput[] = [
+    cyl(`coil ${id} lower flange`, 0.98, 0.07, mat.gunmetal, [0, 0.04, 0]),
+    cyl(`coil ${id} upper flange`, 0.98, 0.07, mat.gunmetal, [0, 0.98, 0]),
+    cyl(`coil ${id} spindle`, 0.3, 0.96, mat.steel, [0, 0.5, 0]),
+    ...Array.from({ length: 5 }, (_, i) => ring(`coil ${id} winding ${i}`, 0.86, mat.copper, [0, 0.18 + i * 0.16, 0], [Math.PI / 2, 0, 0], 0.075)),
+    ...Array.from({ length: 4 }, (_, i) => {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      return box(`coil ${id} strut ${i}`, [0.06, 0.94, 0.06], mat.gunmetal, [Math.cos(a) * 0.46, 0.5, Math.sin(a) * 0.46], true);
+    })
+  ];
+  nodes.push(
+    group(`coil stack ${id}`, coilChildren, { position: [x, top + 0.2, HOUSING_Z] }).runtime(game.runtimeNode(`coil-${id}`, { tags: ["coil", "sim-driven"] })),
+    cyl(`coil ${id} ion core`, 0.16, 1.02, material.neon({ color: ION, emissive: ION, emissiveIntensity: 1.4 }), [x, top + 0.7, HOUSING_Z], false)
+      .runtime(game.runtimeNode(`coil-glow-${id}`, { tags: ["coil", "sim-driven"] }))
+  );
+  return nodes;
+}
+
+/** The containment vessel crowning the well: glass shell, pulsing ion core, gyro rings on a cradle. */
+export const CORE_POSITION: AuraVec3 = [0, boardTop + 0.64, -0.55];
+function coreVessel(): AuraNodeInput[] {
+  const [cx, cy, cz] = CORE_POSITION;
   return [
-    // Reactor cabinet housings stand either side of the well, set back so the
-    // whole 10x20 well stays clear; the core vessel sits above it as the
-    // containment the discharges feed, and the coils crown the housings.
-    model(assets.reactorCabinet, { name: "reactor cabinet housing left", role: "setDressing", scaleMode: "fit", targetHeight: HOUSING_HEIGHT, castShadow: true, receiveShadow: true })
-      .position(-HOUSING_X, floorY, HOUSING_Z),
-    model(assets.reactorCabinet, { name: "reactor cabinet housing right", role: "setDressing", scaleMode: "fit", targetHeight: HOUSING_HEIGHT, castShadow: true, receiveShadow: true })
-      .position(HOUSING_X, floorY, HOUSING_Z),
-    model(assets.reactorCoreVessel, { name: "reactor core vessel", role: "setDressing", scaleMode: "fit", targetHeight: 1.25, castShadow: true, receiveShadow: true })
-      .position(0, boardTop + railSize + 0.08, -0.45)
-      .runtime(game.runtimeNode("core-vessel", { tags: ["core", "sim-driven"] })),
-    model(assets.reactorCoil, { name: "reactor coil left", role: "setDressing", scaleMode: "fit", targetMaxDimension: 0.78, castShadow: true })
-      .position(-HOUSING_X, floorY + HOUSING_HEIGHT, HOUSING_Z)
-      .runtime(game.runtimeNode("coil-left", { tags: ["coil", "sim-driven"] })),
-    model(assets.reactorCoil, { name: "reactor coil right", role: "setDressing", scaleMode: "fit", targetMaxDimension: 0.78, castShadow: true })
-      .position(HOUSING_X, floorY + HOUSING_HEIGHT, HOUSING_Z)
-      .runtime(game.runtimeNode("coil-right", { tags: ["coil", "sim-driven"] })),
-    // Console stands front-left, clear of the well's bottom rows.
-    model(assets.reactorConsole, { name: "reactor control console", role: "setDressing", scaleMode: "fit", targetMaxDimension: 1.2, castShadow: true, receiveShadow: true })
-      .position(-halfW - 1.05, floorY, 1.35)
-      .rotation(0, 0.35, 0),
-    model(assets.reactorWarningPylon, { name: "reactor warning pylon left", role: "setDressing", scaleMode: "fit", targetHeight: 1.0, castShadow: true })
-      .position(-halfW - 2.2, floorY, 1.9),
-    model(assets.reactorWarningPylon, { name: "reactor warning pylon right", role: "setDressing", scaleMode: "fit", targetHeight: 1.0, castShadow: true })
-      .position(halfW + 1.75, floorY, 1.9),
-    // Pylon beacons and vent strips: emissive procedural parts the sim drives.
-    primitives.sphere({ name: "pylon beacon left", material: material.neon({ color: HEAT_ORANGE, emissive: HEAT_ORANGE, emissiveIntensity: 0.6 }), castShadow: false })
-      .position(-halfW - 2.2, floorY + 1.08, 1.9)
-      .scale(0.12)
-      .runtime(game.runtimeNode("beacon-left", { tags: ["beacon", "sim-driven"] })),
-    primitives.sphere({ name: "pylon beacon right", material: material.neon({ color: HEAT_ORANGE, emissive: HEAT_ORANGE, emissiveIntensity: 0.6 }), castShadow: false })
-      .position(halfW + 1.75, floorY + 1.08, 1.9)
-      .scale(0.12)
-      .runtime(game.runtimeNode("beacon-right", { tags: ["beacon", "sim-driven"] })),
-    ...ventNodes(),
-    // Deck under the cabinet so the assembly is grounded.
-    primitives.box({ name: "reactor deck", material: material.pbr({ color: "#10131c", roughness: 0.35, metalness: 0.6 }), castShadow: false, receiveShadow: true })
-      .position(0, floorY - 0.05, 0.2)
-      .scale([9.5, 0.1, 4.2])
+    cyl("core cradle", 0.96, 0.12, mat.gunmetal, [cx, cy - 0.46, cz]),
+    cyl("core cradle collar", 0.6, 0.1, mat.steel, [cx, cy - 0.38, cz]),
+    cyl("core conduit left", 0.07, 0.5, mat.ionDim, [cx - 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
+    cyl("core conduit right", 0.07, 0.5, mat.ionDim, [cx + 0.36, boardTop + railSize + 0.2, cz + 0.2], false),
+    primitives.sphere({ name: "core glass shell", material: mat.glass, castShadow: false, params: { widthSegments: 48, heightSegments: 32 } }).position(cx, cy, cz).scale(0.74),
+    primitives.sphere({ name: "core ion heart", material: material.neon({ color: ION, emissive: ION, emissiveIntensity: 1.6 }), castShadow: false, params: { widthSegments: 32, heightSegments: 24 } })
+      .position(cx, cy, cz)
+      .scale(0.34)
+      .runtime(game.runtimeNode("core-heart", { tags: ["core", "sim-driven"] })),
+    cyl("core cap", 0.3, 0.1, mat.steel, [cx, cy + 0.4, cz]),
+    group("core vessel", [
+      ring("core gyro ring outer", 0.98, mat.steel, [0, 0, 0], [0, 0, 0], 0.045),
+      ring("core gyro ring inner", 0.86, mat.copper, [0, 0, 0], [0, Math.PI / 2, 0], 0.05)
+    ], { position: [cx, cy, cz] }).runtime(game.runtimeNode("core-vessel", { tags: ["core", "sim-driven"] }))
   ];
 }
 
-/** Five vent slats per side, between the well rails and the housings. */
+function controlConsole(side: -1 | 1): AuraNodeInput[] {
+  const id = side < 0 ? "left" : "right";
+  const x = side * 2.6;
+  const z = 1.25;
+  const buttons = instances.roundedBox({
+    name: `console ${id} keys`,
+    material: material.neon({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 0.8 }),
+    params: RB,
+    castShadow: false,
+    instanceColorTarget: "both",
+    transforms: Array.from({ length: 8 }, (_, i) => ({ position: [-0.36 + (i % 4) * 0.24, 0.05, 0.14 + Math.floor(i / 4) * 0.12] as AuraVec3, scale: [0.1, 0.04, 0.07] as AuraVec3 })),
+    colors: ["#ff3f6c", "#ffd23f", "#2ee68f", "#4fe3ff", "#36c8ff", "#36c8ff", "#ff9233", "#36c8ff"]
+  });
+  return [
+    group(`control console ${id}`, [
+      rb(`console ${id} pedestal`, [1.12, 0.6, 0.66], mat.gunmetal, [0, 0.3, 0]),
+      box(`console ${id} kick plate`, [1.0, 0.1, 0.02], mat.rubber, [0, 0.07, 0.34]),
+      box(`console ${id} trim`, [1.06, 0.025, 0.02], mat.ion, [0, 0.58, 0.34]),
+      group(`console ${id} desk`, [
+        rb(`console ${id} desk top`, [1.22, 0.08, 0.76], mat.obsidian, [0, 0, 0]),
+        box(`console ${id} screen`, [0.62, 0.012, 0.26], mat.screen, [0, 0.046, -0.14]),
+        buttons
+      ], { position: [0, 0.66, 0.02], rotation: [0.42, 0, 0] }),
+      rb(`console ${id} hood`, [0.86, 0.36, 0.08], mat.obsidian, [0, 0.98, -0.32], { rotation: [-0.18, 0, 0] }),
+      box(`console ${id} hood display`, [0.7, 0.24, 0.012], mat.screen, [0, 0.985, -0.275]).rotation(-0.18, 0, 0)
+        .runtime(game.runtimeNode(`console-display-${id}`, { tags: ["console", "sim-driven"] }))
+    ], { position: [x, floorY, z], rotation: [0, -side * 0.32, 0] })
+  ];
+}
+
+function warningPylon(side: -1 | 1): AuraNodeInput[] {
+  const id = side < 0 ? "left" : "right";
+  const x = side * 5.05;
+  const z = 0.9;
+  const y0 = floorY;
+  return [
+    cyl(`pylon ${id} base`, 0.46, 0.1, mat.gunmetal, [x, y0 + 0.05, z]),
+    cyl(`pylon ${id} post`, 0.16, 1.0, mat.gunmetal, [x, y0 + 0.6, z]),
+    ...Array.from({ length: 4 }, (_, i) => cyl(`pylon ${id} hazard band ${i}`, 0.2, 0.1, i % 2 === 0 ? mat.hazard : mat.rubber, [x, y0 + 0.32 + i * 0.12, z])),
+    cyl(`pylon ${id} lamp seat`, 0.26, 0.06, mat.steel, [x, y0 + 1.12, z]),
+    primitives.sphere({ name: `pylon ${id} beacon`, material: material.neon({ color: HEAT_ORANGE, emissive: HEAT_ORANGE, emissiveIntensity: 0.6 }), castShadow: false })
+      .position(x, y0 + 1.25, z)
+      .scale(0.2)
+      .runtime(game.runtimeNode(`beacon-${id}`, { tags: ["beacon", "sim-driven"] })),
+    ring(`pylon ${id} beacon cage`, 0.3, mat.steel, [x, y0 + 1.25, z], [Math.PI / 2, 0, 0], 0.05),
+    cyl(`pylon ${id} cap`, 0.12, 0.05, mat.steel, [x, y0 + 1.37, z])
+  ];
+}
+
+function deckAndWall(): AuraNodeInput[] {
+  const ribs = instances.box({
+    name: "bay wall ribs",
+    material: mat.gunmetal,
+    castShadow: false,
+    transforms: Array.from({ length: 15 }, (_, i) => ({ position: [-7 + i, 1.2, -2.9] as AuraVec3, scale: [0.12, 9, 0.16] as AuraVec3 }))
+  });
+  const wallLights = instances.box({
+    name: "bay wall light lines",
+    material: mat.ionDim,
+    castShadow: false,
+    transforms: [-1, 1].flatMap((s) => [0, 1, 2].map((i) => ({ position: [s * (5.2 + i * 0.5), 2.6 - i * 0.6, -2.8] as AuraVec3, scale: [0.03, 2.4, 0.02] as AuraVec3 })))
+  });
+  const deckLines = instances.box({
+    name: "deck seams",
+    material: mat.ionDim,
+    castShadow: false,
+    transforms: Array.from({ length: 7 }, (_, i) => ({ position: [-6 + i * 2, floorY + 0.002, 2] as AuraVec3, scale: [0.02, 0.004, 9.6] as AuraVec3 }))
+  });
+  return [
+    box("reactor deck", [17, 0.1, 10], mat.floor, [0, floorY - 0.05, 2]),
+    deckLines,
+    box("bay wall", [17, 9.5, 0.2], mat.wall, [0, 1.3, -3.05]),
+    ribs,
+    wallLights,
+    // Well plinth: the well stands on a stepped base so it reads as part of the cabinet.
+    rb("well plinth", [subjectWidth + 0.5, 0.3, 0.9], mat.gunmetal, [0, floorY + 0.15, -0.1]),
+    box("well plinth light", [subjectWidth + 0.3, 0.025, 0.02], mat.ion, [0, floorY + 0.24, 0.36])
+  ];
+}
+
+export function cabinetNodes(): AuraNodeInput[] {
+  return [
+    ...housing(-1),
+    ...housing(1),
+    ...coreVessel(),
+    ...controlConsole(-1),
+    ...controlConsole(1),
+    ...warningPylon(-1),
+    ...warningPylon(1),
+    ...deckAndWall(),
+    ...ventNodes()
+  ];
+}
+
+/** Discharge vent strips either side of the well rails (they share the slat material). */
 export function ventNodes(): AuraNodeInput[] {
-  const nodes: AuraNodeInput[] = [];
   const halfW = subjectWidth / 2;
-  for (const side of [-1, 1] as const) {
-    nodes.push(
-      primitives.box({ name: `discharge vents ${side < 0 ? "left" : "right"}`, material: ventMaterial(0, false), castShadow: false })
-        .position(side * (halfW + 0.12), boardCenterY, 0.02)
-        .scale([0.07, wellHeight * 0.96, 0.05])
-        .runtime(game.runtimeNode(`vent-${side < 0 ? "left" : "right"}`, { tags: ["vent", "sim-driven"] }))
-    );
-  }
-  return nodes;
+  return ([-1, 1] as const).map((side) =>
+    primitives.box({ name: `discharge vents ${side < 0 ? "left" : "right"}`, material: ventMaterial(0, false), castShadow: false })
+      .position(side * (halfW + 0.07), boardCenterY, 0.06)
+      .scale([0.035, wellHeight * 0.94, 0.04])
+      .runtime(game.runtimeNode(`vent-${side < 0 ? "left" : "right"}`, { tags: ["vent", "sim-driven"] }))
+  );
 }
 
 export function ventMaterial(glow: number, quad: boolean, shimmer = 0) {
   const color = quad ? QUAD_GOLD : ION;
-  return material.neon({ color, emissive: color, emissiveIntensity: 0.35 + glow * 3.2 + shimmer });
+  return material.neon({ color, emissive: color, emissiveIntensity: 0.3 + glow * 2.4 + shimmer * 0.5 });
 }
 
 /** Core practical light at rest; the core "breathes" around it (coreAmbient). */
@@ -169,32 +368,59 @@ export function coreAmbient(
   };
 }
 
+// --------------------------------------------------------------- well --
+
 export function boardFrameNodes(): AuraNodeInput[] {
-  const rail = material.pbr({ color: "#1a2033", roughness: 0.28, metalness: 0.7, emissive: ION, emissiveIntensity: 0.25, practical: true });
-  const railDepth = 0.2;
+  const railDepth = 0.24;
   const halfRail = railSize / 2;
+  const rx = -boardOrigin.x + halfRail;
+  const front = railDepth / 2 + 0.012;
   return [
-    primitives.box({ name: "well backplate", material: material.pbr({ color: OBSIDIAN, roughness: 0.2, metalness: 0.5 }), castShadow: false, receiveShadow: true })
-      .position(0, boardCenterY, -0.16)
-      .scale([subjectWidth, subjectHeight, 0.06]),
-    primitives.box({ name: "well rail left", material: rail, castShadow: false }).position(boardOrigin.x - halfRail, boardCenterY, 0).scale([railSize, subjectHeight, railDepth]),
-    primitives.box({ name: "well rail right", material: rail, castShadow: false }).position(-boardOrigin.x + halfRail, boardCenterY, 0).scale([railSize, subjectHeight, railDepth]),
-    primitives.box({ name: "well rail floor", material: rail, castShadow: false }).position(0, boardOrigin.y - halfRail, 0).scale([subjectWidth, railSize, railDepth]),
-    primitives.box({ name: "well rail lintel", material: rail, castShadow: false }).position(0, boardTop + halfRail, 0).scale([subjectWidth, railSize, railDepth]),
-    // Faint column guides so the open discharge column reads.
+    box("well backplate", [subjectWidth, subjectHeight, 0.06], material.pbr({ name: "well backplate", color: "#070910", roughness: 0.4, metalness: 0.4 }), [0, boardCenterY, -0.16]),
+    rb("well rail left", [railSize, subjectHeight, railDepth], mat.gunmetal, [-rx, boardCenterY, 0], { castShadow: false }),
+    rb("well rail right", [railSize, subjectHeight, railDepth], mat.gunmetal, [rx, boardCenterY, 0], { castShadow: false }),
+    rb("well rail floor", [subjectWidth, railSize, railDepth], mat.gunmetal, [0, boardOrigin.y - halfRail, 0], { castShadow: false }),
+    rb("well rail lintel", [subjectWidth, railSize, railDepth], mat.gunmetal, [0, boardTop + halfRail, 0], { castShadow: false }),
+    box("well ion edge left", [0.02, wellHeight, 0.02], mat.ion, [-rx, boardCenterY, front]),
+    box("well ion edge right", [0.02, wellHeight, 0.02], mat.ion, [rx, boardCenterY, front]),
+    box("well ion edge floor", [wellWidth, 0.02, 0.02], mat.ion, [0, boardOrigin.y - halfRail, front]),
+    box("well ion edge lintel", [wellWidth, 0.02, 0.02], mat.ion, [0, boardTop + halfRail, front]),
+    ...([[-1, -1], [1, -1], [-1, 1], [1, 1]] as const).map(([sx, sy], i) =>
+      rb(`well corner cap ${i}`, [0.16, 0.16, 0.28], mat.steel, [sx * rx, sy < 0 ? boardOrigin.y - halfRail : boardTop + halfRail, 0], { castShadow: false })
+    ),
+    // Clean cell grid: hairline column and row guides on the backplate.
     instances.box({
-      name: "well column guides",
-      material: material.neon({ color: "#1b2a44", emissive: "#2a4f7a", emissiveIntensity: 0.2 }),
+      name: "well grid",
+      material: mat.grid,
       castShadow: false,
-      transforms: Array.from({ length: BOARD_WIDTH - 1 }, (_, i) => ({
-        position: [boardOrigin.x + (i + 1) * cellSize, boardCenterY, -0.125] as [number, number, number],
-        scale: [0.008, wellHeight, 0.01] as [number, number, number]
-      }))
+      transforms: [
+        ...Array.from({ length: BOARD_WIDTH - 1 }, (_, i) => ({
+          position: [boardOrigin.x + (i + 1) * cellSize, boardCenterY, -0.125] as AuraVec3,
+          scale: [0.006, wellHeight, 0.006] as AuraVec3
+        })),
+        ...Array.from({ length: VISIBLE_ROWS - 1 }, (_, i) => ({
+          position: [0, boardOrigin.y + (i + 1) * cellSize, -0.125] as AuraVec3,
+          scale: [wellWidth, 0.006, 0.006] as AuraVec3
+        }))
+      ]
     })
   ];
 }
 
-// Settled cells: a dark bevel body plus a saturated emissive core, two
+// -------------------------------------------------------------- cells --
+
+/** Mid-value body tint of a piece colour: the bevel reads in the piece hue, the core glows above it. */
+export function shade(color: AuraColor, factor = 0.58): AuraColor {
+  const hex = String(color).replace("#", "");
+  const ch = (i: number) => Math.round(parseInt(hex.slice(i, i + 2), 16) * factor).toString(16).padStart(2, "0");
+  return `#${ch(0)}${ch(2)}${ch(4)}`;
+}
+
+const CELL_PARAMS = { radius: 0.16, widthSegments: 3 } as const;
+const CORE_PARAMS = { radius: 0.22, widthSegments: 2 } as const;
+export const CORE_Z = CELL_BODY * 0.42;
+
+// Settled cells: a bevelled lacquer body plus an inset emissive core, two
 // instanced meshes (one draw each) updated in place on every lock.
 export function settledTransforms(board: Board): { body: AuraTransformSpec[]; core: AuraTransformSpec[]; colors: AuraColor[] } {
   const body: AuraTransformSpec[] = [];
@@ -206,7 +432,7 @@ export function settledTransforms(board: Board): { body: AuraTransformSpec[]; co
       if (!cell) continue;
       const [px, py] = cellPosition(x, y);
       body.push({ position: [px, py, 0], scale: [CELL_BODY, CELL_BODY, CELL_BODY] });
-      core.push({ position: [px, py, CELL_BODY * 0.42], scale: [CELL_CORE, CELL_CORE, 0.04] });
+      core.push({ position: [px, py, CORE_Z], scale: [CELL_CORE, CELL_CORE, 0.035] });
       colors.push(pieceColors[cell]);
     }
   }
@@ -218,20 +444,27 @@ export function settledTransforms(board: Board): { body: AuraTransformSpec[]; co
   return { body, core, colors };
 }
 
+export const cellBodyMaterial = material.clearcoat({ name: "cell lacquer", color: "#ffffff", roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.06 });
+export function cellCoreMaterial(intensity = 0.85) {
+  return material.neon({ name: "cell core", color: "#ffffff", emissive: "#ffffff", emissiveIntensity: intensity });
+}
+
 export function settledNodes(board: Board): AuraNodeInput[] {
   const { body, core, colors } = settledTransforms(board);
   return [
-    instances.box({
+    instances.roundedBox({
       name: "settled cell bodies",
-      material: material.pbr({ color: "#ffffff", roughness: 0.3, metalness: 0.35 }),
+      material: cellBodyMaterial,
+      params: CELL_PARAMS,
       transforms: body,
-      colors: colors.map(shade),
+      colors: colors.map((c) => shade(c)),
       castShadow: true,
       receiveShadow: true
     }).runtime(game.runtimeNode("settled-bodies", { tags: ["settled", "runtime"] })),
-    instances.box({
+    instances.roundedBox({
       name: "settled cell cores",
-      material: material.neon({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 0.9 }),
+      material: cellCoreMaterial(),
+      params: CORE_PARAMS,
       transforms: core,
       colors,
       instanceColorTarget: "both",
@@ -240,72 +473,148 @@ export function settledNodes(board: Board): AuraNodeInput[] {
   ];
 }
 
-/** Darkened body tint of a piece colour (value separation between body and core). */
-export function shade(color: AuraColor): AuraColor {
-  const hex = String(color).replace("#", "");
-  const ch = (i: number) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.38).toString(16).padStart(2, "0");
-  return `#${ch(0)}${ch(2)}${ch(4)}`;
+/** Active piece body: the piece hue, a touch brighter than settled cells, with a faint glow so it leads the frame. */
+export function activeBodyMaterial(kind: Piece) {
+  const c = pieceColors[kind];
+  return material.clearcoat({ name: `active ${kind} lacquer`, color: shade(c, 0.78), roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, emissive: c, emissiveIntensity: 0.12, practical: true });
 }
 
 export function activeNodes(): AuraNodeInput[] {
   const nodes: AuraNodeInput[] = [];
   for (let index = 0; index < 4; index += 1) {
     nodes.push(
-      primitives.box({ name: `active cell body ${index}`, material: material.pbr({ color: "#3a3226", roughness: 0.25, metalness: 0.4 }), castShadow: true })
+      primitives.roundedBox({ name: `active cell body ${index}`, material: activeBodyMaterial("I"), params: CELL_PARAMS, castShadow: true })
         .position(0, -50, 0.12)
         .scale(CELL_BODY)
         .runtime(game.runtimeNode(`active-body-${index}`, { tags: ["active-cell", "runtime"] })),
-      primitives.box({ name: `active cell core ${index}`, material: material.neon({ color: WARM_WHITE, emissive: WARM_WHITE, emissiveIntensity: 1.4 }), castShadow: false })
+      primitives.roundedBox({ name: `active cell core ${index}`, material: material.neon({ color: WARM_WHITE, emissive: WARM_WHITE, emissiveIntensity: 1.25 }), params: CORE_PARAMS, castShadow: false })
         .position(0, -50, 0.12)
-        .scale([CELL_CORE, CELL_CORE, 0.04])
+        .scale([CELL_CORE, CELL_CORE, 0.035])
         .runtime(game.runtimeNode(`active-core-${index}`, { tags: ["active-cell", "runtime"] })),
-      primitives.box({ name: `ghost cell ${index}`, material: material.neon({ color: ION, emissive: ION, emissiveIntensity: 0.35, opacity: 0.3 }), castShadow: false })
+      primitives.roundedBox({ name: `ghost cell ${index}`, material: material.neon({ color: ION, emissive: ION, emissiveIntensity: 0.3, opacity: 0.22 }), params: CELL_PARAMS, castShadow: false })
         .position(0, -50, 0.02)
-        .scale([CELL_BODY, CELL_BODY, 0.02])
+        .scale([CELL_BODY, CELL_BODY, 0.03])
         .runtime(game.runtimeNode(`ghost-${index}`, { tags: ["ghost", "runtime"] }))
     );
   }
   return nodes;
 }
 
-export function flashNodes(): AuraNodeInput[] {
-  return Array.from({ length: 4 }, (_, index) =>
-    primitives.box({ name: `discharge bar ${index}`, material: material.neon({ color: ION, emissive: ION, emissiveIntensity: 2.6 }), castShadow: false })
-      .position(0, -50, 0.18)
-      .scale([subjectWidth + 0.5, cellSize * 0.82, 0.08])
-      .runtime(game.runtimeNode(`flash-row-${index}`, { tags: ["flash", "runtime"] }))
-  );
+// ------------------------------------------------------------ effects --
+
+export const SPARK_POOL = 72;
+/** Hard-drop streak: a faint column in the piece hue that fades out (k = 1 at the drop, 0 when gone). */
+export function streakMaterial(color: AuraColor, k: number) {
+  return material.neon({ name: "drop streak", color, emissive: color, emissiveIntensity: 0.25 * k, opacity: 0.14 * k });
+}
+export const STREAKS = 4;
+
+export function dischargeBarMaterial(quad: boolean) {
+  const color = quad ? QUAD_GOLD : ION;
+  return material.neon({ name: "discharge bar", color, emissive: color, emissiveIntensity: quad ? 1.25 : 1.1, opacity: 0.8 });
 }
 
-export function holdNodes(): AuraNodeInput[] {
+export function flashNodes(): AuraNodeInput[] {
   return [
-    primitives.box({ name: "hold bay", material: material.pbr({ color: "#141a28", roughness: 0.3, metalness: 0.6, emissive: ION, emissiveIntensity: 0.12, practical: true }), castShadow: false })
-      .position(boardOrigin.x - 0.95, boardTop - 0.45, 0.3)
-      .scale([0.62, 0.62, 0.08]),
     ...Array.from({ length: 4 }, (_, index) =>
-      primitives.box({ name: `hold cell ${index}`, material: material.neon({ color: ION, emissive: ION, emissiveIntensity: 0.9 }), castShadow: false })
-        .position(0, -50, 0.36)
-        .scale(0.1)
-        .runtime(game.runtimeNode(`hold-cell-${index}`, { tags: ["hold", "runtime"] }))
+      primitives.box({ name: `discharge bar ${index}`, material: dischargeBarMaterial(false), castShadow: false })
+        .position(0, -50, 0.2)
+        .scale([wellWidth, cellSize * 0.7, 0.04])
+        .runtime(game.runtimeNode(`flash-row-${index}`, { tags: ["flash", "runtime"] }))
+    ),
+    // Spark pool: one instanced draw, transforms rewritten each frame while sparks live.
+    instances.roundedBox({
+      name: "discharge sparks",
+      material: material.neon({ color: "#ffffff", emissive: "#ffffff", emissiveIntensity: 1.6 }),
+      params: CORE_PARAMS,
+      castShadow: false,
+      instanceColorTarget: "both",
+      transforms: Array.from({ length: SPARK_POOL }, () => ({ position: [0, -50, 0] as AuraVec3, scale: 0 })),
+      colors: Array.from({ length: SPARK_POOL }, () => ION)
+    }).runtime(game.runtimeNode("sparks", { tags: ["spark", "runtime"] })),
+    // Quad shockwave: a gold ring that expands from the cleared rows across the cabinet.
+    primitives.torus({ name: "quad shockwave", material: material.neon({ color: QUAD_GOLD, emissive: QUAD_GOLD, emissiveIntensity: 1.8 }), castShadow: false, params: { tube: 0.02, radialSegments: 96, tubularSegments: 8 } })
+      .position(0, -50, 0.3)
+      .scale(0.01)
+      .runtime(game.runtimeNode("shockwave", { tags: ["flash", "runtime"] })),
+    // Hard-drop streaks: one per piece column, fading from the drop start to the landing cell.
+    ...Array.from({ length: STREAKS }, (_, index) =>
+      primitives.box({ name: `drop streak ${index}`, material: streakMaterial(ION, 1), castShadow: false })
+        .position(0, -50, -0.02)
+        .scale([cellSize * 0.5, 1, 0.01])
+        .runtime(game.runtimeNode(`streak-${index}`, { tags: ["streak", "runtime"] }))
     )
   ];
 }
 
+// --------------------------------------------------------------- bays --
+
+export const NEXT_COUNT = 3;
+export const BAY_CELL = 0.11;
+
+function bayFrame(prefix: string, w: number, h: number, label: string): AuraNodeInput[] {
+  return [
+    rb(`${prefix} frame`, [w, h, 0.1], mat.gunmetal, [0, 0, 0], { castShadow: false }),
+    box(`${prefix} glass`, [w - 0.1, h - 0.14, 0.02], mat.panel, [0, -0.02, 0.05]),
+    box(`${prefix} lintel light`, [w - 0.14, 0.022, 0.02], mat.ion, [0, h / 2 - 0.09, 0.065]),
+    text3D(label, { name: `${prefix} label`, size: 0.1, depth: 0.012, material: mat.label, castShadow: false }).position(0, h / 2 + 0.1, 0.02)
+  ];
+}
+
+export function holdNodes(): AuraNodeInput[] {
+  const { hold } = bayLayout(false);
+  return [
+    group("hold bay", [
+      ...bayFrame("hold bay", 0.74, 0.62, "HOLD"),
+      ...Array.from({ length: 4 }, (_, index) =>
+        primitives.roundedBox({ name: `hold cell ${index}`, material: activeBodyMaterial("I"), params: CELL_PARAMS, castShadow: false })
+          .position(0, -50, 0.1)
+          .scale(BAY_CELL)
+          .runtime(game.runtimeNode(`hold-cell-${index}`, { tags: ["hold", "runtime"] }))
+      )
+    ], { position: hold.position }).runtime(game.runtimeNode("hold-bay", { tags: ["hold", "runtime"] })),
+    group("next bay", [
+      ...bayFrame("next bay", 0.74, 1.5, "NEXT"),
+      ...Array.from({ length: NEXT_COUNT * 4 }, (_, index) =>
+        primitives.roundedBox({ name: `next cell ${index}`, material: activeBodyMaterial("I"), params: CELL_PARAMS, castShadow: false })
+          .position(0, -50, 0.1)
+          .scale(BAY_CELL)
+          .runtime(game.runtimeNode(`next-cell-${index}`, { tags: ["next", "runtime"] }))
+      )
+    ], { position: bayLayout(false).next.position }).runtime(game.runtimeNode("next-bay", { tags: ["next", "runtime"] }))
+  ];
+}
+
+/** Bay-local centre of a preview slot: the hold bay has one; the next bay stacks NEXT_COUNT top to bottom. */
+export function baySlotCentre(bay: "hold" | "next", slot: number): [number, number] {
+  return bay === "hold" ? [0, -0.03] : [0, 0.42 - slot * 0.44];
+}
+
+/** Bay cell scale per slot: the first next piece is drawn full size, later ones smaller. */
+export function baySlotCell(bay: "hold" | "next", slot: number): number {
+  return bay === "hold" || slot === 0 ? BAY_CELL : BAY_CELL * 0.8;
+}
+
+// -------------------------------------------------------------- scene --
+
 export function buildScene(board: Board) {
+  const frame = framingFor(16 / 9);
   return scene()
     .add(looks.preset(LOOK_ID, {
-      exposureEv: 0.15,
-      grade: { contrast: 1.18, saturation: 1.25, temperature: -0.05 },
-      post: { bloom: { intensity: 0.55, threshold: 0.78, knee: 0.3 } },
-      key: { intensity: 1.6, shadow: { softness: 4, fit: { center: [0, boardCenterY, 0], extent: [5.5, 4.2], depth: 12 } } },
-      rim: { color: ION, intensity: 1.1, azimuthDeg: 160 }
+      hdri: "hangar_interior",
+      environmentIntensity: 0.25,
+      background: "#05070c",
+      exposureEv: 0.05,
+      grade: { contrast: 1.1, saturation: 1.12, temperature: -0.04 },
+      post: { bloom: { intensity: 0.32, threshold: 1.05, knee: 0.25 } },
+      key: { intensity: 1.9, shadow: { softness: 4, fit: { center: [0, boardCenterY, -0.4], extent: [7.5, 4.6], depth: 14 } } },
+      rim: { color: ION, intensity: 0.9, azimuthDeg: 160 }
     }))
     .add(lights.point({ name: "core vessel practical", color: ION, intensity: CORE_LIGHT_BASE, position: [...CORE_LIGHT_CENTRE] }).runtime(game.runtimeNode("core-light", { tags: ["core", "sim-driven"] })))
     .addMany([...cabinetNodes(), ...boardFrameNodes(), ...settledNodes(board), ...activeNodes(), ...flashNodes(), ...holdNodes()])
-    .camera(camera.orthographic({ position: [2.6, boardCenterY + 1.55, 9.2], target: [0, boardCenterY - 0.1, 0], orthographicSize: ORTHOGRAPHIC_SIZE }));
+    .camera(camera.orthographic({ position: frame.position, target: frame.target, orthographicSize: frame.orthographicSize }));
 }
 
 export function cellPosition(x: number, y: number): [number, number] {
   return [boardOrigin.x + (x + 0.5) * cellSize, boardOrigin.y + (VISIBLE_ROWS - (y - HIDDEN_ROWS) - 0.5) * cellSize];
 }
-

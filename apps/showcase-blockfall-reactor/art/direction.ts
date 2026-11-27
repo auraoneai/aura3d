@@ -42,19 +42,13 @@ export default defineArtDirection({
     exposureEV: 0.1
   },
   framing: { rig: "static", subjectHeightFraction: [0.55, 0.75], fovDeg: [40, 50], mobile: "landscape" },
-  // Rebuilt scene (src/main.ts): the five paid idol reactor assets form the
-  // cabinet assembly around the 10x20 well (two housings as side walls, core
-  // vessel above, twin coils, control console in front, two warning pylons).
-  // The board cells, rails, vents and discharge bars are procedural flat
-  // saturated shapes (PRD 4.2 #8, abstract arcade pieces). Budgets bound the
-  // measured derived GLBs.
-  assets: [
-    { role: "world", assetKey: "reactorCabinet", maxTriangles: 20000, textureSet: "BC+N+ORM+E", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "reactorCoreVessel", maxTriangles: 22000, textureSet: "BC+N+ORM+E", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "reactorCoil", maxTriangles: 8000, textureSet: "BC+N+ORM+E", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "reactorConsole", maxTriangles: 14000, textureSet: "BC+N+ORM+E", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "reactorWarningPylon", maxTriangles: 12000, textureSet: "BC+N+ORM+E", maxTextureSize: 2048 }
-  ],
+  // Procedural reactor set (src/scene.ts, PRD §7.8): two lacquered housings
+  // with vent slats, heat gauges and spinning copper coil stacks, a glass
+  // containment vessel with an ion heart and gyro rings, twin control consoles,
+  // hazard-banded warning pylons, deck and ribbed bay wall, all multi-part and
+  // multi-material. The generated idol GLBs drew as shattered shards on a real
+  // GPU (PRD A.7 item 2) and are no longer mounted, so no model is contracted.
+  assets: [],
   vfx: [
     { event: "lock-flash", kind: "burst" },
     { event: "hard-drop", kind: "trail" },
@@ -69,7 +63,7 @@ export default defineArtDirection({
     { event: "level-up", cue: "level-fanfare", variants: 1 },
     { event: "reactor-hum", cue: "arcade-ambience-bed", variants: 1 }
   ],
-  signatureEffect: "Four-line discharge: gold bars sweep the cleared rows while the cabinet vents flare and the coils spin up with core heat.",
+  signatureEffect: "Four-line discharge: gold bars sweep the cleared rows, sparks and a gold shockwave burst through the cabinet vents while the core pulses and the coils spin up with core heat.",
   standIns: [],
   criticalCategories: ["vfx", "camera", "polish_juice"],
   tiers: {

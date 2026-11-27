@@ -18,7 +18,12 @@ import {
   BANK_PORTRAIT_CAMERA_FOV,
   BANK_PORTRAIT_CAMERA_POSITION,
   BANK_PORTRAIT_CAMERA_TARGET,
-  LAMP_SHADE_XS
+  KEY_SPOT_INTENSITY,
+  KEY_SPOT_NODE,
+  KEY_SPOT_PORTRAIT_INTENSITY,
+  KEY_SPOT_PORTRAIT_POSITION,
+  KEY_SPOT_POSITION,
+  LAMP_NODE
 } from "./scene";
 import { AIM_STEP, SPIN_STEP, strikeSpeedFor } from "./gameplay/cue";
 import type { ShotOutcome, ShotRecord } from "./gameplay/rules";
@@ -98,7 +103,8 @@ const session = createBankSession({
     cueDirection("cue-strike");
     bankShotGame.juice.fire("cue-strike");
     routeEvents.push({ type: "strike", label: "strike", frame });
-    objective = "Shot in flight.";
+    objective = say("Shot in flight.");
+    strikePose = { x: cuePose()?.position[0] ?? 0, z: cuePose()?.position[2] ?? 0, angle: cueController.aimAngle, at: performance.now() };
   },
   onShotFact: (fact) => cueDirection(fact.type === "cue-first-contact" ? "ball-impact" : "cushion"),
   onImpact: (impact) => {
@@ -112,7 +118,7 @@ const session = createBankSession({
   },
   onOutcome: (outcome) => applyOutcome(outcome),
   onClockExpired: () => {
-    objective = "Clock expired — rack lost. Press R to rerack.";
+    objective = say("Clock expired — rack lost. Press R to rerack.", "Clock expired — rack lost. Tap STRIKE to rerack.");
     void bankShotGame.hud.banner("RACK LOST", { holdMs: 2200 });
   }
 });
@@ -144,7 +150,16 @@ const hudBindings = [
 ] as const;
 
 let latestSnapshot: BankShotEvidence | undefined;
-let objective = "Aim with A/D, hold Space to charge, release to strike.";
+/** Objective copy in keyboard and touch wording; the HUD shows the touch line while the touch controls are visible. */
+interface Objective { readonly keys: string; readonly touch: string }
+const say = (keys: string, touch = keys): Objective => ({ keys, touch });
+const AIM_OBJECTIVE = say("Aim with A/D, hold Space to charge, release to strike.", "Drag to aim, hold the strike button, release to shoot.");
+let objective: Objective = AIM_OBJECTIVE;
+const touchActive = (): boolean => bankShotGame.touch?.visible === true;
+const objectiveText = (): string => (touchActive() ? objective.touch : objective.keys);
+/** Where the last stroke was played: the cue follows through and lifts off the line while the balls run. */
+let strikePose: { readonly x: number; readonly z: number; readonly angle: number; readonly at: number } | null = null;
+const cuePose = () => sim.poses().find((p) => p.name === "ball-00");
 
 let lastStrikeAudio: StrikeAudioParams | null = null;
 const ghost = session.ghost;
@@ -170,20 +185,18 @@ const bankShotGame = createGame({
       { id: "rack", kind: "prompt", anchor: "top-right", label: "RACK" }
     ]
   },
+  // One AIM stick (drag left/right to turn the cue, up/down for spin) and one STRIKE hold button (hold to draw the
+  // cue back, release to shoot; tap to place ball in hand or continue). The preset's confirm/cancel pulses and second
+  // stick stay unbound so they are not rendered: the unbound cancel used to sit as an empty box under SCORE.
+  // index.html styles and labels both controls and places them below the table.
   touch: {
     preset: "aim-drag",
     bindings: {
       charge: "strike",
-      confirm: "strike",
-      cancel: "reset",
       "stick.left": "aimLeft",
       "stick.right": "aimRight",
       "stick.up": "spinUp",
-      "stick.down": "spinDown",
-      "rstick.left": "aimFineLeft",
-      "rstick.right": "aimFineRight",
-      "rstick.up": "spinUp",
-      "rstick.down": "spinDown"
+      "stick.down": "spinDown"
     }
   },
   sound: {
@@ -248,17 +261,19 @@ function doStrike(): void {
 
 function applyOutcome(outcome: ShotOutcome): void {
   if (outcome.rackWon) {
-    objective = rules.snapshot().sessionComplete ? "Session clear. Press R to replay." : "Rack clear. Press Space for the next rack.";
+    objective = rules.snapshot().sessionComplete
+      ? say("Session clear. Press R to replay.", "Session clear. Tap STRIKE to replay.")
+      : say("Rack clear. Press Space for the next rack.", "Rack clear. Tap STRIKE for the next rack.");
     void bankShotGame.hud.banner(rules.snapshot().sessionComplete ? "SESSION CLEAR" : "RACK CLEAR", { holdMs: 2600 });
   } else if (outcome.rackLost) {
-    objective = "Rack lost. Press R to rerack.";
+    objective = say("Rack lost. Press R to rerack.", "Rack lost. Tap STRIKE to rerack.");
     void bankShotGame.hud.banner("RACK LOST", { holdMs: 2200 });
   } else if (outcome.foul) {
-    objective = "Foul — ball in hand. Move with A/D/W/S, Space to place.";
+    objective = say("Foul — ball in hand. Move with A/D/W/S, Space to place.", "Foul — ball in hand. Drag to move it, tap STRIKE to place.");
   } else if (outcome.pottedLegal.length > 0) {
-    objective = `Potted ${outcome.pottedLegal.join(", ")}. Aim the next shot.`;
+    objective = say(`Potted ${outcome.pottedLegal.join(", ")}. Aim the next shot.`);
   } else {
-    objective = "Aim with A/D, hold Space to charge, release to strike.";
+    objective = AIM_OBJECTIVE;
   }
   routeEvents.push({ type: outcome.foul ? "foul" : "resolve", label: outcome.foul ? "foul" : "resolve", frame });
 }
@@ -266,7 +281,8 @@ function applyOutcome(outcome: ShotOutcome): void {
 function resetSession(): void {
   session.reset();
   maxAngularSpeed = 0;
-  objective = "Aim with A/D, hold Space to charge, release to strike.";
+  strikePose = null;
+  objective = AIM_OBJECTIVE;
   routeEvents.push({ type: "reset", label: "reset", frame });
 }
 
@@ -299,8 +315,23 @@ function syncVisuals(): void {
     prevQuat.set(pose.name, pose.rotation);
   }
   const cueInfo = sim.ballInfos().find((b) => b.number === 0);
-  const cuePose = sim.poses().find((p) => p.name === "ball-00");
+  const cueBall = cuePose();
   const cueStick = handle("cue-stick"), aimLine = handle("aim-line"), aimBank = handle("aim-bank"), cueGhost = handle("cue-ghost");
+  // From straight above a 13 mm cue is a hairline on a phone: the portrait pose thickens it (group-local y/z, the
+  // shaft runs along x) so it reads at 390 px. Desktop keeps the true diameter.
+  cueStick?.setScale(portraitView ? [1, CUE_PORTRAIT_THICKNESS, CUE_PORTRAIT_THICKNESS] : 1);
+  if (rules.phase === "shooting" && strikePose) {
+    // Follow-through: the tip stays on the stroke line where the cue ball sat and eases back off it while the balls
+    // run, so the player's cue stays on the table between strike and rest.
+    park(aimLine); park(aimBank); park(cueGhost);
+    const t = Math.min(1, (performance.now() - strikePose.at) / 600);
+    const back = BALL_RADIUS * 0.2 + (t * t * (3 - 2 * t)) * 0.16;
+    const fx = Math.cos(strikePose.angle), fz = Math.sin(strikePose.angle);
+    cueStick?.setVisible(true)
+      .setPosition(strikePose.x - fx * back, BALL_RADIUS, strikePose.z - fz * back)
+      .setRotation(0, -strikePose.angle, 0);
+    return;
+  }
   if (!cueInfo?.live || rules.phase === "rack-won" || rules.phase === "rack-lost" || rules.phase === "shooting") {
     park(cueStick); park(aimLine); park(aimBank); park(cueGhost);
     return;
@@ -313,11 +344,12 @@ function syncVisuals(): void {
   park(cueGhost);
   const angle = cueController.aimAngle;
   const dirX = Math.cos(angle), dirZ = Math.sin(angle);
-  const pullback = 0.055 + cueController.state().charge * 0.3;
-  const cx = cuePose?.position[0] ?? cueInfo.x, cz = cuePose?.position[2] ?? cueInfo.z;
-  // Cue stick GLB: tip at local origin, shaft along -X, strike axis +X.
-  cueStick?.setVisible(true).setScale(1)
-    .setPosition(cx - dirX * pullback, BALL_RADIUS + 0.014, cz - dirZ * pullback)
+  const pullback = 0.012 + cueController.state().charge * 0.26;
+  const cx = cueBall?.position[0] ?? cueInfo.x, cz = cueBall?.position[2] ?? cueInfo.z;
+  // Turned cue group: tip at the group origin, shaft along -X raised 4 degrees, strike axis +X. The tip sits at the
+  // ball's centre height behind the ball and draws back with the charge.
+  cueStick?.setVisible(true)
+    .setPosition(cx - dirX * (BALL_RADIUS + pullback), BALL_RADIUS, cz - dirZ * (BALL_RADIUS + pullback))
     .setRotation(0, -angle, 0);
   const sweep = sim.sweepFromCue(angle);
   poseLine(aimLine, cueInfo.x, cueInfo.z, sweep.ghostX, sweep.ghostZ);
@@ -341,22 +373,27 @@ const DRIFT_PERIOD_S = 10;
 const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 let driftClock = 0;
 // The portrait camera looks straight down from above the pendant, so the lamp would
-// fill the frame: hide its parts there (the downlight still lights the cloth).
-const LAMP_NODES = [
-  "lamp-bar-brass", "lamp-bar-finial-west", "lamp-bar-finial-east", "lamp-chain-west", "lamp-chain-east",
-  ...LAMP_SHADE_XS.flatMap((_, i) => [`lamp-stem-${i}`, `lamp-cap-${i}`, `lamp-shade-${i}`, `lamp-shade-lining-${i}`, `lamp-shade-rim-${i}`, `lamp-bulb-${i}`])
-];
+// fill the frame: hide it there (the downlight still lights the cloth).
 let lampHidden = false;
+let portraitView = false;
+/** Cue diameter multiplier in the portrait top-down pose. */
+const CUE_PORTRAIT_THICKNESS = 2.2;
 function setLampVisible(visible: boolean): void {
   if (lampHidden === !visible) return;
   lampHidden = !visible;
-  for (const name of LAMP_NODES) handle(name)?.setVisible(visible);
+  handle(LAMP_NODE)?.setVisible(visible);
+  // With the canopy hidden the key spot rises and strengthens: the cloth lights evenly edge to edge from above
+  // instead of a hot, desaturated centre under a dark vignette at the 1 m lamp height.
+  handle(KEY_SPOT_NODE)?.setLight?.(visible
+    ? { position: [...KEY_SPOT_POSITION], intensity: KEY_SPOT_INTENSITY }
+    : { position: [...KEY_SPOT_PORTRAIT_POSITION], intensity: KEY_SPOT_PORTRAIT_INTENSITY });
 }
 function syncCamera(dt: number): void {
   driftClock += Math.max(0, dt);
   const phase = (driftClock / DRIFT_PERIOD_S) * Math.PI * 2;
   const drift: [number, number, number] = reducedMotion ? [0, 0, 0] : [Math.cos(phase) * DRIFT_RADIUS, Math.sin(phase) * DRIFT_RADIUS * 0.4, Math.sin(phase) * DRIFT_RADIUS];
   const portrait = typeof window !== "undefined" && window.innerHeight > window.innerWidth * 1.15;
+  portraitView = portrait;
   const aiming = rules.phase === "aiming" && session.canStrike();
   const goal = aiming ? 1 : 0;
   // ~0.35 s half-life ease in both directions.
@@ -383,7 +420,9 @@ function syncCamera(dt: number): void {
 function syncHud(): void {
   const snap = rules.snapshot();
   bankShotGame.hud.set("score", snap.score);
-  bankShotGame.hud.set("objective", objective);
+  bankShotGame.hud.set("objective", objectiveText());
+  // index.html's touch layout (labelled AIM/STRIKE controls under the table, wrapped objective above them).
+  if (typeof document !== "undefined") document.documentElement.classList.toggle("bank-touch", touchActive());
   bankShotGame.hud.set("rack", `RACK ${snap.rack} · ${snap.phase.toUpperCase()} · SUNK ${snap.potted.join(" ") || "-"}`);
 }
 
@@ -411,7 +450,7 @@ function publishEvidence(): void {
     hud: hudBindings,
     appState: {
       score: snap.score,
-      objective,
+      objective: objectiveText(),
       events: routeEvents.events().map((e: { readonly label: string }) => e.label)
     },
     assets: { typedAssets: 3, missingAssets: [] },
@@ -470,7 +509,7 @@ const autoplayHarness = createAutoplayHarness({
   onRestart: () => {
     const won = rules.phase === "rack-won" && !rules.sessionComplete;
     session.continueAfterRack();
-    objective = won ? `Rack ${rules.snapshot().rack}. Aim the break.` : "Aim with A/D, hold Space to charge, release to strike.";
+    objective = won ? say(`Rack ${rules.snapshot().rack}. Aim the break.`) : AIM_OBJECTIVE;
     routeEvents.push({ type: "autoplay-restart", label: won ? "next-rack" : "rerack", frame });
   }
 });
@@ -552,11 +591,15 @@ app.onFrame(({ dt }) => {
       if (input.held("spinUp")) ghost.z = Math.max(-PLAY_HALF_Z + m, ghost.z - step);
       if (input.held("spinDown")) ghost.z = Math.min(PLAY_HALF_Z - m, ghost.z + step);
       if (input.pressed("strike") && sim.canPlaceCue(ghost.x, ghost.z) && session.placeBallInHand()) {
-        objective = "Ball in hand placed. Aim the next shot.";
+        objective = say("Ball in hand placed. Aim the next shot.");
       }
     } else if (rules.phase === "rack-won" && input.pressed("strike")) {
       session.continueAfterRack();
-      objective = `Rack ${rules.snapshot().rack}. Aim the break.`;
+      objective = say(`Rack ${rules.snapshot().rack}. Aim the break.`);
+    } else if (rules.phase === "rack-lost" && input.pressed("strike")) {
+      // Touch has no R key: STRIKE reracks a lost rack (R still works on a keyboard).
+      session.continueAfterRack();
+      objective = AIM_OBJECTIVE;
     }
     // Real time: the session runs one fixed 1/60 s step per 1/60 s of dt (capped) and
     // syncVisuals draws the interpolated poses, so 60/120/144 Hz play at the same speed.

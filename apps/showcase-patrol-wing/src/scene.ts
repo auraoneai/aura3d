@@ -10,18 +10,25 @@ import {
   camera,
   game,
   geometry,
+  group,
+  instances,
   lights,
   looks,
   material,
   model,
   primitives,
   scene,
+  sky,
+  world,
   type AuraCameraPose,
   type AuraCameraRig,
   type AuraCameraRigContext,
   type AuraNodeInput
 } from "@aura3d/engine";
+import { createFbm2D, seededRandom } from "@aura3d/engine/procedural";
 import { assets } from "./aura-assets.route";
+import { apronRamp, droneParts, fuelDepotParts, hangarParts, radarTowerParts, radioMastParts, terrainBeaconParts, windsockParts } from "./structures";
+import { islandGroundMaterial } from "./world-materials";
 import { HERO_TARGET_MAX_DIMENSION } from "./pose";
 import {
   ISLAND_RADIUS,
@@ -44,40 +51,39 @@ export const ORB_NODE_COUNT = 8;
 export const ROUND_NODE_COUNT = 12;
 export const IMPACT_NODE_COUNT = 6;
 
-export const RING_QUEUED = material.emissive({ name: "ring queued", color: "#274b63", emissive: "#2f7fb8", emissiveIntensity: 0.7 });
-export const RING_ACTIVE = material.emissive({ name: "ring active", color: "#ffb14d", emissive: "#ff9a1f", emissiveIntensity: 1.6 });
-export const RING_PASSED = material.emissive({ name: "ring passed", color: "#39d7a8", emissive: "#1fae82", emissiveIntensity: 1.2 });
+export const RING_QUEUED = material.emissive({ name: "ring queued", color: "#2c6e93", emissive: "#3aa8e8", emissiveIntensity: 1.1 });
+export const RING_ACTIVE = material.emissive({ name: "ring active", color: "#ffb14d", emissive: "#ff9a1f", emissiveIntensity: 2.6 });
+export const RING_PASSED = material.emissive({ name: "ring passed", color: "#39d7a8", emissive: "#1fae82", emissiveIntensity: 1.0 });
 
-const ISLAND_TURF = material.felt({ name: "island coastal turf", color: "#2d5a27", roughness: 0.86 });
-const CLIFF_ROCK = material.planet("rocky", { name: "archipelago cliff rock", color: "#8c583a", roughness: 0.75 });
-// Golden-hour sea: a deep, low-metal water with a soft sheen (no mirror chrome).
-const OCEAN = material.pbr({ name: "archipelago ocean", color: "#123f5c", roughness: 0.22, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.12 });
-const SHORE_FOAM = material.felt({ name: "shoreline surf", color: "#c9dfe0", roughness: 0.7 });
 // Runway: weathered concrete with darker asphalt shoulders and painted markings.
 const RUNWAY_CONCRETE = material.pbr({ name: "runway concrete", color: "#9c968a", roughness: 0.88, metalness: 0 });
 const RUNWAY_SHOULDER = material.pbr({ name: "runway asphalt shoulder", color: "#4a4741", roughness: 0.94, metalness: 0 });
 const RUNWAY_PAINT = material.pbr({ name: "runway paint white", color: "#ece6d6", roughness: 0.6, metalness: 0 });
 const RUNWAY_PAINT_AMBER = material.pbr({ name: "runway paint amber", color: "#e3a43a", roughness: 0.6, metalness: 0 });
 const PAD_CONCRETE = material.pbr({ name: "helipad concrete", color: "#8a8478", roughness: 0.9, metalness: 0 });
-// Hangar: painted corrugated sheet (cream walls, oxide-red roof) on a concrete plinth.
-const HANGAR_WALL = material.pbr({ name: "hangar painted sheet", color: "#d8cdb4", roughness: 0.72, metalness: 0.12 });
-const HANGAR_ROOF = material.pbr({ name: "hangar oxide roof", color: "#9a4b32", roughness: 0.66, metalness: 0.2 });
-const HANGAR_DOOR = material.pbr({ name: "hangar door dark", color: "#2f3236", roughness: 0.6, metalness: 0.35 });
-const HANGAR_TRIM = material.pbr({ name: "hangar trim", color: "#6d6a63", roughness: 0.7, metalness: 0.25 });
-// Outer islets: ochre canyon rock with darker strata and a scrub cap.
-const STACK_ROCK = material.planet("rocky", { name: "islet ochre rock", color: "#a96a3c", roughness: 0.86 });
-const SCRUB = material.felt({ name: "islet scrub", color: "#4f6b2c", roughness: 0.9 });
 // Coastal pines: bark trunk, two-tier needle canopy.
 const PINE_BARK = material.pbr({ name: "pine bark", color: "#5b3c26", roughness: 0.92, metalness: 0 });
-const PINE_NEEDLES = material.felt({ name: "pine needles", color: "#2f5a2a", roughness: 0.86 });
-const PINE_NEEDLES_LIGHT = material.felt({ name: "pine needles sunlit", color: "#3f7334", roughness: 0.84 });
-const BEACON = material.emissive({ name: "next ring beacon", color: "#59d7ff", emissive: "#59d7ff", emissiveIntensity: 1.1 });
+const PINE_NEEDLES = material.felt({ name: "pine needles shade", color: "#223a26", roughness: 0.9 });
+const PINE_NEEDLES_LIGHT = material.felt({ name: "pine needles sunlit", color: "#46622f", roughness: 0.88 });
+const SHRUB = material.felt({ name: "coastal shrub", color: "#55662e", roughness: 0.92 });
+const TUFT = material.pbr({ name: "grass blade", color: "#7d8a3a", roughness: 0.85, metalness: 0, doubleSided: true });
+const BOULDER = material.strata({
+  colors: ["#6f5d4a", "#86705a", "#5d4c3d", "#7b6650"],
+  heightRange: [0, 6],
+  bands: 26,
+  noise: 0.8,
+  noiseScale: 0.6,
+  seam: 0.35,
+  variation: 0.2,
+  roughness: 0.92
+});
+const BEACON = material.emissive({ name: "next ring beacon", color: "#59d7ff", emissive: "#59d7ff", emissiveIntensity: 1.4, opacity: 0.55 });
 const RUNWAY_LIGHT = material.emissive({ name: "runway edge light", color: "#ff9a1f", emissive: "#ff9a1f", emissiveIntensity: 1.35 });
-const CONTRAIL_MAT = material.emissive({ name: "wingtip contrail", color: "#d8f3ff", emissive: "#7cd8ff", emissiveIntensity: 0.9 });
-const AFTERBURNER_MAT = material.emissive({ name: "engine afterburner", color: "#ffb14d", emissive: "#ff7b1f", emissiveIntensity: 1.7 });
+const CONTRAIL_MAT = material.emissive({ name: "wingtip contrail", color: "#eef8ff", emissive: "#bfe6ff", emissiveIntensity: 0.5, opacity: 0.35 });
+const AFTERBURNER_MAT = material.emissive({ name: "engine exhaust glow", color: "#ffb14d", emissive: "#ff7b1f", emissiveIntensity: 1.4, opacity: 0.6 });
 const TRACER_MAT = material.emissive({ name: "cannon tracer", color: "#fff08a", emissive: "#ffae2b", emissiveIntensity: 2.1 });
 const MUZZLE_MAT = material.emissive({ name: "muzzle flash", color: "#fff3c4", emissive: "#ffc94d", emissiveIntensity: 2.6, opacity: 0.85 });
-const IMPACT_MAT = material.emissive({ name: "round impact flash", color: "#ffe2a8", emissive: "#ff7b1f", emissiveIntensity: 2.4, opacity: 0.8 });
+const IMPACT_MAT = material.emissive({ name: "round impact flash", color: "#ffe2a8", emissive: "#ff7b1f", emissiveIntensity: 2.4, opacity: 0.55 });
 const PROP_DISC_MAT = material.pbr({ name: "propeller blur disc", color: "#2a2622", roughness: 0.6, metalness: 0.2, opacity: 0.28 });
 const PROP_BLADE_MAT = material.pbr({ name: "propeller blade", color: "#1c1a18", roughness: 0.45, metalness: 0.35 });
 const ORB = material.emissive({ name: "return fire orb", color: "#ff5d4d", emissive: "#ff3b26", emissiveIntensity: 1.8 });
@@ -91,13 +97,39 @@ const GHOST = material.pbr({
   emissiveIntensity: 0.08
 });
 
+// ---- drawn ground (presentation only; the sim keeps `islandHeight`) ---------
+
+const groundFbm = createFbm2D(17, { octaves: 5, frequency: 0.11 });
+const ridgeFbm = createFbm2D(29, { octaves: 4, frequency: 0.05, ridged: true });
+const DRAWN_EXTENT = 46;
+
 /**
- * Fresh island triangulation from the extracted height data: a regular XZ
- * grid sampled through `islandHeight`, cells outside the island radius
- * omitted so the ocean meets a real shoreline, with smooth accumulated
- * normals. Pure data in, buffers out — asserted headless.
+ * Drawn island surface: `islandHeight` inside the island (so the flight
+ * model's crash surface and the drawn ground agree), plus small noise detail
+ * that fades to zero near the airfield, and a noisy coastal shelf that falls
+ * from the island edge to the sea floor so the sea meets a real shoreline
+ * instead of a cliff ring. The shelf is below the water past the island.
  */
-export function buildTerrainGeometry(resolution = 48, extent = 30): {
+export function drawnGroundHeight(x: number, z: number): number {
+  const r = Math.hypot(x, z);
+  const airfield = Math.min(
+    Math.hypot(x - PAD_CENTER[0], z - PAD_CENTER[2]) / 7,
+    Math.abs(z - PAD_CENTER[2]) < RUNWAY.width + 2.4 && x > RUNWAY.westX - 3 && x < RUNWAY.eastX + 2 ? 0 : 9,
+    Math.hypot(x - HANGAR.x, z - HANGAR.z) / 5.5
+  );
+  const detailMask = Math.min(1, Math.max(0, airfield - 0.6));
+  const detail = (groundFbm(x, z) * 0.55 + ridgeFbm(x, z) * 0.35) * detailMask;
+  if (r <= ISLAND_RADIUS - 2) return islandHeight(x, z) + detail * Math.min(1, (ISLAND_RADIUS - 2 - r) / 3 + 0.3);
+  // Coastal shelf: from the island's edge height down to -5 m over ~9 m, with a noisy beach.
+  const edgeR = ISLAND_RADIUS - 2;
+  const edgeH = islandHeight((x / r) * edgeR, (z / r) * edgeR);
+  const t = Math.min(1, (r - edgeR) / 9);
+  const ease = t * t * (3 - 2 * t);
+  return edgeH + (-5 - edgeH) * ease + groundFbm(x * 1.3, z * 1.3) * 0.6 * (1 - ease * 0.6);
+}
+
+/** Heightfield mesh over the drawn ground, with smooth central-difference normals. */
+export function buildTerrainGeometry(resolution = 150, extent = DRAWN_EXTENT): {
   readonly positions: readonly (readonly [number, number, number])[];
   readonly normals: readonly (readonly [number, number, number])[];
   readonly indices: readonly number[];
@@ -105,11 +137,17 @@ export function buildTerrainGeometry(resolution = 48, extent = 30): {
   const count = resolution + 1;
   const step = (extent * 2) / resolution;
   const positions: [number, number, number][] = [];
+  const normals: [number, number, number][] = [];
   for (let iz = 0; iz < count; iz += 1) {
     for (let ix = 0; ix < count; ix += 1) {
       const x = -extent + ix * step;
       const z = -extent + iz * step;
-      positions.push([x, islandHeight(x, z), z]);
+      positions.push([x, drawnGroundHeight(x, z), z]);
+      const e = step * 0.5;
+      const nx = drawnGroundHeight(x - e, z) - drawnGroundHeight(x + e, z);
+      const nz = drawnGroundHeight(x, z - e) - drawnGroundHeight(x, z + e);
+      const len = Math.hypot(nx, 2 * e, nz) || 1;
+      normals.push([nx / len, (2 * e) / len, nz / len]);
     }
   }
   const indices: number[] = [];
@@ -117,285 +155,295 @@ export function buildTerrainGeometry(resolution = 48, extent = 30): {
     for (let ix = 0; ix < resolution; ix += 1) {
       const cx = -extent + (ix + 0.5) * step;
       const cz = -extent + (iz + 0.5) * step;
-      if (Math.hypot(cx, cz) > ISLAND_RADIUS) continue;
+      if (Math.hypot(cx, cz) > extent) continue;
       const a = iz * count + ix;
       indices.push(a, a + count, a + 1, a + 1, a + count, a + count + 1);
     }
-  }
-  const normals: [number, number, number][] = positions.map(() => [0, 0, 0]);
-  for (let t = 0; t < indices.length; t += 3) {
-    const ia = indices[t]!;
-    const ib = indices[t + 1]!;
-    const ic = indices[t + 2]!;
-    const a = positions[ia]!;
-    const b = positions[ib]!;
-    const c = positions[ic]!;
-    const ux = b[0] - a[0];
-    const uy = b[1] - a[1];
-    const uz = b[2] - a[2];
-    const vx = c[0] - a[0];
-    const vy = c[1] - a[1];
-    const vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy;
-    const ny = uz * vx - ux * vz;
-    const nz = ux * vy - uy * vx;
-    for (const v of [ia, ib, ic]) {
-      normals[v]![0] += nx;
-      normals[v]![1] += ny;
-      normals[v]![2] += nz;
-    }
-  }
-  for (const n of normals) {
-    const len = Math.hypot(n[0], n[1], n[2]) || 1;
-    n[0] /= len;
-    n[1] /= len;
-    n[2] /= len;
   }
   return { positions, normals, indices };
 }
 
 /**
- * Faceted coastal cliff ring & rocky escarpments framing the island shoreline
- * where the turf plateau meets the sea.
+ * A weathered sandstone sea stack: a lathe-like column whose radius is
+ * displaced by noise per ring and per angle, rooted 4 m below the water so it
+ * rises out of the sea, with a flat scrub-topped crown. Pure geometry.
  */
-function buildCliffRingGeometry(segments = 48): {
-  readonly positions: readonly (readonly [number, number, number])[];
-  readonly normals: readonly (readonly [number, number, number])[];
-  readonly indices: readonly number[];
-} {
+function seaStackGeometry(seed: number, radius: number, height: number) {
+  const n = createFbm2D(seed, { octaves: 4, frequency: 1.4 });
+  const rings = 30;
+  const segs = 36;
   const positions: [number, number, number][] = [];
   const indices: number[] = [];
-  const rings = [
-    { rBase: 14.5, yScale: 0.96, crag: 1.15 },
-    { rBase: 19.2, yScale: 0.62, crag: 1.65 },
-    { rBase: 24.4, yScale: 0.18, crag: 1.25 },
-    { rBase: 27.6, yScale: 0.0, crag: 0.45 }
-  ];
-  const stride = segments + 1;
-  for (let ir = 0; ir < rings.length; ir += 1) {
-    const ring = rings[ir]!;
-    for (let is = 0; is <= segments; is += 1) {
-      const theta = (is / segments) * Math.PI * 2;
-      const harmonic =
-        Math.sin(theta * 5 + 0.4) * 0.6 +
-        Math.cos(theta * 9 - 0.8) * 0.4 +
-        Math.sin(theta * 13 + 1.1) * 0.25;
-      const r = ring.rBase + harmonic * ring.crag;
-      const x = Math.cos(theta) * r;
-      const z = Math.sin(theta) * r;
-      const baseH = islandHeight(x, z);
-      const ridgeLift = ir < 2 ? Math.max(0, Math.sin(theta * 7 + ir) * 1.15) : 0;
-      const y = ir === rings.length - 1 ? -0.25 : baseH * ring.yScale + ridgeLift;
-      positions.push([x, y, z]);
+  const base = -4;
+  for (let j = 0; j <= rings; j += 1) {
+    const t = j / rings;
+    const y = base + (height - base) * t;
+    // Wider at the waterline, undercut just above it, tapering to the crown.
+    const profile = 1.08 - 0.22 * t + 0.05 * Math.sin(t * 5 + seed) - (t > 0.96 ? (t - 0.96) * 6 : 0);
+    for (let i = 0; i <= segs; i += 1) {
+      const a = (i / segs) * Math.PI * 2;
+      const wobble = 1 + n(Math.cos(a) * 1.1 + seed, Math.sin(a) * 1.1 + t * 1.2) * 0.26 + n(a * 2.1, y * 0.35) * 0.08;
+      const rr = radius * Math.max(0.25, profile * wobble);
+      positions.push([Math.cos(a) * rr, y, Math.sin(a) * rr]);
     }
   }
-  for (let ir = 0; ir < rings.length - 1; ir += 1) {
-    for (let is = 0; is < segments; is += 1) {
-      const a = ir * stride + is;
-      const b = a + stride;
-      const c = a + 1;
-      const d = b + 1;
-      indices.push(a, b, c, c, b, d);
+  const stride = segs + 1;
+  for (let j = 0; j < rings; j += 1) {
+    for (let i = 0; i < segs; i += 1) {
+      const a = j * stride + i;
+      indices.push(a, a + 1, a + stride, a + 1, a + stride + 1, a + stride);
     }
   }
-  const normals: [number, number, number][] = positions.map(() => [0, 0, 0]);
-  for (let t = 0; t < indices.length; t += 3) {
-    const ia = indices[t]!;
-    const ib = indices[t + 1]!;
-    const ic = indices[t + 2]!;
-    const a = positions[ia]!;
-    const b = positions[ib]!;
-    const c = positions[ic]!;
-    const ux = b[0] - a[0];
-    const uy = b[1] - a[1];
-    const uz = b[2] - a[2];
-    const vx = c[0] - a[0];
-    const vy = c[1] - a[1];
-    const vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy;
-    const ny = uz * vx - ux * vz;
-    const nz = ux * vy - uy * vx;
-    for (const v of [ia, ib, ic]) {
-      normals[v]![0] += nx;
-      normals[v]![1] += ny;
-      normals[v]![2] += nz;
-    }
+  // Crown cap.
+  const top = positions.length;
+  positions.push([0, height + 0.15, 0]);
+  for (let i = 0; i < segs; i += 1) indices.push(top, rings * stride + i + 1, rings * stride + i);
+  const normals = positions.map(() => [0, 0, 0] as [number, number, number]);
+  for (let k = 0; k < indices.length; k += 3) {
+    const ia = indices[k]!, ib = indices[k + 1]!, ic = indices[k + 2]!;
+    const pa = positions[ia]!, pb = positions[ib]!, pc = positions[ic]!;
+    const ux = pb[0] - pa[0], uy = pb[1] - pa[1], uz = pb[2] - pa[2];
+    const vx = pc[0] - pa[0], vy = pc[1] - pa[1], vz = pc[2] - pa[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const v of [ia, ib, ic]) { normals[v]![0] += nx; normals[v]![1] += ny; normals[v]![2] += nz; }
   }
-  for (const n of normals) {
-    const len = Math.hypot(n[0], n[1], n[2]) || 1;
-    n[0] /= len;
-    n[1] /= len;
-    n[2] /= len;
-  }
-  return { positions, normals, indices };
+  for (const nn of normals) { const l = Math.hypot(nn[0], nn[1], nn[2]) || 1; nn[0] /= l; nn[1] /= l; nn[2] /= l; }
+  return geometry.define({ positions, normals, indices });
 }
 
 // ---- airfield layout (measured against islandHeight; see tests) -------------
 
 /** Runway: level concrete at PAD_Y from the pad west to the departure threshold. */
 export const RUNWAY = { westX: -12, eastX: PAD_CENTER[0] + PAD_RADIUS + 0.6, width: 4.6, get length() { return this.eastX - this.westX; }, get centerX() { return (this.eastX + this.westX) / 2; } } as const;
-/** Hangar on the plateau north of the runway, doors facing the strip. */
-export const HANGAR = { x: -4.2, z: 12.2, get groundY() { return islandHeight(this.x, this.z); }, width: 5.4, depth: 3.6, height: 2.3 } as const;
-/** Radar station on the ridge north-east of the pad. */
-export const RADAR = { x: 5.4, z: 12.6, get groundY() { return islandHeight(this.x, this.z); } } as const;
-/** Maintenance deck (the generated platform) on the slope east of the pad. */
-export const SERVICE_DECK = { x: 7.6, z: 15.4, get groundY() { return islandHeight(this.x, this.z); } } as const;
+/** Hangar on the plateau north of the runway, doors facing the strip (+Z). */
+export const HANGAR = { x: -6.2, z: 10.2, width: 6.2, depth: 4.2, height: 2.1 } as const;
+/** Radar station on the open ridge west of the airfield (clear of the autopilot's low passes). */
+export const RADAR = { x: -16, z: 6, height: 5.2, yaw: 0.9 } as const;
+/** Fuel depot on the south shore below the runway, seen across the strip from the pad. */
+export const FUEL_DEPOT = { x: -6.5, z: 22.4, yaw: 0.05 } as const;
 
 const RETAINING_WALL = material.pbr({ name: "runway retaining wall", color: "#7d6a55", roughness: 0.92, metalness: 0 });
-
-/** Multi-part hangar: plinth, painted walls, oxide barrel roof, gables, door bay, trim. */
-function hangarParts(x: number, z: number, groundY: number): AuraNodeInput[] {
-  const { width: w, depth: d, height: h } = HANGAR;
-  const plinth = 0.25;
-  const base = groundY + plinth;
-  return [
-    primitives.box({ name: "hangar-plinth", material: RETAINING_WALL, castShadow: true, receiveShadow: true })
-      .position(x, groundY + plinth / 2 - 0.2, z).scale([w + 0.8, plinth + 0.4, d + 0.8]),
-    primitives.box({ name: "hangar-walls", material: HANGAR_WALL, castShadow: true, receiveShadow: true })
-      .position(x, base + h / 2, z).scale([w, h, d]),
-    primitives.cylinder({ name: "hangar-roof", material: HANGAR_ROOF, castShadow: true, receiveShadow: true })
-      // Barrel roof: axis along the hangar's length (local Y -> world X after
-      // the Z turn); a 1.0 m rise over the 3.6 m span, half sunk into the walls.
-      .position(x, base + h - 0.05, z).rotate(0, 0, Math.PI / 2).scale([1.0, w * 1.04, d * 1.04]),
-    ...[-1, 1].map((side) =>
-      primitives.box({ name: `hangar-trim-${side < 0 ? "w" : "e"}`, material: HANGAR_TRIM, castShadow: true })
-        .position(x + side * (w / 2 + 0.04), base + h / 2, z).scale([0.1, h + 0.1, d + 0.1])
-    ),
-    primitives.box({ name: "hangar-door-bay", material: HANGAR_DOOR, receiveShadow: true })
-      .position(x, base + h * 0.42, z + d / 2 + 0.02).scale([w * 0.7, h * 0.84, 0.06]),
-    ...Array.from({ length: 4 }, (_, i) =>
-      primitives.box({ name: `hangar-door-seam-${i}`, material: HANGAR_TRIM })
-        .position(x - w * 0.35 + (i + 1) * (w * 0.7) / 5, base + h * 0.42, z + d / 2 + 0.06).scale([0.04, h * 0.82, 0.03])
-    ),
-    // Apron slab from the doors to the runway shoulder.
-    primitives.box({ name: "hangar-apron", material: RUNWAY_SHOULDER, receiveShadow: true })
-      .position(x, Math.max(groundY, PAD_Y) + 0.0, (z + d / 2 + PAD_CENTER[2] - RUNWAY.width / 2) / 2)
-      .scale([w * 0.9, 0.14, PAD_CENTER[2] - RUNWAY.width / 2 - (z + d / 2) + 0.2])
-  ];
-}
 
 /** Retaining wall under the level runway where the plateau falls away west. */
 function runwayEmbankment(): AuraNodeInput[] {
   const parts: AuraNodeInput[] = [];
-  const segments = 6;
+  const segments = 8;
   const seg = RUNWAY.length / segments;
   for (let i = 0; i < segments; i += 1) {
     const cx = RUNWAY.westX + seg * (i + 0.5);
-    const low = Math.min(islandHeight(cx, PAD_CENTER[2]), islandHeight(cx, PAD_CENTER[2] - RUNWAY.width / 2), islandHeight(cx, PAD_CENTER[2] + RUNWAY.width / 2));
+    const low = Math.min(drawnGroundHeight(cx, PAD_CENTER[2]), drawnGroundHeight(cx, PAD_CENTER[2] - RUNWAY.width / 2 - 0.7), drawnGroundHeight(cx, PAD_CENTER[2] + RUNWAY.width / 2 + 0.7));
     const drop = PAD_Y - low;
-    if (drop < 0.15) continue;
+    if (drop < 0.05) continue;
     parts.push(
       primitives.box({ name: `runway-embankment-${i}`, material: RETAINING_WALL, castShadow: true, receiveShadow: true })
-        .position(cx, low + drop / 2 - 0.3, PAD_CENTER[2]).scale([seg + 0.02, drop + 0.6, RUNWAY.width + 1.6])
+        .position(cx, low + drop / 2 - 0.5, PAD_CENTER[2]).scale([seg + 0.02, drop + 1.0, RUNWAY.width + 1.6])
     );
   }
   return parts;
 }
 
+// Golden-hour sun: low in the west-south-west, behind the departure path, so
+// the chase camera sees rim-lit aircraft and long shadows across the strip.
+export const SUN = { elevationDeg: 14, azimuthDeg: 250 } as const;
+const sunDir = (() => {
+  const el = (SUN.elevationDeg * Math.PI) / 180;
+  const az = (SUN.azimuthDeg * Math.PI) / 180;
+  return [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)] as const;
+})();
+
+const OCEAN_DEEP = "#06202f";
+const OCEAN_SHALLOW = "#1f6266";
+const STACK_ROCK = material.strata({
+  colors: ["#9a6c4a", "#a47552", "#93664a", "#a0704d", "#8c6044"],
+  heightRange: [-2, 30],
+  bands: 16,
+  noise: 0.7,
+  noiseScale: 5,
+  seam: 0.06,
+  variation: 0.06,
+  slope: { angle: 38, blend: 16, flatColor: "#5f6d34" }
+});
+const ISLAND_GROUND = islandGroundMaterial();
+
 export function buildPatrolScene() {
   const terrain = buildTerrainGeometry();
-  const cliffs = buildCliffRingGeometry();
   const initialPose = patrolPoseFor({
     position: [PAD_CENTER[0], PAD_Y + 0.42, PAD_CENTER[2]],
     forward: [-1, 0, 0],
     up: [0, 1, 0]
   });
 
-  // Sea stacks and outer archipelago rocky islets around the ring course so the
-  // horizon and water surface have rich parallax from every camera heading.
-  const seaStacks: readonly { readonly pos: readonly [number, number, number]; readonly scale: readonly [number, number, number]; readonly yaw: number }[] = [
-    { pos: [-34, 2.6, -14], scale: [6.8, 6.2, 5.4], yaw: 0.4 },
-    { pos: [-38, 1.8, 16], scale: [5.5, 4.4, 6.2], yaw: 1.1 },
-    { pos: [-16, 3.1, -34], scale: [7.4, 7.0, 5.8], yaw: 2.1 },
-    { pos: [26, 2.8, -32], scale: [6.4, 5.8, 5.2], yaw: 0.8 },
-    { pos: [38, 2.4, 4], scale: [6.0, 5.2, 6.8], yaw: 1.7 },
-    { pos: [24, 2.1, 32], scale: [5.6, 4.5, 5.0], yaw: 2.6 },
-    { pos: [-18, 2.2, 32], scale: [6.2, 4.8, 5.4], yaw: 0.3 }
+  // Sea stacks: weathered sandstone columns well outside the ring course
+  // (the autopilot never flies past r = 48 m), framing the horizon.
+  const seaStacks: readonly { readonly x: number; readonly z: number; readonly r: number; readonly h: number; readonly seed: number; readonly yaw: number }[] = [
+    { x: -62, z: -26, r: 4.2, h: 24, seed: 3, yaw: 0.4 },
+    { x: -96, z: 58, r: 3.2, h: 17, seed: 7, yaw: 1.1 },
+    { x: -38, z: -66, r: 5.0, h: 28, seed: 11, yaw: 2.1 },
+    { x: 48, z: -62, r: 3.8, h: 20, seed: 13, yaw: 0.8 },
+    { x: 74, z: 6, r: 4.6, h: 25, seed: 17, yaw: 1.7 },
+    { x: 56, z: 62, r: 3.4, h: 15, seed: 19, yaw: 2.6 },
+    { x: -44, z: 68, r: 3.8, h: 19, seed: 23, yaw: 0.3 },
+    { x: -82, z: -4, r: 2.6, h: 12, seed: 29, yaw: 0.9 },
+    { x: 8, z: -84, r: 5.6, h: 32, seed: 31, yaw: 1.3 }
   ];
 
-  // Coastal pine/foliage ridge clusters framing the central peak and runway.
-  const foliageClusters: readonly { readonly x: number; readonly z: number; readonly r: number; readonly h: number }[] = [
-    { x: 3.5, z: -4.0, r: 2.8, h: 3.6 },
-    { x: 6.2, z: -1.5, r: 2.4, h: 3.2 },
-    { x: -1.8, z: -6.8, r: 3.0, h: 3.8 },
-    { x: -8.5, z: -5.2, r: 2.5, h: 3.1 },
-    { x: 8.4, z: 5.5, r: 2.6, h: 3.3 },
-    { x: 4.0, z: 10.5, r: 2.7, h: 3.0 },
-    { x: -12.5, z: 11.2, r: 2.3, h: 2.8 },
-    { x: 11.0, z: -7.5, r: 2.5, h: 3.1 }
-  ];
+  // Coastal pines: seeded clusters on the island slopes, off the airfield.
+  const rand = seededRandom(4242);
+  const pines: { x: number; z: number; h: number; y: number }[] = [];
+  for (let tries = 0; pines.length < 90 && tries < 1600; tries += 1) {
+    const a = rand() * Math.PI * 2;
+    const rr = 4 + rand() * (ISLAND_RADIUS - 6);
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    const y = drawnGroundHeight(x, z);
+    if (y < 1.2) continue;
+    if (Math.abs(z - PAD_CENTER[2]) < RUNWAY.width + 2.2 && x > RUNWAY.westX - 4 && x < RUNWAY.eastX + 3) continue;
+    if (Math.hypot(x - HANGAR.x, z - HANGAR.z) < 5.5 || Math.hypot(x - FUEL_DEPOT.x, z - FUEL_DEPOT.z) < 3.5 || Math.hypot(x - RADAR.x, z - RADAR.z) < 3) continue;
+    if (Math.hypot(x - PAD_CENTER[0], z - PAD_CENTER[2]) < 6) continue;
+    // Cluster: keep a point only near the slope noise ridges.
+    if (rand() > 0.35 + 0.5 * Math.max(0, createFbmProbe(x, z))) continue;
+    // Size variety: mostly young trees, a few tall ones.
+    const tall = rand();
+    pines.push({ x, z, h: 0.9 + tall * tall * 2.2 + rand() * 0.4, y });
+  }
+  // Layered pines: a tapering trunk and four stacked, slightly rotated and
+  // offset needle tiers in two greens (dark lower skirts, sunlit upper tiers),
+  // each tier its own instanced draw.
+  type T = { position: [number, number, number]; rotation?: [number, number, number]; scale: [number, number, number] };
+  const pineTrunks: T[] = [];
+  const pineDark: T[] = [];
+  const pineLight: T[] = [];
+  const TIERS = [
+    { at: 0.36, w: 0.58, hgt: 0.42, dark: true },
+    { at: 0.55, w: 0.47, hgt: 0.38, dark: true },
+    { at: 0.72, w: 0.35, hgt: 0.34, dark: false },
+    { at: 0.88, w: 0.22, hgt: 0.3, dark: false }
+  ] as const;
+  for (const [i, p] of pines.entries()) {
+    const lean = (((i * 37) % 11) / 11 - 0.5) * 0.08;
+    pineTrunks.push({ position: [p.x, p.y + p.h * 0.22, p.z], rotation: [lean, 0, -lean], scale: [0.1 + p.h * 0.03, p.h * 0.5, 0.1 + p.h * 0.03] });
+    TIERS.forEach((tier, k) => {
+      const jitter = ((i * 13 + k * 7) % 9) / 9;
+      const tw = p.h * tier.w * (0.9 + jitter * 0.2);
+      const entry: T = {
+        position: [p.x + lean * p.h * tier.at, p.y + p.h * tier.at, p.z - lean * p.h * tier.at],
+        rotation: [lean * 0.6, p.x * 1.7 + k * 0.9, -lean * 0.6],
+        scale: [tw, p.h * tier.hgt, tw * (0.86 + jitter * 0.2)]
+      };
+      (tier.dark ? pineDark : pineLight).push(entry);
+    });
+  }
+  // Low shrubs and grass clumps scattered around the airfield edges, hangar
+  // and slopes so the ground near the camera has texture at chase range.
+  const shrubs: T[] = [];
+  const tufts: T[] = [];
+  for (let tries = 0; (shrubs.length < 220 || tufts.length < 2400) && tries < 14000; tries += 1) {
+    const nearField = rand() < 0.6;
+    const x = nearField ? -14 + rand() * 20 : -24 + rand() * 48;
+    const z = nearField ? 6 + rand() * 14 : -6 + rand() * 32;
+    const r0 = Math.hypot(x, z);
+    if (r0 > ISLAND_RADIUS + 1) continue;
+    const y = drawnGroundHeight(x, z);
+    if (y < 0.45) continue;
+    const onStrip = Math.abs(z - PAD_CENTER[2]) < RUNWAY.width / 2 + 1.0 && x > RUNWAY.westX - 1.6 && x < RUNWAY.eastX + 0.8;
+    const onPad = Math.hypot(x - PAD_CENTER[0], z - PAD_CENTER[2]) < PAD_RADIUS + 0.8;
+    const inHangar = Math.abs(x - HANGAR.x) < HANGAR.width / 2 + 0.5 && z > HANGAR.z - HANGAR.depth / 2 - 0.5 && z < PAD_CENTER[2] - RUNWAY.width / 2;
+    const inDepot = Math.abs(x - FUEL_DEPOT.x) < 2.6 && Math.abs(z - FUEL_DEPOT.z) < 2.1;
+    if (onStrip || onPad || inHangar || inDepot) continue;
+    const yaw = rand() * Math.PI * 2;
+    if (tufts.length < 2400 && rand() < 0.75) {
+      // A clump of three tapered blades leaning out from a common root.
+      const bh = 0.22 + rand() * 0.22;
+      for (let k = 0; k < 3; k += 1) {
+        const a = yaw + (k * Math.PI * 2) / 3 + rand() * 0.6;
+        const tilt = 0.18 + rand() * 0.25;
+        tufts.push({
+          position: [x + Math.cos(a) * 0.03, y + bh * 0.45, z + Math.sin(a) * 0.03],
+          rotation: [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt],
+          scale: [0.035, bh, 0.012]
+        });
+      }
+    } else if (shrubs.length < 220) {
+      const s0 = 0.2 + rand() * 0.3;
+      shrubs.push({ position: [x, y + s0 * 0.12, z], rotation: [0, yaw, 0], scale: [s0 * 1.3, s0 * 0.75, s0 * 1.1] });
+    }
+  }
+  // Boulders scattered on the slopes and beach.
+  const boulders: { position: [number, number, number]; rotation: [number, number, number]; scale: [number, number, number] }[] = [];
+  for (let tries = 0; boulders.length < 40 && tries < 600; tries += 1) {
+    const a = rand() * Math.PI * 2;
+    const rr = 8 + rand() * (ISLAND_RADIUS + 3 - 8);
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    const y = drawnGroundHeight(x, z);
+    if (y < -0.4) continue;
+    if (Math.abs(z - PAD_CENTER[2]) < RUNWAY.width + 1.5 && x > RUNWAY.westX - 3 && x < RUNWAY.eastX + 2) continue;
+    if (Math.hypot(x - HANGAR.x, z - HANGAR.z) < 5) continue;
+    const s = 0.4 + rand() * 1.1;
+    boulders.push({ position: [x, y + s * 0.15, z], rotation: [rand() * 3, rand() * 3, rand() * 3], scale: [s * 1.3, s * 0.8, s] });
+  }
+
+  const hangar = hangarParts(HANGAR);
+  const apronTopZ = hangar.frontZ + 0.5;
+  const runwayNorthZ = PAD_CENTER[2] - RUNWAY.width / 2 - 0.6;
 
   const nodes: AuraNodeInput[] = [
-    geometry.custom(
-      geometry.define({
-        positions: terrain.positions,
-        normals: terrain.normals,
-        indices: terrain.indices
-      }),
-      { name: "island-terrain", material: ISLAND_TURF, receiveShadow: true }
-    ),
-    geometry.custom(
-      geometry.define({
-        positions: cliffs.positions,
-        normals: cliffs.normals,
-        indices: cliffs.indices
-      }),
-      { name: "island-cliff-skirt", material: CLIFF_ROCK, castShadow: true, receiveShadow: true }
-    ),
-    // Reflective ocean surface + shoreline surf collar + golden-hour specular lanes.
-    primitives
-      .plane({ name: "ocean", material: OCEAN, receiveShadow: true })
-      .rotate(-Math.PI / 2, 0, 0)
-      .scale([240, 240, 1]),
-    primitives
-      .cylinder({ name: "shoreline-foam-ring", material: SHORE_FOAM })
-      .position(0, 0.04, 0)
-      .scale([ISLAND_RADIUS * 2.06, 0.08, ISLAND_RADIUS * 2.06]),
-    // Outer islets: multi-part ochre rock stacks (tapered base, broken
-    // shoulder, scrub cap) grounded on the sea floor and rising out of the sea.
-    ...seaStacks.flatMap((stack, idx) => {
-      const [x, , z] = stack.pos;
-      const h = stack.scale[1] * 1.6;
-      const r = Math.max(stack.scale[0], stack.scale[2]) * 0.5;
-      return [
-        primitives
-          .cylinder({ name: `sea-stack-${idx}-base`, material: STACK_ROCK, castShadow: true, receiveShadow: true })
-          .position(x, -0.6 + h * 0.3, z)
-          .rotate(0, stack.yaw, 0)
-          .scale([r * 2.4, h * 0.6, r * 2.0]),
-        primitives
-          .cylinder({ name: `sea-stack-${idx}-shoulder`, material: STACK_ROCK, castShadow: true, receiveShadow: true })
-          .position(x + r * 0.3, -0.6 + h * 0.55, z - r * 0.2)
-          .rotate(0.06, stack.yaw + 0.7, -0.05)
-          .scale([r * 1.5, h * 0.5, r * 1.3]),
-        primitives
-          .sphere({ name: `sea-stack-${idx}-scrub`, material: SCRUB, castShadow: true, receiveShadow: true })
-          .position(x + r * 0.3, -0.6 + h * 0.8, z - r * 0.2)
-          .scale([r * 1.35, r * 0.22, r * 1.15])
-      ];
+    sky.gradient({
+      name: "golden hour sky",
+      zenith: "#24548c",
+      mid: { color: "#7ea7cf", blend: [0.03, 0.2] },
+      horizon: "#f3c48a",
+      ground: "#3a4a55",
+      zenithBlend: [0.18, 0.62],
+      horizonHeight: -0.01,
+      horizonSharpness: 1.4,
+      haze: { color: "#f0c391", intensity: 0.22, falloff: 10 },
+      sun: {
+        elevationDeg: SUN.elevationDeg,
+        azimuthDeg: SUN.azimuthDeg,
+        color: "#ffd9a0",
+        glow: [{ exponent: 6, intensity: 0.28 }, { exponent: 60, intensity: 0.6 }],
+        discIntensity: 6,
+        discSoftness: 0.25
+      },
+      clouds: { coverage: 0.62, speed: 0.35, color: "#ffd9b0" },
+      captureEnvironment: false,
+      affectsFog: false
     }),
-
-    // Coastal pines on the island slopes: bark trunk + two needle tiers,
-    // each rooted on the authored height field.
-    ...foliageClusters.flatMap((cluster, idx) => {
-      const groundY = islandHeight(cluster.x, cluster.z);
-      const h = cluster.h * 1.1;
-      const w = cluster.r * 0.55;
-      return [
-        primitives
-          .cylinder({ name: `pine-${idx}-trunk`, material: PINE_BARK, castShadow: true, receiveShadow: true })
-          .position(cluster.x, groundY + h * 0.22, cluster.z)
-          .scale([0.22, h * 0.44, 0.22]),
-        primitives
-          .cone({ name: `pine-${idx}-lower`, material: PINE_NEEDLES, castShadow: true, receiveShadow: true })
-          .position(cluster.x, groundY + h * 0.52, cluster.z)
-          .scale([w * 2, h * 0.62, w * 2]),
-        primitives
-          .cone({ name: `pine-${idx}-upper`, material: PINE_NEEDLES_LIGHT, castShadow: true, receiveShadow: true })
-          .position(cluster.x, groundY + h * 0.86, cluster.z)
-          .scale([w * 1.3, h * 0.48, w * 1.3])
-      ];
-    }),
+    geometry.custom(
+      geometry.define({ positions: terrain.positions, normals: terrain.normals, indices: terrain.indices }),
+      { name: "island-terrain", material: ISLAND_GROUND, castShadow: true, receiveShadow: true }
+    ),
+    world.water({
+      id: "patrol-sea",
+      name: "patrol sea",
+      kind: "ocean",
+      shape: { kind: "infinite", radius: 320 },
+      height: 0,
+      shallowColor: OCEAN_SHALLOW,
+      deepColor: OCEAN_DEEP,
+      waves: [
+        { directionDeg: 20, wavelength: 14, steepness: 0.08, speed: 0.7 },
+        { directionDeg: 70, wavelength: 7, steepness: 0.06, speed: 0.8 },
+        { directionDeg: 160, wavelength: 3.6, steepness: 0.04, speed: 0.9 },
+        { directionDeg: 250, wavelength: 2.1, steepness: 0.03, speed: 1 }
+      ],
+      normalScale: 120,
+      normalSpeed: 0.12,
+      foam: { shoreDepth: 0.5, crest: 0 },
+      reflection: "ibl",
+      refraction: { low: false, medium: false, high: false, ultra: false }
+    }) as unknown as AuraNodeInput,
+    // Weathered sandstone sea stacks out on the horizon.
+    ...seaStacks.map((stack, idx) =>
+      geometry.custom(seaStackGeometry(stack.seed, stack.r, stack.h), { name: `sea-stack-${idx}`, material: STACK_ROCK, castShadow: true, receiveShadow: true })
+        .position(stack.x, 0, stack.z).rotate(0, stack.yaw, 0)
+    ),
+    // Coastal pines (instanced: trunk + two needle tiers) and boulders.
+    instances.cylinder({ name: "pine-trunks", material: PINE_BARK, castShadow: true, receiveShadow: true, transforms: pineTrunks, params: { radiusTop: 0.35, radialSegments: 8 } }),
+    instances.cone({ name: "pine-tiers-dark", material: PINE_NEEDLES, castShadow: true, receiveShadow: true, transforms: pineDark, params: { radialSegments: 9 } }),
+    instances.cone({ name: "pine-tiers-light", material: PINE_NEEDLES_LIGHT, castShadow: true, receiveShadow: true, transforms: pineLight, params: { radialSegments: 9 } }),
+    instances.sphere({ name: "shrubs", material: SHRUB, castShadow: false, receiveShadow: true, transforms: shrubs, params: { widthSegments: 8, heightSegments: 5 } }),
+    instances.cone({ name: "grass-blades", material: TUFT, castShadow: false, receiveShadow: true, transforms: tufts, params: { radialSegments: 3 } }),
+    instances.polyhedron({ name: "boulders", material: BOULDER, castShadow: true, receiveShadow: true, transforms: boulders, params: { detail: 1, radius: 0.5 } }),
 
     ...runwayEmbankment(),
     // Runway: concrete strip on asphalt shoulders running west from the
@@ -462,26 +510,16 @@ export function buildPatrolScene() {
         .scale(0.16)
     ),
 
-    // Hangar: concrete plinth, painted sheet walls, oxide barrel roof with end
-    // gables, a dark door bay and trim, set back south of the runway.
-    ...hangarParts(HANGAR.x, HANGAR.z, HANGAR.groundY),
 
-    // Radar station: the generated patrolRadarTower, grounded on the slope
-    // north of the runway (replaces the chrome pylon and torus dish).
-    model(assets.patrolRadarTower, {
-      name: "generated-radar-tower",
-      role: "setDressing",
-      scaleMode: "fit",
-      targetHeight: 5.8,
-      castShadow: true,
-      receiveShadow: true
-    })
-      .position(RADAR.x, RADAR.groundY, RADAR.z)
-      .rotate(0, -2.4, 0),
-    primitives
-      .sphere({ name: "radar-tower-beacon", material: BEACON })
-      .position(RADAR.x, RADAR.groundY + 6.05, RADAR.z)
-      .scale(0.22),
+    // Hangar, apron, radar station, fuel depot, radio mast, windsock and the
+    // ground beacons under the ring gates: procedural multi-material assemblies.
+    ...hangar.nodes,
+    ...apronRamp(HANGAR.x, apronTopZ, hangar.floorY, runwayNorthZ, PAD_Y + 0.07, HANGAR.width * 0.82),
+    ...radarTowerParts("radar-tower", RADAR.x, RADAR.z, RADAR.height, RADAR.yaw),
+    ...fuelDepotParts("fuel-depot", FUEL_DEPOT.x, FUEL_DEPOT.z, FUEL_DEPOT.yaw),
+    ...radioMastParts("radio-mast", 13, -9, 4.5),
+    ...windsockParts(RUNWAY.westX + 2.4, PAD_CENTER[2] + RUNWAY.width / 2 + 1.6, Math.PI * 0.62),
+    ...RING_GATES.flatMap((gate) => terrainBeaconParts(`ring-${gate.index}-beacon`, gate.position[0], gate.position[2])),
     // Fuel service cart beside the apron, on the runway shoulder.
     model(assets.patrolFuelProp, {
       name: "apron-fuel-service-prop",
@@ -493,19 +531,6 @@ export function buildPatrolScene() {
     })
       .position(PAD_CENTER[0] - 2.6, PAD_Y + 0.08, PAD_CENTER[2] + RUNWAY.width / 2 + 0.9)
       .rotate(0, PAD_HEADING_YAW + 0.3, 0),
-    // The generated landing platform is the maintenance deck beside the
-    // runway (its deck is 2.2 m up on legs, so it cannot be the flush
-    // touchdown disc); it stands on the plateau east of the pad.
-    model(assets.patrolLandingPad, {
-      name: "maintenance-platform",
-      role: "setDressing",
-      scaleMode: "fit",
-      targetMaxDimension: 4.2,
-      castShadow: true,
-      receiveShadow: true
-    })
-      .position(SERVICE_DECK.x, SERVICE_DECK.groundY, SERVICE_DECK.z)
-      .rotate(0, PAD_HEADING_YAW + 0.5, 0),
     // Departure threshold beacon at the western end of the runway.
     model(assets.patrolWingPadBeacon, {
       name: "departure-threshold-beacon",
@@ -514,9 +539,9 @@ export function buildPatrolScene() {
       targetMaxDimension: 2.4,
       receiveShadow: true
     })
-      .position(RUNWAY.westX - 1.4, islandHeight(RUNWAY.westX - 1.4, PAD_CENTER[2]) + 0.04, PAD_CENTER[2])
+      .position(RUNWAY.westX - 1.4, drawnGroundHeight(RUNWAY.westX - 1.4, PAD_CENTER[2]) + 0.04, PAD_CENTER[2])
       .rotate(0, PAD_HEADING_YAW, 0),
-    // Parked wingman on the apron beside the hangar.
+    // Parked wingman on the apron in front of the hangar.
     model(assets.patrolPlaneA, {
       name: "apron-wingman-plane",
       role: "setDressing",
@@ -525,14 +550,14 @@ export function buildPatrolScene() {
       castShadow: true,
       receiveShadow: true
     })
-      .position(HANGAR.x + 4.6, HANGAR.groundY + 0.02, HANGAR.z - 1.4)
-      .rotate(0, -0.6, 0),
+      .position(RUNWAY.westX + 4.2, PAD_Y + 0.1, PAD_CENTER[2] - RUNWAY.width / 2 - 0.1)
+      .rotate(0, 0.35, 0),
 
     // Six ordered ring gates at the extracted course positions. The torus
     // ring lies in local XY; yaw turns its aperture across the flight path.
     ...RING_GATES.map((gate) =>
       primitives
-        .torus({ name: `ring-${gate.index}`, material: gate.index === 0 ? RING_ACTIVE : RING_QUEUED })
+        .torus({ name: `ring-${gate.index}`, material: gate.index === 0 ? RING_ACTIVE : RING_QUEUED, params: { tube: 0.05, tubularSegments: 16, radialSegments: 72 } })
         .position(gate.position[0], gate.position[1], gate.position[2])
         .rotate(0, gate.yaw, 0)
         .scale([gate.radius * 2, gate.radius * 2, gate.radius * 0.9])
@@ -542,7 +567,7 @@ export function buildPatrolScene() {
     primitives
       .cylinder({ name: "next-ring-beacon", material: BEACON })
       .position(RING_GATES[0]!.position[0], RING_GATES[0]!.position[1] + 6, RING_GATES[0]!.position[2])
-      .scale([0.35, 12, 0.35])
+      .scale([0.12, 12, 0.12])
       .runtime(game.runtimeNode("next-ring-beacon", { tags: ["objective-beacon"] })),
     // Player airframe (+X forward, matching the salvaged flight axes) and
     // the non-scoring ghost airframe in a pale shell.
@@ -562,19 +587,19 @@ export function buildPatrolScene() {
       .runtime(game.runtimeNode("patrol-plane", { tags: ["typed-asset", "player"] })),
     // Dynamic engine afterburner cone and wingtip contrails attached in world space each frame.
     primitives
-      .capsule({ name: "plane-afterburner", material: AFTERBURNER_MAT })
+      .capsule({ name: "plane-afterburner", material: AFTERBURNER_MAT, castShadow: false })
       .position(PAD_CENTER[0] + 1.7, PAD_Y + 0.42, PAD_CENTER[2])
-      .scale([0.28, 0.95, 0.28])
+      .scale([0.07, 0.34, 0.07])
       .runtime(game.runtimeNode("plane-afterburner", { tags: ["player-fx"] })),
     primitives
-      .cylinder({ name: "contrail-left", material: CONTRAIL_MAT })
+      .cylinder({ name: "contrail-left", material: CONTRAIL_MAT, castShadow: false })
       .position(0, -65, 0)
-      .scale([0.08, 3.2, 0.08])
+      .scale([0.03, 3.2, 0.03])
       .runtime(game.runtimeNode("contrail-left", { tags: ["player-fx"] })),
     primitives
-      .cylinder({ name: "contrail-right", material: CONTRAIL_MAT })
+      .cylinder({ name: "contrail-right", material: CONTRAIL_MAT, castShadow: false })
       .position(0, -65, 0)
-      .scale([0.08, 3.2, 0.08])
+      .scale([0.03, 3.2, 0.03])
       .runtime(game.runtimeNode("contrail-right", { tags: ["player-fx"] })),
     // Cannon rounds: one stretched emissive capsule per live round in the
     // sim pool (gameplay/rounds.ts), re-posed along its velocity each frame.
@@ -594,7 +619,7 @@ export function buildPatrolScene() {
     // Impact flashes where a round meets a drone (hit consequence in-world).
     ...Array.from({ length: IMPACT_NODE_COUNT }, (_, index) =>
       primitives
-        .sphere({ name: `round-impact-${index}`, material: IMPACT_MAT })
+        .sphere({ name: `round-impact-${index}`, material: IMPACT_MAT, castShadow: false })
         .position(0, -80 - index, 0)
         .scale(0.6)
         .runtime(game.runtimeNode(`round-impact-${index}`, { tags: ["impact"] }))
@@ -621,17 +646,12 @@ export function buildPatrolScene() {
     })
       .position(0, -60, 0)
       .runtime(game.runtimeNode("patrol-ghost", { tags: ["typed-asset", "ghost"] })),
-    // Drone pool alternating the two typed variants, parked below the sea.
+    // Drone pool alternating the two procedural variants (quad-rotor
+    // interceptor, delta scout), parked below the sea until a wave spawns.
     ...Array.from({ length: DRONE_NODE_COUNT }, (_, index) =>
-      model(index % 2 === 0 ? assets.patrolDroneA : assets.patrolDroneB, {
-        name: `drone-${index}`,
-        role: "setDressing",
-        scaleMode: "fit",
-        targetMaxDimension: 1.95,
-        castShadow: true
-      })
+      group(`drone-${index}`, droneParts(index % 2 === 0 ? "quad" : "delta"), { scale: 1.15 })
         .position(0, -60 - index, 0)
-        .runtime(game.runtimeNode(`drone-${index}`, { tags: ["typed-asset", "drone"] }))
+        .runtime(game.runtimeNode(`drone-${index}`, { tags: ["procedural", "drone"] }))
     ),
     // Return-fire orb pool.
     ...Array.from({ length: ORB_NODE_COUNT }, (_, index) =>
@@ -641,23 +661,33 @@ export function buildPatrolScene() {
         .scale(0.5)
         .runtime(game.runtimeNode(`orb-${index}`, { tags: ["orb"] }))
     ),
-    // Warm sunset rim key over the island; shadow is disabled here because
-    // looks.preset("golden-hour") already mounts the single shadowed key
-    // light permitted by the flight art-direction contract (S5).
+    // Fill from the cool sky side so shadowed faces keep detail; no shadow
+    // (the look's golden-hour key is the single shadowed light).
     lights
       .directional({
-        name: "evening sun key",
-        color: "#ffd9a8",
-        intensity: 1.45,
-        position: [-40, 28, -30],
+        name: "sky fill",
+        color: "#9cb8d8",
+        intensity: 0.35,
+        position: [-sunDir[0] * 40, 30, -sunDir[2] * 40],
         target: [0, 2, 0],
         shadow: false
       })
       .toJSON()
   ];
   return scene()
-    .background("#1b2f47")
-    .add(looks.preset(LOOK_ID))
+    .background("#d9a877")
+    .add(
+      looks.preset(LOOK_ID, {
+        sun: { elevationDeg: SUN.elevationDeg, azimuthDeg: SUN.azimuthDeg },
+        environmentIntensity: 0.75,
+        environmentRotationDeg: 0,
+        key: { color: "#ffc489", intensity: 3.1, shadow: { mapSize: 2048, softness: 2.5, fit: { center: [0, 4, 8], extent: 34, depth: 90 } } },
+        rim: { color: "#ffd2a0", intensity: 1.1, azimuthDeg: SUN.azimuthDeg - 160 },
+        fog: { color: "#e2b98e", near: 45, far: 240 },
+        grade: { contrast: 1.08, saturation: 1.08, temperature: 0.12 },
+        post: "daylight-outdoor"
+      })
+    )
     .addMany(nodes)
     .camera(
       camera.perspective({
@@ -668,6 +698,11 @@ export function buildPatrolScene() {
     );
 }
 
+const fbmProbe = createFbm2D(5, { octaves: 3, frequency: 0.09 });
+function createFbmProbe(x: number, z: number): number {
+  return fbmProbe(x, z);
+}
+
 // ---- chase rig -----------------------------------------------------------------
 
 export interface PatrolRigState {
@@ -676,12 +711,12 @@ export interface PatrolRigState {
   up: [number, number, number];
 }
 
-const RIG_BACK = 8.4;
-const RIG_UP_WORLD = 2.35;
-const RIG_UP_BODY = 0.75;
+const RIG_BACK = 6.3;
+const RIG_UP_WORLD = 1.75;
+const RIG_UP_BODY = 0.55;
 const RIG_LOOK_AHEAD = 8.5;
 const RIG_LOOK_DROP = 0.35;
-const RIG_FOV = 66;
+const RIG_FOV = 65;
 
 /** Desired chase pose for an aircraft state: trailing behind and above the
  *  nose along its forward axis, aimed ahead so the ring corridor reads. */

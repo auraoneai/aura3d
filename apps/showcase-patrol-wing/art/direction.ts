@@ -20,7 +20,7 @@ export default defineArtDirection({
       file: "references/patrol-aircraft.json",
       source: "route-local CC0 patrolWingPlane / drone family (scripts/build-models.mjs) staged in aura.assets.json",
       licence: "reference-only",
-      why: "The authored +X-forward stunt plane and quad-rotor drone silhouettes the fresh single-path scene flies"
+      why: "The authored +X-forward stunt plane and the procedural quad-rotor / delta drone silhouettes the scene flies"
     },
     {
       file: "references/ring-gates.json",
@@ -42,19 +42,17 @@ export default defineArtDirection({
     exposureEV: 0.1
   },
   framing: { rig: "flight", subjectHeightFraction: [0.12, 0.3], fovDeg: [65, 73], mobile: "landscape" },
-  // Every model src/scene.ts mounts, all route-local fal.ai Idol assets
-  // admitted in apps/showcase-patrol-wing/aura.assets.json: the hero
-  // patrolPlaneB (curated over A/C on measured axes), the parked wingman A,
-  // the two drone variants, landing pad, radar tower, fuel service prop and
-  // the procedural pad beacon. Island terrain, ocean and ring gates are
-  // authored geometry over the extracted course data.
+  // Every model src/scene.ts mounts, all route-local assets admitted in
+  // apps/showcase-patrol-wing/aura.assets.json: the hero patrolPlaneB
+  // (curated over A/C on measured axes), the parked wingman A, the fuel
+  // service prop and the procedural pad beacon. The drones, radar tower,
+  // hangar, fuel depot, sea stacks and terrain are multi-part procedural
+  // assemblies (src/structures.ts, src/scene.ts); the generated drone, radar
+  // and landing-pad GLBs read as shard meshes at gameplay distance and are
+  // no longer mounted.
   assets: [
     { role: "vehicle", assetKey: "patrolPlaneB", minTriangles: 2000, maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
     { role: "prop", assetKey: "patrolPlaneA", minTriangles: 2000, maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
-    { role: "enemy", assetKey: "patrolDroneA", minTriangles: 2000, maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
-    { role: "enemy", assetKey: "patrolDroneB", minTriangles: 2000, maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "patrolLandingPad", maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "patrolRadarTower", maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
     { role: "prop", assetKey: "patrolFuelProp", maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 },
     { role: "prop", assetKey: "patrolWingPadBeacon", maxTriangles: 300, textureSet: "BC", maxTextureSize: 512 }
   ],
@@ -72,10 +70,10 @@ export default defineArtDirection({
     { event: "drone-destroyed", cue: "air-burst", variants: 2 },
     { event: "ring-clear", cue: "gate-chime", variants: 2 }
   ],
-  signatureEffect: "Golden-hour look over a real ocean plane to the horizon, an authored island heightfield, and emissive ring gates threading the sortie.",
+  signatureEffect: "Low golden-hour sun over a Gerstner ocean with sandstone sea stacks, a noise-textured island airbase, and emissive ring gates threading the sortie.",
   standIns: [
-    { feature: "K1 sunset-ocean HDRI + PRD 10 ocean (golden-hour look + PBR ocean plane stand in)", file: "src/scene.ts", request: "R-14-13", removeWhen: "ocean preset + sunset HDRI admitted" },
-    { feature: "K3 island splat terrain (authored heightfield triangulation stands in)", file: "src/scene.ts", request: "R-14-13", removeWhen: "K3 terrain splat admitted" },
+    { feature: "K1 sunset-ocean HDRI (golden-hour look HDRI + stylised sunset sky stand in)", file: "src/scene.ts", request: "R-14-13", removeWhen: "sunset-ocean HDRI admitted" },
+    { feature: "K3 island splat terrain (procedural grass/rock/sand ground shader stands in)", file: "src/world-materials.ts", request: "R-14-13", removeWhen: "K3 terrain splat admitted" },
     { feature: "K9 explosion clips (pool fx bursts stand in)", file: "src/main.ts", request: "R-14-07", removeWhen: "K9 flipbooks admitted" },
     { feature: "K8 prop-plane RPM set (sfx-pack ambience loop stands in)", file: "src/main.ts", request: "R-14-09", removeWhen: "K8 engine loops admitted" }
   ],

@@ -1,7 +1,7 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-bank-shot/art/direction.ts",
-  "sourceSha256": "c5ae8e3926a94dbc1b2162812b6531d34d18f7ee562ebda094c5925032a28eb5",
+  "sourceSha256": "f3e8c62cbcf9dd2c48e5148ca9332fb62c4777e2d6d086e4284461fee72123b6",
   "id": "showcase-bank-shot",
   "genre": "billiards",
   "signatureEffect": "One pendant spot as the only shadow caster; room luminance falls below 5% of table luminance beyond 3 m.",
@@ -25,17 +25,17 @@
       {
         "type": "spot",
         "shadow": true,
-        "intensity": 300
+        "intensity": 52
       },
       {
         "type": "point",
         "shadow": false,
-        "intensity": 1.8
+        "intensity": 0.7
       },
       {
         "type": "point",
         "shadow": false,
-        "intensity": 1.1
+        "intensity": 1.3
       }
     ],
     "hasAmbient": false,
@@ -44,13 +44,6 @@
       "background": true
     },
     "models": [
-      {
-        "assetKey": "bankShotTable",
-        "triangles": 0,
-        "textures": 0,
-        "unlit": false,
-        "overridesTextures": false
-      },
       {
         "assetKey": "bankCueRack",
         "triangles": 0,
@@ -73,21 +66,7 @@
         "overridesTextures": false
       },
       {
-        "assetKey": "bankChalkSet",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
         "assetKey": "bankShotBall00",
-        "triangles": 0,
-        "textures": 0,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "bankShotCue",
         "triangles": 0,
         "textures": 0,
         "unlit": false,
@@ -102,12 +81,12 @@
       },
       {
         "name": "cushion-nose-felt",
-        "node": "cushion-north",
+        "node": "cushion-north-west",
         "practical": false
       },
       {
         "name": "cushion-nose-felt",
-        "node": "cushion-south",
+        "node": "cushion-north-east",
         "practical": false
       },
       {
@@ -117,97 +96,187 @@
       },
       {
         "name": "cushion-nose-felt",
+        "node": "cushion-south-west",
+        "practical": false
+      },
+      {
+        "name": "cushion-nose-felt",
+        "node": "cushion-south-east",
+        "practical": false
+      },
+      {
+        "name": "cushion-nose-felt",
         "node": "cushion-east",
         "practical": false
       },
       {
-        "name": "mahogany-rail-lacquer",
-        "node": "rail-north",
+        "name": "walnut-rail",
+        "node": "rail-walnut",
         "practical": false
       },
       {
-        "name": "mahogany-rail-lacquer",
-        "node": "rail-south",
+        "name": "mother-of-pearl-sight",
+        "node": "rail-sights-pearl",
         "practical": false
       },
       {
-        "name": "mahogany-rail-lacquer",
-        "node": "rail-west",
+        "name": "pocket-casting-polished-brass",
+        "node": "pocket-casting-corner-north-west",
         "practical": false
       },
       {
-        "name": "mahogany-rail-lacquer",
-        "node": "rail-east",
+        "name": "pocket-drop-leather",
+        "node": "pocket-leather-corner-north-west",
         "practical": false
       },
       {
-        "name": "walnut-cabinet-lacquer",
-        "node": "table-body",
+        "name": "pocket-throat-shadow",
+        "node": "pocket-throat-corner-north-west",
         "practical": false
       },
       {
-        "name": "pocket-well-leather",
-        "node": "pocket-corner-north-west",
+        "name": "pocket-casting-polished-brass",
+        "node": "pocket-casting-corner-north-east",
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "pocket-brass-corner-north-west",
+        "name": "pocket-drop-leather",
+        "node": "pocket-leather-corner-north-east",
         "practical": false
       },
       {
-        "name": "pocket-well-leather",
-        "node": "pocket-corner-north-east",
+        "name": "pocket-throat-shadow",
+        "node": "pocket-throat-corner-north-east",
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "pocket-brass-corner-north-east",
+        "name": "pocket-casting-polished-brass",
+        "node": "pocket-casting-corner-south-west",
         "practical": false
       },
       {
-        "name": "pocket-well-leather",
-        "node": "pocket-corner-south-west",
+        "name": "pocket-drop-leather",
+        "node": "pocket-leather-corner-south-west",
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "pocket-brass-corner-south-west",
+        "name": "pocket-throat-shadow",
+        "node": "pocket-throat-corner-south-west",
         "practical": false
       },
       {
-        "name": "pocket-well-leather",
-        "node": "pocket-corner-south-east",
+        "name": "pocket-casting-polished-brass",
+        "node": "pocket-casting-corner-south-east",
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "pocket-brass-corner-south-east",
+        "name": "pocket-drop-leather",
+        "node": "pocket-leather-corner-south-east",
         "practical": false
       },
       {
-        "name": "pocket-well-leather",
-        "node": "pocket-side-north",
+        "name": "pocket-throat-shadow",
+        "node": "pocket-throat-corner-south-east",
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "pocket-brass-side-north",
+        "name": "pocket-casting-polished-brass",
+        "node": "pocket-casting-side-north",
         "practical": false
       },
       {
-        "name": "pocket-well-leather",
-        "node": "pocket-side-south",
+        "name": "pocket-drop-leather",
+        "node": "pocket-leather-side-north",
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "pocket-brass-side-south",
+        "name": "pocket-throat-shadow",
+        "node": "pocket-throat-side-north",
         "practical": false
       },
       {
-        "name": "billiard-hall-floor",
+        "name": "pocket-casting-polished-brass",
+        "node": "pocket-casting-side-south",
+        "practical": false
+      },
+      {
+        "name": "pocket-drop-leather",
+        "node": "pocket-leather-side-south",
+        "practical": false
+      },
+      {
+        "name": "pocket-throat-shadow",
+        "node": "pocket-throat-side-south",
+        "practical": false
+      },
+      {
+        "name": "walnut-apron",
+        "node": "table-apron",
+        "practical": false
+      },
+      {
+        "name": "walnut-apron",
+        "node": "table-facing-0--1",
+        "practical": false
+      },
+      {
+        "name": "walnut-apron",
+        "node": "table-facing-0-1",
+        "practical": false
+      },
+      {
+        "name": "walnut-apron-side",
+        "node": "table-facing--1-0",
+        "practical": false
+      },
+      {
+        "name": "walnut-apron-side",
+        "node": "table-facing-1-0",
+        "practical": false
+      },
+      {
+        "name": "aged-brass",
+        "node": "table-apron-moulding",
+        "practical": false
+      },
+      {
+        "name": "walnut-leg",
+        "node": "table-leg--1.3--0.78",
+        "practical": false
+      },
+      {
+        "name": "walnut-leg",
+        "node": "table-leg-1.3--0.78",
+        "practical": false
+      },
+      {
+        "name": "walnut-leg",
+        "node": "table-leg--1.3-0.78",
+        "practical": false
+      },
+      {
+        "name": "walnut-leg",
+        "node": "table-leg-1.3-0.78",
+        "practical": false
+      },
+      {
+        "name": "walnut-leg",
+        "node": "table-leg-0--0.78",
+        "practical": false
+      },
+      {
+        "name": "walnut-leg",
+        "node": "table-leg-0-0.78",
+        "practical": false
+      },
+      {
+        "name": "oak-board-floor",
         "node": "hall-floor",
+        "practical": false
+      },
+      {
+        "name": "hall-rug-wool",
+        "node": "hall-rug",
         "practical": false
       },
       {
@@ -215,141 +284,197 @@
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "lamp-bar-brass",
+        "name": "hall-brick",
+        "node": "hall-wall-north-brick",
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "lamp-bar-finial-west",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-bar-finial-east",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-chain-west",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-chain-east",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-stem-0",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-cap-0",
-        "practical": false
-      },
-      {
-        "name": "lamp-shade-green-enamel",
-        "node": "lamp-shade-0",
-        "practical": false
-      },
-      {
-        "name": "lamp-shade-lining",
-        "node": "lamp-shade-lining-0",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-shade-rim-0",
-        "practical": false
-      },
-      {
-        "name": "lamp-bulb-practical",
-        "node": "lamp-bulb-0",
-        "emissiveIntensity": 3.2,
-        "practical": true
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-stem-1",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-cap-1",
-        "practical": false
-      },
-      {
-        "name": "lamp-shade-green-enamel",
-        "node": "lamp-shade-1",
-        "practical": false
-      },
-      {
-        "name": "lamp-shade-lining",
-        "node": "lamp-shade-lining-1",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-shade-rim-1",
-        "practical": false
-      },
-      {
-        "name": "lamp-bulb-practical",
-        "node": "lamp-bulb-1",
-        "emissiveIntensity": 3.2,
-        "practical": true
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-stem-2",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-cap-2",
-        "practical": false
-      },
-      {
-        "name": "lamp-shade-green-enamel",
-        "node": "lamp-shade-2",
-        "practical": false
-      },
-      {
-        "name": "lamp-shade-lining",
-        "node": "lamp-shade-lining-2",
-        "practical": false
-      },
-      {
-        "name": "pocket-collar-brass",
-        "node": "lamp-shade-rim-2",
-        "practical": false
-      },
-      {
-        "name": "lamp-bulb-practical",
-        "node": "lamp-bulb-2",
-        "emissiveIntensity": 3.2,
-        "practical": true
-      },
-      {
-        "name": "walnut-cabinet-lacquer",
+        "name": "walnut-wainscot",
         "node": "hall-wainscot-north",
         "practical": false
       },
       {
-        "name": "pocket-collar-brass",
-        "node": "hall-wainscot-rail",
+        "name": "aged-brass",
+        "node": "hall-chair-rail-north",
         "practical": false
       },
       {
-        "name": "mahogany-rail-lacquer",
+        "name": "walnut-shelf",
+        "node": "hall-skirting-north",
+        "practical": false
+      },
+      {
+        "name": "hall-brick-east",
+        "node": "hall-wall-east-brick",
+        "practical": false
+      },
+      {
+        "name": "walnut-wainscot",
+        "node": "hall-wainscot-east",
+        "practical": false
+      },
+      {
+        "name": "aged-brass",
+        "node": "hall-chair-rail-east",
+        "practical": false
+      },
+      {
+        "name": "walnut-panel",
+        "node": "hall-wainscot-panels",
+        "practical": false
+      },
+      {
+        "name": "walnut-shelf",
         "node": "hall-scoreboard-frame",
         "practical": false
       },
       {
-        "name": "pocket-well-leather",
-        "node": "hall-scoreboard-slate",
+        "name": "scoreboard-felt",
+        "node": "hall-scoreboard-felt",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-scoreboard-wire-0",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-scoreboard-wire-1",
+        "practical": false
+      },
+      {
+        "name": "score-bead",
+        "node": "hall-scoreboard-beads",
+        "practical": false
+      },
+      {
+        "name": "walnut-shelf",
+        "node": "hall-bar-shelf-0",
+        "practical": false
+      },
+      {
+        "name": "walnut-shelf",
+        "node": "hall-bar-shelf-1",
+        "practical": false
+      },
+      {
+        "name": "walnut-shelf",
+        "node": "hall-bar-shelf-2",
+        "practical": false
+      },
+      {
+        "name": "bottle-glass",
+        "node": "hall-bar-bottles",
+        "practical": false
+      },
+      {
+        "name": "walnut-wainscot",
+        "node": "hall-bar-backboard",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-sconce-plate--1.80",
+        "practical": false
+      },
+      {
+        "name": "sconce-glass",
+        "node": "hall-sconce-shade--1.80",
+        "practical": false
+      },
+      {
+        "name": "sconce-bulb-practical",
+        "node": "hall-sconce-bulb--1.80",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "name": "lamp-brass",
+        "node": "hall-sconce-plate-0.70",
+        "practical": false
+      },
+      {
+        "name": "sconce-glass",
+        "node": "hall-sconce-shade-0.70",
+        "practical": false
+      },
+      {
+        "name": "sconce-bulb-practical",
+        "node": "hall-sconce-bulb-0.70",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "name": "lamp-canopy-green-enamel",
+        "node": "lamp-canopy",
+        "practical": false
+      },
+      {
+        "name": "lamp-canopy-lining",
+        "node": "lamp-canopy-lining",
+        "practical": false
+      },
+      {
+        "name": "lamp-diffuser-practical",
+        "node": "lamp-diffuser",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "lamp-opal-band-practical",
+        "node": "lamp-glow-band",
+        "emissiveIntensity": 1.3,
+        "practical": true
+      },
+      {
+        "name": "lamp-trim-brass",
+        "node": "lamp-trim-lower",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "lamp-trim-upper",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "lamp-finial--1",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "lamp-hanger--1",
+        "practical": false
+      },
+      {
+        "name": "aged-brass",
+        "node": "lamp-chain--1",
+        "practical": false
+      },
+      {
+        "name": "aged-brass",
+        "node": "lamp-ceiling-rose--1",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "lamp-finial-1",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "lamp-hanger-1",
+        "practical": false
+      },
+      {
+        "name": "aged-brass",
+        "node": "lamp-chain-1",
+        "practical": false
+      },
+      {
+        "name": "aged-brass",
+        "node": "lamp-ceiling-rose-1",
         "practical": false
       },
       {
@@ -358,78 +483,123 @@
         "practical": false
       },
       {
-        "name": "ball-01-clearcoat",
+        "name": "ball-01-resin",
         "node": "ball-01",
         "practical": false
       },
       {
-        "name": "ball-02-clearcoat",
+        "name": "ball-02-resin",
         "node": "ball-02",
         "practical": false
       },
       {
-        "name": "ball-03-clearcoat",
+        "name": "ball-03-resin",
         "node": "ball-03",
         "practical": false
       },
       {
-        "name": "ball-04-clearcoat",
+        "name": "ball-04-resin",
         "node": "ball-04",
         "practical": false
       },
       {
-        "name": "ball-05-clearcoat",
+        "name": "ball-05-resin",
         "node": "ball-05",
         "practical": false
       },
       {
-        "name": "ball-06-clearcoat",
+        "name": "ball-06-resin",
         "node": "ball-06",
         "practical": false
       },
       {
-        "name": "ball-07-clearcoat",
+        "name": "ball-07-resin",
         "node": "ball-07",
         "practical": false
       },
       {
-        "name": "ball-08-clearcoat",
+        "name": "ball-08-resin",
         "node": "ball-08",
         "practical": false
       },
       {
-        "name": "ball-09-clearcoat",
+        "name": "ball-09-resin",
         "node": "ball-09",
         "practical": false
       },
       {
-        "name": "ball-10-clearcoat",
+        "name": "ball-10-resin",
         "node": "ball-10",
         "practical": false
       },
       {
-        "name": "ball-11-clearcoat",
+        "name": "ball-11-resin",
         "node": "ball-11",
         "practical": false
       },
       {
-        "name": "ball-12-clearcoat",
+        "name": "ball-12-resin",
         "node": "ball-12",
         "practical": false
       },
       {
-        "name": "ball-13-clearcoat",
+        "name": "ball-13-resin",
         "node": "ball-13",
         "practical": false
       },
       {
-        "name": "ball-14-clearcoat",
+        "name": "ball-14-resin",
         "node": "ball-14",
         "practical": false
       },
       {
-        "name": "ball-15-clearcoat",
+        "name": "ball-15-resin",
         "node": "ball-15",
+        "practical": false
+      },
+      {
+        "name": "cue-tip-chalked",
+        "node": "cue-tip",
+        "practical": false
+      },
+      {
+        "name": "cue-ferrule-ivory",
+        "node": "cue-ferrule",
+        "practical": false
+      },
+      {
+        "name": "cue-shaft-maple",
+        "node": "cue-shaft",
+        "practical": false
+      },
+      {
+        "name": "cue-joint-steel",
+        "node": "cue-joint",
+        "practical": false
+      },
+      {
+        "name": "cue-forearm-ebony",
+        "node": "cue-forearm",
+        "practical": false
+      },
+      {
+        "name": "cue-wrap-linen",
+        "node": "cue-wrap",
+        "practical": false
+      },
+      {
+        "name": "lamp-brass",
+        "node": "cue-ring",
+        "practical": false
+      },
+      {
+        "name": "cue-butt-walnut",
+        "node": "cue-butt",
+        "practical": false
+      },
+      {
+        "name": "cue-bumper-rubber",
+        "node": "cue-bumper",
         "practical": false
       },
       {
@@ -514,28 +684,10 @@
     },
     "assets": [
       {
-        "role": "hero",
-        "assetKey": "bankShotTable",
-        "kit": "K4",
-        "maxTriangles": 40000,
-        "minTriangles": 1000,
-        "textureSet": "BC+N+ORM",
-        "maxTextureSize": 2048
-      },
-      {
         "role": "prop",
         "assetKey": "bankShotBall00",
         "kit": "K4",
         "maxTriangles": 32000,
-        "minTriangles": 200,
-        "textureSet": "BC+N+ORM",
-        "maxTextureSize": 1024
-      },
-      {
-        "role": "prop",
-        "assetKey": "bankShotCue",
-        "kit": "K4",
-        "maxTriangles": 8000,
         "minTriangles": 200,
         "textureSet": "BC+N+ORM",
         "maxTextureSize": 1024
@@ -559,14 +711,6 @@
       {
         "role": "prop",
         "assetKey": "bankLoungeSeat",
-        "maxTriangles": 10000,
-        "minTriangles": 4000,
-        "textureSet": "BC+N+ORM",
-        "maxTextureSize": 1024
-      },
-      {
-        "role": "prop",
-        "assetKey": "bankChalkSet",
         "maxTriangles": 10000,
         "minTriangles": 4000,
         "textureSet": "BC+N+ORM",

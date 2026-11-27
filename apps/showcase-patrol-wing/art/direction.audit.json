@@ -1,10 +1,10 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-patrol-wing/art/direction.ts",
-  "sourceSha256": "f237f8f2b408e77f5598ee0cb07d931be2af321e97ad4dbc414e7fbd9ad5040b",
+  "sourceSha256": "821dab67f4b7841a6e83611758b77ee3443724a1e67867df34b5fa467531be5c",
   "id": "showcase-patrol-wing",
   "genre": "flight",
-  "signatureEffect": "Golden-hour look over a real ocean plane to the horizon, an authored island heightfield, and emissive ring gates threading the sortie.",
+  "signatureEffect": "Low golden-hour sun over a Gerstner ocean with sandstone sea stacks, a noise-textured island airbase, and emissive ring gates threading the sortie.",
   "palette": {
     "primary": [
       "#0d2237",
@@ -25,12 +25,17 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 2.6
+        "intensity": 3.1
       },
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 1.45
+        "intensity": 1.1
+      },
+      {
+        "type": "directional",
+        "shadow": false,
+        "intensity": 0.35
       }
     ],
     "hasAmbient": false,
@@ -40,21 +45,7 @@
     },
     "models": [
       {
-        "assetKey": "patrolRadarTower",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
         "assetKey": "patrolFuelProp",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolLandingPad",
         "triangles": 0,
         "textures": 3,
         "unlit": false,
@@ -87,357 +78,76 @@
         "textures": 3,
         "unlit": false,
         "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneA",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneB",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneA",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneB",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneA",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneB",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneA",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneB",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneA",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneB",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneA",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneB",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneA",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneB",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "patrolDroneA",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
       }
     ],
     "materials": [
       {
-        "name": "island coastal turf",
         "node": "island-terrain",
         "practical": false
       },
       {
-        "name": "archipelago cliff rock",
-        "node": "island-cliff-skirt",
+        "node": "sea-stack-0",
         "practical": false
       },
       {
-        "name": "archipelago ocean",
-        "node": "ocean",
+        "node": "sea-stack-1",
         "practical": false
       },
       {
-        "name": "shoreline surf",
-        "node": "shoreline-foam-ring",
+        "node": "sea-stack-2",
         "practical": false
       },
       {
-        "name": "islet ochre rock",
-        "node": "sea-stack-0-base",
+        "node": "sea-stack-3",
         "practical": false
       },
       {
-        "name": "islet ochre rock",
-        "node": "sea-stack-0-shoulder",
+        "node": "sea-stack-4",
         "practical": false
       },
       {
-        "name": "islet scrub",
-        "node": "sea-stack-0-scrub",
+        "node": "sea-stack-5",
         "practical": false
       },
       {
-        "name": "islet ochre rock",
-        "node": "sea-stack-1-base",
+        "node": "sea-stack-6",
         "practical": false
       },
       {
-        "name": "islet ochre rock",
-        "node": "sea-stack-1-shoulder",
+        "node": "sea-stack-7",
         "practical": false
       },
       {
-        "name": "islet scrub",
-        "node": "sea-stack-1-scrub",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-2-base",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-2-shoulder",
-        "practical": false
-      },
-      {
-        "name": "islet scrub",
-        "node": "sea-stack-2-scrub",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-3-base",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-3-shoulder",
-        "practical": false
-      },
-      {
-        "name": "islet scrub",
-        "node": "sea-stack-3-scrub",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-4-base",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-4-shoulder",
-        "practical": false
-      },
-      {
-        "name": "islet scrub",
-        "node": "sea-stack-4-scrub",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-5-base",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-5-shoulder",
-        "practical": false
-      },
-      {
-        "name": "islet scrub",
-        "node": "sea-stack-5-scrub",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-6-base",
-        "practical": false
-      },
-      {
-        "name": "islet ochre rock",
-        "node": "sea-stack-6-shoulder",
-        "practical": false
-      },
-      {
-        "name": "islet scrub",
-        "node": "sea-stack-6-scrub",
+        "node": "sea-stack-8",
         "practical": false
       },
       {
         "name": "pine bark",
-        "node": "pine-0-trunk",
+        "node": "pine-trunks",
         "practical": false
       },
       {
-        "name": "pine needles",
-        "node": "pine-0-lower",
-        "practical": false
-      },
-      {
-        "name": "pine needles sunlit",
-        "node": "pine-0-upper",
-        "practical": false
-      },
-      {
-        "name": "pine bark",
-        "node": "pine-1-trunk",
-        "practical": false
-      },
-      {
-        "name": "pine needles",
-        "node": "pine-1-lower",
+        "name": "pine needles shade",
+        "node": "pine-tiers-dark",
         "practical": false
       },
       {
         "name": "pine needles sunlit",
-        "node": "pine-1-upper",
+        "node": "pine-tiers-light",
         "practical": false
       },
       {
-        "name": "pine bark",
-        "node": "pine-2-trunk",
+        "name": "coastal shrub",
+        "node": "shrubs",
         "practical": false
       },
       {
-        "name": "pine needles",
-        "node": "pine-2-lower",
+        "name": "grass blade",
+        "node": "grass-blades",
         "practical": false
       },
       {
-        "name": "pine needles sunlit",
-        "node": "pine-2-upper",
-        "practical": false
-      },
-      {
-        "name": "pine bark",
-        "node": "pine-3-trunk",
-        "practical": false
-      },
-      {
-        "name": "pine needles",
-        "node": "pine-3-lower",
-        "practical": false
-      },
-      {
-        "name": "pine needles sunlit",
-        "node": "pine-3-upper",
-        "practical": false
-      },
-      {
-        "name": "pine bark",
-        "node": "pine-4-trunk",
-        "practical": false
-      },
-      {
-        "name": "pine needles",
-        "node": "pine-4-lower",
-        "practical": false
-      },
-      {
-        "name": "pine needles sunlit",
-        "node": "pine-4-upper",
-        "practical": false
-      },
-      {
-        "name": "pine bark",
-        "node": "pine-5-trunk",
-        "practical": false
-      },
-      {
-        "name": "pine needles",
-        "node": "pine-5-lower",
-        "practical": false
-      },
-      {
-        "name": "pine needles sunlit",
-        "node": "pine-5-upper",
-        "practical": false
-      },
-      {
-        "name": "pine bark",
-        "node": "pine-6-trunk",
-        "practical": false
-      },
-      {
-        "name": "pine needles",
-        "node": "pine-6-lower",
-        "practical": false
-      },
-      {
-        "name": "pine needles sunlit",
-        "node": "pine-6-upper",
-        "practical": false
-      },
-      {
-        "name": "pine bark",
-        "node": "pine-7-trunk",
-        "practical": false
-      },
-      {
-        "name": "pine needles",
-        "node": "pine-7-lower",
-        "practical": false
-      },
-      {
-        "name": "pine needles sunlit",
-        "node": "pine-7-upper",
+        "node": "boulders",
         "practical": false
       },
       {
@@ -468,6 +178,16 @@
       {
         "name": "runway retaining wall",
         "node": "runway-embankment-5",
+        "practical": false
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "runway-embankment-6",
+        "practical": false
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "runway-embankment-7",
         "practical": false
       },
       {
@@ -648,12 +368,12 @@
         "practical": true
       },
       {
-        "name": "runway retaining wall",
+        "name": "base concrete stained",
         "node": "hangar-plinth",
         "practical": false
       },
       {
-        "name": "hangar painted sheet",
+        "name": "hangar painted sheet cream",
         "node": "hangar-walls",
         "practical": false
       },
@@ -663,109 +383,1876 @@
         "practical": false
       },
       {
-        "name": "hangar trim",
-        "node": "hangar-trim-w",
+        "name": "hangar painted sheet cream",
+        "node": "hangar-gable-w",
         "practical": false
       },
       {
-        "name": "hangar trim",
-        "node": "hangar-trim-e",
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-0",
         "practical": false
       },
       {
-        "name": "hangar door dark",
-        "node": "hangar-door-bay",
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-w-rib-1",
         "practical": false
       },
       {
-        "name": "hangar trim",
-        "node": "hangar-door-seam-0",
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-2",
         "practical": false
       },
       {
-        "name": "hangar trim",
-        "node": "hangar-door-seam-1",
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-w-rib-3",
         "practical": false
       },
       {
-        "name": "hangar trim",
-        "node": "hangar-door-seam-2",
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-4",
         "practical": false
       },
       {
-        "name": "hangar trim",
-        "node": "hangar-door-seam-3",
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-w-rib-5",
         "practical": false
       },
       {
-        "name": "runway asphalt shoulder",
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-6",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-w-rib-7",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-8",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-w-rib-9",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-10",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-w-rib-11",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-12",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-w-rib-13",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-14",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-w-rib-15",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-w-rib-16",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-0",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-2",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-3",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-4",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-4",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-5",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-5",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-6",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-6",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-7",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-7",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-8",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-8",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-9",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-9",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-10",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-10",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-truss-11",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-web-11",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-eave",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-post-n",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-post-s",
+        "practical": false
+      },
+      {
+        "name": "hangar oxide roof",
+        "node": "hangar-end-w-base",
+        "practical": false
+      },
+      {
+        "name": "window glass",
+        "node": "hangar-end-w-window",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-vent-frame",
+        "practical": false
+      },
+      {
+        "name": "hangar door panel olive",
+        "node": "hangar-end-w-door",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-door-frame",
+        "practical": false
+      },
+      {
+        "name": "apron lamp amber",
+        "node": "hangar-end-w-door-lamp",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-roller",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-louvre-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-mullion-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-roller-slat-0",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-louvre-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-mullion-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-roller-slat-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-louvre-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-mullion-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-roller-slat-2",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-louvre-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-mullion-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-roller-slat-3",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-w-louvre-4",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-mullion-4",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-w-roller-slat-4",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-gable-e",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-0",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-e-rib-1",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-2",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-e-rib-3",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-4",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-e-rib-5",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-6",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-e-rib-7",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-8",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-e-rib-9",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-10",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-e-rib-11",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-12",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-e-rib-13",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-14",
+        "practical": false
+      },
+      {
+        "name": "hangar sheet rib shade",
+        "node": "hangar-end-e-rib-15",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet cream",
+        "node": "hangar-end-e-rib-16",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-0",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-2",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-3",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-4",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-4",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-5",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-5",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-6",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-6",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-7",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-7",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-8",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-8",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-9",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-9",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-10",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-10",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-truss-11",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-web-11",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-eave",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-post-n",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-post-s",
+        "practical": false
+      },
+      {
+        "name": "hangar oxide roof",
+        "node": "hangar-end-e-base",
+        "practical": false
+      },
+      {
+        "name": "window glass",
+        "node": "hangar-end-e-window",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-vent-frame",
+        "practical": false
+      },
+      {
+        "name": "hangar door panel olive",
+        "node": "hangar-end-e-door",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-door-frame",
+        "practical": false
+      },
+      {
+        "name": "apron lamp amber",
+        "node": "hangar-end-e-door-lamp",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-roller",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-louvre-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-mullion-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-roller-slat-0",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-louvre-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-mullion-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-roller-slat-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-louvre-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-mullion-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-roller-slat-2",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-louvre-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-mullion-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-roller-slat-3",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-end-e-louvre-4",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-mullion-4",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-end-e-roller-slat-4",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-rib-0",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-rib-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-rib-2",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-rib-3",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-rib-4",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-0-n",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-0-s",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-1-n",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-1-s",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-2-n",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-2-s",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-3-n",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-3-s",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-4-n",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-4-s",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-5-n",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-5-s",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-6-n",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-pilaster-6-s",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-eave-beam",
+        "practical": false
+      },
+      {
+        "name": "hangar interior shadow",
+        "node": "hangar-door-interior",
+        "practical": false
+      },
+      {
+        "name": "hangar door panel olive",
+        "node": "hangar-door-panel-0",
+        "practical": false
+      },
+      {
+        "name": "window glass",
+        "node": "hangar-door-window-0",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-door-brace-0",
+        "practical": false
+      },
+      {
+        "name": "hangar door panel olive",
+        "node": "hangar-door-panel-1",
+        "practical": false
+      },
+      {
+        "name": "window glass",
+        "node": "hangar-door-window-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-door-brace-1",
+        "practical": false
+      },
+      {
+        "name": "hangar door panel olive",
+        "node": "hangar-door-panel-2",
+        "practical": false
+      },
+      {
+        "name": "window glass",
+        "node": "hangar-door-window-2",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-door-brace-2",
+        "practical": false
+      },
+      {
+        "name": "hangar door panel olive",
+        "node": "hangar-door-panel-3",
+        "practical": false
+      },
+      {
+        "name": "window glass",
+        "node": "hangar-door-window-3",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "hangar-door-brace-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-door-rail",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe amber",
+        "node": "hangar-sill-stripe-0",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe black",
+        "node": "hangar-sill-stripe-1",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe amber",
+        "node": "hangar-sill-stripe-2",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe black",
+        "node": "hangar-sill-stripe-3",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe amber",
+        "node": "hangar-sill-stripe-4",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe black",
+        "node": "hangar-sill-stripe-5",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe amber",
+        "node": "hangar-sill-stripe-6",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe black",
+        "node": "hangar-sill-stripe-7",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe amber",
+        "node": "hangar-sill-stripe-8",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe black",
+        "node": "hangar-sill-stripe-9",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe amber",
+        "node": "hangar-sill-stripe-10",
+        "practical": false
+      },
+      {
+        "name": "hazard stripe black",
+        "node": "hangar-sill-stripe-11",
+        "practical": false
+      },
+      {
+        "name": "hangar sign board",
+        "node": "hangar-sign-board",
+        "practical": false
+      },
+      {
+        "name": "hangar sign lettering",
+        "node": "hangar-sign-text",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-lamp-arm--1",
+        "practical": false
+      },
+      {
+        "name": "apron lamp amber",
+        "node": "hangar-lamp--1",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "structural steel dark",
+        "node": "hangar-lamp-arm-1",
+        "practical": false
+      },
+      {
+        "name": "apron lamp amber",
+        "node": "hangar-lamp-1",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "base concrete",
         "node": "hangar-apron",
         "practical": false
       },
       {
-        "name": "next ring beacon",
-        "node": "radar-tower-beacon",
-        "emissiveIntensity": 1.1,
+        "name": "base concrete stained",
+        "node": "hangar-apron-skirt",
+        "practical": false
+      },
+      {
+        "name": "base concrete stained",
+        "node": "hangar-apron-seam-1",
+        "practical": false
+      },
+      {
+        "name": "base concrete stained",
+        "node": "hangar-apron-seam-2",
+        "practical": false
+      },
+      {
+        "name": "base concrete stained",
+        "node": "hangar-apron-seam-3",
+        "practical": false
+      },
+      {
+        "name": "base concrete stained",
+        "node": "radar-tower-footing",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-leg-0-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-leg-0-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-leg-0-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-leg-0-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-0-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-0-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-0-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-0-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-0-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-0-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-0-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-0-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-0-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-0-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-0-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-0-3",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-leg-1-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-leg-1-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-leg-1-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-leg-1-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-1-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-1-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-1-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-1-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-1-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-1-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-1-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-1-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-1-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-1-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-1-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-1-3",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-leg-2-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-leg-2-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-leg-2-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-leg-2-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-2-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-2-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-2-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-2-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-2-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-2-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-2-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-2-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-2-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-2-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-2-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-2-3",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-leg-3-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-leg-3-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-leg-3-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-leg-3-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-3-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-3-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-3-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-3-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-3-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-3-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-3-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-3-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-3-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-ring-3-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xa-3-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-xb-3-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-platform",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radar-tower-cabin",
+        "practical": false
+      },
+      {
+        "name": "window glass",
+        "node": "radar-tower-cabin-window",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "radar-tower-turntable",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-rail-post--1-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-rail-post-1-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-rail-post-11",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-rail-post--11",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-rail-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-rail-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-rail-2",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-rail-3",
+        "practical": false
+      },
+      {
+        "name": "radar dish aluminium",
+        "node": "radar-tower-dish",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "radar-tower-dish-arm",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radar-tower-feed-boom",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "radar-tower-feed-horn",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radar-tower-mast",
+        "practical": false
+      },
+      {
+        "name": "aviation lamp red",
+        "node": "radar-tower-lamp",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "base concrete stained",
+        "node": "fuel-depot-bund",
+        "practical": false
+      },
+      {
+        "name": "base concrete",
+        "node": "fuel-depot-bund-kerb-n",
+        "practical": false
+      },
+      {
+        "name": "base concrete",
+        "node": "fuel-depot-bund-kerb-s",
+        "practical": false
+      },
+      {
+        "name": "fuel tank cream paint",
+        "node": "fuel-depot-tank-0",
+        "practical": false
+      },
+      {
+        "name": "fuel tank band red",
+        "node": "fuel-depot-tank-0-band",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "fuel-depot-saddle-0--1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "fuel-depot-saddle-foot-0--1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "fuel-depot-saddle-0-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "fuel-depot-saddle-foot-0-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "fuel-depot-tank-0-hatch",
+        "practical": false
+      },
+      {
+        "name": "fuel tank cream paint",
+        "node": "fuel-depot-tank-1",
+        "practical": false
+      },
+      {
+        "name": "fuel tank band red",
+        "node": "fuel-depot-tank-1-band",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "fuel-depot-saddle-1--1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "fuel-depot-saddle-foot-1--1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "fuel-depot-saddle-1-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "fuel-depot-saddle-foot-1-1",
+        "practical": false
+      },
+      {
+        "name": "hangar rib steel",
+        "node": "fuel-depot-tank-1-hatch",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "fuel-depot-walkway",
+        "practical": false
+      },
+      {
+        "name": "fuel pipe galvanised",
+        "node": "fuel-depot-ladder-l",
+        "practical": false
+      },
+      {
+        "name": "fuel pipe galvanised",
+        "node": "fuel-depot-ladder-r",
+        "practical": false
+      },
+      {
+        "name": "fuel pipe galvanised",
+        "node": "fuel-depot-rail-a",
+        "practical": false
+      },
+      {
+        "name": "fuel pipe galvanised",
+        "node": "fuel-depot-rail-b",
+        "practical": false
+      },
+      {
+        "name": "fuel pipe galvanised",
+        "node": "fuel-depot-manifold",
+        "practical": false
+      },
+      {
+        "name": "fuel pipe galvanised",
+        "node": "fuel-depot-feed",
+        "practical": false
+      },
+      {
+        "name": "rubber",
+        "node": "fuel-depot-hose-reel",
+        "practical": false
+      },
+      {
+        "name": "apron lamp amber",
+        "node": "fuel-depot-lamp",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "structural steel dark",
+        "node": "fuel-depot-lamp-post",
+        "practical": false
+      },
+      {
+        "name": "base concrete stained",
+        "node": "radio-mast-footing",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radio-mast-band-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radio-mast-band-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radio-mast-band-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radio-mast-band-3",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "radio-mast-band-4",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "radio-mast-band-5",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radio-mast-guy-0",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radio-mast-guy-1",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "radio-mast-guy-2",
+        "practical": false
+      },
+      {
+        "name": "aviation lamp red",
+        "node": "radio-mast-lamp",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "base concrete",
+        "node": "windsock-base",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "windsock-pole",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "windsock-hoop",
+        "practical": false
+      },
+      {
+        "name": "windsock fabric orange",
+        "node": "windsock-seg-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "windsock-seg-1",
+        "practical": false
+      },
+      {
+        "name": "windsock fabric orange",
+        "node": "windsock-seg-2",
+        "practical": false
+      },
+      {
+        "name": "base concrete",
+        "node": "ring-0-beacon-base",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-0-beacon-pole-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-0-beacon-pole-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-0-beacon-pole-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-0-beacon-pole-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "ring-0-beacon-cage",
+        "practical": false
+      },
+      {
+        "name": "terrain beacon cyan",
+        "node": "ring-0-beacon-lamp",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "base concrete",
+        "node": "ring-1-beacon-base",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-1-beacon-pole-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-1-beacon-pole-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-1-beacon-pole-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-1-beacon-pole-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "ring-1-beacon-cage",
+        "practical": false
+      },
+      {
+        "name": "terrain beacon cyan",
+        "node": "ring-1-beacon-lamp",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "base concrete",
+        "node": "ring-2-beacon-base",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-2-beacon-pole-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-2-beacon-pole-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-2-beacon-pole-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-2-beacon-pole-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "ring-2-beacon-cage",
+        "practical": false
+      },
+      {
+        "name": "terrain beacon cyan",
+        "node": "ring-2-beacon-lamp",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "base concrete",
+        "node": "ring-3-beacon-base",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-3-beacon-pole-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-3-beacon-pole-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-3-beacon-pole-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-3-beacon-pole-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "ring-3-beacon-cage",
+        "practical": false
+      },
+      {
+        "name": "terrain beacon cyan",
+        "node": "ring-3-beacon-lamp",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "base concrete",
+        "node": "ring-4-beacon-base",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-4-beacon-pole-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-4-beacon-pole-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-4-beacon-pole-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-4-beacon-pole-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "ring-4-beacon-cage",
+        "practical": false
+      },
+      {
+        "name": "terrain beacon cyan",
+        "node": "ring-4-beacon-lamp",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "base concrete",
+        "node": "ring-5-beacon-base",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-5-beacon-pole-0",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-5-beacon-pole-1",
+        "practical": false
+      },
+      {
+        "name": "tower paint white",
+        "node": "ring-5-beacon-pole-2",
+        "practical": false
+      },
+      {
+        "name": "tower paint signal red",
+        "node": "ring-5-beacon-pole-3",
+        "practical": false
+      },
+      {
+        "name": "structural steel dark",
+        "node": "ring-5-beacon-cage",
+        "practical": false
+      },
+      {
+        "name": "terrain beacon cyan",
+        "node": "ring-5-beacon-lamp",
+        "emissiveIntensity": 1.6,
         "practical": true
       },
       {
         "name": "ring active",
         "node": "ring-0",
-        "emissiveIntensity": 1.6,
+        "emissiveIntensity": 2.6,
         "practical": true
       },
       {
         "name": "ring queued",
         "node": "ring-1",
-        "emissiveIntensity": 0.7,
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
         "name": "ring queued",
         "node": "ring-2",
-        "emissiveIntensity": 0.7,
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
         "name": "ring queued",
         "node": "ring-3",
-        "emissiveIntensity": 0.7,
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
         "name": "ring queued",
         "node": "ring-4",
-        "emissiveIntensity": 0.7,
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
         "name": "ring queued",
         "node": "ring-5",
-        "emissiveIntensity": 0.7,
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
         "name": "next ring beacon",
         "node": "next-ring-beacon",
-        "emissiveIntensity": 1.1,
+        "emissiveIntensity": 1.4,
         "practical": true
       },
       {
-        "name": "engine afterburner",
+        "name": "engine exhaust glow",
         "node": "plane-afterburner",
-        "emissiveIntensity": 1.7,
+        "emissiveIntensity": 1.4,
         "practical": true
       },
       {
         "name": "wingtip contrail",
         "node": "contrail-left",
-        "emissiveIntensity": 0.9,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
         "name": "wingtip contrail",
         "node": "contrail-right",
-        "emissiveIntensity": 0.9,
+        "emissiveIntensity": 0.5,
         "practical": true
       },
       {
@@ -899,6 +2386,1176 @@
         "practical": false
       },
       {
+        "name": "drone hull black",
+        "node": "hull",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "spine",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "eye-ring",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone machined metal",
+        "node": "skid",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-0",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-0",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-0",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-0",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-1",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-1",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-1",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-1",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-2",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-2",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-2",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-2",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-3",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-3",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-3",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-3",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "nose",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "body",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "wing",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-l",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-r",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "fin",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "pusher-ring",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "pusher-blur",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone hull black",
+        "node": "hull",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "spine",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "eye-ring",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone machined metal",
+        "node": "skid",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-0",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-0",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-0",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-0",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-1",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-1",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-1",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-1",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-2",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-2",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-2",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-2",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-3",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-3",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-3",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-3",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "nose",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "body",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "wing",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-l",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-r",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "fin",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "pusher-ring",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "pusher-blur",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone hull black",
+        "node": "hull",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "spine",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "eye-ring",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone machined metal",
+        "node": "skid",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-0",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-0",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-0",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-0",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-1",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-1",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-1",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-1",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-2",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-2",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-2",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-2",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-3",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-3",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-3",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-3",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "nose",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "body",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "wing",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-l",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-r",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "fin",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "pusher-ring",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "pusher-blur",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone hull black",
+        "node": "hull",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "spine",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "eye-ring",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone machined metal",
+        "node": "skid",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-0",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-0",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-0",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-0",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-1",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-1",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-1",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-1",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-2",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-2",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-2",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-2",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-3",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-3",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-3",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-3",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "nose",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "body",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "wing",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-l",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-r",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "fin",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "pusher-ring",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "pusher-blur",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone hull black",
+        "node": "hull",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "spine",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "eye-ring",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone machined metal",
+        "node": "skid",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-0",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-0",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-0",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-0",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-1",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-1",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-1",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-1",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-2",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-2",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-2",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-2",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-3",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-3",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-3",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-3",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "nose",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "body",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "wing",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-l",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-r",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "fin",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "pusher-ring",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "pusher-blur",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone hull black",
+        "node": "hull",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "spine",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "eye-ring",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone machined metal",
+        "node": "skid",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-0",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-0",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-0",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-0",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-1",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-1",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-1",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-1",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-2",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-2",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-2",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-2",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-3",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-3",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-3",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-3",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "nose",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "body",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "wing",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-l",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-r",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "fin",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "pusher-ring",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "pusher-blur",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone hull black",
+        "node": "hull",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "spine",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "eye-ring",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone machined metal",
+        "node": "skid",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-0",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-0",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-0",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-0",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-1",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-1",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-1",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-1",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-2",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-2",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-2",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-2",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-3",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-3",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-3",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-3",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "nose",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "body",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "wing",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-l",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "wing-tip-r",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "fin",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "pusher-ring",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "pusher-blur",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone hull black",
+        "node": "hull",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "spine",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "eye-ring",
+        "practical": false
+      },
+      {
+        "name": "drone sensor eye",
+        "node": "eye",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "drone machined metal",
+        "node": "skid",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-0",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-0",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-0",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-0",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-1",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-1",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-1",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-1",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-2",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-2",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-2",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-2",
+        "practical": false
+      },
+      {
+        "name": "drone hull black",
+        "node": "arm-3",
+        "practical": false
+      },
+      {
+        "name": "drone panel orange",
+        "node": "motor-3",
+        "practical": false
+      },
+      {
+        "name": "drone machined metal",
+        "node": "guard-3",
+        "practical": false
+      },
+      {
+        "name": "drone rotor blur",
+        "node": "rotor-3",
+        "practical": false
+      },
+      {
         "name": "return fire orb",
         "node": "orb-0",
         "emissiveIntensity": 1.8,
@@ -966,7 +3623,7 @@
         "file": "references/patrol-aircraft.json",
         "source": "route-local CC0 patrolWingPlane / drone family (scripts/build-models.mjs) staged in aura.assets.json",
         "licence": "reference-only",
-        "why": "The authored +X-forward stunt plane and quad-rotor drone silhouettes the fresh single-path scene flies"
+        "why": "The authored +X-forward stunt plane and the procedural quad-rotor / delta drone silhouettes the scene flies"
       },
       {
         "file": "references/ring-gates.json",
@@ -1024,36 +3681,6 @@
         "role": "prop",
         "assetKey": "patrolPlaneA",
         "minTriangles": 2000,
-        "maxTriangles": 30000,
-        "textureSet": "BC+N",
-        "maxTextureSize": 2048
-      },
-      {
-        "role": "enemy",
-        "assetKey": "patrolDroneA",
-        "minTriangles": 2000,
-        "maxTriangles": 30000,
-        "textureSet": "BC+N",
-        "maxTextureSize": 2048
-      },
-      {
-        "role": "enemy",
-        "assetKey": "patrolDroneB",
-        "minTriangles": 2000,
-        "maxTriangles": 30000,
-        "textureSet": "BC+N",
-        "maxTextureSize": 2048
-      },
-      {
-        "role": "prop",
-        "assetKey": "patrolLandingPad",
-        "maxTriangles": 30000,
-        "textureSet": "BC+N",
-        "maxTextureSize": 2048
-      },
-      {
-        "role": "prop",
-        "assetKey": "patrolRadarTower",
         "maxTriangles": 30000,
         "textureSet": "BC+N",
         "maxTextureSize": 2048
@@ -1123,17 +3750,17 @@
         "variants": 2
       }
     ],
-    "signatureEffect": "Golden-hour look over a real ocean plane to the horizon, an authored island heightfield, and emissive ring gates threading the sortie.",
+    "signatureEffect": "Low golden-hour sun over a Gerstner ocean with sandstone sea stacks, a noise-textured island airbase, and emissive ring gates threading the sortie.",
     "standIns": [
       {
-        "feature": "K1 sunset-ocean HDRI + PRD 10 ocean (golden-hour look + PBR ocean plane stand in)",
+        "feature": "K1 sunset-ocean HDRI (golden-hour look HDRI + stylised sunset sky stand in)",
         "file": "src/scene.ts",
         "request": "R-14-13",
-        "removeWhen": "ocean preset + sunset HDRI admitted"
+        "removeWhen": "sunset-ocean HDRI admitted"
       },
       {
-        "feature": "K3 island splat terrain (authored heightfield triangulation stands in)",
-        "file": "src/scene.ts",
+        "feature": "K3 island splat terrain (procedural grass/rock/sand ground shader stands in)",
+        "file": "src/world-materials.ts",
         "request": "R-14-13",
         "removeWhen": "K3 terrain splat admitted"
       },

@@ -3,12 +3,12 @@
   "game": "blockfall-reactor",
   "displayName": null,
   "app": "apps/showcase-blockfall-reactor",
-  "capturedAt": "2026-11-26T23:30:23.901Z",
+  "capturedAt": "2026-11-27T09:42:39.439Z",
   "outDir": "/Users/gurbakshchahal/platforms/A-LIVE/aura3d/evidence/blockfall-reactor/screens/final",
   "tool": "tools/retired17/final-evidence-capture.mjs",
   "method": "headless Chrome --headless=new, isolated temp profile, loopback CDP, real GPU",
   "dist": {
-    "builtAt": "2026-11-26T23:30:23.684Z",
+    "builtAt": "2026-11-27T09:42:34.459Z",
     "staleSources": [],
     "stale": false
   },
@@ -19,8 +19,8 @@
   },
   "lock": {
     "path": "/tmp/a3d-rea.lock",
-    "takenAt": "2026-11-26T23:30:23.902Z",
-    "releasedAt": "2026-11-26T23:31:44.682Z"
+    "takenAt": "2026-11-27T09:42:39.440Z",
+    "releasedAt": "2026-11-27T09:44:08.067Z"
   },
   "desktop": {
     "viewport": [
@@ -46,7 +46,7 @@
       },
       {
         "label": "signature-01",
-        "tMs": 619,
+        "tMs": 481,
         "file": "blockfall-reactor/screens/final/signature/1280-signature-01.png",
         "state": {
           "quads": 1,
@@ -58,7 +58,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 3009,
+        "tMs": 3002,
         "file": "blockfall-reactor/screens/final/timeline/1280-t003.0s.jpg",
         "state": {
           "quads": 1,
@@ -70,7 +70,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 6012,
+        "tMs": 6003,
         "file": "blockfall-reactor/screens/final/timeline/1280-t006.0s.jpg",
         "state": {
           "quads": 1,
@@ -82,7 +82,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 9012,
+        "tMs": 9004,
         "file": "blockfall-reactor/screens/final/timeline/1280-t009.0s.jpg",
         "state": {
           "quads": 1,
@@ -94,19 +94,19 @@
       },
       {
         "label": "periodic",
-        "tMs": 12013,
+        "tMs": 12000,
         "file": "blockfall-reactor/screens/final/timeline/1280-t012.0s.jpg",
         "state": {
           "quads": 1,
           "lastLines": 1,
-          "lines": 10,
+          "lines": 9,
           "gameOver": false,
           "outcome": null
         }
       },
       {
         "label": "periodic",
-        "tMs": 16507,
+        "tMs": 16519,
         "file": "blockfall-reactor/screens/final/timeline/1280-t016.5s.jpg",
         "state": {
           "quads": 1,
@@ -118,7 +118,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 19513,
+        "tMs": 19525,
         "file": "blockfall-reactor/screens/final/timeline/1280-t019.5s.jpg",
         "state": {
           "quads": 1,
@@ -130,7 +130,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 22506,
+        "tMs": 22524,
         "file": "blockfall-reactor/screens/final/timeline/1280-t022.5s.jpg",
         "state": {
           "quads": 1,
@@ -142,7 +142,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 25503,
+        "tMs": 25522,
         "file": "blockfall-reactor/screens/final/timeline/1280-t025.5s.jpg",
         "state": {
           "quads": 1,
@@ -154,7 +154,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 28506,
+        "tMs": 28524,
         "file": "blockfall-reactor/screens/final/timeline/1280-t028.5s.jpg",
         "state": {
           "quads": 1,
@@ -166,7 +166,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 31501,
+        "tMs": 31530,
         "file": "blockfall-reactor/screens/final/timeline/1280-t031.5s.jpg",
         "state": {
           "quads": 1,
@@ -178,19 +178,19 @@
       },
       {
         "label": "periodic",
-        "tMs": 34517,
+        "tMs": 34513,
         "file": "blockfall-reactor/screens/final/timeline/1280-t034.5s.jpg",
         "state": {
           "quads": 1,
           "lastLines": 1,
-          "lines": 23,
+          "lines": 22,
           "gameOver": false,
           "outcome": null
         }
       },
       {
         "label": "results-edge",
-        "tMs": 35042,
+        "tMs": 36223,
         "file": "blockfall-reactor/screens/final/timeline/1280-results-edge.jpg",
         "state": {
           "quads": 1,
@@ -202,7 +202,7 @@
       },
       {
         "label": "results",
-        "tMs": 36022,
+        "tMs": 37319,
         "file": "blockfall-reactor/screens/final/1280-05-results.jpg",
         "state": {
           "quads": 1,
@@ -214,7 +214,7 @@
       },
       {
         "label": "early",
-        "tMs": 3009,
+        "tMs": 3002,
         "file": "blockfall-reactor/screens/final/1280-02-early.jpg",
         "state": {
           "quads": 1,
@@ -227,20 +227,20 @@
       },
       {
         "label": "mid",
-        "tMs": 16507,
+        "tMs": 19525,
         "file": "blockfall-reactor/screens/final/1280-04-mid.jpg",
         "state": {
           "quads": 1,
-          "lastLines": 2,
-          "lines": 12,
+          "lastLines": 1,
+          "lines": 13,
           "gameOver": false,
           "outcome": null
         },
-        "from": "blockfall-reactor/screens/final/timeline/1280-t016.5s.jpg"
+        "from": "blockfall-reactor/screens/final/timeline/1280-t019.5s.jpg"
       },
       {
         "label": "action",
-        "tMs": 619,
+        "tMs": 481,
         "file": "blockfall-reactor/screens/final/1280-03-action.jpg",
         "from": "blockfall-reactor/screens/final/signature/1280-signature-01.png"
       }
@@ -248,7 +248,7 @@
     "signatureEvents": [
       {
         "index": 0,
-        "pageFrame": 29,
+        "pageFrame": 16,
         "watched": {
           "quads": 1,
           "lastLines": 4,
@@ -264,14 +264,14 @@
           "outcome": null
         },
         "frozen": true,
-        "latencyMs": 618,
-        "tMs": 619,
+        "latencyMs": 481,
+        "tMs": 481,
         "file": "blockfall-reactor/screens/final/signature/1280-signature-01.png"
       }
     ],
     "results": {
-      "tMs": 35042,
-      "pageFrame": 2055,
+      "tMs": 36223,
+      "pageFrame": 1074,
       "watched": {
         "quads": 1,
         "lastLines": 1,
@@ -280,7 +280,7 @@
         "outcome": "stabilised"
       }
     },
-    "readyMs": 1306,
+    "readyMs": 541,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       2560,
@@ -288,54 +288,54 @@
     ],
     "burst": {
       "method": "Page.startScreencast (compositor frames, presentation timestamps)",
-      "sourceFrames": 68,
+      "sourceFrames": 30,
       "frames": [
         {
           "i": 0,
-          "tMs": 15070,
+          "tMs": 15091,
           "presentedMs": 0,
           "file": "blockfall-reactor/screens/final/burst/1280-burst-0.jpg"
         },
         {
           "i": 1,
-          "tMs": 15128,
+          "tMs": 15145,
           "presentedMs": 50,
           "file": "blockfall-reactor/screens/final/burst/1280-burst-1.jpg"
         },
         {
           "i": 2,
-          "tMs": 15177,
+          "tMs": 15193,
           "presentedMs": 100,
           "file": "blockfall-reactor/screens/final/burst/1280-burst-2.jpg"
         },
         {
           "i": 3,
-          "tMs": 15226,
+          "tMs": 15243,
           "presentedMs": 150,
           "file": "blockfall-reactor/screens/final/burst/1280-burst-3.jpg"
         },
         {
           "i": 4,
-          "tMs": 15276,
+          "tMs": 15297,
           "presentedMs": 200,
           "file": "blockfall-reactor/screens/final/burst/1280-burst-4.jpg"
         },
         {
           "i": 5,
-          "tMs": 15325,
+          "tMs": 15350,
           "presentedMs": 250,
           "file": "blockfall-reactor/screens/final/burst/1280-burst-5.jpg"
         },
         {
           "i": 6,
-          "tMs": 15380,
-          "presentedMs": 300,
+          "tMs": 15412,
+          "presentedMs": 316.7,
           "file": "blockfall-reactor/screens/final/burst/1280-burst-6.jpg"
         },
         {
           "i": 7,
-          "tMs": 15425,
-          "presentedMs": 350,
+          "tMs": 15450,
+          "presentedMs": 366.7,
           "file": "blockfall-reactor/screens/final/burst/1280-burst-7.jpg"
         }
       ],
@@ -344,70 +344,72 @@
           "from": 0,
           "to": 1,
           "dtMs": 50,
-          "diff": 0.542,
+          "diff": 0.332,
           "moving": true
         },
         {
           "from": 1,
           "to": 2,
           "dtMs": 50,
-          "diff": 0.273,
+          "diff": 0.295,
           "moving": true
         },
         {
           "from": 2,
           "to": 3,
           "dtMs": 50,
-          "diff": 0.572,
+          "diff": 0.258,
           "moving": true
         },
         {
           "from": 3,
           "to": 4,
           "dtMs": 50,
-          "diff": 0.217,
+          "diff": 1.05,
           "moving": true
         },
         {
           "from": 4,
           "to": 5,
           "dtMs": 50,
-          "diff": 0.27,
+          "diff": 0.721,
           "moving": true
         },
         {
           "from": 5,
           "to": 6,
-          "dtMs": 50,
-          "diff": 0.57,
+          "dtMs": 66.7,
+          "diff": 0.275,
           "moving": true
         },
         {
           "from": 6,
           "to": 7,
           "dtMs": 50,
-          "diff": 0.279,
+          "diff": 0.506,
           "moving": true
         }
       ],
       "threshold": 0.2,
       "movingPairs": 7,
-      "meanDiff": 0.389,
+      "meanDiff": 0.491,
       "intervalMs": {
         "target": 50,
         "min": 50,
-        "max": 50,
-        "mean": 50
+        "max": 66.7,
+        "mean": 52.4
       },
       "cadenceOk": true
     },
     "watcher": {
-      "frames": 2124,
+      "frames": 1099,
       "signatureCount": 1,
-      "resultsAt": 36469.60000000149,
+      "resultsAt": 38408.20000000298,
       "watchErrors": 0
     },
-    "consoleTail": []
+    "consoleTail": [
+      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-cylinder:containment glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission."
+    ]
   },
   "cards": {
     "from": "blockfall-reactor/screens/final/signature/1280-signature-01.png",
@@ -466,19 +468,19 @@
       },
       {
         "label": "active-play",
-        "tMs": 8017,
+        "tMs": 8005,
         "file": "blockfall-reactor/screens/final/390-02-action.jpg",
         "state": {
           "quads": 1,
           "lastLines": 1,
-          "lines": 8,
+          "lines": 7,
           "gameOver": false,
           "outcome": null
         }
       },
       {
         "label": "results",
-        "tMs": 35578,
+        "tMs": 36114,
         "file": "blockfall-reactor/screens/final/390-03-results.jpg",
         "state": {
           "quads": 1,
@@ -491,8 +493,8 @@
     ],
     "signatureEvents": [],
     "results": {
-      "tMs": 34777,
-      "pageFrame": 2079,
+      "tMs": 35312,
+      "pageFrame": 1553,
       "watched": {
         "quads": 1,
         "lastLines": 1,
@@ -501,20 +503,22 @@
         "outcome": "stabilised"
       }
     },
-    "readyMs": 1172,
+    "readyMs": 942,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       390,
       844
     ],
     "watcher": {
-      "frames": 2133,
+      "frames": 1607,
       "signatureCount": 0,
-      "resultsAt": 36064.60000000149,
+      "resultsAt": 39799.89999999106,
       "watchErrors": 0
     },
     "touchLayout": "captured for visual review (clipping/occlusion/target size are reviewer judgements, §8.2.10)",
-    "consoleTail": []
+    "consoleTail": [
+      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-cylinder:containment glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission."
+    ]
   },
   "reducedMotion": {
     "viewport": [
@@ -541,7 +545,7 @@
     ],
     "signatureEvents": [],
     "results": null,
-    "readyMs": 1160,
+    "readyMs": 380,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       1280,
@@ -549,12 +553,14 @@
     ],
     "reducedMotionMatches": true,
     "watcher": {
-      "frames": 246,
+      "frames": 220,
       "signatureCount": 0,
       "resultsAt": null,
       "watchErrors": 0
     },
-    "consoleTail": []
+    "consoleTail": [
+      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-cylinder:containment glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission."
+    ]
   },
   "consoleErrors": [],
   "exceptions": [],

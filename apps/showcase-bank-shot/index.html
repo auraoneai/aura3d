@@ -14,11 +14,11 @@
     <meta property="og:description" content="Aura3D Bank Shot: arcade 8-ball with 16 dynamic physics spheres, pocket sensors, fouls, and three clocked racks." />
     <meta property="og:url" content="https://aura3d.auraone.ai/apps/showcase-bank-shot/" />
 
-    <meta property="og:image" content="https://aura3d.auraone.ai/previews/social/play/bank-shot.jpg?v=e1b0f22fe527" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Bank Shot gameplay captured in Aura3D. Aim, draw back, and strike with the right power." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/social/play/bank-shot.jpg?v=e1b0f22fe527" /><meta name="twitter:image:alt" content="Bank Shot gameplay captured in Aura3D. Aim, draw back, and strike with the right power." /><meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="https://aura3d.auraone.ai/previews/social/play/bank-shot.jpg?v=d6c3db0b9464" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Bank Shot gameplay captured in Aura3D. Aim, draw back, and strike with the right power." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/social/play/bank-shot.jpg?v=d6c3db0b9464" /><meta name="twitter:image:alt" content="Bank Shot gameplay captured in Aura3D. Aim, draw back, and strike with the right power." /><meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Bank Shot" />
     <meta name="twitter:description" content="Aura3D Bank Shot: arcade 8-ball with 16 dynamic physics spheres, pocket sensors, fouls, and three clocked racks." />
 
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Bank Shot","url":"https://aura3d.auraone.ai/apps/showcase-bank-shot/","description":"Pool under a brass lamp: line up the cue, draw back and bank the rack.","genre":"Sports","gamePlatform":["Web Browser"],"applicationCategory":"Game","inLanguage":"en","isAccessibleForFree":true,"image":"https://aura3d.auraone.ai/previews/social/play/bank-shot.jpg?v=e1b0f22fe527","publisher":{"@type":"Organization","name":"Aura3D","url":"https://aura3d.auraone.ai"},"softwareVersion":"5.7.2"}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Bank Shot","url":"https://aura3d.auraone.ai/apps/showcase-bank-shot/","description":"Pool under a brass lamp: line up the cue, draw back and bank the rack.","genre":"Sports","gamePlatform":["Web Browser"],"applicationCategory":"Game","inLanguage":"en","isAccessibleForFree":true,"image":"https://aura3d.auraone.ai/previews/social/play/bank-shot.jpg?v=d6c3db0b9464","publisher":{"@type":"Organization","name":"Aura3D","url":"https://aura3d.auraone.ai"},"softwareVersion":"5.7.2"}</script>
 
     <style>
       html,
@@ -29,6 +29,99 @@
         margin: 0;
         overflow: hidden;
         background: #05070a;
+      }
+      /* Touch layout (html.bank-touch, set by main.ts while the touch controls show): an AIM pad bottom-left and a
+         STRIKE hold button bottom-right in one band under the table, the objective wrapping above that band inside the
+         safe area, and the credit centred under the band. */
+      .bank-touch .a3g-touch-aim-drag .a3g-tc {
+        background: rgba(20, 14, 8, 0.72);
+        border: 1.5px solid rgba(212, 169, 79, 0.7);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+        color: #f2ead9;
+        font: 700 11px/1 "A3G Suisse Works", "Suisse Works", Georgia, serif;
+        letter-spacing: 0.14em;
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc[data-control="stick"] {
+        left: 12px !important;
+        top: auto !important;
+        bottom: 24px;
+        width: 96px !important;
+        height: 96px !important;
+        border-radius: 50%;
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc[data-control="stick"]::before {
+        content: "\2039  AIM  \203A";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 12px;
+        text-align: center;
+        white-space: pre;
+        color: #e8c983;
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc[data-control="stick"]::after {
+        content: "SPIN";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 11px;
+        text-align: center;
+        font-size: 9px;
+        color: #b9ab8d;
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc-stick-nub {
+        width: 34%;
+        background: radial-gradient(circle at 38% 34%, #fffaf0 0 30%, #e8dcc0 60%, #b7a888 100%);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc[data-control="charge"] {
+        left: auto !important;
+        right: 12px;
+        top: auto !important;
+        bottom: 24px;
+        width: 96px !important;
+        height: 96px !important;
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        background: radial-gradient(circle at 50% 40%, rgba(120, 30, 20, 0.9), rgba(40, 10, 6, 0.92));
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc[data-control="charge"]::before {
+        content: "";
+        width: 48px;
+        height: 22px;
+        /* glyph: cue shaft and blue tip striking a ball */
+        background:
+          radial-gradient(circle at 38px 11px, #f8f1de 0 9px, transparent 9.5px),
+          linear-gradient(#3b6fb4, #3b6fb4) 24px 9px / 3px 4px no-repeat,
+          linear-gradient(#e3c48e, #e3c48e) 0 9px / 24px 4px no-repeat;
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc[data-control="charge"]::after {
+        content: "STRIKE";
+        font-size: 12px;
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc-down[data-control="charge"] {
+        background: radial-gradient(circle at 50% 40%, rgba(200, 60, 30, 0.95), rgba(80, 18, 10, 0.95));
+        border-color: #f0c870;
+      }
+      .bank-touch .a3g-hud .a3g-a-bottom {
+        grid-column: 1 / 4;
+        padding-bottom: 126px;
+      }
+      .bank-touch .a3g-hud .a3g-w-objective {
+        white-space: normal;
+        max-width: min(100%, 340px);
+        box-sizing: border-box;
+        text-align: center;
+        font-size: 13px;
+      }
+      .bank-touch .a3d-credit {
+        right: 50% !important;
+        transform: translateX(50%);
+        bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
       }
     </style>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23071126%27/%3E%3Cpath d=%27M8 23 16 7l8 16-8-4z%27 fill=%27%2359d7ff%27/%3E%3C/svg%3E" />

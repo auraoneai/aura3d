@@ -42,22 +42,19 @@ export default defineArtDirection({
     exposureEV: -0.2
   },
   framing: { rig: "static", subjectHeightFraction: [0.55, 0.75], fovDeg: [38, 48], mobile: "landscape" },
-  // Assets src/scene.ts mounts, with triangle counts measured from the source
-  // GLBs: the generated premium cabinet wraps the physics box, generated brass
-  // trims ride the solver flipper bats, the massive vault door swings open on
-  // its jamb hinge as multiball releases, and generated target bank, lock
-  // mechanism and gold bars dress the vault chamber. The procedural mechanism
-  // assembly, chrome ball and flipper bat stay where the physics needs exact
-  // silhouettes. No shared kit is claimed.
+  // Assets src/scene.ts mounts, with triangle counts measured from the source GLBs: the generated premium cabinet
+  // body sits under the procedural cabinet top, generated brass trims ride the solver flipper bats, the generated
+  // strongroom door (in satin steel) stands in front of the backglass and generated gold bars wait in the vault
+  // mouth. The playfield print, pop bumpers, drop targets, slingshots, lane guides, wire ramp and the swinging vault
+  // door and the in-play ball are procedural multi-material assemblies (§7.8) where the physics needs exact
+  // silhouettes (the typed ball GLB is wound inside out, so only the shooter-lane ball uses it, mirrored); the flipper
+  // bat stays on its typed GLB. No shared kit is claimed.
   assets: [
     { role: "world", assetKey: "vaultPremiumTable", maxTriangles: 24000, minTriangles: 12000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "world", assetKey: "vaultBreakersMechanisms", maxTriangles: 8000, textureSet: "BC+N", maxTextureSize: 1024 },
     { role: "prop", assetKey: "vaultBreakersFlipperReal", maxTriangles: 2000, textureSet: "BC+N", maxTextureSize: 1024 },
     { role: "prop", assetKey: "vaultFlipperTrim", maxTriangles: 10000, minTriangles: 4000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "vaultBreakersBall", maxTriangles: 2000, textureSet: "BC", maxTextureSize: 512 },
     { role: "prop", assetKey: "vaultDoorMassive", maxTriangles: 10000, minTriangles: 4000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "prop", assetKey: "vaultTargetBank", maxTriangles: 14000, minTriangles: 6000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "prop", assetKey: "vaultMechanism", maxTriangles: 16000, minTriangles: 6000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "vaultGoldBars", maxTriangles: 10000, minTriangles: 4000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [
@@ -75,11 +72,11 @@ export default defineArtDirection({
     { event: "mission", cue: "vault-stinger", variants: 3 },
     { event: "bed", cue: "arcade-ambience", variants: 1 }
   ],
-  signatureEffect: "Chrome ball on a printed clearcoat playfield under one soft key; lit inserts chase missions through a dark-arcade room.",
+  signatureEffect: "Steel-and-gold vault door swings open on its hinge as multiball releases, over a printed black-lacquer bank-vault playfield with chasing insert lamps.",
   standIns: [
     { feature: "rect area key over playfield (single spot key stands in)", file: "src/scene.ts", request: "R-14-14", removeWhen: "PRD 02 area-light integrator real" },
     { feature: "plastics transmission (opaque PBR inserts stand in)", file: "src/scene.ts", request: "R-14-14", removeWhen: "PRD 04 transmission real" },
-    { feature: "4k playfield art (mechanisms GLB + authored felt stand in)", file: "src/scene.ts", request: "R-14-07", removeWhen: "K4 playfield texture authored + admitted" },
+    { feature: "4k playfield art (procedural canvas print, src/playfield-art.ts, stands in)", file: "src/playfield-art.ts", request: "R-14-07", removeWhen: "K4 playfield texture authored + admitted" },
     { feature: "DMD backglass (HUD score/objective widgets stand in)", file: "src/main.ts", request: "R-14-15", removeWhen: "text3D dot-matrix material (§6.9.5 HUD) real" },
     { feature: "recorded pinball cue set (sfx-pack cues stand in)", file: "src/main.ts", request: "R-14-09", removeWhen: "route-recorded pinball cues admitted as typed audio assets" }
   ],

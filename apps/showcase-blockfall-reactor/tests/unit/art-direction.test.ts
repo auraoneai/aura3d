@@ -5,7 +5,7 @@ import { assetManifestLike, auditArtDirection, snapshotForAudit } from "@aura3d/
 import { writeArtDirectionAudit } from "../../../../tools/game-checks/lib/art-direction.mjs";
 import direction from "../../art/direction";
 import manifest from "../../aura.assets.json";
-import { CABINET_ASSETS, buildScene } from "../../src/scene";
+import { REACTOR_PARTS, buildScene } from "../../src/scene";
 import { createOpeningBoard } from "../../src/sim";
 
 describe("blockfall reactor art direction", () => {
@@ -19,15 +19,28 @@ describe("blockfall reactor art direction", () => {
     expect(violations).toEqual([]);
   });
 
-  it("every paid cabinet asset is mounted and contracted", () => {
+  it("the reactor set is procedural, multi-part and multi-material, with no generated shard meshes", () => {
     const authored = buildScene(createOpeningBoard()).toJSON() as { nodes: unknown[] };
     const snapshot = snapshotForAudit({ scene: { nodes: authored.nodes } } as never, assetManifestLike(manifest));
-    const mounted = new Set(snapshot.models.map((m) => m.assetKey));
-    for (const id of CABINET_ASSETS) {
-      expect(mounted.has(id), id).toBe(true);
-      expect(direction.assets.some((asset) => asset.assetKey === id), id).toBe(true);
+    expect(snapshot.models).toEqual([]);
+    const names: string[] = [];
+    const materials = new Set<string>();
+    const walk = (nodes: readonly unknown[]) => {
+      for (const raw of nodes) {
+        const node = raw as { name?: string; material?: { name?: string; color?: string }; children?: unknown[] };
+        if (node.name) names.push(node.name);
+        if (node.material) materials.add(node.material.name ?? String(node.material.color));
+        if (node.children) walk(node.children);
+      }
+    };
+    walk(authored.nodes);
+    for (const part of ["housing left body", "coil stack left", "core glass shell", "core ion heart", "control console left", "pylon left beacon", "hold bay frame", "next bay frame", "reactor deck", "bay wall"]) {
+      expect(names, part).toContain(part);
     }
-    expect(mounted.has("quaterniusCubeCrate")).toBe(false);
+    expect(names.filter((n) => n.startsWith("housing left")).length).toBeGreaterThanOrEqual(12);
+    expect(materials.size).toBeGreaterThanOrEqual(10);
+    expect(REACTOR_PARTS.length).toBeGreaterThanOrEqual(8);
+    expect(direction.assets).toEqual([]);
     expect(direction.signatureEffect).toMatch(/Four-line discharge/);
   });
 });

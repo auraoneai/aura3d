@@ -26,7 +26,11 @@ import {
   LOOK_ID,
   PINBALL_CHROME,
   PLAYFIELD_BED,
+  ROUTE_OUTPUT,
+  STRONGROOM_ID,
   TARGET_DOWN,
+  TARGET_DROP_DEPTH,
+  TARGET_FACE_Y,
   TARGET_ON,
   VAULT_BRASS_RAIL,
   LAMP_MATERIALS,
@@ -126,6 +130,8 @@ const vaultGame = createGame({
   id: "showcase-vault-breakers",
   target: "#app",
   diagnostics: { overlay: false, performancePanel: false },
+  // Sports/table grade (product-studio): the interior-warm look's own default is cinematic-film.
+  output: ROUTE_OUTPUT,
   scene: () => buildVaultScene(sim),
   input: {
     actions: {
@@ -261,6 +267,7 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
       case "target-down":
         downTargets.add(event.id);
         handle(`target:${event.id}`)?.setMaterial(TARGET_DOWN);
+        setTargetDrop(event.id, true);
         break;
       case "bank-clear":
         objective = `Bank clear. ${flow.snapshot().missionLine}`;
@@ -301,6 +308,14 @@ function recordEvents(events: readonly VaultGameEvent[]): void {
   }
 }
 
+/** Drop targets sink into the playfield when hit (only the lamp face stays visible as a lit slot) and rise on reset. */
+const targetHome = new Map(sim.visuals.filter((v) => v.name.startsWith("target:")).map((v) => [v.name, v.position] as const));
+function setTargetDrop(id: string, down: boolean): void {
+  const at = targetHome.get(`target:${id}`);
+  if (!at) return;
+  handle(`target:${id}`)?.setPosition(at[0], TARGET_FACE_Y - (down ? TARGET_DROP_DEPTH : 0), at[2]);
+}
+
 function fastestBallPosition(): readonly [number, number, number] | undefined {
   let best: readonly [number, number, number] | undefined;
   let bestSpeed = -1;
@@ -325,7 +340,10 @@ function resetTable(): void {
   vaultDoorOpen = 0;
   vaultDoorOpening = false;
   // Target inserts relight: restore the lit material the builder authored.
-  for (const id of sim.targetIds) handle(`target:${id}`)?.setMaterial(TARGET_ON);
+  for (const id of sim.targetIds) {
+    handle(`target:${id}`)?.setMaterial(TARGET_ON);
+    setTargetDrop(id, false);
+  }
   lampSent.clear();
   lastBumperAt = lastSlingAt = -Infinity;
 }
@@ -512,10 +530,13 @@ function followLowestBall(ballZ: number | undefined, dt: number): void {
   const host = document.getElementById("app");
   const w = host?.clientWidth || window.innerWidth;
   const h = host?.clientHeight || window.innerHeight;
-  const pose = tableCameraPose(h > 0 ? w / h : 16 / 9, cameraFollowZ);
+  const aspect = h > 0 ? w / h : 16 / 9;
+  const pose = tableCameraPose(aspect, cameraFollowZ);
   const key = `${pose.position.map((v) => v.toFixed(4)).join(",")}|${pose.fov}`;
   if (key === lastCameraKey) return;
   lastCameraKey = key;
+  // Portrait frames the backglass art whole; the generated strongroom in front of it is only a few pixels there.
+  handle(STRONGROOM_ID)?.setVisible(aspect >= 1);
   app.camera?.setPose({ position: pose.position, target: pose.target, fov: pose.fov });
 }
 
@@ -531,6 +552,62 @@ function setLampMaterial(name: string, next: AuraMaterialSpec): void {
 }
 
 // ----------------------------------------------------------------------- hud -
+/**
+ * Route skin for the kit's flippers touch preset and HUD (the kit sheets use zero-specificity `:where()` / single
+ * classes, and control rects are inline styles, so these rules use !important where they move a control):
+ * - flipper zones are invisible tap areas over the lower half of the screen, each half of the width, with a small
+ *   LEFT / RIGHT hint pill at the screen edge (never drawn over the flippers or slingshots);
+ * - the plunger pulse becomes a labelled LAUNCH key and the tilt pulse a labelled NUDGE key, both on the screen edges
+ *   above the hints (the bare tilt box used to sit under SCORE);
+ * - on phones the MISSION strip spans the full safe width and wraps, and the Aura3D credit moves under the top HUD row (above the backbox).
+ */
+const ROUTE_SKIN_CSS = `
+.a3g-touch-flippers .a3g-tc[data-control="flip-left"],
+.a3g-touch-flippers .a3g-tc[data-control="flip-right"] {
+  top: 50% !important; height: 50% !important; width: 50% !important;
+  background: transparent !important; border: 0 !important; border-radius: 0 !important;
+}
+.a3g-touch-flippers .a3g-tc[data-control="flip-left"] { left: 0 !important; }
+.a3g-touch-flippers .a3g-tc[data-control="flip-right"] { left: 50% !important; }
+.a3g-touch-flippers .a3g-tc[data-control="flip-left"].a3g-tc-down,
+.a3g-touch-flippers .a3g-tc[data-control="flip-right"].a3g-tc-down { background: rgba(255,61,240,.06) !important; }
+.a3g-touch-flippers .a3g-tc[data-control^="flip-"]::after {
+  position: absolute; bottom: 132px; padding: 3px 7px; border-radius: 999px;
+  font: 700 10px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: rgba(255,255,255,.78);
+  background: rgba(10,8,16,.55); border: 1px solid rgba(255,210,77,.45); pointer-events: none;
+}
+.a3g-touch-flippers .a3g-tc[data-control="flip-left"]::after { content: "\\25C0  LEFT"; left: 4px; }
+.a3g-touch-flippers .a3g-tc[data-control="flip-right"]::after { content: "RIGHT  \\25B6"; right: 4px; }
+.a3g-touch-flippers .a3g-tc[data-control="plunger"],
+.a3g-touch-flippers .a3g-tc[data-control="tilt"] {
+  top: auto !important; bottom: 168px !important; width: 58px !important; height: 50px !important;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: rgba(10,8,16,.6) !important; border: 1px solid rgba(255,210,77,.6) !important; border-radius: 12px !important;
+  font: 800 9px/1.1 system-ui, sans-serif; letter-spacing: .08em; color: #ffe7a0;
+}
+.a3g-touch-flippers .a3g-tc[data-control="plunger"] { left: auto !important; right: 4px !important; }
+.a3g-touch-flippers .a3g-tc[data-control="tilt"] { left: 4px !important; }
+.a3g-touch-flippers .a3g-tc[data-control="plunger"]::before { content: "\\25B2"; font-size: 16px; color: #ffd24d; }
+.a3g-touch-flippers .a3g-tc[data-control="plunger"]::after { content: "LAUNCH"; }
+.a3g-touch-flippers .a3g-tc[data-control="tilt"]::before { content: "\\21C4"; font-size: 16px; color: #38e1ff; }
+.a3g-touch-flippers .a3g-tc[data-control="tilt"]::after { content: "NUDGE"; }
+.a3g-touch-flippers .a3g-tc[data-control="plunger"].a3g-tc-down,
+.a3g-touch-flippers .a3g-tc[data-control="tilt"].a3g-tc-down { background: rgba(255,210,77,.28) !important; }
+@media (orientation: portrait) and (max-width: 480px) {
+  .a3g-hud .a3g-a-bottom { grid-column: 1 / -1; padding-bottom: 6px; }
+  .a3g-hud .a3g-w-objective { white-space: normal; max-width: 100%; box-sizing: border-box; text-align: center; overflow-wrap: anywhere; font-size: 12px; }
+  .a3d-credit { right: auto !important; left: 50% !important; bottom: auto !important; top: calc(58px + env(safe-area-inset-top, 0px)) !important; transform: translateX(-50%); font-size: 9px !important; }
+}
+`;
+function installRouteSkin(): void {
+  if (typeof document === "undefined" || document.getElementById("vault-breakers-skin")) return;
+  const style = document.createElement("style");
+  style.id = "vault-breakers-skin";
+  style.textContent = ROUTE_SKIN_CSS;
+  document.head.append(style);
+}
+installRouteSkin();
+
 // The kit widgets (declared in the createGame `hud` option) are the only visible HUD. This element is the screen-reader
 // mirror of the same state: visually hidden, never drawn over the kit's top-left score widget.
 const hudRoot = createHud();

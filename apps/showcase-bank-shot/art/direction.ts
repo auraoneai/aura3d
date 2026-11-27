@@ -42,15 +42,13 @@ export default defineArtDirection({
   },
   framing: { rig: "orbit", subjectHeightFraction: [0.2, 0.4], fovDeg: [35, 50], mobile: "landscape" },
   assets: [
-    { role: "hero", assetKey: "bankShotTable", kit: "K4", maxTriangles: 40000, minTriangles: 1000, textureSet: "BC+N+ORM", maxTextureSize: 2048 },
-    { role: "prop", assetKey: "bankShotBall00", kit: "K4", maxTriangles: 32000, minTriangles: 200, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "prop", assetKey: "bankShotCue", kit: "K4", maxTriangles: 8000, minTriangles: 200, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
+        { role: "prop", assetKey: "bankShotBall00", kit: "K4", maxTriangles: 32000, minTriangles: 200, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     // Hall dressing: generated (fal.ai Idol) props, measured from assets/idol/*.glb (7.8k-8.6k tris, 3 x 1024 maps each).
-    // The pendant lamp is procedural (src/scene.ts): the generated bankBrassLamp read as torn geometry on a real GPU.
+    // The pendant lamp, table, cue and object balls are procedural (src/scene.ts + src/art/textures.ts): the generated
+    // bankBrassLamp and bankChalkSet read as torn geometry on a real GPU and are no longer mounted.
     { role: "prop", assetKey: "bankCueRack", maxTriangles: 10000, minTriangles: 4000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
     { role: "prop", assetKey: "bankWallClock", maxTriangles: 10000, minTriangles: 4000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "prop", assetKey: "bankLoungeSeat", maxTriangles: 10000, minTriangles: 4000, textureSet: "BC+N+ORM", maxTextureSize: 1024 },
-    { role: "prop", assetKey: "bankChalkSet", maxTriangles: 10000, minTriangles: 4000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
+    { role: "prop", assetKey: "bankLoungeSeat", maxTriangles: 10000, minTriangles: 4000, textureSet: "BC+N+ORM", maxTextureSize: 1024 }
   ],
   vfx: [
     { event: "cue-strike", kind: "burst", flipbook: "k9-dust" },

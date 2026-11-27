@@ -1,10 +1,10 @@
 {
   "schema": "aura3d.art-direction-audit/1",
   "source": "apps/showcase-blockfall-reactor/art/direction.ts",
-  "sourceSha256": "3e163ca8524d8f46ba3301bc4fa711551a91818aa7506fc5f185b39a1c63f53f",
+  "sourceSha256": "822fbc5e5729d78891e7d12e9930669f023dd26d6c7673aa11255d603790c9b4",
   "id": "showcase-blockfall-reactor",
   "genre": "falling-blocks",
-  "signatureEffect": "Four-line discharge: gold bars sweep the cleared rows while the cabinet vents flare and the coils spin up with core heat.",
+  "signatureEffect": "Four-line discharge: gold bars sweep the cleared rows, sparks and a gold shockwave burst through the cabinet vents while the core pulses and the coils spin up with core heat.",
   "palette": {
     "primary": [
       "#0a0c14",
@@ -25,12 +25,12 @@
       {
         "type": "directional",
         "shadow": true,
-        "intensity": 1.6
+        "intensity": 1.9
       },
       {
         "type": "directional",
         "shadow": false,
-        "intensity": 1.1
+        "intensity": 0.9
       },
       {
         "type": "point",
@@ -40,229 +40,964 @@
     ],
     "hasAmbient": false,
     "environment": {
-      "kind": "preset",
+      "kind": "hdri",
       "background": true
     },
-    "models": [
-      {
-        "assetKey": "reactorCabinet",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "reactorCabinet",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "reactorCoreVessel",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "reactorCoil",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "reactorCoil",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "reactorConsole",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "reactorWarningPylon",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      },
-      {
-        "assetKey": "reactorWarningPylon",
-        "triangles": 0,
-        "textures": 3,
-        "unlit": false,
-        "overridesTextures": false
-      }
-    ],
+    "models": [],
     "materials": [
       {
-        "node": "pylon beacon left",
-        "emissiveIntensity": 0.6,
+        "name": "gunmetal",
+        "node": "housing left plinth",
+        "practical": false
+      },
+      {
+        "name": "obsidian lacquer",
+        "node": "housing left body",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "housing left cap",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "housing left lower band",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "housing left upper band",
+        "practical": false
+      },
+      {
+        "name": "inset panel",
+        "node": "housing left inset panel",
+        "practical": false
+      },
+      {
+        "name": "ion strip",
+        "node": "housing left ion strip a",
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
-        "node": "pylon beacon right",
-        "emissiveIntensity": 0.6,
+        "name": "ion strip",
+        "node": "housing left ion strip b",
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
-        "node": "discharge vents left",
+        "name": "containment glass",
+        "node": "housing left heat gauge tube",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "housing left heat gauge cap top",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "housing left heat gauge cap bottom",
+        "practical": false
+      },
+      {
+        "node": "housing left heat gauge fill",
+        "emissiveIntensity": 1.2,
+        "practical": true
+      },
+      {
+        "name": "ion strip",
+        "node": "housing left scan line",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "node": "housing left vent slat 0",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing left vent slat 1",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing left vent slat 2",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing left vent slat 3",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing left vent slat 4",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing left vent slat 5",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil left lower flange",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil left upper flange",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "coil left spindle",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil left winding 0",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil left winding 1",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil left winding 2",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil left winding 3",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil left winding 4",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil left strut 0",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil left strut 1",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil left strut 2",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil left strut 3",
+        "practical": false
+      },
+      {
+        "node": "coil left ion core",
+        "emissiveIntensity": 1.4,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "housing right plinth",
+        "practical": false
+      },
+      {
+        "name": "obsidian lacquer",
+        "node": "housing right body",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "housing right cap",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "housing right lower band",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "housing right upper band",
+        "practical": false
+      },
+      {
+        "name": "inset panel",
+        "node": "housing right inset panel",
+        "practical": false
+      },
+      {
+        "name": "ion strip",
+        "node": "housing right ion strip a",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "ion strip",
+        "node": "housing right ion strip b",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "containment glass",
+        "node": "housing right heat gauge tube",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "housing right heat gauge cap top",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "housing right heat gauge cap bottom",
+        "practical": false
+      },
+      {
+        "node": "housing right heat gauge fill",
+        "emissiveIntensity": 1.2,
+        "practical": true
+      },
+      {
+        "name": "ion strip",
+        "node": "housing right scan line",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "node": "housing right vent slat 0",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing right vent slat 1",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing right vent slat 2",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing right vent slat 3",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing right vent slat 4",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "housing right vent slat 5",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil right lower flange",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil right upper flange",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "coil right spindle",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil right winding 0",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil right winding 1",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil right winding 2",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil right winding 3",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "coil right winding 4",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil right strut 0",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil right strut 1",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil right strut 2",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "coil right strut 3",
+        "practical": false
+      },
+      {
+        "node": "coil right ion core",
+        "emissiveIntensity": 1.4,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "core cradle",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "core cradle collar",
+        "practical": false
+      },
+      {
+        "name": "ion trim",
+        "node": "core conduit left",
         "emissiveIntensity": 0.35,
         "practical": true
       },
       {
-        "node": "discharge vents right",
+        "name": "ion trim",
+        "node": "core conduit right",
         "emissiveIntensity": 0.35,
         "practical": true
       },
       {
+        "name": "containment glass",
+        "node": "core glass shell",
+        "practical": false
+      },
+      {
+        "node": "core ion heart",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "machined steel",
+        "node": "core cap",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "core gyro ring outer",
+        "practical": false
+      },
+      {
+        "name": "coil copper",
+        "node": "core gyro ring inner",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "console left pedestal",
+        "practical": false
+      },
+      {
+        "name": "black rubber",
+        "node": "console left kick plate",
+        "practical": false
+      },
+      {
+        "name": "ion strip",
+        "node": "console left trim",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "obsidian lacquer",
+        "node": "console left desk top",
+        "practical": false
+      },
+      {
+        "name": "console screen",
+        "node": "console left screen",
+        "emissiveIntensity": 0.75,
+        "practical": true
+      },
+      {
+        "node": "console left keys",
+        "emissiveIntensity": 0.8,
+        "practical": true
+      },
+      {
+        "name": "obsidian lacquer",
+        "node": "console left hood",
+        "practical": false
+      },
+      {
+        "name": "console screen",
+        "node": "console left hood display",
+        "emissiveIntensity": 0.75,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "console right pedestal",
+        "practical": false
+      },
+      {
+        "name": "black rubber",
+        "node": "console right kick plate",
+        "practical": false
+      },
+      {
+        "name": "ion strip",
+        "node": "console right trim",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "obsidian lacquer",
+        "node": "console right desk top",
+        "practical": false
+      },
+      {
+        "name": "console screen",
+        "node": "console right screen",
+        "emissiveIntensity": 0.75,
+        "practical": true
+      },
+      {
+        "node": "console right keys",
+        "emissiveIntensity": 0.8,
+        "practical": true
+      },
+      {
+        "name": "obsidian lacquer",
+        "node": "console right hood",
+        "practical": false
+      },
+      {
+        "name": "console screen",
+        "node": "console right hood display",
+        "emissiveIntensity": 0.75,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "pylon left base",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "pylon left post",
+        "practical": false
+      },
+      {
+        "name": "hazard enamel",
+        "node": "pylon left hazard band 0",
+        "practical": false
+      },
+      {
+        "name": "black rubber",
+        "node": "pylon left hazard band 1",
+        "practical": false
+      },
+      {
+        "name": "hazard enamel",
+        "node": "pylon left hazard band 2",
+        "practical": false
+      },
+      {
+        "name": "black rubber",
+        "node": "pylon left hazard band 3",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "pylon left lamp seat",
+        "practical": false
+      },
+      {
+        "node": "pylon left beacon",
+        "emissiveIntensity": 0.6,
+        "practical": true
+      },
+      {
+        "name": "machined steel",
+        "node": "pylon left beacon cage",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "pylon left cap",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "pylon right base",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "pylon right post",
+        "practical": false
+      },
+      {
+        "name": "hazard enamel",
+        "node": "pylon right hazard band 0",
+        "practical": false
+      },
+      {
+        "name": "black rubber",
+        "node": "pylon right hazard band 1",
+        "practical": false
+      },
+      {
+        "name": "hazard enamel",
+        "node": "pylon right hazard band 2",
+        "practical": false
+      },
+      {
+        "name": "black rubber",
+        "node": "pylon right hazard band 3",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "pylon right lamp seat",
+        "practical": false
+      },
+      {
+        "node": "pylon right beacon",
+        "emissiveIntensity": 0.6,
+        "practical": true
+      },
+      {
+        "name": "machined steel",
+        "node": "pylon right beacon cage",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "pylon right cap",
+        "practical": false
+      },
+      {
+        "name": "reactor deck",
         "node": "reactor deck",
         "practical": false
       },
       {
+        "name": "ion trim",
+        "node": "deck seams",
+        "emissiveIntensity": 0.35,
+        "practical": true
+      },
+      {
+        "name": "bay wall",
+        "node": "bay wall",
+        "practical": false
+      },
+      {
+        "name": "gunmetal",
+        "node": "bay wall ribs",
+        "practical": false
+      },
+      {
+        "name": "ion trim",
+        "node": "bay wall light lines",
+        "emissiveIntensity": 0.35,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "well plinth",
+        "practical": false
+      },
+      {
+        "name": "ion strip",
+        "node": "well plinth light",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "node": "discharge vents left",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "node": "discharge vents right",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "name": "well backplate",
         "node": "well backplate",
         "practical": false
       },
       {
+        "name": "gunmetal",
         "node": "well rail left",
-        "emissiveIntensity": 0.25,
-        "practical": true
+        "practical": false
       },
       {
+        "name": "gunmetal",
         "node": "well rail right",
-        "emissiveIntensity": 0.25,
-        "practical": true
+        "practical": false
       },
       {
+        "name": "gunmetal",
         "node": "well rail floor",
-        "emissiveIntensity": 0.25,
-        "practical": true
+        "practical": false
       },
       {
+        "name": "gunmetal",
         "node": "well rail lintel",
-        "emissiveIntensity": 0.25,
+        "practical": false
+      },
+      {
+        "name": "ion strip",
+        "node": "well ion edge left",
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
-        "node": "well column guides",
-        "emissiveIntensity": 0.2,
+        "name": "ion strip",
+        "node": "well ion edge right",
+        "emissiveIntensity": 1.1,
         "practical": true
       },
       {
+        "name": "ion strip",
+        "node": "well ion edge floor",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "ion strip",
+        "node": "well ion edge lintel",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "machined steel",
+        "node": "well corner cap 0",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "well corner cap 1",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "well corner cap 2",
+        "practical": false
+      },
+      {
+        "name": "machined steel",
+        "node": "well corner cap 3",
+        "practical": false
+      },
+      {
+        "name": "well grid",
+        "node": "well grid",
+        "emissiveIntensity": 0.28,
+        "practical": true
+      },
+      {
+        "name": "cell lacquer",
         "node": "settled cell bodies",
         "practical": false
       },
       {
+        "name": "cell core",
         "node": "settled cell cores",
-        "emissiveIntensity": 0.9,
+        "emissiveIntensity": 0.85,
         "practical": true
       },
       {
+        "name": "active I lacquer",
         "node": "active cell body 0",
-        "practical": false
-      },
-      {
-        "node": "active cell core 0",
-        "emissiveIntensity": 1.4,
-        "practical": true
-      },
-      {
-        "node": "ghost cell 0",
-        "emissiveIntensity": 0.35,
-        "practical": true
-      },
-      {
-        "node": "active cell body 1",
-        "practical": false
-      },
-      {
-        "node": "active cell core 1",
-        "emissiveIntensity": 1.4,
-        "practical": true
-      },
-      {
-        "node": "ghost cell 1",
-        "emissiveIntensity": 0.35,
-        "practical": true
-      },
-      {
-        "node": "active cell body 2",
-        "practical": false
-      },
-      {
-        "node": "active cell core 2",
-        "emissiveIntensity": 1.4,
-        "practical": true
-      },
-      {
-        "node": "ghost cell 2",
-        "emissiveIntensity": 0.35,
-        "practical": true
-      },
-      {
-        "node": "active cell body 3",
-        "practical": false
-      },
-      {
-        "node": "active cell core 3",
-        "emissiveIntensity": 1.4,
-        "practical": true
-      },
-      {
-        "node": "ghost cell 3",
-        "emissiveIntensity": 0.35,
-        "practical": true
-      },
-      {
-        "node": "discharge bar 0",
-        "emissiveIntensity": 2.6,
-        "practical": true
-      },
-      {
-        "node": "discharge bar 1",
-        "emissiveIntensity": 2.6,
-        "practical": true
-      },
-      {
-        "node": "discharge bar 2",
-        "emissiveIntensity": 2.6,
-        "practical": true
-      },
-      {
-        "node": "discharge bar 3",
-        "emissiveIntensity": 2.6,
-        "practical": true
-      },
-      {
-        "node": "hold bay",
         "emissiveIntensity": 0.12,
         "practical": true
       },
       {
+        "node": "active cell core 0",
+        "emissiveIntensity": 1.25,
+        "practical": true
+      },
+      {
+        "node": "ghost cell 0",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "active cell body 1",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "node": "active cell core 1",
+        "emissiveIntensity": 1.25,
+        "practical": true
+      },
+      {
+        "node": "ghost cell 1",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "active cell body 2",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "node": "active cell core 2",
+        "emissiveIntensity": 1.25,
+        "practical": true
+      },
+      {
+        "node": "ghost cell 2",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "active cell body 3",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "node": "active cell core 3",
+        "emissiveIntensity": 1.25,
+        "practical": true
+      },
+      {
+        "node": "ghost cell 3",
+        "emissiveIntensity": 0.3,
+        "practical": true
+      },
+      {
+        "name": "discharge bar",
+        "node": "discharge bar 0",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "discharge bar",
+        "node": "discharge bar 1",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "discharge bar",
+        "node": "discharge bar 2",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "discharge bar",
+        "node": "discharge bar 3",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "node": "discharge sparks",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "node": "quad shockwave",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "drop streak",
+        "node": "drop streak 0",
+        "emissiveIntensity": 0.25,
+        "practical": true
+      },
+      {
+        "name": "drop streak",
+        "node": "drop streak 1",
+        "emissiveIntensity": 0.25,
+        "practical": true
+      },
+      {
+        "name": "drop streak",
+        "node": "drop streak 2",
+        "emissiveIntensity": 0.25,
+        "practical": true
+      },
+      {
+        "name": "drop streak",
+        "node": "drop streak 3",
+        "emissiveIntensity": 0.25,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "hold bay frame",
+        "practical": false
+      },
+      {
+        "name": "inset panel",
+        "node": "hold bay glass",
+        "practical": false
+      },
+      {
+        "name": "ion strip",
+        "node": "hold bay lintel light",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "bay label",
+        "node": "hold bay label",
+        "emissiveIntensity": 0.55,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
         "node": "hold cell 0",
-        "emissiveIntensity": 0.9,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
+        "name": "active I lacquer",
         "node": "hold cell 1",
-        "emissiveIntensity": 0.9,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
+        "name": "active I lacquer",
         "node": "hold cell 2",
-        "emissiveIntensity": 0.9,
+        "emissiveIntensity": 0.12,
         "practical": true
       },
       {
+        "name": "active I lacquer",
         "node": "hold cell 3",
-        "emissiveIntensity": 0.9,
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "gunmetal",
+        "node": "next bay frame",
+        "practical": false
+      },
+      {
+        "name": "inset panel",
+        "node": "next bay glass",
+        "practical": false
+      },
+      {
+        "name": "ion strip",
+        "node": "next bay lintel light",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "bay label",
+        "node": "next bay label",
+        "emissiveIntensity": 0.55,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 0",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 1",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 2",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 3",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 4",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 5",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 6",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 7",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 8",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 9",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 10",
+        "emissiveIntensity": 0.12,
+        "practical": true
+      },
+      {
+        "name": "active I lacquer",
+        "node": "next cell 11",
+        "emissiveIntensity": 0.12,
         "practical": true
       }
     ],
@@ -330,43 +1065,7 @@
       ],
       "mobile": "landscape"
     },
-    "assets": [
-      {
-        "role": "world",
-        "assetKey": "reactorCabinet",
-        "maxTriangles": 20000,
-        "textureSet": "BC+N+ORM+E",
-        "maxTextureSize": 2048
-      },
-      {
-        "role": "prop",
-        "assetKey": "reactorCoreVessel",
-        "maxTriangles": 22000,
-        "textureSet": "BC+N+ORM+E",
-        "maxTextureSize": 2048
-      },
-      {
-        "role": "prop",
-        "assetKey": "reactorCoil",
-        "maxTriangles": 8000,
-        "textureSet": "BC+N+ORM+E",
-        "maxTextureSize": 2048
-      },
-      {
-        "role": "prop",
-        "assetKey": "reactorConsole",
-        "maxTriangles": 14000,
-        "textureSet": "BC+N+ORM+E",
-        "maxTextureSize": 2048
-      },
-      {
-        "role": "prop",
-        "assetKey": "reactorWarningPylon",
-        "maxTriangles": 12000,
-        "textureSet": "BC+N+ORM+E",
-        "maxTextureSize": 2048
-      }
-    ],
+    "assets": [],
     "vfx": [
       {
         "event": "lock-flash",
@@ -418,7 +1117,7 @@
         "variants": 1
       }
     ],
-    "signatureEffect": "Four-line discharge: gold bars sweep the cleared rows while the cabinet vents flare and the coils spin up with core heat.",
+    "signatureEffect": "Four-line discharge: gold bars sweep the cleared rows, sparks and a gold shockwave burst through the cabinet vents while the core pulses and the coils spin up with core heat.",
     "standIns": [],
     "criticalCategories": [
       "vfx",

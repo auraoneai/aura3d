@@ -24,8 +24,9 @@ import {
 import { assets } from "./aura-assets.route";
 import { BALL_RADIUS, quatToEuler, type Euler, type PropVisual, type TableSimulation } from "./gameplay/table";
 import { blendBallPosition, type VaultFrameClock } from "./gameplay/frame-clock";
+import { BACKGLASS_ASPECT, PRINT_HALF_DEPTH, PRINT_HALF_WIDTH, backglassArt, playfieldPrint } from "./playfield-art";
 
-// §6.1: interior-warm (black lacquer, brushed brass, burgundy lanes, green bank lights).
+// §6.1: interior-warm (black lacquer, polished gold, magenta, cyan, bank-vault green).
 export const LOOK_ID = "interior-warm" as const;
 
 /**
@@ -39,10 +40,10 @@ export const PREMIUM_TABLE_SCALE = 5.0;
 export const PREMIUM_TABLE_PITCH = -Math.atan(0.0525);
 /**
  * The cabinet's generated side walls and backbox carry 512 px textures that block up under the high-angle
- * table camera. The cabinet sinks this far below the felt so its walls end ~0.3 m above the playfield, where
- * the procedural lacquer-and-gold walls (cabinetWallNodes) cover them; the legs and body still ground the table.
+ * table camera (the owner's "blotchy, pixelated gold rails"). The cabinet sinks this far below the felt so its
+ * walls stay under the procedural lacquer cabinet top (cabinetNodes); the legs and body still ground the table.
  */
-export const PREMIUM_TABLE_SINK = 1.25;
+export const PREMIUM_TABLE_SINK = 2.1;
 const PREMIUM_RAW_MAX_DIMENSION = 3.084;
 const PREMIUM_BED_LOCAL: readonly [number, number] = [1.535 * PREMIUM_TABLE_SCALE, 0.15 * PREMIUM_TABLE_SCALE];
 /** Where the premium cabinet's bed centre lands after the pitch (local y, z). */
@@ -79,6 +80,7 @@ export const VISUAL_Y_OFFSET = 0.28;
 /** Runtime ids of the two playfield practicals tableLamps() breathes. */
 export const VAULT_PRACTICAL_ID = "vault chamber practical";
 export const DECK_PRACTICAL_ID = "flipper deck practical";
+export const GI_RIGHT_PRACTICAL_ID = "right rail practical";
 
 /** Ball dressing heights above the felt top, and the halo torus scale (unit torus major radius 0.43 -> ~1.4 ball radii). */
 const BALL_SHADOW_LIFT = 0.004;
@@ -98,14 +100,18 @@ export const VAULT_PORTAL_TRIM = { at: [0, VISUAL_Y_OFFSET + 0.48, -3.7], size: 
  * §6.1 camera: classic pinball high angle from above the flipper end looking up the playfield to the vault.
  * Landscape (62° pitch, fov 42) puts the vault mouth at ~12% and the flippers at ~85% of the frame height with
  * the felt spanning ~0.3..0.7 of the width; the cabinet backbox sits above the top edge. Portrait (390x844)
- * looks almost straight down (83°, fov 48) so the 5.4 m wide felt fits the narrow width.
+ * pitches ~50° from behind the apron (fov 46): the lower playfield and flippers fill the width (flipper bats ~13%
+ * larger than the old near-overhead pose), the outlane rails run just off the screen edges, and the whole backbox
+ * (title included) sits in the band under the top HUD row (projected y ~ 70..215 px of 844).
  */
 export const CAMERA_POSITION: readonly [number, number, number] = [0, 9.3, 5.3];
 export const CAMERA_TARGET: readonly [number, number, number] = [0, VISUAL_Y_OFFSET, 0.5];
 export const CAMERA_FOV = 42;
-export const PORTRAIT_CAMERA_POSITION: readonly [number, number, number] = [0, 13.8, 2.0];
-export const PORTRAIT_CAMERA_TARGET: readonly [number, number, number] = [0, VISUAL_Y_OFFSET, 0.3];
-export const PORTRAIT_CAMERA_FOV = 48;
+export const PORTRAIT_CAMERA_POSITION: readonly [number, number, number] = [0, 10.8, 9.25];
+export const PORTRAIT_CAMERA_TARGET: readonly [number, number, number] = [0, VISUAL_Y_OFFSET, -1.1];
+export const PORTRAIT_CAMERA_FOV = 46;
+/** Runtime id of the generated strongroom door; portrait hides it (at phone size it reads as a grey blob over the backglass). */
+export const STRONGROOM_ID = "vault-strongroom";
 /** Small vertical follow: camera and target slide along the table by this fraction of the followed ball's z, clamped. */
 export const CAMERA_FOLLOW_GAIN = 0.1;
 export const CAMERA_FOLLOW_LIMIT = 0.35;
@@ -139,49 +145,78 @@ export function lowestBallZ(transforms: readonly VaultPoseTransform[]): number |
   return best;
 }
 
+// ------------------------------------------------------------------ materials --
+// §6.1 palette: black lacquer, polished gold, magenta, cyan, bank-vault green. Every glossy surface is a dielectric
+// lacquer with a clearcoat or a true metal (A11); no procedural brushed maps on long parts (they read as blotchy texels
+// stretched along a 9 m rail).
+
+/** Plain lacquered bed: the fallback when no DOM can paint the printed playfield (unit tests). */
 export const PLAYFIELD_BED = material.reflectiveFloor({
   name: "playfield lacquered bed",
-  color: "#0b1120",
-  roughness: 0.1,
-  metallic: 0.42,
-  clearcoat: 0.9,
+  color: "#0b0910",
+  roughness: 0.14,
+  metallic: 0,
+  clearcoat: 1,
   clearcoatRoughness: 0.04
 });
-export const CABINET_LACQUER = material.lacquer({
-  name: "cabinet lacquer",
-  color: "#1e1b4b",
-  roughness: 0.22,
-  clearcoat: 1
-});
-export const VAULT_BRASS_RAIL = material.brushedMetal({
-  name: "vault brass rail",
-  color: "#eab308",
-  roughness: 0.22,
-  anisotropy: 0.85
-});
-export const PINBALL_CHROME = material.chrome({
-  name: "pinball mirror steel",
-  color: "#f8fafc",
-  roughness: 0.02
-});
+/** Printed playfield: base print + insert lamps (emissive map, a practical: the inserts are the table's lamps). */
+function printedBed(): AuraMaterialSpec {
+  const print = playfieldPrint();
+  if (!print) return PLAYFIELD_BED;
+  return material.reflectiveFloor({
+    name: "playfield printed clearcoat",
+    color: "#ffffff",
+    texture: print.base as AuraMaterialSpec["texture"],
+    emissive: "#ffffff",
+    emissiveMap: print.inserts as AuraMaterialSpec["emissiveMap"],
+    emissiveIntensity: 1.35,
+    practical: true,
+    roughness: 0.16,
+    metallic: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.035,
+    envMapIntensity: 0.85
+  });
+}
+export const CABINET_LACQUER = material.lacquer({ name: "cabinet black lacquer", color: "#0a0810", roughness: 0.2, clearcoat: 1, envMapIntensity: 0.55 });
+/** Inner side boards: deep plum lacquer (a real cabinet's printed side art reads dark, never light grey). */
+const SIDEBOARD_LACQUER = material.pbr({ name: "cabinet sideboard plum satin", color: "#1a0a1d", roughness: 0.62, metallic: 0, envMapIntensity: 0.3 });
+/** Polished gold for rails, bezels and caps (a true metal, smooth: no procedural brushed maps). */
+export const VAULT_BRASS_RAIL = material.metal({ name: "vault polished gold", color: "#e0ac48", roughness: 0.2 });
+const GOLD_DEEP = material.metal({ name: "vault antique gold", color: "#a8741f", roughness: 0.32 });
+export const PINBALL_CHROME = material.chrome({ name: "pinball mirror steel", color: "#f8fafc", roughness: 0.03 });
 /**
  * §4.2.8 readability: the in-play ball is bright chrome with a cyan fresnel rim, so it reads against the dark
  * lacquer bed and the gold trim at catalog-card size. Drawn at the physics radius (BALL_RADIUS) unchanged.
  */
-export const PINBALL_HERO_CHROME = material.chrome({
-  name: "pinball hero chrome",
-  color: "#ffffff",
-  roughness: 0.06,
-  envMapIntensity: 2.6,
-  rim: { color: "#7df9ff", power: 1.8, intensity: 2.6 }
-});
+export const PINBALL_HERO_CHROME: AuraMaterialSpec = {
+  name: "pinball hero steel",
+  // A pure mirror ball on a black table reflects black and reads as a hole. Polished steel with a partly dielectric
+  // response picks up the key and the GI as well as the studio reflections, and the bright fresnel rim keeps the
+  // silhouette at card size. Drawn at the physics radius (BALL_RADIUS) unchanged. A plain spec on purpose: a preset
+  // builder marks `metalness` as preset-defaulted and the model override then drops `metallic`, leaving the GLB's
+  // metallic 1.0 mirror.
+  color: "#f4f7fb",
+  metallic: 0.55,
+  roughness: 0.2,
+  clearcoat: 1,
+  clearcoatRoughness: 0.03,
+  envMapIntensity: 3,
+  rim: { color: "#e6fcff", power: 1.4, intensity: 2.6 }
+};
+const GUIDE_CHROME = material.chrome({ name: "lane guide chrome", color: "#dfe5ee", roughness: 0.12 });
+const VAULT_STEEL = material.metal({ name: "vault door steel", color: "#8a929f", roughness: 0.34 });
+/** Plain spec (no preset defaults) so `metallic` reaches the imported strongroom material. */
+const STRONGROOM_STEEL: AuraMaterialSpec = { name: "strongroom satin steel", color: "#9aa2ae", metallic: 0.9, roughness: 0.38, clearcoat: 0 };
+const VAULT_STEEL_DARK = material.metal({ name: "vault frame dark steel", color: "#3b414c", roughness: 0.42 });
+const RUBBER_WHITE = material.rubber({ name: "rubber ring white", color: "#eeeae0", roughness: 0.62 });
+const SLING_PLASTIC = material.lacquer({ name: "slingshot magenta plastic", color: "#6e0f57", roughness: 0.22, clearcoat: 1 });
+const BUMPER_CAP = material.lacquer({ name: "pop bumper pearl cap", color: "#f3ecdc", roughness: 0.18, clearcoat: 1 });
+const BUMPER_BODY = material.lacquer({ name: "pop bumper black body", color: "#120d16", roughness: 0.2, clearcoat: 1 });
+const TARGET_LENS = material.emissive({ name: "drop target housing lens", color: "#3a2208", emissive: "#ffb640", emissiveIntensity: 1.5 });
+const TARGET_HOUSING = material.lacquer({ name: "drop target black housing", color: "#0d0b10", roughness: 0.3, clearcoat: 0.8 });
 /** Magenta under-glow halo riding the felt under each ball (lamp-lit insert ring, practical). */
-const BALL_HALO_NEON = material.neon({
-  name: "ball halo magenta neon",
-  color: "#2a0a2e",
-  emissive: "#ff3df0",
-  emissiveIntensity: 2.2
-});
+const BALL_HALO_NEON = material.neon({ name: "ball halo magenta neon", color: "#2a0a2e", emissive: "#ff3df0", emissiveIntensity: 1.2 });
 /** Contact shadow disc pinned under each ball on the felt. */
 const BALL_CONTACT_SHADOW = material.pbr({
   name: "ball contact shadow",
@@ -191,142 +226,413 @@ const BALL_CONTACT_SHADOW = material.pbr({
   opacity: 0.62,
   depthWrite: false
 });
-/** Procedural cabinet side walls (§7.8 multi-part, multi-material): black lacquer body, gold cap, bank-green inlay. */
-const WALL_LACQUER = material.lacquer({
-  name: "cabinet wall black lacquer",
-  color: "#07060a",
-  roughness: 0.16,
-  clearcoat: 1
-});
-/** Polished gold (no procedural brushed maps: stretched along a 9 m wall they read as blotchy texels). */
-const WALL_GOLD_CAP = material.metal({
-  name: "cabinet wall gold trim",
-  color: "#d4a017",
-  roughness: 0.22
-});
-const WALL_GREEN_INLAY = material.neon({
-  name: "cabinet wall bank-green inlay",
-  color: "#06281a",
-  emissive: "#1fd17a",
-  emissiveIntensity: 0.9
-});
-export const FLIPPER_CAR_PAINT = material.carPaint({
-  name: "flipper burgundy lacquer",
-  color: "#8a1a32",
-  clearcoat: 1
-});
-export const FLIPPER_TIP_RUBBER = material.blackRubber({
-  name: "flipper tip rubber",
-  color: "#111827",
-  roughness: 0.92
-});
-export const GUIDE_RAMP_GLASS = material.frostedGlass({
-  name: "guide ramp frosted glass",
-  color: "#38bdf8",
-  opacity: 0.42
-});
-const FELT = PLAYFIELD_BED;
-const SHELL = CABINET_LACQUER;
-const RAIL = VAULT_BRASS_RAIL;
-const FLOOR = material.reflectiveFloor({
-  name: "arcade floor",
-  color: "#060913",
-  roughness: 0.18,
-  metallic: 0.3,
-  clearcoat: 0.72,
-  clearcoatRoughness: 0.06
-});
-const BUMPER_NEON_RING = material.neon({
-  name: "bumper neon ring",
-  color: "#1e1b4b",
-  emissive: "#ffd24d",
-  emissiveIntensity: 2.4
-});
-const SLING_NEON_ACCENT = material.neon({
-  name: "slingshot neon accent",
-  color: "#1e1b4b",
-  emissive: "#ff6a00",
-  emissiveIntensity: 2.1
-});
-const VAULT_PORTAL_NEON = material.neon({
-  name: "vault portal neon",
-  color: "#0b1120",
-  emissive: "#38bdf8",
-  emissiveIntensity: 2.3
-});
-export const TARGET_ON = material.emissive({ name: "target insert lit", color: "#ffb830", emissive: "#ff6a00", emissiveIntensity: 1.8 });
-export const TARGET_DOWN = material.emissive({ name: "target insert down", color: "#1e1824", emissive: "#28f5cc", emissiveIntensity: 0.45 });
+const WALL_GREEN_INLAY = material.neon({ name: "cabinet wall bank-green inlay", color: "#06281a", emissive: "#1fd17a", emissiveIntensity: 0.9 });
+/** Backlit cabinet side panel: deep plum, emissive kept under the bloom threshold (1.4) so it reads as a soft glow. */
+const SIDE_ART_GLOW = material.emissive({ name: "cabinet side art backlit plum", color: "#0a050c", emissive: "#2a0c30", emissiveIntensity: 0.3, roughness: 0.3 });
+const SIDE_ART_CYAN = material.neon({ name: "cabinet side art cyan line", color: "#06202a", emissive: "#38e1ff", emissiveIntensity: 0.45 });
+const MAGENTA_INLAY = material.neon({ name: "cabinet magenta pinstripe", color: "#2a0a2e", emissive: "#ff3df0", emissiveIntensity: 0.8 });
+export const FLIPPER_CAR_PAINT = material.clearcoatPaint({ name: "flipper burgundy lacquer", color: "#c0243f", clearcoat: 1 });
+export const FLIPPER_TIP_RUBBER = material.blackRubber({ name: "flipper tip rubber", color: "#111827", roughness: 0.92 });
+/** Kept for the route's material exports; the guides are chrome now. */
+export const GUIDE_RAMP_GLASS = material.frostedGlass({ name: "guide ramp frosted glass", color: "#38bdf8", opacity: 0.42 });
+const FLOOR = material.reflectiveFloor({ name: "arcade floor", color: "#060509", roughness: 0.3, metallic: 0, clearcoat: 0.5, clearcoatRoughness: 0.1 });
+const BUMPER_NEON_RING = material.neon({ name: "bumper neon ring", color: "#3a2a08", emissive: "#ffc94a", emissiveIntensity: 2.4 });
+const SLING_NEON_ACCENT = material.neon({ name: "slingshot neon accent", color: "#1e0b1a", emissive: "#ff3df0", emissiveIntensity: 2.1 });
+const VAULT_PORTAL_NEON = material.neon({ name: "vault portal neon", color: "#0b1120", emissive: "#38e1ff", emissiveIntensity: 2.3 });
+export const TARGET_ON = material.emissive({ name: "target insert lit", color: "#ffb830", emissive: "#ff9a1f", emissiveIntensity: 1.8 });
+/** A knocked-down target keeps a lit green face (like a lit bank lamp), so a cleared slot reads as a lamp, not a grey box. */
+export const TARGET_DOWN = material.emissive({ name: "target insert down", color: "#0f5a2c", emissive: "#3ddc84", emissiveIntensity: 1.6 });
 export const BANK_LAMP_ON = material.emissive({ name: "bank lamp on", color: "#0f5a2c", emissive: "#3ddc84", emissiveIntensity: 2.5 });
 export const BANK_LAMP_OFF = material.emissive({ name: "bank lamp off", color: "#1e1824", emissive: "#805030", emissiveIntensity: 0.28 });
 
-function box(
-  name: string,
-  mat: AuraMaterialSpec,
-  at: readonly [number, number, number],
-  size: readonly [number, number, number],
-  rotY = 0
-): AuraNodeInput {
-  return primitives.box({ name, material: mat, castShadow: true, receiveShadow: true })
+// ------------------------------------------------------------------- builders --
+type Vec3 = readonly [number, number, number];
+
+function box(name: string, mat: AuraMaterialSpec, at: Vec3, size: Vec3, rotY = 0, shadow = true): AuraNodeInput {
+  return primitives.box({ name, material: mat, castShadow: shadow, receiveShadow: true })
     .position(at[0], at[1], at[2])
     .rotate(0, rotY, 0)
     .scale([size[0], size[1], size[2]]);
 }
 
-function cylinder(
-  name: string,
-  mat: AuraMaterialSpec,
-  at: readonly [number, number, number],
-  size: readonly [number, number, number]
-): AuraNodeInput {
-  return primitives.cylinder({ name, material: mat, castShadow: true, receiveShadow: true })
+function cylinder(name: string, mat: AuraMaterialSpec, at: Vec3, size: Vec3, params?: { radiusTop?: number; radiusBottom?: number }): AuraNodeInput {
+  return primitives.cylinder({ name, material: mat, castShadow: true, receiveShadow: true, ...(params ? { params } : {}) })
     .position(at[0], at[1], at[2])
     .scale([size[0], size[1], size[2]]);
+}
+
+/** A cylinder lying along the XZ direction `yaw` (0 = +X): rails, rubber bands, wire guides. */
+function bar(name: string, mat: AuraMaterialSpec, at: Vec3, length: number, diameter: number, yaw: number): AuraNodeInput {
+  // YZX applies the Z quarter turn first (cylinder axis Y -> X), then the yaw, so the bar runs along (cos yaw, 0, -sin yaw).
+  return primitives.cylinder({ name, material: mat, castShadow: true, receiveShadow: true, rotation: [0, yaw, Math.PI / 2], rotationOrder: "YZX" })
+    .position(at[0], at[1], at[2])
+    .scale([diameter, length, diameter]);
+}
+
+/** Flat torus ring on the felt (unit torus major radius 0.43, lies in XY by default). */
+function flatRing(name: string, mat: AuraMaterialSpec, at: Vec3, radius: number, shadow = false): AuraNodeInput {
+  const s = radius / 0.43;
+  return primitives.torus({ name, material: mat, castShadow: shadow, receiveShadow: true })
+    .position(at[0], at[1], at[2])
+    .rotate(Math.PI / 2, 0, 0)
+    .scale([s, s, s]);
 }
 
 /** Tag a neon accent as a runtime lamp so main.ts can drive it from tableLamps(). */
 function lamp(
-  shape: "box" | "cylinder",
+  shape: "box" | "cylinder" | "torus",
   name: string,
   mat: AuraMaterialSpec,
-  at: readonly [number, number, number],
-  size: readonly [number, number, number],
-  rotY = 0
+  at: Vec3,
+  size: Vec3,
+  rotation: Vec3 = [0, 0, 0]
 ): AuraNodeInput {
-  return primitives[shape]({ name, material: mat, castShadow: true, receiveShadow: true })
+  return primitives[shape]({ name, material: mat, castShadow: false, receiveShadow: false })
     .position(at[0], at[1], at[2])
-    .rotate(0, rotY, 0)
+    .rotate(rotation[0], rotation[1], rotation[2])
     .scale([size[0], size[1], size[2]])
     .runtime(game.runtimeNode(name, { tags: ["table-lamp"] }))
     .toJSON();
 }
 
+/** Bevelled slingshot plastic: a 14 cm slab with a 1.5 cm rounded edge that catches the key light. */
+const SLING_EXTRUSION = { depth: 0.14, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 } as const;
+
+/** Rubber-ringed chrome post (sling corners, lane guide ends). */
+function post(name: string, x: number, z: number, height = 0.2): AuraNodeInput[] {
+  const y = VISUAL_Y_OFFSET;
+  return [
+    cylinder(`${name}-post`, GUIDE_CHROME, [x, y + height / 2, z], [0.06, height, 0.06]),
+    cylinder(`${name}-cap`, VAULT_BRASS_RAIL, [x, y + height + 0.012, z], [0.09, 0.024, 0.09]),
+    flatRing(`${name}-rubber`, RUBBER_WHITE, [x, y + height * 0.55, z], 0.055, true)
+  ];
+}
+
+// -------------------------------------------------------------- cabinet shell --
+
 /**
- * Procedural cabinet walls that replace the sunk generated walls in frame: per side a wide black-lacquer body
- * outside the brass rail (wide enough to fill the frame edge, so the sunk cabinet's 512 px walls never show),
- * two polished-gold trim lines and a bank-green inlay along its inner face; plus lacquer back and front walls
- * with a gold trim line. The felt spans |x| <= 2.85, z in [-4.15, 4.15].
+ * Cabinet around the felt (|x| <= 2.85, z in [-4.15, 4.15]): rounded polished-gold side rails, wide black-lacquer
+ * cabinet bodies with gold and magenta pinstripes and a bank-green inlay. The bodies run out to |x| = 10 and the back
+ * body rises behind the table, so the landscape camera never sees past the cabinet into an empty corner.
  */
-function cabinetWallNodes(): AuraNodeInput[] {
+function cabinetNodes(): AuraNodeInput[] {
+  const y = VISUAL_Y_OFFSET;
+  const out: AuraNodeInput[] = [
+    primitives.box({ name: "arcade-floor", material: FLOOR, castShadow: false, receiveShadow: true })
+      .position(0, premiumTablePlacement().position[1] - 0.05, 0)
+      .scale([40, 0.1, 40]),
+    // Felt body under the printed bed.
+    primitives.box({ name: "playfield-felt", material: CABINET_LACQUER, castShadow: false, receiveShadow: true })
+      .position(0, y - 0.065, 0)
+      .scale([5.7, 0.12, 8.3])
+  ];
+  for (const side of [-1, 1] as const) {
+    const tag = side < 0 ? "left" : "right";
+    out.push(
+      // Inner side board up to the rail, then the wide lacquer cabinet top.
+      box(`cabinet-${tag}-sideboard`, SIDEBOARD_LACQUER, [side * 2.92, y + 0.2, 0], [0.16, 0.4, 8.5]),
+      box(`cabinet-wall-${tag}-body`, CABINET_LACQUER, [side * 6.5, y + 0.12, -0.6], [7.0, 0.72, 13]),
+      bar(`cabinet-${tag}-rail`, VAULT_BRASS_RAIL, [side * 2.95, y + 0.43, 0], 8.6, 0.17, Math.PI / 2),
+      box(`cabinet-wall-${tag}-trim-inner`, GOLD_DEEP, [side * 3.2, y + 0.485, -0.1], [0.08, 0.02, 9.4], 0, false),
+      primitives.box({ name: `cabinet-wall-${tag}-magenta`, material: MAGENTA_INLAY, castShadow: false, receiveShadow: false })
+        .position(side * 3.34, y + 0.485, -0.1)
+        .scale([0.025, 0.02, 9.4]),
+      box(`cabinet-wall-${tag}-trim-outer`, VAULT_BRASS_RAIL, [side * 3.5, y + 0.485, -0.1], [0.06, 0.02, 9.4], 0, false),
+      primitives.box({ name: `cabinet-wall-${tag}-inlay`, material: WALL_GREEN_INLAY, castShadow: false, receiveShadow: false })
+        .position(side * 3.0, y + 0.37, -0.1)
+        .scale([0.02, 0.03, 8.4]),
+      ...cabinetSideArtNodes(side, tag)
+    );
+  }
+  out.push(
+    box("cabinet-wall-back-body", CABINET_LACQUER, [0, y + 0.4, -6.0], [20, 1.4, 3.6]),
+    bar("cabinet-back-rail", VAULT_BRASS_RAIL, [0, y + 0.43, -4.22], 6.05, 0.17, 0),
+    box("cabinet-back-board", SIDEBOARD_LACQUER, [0, y + 0.2, -4.25], [5.85, 0.4, 0.2]),
+    box("cabinet-wall-back-trim", GOLD_DEEP, [0, y + 1.12, -4.2], [6.4, 0.03, 0.06], 0, false),
+    ...backboxNodes(),
+    box("cabinet-wall-front-body", CABINET_LACQUER, [0, y + 0.02, 5.6], [20, 0.5, 2.6]),
+    box("cabinet-apron", CABINET_LACQUER, [0, y + 0.13, 4.3], [5.9, 0.26, 0.32]),
+    bar("cabinet-front-rail", VAULT_BRASS_RAIL, [0, y + 0.29, 4.42], 6.05, 0.12, 0)
+  );
+  return out;
+}
+
+/**
+ * Printed cabinet side art on the wide lacquer tops (the landscape frame's outer thirds were plain black): a dim plum
+ * backlit panel (below the bloom threshold, so it glows without flaring) framed by a gold pinstripe, with a magenta
+ * and a cyan neon line running the table length. Portrait never sees it (the rails run off the screen edges).
+ */
+function cabinetSideArtNodes(side: -1 | 1, tag: string): AuraNodeInput[] {
+  const top = VISUAL_Y_OFFSET + 0.485;
+  // Lines ride 1.5 cm proud of the panel (no coplanar faces, so no z-fighting at grazing angles).
+  const strip = (name: string, mat: AuraMaterialSpec, x: number, width: number, length: number, lift = 0): AuraNodeInput =>
+    primitives.box({ name, material: mat, castShadow: false, receiveShadow: false })
+      .position(side * x, top + lift, -0.1)
+      .scale([width, 0.02, length]);
+  return [
+    strip(`cabinet-${tag}-side-art`, SIDE_ART_GLOW, 4.85, 1.7, 8.6),
+    strip(`cabinet-${tag}-side-art-gold-inner`, VAULT_BRASS_RAIL, 3.95, 0.05, 8.8, 0.015),
+    strip(`cabinet-${tag}-side-art-gold-outer`, VAULT_BRASS_RAIL, 5.75, 0.05, 8.8, 0.015),
+    strip(`cabinet-${tag}-side-art-magenta`, MAGENTA_INLAY, 4.3, 0.04, 8.2, 0.015),
+    strip(`cabinet-${tag}-side-art-cyan`, SIDE_ART_CYAN, 5.4, 0.05, 8.2, 0.015)
+  ];
+}
+
+/**
+ * Backbox standing on the cabinet back: lacquer box with a gold frame and the backglass art (emissive, a practical:
+ * a backglass is a lit panel). The table camera sees its lower edge across the whole top of the frame.
+ */
+function backboxNodes(): AuraNodeInput[] {
+  const y = VISUAL_Y_OFFSET;
+  const art = backglassArt();
+  const glass = art
+    ? material.emissive({ name: "backglass art", color: "#ffffff", texture: art as AuraMaterialSpec["texture"], emissive: "#ffffff", emissiveMap: art as AuraMaterialSpec["emissiveMap"], emissiveIntensity: 0.9, roughness: 0.12, practical: true })
+    : material.neon({ name: "backglass plain", color: "#140b1a", emissive: "#ff3df0", emissiveIntensity: 0.4 });
+  const w = 6.2, h = w / BACKGLASS_ASPECT, z = -4.95, base = y + 1.05;
+  return [
+    box("backbox-body", CABINET_LACQUER, [0, base + h / 2, z - 0.35], [w + 0.5, h + 0.4, 0.7]),
+    primitives.plane({ name: "backglass", material: glass, castShadow: false, receiveShadow: false })
+      .position(0, base + h / 2, z + 0.006)
+      .rotate(Math.PI / 2, 0, 0)
+      .scale([w, 1, h]),
+    box("backbox-frame-bottom", VAULT_BRASS_RAIL, [0, base - 0.02, z + 0.02], [w + 0.2, 0.08, 0.08]),
+    box("backbox-frame-left", VAULT_BRASS_RAIL, [-(w / 2 + 0.06), base + h / 2, z + 0.02], [0.08, h + 0.1, 0.08]),
+    box("backbox-frame-right", VAULT_BRASS_RAIL, [w / 2 + 0.06, base + h / 2, z + 0.02], [0.08, h + 0.1, 0.08])
+  ];
+}
+
+// ------------------------------------------------------------ table mechanics --
+
+const BUMPERS = [
+  { tag: "left", x: -0.9, z: -1.7 },
+  { tag: "right", x: 0.9, z: -1.7 },
+  { tag: "center", x: 0, z: -0.7 }
+] as const;
+
+/** Pop bumper (sim collider 0.48 m square): chrome skirt, black body, lit gold ring (runtime lamp), pearl cap, gold crown. */
+function popBumperNodes(): AuraNodeInput[] {
+  const y = VISUAL_Y_OFFSET;
+  return BUMPERS.flatMap(({ tag, x, z }) => [
+    cylinder(`bumper-skirt-${tag}`, GUIDE_CHROME, [x, y + 0.025, z], [0.64, 0.05, 0.64], { radiusTop: 0.42, radiusBottom: 0.5 }),
+    cylinder(`bumper-body-${tag}`, BUMPER_BODY, [x, y + 0.12, z], [0.46, 0.15, 0.46]),
+    lamp("torus", `bumper-ring-${tag}`, BUMPER_NEON_RING, [x, y + 0.16, z], [0.62, 0.62, 1.6], [Math.PI / 2, 0, 0]),
+    cylinder(`bumper-cap-${tag}`, BUMPER_CAP, [x, y + 0.24, z], [0.52, 0.06, 0.52], { radiusTop: 0.46, radiusBottom: 0.5 }),
+    cylinder(`bumper-crown-${tag}`, VAULT_BRASS_RAIL, [x, y + 0.285, z], [0.2, 0.03, 0.2]),
+    flatRing(`bumper-cap-rim-${tag}`, VAULT_BRASS_RAIL, [x, y + 0.272, z], 0.24, false)
+  ]);
+}
+
+/**
+ * Slingshots: the sim kicker is a 1.28 m line at (+-1.2, 2.1) turned -+0.67 rad. Each sling is a magenta plastic
+ * triangle (extruded, bevelled) with a white rubber band along the kicker line, chrome posts at the three corners and
+ * a neon accent strip (runtime lamp) along the rubber face.
+ */
+function slingNodes(): AuraNodeInput[] {
+  const y = VISUAL_Y_OFFSET;
+  const out: AuraNodeInput[] = [];
+  for (const side of [-1, 1] as const) {
+    const tag = side < 0 ? "left" : "right";
+    const yaw = side < 0 ? -0.67 : 0.67;
+    const half = 0.64;
+    const dx = Math.cos(yaw) * half, dz = -Math.sin(yaw) * half;
+    const ends: readonly (readonly [number, number])[] = [[side * 1.2 - dx, 2.1 - dz], [side * 1.2 + dx, 2.1 + dz]];
+    const top = ends[0]![1] < ends[1]![1] ? ends[0]! : ends[1]!;
+    const bottom = top === ends[0] ? ends[1]! : ends[0]!;
+    // Third corner: outboard, under the outer end of the kicker line (the triangle sits behind the rubber).
+    const outerEnd = Math.abs(top[0]) > Math.abs(bottom[0]) ? top : bottom;
+    const innerEnd = outerEnd === top ? bottom : top;
+    const corner: readonly [number, number] = [outerEnd[0], innerEnd[1]];
+    // Shape in (x, -z) so that a -90 degree turn about X lays it on the felt with depth going up.
+    const inset = 0.07;
+    const cx = (top[0] + bottom[0] + corner[0]) / 3, cz = (top[1] + bottom[1] + corner[1]) / 3;
+    const shrink = (p: readonly [number, number]): [number, number] => {
+      const vx = p[0] - cx, vz = p[1] - cz, l = Math.hypot(vx, vz);
+      return [p[0] - (vx / l) * inset, -(p[1] - (vz / l) * inset)];
+    };
+    out.push(
+      primitives.extrude({
+        name: `sling-plastic-${tag}`,
+        material: SLING_PLASTIC,
+        castShadow: true,
+        receiveShadow: true,
+        params: { shape: [shrink(top), shrink(corner), shrink(bottom)], ...SLING_EXTRUSION }
+      }).position(0, y + 0.015, 0).rotate(-Math.PI / 2, 0, 0),
+      bar(`sling-rubber-${tag}`, RUBBER_WHITE, [side * 1.2, y + 0.11, 2.1], 1.3, 0.07, yaw),
+      lamp("box", `sling-neon-${tag}`, SLING_NEON_ACCENT, [side * 1.2, y + 0.155, 2.1], [1.08, 0.022, 0.03], [0, yaw, 0]),
+      ...post(`sling-${tag}-top`, top[0], top[1], 0.18),
+      ...post(`sling-${tag}-bottom`, bottom[0], bottom[1], 0.18),
+      ...post(`sling-${tag}-corner`, corner[0], corner[1], 0.18)
+    );
+  }
+  return out;
+}
+
+/** Chrome lane guides over the sim's guide colliders (inlane deflectors, orbit guide, shooter lane, habitrail plate). */
+function laneGuideNodes(): AuraNodeInput[] {
+  const y = VISUAL_Y_OFFSET;
+  const out: AuraNodeInput[] = [];
+  const guide = (name: string, cx: number, cz: number, halfLength: number, yaw: number, height: number): void => {
+    const dx = Math.cos(yaw) * halfLength, dz = -Math.sin(yaw) * halfLength;
+    out.push(
+      box(`${name}-base`, SIDEBOARD_LACQUER, [cx, y + height / 2, cz], [halfLength * 2, height, 0.1], yaw),
+      bar(`${name}-rail`, GUIDE_CHROME, [cx, y + height + 0.02, cz], halfLength * 2, 0.05, yaw),
+      box(`${name}-stripe`, GOLD_DEEP, [cx, y + height * 0.5, cz], [halfLength * 2 - 0.04, 0.02, 0.105], yaw, false),
+      ...post(`${name}-a`, cx - dx, cz - dz, height + 0.04),
+      ...post(`${name}-b`, cx + dx, cz + dz, height + 0.04)
+    );
+  };
+  guide("guide-inlane-left", -1.78, 3.72, 0.95, -0.244, 0.16);
+  guide("guide-inlane-right", 1.78, 3.72, 0.95, 0.244, 0.16);
+  guide("guide-orbit-left", -1.914, -2.67, 0.75, -2.03, 0.18);
+  guide("guide-habitrail", 2.35, -3.15, 0.75, -0.785, 0.18);
+  // Shooter lane wall: chrome-capped lacquer wall over the lane-inner-wall collider.
+  out.push(
+    box("shooter-lane-wall", SIDEBOARD_LACQUER, [2.2, y + 0.12, 0.7], [0.14, 0.24, 6.6]),
+    bar("shooter-lane-rail", GUIDE_CHROME, [2.2, y + 0.26, 0.7], 6.6, 0.06, Math.PI / 2)
+  );
+  return out;
+}
+
+/**
+ * Decorative wire habitrail over the left side: two steel wires and gold hoops on posts, high above the ball (top
+ * 0.55 to 0.8 m over the felt, the ball tops out at 0.28), from the upper-left corner down to the left inlane.
+ */
+function wireRampNodes(): AuraNodeInput[] {
+  const y = VISUAL_Y_OFFSET;
+  const path = (dx: number): Vec3[] => [
+    [-1.7 + dx, y + 0.78, -3.75],
+    [-2.35 + dx, y + 0.74, -3.1],
+    [-2.5 + dx, y + 0.66, -1.6],
+    [-2.5 + dx, y + 0.58, 0.2],
+    [-2.42 + dx, y + 0.42, 1.45],
+    [-2.3 + dx, y + 0.24, 2.05]
+  ];
+  const wire = (name: string, dx: number, lift: number): AuraNodeInput =>
+    primitives.tube({
+      name,
+      material: GUIDE_CHROME,
+      castShadow: true,
+      receiveShadow: true,
+      params: { path: path(dx).map(([px, py, pz]) => [px, py + lift, pz] as Vec3), radius: 0.011, tubularSegments: 96, radialSegments: 8 }
+    });
+  const out: AuraNodeInput[] = [wire("wire-ramp-left-a", -0.09, 0), wire("wire-ramp-left-b", 0.09, 0), wire("wire-ramp-left-top", 0, 0.1)];
+  for (const [px, pz, py] of [[-2.5, -1.6, 0.66], [-2.5, 0.2, 0.58], [-2.42, 1.45, 0.42]] as const) {
+    out.push(
+      cylinder(`wire-ramp-post-${pz}`, GUIDE_CHROME, [px - 0.2, y + py / 2, pz], [0.035, py, 0.035]),
+      primitives.torus({ name: `wire-ramp-hoop-${pz}`, material: VAULT_BRASS_RAIL, castShadow: true, receiveShadow: true })
+        .position(px, y + py + 0.05, pz)
+        .scale([0.26, 0.26, 0.26])
+    );
+  }
+  return out;
+}
+
+/** Drop-target housings (static) behind the runtime target faces the sim registers. */
+function targetHousingNodes(sim: TableSimulation): AuraNodeInput[] {
+  const out: AuraNodeInput[] = [];
+  for (const v of sim.visuals) {
+    if (!v.name.startsWith("target:")) continue;
+    const yaw = targetYaw(v.position[0]);
+    const back = 0.07;
+    const bx = v.position[0] - Math.sin(yaw) * back, bz = v.position[2] - Math.cos(yaw) * back;
+    out.push(
+      box(`${v.name}-housing`, TARGET_HOUSING, [bx, VISUAL_Y_OFFSET + 0.06, bz], [0.36, 0.12, 0.12], yaw),
+      box(`${v.name}-frame`, VAULT_BRASS_RAIL, [bx, VISUAL_Y_OFFSET + 0.125, bz], [0.38, 0.012, 0.14], yaw, false),
+      // Small amber lens on the housing top: a lit bezel the high-angle cameras see even when the face has dropped.
+      primitives.box({ name: `${v.name}-lens`, material: TARGET_LENS, castShadow: false, receiveShadow: false })
+        .position(bx, VISUAL_Y_OFFSET + 0.134, bz)
+        .rotate(0, yaw, 0)
+        .scale([0.26, 0.008, 0.06])
+    );
+  }
+  return out;
+}
+
+/** Target faces look into the playfield: side banks face the centre line, the centre bank faces the player. */
+function targetYaw(x: number): number {
+  if (x < -1.5) return Math.PI / 2;
+  if (x > 1.5) return -Math.PI / 2;
+  return 0;
+}
+
+/** Steel vault frame round the chamber mouth: dark-steel jambs over the throat colliders, gold crown, cyan portal. */
+function vaultFrameNodes(): AuraNodeInput[] {
   const y = VISUAL_Y_OFFSET;
   const out: AuraNodeInput[] = [];
   for (const side of [-1, 1] as const) {
     const tag = side < 0 ? "left" : "right";
     out.push(
-      box(`cabinet-wall-${tag}-body`, WALL_LACQUER, [side * 5.2, y + 0.12, -0.1], [4.5, 0.84, 11.4]),
-      box(`cabinet-wall-${tag}-trim-inner`, WALL_GOLD_CAP, [side * 3.0, y + 0.56, -0.1], [0.12, 0.05, 9.42]),
-      box(`cabinet-wall-${tag}-trim-outer`, WALL_GOLD_CAP, [side * 3.45, y + 0.56, -0.1], [0.1, 0.05, 9.42]),
-      primitives.box({ name: `cabinet-wall-${tag}-inlay`, material: WALL_GREEN_INLAY, castShadow: false, receiveShadow: false })
-        .position(side * 2.94, y + 0.47, -0.1)
-        .scale([0.03, 0.05, 9.2])
+      box(`vault-jamb-${tag}`, VAULT_STEEL_DARK, [side * 0.575, y + 0.27, -3.62], [0.55, 0.54, 0.76]),
+      box(`vault-jamb-${tag}-plate`, VAULT_STEEL, [side * 0.575, y + 0.27, -3.235], [0.5, 0.48, 0.02]),
+      box(`vault-arch-${tag}`, VAULT_BRASS_RAIL, [side * 0.85, y + 0.3, -3.55], [0.08, 0.6, 0.7]),
+      ...[0.1, 0.27, 0.44].map((h, i) => cylinder(`vault-jamb-${tag}-bolt-${i}`, VAULT_BRASS_RAIL, [side * 0.78, y + h, -3.222], [0.05, 0.02, 0.05]))
     );
   }
   out.push(
-    box("cabinet-wall-back-body", WALL_LACQUER, [0, y + 0.2, -5.4], [15, 1.0, 2.2]),
-    box("cabinet-wall-back-trim", WALL_GOLD_CAP, [0, y + 0.72, -4.36], [6.1, 0.05, 0.12]),
-    box("cabinet-wall-front-body", WALL_LACQUER, [0, y + 0.02, 5.4], [15, 0.5, 2.2]),
-    box("cabinet-wall-front-trim", WALL_GOLD_CAP, [0, y + 0.29, 4.36], [6.1, 0.05, 0.1])
+    box("vault-arch-crown", VAULT_BRASS_RAIL, VAULT_ARCH_CROWN.at, VAULT_ARCH_CROWN.size),
+    lamp("box", "vault-portal-trim", VAULT_PORTAL_NEON, VAULT_PORTAL_TRIM.at, VAULT_PORTAL_TRIM.size),
+    // Chamber floor: dark steel tread plate inside the mouth.
+    box("vault-chamber-floor", VAULT_STEEL_DARK, [0, y + 0.004, -3.66], [0.6, 0.008, 0.68], 0, false)
   );
   return out;
+}
+
+/**
+ * The vault door the multiball swing animates ("vault-door-visual", posed by vaultPoseTransforms about its +X jamb
+ * hinge): a round steel door facing the player with a polished-gold bezel, sixteen locking bolts, a dial ring, a
+ * five-spoke gold wheel and a hinge barrel on the +X edge. Local origin = door centre on the felt.
+ */
+function vaultDoorNode(v: PropVisual): AuraNodeInput {
+  const r = VAULT_DOOR_HALF_WIDTH;
+  const cy = VAULT_DOOR_HEIGHT / 2;
+  const face = 0.07;
+  const disc = (name: string, mat: AuraMaterialSpec, radius: number, thickness: number, z: number): AuraNodeInput =>
+    primitives.cylinder({ name, material: mat, castShadow: true, receiveShadow: true })
+      .position(0, cy, z)
+      .rotate(Math.PI / 2, 0, 0)
+      .scale([radius * 2, thickness, radius * 2]);
+  const ring = (name: string, mat: AuraMaterialSpec, radius: number, z: number, tube = 1): AuraNodeInput =>
+    primitives.torus({ name, material: mat, castShadow: true, receiveShadow: true })
+      .position(0, cy, z)
+      .scale([radius / 0.43, radius / 0.43, (radius / 0.43) * tube]);
+  const children: AuraNodeInput[] = [
+    disc("vault-door-slab", VAULT_STEEL, r * 0.97, 0.12, 0),
+    ring("vault-door-bezel", VAULT_BRASS_RAIL, r * 0.97, face - 0.005, 1.4),
+    disc("vault-door-face", VAULT_STEEL_DARK, r * 0.8, 0.02, face - 0.005),
+    ring("vault-door-dial", GOLD_DEEP, r * 0.56, face + 0.008),
+    disc("vault-door-hub", VAULT_BRASS_RAIL, 0.065, 0.06, face + 0.03)
+  ];
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    children.push(
+      primitives.cylinder({ name: `vault-door-bolt-${i}`, material: i % 2 === 0 ? VAULT_BRASS_RAIL : GUIDE_CHROME, castShadow: false, receiveShadow: true })
+        .position(Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86, face + 0.006)
+        .rotate(Math.PI / 2, 0, 0)
+        .scale([0.035, 0.02, 0.035])
+    );
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2 + Math.PI / 2;
+    const len = r * 0.5;
+    children.push(
+      primitives.cylinder({ name: `vault-door-spoke-${i}`, material: VAULT_BRASS_RAIL, castShadow: true, receiveShadow: true })
+        .position(Math.cos(a) * len * 0.5, cy + Math.sin(a) * len * 0.5, face + 0.05)
+        .rotate(0, 0, a - Math.PI / 2)
+        .scale([0.026, len, 0.026]),
+      primitives.sphere({ name: `vault-door-knob-${i}`, material: VAULT_BRASS_RAIL, castShadow: true, receiveShadow: true })
+        .position(Math.cos(a) * len, cy + Math.sin(a) * len, face + 0.05)
+        .scale([0.05, 0.05, 0.05])
+    );
+  }
+  children.push(
+    primitives.cylinder({ name: "vault-door-hinge", material: VAULT_STEEL, castShadow: true, receiveShadow: true })
+      .position(r * 0.98, cy, -0.02)
+      .scale([0.07, VAULT_DOOR_HEIGHT * 0.8, 0.07]),
+    cylinder("vault-door-hinge-cap", VAULT_BRASS_RAIL, [r * 0.98, cy + VAULT_DOOR_HEIGHT * 0.41, -0.02], [0.08, 0.03, 0.08])
+  );
+  return group(v.name, children, { position: [0, VISUAL_Y_OFFSET, VAULT_DOOR_HINGE[1]] })
+    .runtime(game.runtimeNode(v.name, { tags: ["vault-door"] }))
+    .toJSON();
 }
 
 /** Contact shadow + magenta halo per pre-registered ball slot, posed under the ball by vaultPoseTransforms. */
@@ -351,46 +657,15 @@ function ballDressingNodes(sim: TableSimulation): AuraNodeInput[] {
   return out;
 }
 
-/** Cabinet shell + lacquered reflective playfield bed + brass rails + frosted-glass guide ramps. */
-function shellNodes(): AuraNodeInput[] {
+/** Printed playfield plane, flipper pivot caps and tip rubbers. */
+function playfieldNodes(): AuraNodeInput[] {
   const y = VISUAL_Y_OFFSET;
   return [
-    primitives.box({ name: "arcade-floor", material: FLOOR, castShadow: false, receiveShadow: true })
-      .position(0, premiumTablePlacement().position[1] - 0.05, 0)
-      .scale([30, 0.1, 30]),
-    // Playfield bed: lacquered reflective surface under the mechanisms assembly.
-    primitives.box({ name: "playfield-felt", material: FELT, castShadow: false, receiveShadow: true })
-      .position(0, y - 0.06, 0)
-      .scale([5.7, 0.12, 8.3]),
-    // Brushed gold/brass cabinet rails & vault trim.
-    box("cabinet-left-rail", RAIL, [-2.85, y + 0.22, 0], [0.3, 0.42, 8.6]),
-    box("cabinet-right-rail", RAIL, [2.85, y + 0.22, 0], [0.3, 0.42, 8.6]),
-    box("cabinet-back-rail", RAIL, [0, y + 0.24, -4.15], [6.0, 0.45, 0.32]),
-    box("shooter-lane-rail", RAIL, [2.2, y + 0.16, 0.7], [0.14, 0.28, 6.5]),
-    box("vault-arch-left", RAIL, [-0.85, y + 0.28, -3.55], [0.16, 0.52, 0.68]),
-    box("vault-arch-right", RAIL, [0.85, y + 0.28, -3.55], [0.16, 0.52, 0.68]),
-    box("vault-arch-crown", RAIL, VAULT_ARCH_CROWN.at, VAULT_ARCH_CROWN.size),
-    lamp("box", "vault-portal-trim", VAULT_PORTAL_NEON, VAULT_PORTAL_TRIM.at, VAULT_PORTAL_TRIM.size),
-    // Lacquered apron strip between the flipper deck and the cabinet front rail.
-    box("cabinet-apron-left", SHELL, [-1.8, y + 0.12, 4.15], [2.2, 0.24, 0.34]),
-    box("cabinet-apron-right", SHELL, [1.8, y + 0.12, 4.15], [2.2, 0.24, 0.34]),
-    // Translucent frosted-glass habitrail & orbit/inlane guide ramps.
-    box("guide-ramp-habitrail", GUIDE_RAMP_GLASS, [2.35, y + 0.22, -3.15], [1.5, 0.34, 0.18], -0.785),
-    box("guide-ramp-orbit-left", GUIDE_RAMP_GLASS, [-1.85, y + 0.22, -2.8], [1.78, 0.34, 0.16], -2.03),
-    box("guide-ramp-inlane-left", GUIDE_RAMP_GLASS, [-1.65, y + 0.2, 3.72], [1.62, 0.3, 0.14], -0.245),
-    box("guide-ramp-inlane-right", GUIDE_RAMP_GLASS, [1.65, y + 0.2, 3.72], [1.62, 0.3, 0.14], 0.245),
-    // Pop-bumper chrome crowns + neon bumper rings.
-    cylinder("bumper-crown-left", PINBALL_CHROME, [-0.9, y + 0.18, -1.7], [0.52, 0.24, 0.52]),
-    lamp("cylinder", "bumper-ring-left", BUMPER_NEON_RING, [-0.9, y + 0.31, -1.7], [0.58, 0.06, 0.58]),
-    cylinder("bumper-crown-right", PINBALL_CHROME, [0.9, y + 0.18, -1.7], [0.52, 0.24, 0.52]),
-    lamp("cylinder", "bumper-ring-right", BUMPER_NEON_RING, [0.9, y + 0.31, -1.7], [0.58, 0.06, 0.58]),
-    cylinder("bumper-crown-center", PINBALL_CHROME, [0, y + 0.18, -0.7], [0.52, 0.24, 0.52]),
-    lamp("cylinder", "bumper-ring-center", BUMPER_NEON_RING, [0, y + 0.31, -0.7], [0.58, 0.06, 0.58]),
-    // Slingshot black-rubber rebound cushions + neon accent strips.
-    box("sling-rubber-left", FLIPPER_TIP_RUBBER, [-1.2, y + 0.14, 2.1], [1.28, 0.22, 0.16], -0.67),
-    lamp("box", "sling-neon-left", SLING_NEON_ACCENT, [-1.2, y + 0.27, 2.1], [1.22, 0.06, 0.12], -0.67),
-    box("sling-rubber-right", FLIPPER_TIP_RUBBER, [1.2, y + 0.14, 2.1], [1.28, 0.22, 0.16], 0.67),
-    lamp("box", "sling-neon-right", SLING_NEON_ACCENT, [1.2, y + 0.27, 2.1], [1.22, 0.06, 0.12], 0.67),
+    primitives.plane({ name: "playfield-print", material: printedBed(), castShadow: false, receiveShadow: true })
+      .position(0, y + 0.0015, 0)
+      .scale([PRINT_HALF_WIDTH * 2, 1, PRINT_HALF_DEPTH * 2]),
+    cylinder("flipper-left-pivot", VAULT_BRASS_RAIL, [-0.85, y + 0.2, 3.15], [0.1, 0.03, 0.1]),
+    cylinder("flipper-right-pivot", VAULT_BRASS_RAIL, [0.85, y + 0.2, 3.15], [0.1, 0.03, 0.1]),
     // Black-rubber flipper tip cushions synced with left/right flipper bats.
     primitives.cylinder({ name: "flipper-left-tip", material: FLIPPER_TIP_RUBBER, castShadow: true, receiveShadow: true })
       .position(-0.2, y + 0.16, 2.68)
@@ -405,9 +680,7 @@ function shellNodes(): AuraNodeInput[] {
   ];
 }
 
-/** Sim visual registration -> scene node. Model ids map onto the fresh
- *  typed assets; the salvaged flipper id renders the FlipperReal GLB (the
- *  tuned bat the table's 0.95 m target dimension was authored against). */
+/** Sim visual registration -> scene node. The salvaged flipper id renders the FlipperReal GLB. */
 function flipperTrimNode(side: "left" | "right", v: PropVisual): AuraNodeInput {
   // Group carries the bat pose every frame; the plate lies flat on the bat top.
   return group(`flipper-${side}-trim`, [
@@ -428,18 +701,15 @@ function flipperTrimNode(side: "left" | "right", v: PropVisual): AuraNodeInput {
 
 function visualNode(v: PropVisual): AuraNodeInput {
   const y = v.position[1] + VISUAL_Y_OFFSET;
-  if (v.source === "model" && v.typedAsset === "vaultBreakersVaultDoor") {
-    // The massive vault door stands on the felt at the chamber mouth, closed.
-    return model(assets.vaultDoorMassive, {
-      name: v.name,
-      role: "setDressing",
-      scaleMode: "fit",
-      targetMaxDimension: VAULT_DOOR_HEIGHT,
-      castShadow: true,
-      receiveShadow: true
-    })
-      .position(0, VISUAL_Y_OFFSET, VAULT_DOOR_HINGE[1])
-      .runtime(game.runtimeNode(v.name, { tags: ["typed-asset", "vault-door"] })).toJSON();
+  if (v.source === "model" && v.typedAsset === "vaultBreakersVaultDoor") return vaultDoorNode(v);
+  if (v.source === "model" && v.typedAsset === "vaultBreakersBall") {
+    // The in-play ball is a true sphere (outward normals): the typed ball GLB is wound and normalled inward (every
+    // face, measured from the file), so it shaded as a black hole with a thin rim on the dark bed. Same runtime id and
+    // physics radius; vaultPoseTransforms poses it from the solver every frame.
+    return primitives.sphere({ name: v.name, material: PINBALL_HERO_CHROME, castShadow: true, receiveShadow: true, params: { widthSegments: 48, heightSegments: 24 } })
+      .position(v.position[0], y, v.position[2])
+      .scale([BALL_RADIUS * 2, BALL_RADIUS * 2, BALL_RADIUS * 2])
+      .runtime(game.runtimeNode(v.name, { tags: ["physics-synced", "hero-ball"] })).toJSON();
   }
   if (v.source === "model") {
     const isFlipper = v.typedAsset === "vaultBreakersFlipper";
@@ -458,23 +728,31 @@ function visualNode(v: PropVisual): AuraNodeInput {
       .rotate(v.rotation.x, v.rotation.y, v.rotation.z)
       .runtime(game.runtimeNode(v.name, { tags: ["typed-asset", "physics-synced"] })).toJSON();
   }
-  // The sim registers target inserts as 0.01 m handle placeholders (the
-  // mechanisms GLB carries their faces); the fresh scene authors a visible
-  // insert at the same sim position so target-down state reads in-world.
+  // Drop-target face at the sim sensor, facing into the playfield; main.ts swaps its lamp material and drops it.
   return primitives.box({ name: v.name, material: TARGET_ON, castShadow: true, receiveShadow: true })
     .position(v.position[0], y, v.position[2])
-    .rotate(v.rotation.x, v.rotation.y, v.rotation.z)
-    .scale([0.26, 0.34, 0.07])
+    .rotate(0, targetYaw(v.position[0]), 0)
+    .scale([0.28, 0.24, 0.06])
     .runtime(game.runtimeNode(v.name, { tags: ["target-insert"] })).toJSON();
 }
+
+/** Drawn y of a standing drop-target face, and how far it sinks when knocked down (its lit top stays 2.5 cm proud of the bezel). */
+export const TARGET_FACE_Y = 0.2 + VISUAL_Y_OFFSET;
+export const TARGET_DROP_DEPTH = 0.17;
 
 export function buildVaultScene(sim: TableSimulation) {
   const table = premiumTablePlacement();
   const flipperVisuals = sim.visuals.filter((v) => v.name === "flipper-left" || v.name === "flipper-right");
   const nodes: AuraNodeInput[] = [
-    ...shellNodes(),
-    ...cabinetWallNodes(),
-    // Premium generated cabinet (legs, brass trim, backbox) wraps the physics box.
+    ...cabinetNodes(),
+    ...playfieldNodes(),
+    ...popBumperNodes(),
+    ...slingNodes(),
+    ...laneGuideNodes(),
+    ...wireRampNodes(),
+    ...targetHousingNodes(sim),
+    ...vaultFrameNodes(),
+    // Premium generated cabinet (legs, body) under the procedural cabinet top.
     model(assets.vaultPremiumTable, {
       name: "vault-premium-cabinet",
       role: "primaryWorld",
@@ -484,104 +762,113 @@ export function buildVaultScene(sim: TableSimulation) {
       receiveShadow: true
     }).position(table.position[0], table.position[1], table.position[2]).rotate(table.pitch, 0, 0),
     ...flipperVisuals.map((v) => flipperTrimNode(v.name === "flipper-left" ? "left" : "right", v)),
-    model(assets.vaultTargetBank, {
-      name: "generated-vault-target-bank",
-      role: "setDressing",
-      scaleMode: "fit",
-      targetMaxDimension: 1.5,
-      castShadow: true,
-      receiveShadow: true
-    }).position(0, 1.12, -4.02),
-    model(assets.vaultMechanism, {
-      name: "generated-vault-lock-mechanism",
-      role: "setDressing",
-      scaleMode: "fit",
-      targetMaxDimension: 0.78,
-      castShadow: true,
-      receiveShadow: true
-    }).position(-1.55, 0.78, -2.9).rotate(0, 0.45, 0),
+    // The bank's strongroom door stands in front of the backglass behind the chamber; its generated glassy PBR is
+    // replaced by satin steel so it reads as a vault door, not a crystal. Gold bars wait inside the mouth.
+    group(STRONGROOM_ID, [
+      model(assets.vaultDoorMassive, {
+        name: "vault-strongroom-mesh",
+        role: "setDressing",
+        scaleMode: "fit",
+        targetMaxDimension: 1.5,
+        material: STRONGROOM_STEEL,
+        castShadow: true,
+        receiveShadow: true
+      })
+    ], { position: [0, VISUAL_Y_OFFSET + 0.4, -4.55] })
+      .runtime(game.runtimeNode(STRONGROOM_ID, { tags: ["set-dressing"] })),
     model(assets.vaultGoldBars, {
       name: "generated-vault-gold-bars",
       role: "setDressing",
       scaleMode: "fit",
-      targetMaxDimension: 0.48,
+      targetMaxDimension: 0.34,
       castShadow: true,
       receiveShadow: true
-    }).position(0.2, VISUAL_Y_OFFSET, -3.72),
-    // Typed mechanism assembly (bumpers, slings, lane guides, target faces)
-    // at the placement tuned against this physics box.
-    model(assets.vaultBreakersMechanisms, {
-      name: "vault-mechanisms",
-      role: "primaryWorld",
-      scaleMode: "fit",
-      targetMaxDimension: 5.05,
-      castShadow: true,
-      receiveShadow: true
-    }).position(0, 0.34, 0),
+    }).position(0, VISUAL_Y_OFFSET, -3.86),
     // The next ball waiting in the shooter lane: shown only while a serve is
     // awaited (captiveBallVisible), so it never sits frozen beside a live ball.
-    model(assets.vaultBreakersBall, {
-      name: "plunger-captive-ball",
-      role: "setDressing",
-      scaleMode: "fit",
-      targetMaxDimension: 0.3,
-      material: PINBALL_CHROME,
-      castShadow: true,
-      receiveShadow: true
-    }).position(2.44, VISUAL_Y_OFFSET + 0.15, 3.25)
+    // The typed ball GLB is wound inside out; a mirrored (negative) scale turns its faces and normals outward.
+    group("plunger-captive-ball", [
+      model(assets.vaultBreakersBall, {
+        name: "plunger-captive-ball-mesh",
+        role: "setDressing",
+        scaleMode: "world",
+        material: PINBALL_HERO_CHROME,
+        castShadow: true,
+        receiveShadow: true
+      }).position(0, BALL_RADIUS, 0).scale([-1, 1, 1])
+    ], { position: [2.44, VISUAL_Y_OFFSET, 3.25] })
       .runtime(game.runtimeNode("plunger-captive-ball", { tags: ["waiting-ball"] })),
     ...sim.visuals.map(visualNode),
     ...ballDressingNodes(sim),
-    // Five bank lamps over the backbox rail (runtime: banksDown swaps them).
+    // Five bank lamps on the back rail (runtime: banksDown swaps them).
     ...Array.from({ length: 5 }, (_, index) =>
       primitives.box({ name: `bank-status-${index}`, material: BANK_LAMP_OFF })
-        .position(-1.4 + index * 0.7, 1.5, -4.2)
-        .scale([0.3, 0.18, 0.14])
+        .position(-1.4 + index * 0.7, VISUAL_Y_OFFSET + 0.56, -4.26)
+        .scale([0.34, 0.06, 0.12])
         .runtime(game.runtimeNode(`bank-status-${index}`, { tags: ["mission-progress", "bank-lamp"] })).toJSON()
     ),
-    // Playfield practical lights (looks.preset(LOOK_ID) provides the 1 shadowed key;
-    // these 3 unshadowed practicals stay within art/direction.ts practicals: 4).
+    // Lights. looks.preset(LOOK_ID) provides the 1 shadowed key; these 4 unshadowed practicals stay within
+    // art/direction.ts practicals: 4. Every light sits where its mirror image on the clearcoat bed falls off the
+    // playfield for the table camera (the old overhead spot mirrored at z = 2.5, between the slings, as a white sun):
+    // the room spot hangs behind the player (mirror z ~ 6.9) and the GI lamps hang under the rails, below the lacquer
+    // cabinet top, so they light the playfield without a glare on the cabinet.
     lights.spot({
       name: "playfield key spot",
-      color: "#ffe2b8",
-      intensity: 520,
-      position: [0, 6.2, 0.6],
-      target: [0, 0, -0.4],
-      angle: 0.82,
-      penumbra: 0.55,
+      color: "#ffe6c4",
+      intensity: 1500,
+      position: [0, 12.5, 9.5],
+      target: [0, VISUAL_Y_OFFSET, -0.8],
+      angle: 0.42,
+      penumbra: 0.7,
       decay: 1.7,
       shadow: false
     }).toJSON(),
     lights.point({
       name: VAULT_PRACTICAL_ID,
-      color: "#38bdf8",
+      color: "#38e1ff",
       intensity: 26,
-      position: [0, 1.4, -2.9],
-      distance: 5.5,
+      position: [0, 1.0, -4.4],
+      distance: 4.5,
       decay: 1.6,
       shadow: false
     }).runtime({ id: VAULT_PRACTICAL_ID }).toJSON(),
     lights.point({
       name: DECK_PRACTICAL_ID,
-      color: "#ffd24d",
+      color: "#ffcf7a",
       intensity: 22,
-      position: [0, 1.3, 2.75],
-      distance: 5.0,
-      decay: 1.6,
+      position: [-2.78, VISUAL_Y_OFFSET + 0.22, 0.4],
+      distance: 4.5,
+      decay: 1.5,
       shadow: false
-    }).runtime({ id: DECK_PRACTICAL_ID }).toJSON()
+    }).runtime({ id: DECK_PRACTICAL_ID }).toJSON(),
+    lights.point({
+      name: GI_RIGHT_PRACTICAL_ID,
+      color: "#ffcf7a",
+      intensity: 22,
+      position: [2.78, VISUAL_Y_OFFSET + 0.22, 0.4],
+      distance: 4.5,
+      decay: 1.5,
+      shadow: false
+    }).runtime({ id: GI_RIGHT_PRACTICAL_ID }).toJSON()
   ];
   return scene()
-    .background("#0b0806")
+    .background(BACKGROUND)
     .add(looks.preset(LOOK_ID, {
-      // Key shadow pinned to the cabinet (playfield +-2.9 x +-4.6 m plus backbox).
-      key: { shadow: { softness: 2, filter: "pcf", fit: { center: [0, VISUAL_Y_OFFSET, -0.6], extent: [4.2, 6.2], depth: 24 } } },
-      post: { bloom: { intensity: 0.32, threshold: 0.88 } }
+      // A colour background keeps the studio HDRI as light and reflections but stops it being drawn behind the
+      // cabinet (it showed as white corners past the cabinet edges).
+      background: BACKGROUND,
+      environmentIntensity: 1.05,
+      key: { intensity: 1.7, shadow: { softness: 2, filter: "pcf", fit: { center: [0, VISUAL_Y_OFFSET, -0.6], extent: [4.2, 6.2], depth: 24 } } },
+      // One controlled bloom: only true lamp values (> 1.4 linear) glow, and no pixel feeds it more than 6.
+      post: { bloom: { intensity: 0.22, threshold: 1.4, knee: 0.3, scatter: 0.42, clampLuminance: 6 } }
     }))
-    .add(effects.bloom({ intensity: 0.28, threshold: 0.9, radius: 0.32 }))
     .addMany(nodes)
     .camera(camera.perspective({ position: CAMERA_POSITION, target: CAMERA_TARGET, fov: CAMERA_FOV }));
 }
+
+/** Route output (createGame `output`): the sports/table grade, not the look's cinematic-film default. */
+export const ROUTE_OUTPUT = { preset: "product-studio" } as const;
+const BACKGROUND = "#07060a";
 
 export interface VaultPoseTransform {
   readonly name: string;
@@ -758,9 +1045,11 @@ export function tableLamps(input: TableLampInput): TableLampState {
     return 0.28;
   });
   const breath = still ? 1 : 1 + 0.08 * Math.sin(t * 1.3);
+  const gi = 22 * (still ? 1 : 1 + 0.08 * Math.sin(t * 1.3 + Math.PI / 2));
   const practicals = {
     [VAULT_PRACTICAL_ID]: 26 * (input.vaultOpen ? 1.25 : 1) * breath,
-    [DECK_PRACTICAL_ID]: 22 * (still ? 1 : 1 + 0.08 * Math.sin(t * 1.3 + Math.PI / 2))
+    [DECK_PRACTICAL_ID]: gi,
+    [GI_RIGHT_PRACTICAL_ID]: gi
   };
   // Real tables chase the inserts of the shot they want next: a crest runs
   // up the bank's three targets (2 passes/s), a travelling wave, not a strobe.

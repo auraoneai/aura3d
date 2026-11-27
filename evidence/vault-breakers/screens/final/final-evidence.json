@@ -3,12 +3,12 @@
   "game": "vault-breakers",
   "displayName": null,
   "app": "apps/showcase-vault-breakers",
-  "capturedAt": "2026-11-27T01:12:26.170Z",
+  "capturedAt": "2026-11-27T11:37:04.996Z",
   "outDir": "/Users/gurbakshchahal/platforms/A-LIVE/aura3d/evidence/vault-breakers/screens/final",
   "tool": "tools/retired17/final-evidence-capture.mjs",
   "method": "headless Chrome --headless=new, isolated temp profile, loopback CDP, real GPU",
   "dist": {
-    "builtAt": "2026-11-27T01:12:25.933Z",
+    "builtAt": "2026-11-27T11:36:32.798Z",
     "staleSources": [],
     "stale": false
   },
@@ -19,8 +19,8 @@
   },
   "lock": {
     "path": "/tmp/a3d-rea.lock",
-    "takenAt": "2026-11-27T01:12:26.171Z",
-    "releasedAt": "2026-11-27T01:14:55.654Z"
+    "takenAt": "2026-11-27T11:37:04.997Z",
+    "releasedAt": "2026-11-27T11:39:33.811Z"
   },
   "desktop": {
     "viewport": [
@@ -45,7 +45,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 3013,
+        "tMs": 3003,
         "file": "vault-breakers/screens/final/timeline/1280-t003.0s.jpg",
         "state": {
           "vaultOpen": false,
@@ -56,7 +56,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 6009,
+        "tMs": 6006,
         "file": "vault-breakers/screens/final/timeline/1280-t006.0s.jpg",
         "state": {
           "vaultOpen": false,
@@ -67,7 +67,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 9006,
+        "tMs": 9008,
         "file": "vault-breakers/screens/final/timeline/1280-t009.0s.jpg",
         "state": {
           "vaultOpen": false,
@@ -78,7 +78,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 12008,
+        "tMs": 12004,
         "file": "vault-breakers/screens/final/timeline/1280-t012.0s.jpg",
         "state": {
           "vaultOpen": false,
@@ -89,7 +89,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 16519,
+        "tMs": 16513,
         "file": "vault-breakers/screens/final/timeline/1280-t016.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -100,7 +100,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 19518,
+        "tMs": 19511,
         "file": "vault-breakers/screens/final/timeline/1280-t019.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -111,7 +111,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 22518,
+        "tMs": 22524,
         "file": "vault-breakers/screens/final/timeline/1280-t022.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -122,7 +122,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 25515,
+        "tMs": 25523,
         "file": "vault-breakers/screens/final/timeline/1280-t025.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -133,7 +133,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 28512,
+        "tMs": 28527,
         "file": "vault-breakers/screens/final/timeline/1280-t028.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -144,7 +144,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 31523,
+        "tMs": 31524,
         "file": "vault-breakers/screens/final/timeline/1280-t031.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -155,7 +155,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 34509,
+        "tMs": 34527,
         "file": "vault-breakers/screens/final/timeline/1280-t034.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -166,7 +166,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 37513,
+        "tMs": 37517,
         "file": "vault-breakers/screens/final/timeline/1280-t037.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -177,7 +177,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 40519,
+        "tMs": 40516,
         "file": "vault-breakers/screens/final/timeline/1280-t040.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -188,7 +188,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 43519,
+        "tMs": 43514,
         "file": "vault-breakers/screens/final/timeline/1280-t043.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -199,7 +199,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 46507,
+        "tMs": 46517,
         "file": "vault-breakers/screens/final/timeline/1280-t046.5s.jpg",
         "state": {
           "vaultOpen": false,
@@ -210,18 +210,18 @@
       },
       {
         "label": "signature-01",
-        "tMs": 48079,
+        "tMs": 48285,
         "file": "vault-breakers/screens/final/signature/1280-signature-01.png",
         "state": {
           "vaultOpen": true,
           "multiball": true,
-          "door": 0.815,
+          "door": 0.796,
           "state": "play"
         }
       },
       {
         "label": "periodic",
-        "tMs": 49515,
+        "tMs": 49521,
         "file": "vault-breakers/screens/final/timeline/1280-t049.5s.jpg",
         "state": {
           "vaultOpen": true,
@@ -232,7 +232,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 52508,
+        "tMs": 52526,
         "file": "vault-breakers/screens/final/timeline/1280-t052.5s.jpg",
         "state": {
           "vaultOpen": true,
@@ -243,7 +243,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 55511,
+        "tMs": 55523,
         "file": "vault-breakers/screens/final/timeline/1280-t055.5s.jpg",
         "state": {
           "vaultOpen": true,
@@ -254,7 +254,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 58522,
+        "tMs": 58521,
         "file": "vault-breakers/screens/final/timeline/1280-t058.5s.jpg",
         "state": {
           "vaultOpen": true,
@@ -265,7 +265,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 61517,
+        "tMs": 61524,
         "file": "vault-breakers/screens/final/timeline/1280-t061.5s.jpg",
         "state": {
           "vaultOpen": true,
@@ -276,7 +276,7 @@
       },
       {
         "label": "periodic",
-        "tMs": 64508,
+        "tMs": 64521,
         "file": "vault-breakers/screens/final/timeline/1280-t064.5s.jpg",
         "state": {
           "vaultOpen": true,
@@ -287,7 +287,7 @@
       },
       {
         "label": "results-edge",
-        "tMs": 66370,
+        "tMs": 66593,
         "file": "vault-breakers/screens/final/timeline/1280-results-edge.jpg",
         "state": {
           "vaultOpen": true,
@@ -298,7 +298,7 @@
       },
       {
         "label": "results",
-        "tMs": 67392,
+        "tMs": 67729,
         "file": "vault-breakers/screens/final/1280-05-results.jpg",
         "state": {
           "vaultOpen": true,
@@ -309,7 +309,7 @@
       },
       {
         "label": "early",
-        "tMs": 3013,
+        "tMs": 3003,
         "file": "vault-breakers/screens/final/1280-02-early.jpg",
         "state": {
           "vaultOpen": false,
@@ -321,7 +321,7 @@
       },
       {
         "label": "mid",
-        "tMs": 34509,
+        "tMs": 34527,
         "file": "vault-breakers/screens/final/1280-04-mid.jpg",
         "state": {
           "vaultOpen": false,
@@ -333,7 +333,7 @@
       },
       {
         "label": "action",
-        "tMs": 48079,
+        "tMs": 48285,
         "file": "vault-breakers/screens/final/1280-03-action.jpg",
         "from": "vault-breakers/screens/final/signature/1280-signature-01.png"
       }
@@ -341,28 +341,28 @@
     "signatureEvents": [
       {
         "index": 0,
-        "pageFrame": 2724,
+        "pageFrame": 1908,
         "watched": {
           "vaultOpen": true,
           "multiball": true,
-          "door": 0.815,
+          "door": 0.796,
           "state": "play"
         },
         "previous": {
           "vaultOpen": true,
           "multiball": false,
-          "door": 0.722,
+          "door": 0.778,
           "state": "play"
         },
         "frozen": true,
-        "latencyMs": 48079,
-        "tMs": 48079,
+        "latencyMs": 48285,
+        "tMs": 48285,
         "file": "vault-breakers/screens/final/signature/1280-signature-01.png"
       }
     ],
     "results": {
-      "tMs": 66370,
-      "pageFrame": 3645,
+      "tMs": 66593,
+      "pageFrame": 2568,
       "watched": {
         "vaultOpen": true,
         "multiball": false,
@@ -370,7 +370,7 @@
         "state": "game-over"
       }
     },
-    "readyMs": 2962,
+    "readyMs": 2426,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       2560,
@@ -378,53 +378,53 @@
     ],
     "burst": {
       "method": "Page.startScreencast (compositor frames, presentation timestamps)",
-      "sourceFrames": 72,
+      "sourceFrames": 52,
       "frames": [
         {
           "i": 0,
-          "tMs": 15081,
+          "tMs": 15066,
           "presentedMs": 0,
           "file": "vault-breakers/screens/final/burst/1280-burst-0.jpg"
         },
         {
           "i": 1,
-          "tMs": 15131,
+          "tMs": 15104,
           "presentedMs": 50,
           "file": "vault-breakers/screens/final/burst/1280-burst-1.jpg"
         },
         {
           "i": 2,
-          "tMs": 15181,
+          "tMs": 15161,
           "presentedMs": 100,
           "file": "vault-breakers/screens/final/burst/1280-burst-2.jpg"
         },
         {
           "i": 3,
-          "tMs": 15231,
+          "tMs": 15212,
           "presentedMs": 150,
           "file": "vault-breakers/screens/final/burst/1280-burst-3.jpg"
         },
         {
           "i": 4,
-          "tMs": 15268,
+          "tMs": 15261,
           "presentedMs": 200,
           "file": "vault-breakers/screens/final/burst/1280-burst-4.jpg"
         },
         {
           "i": 5,
-          "tMs": 15319,
+          "tMs": 15320,
           "presentedMs": 250,
           "file": "vault-breakers/screens/final/burst/1280-burst-5.jpg"
         },
         {
           "i": 6,
-          "tMs": 15367,
+          "tMs": 15369,
           "presentedMs": 300,
           "file": "vault-breakers/screens/final/burst/1280-burst-6.jpg"
         },
         {
           "i": 7,
-          "tMs": 15417,
+          "tMs": 15407,
           "presentedMs": 350,
           "file": "vault-breakers/screens/final/burst/1280-burst-7.jpg"
         }
@@ -434,55 +434,55 @@
           "from": 0,
           "to": 1,
           "dtMs": 50,
-          "diff": 1.392,
+          "diff": 0.234,
           "moving": true
         },
         {
           "from": 1,
           "to": 2,
           "dtMs": 50,
-          "diff": 1.701,
+          "diff": 1.678,
           "moving": true
         },
         {
           "from": 2,
           "to": 3,
           "dtMs": 50,
-          "diff": 1.632,
+          "diff": 1.375,
           "moving": true
         },
         {
           "from": 3,
           "to": 4,
           "dtMs": 50,
-          "diff": 1.718,
+          "diff": 1.35,
           "moving": true
         },
         {
           "from": 4,
           "to": 5,
           "dtMs": 50,
-          "diff": 1.815,
+          "diff": 1.323,
           "moving": true
         },
         {
           "from": 5,
           "to": 6,
           "dtMs": 50,
-          "diff": 1.863,
+          "diff": 1.36,
           "moving": true
         },
         {
           "from": 6,
           "to": 7,
           "dtMs": 50,
-          "diff": 1.878,
+          "diff": 1.254,
           "moving": true
         }
       ],
       "threshold": 0.2,
       "movingPairs": 7,
-      "meanDiff": 1.714,
+      "meanDiff": 1.225,
       "intervalMs": {
         "target": 50,
         "min": 50,
@@ -492,22 +492,12 @@
       "cadenceOk": true
     },
     "watcher": {
-      "frames": 3718,
+      "frames": 2610,
       "signatureCount": 1,
-      "resultsAt": 69734.19999999553,
+      "resultsAt": 69454.20000000298,
       "watchErrors": 0
     },
-    "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-12:guide-ramp-habitrail:guide-ramp-habitrail\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-habitrail:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-orbit-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-inlane-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-inlane-right:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-habitrail:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-orbit-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-inlane-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-inlane-right:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission."
-    ]
+    "consoleTail": []
   },
   "cards": {
     "from": "vault-breakers/screens/final/signature/1280-signature-01.png",
@@ -565,7 +555,7 @@
       },
       {
         "label": "active-play",
-        "tMs": 8013,
+        "tMs": 8005,
         "file": "vault-breakers/screens/final/390-02-action.jpg",
         "state": {
           "vaultOpen": false,
@@ -576,7 +566,7 @@
       },
       {
         "label": "results",
-        "tMs": 66808,
+        "tMs": 67062,
         "file": "vault-breakers/screens/final/390-03-results.jpg",
         "state": {
           "vaultOpen": true,
@@ -588,8 +578,8 @@
     ],
     "signatureEvents": [],
     "results": {
-      "tMs": 66006,
-      "pageFrame": 3915,
+      "tMs": 66261,
+      "pageFrame": 3458,
       "watched": {
         "vaultOpen": true,
         "multiball": false,
@@ -597,30 +587,20 @@
         "state": "game-over"
       }
     },
-    "readyMs": 3015,
+    "readyMs": 2515,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       390,
       844
     ],
     "watcher": {
-      "frames": 3969,
+      "frames": 3513,
       "signatureCount": 0,
-      "resultsAt": 69461.79999999702,
+      "resultsAt": 69209.40000000596,
       "watchErrors": 0
     },
     "touchLayout": "captured for visual review (clipping/occlusion/target size are reviewer judgements, §8.2.10)",
-    "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-12:guide-ramp-habitrail:guide-ramp-habitrail\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-habitrail:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-orbit-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-inlane-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-inlane-right:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-habitrail:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-orbit-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-inlane-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-inlane-right:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission."
-    ]
+    "consoleTail": []
   },
   "reducedMotion": {
     "viewport": [
@@ -634,7 +614,7 @@
     "frames": [
       {
         "label": "reduced-motion",
-        "tMs": 4002,
+        "tMs": 4001,
         "file": "vault-breakers/screens/final/1280-reduced-motion.jpg",
         "state": {
           "vaultOpen": false,
@@ -646,7 +626,7 @@
     ],
     "signatureEvents": [],
     "results": null,
-    "readyMs": 2801,
+    "readyMs": 2209,
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
     "canvasBacking": [
       1280,
@@ -654,22 +634,12 @@
     ],
     "reducedMotionMatches": true,
     "watcher": {
-      "frames": 249,
+      "frames": 226,
       "signatureCount": 0,
       "resultsAt": null,
       "watchErrors": 0
     },
-    "consoleTail": [
-      "warning: DEPTH_ALPHA_HASH_DEGRADED: \"primitive-12:guide-ramp-habitrail:guide-ramp-habitrail\" is a blended shadow caster; alpha-hashed depth has no implementation here, so it casts as an opaque caster.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-habitrail:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-orbit-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-inlane-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-primitive-box-guide-ramp-inlane-right:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-habitrail:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-orbit-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-inlane-left:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission.",
-      "warning: TRANSMISSION_DEGRADED: material \"a3d-production-textured-primitive-guide-ramp-inlane-right:guide ramp frosted glass\" needs a transmission lobe and frame capture this program lacks; it draws without transmission."
-    ]
+    "consoleTail": []
   },
   "consoleErrors": [],
   "exceptions": [],

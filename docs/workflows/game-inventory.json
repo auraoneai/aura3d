@@ -558,7 +558,7 @@
         "set": "final",
         "dir": "evidence/vault-breakers/screens/final",
         "card": "card-2x.jpg",
-        "frameCount": 61
+        "frameCount": 63
       }
     },
     {
@@ -575,7 +575,7 @@
         "set": "final",
         "dir": "evidence/bank-shot/screens/final",
         "card": "card-2x.jpg",
-        "frameCount": 41
+        "frameCount": 60
       }
     },
     {
@@ -592,7 +592,7 @@
         "set": "final",
         "dir": "evidence/patrol-wing/screens/final",
         "card": "card-2x.jpg",
-        "frameCount": 96
+        "frameCount": 105
       }
     },
     {
@@ -609,7 +609,7 @@
         "set": "final",
         "dir": "evidence/blockfall-reactor/screens/final",
         "card": "card-2x.jpg",
-        "frameCount": 33
+        "frameCount": 45
       }
     }
   ]
