@@ -243,9 +243,25 @@ if (typeof window !== "undefined" && new URLSearchParams(window.location.search)
   };
   window.addEventListener("keydown", note("down"), true);
   window.addEventListener("keyup", note("up"), true);
+  const errors: string[] = [];
+  window.addEventListener("error", (e) => { errors.push(String(e.message).slice(0, 90)); if (errors.length > 3) errors.shift(); });
+  window.addEventListener("unhandledrejection", (e) => { errors.push(String((e as PromiseRejectionEvent).reason).slice(0, 90)); if (errors.length > 3) errors.shift(); });
+  let renders = 0;
+  app.onRender?.(() => { renders += 1; });
+  const gpuName = (() => {
+    try {
+      const gl = document.createElement("canvas").getContext("webgl2");
+      const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+      return ext && gl ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)).slice(0, 70) : "n/a";
+    } catch { return "n/a"; }
+  })();
   const tick = () => {
     const pads = typeof navigator.getGamepads === "function" ? [...navigator.getGamepads()].filter(Boolean).length : 0;
     panel.textContent = [
+      `build: ${document.querySelector<HTMLScriptElement>("script[src*='showcase-bank-shot']")?.src.split("/").pop() ?? "?"}`,
+      `frames: ${frame}  renders: ${renders}  aim: ${cueController.aimAngle.toFixed(2)}`,
+      `gpu: ${gpuName}`,
+      `errors: ${errors.length ? errors.join(" | ") : "none"}`,
       `session: ${bankShotGame.session.state}  paused: ${bankShotGame.session.paused}`,
       `focus: ${document.hasFocus()}  visible: ${document.visibilityState}  gamepads: ${pads}`,
       `held aimLeft ${input.held("aimLeft")}  aimRight ${input.held("aimRight")}  strike ${input.held("strike")}`,
