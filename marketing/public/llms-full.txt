@@ -12,10 +12,10 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - Website: https://aura3d.auraone.ai
 - Current release: Aura3D 5.7.2 (per the repo manifest — the same source the build's version guard uses)
 - Docs: https://aura3d.auraone.ai/docs/api
-- Showcase gallery: https://aura3d.auraone.ai/apps/showcase-index/ (48 playable games; add `?autoplay=1` to any game URL and the computer plays it)
+- Showcase gallery: https://aura3d.auraone.ai/apps/showcase-index/ (44 playable games; add `?autoplay=1` to any game URL and the computer plays it)
 - Sitemap: https://aura3d.auraone.ai/sitemap.xml
 - Crawl policy: https://aura3d.auraone.ai/robots.txt (public content allow-all; build internals and source maps disallowed)
-- Last updated: 2026-11-22
+- Last updated: 2026-11-26
 
 ## Pages
 
@@ -71,17 +71,13 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Polarity Orbs | Making the Aura3D game](https://aura3d.auraone.ai/games/polarity-orbs/): Flip between red and blue to collect matching orbs. Time the switch as the opposite charge approaches.
 - [Beat Hopper | Making the Aura3D game](https://aura3d.auraone.ai/games/beat-hopper/): Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat.
 - [Ramayan | Making the Aura3D game](https://aura3d.auraone.ai/games/ramayan/): Wield your bow across a sunlit valley, shadow wood, sunset crag and canyon sky-flight.
-- [Turbo Drift Circuit | Making the Aura3D game](https://aura3d.auraone.ai/games/turbo-drift-circuit/): Take the inside line through the banked bend and stay a car length ahead of the rival.
 - [Parapet Duel | Making the Aura3D game](https://aura3d.auraone.ai/games/parapet-duel/): Read the gap, step in for a two-hit string, then guard the return.
 - [Neon Corridor Strike | Making the Aura3D game](https://aura3d.auraone.ai/games/neon-corridor-strike/): Peek the bulkhead, put two shots on the warden you can see, and reload in cover.
 - [Blockfall Reactor | Making the Aura3D game](https://aura3d.auraone.ai/games/blockfall-reactor/): Clear four rows at once to discharge the core.
-- [Skyline Runner | Making the Aura3D game](https://aura3d.auraone.ai/games/skyline-runner/): Leap the longest gap against the sunrise and land the relay.
 - [Neon Swarm | Making the Aura3D game](https://aura3d.auraone.ai/games/neon-swarm/): Kite the swarm, hold your burst until the ring closes, then clear it.
 - [Aurora Lander | Making the Aura3D game](https://aura3d.auraone.ai/games/aurora-lander/): Kill your sideways drift before the pad, then feather the thrust.
-- [Gravity Post | Making the Aura3D game](https://aura3d.auraone.ai/games/gravity-post/): Use the planet's pull to bend the capsule into the dock.
 - [Rain Relay Dispatch | Making the Aura3D game](https://aura3d.auraone.ai/games/rain-relay-dispatch/): Pick up at the canal stand, then take the depot lane through traffic.
 - [Pulse Tunnel | Making the Aura3D game](https://aura3d.auraone.ai/games/pulse-tunnel/): Graze the gate on the beat for the bonus.
-- [Mech Hangar | Making the Aura3D game](https://aura3d.auraone.ai/games/mech-hangar/): Seat every part, then step back between strikes.
 - [Vault Breakers | Making the Aura3D game](https://aura3d.auraone.ai/games/vault-breakers/): Clear five banks and the vault opens.
 - [Bank Shot | Making the Aura3D game](https://aura3d.auraone.ai/games/bank-shot/): Aim, draw back, and strike with the right power.
 - [Patrol Wing | Making the Aura3D game](https://aura3d.auraone.ai/games/patrol-wing/): Hold the ring line, then flare onto the pad.
@@ -91,7 +87,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 
 ### Playable games and interactive examples
 
-- [Browser games built with Aura3D](https://aura3d.auraone.ai/apps/showcase-index/): Play 48 browser games built with Aura3D. Explore five genres, inspect the source behind each game, and build your own with a TypeScript starter.
+- [Browser games built with Aura3D](https://aura3d.auraone.ai/apps/showcase-index/): Play 44 browser games built with Aura3D. Explore five genres, inspect the source behind each game, and build your own with a TypeScript starter.
 - [Ember Courier — Play the Relay Run | Aura3D](https://aura3d.auraone.ai/apps/ember-courier/): Pilot an armored courier across a floodlit industrial relay deck. Dash through three signal gates in this playable third-person Aura3D game.
 - [Vesper GT — Aura3D Automotive Studio](https://aura3d.auraone.ai/apps/vesper-gt/): Orbit the Vesper GT, an original grand touring coupe in gloss oxblood. Inspect its front wheel, change the studio light and download the model or explore…
 - [Relay Workcell — Interactive Robotics Simulation | Aura3D](https://aura3d.auraone.ai/apps/relay-workcell/): Program a pick-and-place cycle for an articulated six-axis robot. Move the workstations and inspect tool position, joint angles and cycle timing in a…
@@ -126,17 +122,13 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Polarity Orbs — Aura3D Arcade Polarity Collector](https://aura3d.auraone.ai/apps/showcase-polarity-orbs/): Polarity Orbs — an Aura3D arcade polarity-flip collector. Drag to steer, tap to flip between red and blue, collect your colour and dodge the rest.
 - [Beat Hopper — Aura3D](https://aura3d.auraone.ai/apps/showcase-beat-hopper/): Swipe between three lanes, tap to hop, hold to duck. Dodge walls, grab beat orbs and ride the 132 BPM beat — PERFECT timing builds combos! A neon…
 - [Ramayan — Aura3D](https://aura3d.auraone.ai/apps/showcase-ramayan/): Ramayan — third-person mythic bow-action and golden eagle sky-flight adventure across four acts, built natively on Aura3D.
-- [Turbo Drift Circuit](https://aura3d.auraone.ai/apps/showcase-turbo-drift-circuit/): Aura3D Turbo Drift Circuit showcase, a 3-lap circuit race against a shared-driver rival with mesh-grounded vehicle seating.
 - [Aura Clash - Aura3D Fighting Game Showcase](https://aura3d.auraone.ai/apps/parapet-duel/): Aura Clash is an Aura3D development showcase: a browser fighting-game demo with typed GLB fighters, arenas, playable combat UI, accessibility controls…
 - [Neon Corridor Strike](https://aura3d.auraone.ai/apps/showcase-neon-corridor-strike/): Neon Corridor Strike: a pointer-lock first-person corridor shooter built on Aura3D createGame with typed generated and CC0 assets.
 - [Blockfall Reactor](https://aura3d.auraone.ai/apps/showcase-blockfall-reactor/): Aura3D Blockfall Reactor showcase, a deterministic falling-block puzzle game with hold, line clears, and runtime-node visuals.
-- [Aura3D - Skyline Runner](https://aura3d.auraone.ai/apps/showcase-skyline-runner/): Skyline Runner: a side-on rooftop relay at sunrise through three districts, racing your best-run ghost.
 - [Neon Swarm - Aura3D Showcase](https://aura3d.auraone.ai/apps/showcase-neon-swarm/): Aura3D Neon Swarm: survive a five-wave top-down drone swarm across a compressing neon plaza with pulse fire, dash invulnerability, graze charge, radial…
 - [Aurora Lander — Aura3D Showcase](https://aura3d.auraone.ai/apps/showcase-aurora-lander/): Thrust a lander down through the aurora and set it on a lit research pad.
-- [Gravity Post](https://aura3d.auraone.ai/apps/showcase-gravity-post/): Aura3D Gravity Post: slingshot courier pods between lit planets using fixed-step gravity wells, live trajectory prediction, bounded course corrections…
 - [Courier Rush](https://aura3d.auraone.ai/apps/rain-relay-dispatch/): Aura3D Courier Rush: a five-delivery night-city driving shift — pickup, navigate, and deliver against the clock in a typed-asset van.
 - [Pulse Tunnel](https://aura3d.auraone.ai/apps/showcase-pulse-tunnel/): Aura3D Pulse Tunnel: beat-synced on-rails rhythm tunnel runner driven by a 4-stem mixer and deterministic pattern fallback.
-- [Aura3D - Mech Hangar](https://aura3d.auraone.ai/apps/showcase-mech-hangar/): Aura3D Mech Hangar prototype: assemble a mech from typed rigged chassis and support assets, then test-drive it against target dummies for a rating.
 - [Vault Breakers](https://aura3d.auraone.ai/apps/showcase-vault-breakers/): Aura3D Vault Breakers showcase: heist pinball with motorised flipper joints, five target banks, tilt, and a vault multiball.
 - [Bank Shot](https://aura3d.auraone.ai/apps/showcase-bank-shot/): Aura3D Bank Shot: arcade 8-ball with 16 dynamic physics spheres, pocket sensors, fouls, and three clocked racks.
 - [Patrol Wing](https://aura3d.auraone.ai/apps/showcase-patrol-wing/): Aura3D Patrol Wing showcase: authored arcade flight over an island arena, ordered ring gates, drone dogfights, and a non-scoring ghost replay.

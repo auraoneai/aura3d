@@ -321,7 +321,7 @@ export function buildBankScene(hdriUrl: string) {
     lights.spot({
       name: "pendant spot",
       color: "#ffd9a0",
-      intensity: 300,
+      intensity: 190,
       position: [0, LAMP_SHADE_RIM_Y + 0.6, 0],
       target: [0, 0, 0],
       angle: 1.0,

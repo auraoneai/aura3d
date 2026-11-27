@@ -212,7 +212,8 @@ const app = bankShotGame.app;
 const input = bankShotGame.input;
 if (!input) throw new Error("bank-shot failed to create runtime-owned input.");
 bankShotGame.start();
-app.setOutput?.({ preset: "cinematic-film", exposure: 1.05 });
+// No "cinematic-film" preset: its depth-of-field, AO, grain and vignette washed the table in a grey haze on the real GPU.
+app.setOutput?.({ toneMapping: "agx", exposure: 0.9 });
 requestedAudioEvents.add("bed");
 void bankShotGame.sound?.cue("bed");
 

@@ -505,22 +505,6 @@
    }
   },
   {
-   "appFolder": "showcase-turbo-drift-circuit",
-   "previewSlug": "turbo-drift-circuit",
-   "url": "/apps/showcase-turbo-drift-circuit/",
-   "title": "Turbo Drift Circuit",
-   "genre": "racing",
-   "verification": "playable",
-   "evidenceFolder": "turbo-drift-circuit",
-   "text": "Open-wheel club-circuit duel at golden hour: three laps against one cobalt rival and your own best-lap ghost, on a banked, kerbed procedural circuit.",
-   "guide": {
-    "summary": "Take the inside line through the banked bend and stay a car length ahead of the rival.",
-    "heading": "Why the cars stay on the road",
-    "detail": "The race rules step on a fixed 60 Hz clock and the cars are drawn between steps, so the duel plays at the same speed on 60, 120 and 144 Hz displays. The drivable surface is built from the same triangles as the drawn road.",
-    "source": "apps/showcase-turbo-drift-circuit/src/present-motion.ts"
-   }
-  },
-  {
    "appFolder": "aura-clash-showcase",
    "previewSlug": "parapet-duel",
    "url": "/apps/parapet-duel/",
@@ -569,22 +553,6 @@
    }
   },
   {
-   "appFolder": "showcase-skyline-runner",
-   "previewSlug": "skyline-runner",
-   "url": "/apps/showcase-skyline-runner/",
-   "title": "Skyline Runner",
-   "genre": "platformer",
-   "verification": "playable",
-   "evidenceFolder": "skyline-runner",
-   "text": "Side-on rooftop relay at sunrise through three named districts, racing a ghost of your best run.",
-   "guide": {
-    "summary": "Leap the longest gap against the sunrise and land the relay.",
-    "heading": "One rise, not two",
-    "detail": "The jump clip's baked hip lift is removed on airborne beats so the simulation's arc is the only vertical motion.",
-    "source": "apps/showcase-skyline-runner/src/hero-pose.ts"
-   }
-  },
-  {
    "appFolder": "showcase-neon-swarm",
    "previewSlug": "neon-swarm",
    "url": "/apps/showcase-neon-swarm/",
@@ -617,22 +585,6 @@
    }
   },
   {
-   "appFolder": "showcase-gravity-post",
-   "previewSlug": "gravity-post",
-   "url": "/apps/showcase-gravity-post/",
-   "title": "Gravity Post",
-   "genre": "arcade",
-   "verification": "playable",
-   "evidenceFolder": "gravity-post",
-   "text": "Slingshot a postal capsule round planets and dock it at the station.",
-   "guide": {
-    "summary": "Use the planet's pull to bend the capsule into the dock.",
-    "heading": "A smooth coast",
-    "detail": "The pod coasts in 1/120 s steps and is drawn blended between them, so it never stalls on a 144 Hz display.",
-    "source": "apps/showcase-gravity-post/src/gameplay/pod.ts"
-   }
-  },
-  {
    "appFolder": "showcase-courier-rush",
    "previewSlug": "rain-relay-dispatch",
    "url": "/apps/rain-relay-dispatch/",
@@ -662,22 +614,6 @@
     "heading": "Four stems, one clock",
     "detail": "Gates are spawned from a beat clock shared with the four-stem mixer, with a deterministic pattern fallback.",
     "source": "apps/showcase-pulse-tunnel/src/gameplay/beat-clock.ts"
-   }
-  },
-  {
-   "appFolder": "showcase-mech-hangar",
-   "previewSlug": "mech-hangar",
-   "url": "/apps/showcase-mech-hangar/",
-   "title": "Mech Hangar",
-   "genre": "action",
-   "verification": "playable",
-   "evidenceFolder": "mech-hangar",
-   "text": "Assemble a mech on the turntable, walk it out and win a short duel in the pit.",
-   "guide": {
-    "summary": "Seat every part, then step back between strikes.",
-    "heading": "A hangar that never stands still",
-    "detail": "Between strikes the mechs shift weight and scan, the pit crane traverses and the turntable keeps turning.",
-    "source": "apps/showcase-mech-hangar/src/present-motion.ts"
    }
   },
   {

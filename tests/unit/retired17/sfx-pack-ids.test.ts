@@ -9,10 +9,10 @@ import { describe, expect, it } from "vitest";
 import { SFX_IDS } from "../../../packages/game/src/sfx.js";
 
 const ROUTES = [
-  "apps/showcase-turbo-drift-circuit", "apps/aura-clash-showcase", "examples/neon-corridor-strike",
-  "apps/showcase-blockfall-reactor", "apps/showcase-skyline-runner", "apps/showcase-neon-swarm",
-  "apps/showcase-aurora-lander", "apps/showcase-gravity-post", "apps/showcase-courier-rush",
-  "apps/showcase-pulse-tunnel", "apps/showcase-mech-hangar", "apps/showcase-vault-breakers",
+  "apps/aura-clash-showcase", "examples/neon-corridor-strike",
+  "apps/showcase-blockfall-reactor", "apps/showcase-neon-swarm",
+  "apps/showcase-aurora-lander", "apps/showcase-courier-rush",
+  "apps/showcase-pulse-tunnel", "apps/showcase-vault-breakers",
   "apps/showcase-bank-shot", "apps/showcase-patrol-wing", "apps/showcase-gallery-shift",
   "apps/showcase-deep-recovery", "apps/showcase-rooftop-buckets"
 ];
