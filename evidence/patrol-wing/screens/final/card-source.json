@@ -1,0 +1,8 @@
+{
+  "card": "card-2x.jpg",
+  "source": "real-GPU capture of the live build https://aura3d.auraone.ai/apps/showcase-patrol-wing/?autoplay=1, frame at ~6 s (patrol, ring 1, alt 27 m)",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max)",
+  "size": "1440x900",
+  "capturedAt": "2026-11-27T18:55Z",
+  "reason": "previous card frame showed only valley grass; this frame shows the harbour village, bay and valley of the enlarged archipelago"
+}
