@@ -1,0 +1,452 @@
+{
+  "schema": "aura3d-retired17-final-evidence/1",
+  "game": "gravity-post",
+  "displayName": null,
+  "app": "apps/showcase-gravity-post",
+  "capturedAt": "2026-11-27T00:05:56.423Z",
+  "outDir": "/Users/gurbakshchahal/platforms/A-LIVE/aura3d/evidence/gravity-post/screens/final",
+  "tool": "tools/retired17/final-evidence-capture.mjs",
+  "method": "headless Chrome --headless=new, isolated temp profile, loopback CDP, real GPU",
+  "dist": {
+    "builtAt": "2026-11-27T00:05:56.199Z",
+    "staleSources": [],
+    "stale": false
+  },
+  "signatureConfig": {
+    "status": "mapped",
+    "event": "capsule curving through a chained assist toward a lit station",
+    "when": "c.assists >= 2 && c.heading === true && (c.assists > p.assists || p.heading !== true)"
+  },
+  "lock": {
+    "path": "/tmp/a3d-rea.lock",
+    "takenAt": "2026-11-27T00:05:56.424Z",
+    "releasedAt": "2026-11-27T00:06:23.106Z"
+  },
+  "desktop": {
+    "viewport": [
+      1280,
+      720
+    ],
+    "deviceScaleFactor": 2,
+    "mobile": false,
+    "touch": false,
+    "reducedMotion": false,
+    "frames": [
+      {
+        "label": "title",
+        "tMs": 0,
+        "file": "gravity-post/screens/final/1280-01-title.jpg",
+        "state": {
+          "assists": 0,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 3014,
+        "file": "gravity-post/screens/final/timeline/1280-t003.0s.jpg",
+        "state": {
+          "assists": 1,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        }
+      },
+      {
+        "label": "signature-01",
+        "tMs": 5285,
+        "file": "gravity-post/screens/final/signature/1280-signature-01.png",
+        "state": {
+          "assists": 2,
+          "heading": true,
+          "shiftOver": false,
+          "campaignComplete": false
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 6007,
+        "file": "gravity-post/screens/final/timeline/1280-t006.0s.jpg",
+        "state": {
+          "assists": 0,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        }
+      },
+      {
+        "label": "results-edge",
+        "tMs": 7120,
+        "file": "gravity-post/screens/final/timeline/1280-results-edge.jpg",
+        "state": {
+          "assists": 0,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": true
+        }
+      },
+      {
+        "label": "results",
+        "tMs": 8079,
+        "file": "gravity-post/screens/final/1280-05-results.jpg",
+        "state": {
+          "assists": 0,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": true
+        }
+      },
+      {
+        "label": "early",
+        "tMs": 3014,
+        "file": "gravity-post/screens/final/1280-02-early.jpg",
+        "state": {
+          "assists": 1,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        },
+        "from": "gravity-post/screens/final/timeline/1280-t003.0s.jpg"
+      },
+      {
+        "label": "mid",
+        "tMs": 3014,
+        "file": "gravity-post/screens/final/1280-04-mid.jpg",
+        "state": {
+          "assists": 1,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        },
+        "from": "gravity-post/screens/final/timeline/1280-t003.0s.jpg"
+      },
+      {
+        "label": "action",
+        "tMs": 5285,
+        "file": "gravity-post/screens/final/1280-03-action.jpg",
+        "from": "gravity-post/screens/final/signature/1280-signature-01.png"
+      }
+    ],
+    "signatureEvents": [
+      {
+        "index": 0,
+        "pageFrame": 269,
+        "watched": {
+          "assists": 2,
+          "heading": true,
+          "shiftOver": false,
+          "campaignComplete": false
+        },
+        "previous": {
+          "assists": 2,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        },
+        "frozen": true,
+        "latencyMs": 4438,
+        "tMs": 5285,
+        "file": "gravity-post/screens/final/signature/1280-signature-01.png"
+      }
+    ],
+    "results": {
+      "tMs": 7120,
+      "pageFrame": 336,
+      "watched": {
+        "assists": 0,
+        "heading": false,
+        "shiftOver": false,
+        "campaignComplete": true
+      }
+    },
+    "readyMs": 1988,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "canvasBacking": [
+      2560,
+      1440
+    ],
+    "burst": {
+      "method": "Page.startScreencast (compositor frames, presentation timestamps)",
+      "sourceFrames": 72,
+      "frames": [
+        {
+          "i": 0,
+          "tMs": 4059,
+          "presentedMs": 0,
+          "file": "gravity-post/screens/final/burst/1280-burst-0.jpg"
+        },
+        {
+          "i": 1,
+          "tMs": 4103,
+          "presentedMs": 50,
+          "file": "gravity-post/screens/final/burst/1280-burst-1.jpg"
+        },
+        {
+          "i": 2,
+          "tMs": 4151,
+          "presentedMs": 100,
+          "file": "gravity-post/screens/final/burst/1280-burst-2.jpg"
+        },
+        {
+          "i": 3,
+          "tMs": 4205,
+          "presentedMs": 150,
+          "file": "gravity-post/screens/final/burst/1280-burst-3.jpg"
+        },
+        {
+          "i": 4,
+          "tMs": 4253,
+          "presentedMs": 200,
+          "file": "gravity-post/screens/final/burst/1280-burst-4.jpg"
+        },
+        {
+          "i": 5,
+          "tMs": 4302,
+          "presentedMs": 250,
+          "file": "gravity-post/screens/final/burst/1280-burst-5.jpg"
+        },
+        {
+          "i": 6,
+          "tMs": 4353,
+          "presentedMs": 300,
+          "file": "gravity-post/screens/final/burst/1280-burst-6.jpg"
+        },
+        {
+          "i": 7,
+          "tMs": 4403,
+          "presentedMs": 350,
+          "file": "gravity-post/screens/final/burst/1280-burst-7.jpg"
+        }
+      ],
+      "pairs": [
+        {
+          "from": 0,
+          "to": 1,
+          "dtMs": 50,
+          "diff": 4.375,
+          "moving": true
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "dtMs": 50,
+          "diff": 4.746,
+          "moving": true
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "dtMs": 50,
+          "diff": 5.147,
+          "moving": true
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "dtMs": 50,
+          "diff": 5.499,
+          "moving": true
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "dtMs": 50,
+          "diff": 6.235,
+          "moving": true
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "dtMs": 50,
+          "diff": 7.712,
+          "moving": true
+        },
+        {
+          "from": 6,
+          "to": 7,
+          "dtMs": 50,
+          "diff": 8.507,
+          "moving": true
+        }
+      ],
+      "threshold": 0.2,
+      "movingPairs": 7,
+      "meanDiff": 6.032,
+      "intervalMs": {
+        "target": 50,
+        "min": 50,
+        "max": 50,
+        "mean": 50
+      },
+      "cadenceOk": true
+    },
+    "watcher": {
+      "frames": 401,
+      "signatureCount": 1,
+      "resultsAt": 9185.79999999702,
+      "watchErrors": 0
+    },
+    "consoleTail": []
+  },
+  "cards": {
+    "from": "gravity-post/screens/final/signature/1280-signature-01.png",
+    "x1": {
+      "file": "gravity-post/screens/final/card-1x.jpg",
+      "width": 720,
+      "height": 450,
+      "source": [
+        2560,
+        1440
+      ],
+      "crop": [
+        2304,
+        1440
+      ],
+      "upscaled": false
+    },
+    "x2": {
+      "file": "gravity-post/screens/final/card-2x.jpg",
+      "width": 1440,
+      "height": 900,
+      "source": [
+        2560,
+        1440
+      ],
+      "crop": [
+        2304,
+        1440
+      ],
+      "upscaled": false
+    }
+  },
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "realGpu": true,
+  "mobile": {
+    "viewport": [
+      390,
+      844
+    ],
+    "deviceScaleFactor": 1,
+    "mobile": true,
+    "touch": true,
+    "reducedMotion": false,
+    "frames": [
+      {
+        "label": "title",
+        "tMs": 1,
+        "file": "gravity-post/screens/final/390-01-title.jpg",
+        "state": {
+          "assists": 0,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        }
+      },
+      {
+        "label": "active-play",
+        "tMs": 4000,
+        "file": "gravity-post/screens/final/390-02-action.jpg",
+        "state": {
+          "assists": 1,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        }
+      },
+      {
+        "label": "results",
+        "tMs": 7828,
+        "file": "gravity-post/screens/final/390-03-results.jpg",
+        "state": {
+          "assists": 0,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": true
+        }
+      }
+    ],
+    "signatureEvents": [],
+    "results": {
+      "tMs": 7026,
+      "pageFrame": 425,
+      "watched": {
+        "assists": 0,
+        "heading": false,
+        "shiftOver": false,
+        "campaignComplete": true
+      }
+    },
+    "readyMs": 1673,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "canvasBacking": [
+      390,
+      844
+    ],
+    "watcher": {
+      "frames": 478,
+      "signatureCount": 0,
+      "resultsAt": 8735.70000000298,
+      "watchErrors": 0
+    },
+    "touchLayout": "captured for visual review (clipping/occlusion/target size are reviewer judgements, §8.2.10)",
+    "consoleTail": []
+  },
+  "reducedMotion": {
+    "viewport": [
+      1280,
+      720
+    ],
+    "deviceScaleFactor": 1,
+    "mobile": false,
+    "touch": false,
+    "reducedMotion": true,
+    "frames": [
+      {
+        "label": "reduced-motion",
+        "tMs": 4002,
+        "file": "gravity-post/screens/final/1280-reduced-motion.jpg",
+        "state": {
+          "assists": 1,
+          "heading": false,
+          "shiftOver": false,
+          "campaignComplete": false
+        }
+      }
+    ],
+    "signatureEvents": [],
+    "results": null,
+    "readyMs": 1952,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "canvasBacking": [
+      1280,
+      720
+    ],
+    "reducedMotionMatches": true,
+    "watcher": {
+      "frames": 249,
+      "signatureCount": 0,
+      "resultsAt": null,
+      "watchErrors": 0
+    },
+    "consoleTail": []
+  },
+  "consoleErrors": [],
+  "exceptions": [],
+  "failedRequests": [],
+  "safetyLines": [],
+  "signature": {
+    "status": "mapped",
+    "detected": true,
+    "captured": true,
+    "events": 1,
+    "firstFile": "gravity-post/screens/final/signature/1280-signature-01.png",
+    "missing": []
+  },
+  "verdict": {
+    "pass": true,
+    "failures": [],
+    "notes": []
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+X",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-e91f821164182982b3223a1ba7055c74c76cf80ffc081140269aea7dcf3de0e4",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-24T04:37:36.705Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPadBeacon",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/patrolWingPadBeacon.png",
+      "sha256": "sha256-80a0969f2194a7c5e4d996760b05551ba974ccd0821ccda0aa25be3a01c2fb3b",
+      "assetHash": "sha256-e91f821164182982b3223a1ba7055c74c76cf80ffc081140269aea7dcf3de0e4",
+      "checkedAt": "2026-08-24T04:37:36.705Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPadBeacon"
+    },
+    "messages": [
+      "The original Patrol Wing pad/beacon assembly is presented +Y-up; its pinned sensor radius, approach bounds, and touchdown classification are separately route-tested."
+    ]
+  }
+}

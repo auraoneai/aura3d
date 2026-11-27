@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-bf78fd65dc52f3b618db910a7e2c1e0a0fde627136d44f8c841a2af5a883acd0",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:17:44.045Z",
+    "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmHeroDroneC",
+    "renderedProbe": {
+      "url": "../../tests/reports/neon-swarm/release-asset-probes/swarmHeroDroneC.png",
+      "sha256": "sha256-70578bed05bd698c43c2cfec23eeb864cc81de533fa4bd9ff1002fd303a6a6a1",
+      "assetHash": "sha256-bf78fd65dc52f3b618db910a7e2c1e0a0fde627136d44f8c841a2af5a883acd0",
+      "checkedAt": "2026-11-26T06:17:44.045Z",
+      "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmHeroDroneC"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

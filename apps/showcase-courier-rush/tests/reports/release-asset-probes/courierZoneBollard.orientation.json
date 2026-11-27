@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-a696b2f70a052d887b4560138a6f6d80258d8c5cdfa520a6abccb4a5b0d6e412",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-23T20:23:00.420Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=courierZoneBollard",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/courierZoneBollard.png",
+      "sha256": "sha256-38b5744e7aeef381b1befa35fe423fdc9d35f6dce3d150e6180397eb98373ddd",
+      "assetHash": "sha256-a696b2f70a052d887b4560138a6f6d80258d8c5cdfa520a6abccb4a5b0d6e412",
+      "checkedAt": "2026-08-23T20:23:00.420Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=courierZoneBollard"
+    },
+    "messages": [
+      "The hash-bound bollard is presented +Y-up with a +Z neutral prop view; it remains typed curb and zone dressing, not the gameplay sensor."
+    ]
+  }
+}

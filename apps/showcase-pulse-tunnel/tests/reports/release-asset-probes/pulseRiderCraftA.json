@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/pulse-tunnel/release-asset-probes/pulseRiderCraftA.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseRiderCraftA",
+    "checkedAt": "2026-11-26T06:31:14.346Z",
+    "sha256": "sha256-f9724989e72df904d8e25f39b848da4af878bfd15af56f80835f13e023055d58",
+    "assetHash": "sha256-910e59fe99379d9e689ab9eab95b523b43e073235091a7a1c0c42025455ebde8",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 428307,
+    "colorBuckets": 50,
+    "foregroundBounds": {
+      "x": 163,
+      "y": 161,
+      "width": 504,
+      "height": 222
+    }
+  },
+  "evidence": {
+    "id": "pulseRiderCraftA",
+    "hash": "sha256-910e59fe99379d9e689ab9eab95b523b43e073235091a7a1c0c42025455ebde8",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseRiderCraftA",
+    "foregroundBounds": {
+      "x": 163,
+      "y": 161,
+      "width": 504,
+      "height": 222
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/skyline-runner/release-asset-probes/kenneyPlatformerKitStar.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=kenneyPlatformerKitStar",
+    "checkedAt": "2026-11-26T06:04:17.881Z",
+    "sha256": "sha256-b4b096956a2e4580f72001d9909110b4be519f8f14ea51310a3b0931bcf411a9",
+    "assetHash": "sha256-a102a1b961fe0932c98ca29200ee6becae711b42437f14d58703388114eeff3c",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 480000,
+    "colorBuckets": 10,
+    "foregroundBounds": {
+      "x": 242,
+      "y": 0,
+      "width": 355,
+      "height": 430
+    }
+  },
+  "evidence": {
+    "id": "kenneyPlatformerKitStar",
+    "hash": "sha256-a102a1b961fe0932c98ca29200ee6becae711b42437f14d58703388114eeff3c",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=kenneyPlatformerKitStar",
+    "foregroundBounds": {
+      "x": 242,
+      "y": 0,
+      "width": 355,
+      "height": 430
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

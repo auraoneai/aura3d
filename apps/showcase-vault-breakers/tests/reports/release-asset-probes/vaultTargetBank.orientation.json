@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:47.942Z",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultTargetBank",
+    "renderedProbe": {
+      "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultTargetBank.png",
+      "sha256": "sha256-0752b74439d7106a2c089ba905dabff0a3f04cbd2a19a66efd660305fe29e2d4",
+      "assetHash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+      "checkedAt": "2026-11-26T06:32:47.942Z",
+      "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultTargetBank"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

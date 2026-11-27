@@ -320,6 +320,23 @@ export function moduleUrlPath(root: string, file: string): string {
   return installedUrlForFile(file) ?? `/${relative(resolve(root), resolve(file)).replace(/\\/g, "/")}`;
 }
 
+/**
+ * Injected CSS lands in a `<style>` element, where a relative `url()` resolves against the page instead of the
+ * stylesheet (apps/showcase-pulse-tunnel loading ../../showcase-port-shared/hud-tokens.css requested its Whitney
+ * fonts at /apps/showcase-pulse-tunnel/fonts/ and 404ed). Vite rewrites them against the CSS file; do the same.
+ */
+export function rewriteCssUrls(css: string, cssUrlPath: string): string {
+  return css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (match, quote: string, ref: string) => {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(ref)) return match;
+    return `url(${quote}${new URL(ref, new URL(cssUrlPath, "http://x")).pathname}${quote})`;
+  });
+}
+
+function injectCssModule(root: string, cssPath: string): string {
+  const css = rewriteCssUrls(readFileSync(cssPath, "utf8"), moduleUrlPath(root, cssPath));
+  return `(() => { const style = document.createElement("style"); style.setAttribute("data-aura3d-dev-css", ${JSON.stringify(relative(root, cssPath))}); style.textContent = ${JSON.stringify(css)}; document.head.appendChild(style); })();`;
+}
+
 /** Replaces `import.meta.url` with the module's own served URL, so bundled modules keep Vite's per-file resolution. */
 export function rewriteImportMetaUrl(source: string, urlPath: string): string {
   return source.replace(/\bimport\.meta\.url\b/g, `new URL(${JSON.stringify(urlPath)}, self.location.href).href`);
@@ -440,7 +457,7 @@ export async function startExampleDevServer(root = process.cwd()): Promise<Examp
       });
       build.onLoad({ filter: /\.css$/ }, (args) => ({
         loader: "js",
-        contents: `(() => { const style = document.createElement("style"); style.setAttribute("data-aura3d-dev-css", ${JSON.stringify(relative(root, args.path))}); style.textContent = ${JSON.stringify(readFileSync(args.path, "utf8"))}; document.head.appendChild(style); })();`,
+        contents: injectCssModule(root, args.path),
       }));
       // A bundle gives every module the entry's import.meta.url, so an example mounted by an app
       // (`new URL("./assets/models/x.glb", import.meta.url)` in examples/ninja-runner-port) resolved under
@@ -645,6 +662,8 @@ function resolveRequest(root: string, pathname: string): string | undefined {
   } else if (normalizedPath.startsWith("aura-decoders/") || normalizedPath.startsWith("/aura-decoders/")) {
     const decoderRel = normalizedPath.replace(/^[/\\]?aura-decoders[/\\]/, "");
     candidates.push(join(root, "packages", "assets", "vendor", "decoders", decoderRel));
+    candidates.push(join(root, "packages", "assets", "vendor", decoderRel));
+    candidates.push(join(root, "node_modules", "@aura3d", "assets", "vendor", decoderRel));
     if (decoderRel === "basis/ktx2.worker.js") {
       candidates.push(join(root, "packages", "assets", "dist", "workers", "ktx2.worker.js"));
       candidates.push(join(root, "packages", "assets", "src", "workers", "ktx2.worker.ts"));
@@ -755,7 +774,7 @@ function transpileForBrowser(source: string, fileName: string, rootDir: string):
     if (!existsSync(cssPath) || (candidatePackage && !admittedInstalledFile(candidatePackage, cssPath))) {
       throw new Error(`CSS import not found: ${specifier} from ${fileName}`);
     }
-    return `(() => { const style = document.createElement("style"); style.setAttribute("data-aura3d-dev-css", ${JSON.stringify(relative(process.cwd(), cssPath))}); style.textContent = ${JSON.stringify(readFileSync(cssPath, "utf8"))}; document.head.appendChild(style); })();`;
+    return injectCssModule(rootDir, cssPath);
   });
   const rewritten = rewriteModuleSpecifiers(rewritePackageImports(withCssInjected, fileName), fileName, rootDir);
   const result = ts.transpileModule(rewritten, {

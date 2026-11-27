@@ -1,0 +1,45 @@
+{
+  "game": "courier-rush",
+  "onto": "assets/idol/courierRunnerA.glb",
+  "outGlb": "assets/motion/courierRunnerA.animated.glb",
+  "clips": [
+    {
+      "key": "idle",
+      "prompt": "courier runner idle with messenger bag, ready at the curb",
+      "duration": 2.3,
+      "loop": true
+    },
+    {
+      "key": "run",
+      "prompt": "urban courier fast run through wet city streets",
+      "duration": 1.4,
+      "loop": true
+    },
+    {
+      "key": "carry",
+      "prompt": "courier running while carrying a parcel securely",
+      "duration": 1.6,
+      "loop": true
+    },
+    {
+      "key": "pickup",
+      "prompt": "courier bends down and picks up a parcel quickly",
+      "duration": 1.5,
+      "loop": false
+    },
+    {
+      "key": "dropoff",
+      "prompt": "courier hands over a parcel at a doorway",
+      "duration": 1.8,
+      "loop": false
+    },
+    {
+      "key": "celebrate",
+      "from": "../showcase-skyline-runner/.aura3d/fal/motion/skyline-runner/celebrate",
+      "prompt": "runner victory celebration, fist pump and smile",
+      "duration": 2.4,
+      "loop": false,
+      "note": "Reused paid HY-Motion output (requestId 01a2138e-ea8e-7bb2-a8ac-7b0f52b9739a, generated for the sibling L1 route skyline-runner); canonical humanoid clips are rig-independent. No new fal call."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-e7f41e3d1eab1a99e0eaa7d970c34f593cf5d62cd3db1cf297de8b902685427e",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:33:02.743Z",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankLoungeChair",
+    "renderedProbe": {
+      "url": "../../tests/reports/bank-shot/release-asset-probes/bankLoungeChair.png",
+      "sha256": "sha256-17e2d8c4f7f926f9fb7ce8e584d6ee0e485427e51cf6c10827342dbb3a34cc18",
+      "assetHash": "sha256-e7f41e3d1eab1a99e0eaa7d970c34f593cf5d62cd3db1cf297de8b902685427e",
+      "checkedAt": "2026-11-26T06:33:02.743Z",
+      "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankLoungeChair"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

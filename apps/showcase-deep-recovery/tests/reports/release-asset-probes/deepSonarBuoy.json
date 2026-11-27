@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/deep-recovery/release-asset-probes/deepSonarBuoy.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-deep-recovery-harness?asset=deepSonarBuoy",
+    "checkedAt": "2026-11-26T06:49:46.164Z",
+    "sha256": "sha256-20901af278e3111c3965fec3d3545f9615345380a94b0de156e2ca2fc2c6d609",
+    "assetHash": "sha256-d21426fc8cb668156c97bfa3fd55e076800885fefbceaacf01b89101dfac7b89",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 453555,
+    "colorBuckets": 61,
+    "foregroundBounds": {
+      "x": 234,
+      "y": 0,
+      "width": 334,
+      "height": 430
+    }
+  },
+  "evidence": {
+    "id": "deepSonarBuoy",
+    "hash": "sha256-d21426fc8cb668156c97bfa3fd55e076800885fefbceaacf01b89101dfac7b89",
+    "route": "tests/browser/r17-probe-deep-recovery-harness?asset=deepSonarBuoy",
+    "foregroundBounds": {
+      "x": 234,
+      "y": 0,
+      "width": 334,
+      "height": 430
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

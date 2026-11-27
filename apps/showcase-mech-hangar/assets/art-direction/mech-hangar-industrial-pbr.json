@@ -1,0 +1,23 @@
+{
+  "id": "mech-hangar-industrial-pbr",
+  "shading": "pbr",
+  "genre": "mech combat sim",
+  "fantasy": "Heavy-industry mech maintenance hangar \u2014 gunmetal armor plating with edge wear, hydraulic hazard-striping, worklight practicals. Military-industrial hardware, scuffed not pristine.",
+  "palette": {
+    "primary": [
+      "#ffb454",
+      "#62f8e7",
+      "#0c121e"
+    ],
+    "accent": "#ffd24d",
+    "warning": "#ff4d38"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": [
+    "mechs-heavy",
+    "hangar-industrial",
+    "props-maintenance"
+  ],
+  "notes": "PBR metallic/roughness with baked occlusion where present; emissive accents are small functional lights. Generated fal.ai Idol assets keep truthful generation provenance."
+}

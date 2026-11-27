@@ -36,7 +36,8 @@ function context(options: { readonly maxBytes?: number; readonly maxDimension?: 
     fenceSync: () => ({}), flush: () => undefined, clientWaitSync: () => 0x911a, deleteSync: () => undefined,
     createTexture: () => { record("createTexture")(); return { id: ++next }; }, deleteTexture: record("deleteTexture"), bindTexture: record("bindTexture"),
     getParameter: (key: number) => key === 0x88ef ? unpackBuffer : state.get(key) ?? 0,
-    getExtension: (name: string) => name === "OES_texture_float_linear" && options.floatLinear ? {} : null,
+    // ETC2 is optional in WebGL2, so a context that uploads etc2-rgb8unorm must expose WEBGL_compressed_texture_etc.
+    getExtension: (name: string) => (name === "OES_texture_float_linear" && options.floatLinear) || name === "WEBGL_compressed_texture_etc" ? {} : null,
     bindBuffer: (target: number, value: object | null) => { if (target === 0x88ec) unpackBuffer = value; record("bindBuffer")(target, value); },
     pixelStorei: (key: number, value: number) => { state.set(key, value); record("pixelStorei")(key, value); },
     texParameteri: record("texParameteri"), texImage2D: record("texImage2D"), texSubImage2D: record("texSubImage2D"),

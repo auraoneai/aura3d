@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/skyline-runner/release-asset-probes/skylineLandmark.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineLandmark",
+    "checkedAt": "2026-11-26T06:04:29.010Z",
+    "sha256": "sha256-9c664a6e0c56b58b14fd351afac3a56aa2f49ea1fcaae47914e76f96539a830d",
+    "assetHash": "sha256-dad1c84396b303271098b89a1d98060a48774ed20fb94c53f8c84ac4690d93f3",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 473385,
+    "colorBuckets": 42,
+    "foregroundBounds": {
+      "x": 202,
+      "y": 48,
+      "width": 377,
+      "height": 428
+    }
+  },
+  "evidence": {
+    "id": "skylineLandmark",
+    "hash": "sha256-dad1c84396b303271098b89a1d98060a48774ed20fb94c53f8c84ac4690d93f3",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineLandmark",
+    "foregroundBounds": {
+      "x": 202,
+      "y": 48,
+      "width": 377,
+      "height": 428
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

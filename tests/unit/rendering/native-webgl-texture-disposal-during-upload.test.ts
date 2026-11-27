@@ -36,7 +36,7 @@ function context(maxDimension?: number) {
     texImage3D: record("texImage3D"), texSubImage3D: record("texSubImage3D"),
     compressedTexImage2D: record("compressedTexImage2D"), compressedTexImage3D: record("compressedTexImage3D"),
     compressedTexSubImage2D: record("compressedTexSubImage2D"), compressedTexSubImage3D: record("compressedTexSubImage3D"),
-    getParameter: () => 0, pixelStorei: () => {}, getExtension: () => null, generateMipmap: record("generateMipmap"),
+    getParameter: () => 0, pixelStorei: () => {}, getExtension: (name: string) => (name === "WEBGL_compressed_texture_etc" ? {} : null), generateMipmap: record("generateMipmap"),
     fenceSync: () => { const fence = {}; fences.push(fence); events.push("fence"); return fence; },
     flush: () => {}, clientWaitSync: () => state.signaled ? 0x911a : 0x911b, deleteSync: () => {}
   };

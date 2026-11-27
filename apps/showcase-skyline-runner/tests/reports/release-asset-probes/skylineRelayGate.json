@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/skyline-runner/release-asset-probes/skylineRelayGate.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineRelayGate",
+    "checkedAt": "2026-11-26T06:04:31.552Z",
+    "sha256": "sha256-f748d1b656acb36ead51c949faf917c6d3af6b5feabd9edce96357d7c1724574",
+    "assetHash": "sha256-e7b0d0d4a79797bcf998ff30925008c0f3b295839a851a22a15ec0003553817a",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 454157,
+    "colorBuckets": 29,
+    "foregroundBounds": {
+      "x": 183,
+      "y": 0,
+      "width": 442,
+      "height": 504
+    }
+  },
+  "evidence": {
+    "id": "skylineRelayGate",
+    "hash": "sha256-e7b0d0d4a79797bcf998ff30925008c0f3b295839a851a22a15ec0003553817a",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineRelayGate",
+    "foregroundBounds": {
+      "x": 183,
+      "y": 0,
+      "width": 442,
+      "height": 504
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

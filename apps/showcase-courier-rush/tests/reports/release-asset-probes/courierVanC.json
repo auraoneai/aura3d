@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/courier-rush/release-asset-probes/courierVanC.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierVanC",
+    "checkedAt": "2026-11-26T06:19:25.828Z",
+    "sha256": "sha256-fc8991e2b7e4a236023acd0005db9907539e1f05f882870ea9ab44c33f63431a",
+    "assetHash": "sha256-87a38ebdff14fcbd3a86b93e7dfb803b6e8f761303c87c3f12e4b9779c652a27",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 416262,
+    "colorBuckets": 39,
+    "foregroundBounds": {
+      "x": 176,
+      "y": 31,
+      "width": 434,
+      "height": 444
+    }
+  },
+  "evidence": {
+    "id": "courierVanC",
+    "hash": "sha256-87a38ebdff14fcbd3a86b93e7dfb803b6e8f761303c87c3f12e4b9779c652a27",
+    "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierVanC",
+    "foregroundBounds": {
+      "x": 176,
+      "y": 31,
+      "width": 434,
+      "height": 444
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

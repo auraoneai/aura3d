@@ -1,0 +1,78 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "gravity-post",
+  "key": "gravityPostalShipC",
+  "generatedAt": "2026-11-25T16:13:00.305Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21371-aa66-75b2-823b-42154ebcd637",
+      "prompt": "retro-future orbital postal capsule, cream hull, cyan thruster ring, gold mail fins, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21375-e339-7271-9791-03ce2ebe8c15",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 4374,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 832706,
+        "num_faces": 1665508,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "retro-future orbital postal capsule, cream hull, cyan thruster ring, gold mail fins, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "vehicle",
+  "admitRole": "vehicle",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "size": {
+      "length": 3.2
+    },
+    "maxVerts": 30000,
+    "seed": 4374
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 3.208,
+    "size": [
+      3.202,
+      2.775,
+      3.2
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.45, metalness median 0.53; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 6692256,
+    "after": 6692256
+  },
+  "finalGlb": "assets/idol/gravityPostalShipC.glb",
+  "sizeBytes": 6692256,
+  "preview": ".aura3d/fal/gravity-post/gravityPostalShipC/views.png",
+  "work": ".aura3d/fal/gravity-post/gravityPostalShipC",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

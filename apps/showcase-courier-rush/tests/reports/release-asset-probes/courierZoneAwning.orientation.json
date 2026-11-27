@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-97e715389628c95fcb33ae6d4776481a3efc46072723b6bc1e04dd5dc87141bf",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-23T20:22:56.113Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=courierZoneAwning",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/courierZoneAwning.png",
+      "sha256": "sha256-a8e2daef034bcc1d9140d55f84c79ad32f08cf451aa9557244cff3041c376452",
+      "assetHash": "sha256-97e715389628c95fcb33ae6d4776481a3efc46072723b6bc1e04dd5dc87141bf",
+      "checkedAt": "2026-08-23T20:22:56.113Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=courierZoneAwning"
+    },
+    "messages": [
+      "The hash-bound awning is presented +Y-up with a +Z neutral landmark view; it remains typed set dressing beside route-local sensor truth."
+    ]
+  }
+}

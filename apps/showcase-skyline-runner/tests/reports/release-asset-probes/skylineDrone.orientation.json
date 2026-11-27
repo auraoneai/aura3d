@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-69a38f532120232d7358e4eb1022c1011163bdefb9cabee68793cf2fe1cfa29f",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:04:22.967Z",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineDrone",
+    "renderedProbe": {
+      "url": "../../tests/reports/skyline-runner/release-asset-probes/skylineDrone.png",
+      "sha256": "sha256-53968c78cd0c32eb040180a5c6931838e3d1094b254504f42e7cfb2228777d5c",
+      "assetHash": "sha256-69a38f532120232d7358e4eb1022c1011163bdefb9cabee68793cf2fe1cfa29f",
+      "checkedAt": "2026-11-26T06:04:22.967Z",
+      "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineDrone"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-d579451ffaa346ad54d57aa25e4c8732bf2bc93ca9a2c95ac436080358867bba",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-24T04:07:38.215Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=deepRecoverySub",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/deepRecoverySub.png",
+      "sha256": "sha256-61c6aba2734c6283ab7ae73359e8b6acff19651068d51baf207ced5288763a42",
+      "assetHash": "sha256-d579451ffaa346ad54d57aa25e4c8732bf2bc93ca9a2c95ac436080358867bba",
+      "checkedAt": "2026-08-24T04:07:38.215Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=deepRecoverySub"
+    },
+    "messages": [
+      "The original Deep Recovery research submarine is presented +Y-up with its authored bow facing +Z. Route-local thrust, drag, buoyancy, collision, and grapple behavior are separately tested and are not inferred from this static probe."
+    ]
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "game": "pulse-tunnel",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "pulseRiderCraftA",
+      "subject": "low neon tunnel rider craft, black violet hull, cyan leading edge, gold rear fins, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 2.2
+      },
+      "maxVerts": 26000,
+      "seed": 4100
+    },
+    {
+      "key": "pulseRiderCraftB",
+      "subject": "low neon tunnel rider craft, black violet hull, cyan leading edge, gold rear fins, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 2.2
+      },
+      "maxVerts": 26000,
+      "seed": 4237
+    },
+    {
+      "key": "pulseRiderCraftC",
+      "subject": "low neon tunnel rider craft, black violet hull, cyan leading edge, gold rear fins, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 2.2
+      },
+      "maxVerts": 26000,
+      "seed": 4374
+    },
+    {
+      "key": "pulseGate",
+      "subject": "thin luminous musical tunnel gate ring segment, cyan violet gradient materials, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 2.4
+      }
+    },
+    {
+      "key": "pulseObstacle",
+      "subject": "angular dark tunnel obstacle block with magenta edge lights, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 1.4
+      }
+    },
+    {
+      "key": "pulseSpeakerPylon",
+      "subject": "towering cylindrical speaker pylon with visible driver cones and cyan rim, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "height": 3.2
+      }
+    },
+    {
+      "key": "pulseTunnelRib",
+      "subject": "curved modular tunnel rib segment with magenta light channel, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "maxDim": 4
+      }
+    },
+    {
+      "key": "pulseBeatPickup",
+      "subject": "small white gold beat pickup prism, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 0.45
+      }
+    }
+  ]
+}

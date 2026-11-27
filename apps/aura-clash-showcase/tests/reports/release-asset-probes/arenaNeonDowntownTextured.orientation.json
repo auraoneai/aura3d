@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-312f2320db1f8c7057a5f3e90ee10fa7ff2f16acd8e14460fdb6041a8e985af1",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:02:59.128Z",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=arenaNeonDowntownTextured",
+    "renderedProbe": {
+      "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/arenaNeonDowntownTextured.png",
+      "sha256": "sha256-b231561909dc8754b62842a2e62ab61912d5885be61bccc47e721044a35a0a7c",
+      "assetHash": "sha256-312f2320db1f8c7057a5f3e90ee10fa7ff2f16acd8e14460fdb6041a8e985af1",
+      "checkedAt": "2026-11-26T06:02:59.128Z",
+      "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=arenaNeonDowntownTextured"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

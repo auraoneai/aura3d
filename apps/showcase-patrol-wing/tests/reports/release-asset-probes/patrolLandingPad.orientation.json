@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:48:49.345Z",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolLandingPad",
+    "renderedProbe": {
+      "url": "../../tests/reports/patrol-wing/release-asset-probes/patrolLandingPad.png",
+      "sha256": "sha256-42ceb26ad9761079a5fcc836a280b54951215b14f755aa396689650aaf441551",
+      "assetHash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+      "checkedAt": "2026-11-26T06:48:49.345Z",
+      "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolLandingPad"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

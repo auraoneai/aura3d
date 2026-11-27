@@ -19,9 +19,9 @@ import type { AuraCliAssetEntry } from "../asset-core-types.js";
 import type { AssetQualityCheck } from "../contracts/assetManifest.js";
 import { validateAssetSource } from "../asset-source-validation.js";
 import { hasStylizedFlatApproval, readArtDirectionDocument } from "./artDirection.js";
-import { admissionModelFromGltf, readAdmissionGltf } from "./glb.js";
+import { admissionModelFromGltf, readAdmissionGltf, type AdmissionGltfJson } from "./glb.js";
 import { runAdmissionGates, type AdmissionEntryContext, type AdmissionMeasured, type AdmissionModel, type GateG9Result } from "./gates.js";
-import { measureTexelDensity } from "./texel.js";
+import { measureTexelDensityGlb } from "./texel.js";
 import { measureTextureSanity } from "./textureStats.js";
 import { profileForRole } from "./profiles.js";
 
@@ -63,12 +63,12 @@ function entryContext(entry: AuraCliAssetEntry, projectDir: string): AdmissionEn
   };
 }
 
-async function measuredFor(projectDir: string, entry: AuraCliAssetEntry, model: AdmissionModel, file: string, bin: Buffer | undefined, json: Parameters<typeof measureTexelDensity>[0], repoRoot: string): Promise<AdmissionMeasured> {
+async function measuredFor(projectDir: string, entry: AuraCliAssetEntry, model: AdmissionModel, file: string, bin: Buffer | undefined, json: AdmissionGltfJson, repoRoot: string): Promise<AdmissionMeasured> {
   const profile = profileForRole(entry.role, model.boundsSize);
   const camera = entry.gameplayCamera ?? profile?.gameplayCamera;
   return {
-    texelDensity: camera ? measureTexelDensity(json, bin, { distance: camera.distance, fovDegrees: camera.fovDegrees, viewportWidth: 1920, viewportHeight: 1080 }) : undefined,
-    texelDensityMobile: camera ? measureTexelDensity(json, bin, { distance: camera.distance, fovDegrees: camera.fovDegrees, viewportWidth: 390, viewportHeight: 844 }) : undefined,
+    texelDensity: camera ? await measureTexelDensityGlb(file, { distance: camera.distance, fovDegrees: camera.fovDegrees, viewportWidth: 1920, viewportHeight: 1080 }) : undefined,
+    texelDensityMobile: camera ? await measureTexelDensityGlb(file, { distance: camera.distance, fovDegrees: camera.fovDegrees, viewportWidth: 390, viewportHeight: 844 }) : undefined,
     textureSanity: await measureTextureSanity(json, bin, dirname(file), repoRoot),
     derivedFileBytes: entry.derived?.measurements?.after?.fileBytes ?? entry.derived?.measurements?.after?.downloadBytes,
     gpuBytesHigh: entry.derived?.measurements?.after?.gpuBytesByTier?.high,

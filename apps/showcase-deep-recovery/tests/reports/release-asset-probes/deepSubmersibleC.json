@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/deep-recovery/release-asset-probes/deepSubmersibleC.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-deep-recovery-harness?asset=deepSubmersibleC",
+    "checkedAt": "2026-11-26T06:49:58.665Z",
+    "sha256": "sha256-d0d85cef67d8a533314d3774f6b77f9fa92caef482aba0425cc53ab9dcb28ab2",
+    "assetHash": "sha256-bcadd77404f46b0548a359ea423e6fa4c2360338c22399313fbb36cdd31fb6a2",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 451251,
+    "colorBuckets": 37,
+    "foregroundBounds": {
+      "x": 212,
+      "y": 45,
+      "width": 421,
+      "height": 432
+    }
+  },
+  "evidence": {
+    "id": "deepSubmersibleC",
+    "hash": "sha256-bcadd77404f46b0548a359ea423e6fa4c2360338c22399313fbb36cdd31fb6a2",
+    "route": "tests/browser/r17-probe-deep-recovery-harness?asset=deepSubmersibleC",
+    "foregroundBounds": {
+      "x": 212,
+      "y": 45,
+      "width": 421,
+      "height": 432
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

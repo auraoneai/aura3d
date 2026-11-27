@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-09-02T12:10:19.523Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/bankShotBall14.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/bankShotBall14.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=bankShotBall14",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-09-02T12:10:19.523Z",
+    "sha256": "sha256-dfd1b2cebc1cd61a2d4f9ebf4550b56fc4fd1ba39ff077fbe8c7dbbf84f37c27",
+    "assetHash": "sha256-39a73a9f22cbf0d05d20d66a378f98133ddffde2ce2efff4b5599314f7cea304",
+    "nonBlankPixels": 451200,
+    "colorBuckets": 30,
+    "foregroundBounds": {
+      "x": 209,
+      "y": 193,
+      "width": 334,
+      "height": 343
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=bankShotBall14",
+    "asset": {
+      "id": "bankShotBall14",
+      "typed": "assets.bankShotBall14",
+      "url": "/aura-assets/bankShotBall14.39a73a9f.glb",
+      "hash": "sha256-39a73a9f22cbf0d05d20d66a378f98133ddffde2ce2efff4b5599314f7cea304"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 8,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 88554,
+      "colorBuckets": 71,
+      "foregroundBounds": {
+        "x": 209,
+        "y": 193,
+        "width": 334,
+        "height": 343
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

@@ -1,0 +1,411 @@
+{
+ "schema": "aura3d.material-partition/1",
+ "key": "turboHeroCarC",
+ "parent": {
+  "path": "apps/showcase-turbo-drift-circuit/assets/idol/turboHeroCarC.glb",
+  "sha256": "63653c4d81b9716d7ca289fb4ee5e8a429c1d5aff017bc99457036c8c55851f2",
+  "bytes": 7541980
+ },
+ "output": {
+  "path": "apps/showcase-turbo-drift-circuit/assets/idol/turboHeroCarC.materials.glb",
+  "sha256": "ddea808cade47344882a8aebc132dbb6500ac1a4d77549b46da69dfdc94571b0",
+  "bytes": 7983228
+ },
+ "script": "tools/retired17/turbo-car-materials.py",
+ "precedent": "tools/vesper-gt/surfaces.py (commit 257c88f58); lessons A11-A13",
+ "method": "Face labels from a 4-sample interior vote of the albedo atlas and metalness map, combined with fitted wheel cylinders; vertex buffer, albedo and normal bytes copied unchanged.",
+ "geometryProof": {
+  "attributes": {
+   "NORMAL": "5ad2da0e0f067fbd8be4ee7c56b3f242e96e4922df25f72eed34c806302d8ed7",
+   "POSITION": "a51545dcb414337bc7116fb659bf9b8cd379afab178e7bc580e8ede5014d1436",
+   "TANGENT": "3ac55d2b665a72c2da2a6d080f19dc10e85da37b66c838f12d252da8755b3604",
+   "TEXCOORD_0": "50c100b60c1bf58fe5c7c997ab396a495015780b2e9eb4e4c52bc70df9c4eaa9"
+  },
+  "orientedTriangleMultiset": "2cf594e71207014b2b00dbac12fb274118b673324cb64ed3555ad18232a268f3",
+  "sceneTransforms": "2c601f9ad36982904619e60a07fac18c311afa030ebccf4c344b63056c78f620"
+ },
+ "triangles": 29982,
+ "labelTriangles": {
+  "paint": 5335,
+  "alloy": 9132,
+  "rubber": 2896,
+  "trim": 12619
+ },
+ "materials": {
+  "paint": {
+   "name": "Vermilion | clearcoated gloss paint",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.36,
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ]
+   },
+   "extensions": {
+    "KHR_materials_clearcoat": {
+     "clearcoatFactor": 1.0,
+     "clearcoatRoughnessFactor": 0.05
+    }
+   }
+  },
+  "alloy": {
+   "name": "Wheel | machined alloy",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 2
+    },
+    "metallicFactor": 1.0,
+    "roughnessFactor": 0.28
+   },
+   "normalTexture": {
+    "index": 1,
+    "scale": 0.3
+   }
+  },
+  "rubber": {
+   "name": "Tyre | slick racing rubber",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.86
+   },
+   "normalTexture": {
+    "index": 1,
+    "scale": 0.5
+   }
+  },
+  "trim": {
+   "name": "Trim | carbon composite and suspension",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 0
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   },
+   "normalTexture": {
+    "index": 1,
+    "scale": 0.3
+   }
+  }
+ },
+ "thresholds": {
+  "paint": [
+   {
+    "hue": [
+     [
+      0,
+      30
+     ],
+     [
+      340,
+      360
+     ]
+    ],
+    "sat": 0.45,
+    "val": 0.22
+   }
+  ],
+  "accents": [],
+  "accentNeighbourhood": {
+   "radiusM": 0.06,
+   "minPaintFraction": 0.5
+  },
+  "wheelCylinderMargins": {
+   "radius": 1.08,
+   "halfWidth": 1.15
+  },
+  "minRimMetalContrast": 0.15,
+  "maxTreadCircleResidualM": 0.03,
+  "sidewallReachM": 0.06,
+  "treadCrownReachRadii": 1.25,
+  "alloyReflectance": {
+   "luminanceIn": [
+    0,
+    15,
+    45,
+    95,
+    160,
+    255
+   ],
+   "silverOut": [
+    60,
+    110,
+    168,
+    200,
+    214,
+    222
+   ]
+  },
+  "liveryIsland": {
+   "maxAreaM2": 0.35,
+   "minValue": 0.35
+  }
+ },
+ "wheels": [
+  {
+   "center": [
+    1.5043672305055766,
+    0.6524248285714309,
+    0.9345376332448543
+   ],
+   "axis": [
+    0.9996605123435617,
+    0.02418322706730108,
+    0.009696988688227073
+   ],
+   "treadRadius": 0.5619097747731105,
+   "halfWidth": 0.23818797853054652,
+   "treadFaces": 435,
+   "circleResidualM": 0.027064710538720615,
+   "seedSource": "wheel-hub-refit frontLeft (usable)",
+   "weakerCandidatesRejected": [
+    {
+     "center": [
+      0.27333832662884333,
+      0.7651107016454024,
+      0.24546569170506038
+     ],
+     "treadFaces": 303,
+     "circleResidualM": 0.0277598893884754
+    },
+    {
+     "center": [
+      -0.18900163060854358,
+      0.3620412338386078,
+      1.0724111036918553
+     ],
+     "treadFaces": 135,
+     "circleResidualM": 0.02968860772361126
+    },
+    {
+     "center": [
+      0.7255424674832816,
+      0.9971489121103313,
+      -1.433734086504123
+     ],
+     "treadFaces": 113,
+     "circleResidualM": 0.015903009982579125
+    }
+   ],
+   "id": "frontLeft",
+   "recordedCenter": [
+    1.5223,
+    0.6425,
+    0.942
+   ],
+   "recordedUsable": true,
+   "shiftFromRecordedM": 0.021812229631578615,
+   "axisDeviationDeg": 10.897876954442056,
+   "rimBoundary": 0.7000000000000001,
+   "rimMetal": 0.8901960784313725,
+   "treadMetal": 0.15294117647058825,
+   "metalContrast": 0.7372549019607842,
+   "rimBoundaryUsed": 0.7000000000000001,
+   "rimBoundarySource": "own metalness drop",
+   "sidewallFacesGrown": 46
+  },
+  {
+   "center": [
+    -1.5981832258352238,
+    0.5469088279167933,
+    0.3267795604177923
+   ],
+   "axis": [
+    0.9880203576312303,
+    0.015273322352332586,
+    0.15356594196167872
+   ],
+   "treadRadius": 0.5085806284019991,
+   "halfWidth": 0.22020098502173005,
+   "treadFaces": 412,
+   "circleResidualM": 0.02232178180445374,
+   "seedSource": "seed grid",
+   "weakerCandidatesRejected": [
+    {
+     "center": [
+      0.27333832662884333,
+      0.7651107016454024,
+      0.24546569170506038
+     ],
+     "treadFaces": 303,
+     "circleResidualM": 0.0277598893884754
+    },
+    {
+     "center": [
+      -0.18900163060854358,
+      0.3620412338386078,
+      1.0724111036918553
+     ],
+     "treadFaces": 135,
+     "circleResidualM": 0.02968860772361126
+    },
+    {
+     "center": [
+      0.7255424674832816,
+      0.9971489121103313,
+      -1.433734086504123
+     ],
+     "treadFaces": 113,
+     "circleResidualM": 0.015903009982579125
+    }
+   ],
+   "id": "frontRight",
+   "recordedCenter": [
+    -0.4356,
+    0.5956,
+    0.741
+   ],
+   "recordedUsable": false,
+   "shiftFromRecordedM": 1.2351312318130203,
+   "axisDeviationDeg": 19.04962795858243,
+   "rimBoundary": 0.7000000000000001,
+   "rimMetal": 0.8921568627450981,
+   "treadMetal": 0.1411764705882353,
+   "metalContrast": 0.7509803921568627,
+   "rimBoundaryUsed": 0.7000000000000001,
+   "rimBoundarySource": "own metalness drop",
+   "sidewallFacesGrown": 169
+  },
+  {
+   "center": [
+    1.7036922750108057,
+    0.9972869203885966,
+    -1.5582182369898174
+   ],
+   "axis": [
+    0.9995549640816899,
+    -0.027417037771752487,
+    -0.011754991257924379
+   ],
+   "treadRadius": 0.45653371106337665,
+   "halfWidth": 0.18849781718500908,
+   "treadFaces": 334,
+   "circleResidualM": 0.0067334005225856974,
+   "seedSource": "wheel-hub-refit rearLeft (usable)",
+   "weakerCandidatesRejected": [
+    {
+     "center": [
+      0.27333832662884333,
+      0.7651107016454024,
+      0.24546569170506038
+     ],
+     "treadFaces": 303,
+     "circleResidualM": 0.0277598893884754
+    },
+    {
+     "center": [
+      -0.18900163060854358,
+      0.3620412338386078,
+      1.0724111036918553
+     ],
+     "treadFaces": 135,
+     "circleResidualM": 0.02968860772361126
+    },
+    {
+     "center": [
+      0.7255424674832816,
+      0.9971489121103313,
+      -1.433734086504123
+     ],
+     "treadFaces": 113,
+     "circleResidualM": 0.015903009982579125
+    }
+   ],
+   "id": "rearLeft",
+   "recordedCenter": [
+    1.3844,
+    1.0486,
+    -1.4913
+   ],
+   "recordedUsable": true,
+   "shiftFromRecordedM": 0.33024027534903655,
+   "axisDeviationDeg": 11.073227022125455,
+   "rimBoundary": 0.7250000000000001,
+   "rimMetal": 0.9019607843137255,
+   "treadMetal": 0.1450980392156863,
+   "metalContrast": 0.7568627450980392,
+   "rimBoundaryUsed": 0.7250000000000001,
+   "rimBoundarySource": "own metalness drop",
+   "sidewallFacesGrown": 71
+  },
+  {
+   "center": [
+    -0.45166101104339906,
+    0.9667340387399055,
+    -1.5840737860112524
+   ],
+   "axis": [
+    0.998009433940618,
+    0.0030324584111878633,
+    0.06299185631104433
+   ],
+   "treadRadius": 0.43813083345603493,
+   "halfWidth": 0.1823125619973765,
+   "treadFaces": 316,
+   "circleResidualM": 0.005422914584628347,
+   "seedSource": "wheel-hub-refit rearRight (unusable)",
+   "weakerCandidatesRejected": [
+    {
+     "center": [
+      0.27333832662884333,
+      0.7651107016454024,
+      0.24546569170506038
+     ],
+     "treadFaces": 303,
+     "circleResidualM": 0.0277598893884754
+    },
+    {
+     "center": [
+      -0.18900163060854358,
+      0.3620412338386078,
+      1.0724111036918553
+     ],
+     "treadFaces": 135,
+     "circleResidualM": 0.02968860772361126
+    },
+    {
+     "center": [
+      0.7255424674832816,
+      0.9971489121103313,
+      -1.433734086504123
+     ],
+     "treadFaces": 113,
+     "circleResidualM": 0.015903009982579125
+    }
+   ],
+   "id": "rearRight",
+   "recordedCenter": [
+    -0.9382,
+    1.0814,
+    -1.6654
+   ],
+   "recordedUsable": false,
+   "shiftFromRecordedM": 0.5064409378479948,
+   "axisDeviationDeg": 14.178164803733486,
+   "rimBoundary": 0.7000000000000001,
+   "rimMetal": 0.9098039215686274,
+   "treadMetal": 0.12156862745098039,
+   "metalContrast": 0.788235294117647,
+   "rimBoundaryUsed": 0.7000000000000001,
+   "rimBoundarySource": "own metalness drop",
+   "sidewallFacesGrown": 82
+  }
+ ],
+ "notLabelled": {
+  "glass": "None in the mesh: open-wheel single seater with no canopy or windscreen; the halo / roll hoop is trim.",
+  "lamps": "None in the mesh: no lamp lens found in the albedo or geometry."
+ },
+ "dropped": [
+  "metallicRoughnessTexture (generator metalness median 0.62-0.69 painted the body as metal; replaced by per-material factors)"
+ ],
+ "debugImage": "apps/showcase-turbo-drift-circuit/assets/idol/turboHeroCarC.materials-labels.png"
+}

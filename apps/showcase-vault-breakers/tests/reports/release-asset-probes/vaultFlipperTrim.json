@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultFlipperTrim.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultFlipperTrim",
+    "checkedAt": "2026-11-26T06:32:30.633Z",
+    "sha256": "sha256-09a52682f9d9b820bb7684b46934b751155402ff68245e1f650f7f66c94a99e9",
+    "assetHash": "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 469766,
+    "colorBuckets": 34,
+    "foregroundBounds": {
+      "x": 185,
+      "y": 93,
+      "width": 501,
+      "height": 249
+    }
+  },
+  "evidence": {
+    "id": "vaultFlipperTrim",
+    "hash": "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultFlipperTrim",
+    "foregroundBounds": {
+      "x": 185,
+      "y": 93,
+      "width": 501,
+      "height": 249
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

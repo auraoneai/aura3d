@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-5c5f5b28c002592f590b23503c2cb98bf230293b165e56496d650bd6eeaafd9e",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:14.812Z",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=quaterniusRobotEnemyLargeGun",
+    "renderedProbe": {
+      "url": "../../tests/reports/mech-hangar/release-asset-probes/quaterniusRobotEnemyLargeGun.png",
+      "sha256": "sha256-f2d64cec747636bbfb386c1bff1ae43af826b9b1cd6bce86cd55fc7d26640c2e",
+      "assetHash": "sha256-5c5f5b28c002592f590b23503c2cb98bf230293b165e56496d650bd6eeaafd9e",
+      "checkedAt": "2026-11-26T06:32:14.812Z",
+      "route": "tests/browser/r17-probe-mech-hangar-harness?asset=quaterniusRobotEnemyLargeGun"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

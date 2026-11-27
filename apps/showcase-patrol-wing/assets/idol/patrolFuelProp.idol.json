@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "patrol-wing",
+  "key": "patrolFuelProp",
+  "generatedAt": "2026-11-25T16:27:25.252Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21382-b2e6-7303-8b29-a56a61f297cc",
+      "prompt": "red cream aircraft fuel cart and drum cluster, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21385-a402-7582-83f2-5ff5b97c9417",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1701314,
+        "num_faces": 3403128,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "red cream aircraft fuel cart and drum cluster, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "maxDim": 1.2
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.199,
+    "size": [
+      1.174,
+      1.144,
+      1.2
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4649756,
+    "after": 2830836
+  },
+  "finalGlb": "assets/idol/patrolFuelProp.glb",
+  "sizeBytes": 2830836,
+  "preview": ".aura3d/fal/patrol-wing/patrolFuelProp/views.png",
+  "work": ".aura3d/fal/patrol-wing/patrolFuelProp",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

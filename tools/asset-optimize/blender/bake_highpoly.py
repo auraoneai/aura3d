@@ -22,6 +22,13 @@ import bpy
 BAKE_RES = 2048
 
 
+def _enable_nodes(mat):
+    try:
+        mat.use_nodes = True
+    except AttributeError:
+        pass  # Blender >= 4.0: materials always use nodes; attribute removed in 5.x
+
+
 def parse_args():
     argv = sys.argv
     idx = argv.index("--") if "--" in argv else len(argv)
@@ -66,6 +73,52 @@ def bake(kind, *, margin=16, extrusion=0.01):
     )
 
 
+def rewire_high_metallic_to_emission(high_objs):
+    """Blender 5.x removed the METAL bake type. Truthful workaround: temporarily
+    wire each high-poly material's metallic source (texture or scalar) into an
+    emission shader so baking EMIT captures the metallic mask exactly, then
+    restore the original node graph. Returns a restore closure."""
+    saved = []
+    for obj in high_objs:
+        for mat in obj.data.materials:
+            if mat is None or not mat.use_nodes:
+                continue
+            nodes = mat.node_tree.nodes
+            links = mat.node_tree.links
+            out_node = next((n for n in nodes if n.type == "OUTPUT_MATERIAL"), None)
+            principled = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if out_node is None or principled is None:
+                continue
+            # record original links into the output node
+            original_surface = [(l.from_node, l.from_socket, l.to_socket) for l in links if l.to_node == out_node]
+            saved.append((mat, out_node, original_surface))
+            # detach existing surface links
+            for l in [l for l in links if l.to_node == out_node and l.to_socket.name == "Surface"]:
+                links.remove(l)
+            emission = nodes.new("ShaderNodeEmission")
+            emission.name = "__metal_emit__"
+            metallic_input = principled.inputs.get("Metallic")
+            src_link = next((l for l in links if l.to_node == principled and l.to_socket == metallic_input), None)
+            if src_link is not None:
+                links.new(src_link.from_socket, emission.inputs["Color"])
+            else:
+                emission.inputs["Color"].default_value = (metallic_input.default_value,) * 3 + (1.0,) if metallic_input else (0, 0, 0, 1)
+            emission.inputs["Strength"].default_value = 1.0
+            links.new(emission.outputs["Emission"], out_node.inputs["Surface"])
+    def restore():
+        for mat, out_node, original_surface in saved:
+            nodes = mat.node_tree.nodes
+            links = mat.node_tree.links
+            emit_node = nodes.get("__metal_emit__")
+            for l in [l for l in links if l.to_node == out_node and l.to_socket.name == "Surface"]:
+                links.remove(l)
+            if emit_node is not None:
+                nodes.remove(emit_node)
+            for from_node, from_socket, to_socket in original_surface:
+                links.new(from_socket, to_socket)
+    return restore
+
+
 def cage_extrusion_for(obj):
     """§6.5: cage extrusion = bounds × 0.01."""
     mx = max(obj.dimensions.x, obj.dimensions.y, obj.dimensions.z)
@@ -105,6 +158,24 @@ def main():
 
     bpy.context.scene.render.engine = "CYCLES"
     bpy.context.scene.cycles.samples = 64
+    # GPU-accelerated Cycles where available (same renderer, same truth — Metal on
+    # Apple Silicon, CUDA/OptiX/HIP elsewhere). Background workers without GPUs
+    # fall back to CPU transparently.
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for compute in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI"):
+            try:
+                prefs.compute_device_type = compute
+                break
+            except Exception:
+                continue
+        prefs.refresh_devices()
+        for device in prefs.devices:
+            if device.type != "CPU":
+                device.use = True
+        bpy.context.scene.cycles.device = "GPU"
+    except Exception:
+        pass
     bpy.context.scene.render.bake.use_pass_direct = False
     bpy.context.scene.render.bake.use_pass_indirect = False
     bpy.context.scene.render.bake.use_pass_color = True
@@ -128,7 +199,7 @@ def main():
         if not low.data.materials:
             low.data.materials.append(bpy.data.materials.new(name=f"{low.name}_baked"))
         mat = low.data.materials[0]
-        mat.use_nodes = True
+        _enable_nodes(mat)
         cage = cage_extrusion_for(low)
 
         for key, img in images.items():
@@ -138,9 +209,16 @@ def main():
                 "normal": "NORMAL",
                 "ao": "AO",
                 "rough": "ROUGHNESS",
-                "metal": "METAL",
+                "metal": "EMIT",
             }[key]
-            bake(kind, margin=16, extrusion=cage)
+            if key == "metal":
+                # Blender 5.x removed the METAL bake type: wire metallic into
+                # emission on the high-poly, bake EMIT, then restore.
+                restore_metal = rewire_high_metallic_to_emission(high_objs)
+                bake("EMIT", margin=16, extrusion=cage)
+                restore_metal()
+            else:
+                bake(kind, margin=16, extrusion=cage)
             img.filepath_raw = targets[key]
             img.file_format = "PNG"
             img.save()
@@ -154,7 +232,7 @@ def main():
     # self-contained (base colour + normal + ORM occlusion/rough/metal).
     for low in low_objs:
         mat = low.data.materials[0]
-        mat.use_nodes = True
+        _enable_nodes(mat)
         nodes, links = mat.node_tree.nodes, mat.node_tree.links
         bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
         if bsdf is None:

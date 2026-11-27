@@ -1,0 +1,22 @@
+{
+  "id": "blockfall-reactor-industrial-pbr",
+  "shading": "pbr",
+  "genre": "falling-blocks puzzle",
+  "fantasy": "Industrial reactor chamber housing a falling-blocks core \u2014 brushed metal housing, ceramic insulators, warning-striped containment, and status lights as small functional emissives.",
+  "palette": {
+    "primary": [
+      "#263238",
+      "#546e7a",
+      "#78909c"
+    ],
+    "accent": "#7ff0c5",
+    "warning": "#ff4d38"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": [
+    "props-industrial",
+    "set-reactor"
+  ],
+  "notes": "PBR metallic/roughness industrial set dressing; generated assets keep truthful provenance records."
+}

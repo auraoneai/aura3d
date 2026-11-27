@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+X",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-2db8d57dfc541a626ba5e3ab091e594a42927f5ce8f363c0c1fe6fefc632956b",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-09-02T12:09:17.762Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=bankShotCue",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/bankShotCue.png",
+      "sha256": "sha256-bf3994e4cfce5873d88e83127ecf5c64ab96527efb11e9d78f367fe5c24b417e",
+      "assetHash": "sha256-2db8d57dfc541a626ba5e3ab091e594a42927f5ce8f363c0c1fe6fefc632956b",
+      "checkedAt": "2026-09-02T12:09:17.762Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=bankShotCue"
+    },
+    "messages": [
+      "The original Bank Shot cue is presented +Y-up with its strike tip at the local origin and shaft extending toward -X. Route-local aim/charge poses it; no cue-sports controller is inferred."
+    ]
+  }
+}

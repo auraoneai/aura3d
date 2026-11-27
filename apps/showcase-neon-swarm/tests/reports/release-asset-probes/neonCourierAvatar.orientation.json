@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-6ac2371a41d80273ef0c6467e1f50f8eb3f6b6d639e1000768a78f83c4cdf1e7",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-23T18:57:01.178Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=neonCourierAvatar",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/neonCourierAvatar.png",
+      "sha256": "sha256-34ecd850d50bf783866cb6b4a56f8c1c0ac53571c94955f14097c14196e82dbc",
+      "assetHash": "sha256-6ac2371a41d80273ef0c6467e1f50f8eb3f6b6d639e1000768a78f83c4cdf1e7",
+      "checkedAt": "2026-08-23T18:57:01.178Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=neonCourierAvatar"
+    },
+    "messages": [
+      "The current hash-bound courier is mounted upright (+Y) and uses the route's declared +Z neutral facing before authored yaw. This proves only a readable static character view; no rig, clip, or humanoid-controller claim is inferred."
+    ]
+  }
+}

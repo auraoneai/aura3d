@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/patrol-wing/release-asset-probes/patrolLandingPad.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolLandingPad",
+    "checkedAt": "2026-11-26T06:48:49.345Z",
+    "sha256": "sha256-42ceb26ad9761079a5fcc836a280b54951215b14f755aa396689650aaf441551",
+    "assetHash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 443826,
+    "colorBuckets": 56,
+    "foregroundBounds": {
+      "x": 130,
+      "y": 121,
+      "width": 522,
+      "height": 304
+    }
+  },
+  "evidence": {
+    "id": "patrolLandingPad",
+    "hash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolLandingPad",
+    "foregroundBounds": {
+      "x": 130,
+      "y": 121,
+      "width": 522,
+      "height": 304
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

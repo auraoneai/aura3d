@@ -3,6 +3,8 @@
  * kinematics and linear-blend skinning. Rows are plain number arrays; models are small enough that this stays fast.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { parseGlbChunks } from "../admission/glb.js";
 
 export type Vec3 = [number, number, number];
@@ -43,6 +45,39 @@ export interface GltfJson {
 export interface GlbData {
   json: GltfJson;
   bin: Buffer;
+}
+
+
+// The skin tools intentionally parse glTF directly. Optimized release GLBs use
+// EXT_meshopt_compression, whose compressed bufferViews must be decoded before
+// accessor reads. meshoptimizer's pure-JS reference decoder is synchronous,
+// unlike the WASM decoder whose ready promise would make this parser async.
+const require = createRequire(import.meta.url);
+const meshoptDecoderPath = require.resolve("meshoptimizer/decoder");
+const { MeshoptDecoder: MeshoptReferenceDecoder } = require(join(dirname(meshoptDecoderPath), "meshopt_decoder_reference.js")) as {
+  MeshoptDecoder: {
+    decodeGltfBuffer(target: Uint8Array, count: number, size: number, source: Uint8Array, mode: string, filter?: string): void;
+  };
+};
+
+const decodedMeshoptViews = new WeakMap<GlbData, Map<number, Buffer>>();
+
+function meshoptViewBytes(glb: GlbData, viewIndex: number, view: GltfJson["bufferViews"][number]): Buffer | undefined {
+  const compression = (view as { extensions?: { EXT_meshopt_compression?: { byteOffset?: number; byteLength: number; byteStride: number; count: number; mode: string; filter?: string } } }).extensions?.EXT_meshopt_compression;
+  if (!compression) return undefined;
+  let cache = decodedMeshoptViews.get(glb);
+  if (!cache) {
+    cache = new Map();
+    decodedMeshoptViews.set(glb, cache);
+  }
+  const cached = cache.get(viewIndex);
+  if (cached) return cached;
+  const start = compression.byteOffset ?? 0;
+  const source = glb.bin.subarray(start, start + compression.byteLength);
+  const decoded = Buffer.alloc(compression.count * compression.byteStride);
+  MeshoptReferenceDecoder.decodeGltfBuffer(new Uint8Array(decoded.buffer, decoded.byteOffset, decoded.byteLength), compression.count, compression.byteStride, new Uint8Array(source), compression.mode, compression.filter);
+  cache.set(viewIndex, decoded);
+  return decoded;
 }
 
 const COMPONENT_SIZE: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
@@ -92,7 +127,11 @@ export function readAccessor(glb: GlbData, index: number): { rows: number[][]; c
   }
   const view = glb.json.bufferViews[accessor.bufferView];
   if (!view) throw new Error(`bufferView ${accessor.bufferView} does not exist`);
-  const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
+  const decoded = meshoptViewBytes(glb, accessor.bufferView, view);
+  const bytes = decoded ?? glb.bin;
+  // A decoded meshopt view starts at byte zero of its virtual output. Ordinary
+  // views start at their byteOffset inside the physical GLB BIN chunk.
+  const offset = decoded ? (accessor.byteOffset ?? 0) : (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
   const stride = view.byteStride ?? components * size;
   const normalized = accessor.normalized === true;
   for (let k = 0; k < accessor.count; k += 1) {
@@ -101,12 +140,12 @@ export function readAccessor(glb: GlbData, index: number): { rows: number[][]; c
       const at = offset + k * stride + c * size;
       let value: number;
       switch (accessor.componentType) {
-        case 5126: value = glb.bin.readFloatLE(at); break;
-        case 5123: value = glb.bin.readUInt16LE(at); if (normalized) value /= 65535; break;
-        case 5121: value = glb.bin.readUInt8(at); if (normalized) value /= 255; break;
-        case 5125: value = glb.bin.readUInt32LE(at); break;
-        case 5122: value = glb.bin.readInt16LE(at); if (normalized) value = Math.max(value / 32767, -1); break;
-        case 5120: value = glb.bin.readInt8(at); if (normalized) value = Math.max(value / 127, -1); break;
+        case 5126: value = bytes.readFloatLE(at); break;
+        case 5123: value = bytes.readUInt16LE(at); if (normalized) value /= 65535; break;
+        case 5121: value = bytes.readUInt8(at); if (normalized) value /= 255; break;
+        case 5125: value = bytes.readUInt32LE(at); break;
+        case 5122: value = bytes.readInt16LE(at); if (normalized) value = Math.max(value / 32767, -1); break;
+        case 5120: value = bytes.readInt8(at); if (normalized) value = Math.max(value / 127, -1); break;
         default: throw new Error(`unsupported accessor componentType ${accessor.componentType}`);
       }
       row.push(value);

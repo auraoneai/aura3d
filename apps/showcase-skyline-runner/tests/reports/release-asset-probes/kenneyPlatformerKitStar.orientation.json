@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-a102a1b961fe0932c98ca29200ee6becae711b42437f14d58703388114eeff3c",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:04:17.881Z",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=kenneyPlatformerKitStar",
+    "renderedProbe": {
+      "url": "../../tests/reports/skyline-runner/release-asset-probes/kenneyPlatformerKitStar.png",
+      "sha256": "sha256-b4b096956a2e4580f72001d9909110b4be519f8f14ea51310a3b0931bcf411a9",
+      "assetHash": "sha256-a102a1b961fe0932c98ca29200ee6becae711b42437f14d58703388114eeff3c",
+      "checkedAt": "2026-11-26T06:04:17.881Z",
+      "route": "tests/browser/r17-probe-skyline-runner-harness?asset=kenneyPlatformerKitStar"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

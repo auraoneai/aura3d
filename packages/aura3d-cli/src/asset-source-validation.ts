@@ -46,8 +46,11 @@ export function validateAssetSource(
       pushFailure(`raw model string id "${match[2]}" passed to model(). Use generated typed assets, for example model(assets.${sanitizeAssetId(match[2] ?? "asset")}).`);
     }
 
-    for (const url of findRawGlbUrls(scanText)) {
-      pushFailure(`raw GLB/glTF URL or path "${url}" found in source. Add it with assets add/resolve and use model(assets.x).`);
+    const generatedRouteModule = /(?:^|\/)aura-assets\.route\.[cm]?[jt]sx?$/.test(relativeFile);
+    if (!generatedRouteModule) {
+      for (const url of findRawGlbUrls(scanText)) {
+        pushFailure(`raw GLB/glTF URL or path "${url}" found in source. Add it with assets add/resolve and use model(assets.x).`);
+      }
     }
 
     if (/\bunsafeModelUrl\b/.test(scanText)) {

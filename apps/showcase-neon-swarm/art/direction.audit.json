@@ -1,0 +1,483 @@
+{
+  "schema": "aura3d.art-direction-audit/1",
+  "source": "apps/showcase-neon-swarm/art/direction.ts",
+  "sourceSha256": "2ac600e6f3647881dbe9b0ccaa7ae0bf9b51cd364d2bdb5fab6882bd136b12cd",
+  "id": "showcase-neon-swarm",
+  "genre": "twin-stick",
+  "signatureEffect": "Gold burst cascade clearing an encirclement of 300+ magenta drones while the white/cyan hero drone stays silhouette-crisp from overhead.",
+  "palette": {
+    "primary": [
+      "#060b16",
+      "#0f172a",
+      "#1e293b",
+      "#25345c"
+    ],
+    "accent": "#35e0ff",
+    "reservedObjective": "#ffc857"
+  },
+  "environment": {
+    "hdri": "night-city",
+    "background": "enclosed"
+  },
+  "violations": [],
+  "snapshot": {
+    "lights": [
+      {
+        "type": "directional",
+        "shadow": true,
+        "intensity": 2.4
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 6.2
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 6.2
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 5.8
+      }
+    ],
+    "hasAmbient": false,
+    "environment": {
+      "kind": "preset",
+      "background": true
+    },
+    "models": [
+      {
+        "assetKey": "swarmArenaPylon",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "neonBarricadeProp",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "neonBarricadeProp",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "swarmBurstPickup",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "swarmHeroDroneA",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "swarmEnemyBulwark",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "swarmEnemyNeedle",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "swarmEnemySplitter",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
+    "materials": [
+      {
+        "name": "night-plaza-apron",
+        "node": "night-plaza-apron-slab",
+        "practical": false
+      },
+      {
+        "name": "night-plaza-asphalt",
+        "node": "night-plaza-floor",
+        "practical": false
+      },
+      {
+        "name": "neon-grid-cyan",
+        "node": "plaza-grid-x-instanced",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "neon-grid-magenta",
+        "node": "plaza-grid-z-instanced",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "name": "neon-grid-cyan",
+        "node": "plaza-inner-cyber-ring",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "neon-grid-magenta",
+        "node": "plaza-outer-cyber-ring",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "name": "arena-wall-brushed-metal",
+        "node": "arena-perimeter-wall-north",
+        "practical": false
+      },
+      {
+        "name": "arena-cyber-trim-cyan",
+        "node": "arena-perimeter-trim-north",
+        "emissiveIntensity": 2.9,
+        "practical": true
+      },
+      {
+        "name": "arena-wall-brushed-metal",
+        "node": "arena-perimeter-wall-south",
+        "practical": false
+      },
+      {
+        "name": "arena-cyber-trim-magenta",
+        "node": "arena-perimeter-trim-south",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "arena-wall-brushed-metal",
+        "node": "arena-perimeter-wall-west",
+        "practical": false
+      },
+      {
+        "name": "arena-cyber-trim-cyan",
+        "node": "arena-perimeter-trim-west",
+        "emissiveIntensity": 2.9,
+        "practical": true
+      },
+      {
+        "name": "arena-wall-brushed-metal",
+        "node": "arena-perimeter-wall-east",
+        "practical": false
+      },
+      {
+        "name": "arena-cyber-trim-magenta",
+        "node": "arena-perimeter-trim-east",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "arena-wall-brushed-metal",
+        "node": "arena-octagonal-bumpers",
+        "practical": false
+      },
+      {
+        "name": "upgrade-door-ring",
+        "node": "pickup-portal-cadence",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "upgrade-door-ring",
+        "node": "pickup-portal-dash-cooldown",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "upgrade-door-ring",
+        "node": "pickup-portal-shield",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "arena-pressure-rail",
+        "node": "arena-pressure-north",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "arena-pressure-rail",
+        "node": "arena-pressure-south",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "arena-pressure-rail",
+        "node": "arena-pressure-east",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "arena-pressure-rail",
+        "node": "arena-pressure-west",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "swarm-player-ship-core",
+        "node": "courier-craft-core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "courier-pulse-ring",
+        "node": "courier-pulse-radius-ring",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "name": "courier-burst-wave",
+        "node": "courier-burst-event-ring",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "courier-aim-vector",
+        "node": "courier-aim-vector-bar",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      },
+      {
+        "name": "swarm-chaser-drone-flat",
+        "node": "swarm-grunt-pool",
+        "emissiveIntensity": 0.6,
+        "practical": true
+      },
+      {
+        "name": "swarm-spark-material",
+        "node": "swarm-debris-pool",
+        "emissiveIntensity": 2.8,
+        "practical": true
+      }
+    ],
+    "drawCalls": 0
+  },
+  "direction": {
+    "id": "showcase-neon-swarm",
+    "genre": "twin-stick",
+    "fantasy": "Neon plaza at night overrun by a swarm — readable silhouettes on a reflective grid.",
+    "rebuildTier": "S-world",
+    "wave": 2,
+    "references": [
+      {
+        "file": "references/night-plaza.json",
+        "source": "shipped comparable: neon-lit plaza arenas (Geometry Wars / Ghostrunner plaza)",
+        "licence": "reference-only",
+        "why": "Overhead readability, baked emissive grid and night-atmosphere the arena targets"
+      },
+      {
+        "file": "references/drone-swarm.json",
+        "source": "instanced grunt capsule + elite box swarm pools (360 + 96 capacity)",
+        "licence": "reference-only",
+        "why": "Two instanced drone pools with deterministic seek/separation/orbit/flee/telegraph steering"
+      },
+      {
+        "file": "references/references.json",
+        "source": "generated swarmHeroDroneA + swarmEnemyBulwark/Needle/Splitter Idol set (route-local, fal.ai provenance)",
+        "licence": "reference-only",
+        "why": "White/cyan hero drone against three magenta-family enemy roles, each with its own silhouette and hue from overhead"
+      }
+    ],
+    "palette": {
+      "primary": [
+        "#060b16",
+        "#0f172a",
+        "#1e293b",
+        "#25345c"
+      ],
+      "accent": "#35e0ff",
+      "reservedObjective": "#ffc857"
+    },
+    "lighting": {
+      "key": {
+        "type": "directional",
+        "colorTemperatureK": 3200,
+        "shadow": true
+      },
+      "fill": "ibl",
+      "practicals": 3,
+      "environment": {
+        "hdri": "night-city",
+        "background": "enclosed"
+      },
+      "exposureEV": 0
+    },
+    "framing": {
+      "rig": "topDown",
+      "subjectHeightFraction": [
+        0.3,
+        0.45
+      ],
+      "fovDeg": [
+        35,
+        45
+      ],
+      "mobile": "landscape"
+    },
+    "assets": [
+      {
+        "role": "vehicle",
+        "assetKey": "swarmHeroDroneA",
+        "minTriangles": 2000,
+        "maxTriangles": 30000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "enemy",
+        "assetKey": "swarmEnemyBulwark",
+        "minTriangles": 2000,
+        "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "enemy",
+        "assetKey": "swarmEnemyNeedle",
+        "minTriangles": 2000,
+        "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "enemy",
+        "assetKey": "swarmEnemySplitter",
+        "minTriangles": 2000,
+        "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "swarmArenaPylon",
+        "maxTriangles": 10000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "swarmBurstPickup",
+        "maxTriangles": 10000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "neonBarricadeProp",
+        "maxTriangles": 15000,
+        "textureSet": "BC+N+ORM+E",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "neonStreetLampProp",
+        "maxTriangles": 25000,
+        "textureSet": "BC+N+ORM+E",
+        "maxTextureSize": 1024
+      }
+    ],
+    "vfx": [
+      {
+        "event": "muzzle",
+        "kind": "burst",
+        "flipbook": "k9-muzzle"
+      },
+      {
+        "event": "drone-death",
+        "kind": "flipbook",
+        "flipbook": "k9-explosion"
+      },
+      {
+        "event": "beam",
+        "kind": "tracer"
+      },
+      {
+        "event": "dash",
+        "kind": "trail"
+      },
+      {
+        "event": "pickup",
+        "kind": "ring"
+      }
+    ],
+    "audio": [
+      {
+        "event": "fire",
+        "cue": "energy-fire",
+        "variants": 4
+      },
+      {
+        "event": "hit",
+        "cue": "drone-hit",
+        "variants": 4
+      },
+      {
+        "event": "explosion",
+        "cue": "drone-explode",
+        "variants": 3
+      },
+      {
+        "event": "pickup",
+        "cue": "energy-pickup",
+        "variants": 2
+      },
+      {
+        "event": "bed",
+        "cue": "neon-night-bed",
+        "variants": 1
+      }
+    ],
+    "signatureEffect": "Gold burst cascade clearing an encirclement of 300+ magenta drones while the white/cyan hero drone stays silhouette-crisp from overhead.",
+    "standIns": [],
+    "criticalCategories": [
+      "environment_world",
+      "lighting",
+      "vfx"
+    ],
+    "tiers": {
+      "low": {
+        "particles": 300,
+        "shadowMap": 1024,
+        "cascades": 1,
+        "textureMax": 1024
+      },
+      "medium": {
+        "particles": 800,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 2048
+      },
+      "high": {
+        "particles": 1400,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 2048
+      },
+      "ultra": {
+        "particles": 2000,
+        "shadowMap": 4096,
+        "cascades": 2,
+        "textureMax": 4096
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/gravity-post/release-asset-probes/gravityPlanetProp.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-gravity-post-harness?asset=gravityPlanetProp",
+    "checkedAt": "2026-11-26T06:18:30.892Z",
+    "sha256": "sha256-4d874b1cf7a54e0cf691ffe6501a6c2dcb5dec06e060283454a8688626bcf452",
+    "assetHash": "sha256-39decb4891beac336276cee9e608cd3b9279e86a004c3e70950e9564cd636adf",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 466251,
+    "colorBuckets": 38,
+    "foregroundBounds": {
+      "x": 208,
+      "y": 22,
+      "width": 386,
+      "height": 412
+    }
+  },
+  "evidence": {
+    "id": "gravityPlanetProp",
+    "hash": "sha256-39decb4891beac336276cee9e608cd3b9279e86a004c3e70950e9564cd636adf",
+    "route": "tests/browser/r17-probe-gravity-post-harness?asset=gravityPlanetProp",
+    "foregroundBounds": {
+      "x": 208,
+      "y": 22,
+      "width": 386,
+      "height": 412
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-aa1f712016b76acf8682e5319ac1071efacfc22dd6580bc0706d51d8bed5f17c",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:57.371Z",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankChalkSet",
+    "renderedProbe": {
+      "url": "../../tests/reports/bank-shot/release-asset-probes/bankChalkSet.png",
+      "sha256": "sha256-14b32a0666194c63e896df2e64f68871381b30d0a1fb7914522f1e4a159ebaef",
+      "assetHash": "sha256-aa1f712016b76acf8682e5319ac1071efacfc22dd6580bc0706d51d8bed5f17c",
+      "checkedAt": "2026-11-26T06:32:57.371Z",
+      "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankChalkSet"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

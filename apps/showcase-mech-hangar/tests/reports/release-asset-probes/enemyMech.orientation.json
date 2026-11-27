@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-946c362362a3d839b7f7cc05d32de4b73b2d92e3c5e8fce84d0bfaceff9b07b2",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:31:36.420Z",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=enemyMech",
+    "renderedProbe": {
+      "url": "../../tests/reports/mech-hangar/release-asset-probes/enemyMech.png",
+      "sha256": "sha256-ef6021bc3776e305202654a7120fe7b6d140ab0c597492e26135de2131780c25",
+      "assetHash": "sha256-946c362362a3d839b7f7cc05d32de4b73b2d92e3c5e8fce84d0bfaceff9b07b2",
+      "checkedAt": "2026-11-26T06:31:36.420Z",
+      "route": "tests/browser/r17-probe-mech-hangar-harness?asset=enemyMech"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

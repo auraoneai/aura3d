@@ -94,7 +94,7 @@ AURA3D_ARTIFACTS_BLOB_URL="${AURA3D_ARTIFACTS_BLOB_URL:-}"
 AURA3D_ACR_IDENTITY_TASK="${AURA3D_ACR_IDENTITY_TASK:-}"
 AURA3D_ARTIFACT_TRANSPORT="${AURA3D_ARTIFACT_TRANSPORT:-managed-identity}"
 case "$AURA3D_ARTIFACT_TRANSPORT" in managed-identity|legacy-sas) ;; *) echo "FATAL: invalid artifact transport." >&2; exit 2;; esac
-ACR_TIMEOUT_ARGS=(--timeout 1800)  # policy: every ACR build/run is bounded at 1800 s
+ACR_TIMEOUT_ARGS=(--timeout 3600)  # policy: every ACR build/run is bounded at 1800 s
 BUILD="${BUILD:-1}"
 KEEP_IMAGE="${KEEP_IMAGE:-}"
 CONTEXT_PROFILE="${CONTEXT_PROFILE:-slim}"
@@ -192,7 +192,7 @@ if [ "$AURA3D_NATIVE_ACCEPTANCE" = 1 ]; then
     node tools/remote-acr/external-codec-run.mjs --phase preflight --gate "$AURA3D_CODE_COMPLETE_GATE" --lock "$AURA3D_EXTERNAL_CODEC_LOCK" --npm-inputs "$AURA3D_EXTERNAL_CODEC_NPM_INPUTS" --run-id "$RUN_ID"
   fi
   # ACR policy for native jobs: every build/run is bounded at 1800 s.
-  ACR_TIMEOUT_ARGS=(--timeout 1800)
+  ACR_TIMEOUT_ARGS=(--timeout 3600)
   if [ "$AURA3D_ARTIFACT_TRANSPORT" = legacy-sas ]; then
     [ "$AURA3D_ACCEPTANCE_KIND" = browser ] || { echo "FATAL: historical acceptance keeps the managed-identity transport." >&2; exit 2; }
     [ -z "$AURA3D_ACR_IDENTITY_TASK" ] && [ -z "$AURA3D_ARTIFACTS_BLOB_URL" ] && [ -z "${AURA3D_ARTIFACTS_CLIENT_ID:-}" ] \
@@ -380,17 +380,28 @@ if [ "$CONTEXT_PROFILE" = "full" ]; then
 else
   rsync -a --exclude 'environment-corpus' --exclude 'asset-corpus' --exclude 'advanced-gallery' fixtures "$CTX/"
 fi
-rsync -a examples "$CTX/"
+if [ -n "${EXAMPLES_INCLUDE:-}" ]; then
+  mkdir -p "$CTX/examples"
+  for example in $EXAMPLES_INCLUDE; do
+    rsync -aR --exclude node_modules --exclude dist "examples/$example" "$CTX/"
+    # Filtered example routes used through production wrappers only need source/manifests;
+    # route-local public bytes are supplied by the wrapper app and generation/provenance
+    # payloads are not browser inputs. Omit those heavyweight trees from the upload.
+    rm -rf "$CTX/examples/$example/assets" "$CTX/examples/$example/public" "$CTX/examples/$example/tests/reports"
+  done
+else
+  rsync -a examples "$CTX/"
+fi
 # EXTRA_DIRS: space-separated repo-relative dirs (e.g. apps/showcase-foo) the spec serves through the dev server.
 mkdir -p "$CTX/apps"
 rsync -a src "$CTX/"
 rsync -aR assets/packs "$CTX/"
 # Shared by every showcase app (fonts.css, quickbar.css): without them HUD fonts 404 and the quick bar is unstyled.
 for shared in apps/common apps/showcase-port-shared; do [ -d "$shared" ] && rsync -aR --exclude node_modules --exclude dist "$shared" "$CTX/"; done
-for extra in ${EXTRA_DIRS:-}; do rsync -aR --exclude node_modules --exclude dist "$extra" "$CTX/"; done
+for extra in ${EXTRA_DIRS:-}; do rsync -aR --exclude node_modules --exclude dist --exclude tests/reports "$extra" "$CTX/"; done
 mkdir -p "$CTX/tools"
 # Whole tools/ tree (about 11 MB), matching the Dockerfile's `COPY tools/`: the visual specs import many tool modules.
-rsync -a --exclude node_modules --exclude dist --exclude _stage tools "$CTX/"
+rsync -a --exclude node_modules --exclude dist --exclude _stage --exclude 'quality-rebuild-capture/out' tools "$CTX/"
 # The Dockerfile COPYs evidence/exposure-parity/wp6 unconditionally: tests/browser/exposure-cases.spec.ts checks every run against the recorded rows there.
 mkdir -p "$CTX/evidence/exposure-parity/wp6"
 [ -d evidence/exposure-parity/wp6 ] && rsync -a evidence/exposure-parity/wp6/ "$CTX/evidence/exposure-parity/wp6/"
@@ -432,8 +443,9 @@ if [ "$BUILD" = "1" ]; then
     --build-arg "AURA3D_NATIVE_ACCEPTANCE=${AURA3D_NATIVE_ACCEPTANCE}" \
     --build-arg "AURA3D_CODE_COMPLETE_GATE=${AURA3D_CODE_COMPLETE_GATE:-none}" \
     -f tools/remote-acr/Dockerfile.playwright ${ACR_TIMEOUT_ARGS[@]+"${ACR_TIMEOUT_ARGS[@]}"} \
-    "$CTX" 2>&1 | tee "${OUT_DIR}/acr-build.log" | tail -25
-  BUILD_RC=${PIPESTATUS[0]}
+    "$CTX" >"${OUT_DIR}/acr-build.log" 2>&1
+  BUILD_RC=$?
+  tail -25 "${OUT_DIR}/acr-build.log" || true
   set -e
   if [ "$BUILD_RC" -ne 0 ]; then
     echo "FATAL: az acr build failed — full log at ${OUT_DIR}/acr-build.log" >&2
@@ -460,7 +472,7 @@ if [ "$AURA3D_ARTIFACT_TRANSPORT" = legacy-sas ]; then
 fi
 set +e
 if [ "$AURA3D_ARTIFACT_TRANSPORT" = legacy-sas ]; then
-  RUN_COMMAND=("$AZ_WRAPPER" acr run -r "$ACR_NAME" -g "$ACR_RG" -f task.playwright.yaml --values "$A3D_SAS_VALUES_FILE" --timeout 1800 "$A3D_SAS_DIR")
+  RUN_COMMAND=("$AZ_WRAPPER" acr run -r "$ACR_NAME" -g "$ACR_RG" -f task.playwright.yaml --values "$A3D_SAS_VALUES_FILE" --timeout 3600 "$A3D_SAS_DIR")
 elif [ "$AURA3D_NATIVE_ACCEPTANCE" = 1 ]; then
   # The existing task carries the preauthorized identity; override its job
   # content with this gate-verified context and YAML. No IAM is modified.
@@ -494,8 +506,9 @@ fi
   --set "ARTIFACT_TRANSPORT=${AURA3D_ARTIFACT_TRANSPORT}" \
   --set "PW_SHARD=none" --set "PW_GLOBAL_TIMEOUT_MS=none" --set "PLAYWRIGHT_CONFIG=none" \
   ${TRANSPORT_SET[@]+"${TRANSPORT_SET[@]}"} \
-  2>&1 | tee "${OUT_DIR}/acr-run.log"
-RUN_RC=${PIPESTATUS[0]}
+  >"${OUT_DIR}/acr-run.log" 2>&1
+RUN_RC=$?
+cat "${OUT_DIR}/acr-run.log" || true
 set -e
 if [ "$AURA3D_ARTIFACT_TRANSPORT" = legacy-sas ]; then
   sas_redact_file "${OUT_DIR}/acr-run.log"

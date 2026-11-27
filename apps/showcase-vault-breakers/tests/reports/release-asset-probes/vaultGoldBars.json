@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultGoldBars.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultGoldBars",
+    "checkedAt": "2026-11-26T06:32:33.897Z",
+    "sha256": "sha256-2251cde31dcdda7fc06902c4b3070ca78da221604e6978a9b2fe094bb467d029",
+    "assetHash": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 427509,
+    "colorBuckets": 25,
+    "foregroundBounds": {
+      "x": 116,
+      "y": 89,
+      "width": 543,
+      "height": 407
+    }
+  },
+  "evidence": {
+    "id": "vaultGoldBars",
+    "hash": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultGoldBars",
+    "foregroundBounds": {
+      "x": 116,
+      "y": 89,
+      "width": 543,
+      "height": 407
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

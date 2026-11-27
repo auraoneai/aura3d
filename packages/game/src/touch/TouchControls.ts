@@ -192,7 +192,13 @@ export function mountTouchControls(
   const vibrate =
     deps.vibrate ??
     ((ms: number) => {
-      (navigator as unknown as { vibrate?: (p: number) => boolean })?.vibrate?.(ms);
+      const nav = navigator as unknown as {
+        vibrate?: (p: number) => boolean;
+        userActivation?: { readonly isActive?: boolean; readonly hasBeenActive?: boolean };
+      };
+      const activation = nav.userActivation;
+      if (activation && activation.isActive !== true && activation.hasBeenActive !== true) return;
+      nav.vibrate?.(ms);
     });
 
   const measureViewport = (): { width: number; height: number } => {

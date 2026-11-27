@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultMechanism.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultMechanism",
+    "checkedAt": "2026-11-26T06:32:39.716Z",
+    "sha256": "sha256-a91c0a6f23f7b1b1d6c1fb1bca4f010deab7d410c48376eb28d2cd134e8c0791",
+    "assetHash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 436098,
+    "colorBuckets": 50,
+    "foregroundBounds": {
+      "x": 165,
+      "y": 8,
+      "width": 431,
+      "height": 493
+    }
+  },
+  "evidence": {
+    "id": "vaultMechanism",
+    "hash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultMechanism",
+    "foregroundBounds": {
+      "x": 165,
+      "y": 8,
+      "width": 431,
+      "height": 493
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

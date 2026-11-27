@@ -1,0 +1,668 @@
+{
+  "schema": "aura3d.art-direction-audit/1",
+  "source": "apps/showcase-bank-shot/art/direction.ts",
+  "sourceSha256": "c5ae8e3926a94dbc1b2162812b6531d34d18f7ee562ebda094c5925032a28eb5",
+  "id": "showcase-bank-shot",
+  "genre": "billiards",
+  "signatureEffect": "One pendant spot as the only shadow caster; room luminance falls below 5% of table luminance beyond 3 m.",
+  "palette": {
+    "primary": [
+      "#1f3a24",
+      "#0e1a12",
+      "#5c3a21",
+      "#caa25a"
+    ],
+    "accent": "#e8b45a",
+    "reservedObjective": "#f0f0e8"
+  },
+  "environment": {
+    "hdri": "k1-pool-hall",
+    "background": "enclosed"
+  },
+  "violations": [],
+  "snapshot": {
+    "lights": [
+      {
+        "type": "spot",
+        "shadow": true,
+        "intensity": 300
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 1.8
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 1.1
+      }
+    ],
+    "hasAmbient": false,
+    "environment": {
+      "kind": "hdri",
+      "background": true
+    },
+    "models": [
+      {
+        "assetKey": "bankShotTable",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "bankCueRack",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "bankWallClock",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "bankLoungeSeat",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "bankChalkSet",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "bankShotBall00",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "bankShotCue",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
+    "materials": [
+      {
+        "name": "tournament-baize-felt",
+        "node": "felt",
+        "practical": false
+      },
+      {
+        "name": "cushion-nose-felt",
+        "node": "cushion-north",
+        "practical": false
+      },
+      {
+        "name": "cushion-nose-felt",
+        "node": "cushion-south",
+        "practical": false
+      },
+      {
+        "name": "cushion-nose-felt",
+        "node": "cushion-west",
+        "practical": false
+      },
+      {
+        "name": "cushion-nose-felt",
+        "node": "cushion-east",
+        "practical": false
+      },
+      {
+        "name": "mahogany-rail-lacquer",
+        "node": "rail-north",
+        "practical": false
+      },
+      {
+        "name": "mahogany-rail-lacquer",
+        "node": "rail-south",
+        "practical": false
+      },
+      {
+        "name": "mahogany-rail-lacquer",
+        "node": "rail-west",
+        "practical": false
+      },
+      {
+        "name": "mahogany-rail-lacquer",
+        "node": "rail-east",
+        "practical": false
+      },
+      {
+        "name": "walnut-cabinet-lacquer",
+        "node": "table-body",
+        "practical": false
+      },
+      {
+        "name": "pocket-well-leather",
+        "node": "pocket-corner-north-west",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "pocket-brass-corner-north-west",
+        "practical": false
+      },
+      {
+        "name": "pocket-well-leather",
+        "node": "pocket-corner-north-east",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "pocket-brass-corner-north-east",
+        "practical": false
+      },
+      {
+        "name": "pocket-well-leather",
+        "node": "pocket-corner-south-west",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "pocket-brass-corner-south-west",
+        "practical": false
+      },
+      {
+        "name": "pocket-well-leather",
+        "node": "pocket-corner-south-east",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "pocket-brass-corner-south-east",
+        "practical": false
+      },
+      {
+        "name": "pocket-well-leather",
+        "node": "pocket-side-north",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "pocket-brass-side-north",
+        "practical": false
+      },
+      {
+        "name": "pocket-well-leather",
+        "node": "pocket-side-south",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "pocket-brass-side-south",
+        "practical": false
+      },
+      {
+        "name": "billiard-hall-floor",
+        "node": "hall-floor",
+        "practical": false
+      },
+      {
+        "node": "table-plinth-shadow",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-bar-brass",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-bar-finial-west",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-bar-finial-east",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-chain-west",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-chain-east",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-stem-0",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-cap-0",
+        "practical": false
+      },
+      {
+        "name": "lamp-shade-green-enamel",
+        "node": "lamp-shade-0",
+        "practical": false
+      },
+      {
+        "name": "lamp-shade-lining",
+        "node": "lamp-shade-lining-0",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-shade-rim-0",
+        "practical": false
+      },
+      {
+        "name": "lamp-bulb-practical",
+        "node": "lamp-bulb-0",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-stem-1",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-cap-1",
+        "practical": false
+      },
+      {
+        "name": "lamp-shade-green-enamel",
+        "node": "lamp-shade-1",
+        "practical": false
+      },
+      {
+        "name": "lamp-shade-lining",
+        "node": "lamp-shade-lining-1",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-shade-rim-1",
+        "practical": false
+      },
+      {
+        "name": "lamp-bulb-practical",
+        "node": "lamp-bulb-1",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-stem-2",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-cap-2",
+        "practical": false
+      },
+      {
+        "name": "lamp-shade-green-enamel",
+        "node": "lamp-shade-2",
+        "practical": false
+      },
+      {
+        "name": "lamp-shade-lining",
+        "node": "lamp-shade-lining-2",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "lamp-shade-rim-2",
+        "practical": false
+      },
+      {
+        "name": "lamp-bulb-practical",
+        "node": "lamp-bulb-2",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "walnut-cabinet-lacquer",
+        "node": "hall-wainscot-north",
+        "practical": false
+      },
+      {
+        "name": "pocket-collar-brass",
+        "node": "hall-wainscot-rail",
+        "practical": false
+      },
+      {
+        "name": "mahogany-rail-lacquer",
+        "node": "hall-scoreboard-frame",
+        "practical": false
+      },
+      {
+        "name": "pocket-well-leather",
+        "node": "hall-scoreboard-slate",
+        "practical": false
+      },
+      {
+        "name": "cue-ball-ceramic",
+        "node": "ball-00",
+        "practical": false
+      },
+      {
+        "name": "ball-01-clearcoat",
+        "node": "ball-01",
+        "practical": false
+      },
+      {
+        "name": "ball-02-clearcoat",
+        "node": "ball-02",
+        "practical": false
+      },
+      {
+        "name": "ball-03-clearcoat",
+        "node": "ball-03",
+        "practical": false
+      },
+      {
+        "name": "ball-04-clearcoat",
+        "node": "ball-04",
+        "practical": false
+      },
+      {
+        "name": "ball-05-clearcoat",
+        "node": "ball-05",
+        "practical": false
+      },
+      {
+        "name": "ball-06-clearcoat",
+        "node": "ball-06",
+        "practical": false
+      },
+      {
+        "name": "ball-07-clearcoat",
+        "node": "ball-07",
+        "practical": false
+      },
+      {
+        "name": "ball-08-clearcoat",
+        "node": "ball-08",
+        "practical": false
+      },
+      {
+        "name": "ball-09-clearcoat",
+        "node": "ball-09",
+        "practical": false
+      },
+      {
+        "name": "ball-10-clearcoat",
+        "node": "ball-10",
+        "practical": false
+      },
+      {
+        "name": "ball-11-clearcoat",
+        "node": "ball-11",
+        "practical": false
+      },
+      {
+        "name": "ball-12-clearcoat",
+        "node": "ball-12",
+        "practical": false
+      },
+      {
+        "name": "ball-13-clearcoat",
+        "node": "ball-13",
+        "practical": false
+      },
+      {
+        "name": "ball-14-clearcoat",
+        "node": "ball-14",
+        "practical": false
+      },
+      {
+        "name": "ball-15-clearcoat",
+        "node": "ball-15",
+        "practical": false
+      },
+      {
+        "name": "aim-guide-mat",
+        "node": "cue-ghost",
+        "practical": false
+      },
+      {
+        "name": "aim-guide-mat",
+        "node": "aim-line",
+        "practical": false
+      },
+      {
+        "name": "aim-guide-mat",
+        "node": "aim-bank",
+        "practical": false
+      }
+    ],
+    "drawCalls": 0
+  },
+  "direction": {
+    "id": "showcase-bank-shot",
+    "genre": "billiards",
+    "fantasy": "Late-night pool hall: one warm lamp over felt, the room falls into darkness.",
+    "rebuildTier": "S-presentation",
+    "wave": 1,
+    "references": [
+      {
+        "file": "references/pool-hall-lamp.json",
+        "source": "K4 pool-hall reference set (photo board)",
+        "licence": "reference-only",
+        "why": "One warm lamp over felt; room luminance below 5% of table luminance beyond 3 m"
+      },
+      {
+        "file": "references/8-ball-pool-webgl.json",
+        "source": "8 Ball Pool (Miniclip, WebGL)",
+        "licence": "reference-only",
+        "why": "Shipped WebGL billiards target: legible felt/pocket read at play camera"
+      },
+      {
+        "file": "references/pool-nation-webgl.json",
+        "source": "Pool Nation FX-style cue sports framing (WebGL comparables board)",
+        "licence": "reference-only",
+        "why": "Aim-orbit camera framing on cue-ball; 3/4 overhead roll camera"
+      }
+    ],
+    "palette": {
+      "primary": [
+        "#1f3a24",
+        "#0e1a12",
+        "#5c3a21",
+        "#caa25a"
+      ],
+      "accent": "#e8b45a",
+      "reservedObjective": "#f0f0e8"
+    },
+    "lighting": {
+      "key": {
+        "type": "spot",
+        "colorTemperatureK": 3000,
+        "shadow": true
+      },
+      "fill": "ibl",
+      "practicals": 2,
+      "environment": {
+        "hdri": "k1-pool-hall",
+        "background": "enclosed"
+      },
+      "exposureEV": 0
+    },
+    "framing": {
+      "rig": "orbit",
+      "subjectHeightFraction": [
+        0.2,
+        0.4
+      ],
+      "fovDeg": [
+        35,
+        50
+      ],
+      "mobile": "landscape"
+    },
+    "assets": [
+      {
+        "role": "hero",
+        "assetKey": "bankShotTable",
+        "kit": "K4",
+        "maxTriangles": 40000,
+        "minTriangles": 1000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "bankShotBall00",
+        "kit": "K4",
+        "maxTriangles": 32000,
+        "minTriangles": 200,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "bankShotCue",
+        "kit": "K4",
+        "maxTriangles": 8000,
+        "minTriangles": 200,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "bankCueRack",
+        "maxTriangles": 10000,
+        "minTriangles": 4000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "bankWallClock",
+        "maxTriangles": 10000,
+        "minTriangles": 4000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "bankLoungeSeat",
+        "maxTriangles": 10000,
+        "minTriangles": 4000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "bankChalkSet",
+        "maxTriangles": 10000,
+        "minTriangles": 4000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      }
+    ],
+    "vfx": [
+      {
+        "event": "cue-strike",
+        "kind": "burst",
+        "flipbook": "k9-dust"
+      },
+      {
+        "event": "break",
+        "kind": "burst",
+        "flipbook": "k9-dust"
+      }
+    ],
+    "audio": [
+      {
+        "event": "ball-impact",
+        "cue": "billiard-clack",
+        "variants": 3
+      },
+      {
+        "event": "cushion",
+        "cue": "cushion",
+        "variants": 2
+      },
+      {
+        "event": "pocket",
+        "cue": "pocket",
+        "variants": 2
+      },
+      {
+        "event": "cue-strike",
+        "cue": "cue-strike",
+        "variants": 1
+      },
+      {
+        "event": "bed",
+        "cue": "room-tone",
+        "variants": 1
+      }
+    ],
+    "signatureEffect": "One pendant spot as the only shadow caster; room luminance falls below 5% of table luminance beyond 3 m.",
+    "standIns": [
+      {
+        "feature": "fixed overhead camera (aim-orbit rig retired with v2)",
+        "file": "src/main.ts",
+        "request": "R-14-10",
+        "removeWhen": "C-22 rigs.orbit/static real"
+      },
+      {
+        "feature": "primitive felt/balls/rails (no sheen/clearcoat)",
+        "file": "src/main.ts",
+        "request": "R-14-14",
+        "removeWhen": "PRD 04 sheen/clearcoat real (§8.6)"
+      },
+      {
+        "feature": "strike gain/pitch audio map",
+        "file": "src/audio-map.ts",
+        "request": "R-14-09",
+        "removeWhen": "C-25 game-sfx real"
+      }
+    ],
+    "criticalCategories": [
+      "material_quality",
+      "lighting",
+      "shadows"
+    ],
+    "tiers": {
+      "low": {
+        "particles": 50,
+        "shadowMap": 1024,
+        "cascades": 1,
+        "textureMax": 1024
+      },
+      "medium": {
+        "particles": 150,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 2048
+      },
+      "high": {
+        "particles": 300,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 2048
+      },
+      "ultra": {
+        "particles": 500,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 4096
+      }
+    }
+  }
+}

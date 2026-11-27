@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:49:11.240Z",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitGem",
+    "renderedProbe": {
+      "url": "../../tests/reports/gallery-shift/release-asset-probes/galleryExhibitGem.png",
+      "sha256": "sha256-96163ed63656c1f874b8db231f011116441b292b8cf34f9032a0c2f7e6ea7c3a",
+      "assetHash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+      "checkedAt": "2026-11-26T06:49:11.240Z",
+      "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitGem"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

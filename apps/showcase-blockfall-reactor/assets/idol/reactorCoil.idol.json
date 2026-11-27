@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "blockfall-reactor",
+  "key": "reactorCoil",
+  "generatedAt": "2026-11-25T16:08:51.210Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a2136f-da8e-71f1-a9b7-948946a3c703",
+      "prompt": "heavy copper-blue reactor induction coil module, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21373-95dc-7f92-9cc9-4b76ea0112a7",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1638268,
+        "num_faces": 3276904,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "heavy copper-blue reactor induction coil module, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 0.8
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.017,
+    "size": [
+      1.014,
+      0.8,
+      0.987
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4755876,
+    "after": 2993764
+  },
+  "finalGlb": "assets/idol/reactorCoil.glb",
+  "sizeBytes": 2993764,
+  "preview": ".aura3d/fal/blockfall-reactor/reactorCoil/views.png",
+  "work": ".aura3d/fal/blockfall-reactor/reactorCoil",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

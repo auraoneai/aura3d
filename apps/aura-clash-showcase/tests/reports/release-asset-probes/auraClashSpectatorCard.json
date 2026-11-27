@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/auraClashSpectatorCard.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=auraClashSpectatorCard",
+    "checkedAt": "2026-11-26T06:03:15.221Z",
+    "sha256": "sha256-cfa2208b7bcf0cbe53f2e9ad4f40dd4bd2e38c5143ac5a48dd7a5ae0aba1b178",
+    "assetHash": "sha256-a5b562b8a8880185033397fd751c5919801abe8dc4146ad166d02206eeac9a68",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 477467,
+    "colorBuckets": 184,
+    "foregroundBounds": {
+      "x": 264,
+      "y": 0,
+      "width": 306,
+      "height": 440
+    }
+  },
+  "evidence": {
+    "id": "auraClashSpectatorCard",
+    "hash": "sha256-a5b562b8a8880185033397fd751c5919801abe8dc4146ad166d02206eeac9a68",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=auraClashSpectatorCard",
+    "foregroundBounds": {
+      "x": 264,
+      "y": 0,
+      "width": 306,
+      "height": 440
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

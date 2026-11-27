@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:24.669Z",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultBreakersFlipperReal",
+    "renderedProbe": {
+      "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultBreakersFlipperReal.png",
+      "sha256": "sha256-3988204286ec6c8a5e2f11f65aa6e8c96211c5748b3860f328929d069dd8e339",
+      "assetHash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+      "checkedAt": "2026-11-26T06:32:24.669Z",
+      "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultBreakersFlipperReal"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

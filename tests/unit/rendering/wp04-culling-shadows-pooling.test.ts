@@ -637,6 +637,7 @@ describe("WP-04: Geometry/Material Pooling, InstancedPBRMaterial Lobes, MEM-1 Ca
       s3tcSrgb: false
     });
 
+    // ETC2 is optional in WebGL2: it is reported (and enabled) only through WEBGL_compressed_texture_etc.
     const webgl2Caps = resolveMountCompressedTextureCapabilities({
       renderer: {
         device: {
@@ -651,7 +652,7 @@ describe("WP-04: Geometry/Material Pooling, InstancedPBRMaterial Lobes, MEM-1 Ca
     expect(webgl2Caps).toEqual({
       astc: false,
       bptc: false,
-      etc2: true,
+      etc2: false,
       s3tc: true,
       s3tcSrgb: true
     });

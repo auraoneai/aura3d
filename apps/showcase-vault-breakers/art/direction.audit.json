@@ -1,0 +1,916 @@
+{
+  "schema": "aura3d.art-direction-audit/1",
+  "source": "apps/showcase-vault-breakers/art/direction.ts",
+  "sourceSha256": "7d49d80d3198ebc52385998ca058e22e12a85164ef52dfcc438a6860bb353427",
+  "id": "showcase-vault-breakers",
+  "genre": "pinball",
+  "signatureEffect": "Chrome ball on a printed clearcoat playfield under one soft key; lit inserts chase missions through a dark-arcade room.",
+  "palette": {
+    "primary": [
+      "#0c0a12",
+      "#241a2e",
+      "#3d2c1f",
+      "#8a6b3f"
+    ],
+    "accent": "#ffd24d",
+    "reservedObjective": "#39d6ff"
+  },
+  "environment": {
+    "hdri": "k1-dark-arcade",
+    "background": "enclosed"
+  },
+  "violations": [],
+  "snapshot": {
+    "lights": [
+      {
+        "type": "directional",
+        "shadow": true,
+        "intensity": 2
+      },
+      {
+        "type": "spot",
+        "shadow": false,
+        "intensity": 520
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 26
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 22
+      }
+    ],
+    "hasAmbient": false,
+    "environment": {
+      "kind": "hdri",
+      "background": true
+    },
+    "models": [
+      {
+        "assetKey": "vaultPremiumTable",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultFlipperTrim",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultFlipperTrim",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultTargetBank",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultMechanism",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultGoldBars",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersMechanisms",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultDoorMassive",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersFlipperReal",
+        "triangles": 0,
+        "textures": 1,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersFlipperReal",
+        "triangles": 0,
+        "textures": 1,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "vaultBreakersBall",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
+    "materials": [
+      {
+        "name": "arcade floor",
+        "node": "arcade-floor",
+        "practical": false
+      },
+      {
+        "name": "playfield lacquered bed",
+        "node": "playfield-felt",
+        "practical": false
+      },
+      {
+        "name": "vault brass rail",
+        "node": "cabinet-left-rail",
+        "practical": false
+      },
+      {
+        "name": "vault brass rail",
+        "node": "cabinet-right-rail",
+        "practical": false
+      },
+      {
+        "name": "vault brass rail",
+        "node": "cabinet-back-rail",
+        "practical": false
+      },
+      {
+        "name": "vault brass rail",
+        "node": "shooter-lane-rail",
+        "practical": false
+      },
+      {
+        "name": "vault brass rail",
+        "node": "vault-arch-left",
+        "practical": false
+      },
+      {
+        "name": "vault brass rail",
+        "node": "vault-arch-right",
+        "practical": false
+      },
+      {
+        "name": "vault brass rail",
+        "node": "vault-arch-crown",
+        "practical": false
+      },
+      {
+        "name": "vault portal neon",
+        "node": "vault-portal-trim",
+        "emissiveIntensity": 2.3,
+        "practical": true
+      },
+      {
+        "name": "cabinet lacquer",
+        "node": "cabinet-apron-left",
+        "practical": false
+      },
+      {
+        "name": "cabinet lacquer",
+        "node": "cabinet-apron-right",
+        "practical": false
+      },
+      {
+        "name": "guide ramp frosted glass",
+        "node": "guide-ramp-habitrail",
+        "practical": false
+      },
+      {
+        "name": "guide ramp frosted glass",
+        "node": "guide-ramp-orbit-left",
+        "practical": false
+      },
+      {
+        "name": "guide ramp frosted glass",
+        "node": "guide-ramp-inlane-left",
+        "practical": false
+      },
+      {
+        "name": "guide ramp frosted glass",
+        "node": "guide-ramp-inlane-right",
+        "practical": false
+      },
+      {
+        "name": "pinball mirror steel",
+        "node": "bumper-crown-left",
+        "practical": false
+      },
+      {
+        "name": "bumper neon ring",
+        "node": "bumper-ring-left",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "pinball mirror steel",
+        "node": "bumper-crown-right",
+        "practical": false
+      },
+      {
+        "name": "bumper neon ring",
+        "node": "bumper-ring-right",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "pinball mirror steel",
+        "node": "bumper-crown-center",
+        "practical": false
+      },
+      {
+        "name": "bumper neon ring",
+        "node": "bumper-ring-center",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "flipper tip rubber",
+        "node": "sling-rubber-left",
+        "practical": false
+      },
+      {
+        "name": "slingshot neon accent",
+        "node": "sling-neon-left",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "flipper tip rubber",
+        "node": "sling-rubber-right",
+        "practical": false
+      },
+      {
+        "name": "slingshot neon accent",
+        "node": "sling-neon-right",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "flipper tip rubber",
+        "node": "flipper-left-tip",
+        "practical": false
+      },
+      {
+        "name": "flipper tip rubber",
+        "node": "flipper-right-tip",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall black lacquer",
+        "node": "cabinet-wall-left-body",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall gold trim",
+        "node": "cabinet-wall-left-trim-inner",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall gold trim",
+        "node": "cabinet-wall-left-trim-outer",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall bank-green inlay",
+        "node": "cabinet-wall-left-inlay",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      },
+      {
+        "name": "cabinet wall black lacquer",
+        "node": "cabinet-wall-right-body",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall gold trim",
+        "node": "cabinet-wall-right-trim-inner",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall gold trim",
+        "node": "cabinet-wall-right-trim-outer",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall bank-green inlay",
+        "node": "cabinet-wall-right-inlay",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      },
+      {
+        "name": "cabinet wall black lacquer",
+        "node": "cabinet-wall-back-body",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall gold trim",
+        "node": "cabinet-wall-back-trim",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall black lacquer",
+        "node": "cabinet-wall-front-body",
+        "practical": false
+      },
+      {
+        "name": "cabinet wall gold trim",
+        "node": "cabinet-wall-front-trim",
+        "practical": false
+      },
+      {
+        "name": "pinball mirror steel",
+        "node": "plunger-captive-ball",
+        "practical": false
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-left-top:t0",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-left-top:t1",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-left-top:t2",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-left-mid:t0",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-left-mid:t1",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-left-mid:t2",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-center:t0",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-center:t1",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-center:t2",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-right-mid:t0",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-right-mid:t1",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-right-mid:t2",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-right-top:t0",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-right-top:t1",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "target insert lit",
+        "node": "target:bank-right-top:t2",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "flipper burgundy lacquer",
+        "node": "flipper-left",
+        "practical": false
+      },
+      {
+        "name": "flipper burgundy lacquer",
+        "node": "flipper-right",
+        "practical": false
+      },
+      {
+        "name": "pinball hero chrome",
+        "node": "ball-0",
+        "practical": false
+      },
+      {
+        "name": "pinball hero chrome",
+        "node": "ball-1",
+        "practical": false
+      },
+      {
+        "name": "pinball hero chrome",
+        "node": "ball-2",
+        "practical": false
+      },
+      {
+        "name": "pinball hero chrome",
+        "node": "ball-3",
+        "practical": false
+      },
+      {
+        "name": "pinball hero chrome",
+        "node": "ball-4",
+        "practical": false
+      },
+      {
+        "name": "pinball hero chrome",
+        "node": "ball-5",
+        "practical": false
+      },
+      {
+        "name": "pinball hero chrome",
+        "node": "ball-6",
+        "practical": false
+      },
+      {
+        "name": "pinball hero chrome",
+        "node": "ball-7",
+        "practical": false
+      },
+      {
+        "name": "ball contact shadow",
+        "node": "ball-0-shadow",
+        "practical": false
+      },
+      {
+        "name": "ball halo magenta neon",
+        "node": "ball-0-halo",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "ball contact shadow",
+        "node": "ball-1-shadow",
+        "practical": false
+      },
+      {
+        "name": "ball halo magenta neon",
+        "node": "ball-1-halo",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "ball contact shadow",
+        "node": "ball-2-shadow",
+        "practical": false
+      },
+      {
+        "name": "ball halo magenta neon",
+        "node": "ball-2-halo",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "ball contact shadow",
+        "node": "ball-3-shadow",
+        "practical": false
+      },
+      {
+        "name": "ball halo magenta neon",
+        "node": "ball-3-halo",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "ball contact shadow",
+        "node": "ball-4-shadow",
+        "practical": false
+      },
+      {
+        "name": "ball halo magenta neon",
+        "node": "ball-4-halo",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "ball contact shadow",
+        "node": "ball-5-shadow",
+        "practical": false
+      },
+      {
+        "name": "ball halo magenta neon",
+        "node": "ball-5-halo",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "ball contact shadow",
+        "node": "ball-6-shadow",
+        "practical": false
+      },
+      {
+        "name": "ball halo magenta neon",
+        "node": "ball-6-halo",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "ball contact shadow",
+        "node": "ball-7-shadow",
+        "practical": false
+      },
+      {
+        "name": "ball halo magenta neon",
+        "node": "ball-7-halo",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "bank lamp off",
+        "node": "bank-status-0",
+        "emissiveIntensity": 0.28,
+        "practical": true
+      },
+      {
+        "name": "bank lamp off",
+        "node": "bank-status-1",
+        "emissiveIntensity": 0.28,
+        "practical": true
+      },
+      {
+        "name": "bank lamp off",
+        "node": "bank-status-2",
+        "emissiveIntensity": 0.28,
+        "practical": true
+      },
+      {
+        "name": "bank lamp off",
+        "node": "bank-status-3",
+        "emissiveIntensity": 0.28,
+        "practical": true
+      },
+      {
+        "name": "bank lamp off",
+        "node": "bank-status-4",
+        "emissiveIntensity": 0.28,
+        "practical": true
+      }
+    ],
+    "drawCalls": 0
+  },
+  "direction": {
+    "id": "showcase-vault-breakers",
+    "genre": "pinball",
+    "fantasy": "Heist-themed pinball cabinet in a dark arcade: chrome ball, lit inserts, printed playfield.",
+    "rebuildTier": "S-world",
+    "wave": 2,
+    "references": [
+      {
+        "file": "references/dark-arcade-hdri.json",
+        "source": "K1 dark-arcade / bar-interior HDRI set (CC0)",
+        "licence": "reference-only",
+        "why": "Dim arcade reflections the chrome ball and clearcoat playfield need to read metallic"
+      },
+      {
+        "file": "references/pinball-playfield-art.json",
+        "source": "shipped comparable: licensed pinball playfield boards (AFM/Medieval Madness era)",
+        "licence": "reference-only",
+        "why": "Printed playfield art density, lane markings and insert layout the 4k texture targets"
+      },
+      {
+        "file": "references/vault-breakers-cabinet.json",
+        "source": "route-local premium cabinet (vaultPremiumTable) and mechanism assembly (vaultBreakersMechanisms) in aura.assets.json",
+        "licence": "reference-only",
+        "why": "The mechanism/bumper/lane language the fresh single-path scene renders over the physics box"
+      }
+    ],
+    "palette": {
+      "primary": [
+        "#0c0a12",
+        "#241a2e",
+        "#3d2c1f",
+        "#8a6b3f"
+      ],
+      "accent": "#ffd24d",
+      "reservedObjective": "#39d6ff"
+    },
+    "lighting": {
+      "key": {
+        "type": "spot",
+        "colorTemperatureK": 3800,
+        "shadow": true
+      },
+      "fill": "ibl",
+      "practicals": 4,
+      "environment": {
+        "hdri": "k1-dark-arcade",
+        "background": "enclosed"
+      },
+      "exposureEV": -0.2
+    },
+    "framing": {
+      "rig": "static",
+      "subjectHeightFraction": [
+        0.55,
+        0.75
+      ],
+      "fovDeg": [
+        38,
+        48
+      ],
+      "mobile": "landscape"
+    },
+    "assets": [
+      {
+        "role": "world",
+        "assetKey": "vaultPremiumTable",
+        "maxTriangles": 24000,
+        "minTriangles": 12000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "world",
+        "assetKey": "vaultBreakersMechanisms",
+        "maxTriangles": 8000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "vaultBreakersFlipperReal",
+        "maxTriangles": 2000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "vaultFlipperTrim",
+        "maxTriangles": 10000,
+        "minTriangles": 4000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "vaultBreakersBall",
+        "maxTriangles": 2000,
+        "textureSet": "BC",
+        "maxTextureSize": 512
+      },
+      {
+        "role": "prop",
+        "assetKey": "vaultDoorMassive",
+        "maxTriangles": 10000,
+        "minTriangles": 4000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "vaultTargetBank",
+        "maxTriangles": 14000,
+        "minTriangles": 6000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "vaultMechanism",
+        "maxTriangles": 16000,
+        "minTriangles": 6000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "vaultGoldBars",
+        "maxTriangles": 10000,
+        "minTriangles": 4000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      }
+    ],
+    "vfx": [
+      {
+        "event": "bumper-hit",
+        "kind": "ring",
+        "flipbook": "k9-flash"
+      },
+      {
+        "event": "slingshot",
+        "kind": "burst",
+        "flipbook": "k9-sparks"
+      },
+      {
+        "event": "mission-start",
+        "kind": "emissive-chase"
+      },
+      {
+        "event": "vault-open",
+        "kind": "burst",
+        "flipbook": "k9-light"
+      },
+      {
+        "event": "ball-speed",
+        "kind": "trail"
+      }
+    ],
+    "audio": [
+      {
+        "event": "flipper",
+        "cue": "pinball-flipper",
+        "variants": 3
+      },
+      {
+        "event": "bumper",
+        "cue": "pinball-bumper",
+        "variants": 4
+      },
+      {
+        "event": "plunger",
+        "cue": "pinball-plunger",
+        "variants": 2
+      },
+      {
+        "event": "ball-roll",
+        "cue": "rubber-ball-loop",
+        "variants": 1
+      },
+      {
+        "event": "mission",
+        "cue": "vault-stinger",
+        "variants": 3
+      },
+      {
+        "event": "bed",
+        "cue": "arcade-ambience",
+        "variants": 1
+      }
+    ],
+    "signatureEffect": "Chrome ball on a printed clearcoat playfield under one soft key; lit inserts chase missions through a dark-arcade room.",
+    "standIns": [
+      {
+        "feature": "rect area key over playfield (single spot key stands in)",
+        "file": "src/scene.ts",
+        "request": "R-14-14",
+        "removeWhen": "PRD 02 area-light integrator real"
+      },
+      {
+        "feature": "plastics transmission (opaque PBR inserts stand in)",
+        "file": "src/scene.ts",
+        "request": "R-14-14",
+        "removeWhen": "PRD 04 transmission real"
+      },
+      {
+        "feature": "4k playfield art (mechanisms GLB + authored felt stand in)",
+        "file": "src/scene.ts",
+        "request": "R-14-07",
+        "removeWhen": "K4 playfield texture authored + admitted"
+      },
+      {
+        "feature": "DMD backglass (HUD score/objective widgets stand in)",
+        "file": "src/main.ts",
+        "request": "R-14-15",
+        "removeWhen": "text3D dot-matrix material (§6.9.5 HUD) real"
+      },
+      {
+        "feature": "recorded pinball cue set (sfx-pack cues stand in)",
+        "file": "src/main.ts",
+        "request": "R-14-09",
+        "removeWhen": "route-recorded pinball cues admitted as typed audio assets"
+      }
+    ],
+    "criticalCategories": [
+      "material_quality",
+      "lighting",
+      "modeling_assets"
+    ],
+    "tiers": {
+      "low": {
+        "particles": 150,
+        "shadowMap": 1024,
+        "cascades": 1,
+        "textureMax": 1024
+      },
+      "medium": {
+        "particles": 250,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 2048
+      },
+      "high": {
+        "particles": 400,
+        "shadowMap": 2048,
+        "cascades": 2,
+        "textureMax": 4096
+      },
+      "ultra": {
+        "particles": 600,
+        "shadowMap": 4096,
+        "cascades": 2,
+        "textureMax": 4096
+      }
+    }
+  }
+}

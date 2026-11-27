@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/mech-hangar/release-asset-probes/enemyMech.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=enemyMech",
+    "checkedAt": "2026-11-26T06:31:36.420Z",
+    "sha256": "sha256-ef6021bc3776e305202654a7120fe7b6d140ab0c597492e26135de2131780c25",
+    "assetHash": "sha256-946c362362a3d839b7f7cc05d32de4b73b2d92e3c5e8fce84d0bfaceff9b07b2",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 431501,
+    "colorBuckets": 26,
+    "foregroundBounds": {
+      "x": 251,
+      "y": 0,
+      "width": 333,
+      "height": 474
+    }
+  },
+  "evidence": {
+    "id": "enemyMech",
+    "hash": "sha256-946c362362a3d839b7f7cc05d32de4b73b2d92e3c5e8fce84d0bfaceff9b07b2",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=enemyMech",
+    "foregroundBounds": {
+      "x": 251,
+      "y": 0,
+      "width": 333,
+      "height": 474
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

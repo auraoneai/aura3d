@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-50a42306ca903bfbb3b1f10041e2092369d226fc8a3effc2c65d0eddced098e7",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:31:58.297Z",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=mechTorso",
+    "renderedProbe": {
+      "url": "../../tests/reports/mech-hangar/release-asset-probes/mechTorso.png",
+      "sha256": "sha256-6a0b946f5a68c7bc4a58e149a7fed32aa3a3f688a2e9b7e4d79ca36398198c31",
+      "assetHash": "sha256-50a42306ca903bfbb3b1f10041e2092369d226fc8a3effc2c65d0eddced098e7",
+      "checkedAt": "2026-11-26T06:31:58.297Z",
+      "route": "tests/browser/r17-probe-mech-hangar-harness?asset=mechTorso"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

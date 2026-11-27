@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/turbo-drift-circuit/release-asset-probes/carModel.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=carModel",
+    "checkedAt": "2026-11-26T06:01:58.841Z",
+    "sha256": "sha256-36505e3bcc0bf0b3e5e95affc8beca122b6544c7bf0ca63eca1757eb8942b19c",
+    "assetHash": "sha256-1c69283fa2b3fb96b3dc3418f2d0dede842e6984f1776a8ca00b099836fc9c14",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 450944,
+    "colorBuckets": 43,
+    "foregroundBounds": {
+      "x": 142,
+      "y": 184,
+      "width": 467,
+      "height": 244
+    }
+  },
+  "evidence": {
+    "id": "carModel",
+    "hash": "sha256-1c69283fa2b3fb96b3dc3418f2d0dede842e6984f1776a8ca00b099836fc9c14",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=carModel",
+    "foregroundBounds": {
+      "x": 142,
+      "y": 184,
+      "width": 467,
+      "height": 244
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 7,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

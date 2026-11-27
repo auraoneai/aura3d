@@ -4,8 +4,9 @@
  * dimension, estimated GPU bytes per tier, download bytes.
  */
 
-import type { Document } from "@gltf-transform/core";
+import type { Document, Mesh } from "@gltf-transform/core";
 import type { DocMeasure, Ktx2Codec, OptimizeStepContext } from "./types.js";
+import { hasAncestorInScene } from "./steps/common.js";
 
 type AuraQualityTier = "low" | "medium" | "high" | "ultra";
 
@@ -13,7 +14,10 @@ export interface AssetBudgetMeasurement {
   readonly triangles: number;
   readonly drawCalls: number;
   readonly gpuBytesByTier: Readonly<Record<AuraQualityTier, number>>;
+  /** In-memory decoded geometry + shipped texture bytes (legacy estimate). */
   readonly downloadBytes: number;
+  /** Exact serialized GLB byte length when measured after writing. */
+  readonly fileBytes?: number;
 }
 
 const BYTES_PER_PIXEL: Record<Exclude<Ktx2Codec, "none">, number> = {
@@ -30,7 +34,14 @@ export function measureDocument(doc: Document): Omit<DocMeasure, never> {
   let triangles = 0, vertices = 0, primitives = 0, bytes = 0;
   for (const accessor of doc.getRoot().listAccessors()) bytes += accessor.getArray()?.byteLength ?? 0;
   for (const texture of doc.getRoot().listTextures()) bytes += texture.getImage()?.byteLength ?? 0;
-  for (const mesh of doc.getRoot().listMeshes()) {
+  const root = doc.getRoot();
+  const sceneMeshes = new Set<Mesh>();
+  for (const node of root.listNodes()) {
+    const mesh = node.getMesh();
+    if (mesh && hasAncestorInScene(node, root)) sceneMeshes.add(mesh);
+  }
+  const measuredMeshes = sceneMeshes.size > 0 ? [...sceneMeshes] : root.listMeshes();
+  for (const mesh of measuredMeshes) {
     for (const prim of mesh.listPrimitives()) {
       primitives += 1;
       vertices += prim.getAttribute("POSITION")?.getCount() ?? 0;
@@ -78,7 +89,7 @@ function geometryGpuBytes(doc: Document): number {
   return bytes;
 }
 
-export function measureBudget(doc: Document, ctx?: OptimizeStepContext): AssetBudgetMeasurement {
+export function measureBudget(doc: Document, ctx?: OptimizeStepContext, fileBytes?: number): AssetBudgetMeasurement {
   const m = measureDocument(doc);
   const geo = geometryGpuBytes(doc);
   return {
@@ -90,6 +101,7 @@ export function measureBudget(doc: Document, ctx?: OptimizeStepContext): AssetBu
       high: geo + textureGpuBytes(doc, ctx, ctx?.profile.textures.maxSize ?? 2048),
       ultra: geo + textureGpuBytes(doc, ctx, ctx?.profile.textures.ultraMaxSize ?? ctx?.profile.textures.maxSize ?? 4096)
     },
-    downloadBytes: m.bytes
+    downloadBytes: m.bytes,
+    ...(fileBytes !== undefined ? { fileBytes } : {})
   };
 }

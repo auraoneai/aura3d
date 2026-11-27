@@ -16,9 +16,15 @@ import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve, dirname, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "@playwright/test";
+// A3D_LOOKDEV_DRIVER=cdp: installed Chrome over loopback CDP (headless=new,
+// isolated temp profile) — the local real-GPU (Apple/Metal) path, since local
+// Playwright is not allowed and its bundled Chromium falls back to SwiftShader.
+// Unset keeps the historical Playwright driver (CI / asset-lookdev.yml).
+const useCdpDriver = process.env.A3D_LOOKDEV_DRIVER === "cdp";
+const { chromium } = useCdpDriver ? { chromium: null } : await import("@playwright/test");
+const { launchCdpBrowser } = useCdpDriver ? await import("./cdp-driver.mjs") : { launchCdpBrowser: null };
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(APP_DIR, "..", "..");
@@ -244,22 +250,50 @@ try {
     console.error("capture: vite dev server did not come up");
     process.exit(1);
   }
-  const browser = await chromium.launch({
+  const browser = useCdpDriver ? await launchCdpBrowser({
     args: (process.env.A3D_LOOKDEV_CHROMIUM_ARGS ?? "").split(" ").filter(Boolean)
+  }) : await chromium.launch({
+    args: (process.env.A3D_LOOKDEV_CHROMIUM_ARGS ?? "").split(" ").filter(Boolean),
+    // Optional browser-channel override (e.g. A3D_LOOKDEV_CHROMIUM_CHANNEL=chrome
+    // uses an installed system Chrome instead of the Playwright-managed binary).
+    // Unset means the exact historical/CI behavior — no default change. The
+    // SwiftShader refusal below still verifies the real-GPU renderer either way.
+    ...(process.env.A3D_LOOKDEV_CHROMIUM_CHANNEL ? { channel: process.env.A3D_LOOKDEV_CHROMIUM_CHANNEL } : {})
   });
 
+  const manifestDir = dirname(resolve(manifestPath));
   for (const assetId of assetIds) {
     const entry = manifest.assets.find((a) => a.id === assetId);
-    const glbRepoPath = flag("glb", null) ?? entry?.derived?.url ?? entry?.source;
-    if (!glbRepoPath) {
+    const glbRawPath = flag("glb", null) ?? entry?.derived?.url ?? entry?.source;
+    if (!glbRawPath) {
       // Fail closed: a requested id that cannot be captured must not let the
       // run go green with fewer assets than asked for.
       console.error(`capture: no GLB for asset ${assetId} (manifest has no derived.url/source)`);
       unresolved.push(assetId);
       continue;
     }
-    const glbFile = resolve(REPO_ROOT, glbRepoPath.startsWith("/") ? glbRepoPath.slice(1) : glbRepoPath);
-    const glbUrl = `/${glbRepoPath.replace(/^\//, "")}`;
+    // Path resolution: root manifests use repo-relative source paths (the CI
+    // corpus shape); per-game manifests carry app-relative sources and
+    // public-URL derived paths (`/aura-assets/<file>`). Try in order —
+    // repo-root (historical), the manifest's own directory, the app's public/
+    // tree for URL-shaped derived paths, and the repo-root public/ mirror —
+    // first existing file wins. Resolution never invents bytes: a missing file
+    // still fails closed below.
+    const relGlb = glbRawPath.replace(/^\//, "");
+    const glbCandidates = [
+      resolve(REPO_ROOT, relGlb),
+      resolve(manifestDir, relGlb),
+      resolve(manifestDir, "public", relGlb),
+      resolve(REPO_ROOT, "public", relGlb)
+    ];
+    const glbFile = glbCandidates.find((p) => existsSync(p)) ?? glbCandidates[0];
+    if (!existsSync(glbFile)) {
+      console.error(`capture: GLB for asset ${assetId} not found at any resolution of ${glbRawPath}`);
+      unresolved.push(assetId);
+      continue;
+    }
+    const glbRepoPath = relative(REPO_ROOT, glbFile).split(sep).join("/");
+    const glbUrl = `/${glbRepoPath}`;
     const bounds = readGlbBounds(glbFile);
     const glbHash = entry?.derived?.hash ?? entry?.hash ?? `sha256-${createHash("sha256").update(readFileSync(glbFile)).digest("hex")}`;
     const profileId = entry?.derived?.profile ?? "default";
@@ -304,20 +338,33 @@ try {
       }
 
       const views = [];
+      // stage.contact.autofit === "bounds": contact + debug views frame the
+      // asset's bounding sphere (centred, ~85% of the shorter viewport axis)
+      // instead of the role's gameplay distance — a 35 cm prop at the 3 m
+      // prop-small gameplay distance filled ~5% of the frame and was not
+      // reviewable. Gameplay shots below keep the role's §6.4 gameplay camera.
+      const fitSpec = (fovDeg) => {
+        if (stage.contact.autofit !== "bounds") return gameplay;
+        const r = Math.hypot(bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]) / 2;
+        const aspect = stage.capture.desktop.width / stage.capture.desktop.height;
+        const vHalf = (fovDeg * Math.PI) / 360;
+        const half = Math.min(vHalf, Math.atan(Math.tan(vHalf) * aspect));
+        return { ...gameplay, distance: (r / Math.sin(half)) / 0.85 };
+      };
       // Contact ring: 8 yaw stops + top-down.
       for (let i = 0; i < stage.contact.yawStops; i += 1) {
-        const cam = cameraFor(gameplay, bounds, stage.contact.fovDegrees, stage.contact.elevationDegrees, i * stage.contact.yawStepDegrees);
+        const cam = cameraFor(fitSpec(stage.contact.fovDegrees), bounds, stage.contact.fovDegrees, stage.contact.elevationDegrees, i * stage.contact.yawStepDegrees);
         views.push({ name: `contact-yaw${i}`, cam, debug: null, bucket: "contact" });
       }
       views.push({
         name: "contact-top",
-        cam: cameraFor(gameplay, bounds, stage.contact.fovDegrees, stage.contact.topDownElevationDegrees, 0),
+        cam: cameraFor(fitSpec(stage.contact.fovDegrees), bounds, stage.contact.fovDegrees, stage.contact.topDownElevationDegrees, 0),
         debug: null,
         bucket: "contact"
       });
       // Debug views.
       for (const view of stage.debugViews) {
-        const cam = cameraFor(gameplay, bounds, gameplay.fovDegrees, 15, 0);
+        const cam = cameraFor(fitSpec(gameplay.fovDegrees), bounds, gameplay.fovDegrees, 15, 0);
         views.push({ name: `debug-${view}`, cam, debug: view, bucket: "debug" });
       }
       // Gameplay shots: desktop + mobile viewport.

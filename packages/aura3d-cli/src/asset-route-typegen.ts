@@ -143,7 +143,7 @@ interface RouteModuleEntry {
 
 function normalizeSha256(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  const match = /^(?:sha256-)?([a-f0-9]{64})$/i.exec(value);
+  const match = /^(?:sha256[-:])?([a-f0-9]{64})$/i.exec(value);
   return match ? `sha256-${match[1]!.toLowerCase()}` : undefined;
 }
 
@@ -206,7 +206,11 @@ function routeModuleEntry(asset: AuraCliAssetEntry, variant: RouteTypegenVariant
     variant === "source" ? sourceUrl
       : variant === "mobile" ? derived?.mobileUrl ?? derived?.url ?? sourceUrl
         : derived?.url ?? sourceUrl;
-  const hash = variant === "source" ? asset.hash : derived?.hash ?? asset.hash;
+  const rawVariantHash = variant === "source" ? asset.hash : derived?.hash ?? asset.hash;
+  const hash = normalizeSha256(rawVariantHash);
+  if (!hash) {
+    throw new Error(`Asset ${JSON.stringify(asset.id)}: the selected variant has no valid SHA-256 digest (got ${JSON.stringify(rawVariantHash)}).`);
+  }
   if ((asset.type as string) === "scalar-volume") {
     const source = scalarSourceIdentity(asset);
     // The manifest has no independent dependency inventory for derived or
@@ -289,7 +293,8 @@ function renderRouteModule(entries: readonly RouteModuleEntry[], variant: RouteT
       ` readonly lods?: readonly { readonly level: number; readonly triangles: number; readonly screenCoverage: number }[];` +
       ` readonly colliderUrl?: string;` +
       ` readonly budget?: { readonly triangles: number; readonly gpuBytesHigh: number };` +
-      ` readonly variants?: { readonly source?: string; readonly mobile?: string };` + integrity + metadata;
+      ` readonly variants?: { readonly source?: string; readonly mobile?: string };` +
+      ` readonly animations?: readonly string[];` + integrity + metadata;
     return `  readonly ${JSON.stringify(entry.id)}: AuraAssetDefinition & {${fields} };`;
   });
   const entryLines = entries.map((entry) => {
@@ -315,6 +320,9 @@ function renderRouteModule(entries: readonly RouteModuleEntry[], variant: RouteT
     if (entry.colliderUrl) lines.push(`    colliderUrl: ${JSON.stringify(entry.colliderUrl)},`);
     if (entry.budget) lines.push(`    budget: ${JSON.stringify(entry.budget)},`);
     if (entry.variants) lines.push(`    variants: ${JSON.stringify(entry.variants)},`);
+    if (Array.isArray(entry.asset.animations) && entry.asset.animations.length > 0) {
+      lines.push(`    animations: ${JSON.stringify(entry.asset.animations)},`);
+    }
     lines.push("  },");
     return lines.join("\n");
   });

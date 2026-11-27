@@ -5,12 +5,12 @@ import { inflateSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer } from "./example-dev-server";
 
-const corridorProbeIds = ["ammoCrate", "medkit", "neonCorridorContainmentWorld", "neonContainmentWardenA", "neonContainmentWardenB", "neonContainmentPulseRifle"] as const;
+const corridorProbeIds = ["corridorAlarmBeacon", "corridorBlastDoor", "corridorCrate", "corridorPulseRifle", "corridorWardenAA"] as const;
 type CorridorProbeId = typeof corridorProbeIds[number];
 
 const reportDir = resolve("tests/reports/neon-corridor-strike/release-asset-probes");
 
-test("writes six hash-bound Neon Corridor release probes", async ({ page }) => {
+test("writes five hash-bound Neon Corridor release probes", async ({ page }) => {
   test.setTimeout(240_000);
   const server = await startExampleDevServer();
   mkdirSync(reportDir, { recursive: true });
@@ -20,13 +20,18 @@ test("writes six hash-bound Neon Corridor release probes", async ({ page }) => {
       await page.waitForFunction(() => Boolean(window.__AURA3D_CORRIDOR_RELEASE_PROBE__ || window.__AURA3D_CORRIDOR_RELEASE_PROBE_ERROR__), undefined, { timeout: 45_000 });
       const error = await page.evaluate(() => window.__AURA3D_CORRIDOR_RELEASE_PROBE_ERROR__);
       expect(error).toBeUndefined();
-      const evidence = await page.evaluate(() => window.__AURA3D_CORRIDOR_RELEASE_PROBE__) as { id: CorridorProbeId; hash: string; route: string; foregroundBounds: { x: number; y: number; width: number; height: number }; diagnostics: { backend?: string; drawCalls: number }; failures: string[] };
+      const evidence = await page.evaluate(() => window.__AURA3D_CORRIDOR_RELEASE_PROBE__) as { id: CorridorProbeId; hash: string; route: string; foregroundBounds: { x: number; y: number; width: number; height: number }; minimumForeground?: { width: number; height: number }; diagnostics: { backend?: string; drawCalls: number; errors?: unknown; warnings?: unknown; renderPath?: unknown; renderSize?: unknown }; failures: string[] };
+      writeFileSync(resolve(reportDir, `${id}.diagnostic.json`), `${JSON.stringify({ evidence }, null, 2)}\n`);
       expect(evidence.failures).toEqual([]);
       expect(evidence.diagnostics.backend).toBe("production-runtime");
       const pngPath = resolve(reportDir, `${id}.png`);
       await page.locator("#probe-stage canvas").screenshot({ path: pngPath });
       const bytes = readFileSync(pngPath);
       const metrics = readPng(bytes);
+      const measuredBounds = metrics.foregroundBounds;
+      expect(measuredBounds.width).toBeGreaterThanOrEqual(evidence.minimumForeground?.width ?? 1);
+      expect(measuredBounds.height).toBeGreaterThanOrEqual(evidence.minimumForeground?.height ?? 1);
+      evidence.foregroundBounds = measuredBounds;
       const checkedAt = new Date().toISOString();
       const renderedProbe = {
         url: `../../tests/reports/neon-corridor-strike/release-asset-probes/${id}.png`,
@@ -40,7 +45,7 @@ test("writes six hash-bound Neon Corridor release probes", async ({ page }) => {
         foregroundBounds: evidence.foregroundBounds
       };
       writeFileSync(resolve(reportDir, `${id}.json`), `${JSON.stringify({ schema: "aura3d-neon-corridor-release-asset-probe/1.0", renderedProbe, evidence }, null, 2)}\n`);
-      const roleNeedsForward = id === "neonContainmentWardenA" || id === "neonContainmentWardenB" || id === "neonContainmentPulseRifle";
+      const roleNeedsForward = id === "corridorWardenAA" || id === "corridorPulseRifle";
       writeFileSync(resolve(reportDir, `${id}.orientation.json`), `${JSON.stringify({ orientation: {
         source: "manifest-override",
         ...(roleNeedsForward ? { forwardAxis: "+Z", upAxis: "+Y" } : {}),
@@ -58,7 +63,7 @@ test("writes six hash-bound Neon Corridor release probes", async ({ page }) => {
   } finally { await server.close(); }
 });
 
-function readPng(bytes: Buffer): { width: number; height: number; nonBlankPixels: number; colorBuckets: number } {
+function readPng(bytes: Buffer): { width: number; height: number; nonBlankPixels: number; colorBuckets: number; foregroundBounds: { x: number; y: number; width: number; height: number } } {
   let offset = 8, width = 0, height = 0, colorType = 0;
   const chunks: Buffer[] = [];
   while (offset + 12 <= bytes.length) {
@@ -75,6 +80,8 @@ function readPng(bytes: Buffer): { width: number; height: number; nonBlankPixels
   const rowLength = width * bpp;
   let previous = new Uint8Array(rowLength), nonBlankPixels = 0;
   const buckets = new Set<string>();
+  let bg: readonly [number, number, number] | undefined;
+  let minX = width, minY = height, maxX = -1, maxY = -1;
   for (let y = 0; y < height; y += 1) {
     const rowOffset = y * (rowLength + 1), filter = inflated[rowOffset] ?? 0;
     const row = new Uint8Array(rowLength);
@@ -84,11 +91,17 @@ function readPng(bytes: Buffer): { width: number; height: number; nonBlankPixels
     }
     for (let pixel = 0; pixel < width; pixel += 1) {
       const i = pixel * bpp, red = row[i] ?? 0, green = colorType === 0 ? red : row[i + 1] ?? 0, blue = colorType === 0 ? red : row[i + 2] ?? 0, alpha = colorType === 6 ? row[i + 3] ?? 255 : 255;
+      if (y === 0 && pixel === 0) bg = [red, green, blue];
       if (alpha > 8 && (red > 8 || green > 8 || blue > 8)) { nonBlankPixels += 1; buckets.add(`${red >> 5}:${green >> 5}:${blue >> 5}`); }
+      const delta = bg ? Math.abs(red - bg[0]) + Math.abs(green - bg[1]) + Math.abs(blue - bg[2]) : 0;
+      if (alpha > 8 && delta > 34) {
+        minX = Math.min(minX, pixel); minY = Math.min(minY, y); maxX = Math.max(maxX, pixel); maxY = Math.max(maxY, y);
+      }
     }
     previous = row;
   }
-  return { width, height, nonBlankPixels, colorBuckets: buckets.size };
+  const foregroundBounds = maxX >= minX ? { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 } : { x: 0, y: 0, width: 0, height: 0 };
+  return { width, height, nonBlankPixels, colorBuckets: buckets.size, foregroundBounds };
 }
 
 function predictor(filter: number, left: number, up: number, upLeft: number): number {

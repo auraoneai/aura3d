@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-e7b0d0d4a79797bcf998ff30925008c0f3b295839a851a22a15ec0003553817a",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:04:31.552Z",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineRelayGate",
+    "renderedProbe": {
+      "url": "../../tests/reports/skyline-runner/release-asset-probes/skylineRelayGate.png",
+      "sha256": "sha256-f748d1b656acb36ead51c949faf917c6d3af6b5feabd9edce96357d7c1724574",
+      "assetHash": "sha256-e7b0d0d4a79797bcf998ff30925008c0f3b295839a851a22a15ec0003553817a",
+      "checkedAt": "2026-11-26T06:04:31.552Z",
+      "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineRelayGate"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

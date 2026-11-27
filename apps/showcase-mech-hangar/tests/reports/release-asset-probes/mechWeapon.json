@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/mech-hangar/release-asset-probes/mechWeapon.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=mechWeapon",
+    "checkedAt": "2026-11-26T06:32:01.304Z",
+    "sha256": "sha256-ca7fa7bbcd71d4a94815d32a477c4dddef3d4647d30482414850c928956dcccf",
+    "assetHash": "sha256-caccf3546dec0f4600054e3df65968e750cc96dcd8346113a1b6305a6712b115",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 432628,
+    "colorBuckets": 44,
+    "foregroundBounds": {
+      "x": 167,
+      "y": 1,
+      "width": 461,
+      "height": 433
+    }
+  },
+  "evidence": {
+    "id": "mechWeapon",
+    "hash": "sha256-caccf3546dec0f4600054e3df65968e750cc96dcd8346113a1b6305a6712b115",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=mechWeapon",
+    "foregroundBounds": {
+      "x": 167,
+      "y": 1,
+      "width": 461,
+      "height": 433
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

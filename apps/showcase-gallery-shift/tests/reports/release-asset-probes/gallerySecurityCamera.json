@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/gallery-shift/release-asset-probes/gallerySecurityCamera.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera",
+    "checkedAt": "2026-11-26T06:49:24.542Z",
+    "sha256": "sha256-fdf7e0f491ec015720c4433f420e6ae041a3ac4a64a9019626d30a84adc53ef8",
+    "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 459001,
+    "colorBuckets": 22,
+    "foregroundBounds": {
+      "x": 238,
+      "y": 0,
+      "width": 336,
+      "height": 420
+    }
+  },
+  "evidence": {
+    "id": "gallerySecurityCamera",
+    "hash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera",
+    "foregroundBounds": {
+      "x": 238,
+      "y": 0,
+      "width": 336,
+      "height": 420
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

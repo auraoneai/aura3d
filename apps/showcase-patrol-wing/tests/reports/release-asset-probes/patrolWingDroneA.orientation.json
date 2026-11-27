@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+X",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-85a89a42c35ab35aa6c39a8e187080b3868c5f90f8c2425f3d97ed3dfedd7250",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-28T18:41:53.813Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneA",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/patrolWingDroneA.png",
+      "sha256": "sha256-7e952eb436996bb9e355f8f1083c40227ed82e4ed6ba78521fb7f91af610ac24",
+      "assetHash": "sha256-85a89a42c35ab35aa6c39a8e187080b3868c5f90f8c2425f3d97ed3dfedd7250",
+      "checkedAt": "2026-08-28T18:41:53.813Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneA"
+    },
+    "messages": [
+      "The original black/orange Patrol Wing drone A is presented +Y-up and +X-forward; seeded pursuit and combat hit truth are separately route-tested."
+    ]
+  }
+}

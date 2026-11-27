@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/clashSpeakerTower.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashSpeakerTower",
+    "checkedAt": "2026-11-26T06:03:43.132Z",
+    "sha256": "sha256-ded36430e87debc9bc01ea79ca18eddc38b4630a0bebd9fb4ca2ec9c63109277",
+    "assetHash": "sha256-4bbfd7b6b152dd415fbffb83a5bb2165cdf31348ff6c8e35c4b1be29f923ae18",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 382721,
+    "colorBuckets": 34,
+    "foregroundBounds": {
+      "x": 212,
+      "y": 0,
+      "width": 333,
+      "height": 506
+    }
+  },
+  "evidence": {
+    "id": "clashSpeakerTower",
+    "hash": "sha256-4bbfd7b6b152dd415fbffb83a5bb2165cdf31348ff6c8e35c4b1be29f923ae18",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashSpeakerTower",
+    "foregroundBounds": {
+      "x": 212,
+      "y": 0,
+      "width": 333,
+      "height": 506
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

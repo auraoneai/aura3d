@@ -104,7 +104,8 @@ export function resolveCompressedTextureFormat(gl: WebGL2RenderingContext, forma
         return extension ? { internalFormat: extension.COMPRESSED_RGBA_S3TC_DXT5_EXT } : null;
       }
       case "etc2-rgba8unorm":
-        return { internalFormat: 0x9278 };
+        // ETC2 is not core in WebGL2: Chrome/ANGLE rejects the enum (INVALID_ENUM) until this is called.
+        return gl.getExtension("WEBGL_compressed_texture_etc") ? { internalFormat: 0x9278 } : null;
       case "astc-4x4-rgba-unorm": {
         const extension = gl.getExtension("WEBGL_compressed_texture_astc");
         return extension ? { internalFormat: extension.COMPRESSED_RGBA_ASTC_4x4_KHR } : null;
@@ -133,8 +134,9 @@ const GL_COMPRESSED_SRGB8_ALPHA8_ETC2_EAC = 0x9279;
  *   bc1/bc3 → WEBGL_compressed_texture_s3tc (sRGB needs _s3tc_srgb too)
  *   bc7     → EXT_texture_compression_bptc
  *   astc    → WEBGL_compressed_texture_astc
- *   etc2    → core WebGL2 (the WEBGL_compressed_texture_etc gate only matters
- *             on non-core contexts; on WebGL2 the formats are guaranteed)
+ *   etc2    → WEBGL_compressed_texture_etc. ETC2/EAC are optional in WebGL2, and
+ *             Chrome/ANGLE (Apple Metal) returns INVALID_ENUM on upload until
+ *             `getExtension` has enabled it, so the extension is always requested.
  */
 export function resolveCompressedTextureFormatReal(
   format: TextureCompressedFormat,
@@ -181,8 +183,10 @@ export function resolveCompressedTextureFormatReal(
       return srgb ? astc.COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR : astc.COMPRESSED_RGBA_ASTC_4x4_KHR;
     }
     case "etc2-rgba8unorm":
+      if (!gl.getExtension("WEBGL_compressed_texture_etc")) return null;
       return srgb ? GL_COMPRESSED_SRGB8_ALPHA8_ETC2_EAC : GL_COMPRESSED_RGBA8_ETC2_EAC;
     case "etc2-rgb8unorm":
+      if (!gl.getExtension("WEBGL_compressed_texture_etc")) return null;
       return srgb ? GL_COMPRESSED_SRGB8_ETC2 : GL_COMPRESSED_RGB8_ETC2;
     default:
       throw new Error(`UNSUPPORTED_COMPRESSED_FORMAT:${String(format)}`);
@@ -191,8 +195,8 @@ export function resolveCompressedTextureFormatReal(
 
 /**
  * C-16 §7.4 probe: which compressed-texture families this context can consume.
- * `etc2` is a WebGL2-core guarantee; the other four map 1:1 onto their
- * WebGL extension objects (S3TC sRGB lives in its own extension).
+ * Each flag maps 1:1 onto its WebGL extension object, and probing also enables
+ * it. ETC2 included: it is optional in WebGL2 (S3TC sRGB lives in its own extension).
  */
 export function probeCompressedTextureCapabilities(gl: WebGL2RenderingContext): {
   readonly astc: boolean;
@@ -204,7 +208,7 @@ export function probeCompressedTextureCapabilities(gl: WebGL2RenderingContext): 
   return {
     astc: gl.getExtension("WEBGL_compressed_texture_astc") !== null,
     bptc: gl.getExtension("EXT_texture_compression_bptc") !== null,
-    etc2: true,
+    etc2: gl.getExtension("WEBGL_compressed_texture_etc") !== null,
     s3tc: gl.getExtension("WEBGL_compressed_texture_s3tc") !== null,
     s3tcSrgb: gl.getExtension("WEBGL_compressed_texture_s3tc_srgb") !== null
   };

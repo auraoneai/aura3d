@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-17df59a209d4dd150bf442dbaee4d7850c27e5b9ec8b454596cd0ed6fc88eacf",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:18:09.420Z",
+    "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderB",
+    "renderedProbe": {
+      "url": "../../tests/reports/aurora-lander/release-asset-probes/auroraLanderB.png",
+      "sha256": "sha256-1d07c84c3573b58dc68312e1a3c731cc412b15dbe612f7ddf476ad25f07fa3b2",
+      "assetHash": "sha256-17df59a209d4dd150bf442dbaee4d7850c27e5b9ec8b454596cd0ed6fc88eacf",
+      "checkedAt": "2026-11-26T06:18:09.420Z",
+      "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderB"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

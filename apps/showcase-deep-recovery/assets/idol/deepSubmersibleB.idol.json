@@ -1,0 +1,72 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "deep-recovery",
+  "key": "deepSubmersibleB",
+  "generatedAt": "2026-11-25T16:03:26.013Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21369-fbe1-7562-af62-6ef72a3cc705",
+      "prompt": "compact deep-sea salvage submersible, warm lamps, amber hull accents, manipulator arms, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2136c-1785-73f3-8acd-0cda162e4395",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 4237,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1513962,
+        "num_faces": 3029152,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "compact deep-sea salvage submersible, warm lamps, amber hull accents, manipulator arms, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "vehicle",
+  "admitRole": "vehicle",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "size": {
+      "length": 4.3
+    },
+    "maxVerts": 34000,
+    "seed": 4237
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 4.29,
+    "size": [
+      3.952,
+      4.214,
+      4.3
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 8667360,
+    "after": 6351000
+  },
+  "finalGlb": "assets/idol/deepSubmersibleB.glb",
+  "sizeBytes": 6351000,
+  "preview": ".aura3d/fal/deep-recovery/deepSubmersibleB/views.png",
+  "work": ".aura3d/fal/deep-recovery/deepSubmersibleB",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

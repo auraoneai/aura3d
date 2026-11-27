@@ -30,6 +30,15 @@ export function group(
     rotation: options.rotation,
     scale: options.scale,
     lookAt: options.lookAt,
+    // Transform extras, forwarded exactly as `model()` and `primitive()` do. Before this, a group silently dropped
+    // `rotationOrder` (so a YXZ correction rendered as ZYX) and `quaternion`; spread only when set so node JSON is
+    // unchanged otherwise.
+    ...(options.rotationOrder !== undefined ? { rotationOrder: options.rotationOrder } : {}),
+    ...(options.quaternion !== undefined ? { quaternion: options.quaternion } : {}),
+    ...(options.renderOrder !== undefined ? { renderOrder: options.renderOrder } : {}),
+    ...(options.frustumCulled !== undefined ? { frustumCulled: options.frustumCulled } : {}),
+    ...(options.layers !== undefined ? { layers: options.layers } : {}),
+    ...(options.userData !== undefined ? { userData: options.userData } : {}),
     animation: options.animation,
     character: options.character,
     children: children.map(sceneNodeFromInput)

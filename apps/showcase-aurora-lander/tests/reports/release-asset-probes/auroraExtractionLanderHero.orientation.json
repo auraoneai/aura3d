@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-4b12940e15ea6e51d0bc71b3382b0364526bb16bb29f60dd72e8f8fb1735a2e1",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-30T00:01:32.546Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=auroraExtractionLanderHero",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/auroraExtractionLanderHero.png",
+      "sha256": "sha256-712817bb3c1c4d530d8f6dd322d30f798123162fa70fe7c4df74187f999c7734",
+      "assetHash": "sha256-4b12940e15ea6e51d0bc71b3382b0364526bb16bb29f60dd72e8f8fb1735a2e1",
+      "checkedAt": "2026-08-30T00:01:32.546Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=auroraExtractionLanderHero"
+    },
+    "messages": [
+      "The project-original extraction lander is authored as a front-readable XY presentation card with its visible face toward +Z and antenna-up along +Y; the current hash-bound root probe verifies that static vehicle presentation only."
+    ]
+  }
+}

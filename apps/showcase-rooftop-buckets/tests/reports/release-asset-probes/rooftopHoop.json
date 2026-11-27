@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/rooftop-buckets/release-asset-probes/rooftopHoop.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-rooftop-buckets-harness?asset=rooftopHoop",
+    "checkedAt": "2026-11-26T06:50:15.517Z",
+    "sha256": "sha256-06418e291cb22f68c08058e793484912244bc762f018662a9a321c4f82c4194b",
+    "assetHash": "sha256-03972cf546d5da494ed111833572130f7c262bceaf29870c8d2208deb1c32102",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 473483,
+    "colorBuckets": 45,
+    "foregroundBounds": {
+      "x": 245,
+      "y": 0,
+      "width": 376,
+      "height": 409
+    }
+  },
+  "evidence": {
+    "id": "rooftopHoop",
+    "hash": "sha256-03972cf546d5da494ed111833572130f7c262bceaf29870c8d2208deb1c32102",
+    "route": "tests/browser/r17-probe-rooftop-buckets-harness?asset=rooftopHoop",
+    "foregroundBounds": {
+      "x": 245,
+      "y": 0,
+      "width": 376,
+      "height": 409
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "game": "aurora-lander",
+  "onto": "assets/idol/auroraAstronautA.glb",
+  "outGlb": "assets/motion/auroraAstronautA.animated.glb",
+  "clips": [
+    {
+      "key": "idle",
+      "prompt": "polar astronaut standing idle in a heavy suit, slow breathing",
+      "duration": 2.6,
+      "loop": true
+    },
+    {
+      "key": "walk",
+      "prompt": "polar astronaut careful walk over icy ground in a heavy suit",
+      "duration": 2.2,
+      "loop": true
+    },
+    {
+      "key": "float",
+      "prompt": "astronaut floating while tethered, gentle limbs drifting",
+      "duration": 2.6,
+      "loop": true
+    },
+    {
+      "key": "plantBeacon",
+      "prompt": "astronaut kneels and plants a landing beacon into ice",
+      "duration": 2.2,
+      "loop": false
+    },
+    {
+      "key": "celebrate",
+      "prompt": "astronaut mission success celebration in a bulky suit",
+      "duration": 2.3,
+      "loop": false
+    }
+  ]
+}

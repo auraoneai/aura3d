@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultDoorMassive.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultDoorMassive",
+    "checkedAt": "2026-11-26T06:32:28.196Z",
+    "sha256": "sha256-de4146c4edf408a7422f45fb6a4cb40023619788763f861ccb1eb84d7ba975cd",
+    "assetHash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 414786,
+    "colorBuckets": 31,
+    "foregroundBounds": {
+      "x": 241,
+      "y": 0,
+      "width": 394,
+      "height": 451
+    }
+  },
+  "evidence": {
+    "id": "vaultDoorMassive",
+    "hash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultDoorMassive",
+    "foregroundBounds": {
+      "x": 241,
+      "y": 0,
+      "width": 394,
+      "height": 451
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

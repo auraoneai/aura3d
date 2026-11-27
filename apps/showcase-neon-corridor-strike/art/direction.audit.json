@@ -1,0 +1,1081 @@
+{
+  "schema": "aura3d.art-direction-audit/1",
+  "source": "apps/showcase-neon-corridor-strike/art/direction.ts",
+  "sourceSha256": "575d85c2c2ac298f655c33807440af4b15d9144a174a0d68e41c558cb989ea7b",
+  "id": "showcase-neon-corridor-strike",
+  "genre": "arena-shooter",
+  "signatureEffect": "Red exit-alarm wash behind the last wardens: dark armoured silhouettes against red, cyan rifle conduits lower right.",
+  "palette": {
+    "primary": [
+      "#11182c",
+      "#182038",
+      "#0d1326",
+      "#5f6b73"
+    ],
+    "accent": "#4de8ff",
+    "reservedObjective": "#ff2d2d"
+  },
+  "environment": {
+    "hdri": "studio_small_08_1k",
+    "background": "enclosed"
+  },
+  "violations": [],
+  "snapshot": {
+    "lights": [
+      {
+        "type": "directional",
+        "shadow": true,
+        "intensity": 1.4
+      },
+      {
+        "type": "directional",
+        "shadow": false,
+        "intensity": 1.2
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 1.4
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 2.2
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 3.2
+      }
+    ],
+    "hasAmbient": false,
+    "environment": {
+      "kind": "hdri",
+      "background": true
+    },
+    "models": [
+      {
+        "assetKey": "corridorCrate",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorCrate",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorCrate",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorCrate",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorCrate",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorCrate",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorBlastDoor",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorAlarmBeacon",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorAlarmBeacon",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorAlarmBeacon",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorWardenAA",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorWardenAA",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorWardenAA",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorWardenAA",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorWardenAA",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "corridorPulseRifle",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
+    "materials": [
+      {
+        "node": "corridor deck",
+        "practical": false
+      },
+      {
+        "node": "corridor ceiling",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 0 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 0 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 0 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 0 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 0 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 0 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 0 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 0 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 0 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 0 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 0 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 0 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 1 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 1 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 1 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 1 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 1 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 1 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 1 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 1 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 1 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 1 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 1 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 1 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 2 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 2 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 2 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 2 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 2 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 2 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 2 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 2 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 2 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 2 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 2 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 2 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 3 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 3 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 3 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 3 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 3 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 3 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 3 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 3 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 3 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 3 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 3 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 3 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 4 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 4 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 4 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 4 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 4 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 4 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 4 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 4 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 4 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 4 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 4 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 4 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 5 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 5 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 5 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 5 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 5 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 5 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 5 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 5 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 5 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 5 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 5 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 5 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 6 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 6 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 6 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 6 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 6 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 6 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 6 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 6 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 6 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 6 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 6 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 6 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 7 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 7 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 7 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 7 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 7 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 7 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 7 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 7 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 7 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 7 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 7 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 7 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 8 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "west wall 8 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 8 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "west wall 8 rear rib",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 8 upper conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "west wall 8 lower conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 8 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "east wall 8 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 8 front rib",
+        "practical": false
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "east wall 8 rear rib",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 8 upper conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "red wall conduit",
+        "node": "east wall 8 lower conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "exit wall -2.15 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "exit wall -2.15 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "exit wall -2.15 vertical conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "spawn wall -2.15 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "spawn wall -2.15 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "spawn wall -2.15 vertical conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "exit wall 2.15 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "exit wall 2.15 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "red wall conduit",
+        "node": "exit wall 2.15 vertical conduit",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "corridor wall graphite",
+        "node": "spawn wall 2.15 armored slab",
+        "practical": false
+      },
+      {
+        "name": "corridor wall inset",
+        "node": "spawn wall 2.15 recessed service panel",
+        "practical": false
+      },
+      {
+        "name": "cyan wall conduit",
+        "node": "spawn wall 2.15 vertical conduit",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "node": "guide strip west",
+        "emissiveIntensity": 1.5,
+        "practical": true
+      },
+      {
+        "node": "guide strip east",
+        "emissiveIntensity": 1.3,
+        "practical": true
+      },
+      {
+        "name": "bulkhead steel",
+        "node": "bulkhead-0 slab",
+        "practical": false
+      },
+      {
+        "name": "bulkhead hazard plate",
+        "node": "bulkhead-0 hazard plate",
+        "practical": false
+      },
+      {
+        "name": "bulkhead amber edge",
+        "node": "bulkhead-0 edge light",
+        "emissiveIntensity": 1.2,
+        "practical": true
+      },
+      {
+        "name": "bulkhead steel",
+        "node": "bulkhead-1 slab",
+        "practical": false
+      },
+      {
+        "name": "bulkhead hazard plate",
+        "node": "bulkhead-1 hazard plate",
+        "practical": false
+      },
+      {
+        "name": "bulkhead amber edge",
+        "node": "bulkhead-1 edge light",
+        "emissiveIntensity": 1.2,
+        "practical": true
+      },
+      {
+        "name": "bulkhead steel",
+        "node": "bulkhead-2 slab",
+        "practical": false
+      },
+      {
+        "name": "bulkhead hazard plate",
+        "node": "bulkhead-2 hazard plate",
+        "practical": false
+      },
+      {
+        "name": "bulkhead amber edge",
+        "node": "bulkhead-2 edge light",
+        "emissiveIntensity": 1.2,
+        "practical": true
+      },
+      {
+        "name": "bulkhead steel",
+        "node": "bulkhead-3 slab",
+        "practical": false
+      },
+      {
+        "name": "bulkhead hazard plate",
+        "node": "bulkhead-3 hazard plate",
+        "practical": false
+      },
+      {
+        "name": "bulkhead amber edge",
+        "node": "bulkhead-3 edge light",
+        "emissiveIntensity": 1.2,
+        "practical": true
+      },
+      {
+        "node": "muzzle flash",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "node": "hit spark",
+        "emissiveIntensity": 2,
+        "practical": true
+      }
+    ],
+    "drawCalls": 0
+  },
+  "direction": {
+    "id": "showcase-neon-corridor-strike",
+    "genre": "arena-shooter",
+    "fantasy": "Short service-deck run: clear five armoured wardens down one alarm-lit industrial corridor.",
+    "rebuildTier": "S-world",
+    "wave": 2,
+    "references": [
+      {
+        "file": "../../examples/neon-corridor-strike/assets/look-brief.json",
+        "source": "route look brief: interior-industrial service deck, first-person alarm corridor",
+        "licence": "reference-only",
+        "why": "Signature frame: a dark warden silhouette against the red exit alarm wash, read from the first-person eye"
+      },
+      {
+        "file": "../../examples/neon-corridor-strike/assets/art-direction/neon-corridor-industrial-pbr.json",
+        "source": "route asset art direction: worn industrial PBR equipment with small functional emissive accents",
+        "licence": "reference-only",
+        "why": "Painted-metal walls, scuffed crates, blast door and alarm plastics; emissive only on conduits and lenses"
+      },
+      {
+        "file": "../../examples/neon-corridor-strike/assets/idol-spec.json",
+        "source": "generated Idol set: corridorWardenAA, corridorPulseRifle, corridorBlastDoor, corridorCrate, corridorAlarmBeacon",
+        "licence": "reference-only",
+        "why": "Red-visor armoured warden at 1.85 m, compact pulse rifle in the lower right, blast door and crates at deck scale"
+      }
+    ],
+    "palette": {
+      "primary": [
+        "#11182c",
+        "#182038",
+        "#0d1326",
+        "#5f6b73"
+      ],
+      "accent": "#4de8ff",
+      "reservedObjective": "#ff2d2d"
+    },
+    "lighting": {
+      "key": {
+        "type": "directional",
+        "colorTemperatureK": 2700,
+        "shadow": true
+      },
+      "fill": "ibl",
+      "practicals": 4,
+      "environment": {
+        "hdri": "studio_small_08_1k",
+        "background": "enclosed"
+      },
+      "exposureEV": -0.2
+    },
+    "framing": {
+      "rig": "static",
+      "subjectHeightFraction": [
+        0.25,
+        0.7
+      ],
+      "fovDeg": [
+        55,
+        65
+      ],
+      "mobile": "landscape"
+    },
+    "assets": [
+      {
+        "role": "enemy",
+        "assetKey": "corridorWardenAA",
+        "minTriangles": 2000,
+        "maxTriangles": 30000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "corridorPulseRifle",
+        "maxTriangles": 10000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "corridorBlastDoor",
+        "maxTriangles": 10000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "corridorCrate",
+        "maxTriangles": 10000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 1024
+      },
+      {
+        "role": "prop",
+        "assetKey": "corridorAlarmBeacon",
+        "maxTriangles": 10000,
+        "textureSet": "BC+N+ORM+E",
+        "maxTextureSize": 1024
+      }
+    ],
+    "vfx": [
+      {
+        "event": "muzzle",
+        "kind": "burst"
+      },
+      {
+        "event": "hit",
+        "kind": "burst"
+      },
+      {
+        "event": "kill",
+        "kind": "ring"
+      }
+    ],
+    "audio": [
+      {
+        "event": "fire",
+        "cue": "explosion.laser.00",
+        "variants": 1
+      },
+      {
+        "event": "hit",
+        "cue": "impact.energy.light.00",
+        "variants": 1
+      },
+      {
+        "event": "kill",
+        "cue": "explosion.small.00",
+        "variants": 1
+      },
+      {
+        "event": "win",
+        "cue": "stinger.win.00",
+        "variants": 1
+      },
+      {
+        "event": "bed",
+        "cue": "ambience.interior-hum",
+        "variants": 1
+      }
+    ],
+    "signatureEffect": "Red exit-alarm wash behind the last wardens: dark armoured silhouettes against red, cyan rifle conduits lower right.",
+    "standIns": [],
+    "criticalCategories": [
+      "lighting",
+      "animation_quality",
+      "camera"
+    ],
+    "tiers": {
+      "low": {
+        "particles": 200,
+        "shadowMap": 1024,
+        "cascades": 1,
+        "textureMax": 1024
+      },
+      "medium": {
+        "particles": 400,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 2048
+      },
+      "high": {
+        "particles": 800,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 2048
+      },
+      "ultra": {
+        "particles": 1200,
+        "shadowMap": 2048,
+        "cascades": 1,
+        "textureMax": 2048
+      }
+    }
+  }
+}

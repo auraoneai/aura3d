@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:49:29.051Z",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusCubeCrate",
+    "renderedProbe": {
+      "url": "../../tests/reports/gallery-shift/release-asset-probes/quaterniusCubeCrate.png",
+      "sha256": "sha256-1778da6969e995e60a7b3d1541b416a06cef620fbd23e061ed3b2bf7e608ddc9",
+      "assetHash": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
+      "checkedAt": "2026-11-26T06:49:29.051Z",
+      "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusCubeCrate"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

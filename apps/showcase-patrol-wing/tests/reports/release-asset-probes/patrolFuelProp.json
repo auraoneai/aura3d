@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/patrol-wing/release-asset-probes/patrolFuelProp.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolFuelProp",
+    "checkedAt": "2026-11-26T06:48:46.282Z",
+    "sha256": "sha256-e3607bbc0b44786100e565a1eb102157ab95861eb8c5f12976d744dd434a62c0",
+    "assetHash": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 455378,
+    "colorBuckets": 24,
+    "foregroundBounds": {
+      "x": 174,
+      "y": 29,
+      "width": 446,
+      "height": 421
+    }
+  },
+  "evidence": {
+    "id": "patrolFuelProp",
+    "hash": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolFuelProp",
+    "foregroundBounds": {
+      "x": 174,
+      "y": 29,
+      "width": 446,
+      "height": 421
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

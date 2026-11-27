@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/pulse-tunnel/release-asset-probes/pulseGate.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseGate",
+    "checkedAt": "2026-11-26T06:31:06.577Z",
+    "sha256": "sha256-d31f4c5c8b7e55aec52879bd122fdeb3e8d4c0d8e4085f7a197d6991a138bfbd",
+    "assetHash": "sha256-41eb045a7357b0e1877686bc8347bec488c9e5d80318d1db15ffe285eee76405",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 444210,
+    "colorBuckets": 110,
+    "foregroundBounds": {
+      "x": 202,
+      "y": 0,
+      "width": 419,
+      "height": 485
+    }
+  },
+  "evidence": {
+    "id": "pulseGate",
+    "hash": "sha256-41eb045a7357b0e1877686bc8347bec488c9e5d80318d1db15ffe285eee76405",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseGate",
+    "foregroundBounds": {
+      "x": 202,
+      "y": 0,
+      "width": 419,
+      "height": 485
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

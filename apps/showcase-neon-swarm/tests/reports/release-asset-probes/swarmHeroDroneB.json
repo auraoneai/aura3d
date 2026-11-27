@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/neon-swarm/release-asset-probes/swarmHeroDroneB.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmHeroDroneB",
+    "checkedAt": "2026-11-26T06:17:39.714Z",
+    "sha256": "sha256-7c94014f9263a456ca76a7bafc85d0cfc7d4f7500a7638949c752fd8590c1524",
+    "assetHash": "sha256-df6ea2f64d12313ffffbae554af8f50f5fc63ee9d79d0decbf7af780df6fb0ff",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 458126,
+    "colorBuckets": 44,
+    "foregroundBounds": {
+      "x": 181,
+      "y": 79,
+      "width": 450,
+      "height": 341
+    }
+  },
+  "evidence": {
+    "id": "swarmHeroDroneB",
+    "hash": "sha256-df6ea2f64d12313ffffbae554af8f50f5fc63ee9d79d0decbf7af780df6fb0ff",
+    "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmHeroDroneB",
+    "foregroundBounds": {
+      "x": 181,
+      "y": 79,
+      "width": 450,
+      "height": 341
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

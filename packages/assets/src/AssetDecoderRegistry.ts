@@ -21,7 +21,7 @@ import { createMeshoptDecoder, createDracoDecoder, type GLTFMeshoptDecoderModule
 import { selectKTX2TargetFormat, type KTX2BasisTargetFormat } from "./KTX2TargetSelection.js";
 import { MAX_KTX2_INPUT_BYTES, ktx2TargetToTextureFormat, loadBasisTranscoderModule, transcodeKTX2BasisTexture } from "./KTX2BasisTextureTranscoder.js";
 import { decodeImageInBrowser, isKTX2BasisImage, readImageBytes } from "./gltf/ImageDecode.js";
-import { createKTX2TranscodeWorkerPool, isDecoderWorkerScope, loadDecoderWorkerFactory, normalizeDecoderAssetUrl, normalizeDecoderBasePath, type BundledWorkerDecoderAssets, type KTX2TranscodeWorkerPool } from "./KTX2TranscodeWorker.js";
+import { admitKTX2TranscodeJobs, createKTX2TranscodeWorkerPool, isDecoderWorkerScope, loadDecoderWorkerFactory, normalizeDecoderAssetUrl, normalizeDecoderBasePath, type BundledWorkerDecoderAssets, type KTX2TranscodeWorkerPool } from "./KTX2TranscodeWorker.js";
 import { read as readKtx2Container, KHR_DF_MODEL_UASTC, KHR_DF_TRANSFER_SRGB } from "ktx-parse";
 import type { DecodedGLTFImage, GLTFImageDecoder } from "./GLTFRenderResources.js";
 import type { GLTFAsset, GLTFImageAsset } from "./GLTFLoader.js";
@@ -325,7 +325,9 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
           throwIfCancelled();
           const header = probeKTX2Header(bytes);
           const targetFormat = selectKTX2TargetFormat(options.capabilities, header.source, header.hasAlpha, header.colorSpace);
-          if (typeof Worker !== "undefined") pool ??= createKTX2TranscodeWorkerPool(transcoderUrl, options.workerCount, { disposeTimeoutMs: Math.ceil(disposeTimeoutMs) }, workerAssets);
+          // Every texture on the route shares this pool; admission queues work beyond
+          // the pool's hard job/byte bound instead of failing the mount.
+          if (typeof Worker !== "undefined") pool ??= admitKTX2TranscodeJobs(createKTX2TranscodeWorkerPool(transcoderUrl, options.workerCount, { disposeTimeoutMs: Math.ceil(disposeTimeoutMs) }, workerAssets));
           const decoded = await transcodeKTX2BasisTexture(bytes, {
             targetFormat,
             colorSpace: header.colorSpace,

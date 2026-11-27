@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/pulse-tunnel/release-asset-probes/pulseSpeakerPylon.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseSpeakerPylon",
+    "checkedAt": "2026-11-26T06:31:25.460Z",
+    "sha256": "sha256-383457a8746dac3a1d665959ad0c3502544e64c2904b9f925224f264af9e53ed",
+    "assetHash": "sha256-54721097449723b0b9224a60b1dfe0746ef88f0e162a09629c0bcef58daf97cd",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 416380,
+    "colorBuckets": 16,
+    "foregroundBounds": {
+      "x": 284,
+      "y": 0,
+      "width": 225,
+      "height": 477
+    }
+  },
+  "evidence": {
+    "id": "pulseSpeakerPylon",
+    "hash": "sha256-54721097449723b0b9224a60b1dfe0746ef88f0e162a09629c0bcef58daf97cd",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseSpeakerPylon",
+    "foregroundBounds": {
+      "x": 284,
+      "y": 0,
+      "width": 225,
+      "height": 477
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

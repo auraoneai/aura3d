@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/clashBrazierPylon.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashBrazierPylon",
+    "checkedAt": "2026-11-26T06:03:17.813Z",
+    "sha256": "sha256-c3d13da206a47630a5fdb7529a703d09c7a457807c3db22faaee3127fa0b6178",
+    "assetHash": "sha256-e401de6df67362704f2fab3adc2022a714786a31da40010f6e01ed9485ce2e63",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 409323,
+    "colorBuckets": 35,
+    "foregroundBounds": {
+      "x": 249,
+      "y": 0,
+      "width": 305,
+      "height": 485
+    }
+  },
+  "evidence": {
+    "id": "clashBrazierPylon",
+    "hash": "sha256-e401de6df67362704f2fab3adc2022a714786a31da40010f6e01ed9485ce2e63",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashBrazierPylon",
+    "foregroundBounds": {
+      "x": 249,
+      "y": 0,
+      "width": 305,
+      "height": 485
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

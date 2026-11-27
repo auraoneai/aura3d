@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "courier-rush",
+  "key": "courierParcel",
+  "generatedAt": "2026-11-25T16:28:04.588Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21383-cd64-7ca3-b184-6a918aa0a038",
+      "prompt": "weatherproof delivery parcel with teal strap and reinforced corners, no text, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21386-1eab-76e0-b913-ade496166236",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1099242,
+        "num_faces": 2198524,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "weatherproof delivery parcel with teal strap and reinforced corners, no text, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "maxDim": 0.55
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 0.551,
+    "size": [
+      0.547,
+      0.55,
+      0.464
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 2889912,
+    "after": 1639664
+  },
+  "finalGlb": "assets/idol/courierParcel.glb",
+  "sizeBytes": 1639664,
+  "preview": ".aura3d/fal/courier-rush/courierParcel/views.png",
+  "work": ".aura3d/fal/courier-rush/courierParcel",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

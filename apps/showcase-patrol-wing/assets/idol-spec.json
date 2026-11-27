@@ -1,0 +1,84 @@
+{
+  "game": "patrol-wing",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "patrolPlaneA",
+      "subject": "cream red dieselpunk patrol aircraft, single propeller, rugged canyon patrol silhouette, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 7.2
+      },
+      "maxVerts": 36000,
+      "seed": 4100
+    },
+    {
+      "key": "patrolPlaneB",
+      "subject": "cream red dieselpunk patrol aircraft, single propeller, rugged canyon patrol silhouette, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 7.2
+      },
+      "maxVerts": 36000,
+      "seed": 4237
+    },
+    {
+      "key": "patrolPlaneC",
+      "subject": "cream red dieselpunk patrol aircraft, single propeller, rugged canyon patrol silhouette, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 7.2
+      },
+      "maxVerts": 36000,
+      "seed": 4374
+    },
+    {
+      "key": "patrolDroneA",
+      "subject": "black orange patrol interceptor drone with swept wings, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "enemy",
+      "size": {
+        "length": 2.4
+      }
+    },
+    {
+      "key": "patrolDroneB",
+      "subject": "small black orange patrol scout drone with compact rotor pods, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "enemy",
+      "size": {
+        "maxDim": 1.2
+      }
+    },
+    {
+      "key": "patrolLandingPad",
+      "subject": "rugged canyon landing pad with amber edge lamps and metal deck, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "maxDim": 8
+      }
+    },
+    {
+      "key": "patrolRadarTower",
+      "subject": "compact desert radar tower with rotating dish and ladder, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "height": 7
+      }
+    },
+    {
+      "key": "patrolFuelProp",
+      "subject": "red cream aircraft fuel cart and drum cluster, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 1.2
+      }
+    }
+  ]
+}

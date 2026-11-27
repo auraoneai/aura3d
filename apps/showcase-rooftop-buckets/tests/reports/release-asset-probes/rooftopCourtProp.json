@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/rooftop-buckets/release-asset-probes/rooftopCourtProp.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-rooftop-buckets-harness?asset=rooftopCourtProp",
+    "checkedAt": "2026-11-26T06:50:10.311Z",
+    "sha256": "sha256-fd32e422baf18f57ffd596d191db05654dded18ce51607c65af279f13e235ef3",
+    "assetHash": "sha256-10b0dc8d125ddba7411e60c1866628e03f8e272bb8b4aeb47447fa0ca0a0269b",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 473219,
+    "colorBuckets": 35,
+    "foregroundBounds": {
+      "x": 297,
+      "y": 35,
+      "width": 240,
+      "height": 447
+    }
+  },
+  "evidence": {
+    "id": "rooftopCourtProp",
+    "hash": "sha256-10b0dc8d125ddba7411e60c1866628e03f8e272bb8b4aeb47447fa0ca0a0269b",
+    "route": "tests/browser/r17-probe-rooftop-buckets-harness?asset=rooftopCourtProp",
+    "foregroundBounds": {
+      "x": 297,
+      "y": 35,
+      "width": 240,
+      "height": 447
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

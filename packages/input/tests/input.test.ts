@@ -186,6 +186,16 @@ test("haptics probe reports capability and play refuses fake success", async () 
 
   const vibe = probeHaptics({ navigatorLike: { vibrate: () => true } });
   assert.equal(vibe.vibrate, true);
+
+  const preActivation = probeHaptics({
+    navigatorLike: { vibrate: () => true, userActivation: { isActive: false, hasBeenActive: false } }
+  });
+  assert.equal(preActivation.vibrate, false);
+  assert.match(preActivation.details, /user activation/);
+  const postActivation = probeHaptics({
+    navigatorLike: { vibrate: () => true, userActivation: { isActive: false, hasBeenActive: true } }
+  });
+  assert.equal(postActivation.vibrate, true);
   const calls: Array<number | readonly number[]> = [];
   const ok = await playHaptic({ pattern: [30, 40, 30] }, vibe, {
     navigatorLike: {

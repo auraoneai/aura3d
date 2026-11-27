@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/rooftop-buckets/release-asset-probes/rooftopDefenderA.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-rooftop-buckets-harness?asset=rooftopDefenderA",
+    "checkedAt": "2026-11-26T06:50:13.172Z",
+    "sha256": "sha256-66c8a653289732c770ce19d2fe5fdcf07688655c30f45773de9b0fa22a4b84ef",
+    "assetHash": "sha256-10fdc6fedad9d0444c7d64f9e200aa76eb0c5daa9e35043c764751d31d3d7359",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 474000,
+    "colorBuckets": 22,
+    "foregroundBounds": {
+      "x": 233,
+      "y": 0,
+      "width": 391,
+      "height": 441
+    }
+  },
+  "evidence": {
+    "id": "rooftopDefenderA",
+    "hash": "sha256-10fdc6fedad9d0444c7d64f9e200aa76eb0c5daa9e35043c764751d31d3d7359",
+    "route": "tests/browser/r17-probe-rooftop-buckets-harness?asset=rooftopDefenderA",
+    "foregroundBounds": {
+      "x": 233,
+      "y": 0,
+      "width": 391,
+      "height": 441
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

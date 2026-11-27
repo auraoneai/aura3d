@@ -34,9 +34,11 @@ function main(): void {
   if (!json) throw new Error("no primitive json");
   const normals = json.attributes.NORMAL !== undefined ? readAccessor(glb, json.attributes.NORMAL).rows as V[] : null;
   const uvs = json.attributes.TEXCOORD_0 !== undefined ? readAccessor(glb, json.attributes.TEXCOORD_0).rows : null;
+  const tangents = json.attributes.TANGENT !== undefined ? readAccessor(glb, json.attributes.TANGENT).rows : null;
   const nV = prim.pos.length;
   let pos = prim.pos.map((p) => [p[0], p[1], p[2]] as V);
   let nrm = normals ? normals.map((n) => [n[0], n[1], n[2]] as V) : null;
+  let tan = tangents ? tangents.map((t) => [...t]) : null;
   let joints = prim.joints.map((j) => [...j]);
   let weights = prim.weights.map((w) => [...w]);
   let indices = [...prim.indices];
@@ -68,6 +70,7 @@ function main(): void {
     p.attributes.POSITION = ed.addAccessor(pos.flat(), 5126, "VEC3", 34962, true);
     if (nrm) p.attributes.NORMAL = ed.addAccessor(nrm.flat(), 5126, "VEC3", 34962);
     if (uvs) p.attributes.TEXCOORD_0 = ed.addAccessor(uvs.flat(), 5126, "VEC2", 34962);
+    if (tan) p.attributes.TANGENT = ed.addAccessor(tan.flat(), 5126, "VEC4", 34962);
     p.attributes.JOINTS_0 = ed.addAccessor(joints.flat(), 5123, "VEC4", 34962);
     p.attributes.WEIGHTS_0 = ed.addAccessor(weights.flat(), 5126, "VEC4", 34962);
     p.indices = ed.addAccessor(indices, pos.length > 65535 ? 5125 : 5123, "SCALAR", 34963);
@@ -96,6 +99,7 @@ function main(): void {
         pos.push([...(pos[src] as V)] as V);
         if (nrm) nrm.push([...(nrm[src] as V)] as V);
         if (uvs) uvs.push([...(uvs[src] as number[])]);
+        if (tan) tan.push([...(tan[src] as number[])]);
         joints.push([owner, 0, 0, 0]);
         weights.push([1, 0, 0, 0]);
         indices[t * 3 + k] = pos.length - 1;

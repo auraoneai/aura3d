@@ -1,0 +1,49 @@
+{
+  "game": "rooftop-buckets-shooter",
+  "onto": "assets/idol/rooftopShooterA.glb",
+  "outGlb": "assets/motion/rooftopShooterA.animated.glb",
+  "clips": [
+    {
+      "key": "idle",
+      "prompt": "basketball shooter athletic idle with ball ready",
+      "duration": 2.2,
+      "loop": true
+    },
+    {
+      "key": "dribble",
+      "prompt": "basketball player dribbling in place, alternating hands",
+      "duration": 1.8,
+      "loop": true
+    },
+    {
+      "key": "jumpShot",
+      "prompt": "basketball jump shot, rise, release, and landing",
+      "duration": 1.4,
+      "loop": false
+    },
+    {
+      "key": "release",
+      "prompt": "basketball shooting release follow through",
+      "duration": 0.9,
+      "loop": false
+    },
+    {
+      "key": "rebound",
+      "prompt": "basketball player jumps to catch a rebound and lands",
+      "duration": 1.5,
+      "loop": false
+    },
+    {
+      "key": "celebrate",
+      "prompt": "basketball swish celebration, fist pump and bounce",
+      "duration": 2.3,
+      "loop": false
+    },
+    {
+      "key": "disappointment",
+      "prompt": "basketball miss disappointment, brief head drop then recover",
+      "duration": 2,
+      "loop": false
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-355ab0fab5eb16edcdc5a9519f012257b7edbab778937a4df168523754429ebc",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-24T02:01:30.181Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersMechanisms",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/vaultBreakersMechanisms.png",
+      "sha256": "sha256-0357734eead7ae377574251a57611ecab87b8d9d4bdf3bd0b6b945517b0a55da",
+      "assetHash": "sha256-355ab0fab5eb16edcdc5a9519f012257b7edbab778937a4df168523754429ebc",
+      "checkedAt": "2026-08-24T02:01:30.181Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersMechanisms"
+    },
+    "messages": [
+      "The hash-bound original Vault Breakers mechanism overlay is presented +Y-up at its authored metre scale. It proves static bumper, target-bank, orbit, and vault landmark readability only; route-local Rapier bodies and sensors remain gameplay authority."
+    ]
+  }
+}

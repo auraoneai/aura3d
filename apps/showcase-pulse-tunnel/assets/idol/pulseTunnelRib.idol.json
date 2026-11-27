@@ -1,0 +1,76 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "pulse-tunnel",
+  "key": "pulseTunnelRib",
+  "generatedAt": "2026-11-25T16:21:54.942Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a2137b-10bc-7971-ad7b-cc3daf16ddbb",
+      "prompt": "curved modular tunnel rib segment with magenta light channel, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2137e-ac41-7130-adf2-1a2afc997d7a",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 277212,
+        "num_faces": 554572,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "curved modular tunnel rib segment with magenta light channel, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "set-dressing",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "set-dressing",
+    "size": {
+      "maxDim": 4
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 3.862,
+    "size": [
+      3.245,
+      0.311,
+      4
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.49, metalness median 0.70; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 4280956,
+    "after": 4280956
+  },
+  "finalGlb": "assets/idol/pulseTunnelRib.glb",
+  "sizeBytes": 4280956,
+  "preview": ".aura3d/fal/pulse-tunnel/pulseTunnelRib/views.png",
+  "work": ".aura3d/fal/pulse-tunnel/pulseTunnelRib",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

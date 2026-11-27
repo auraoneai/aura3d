@@ -14,7 +14,7 @@ const catalog = JSON.parse(readFileSync(join(repoRoot, "tools", "site", "games.c
 const routesSource = readFileSync(join(repoRoot, "marketing", "scripts", "build-showcase-routes.mjs"), "utf8");
 
 function arrayLiteral(name) {
-  const match = routesSource.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\];`));
+  const match = routesSource.match(new RegExp(`(?:const|let) ${name} = \\[([\\s\\S]*?)\\];`));
   if (!match) throw new Error(`build-showcase-routes.mjs: array ${name} not found`);
   return [...match[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }

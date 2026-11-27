@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:43.346Z",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultPremiumTable",
+    "renderedProbe": {
+      "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultPremiumTable.png",
+      "sha256": "sha256-145d3f4f432a09befda04a4805149c991c417654c9f69c588841b2ff2e16188c",
+      "assetHash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+      "checkedAt": "2026-11-26T06:32:43.346Z",
+      "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultPremiumTable"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

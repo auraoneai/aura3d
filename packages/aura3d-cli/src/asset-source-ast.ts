@@ -50,10 +50,14 @@ export function scanAssetSourceAst(relativeFile: string, source: string): Source
     ts.forEachChild(node, collectAliases);
   };
 
+  // `assets typegen --route` emits transport URLs by design. Those generated
+  // modules are the supported per-route typed-asset mechanism, not raw-loader
+  // authoring; scan them for other violations but do not flag their own URLs.
+  const generatedRouteModule = /(?:^|\/)aura-assets\.route\.[cm]?[jt]sx?$/.test(relativeFile);
   const scan = (node: ts.Node): void => {
     if (isStringLiteralNode(node)) {
       const value = node.text;
-      if (isRawModelUrlOrPath(value)) {
+      if (!generatedRouteModule && isRawModelUrlOrPath(value)) {
         failures.add(`raw GLB/glTF URL or path "${value}" found in source. Add it with assets add/resolve and use model(assets.x).`);
       }
     }

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/bank-shot/release-asset-probes/bankLoungeChair.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankLoungeChair",
+    "checkedAt": "2026-11-26T06:33:02.743Z",
+    "sha256": "sha256-17e2d8c4f7f926f9fb7ce8e584d6ee0e485427e51cf6c10827342dbb3a34cc18",
+    "assetHash": "sha256-e7f41e3d1eab1a99e0eaa7d970c34f593cf5d62cd3db1cf297de8b902685427e",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 427914,
+    "colorBuckets": 14,
+    "foregroundBounds": {
+      "x": 164,
+      "y": 19,
+      "width": 445,
+      "height": 465
+    }
+  },
+  "evidence": {
+    "id": "bankLoungeChair",
+    "hash": "sha256-e7f41e3d1eab1a99e0eaa7d970c34f593cf5d62cd3db1cf297de8b902685427e",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankLoungeChair",
+    "foregroundBounds": {
+      "x": 164,
+      "y": 19,
+      "width": 445,
+      "height": 465
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

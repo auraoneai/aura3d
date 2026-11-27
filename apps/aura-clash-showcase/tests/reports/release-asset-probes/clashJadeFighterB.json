@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/clashJadeFighterB.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashJadeFighterB",
+    "checkedAt": "2026-11-26T06:03:26.623Z",
+    "sha256": "sha256-7ee0a73598786392ee5d5f4e8dd65e87f30e6ee1c3008d205bf9fe97d0d94da1",
+    "assetHash": "sha256-1b68bd948a9a0c59bbdd5984cc53607a7f1c3413b74fd47a59283090b6890b93",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 472130,
+    "colorBuckets": 21,
+    "foregroundBounds": {
+      "x": 199,
+      "y": 0,
+      "width": 427,
+      "height": 446
+    }
+  },
+  "evidence": {
+    "id": "clashJadeFighterB",
+    "hash": "sha256-1b68bd948a9a0c59bbdd5984cc53607a7f1c3413b74fd47a59283090b6890b93",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashJadeFighterB",
+    "foregroundBounds": {
+      "x": 199,
+      "y": 0,
+      "width": 427,
+      "height": 446
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 90,
+      "height": 140
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

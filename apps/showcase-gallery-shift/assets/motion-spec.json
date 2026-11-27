@@ -1,0 +1,55 @@
+{
+  "game": "gallery-shift-guard",
+  "onto": "assets/idol/galleryGuardA.glb",
+  "outGlb": "assets/motion/galleryGuardA.animated.glb",
+  "clips": [
+    {
+      "key": "idle",
+      "prompt": "museum security guard idle, alert but relaxed",
+      "duration": 2.4,
+      "loop": true
+    },
+    {
+      "key": "patrol",
+      "prompt": "museum security guard patrol walk with flashlight scan",
+      "duration": 2.4,
+      "loop": true
+    },
+    {
+      "key": "walk",
+      "prompt": "security guard purposeful walk",
+      "duration": 2,
+      "loop": true
+    },
+    {
+      "key": "alert",
+      "prompt": "security guard sudden alert reaction, flashlight and head snap toward noise",
+      "duration": 1.2,
+      "loop": false
+    },
+    {
+      "key": "search",
+      "prompt": "security guard searching side to side with flashlight while walking slowly",
+      "duration": 2.4,
+      "loop": true
+    },
+    {
+      "key": "chase",
+      "prompt": "security guard fast chase run",
+      "duration": 1.4,
+      "loop": true
+    },
+    {
+      "key": "capture",
+      "prompt": "security guard reaches forward to restrain a suspect",
+      "duration": 1.5,
+      "loop": false
+    },
+    {
+      "key": "radio",
+      "prompt": "security guard raises radio to mouth and reports",
+      "duration": 1.8,
+      "loop": false
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/mech-hangar/release-asset-probes/quaterniusMech.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=quaterniusMech",
+    "checkedAt": "2026-11-26T06:32:07.957Z",
+    "sha256": "sha256-2ccc9f57e8c85850625909f364517edc9bcc3668e01e66c11ece7cde6ff0cf97",
+    "assetHash": "sha256-d61427def92c18148eaa9cebbc0dbd26b8e55ea5d048293840165077180bd181",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 430210,
+    "colorBuckets": 14,
+    "foregroundBounds": {
+      "x": 169,
+      "y": 13,
+      "width": 452,
+      "height": 467
+    }
+  },
+  "evidence": {
+    "id": "quaterniusMech",
+    "hash": "sha256-d61427def92c18148eaa9cebbc0dbd26b8e55ea5d048293840165077180bd181",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=quaterniusMech",
+    "foregroundBounds": {
+      "x": 169,
+      "y": 13,
+      "width": 452,
+      "height": 467
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/gallery-shift/release-asset-probes/galleryExhibitVase.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitVase",
+    "checkedAt": "2026-11-26T06:49:17.819Z",
+    "sha256": "sha256-0d2ad8e60c66b537f49dcbcccfba89b55018f9318010d508f1bbaacbf03e41bc",
+    "assetHash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 458887,
+    "colorBuckets": 35,
+    "foregroundBounds": {
+      "x": 242,
+      "y": 0,
+      "width": 315,
+      "height": 452
+    }
+  },
+  "evidence": {
+    "id": "galleryExhibitVase",
+    "hash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitVase",
+    "foregroundBounds": {
+      "x": 242,
+      "y": 0,
+      "width": 315,
+      "height": 452
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

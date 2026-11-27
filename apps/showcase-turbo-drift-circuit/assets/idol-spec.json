@@ -1,0 +1,88 @@
+{
+  "game": "turbo-drift-circuit",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "turboHeroCarA",
+      "subject": "open-wheel club racing car, vermilion paint, exposed suspension, low nose, separate halo and rear wing, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 4.2
+      },
+      "maxVerts": 38000,
+      "seed": 4100
+    },
+    {
+      "key": "turboHeroCarB",
+      "subject": "open-wheel club racing car, vermilion paint, exposed suspension, low nose, separate halo and rear wing, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 4.2
+      },
+      "maxVerts": 38000,
+      "seed": 4237
+    },
+    {
+      "key": "turboHeroCarC",
+      "subject": "open-wheel club racing car, vermilion paint, exposed suspension, low nose, separate halo and rear wing, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 4.2
+      },
+      "maxVerts": 38000,
+      "seed": 4374
+    },
+    {
+      "key": "turboRivalCarA",
+      "subject": "open-wheel club racing car, cobalt paint, same class but different silhouette and livery shapes, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 4.2
+      },
+      "maxVerts": 38000,
+      "seed": 4100
+    },
+    {
+      "key": "turboRivalCarB",
+      "subject": "open-wheel club racing car, cobalt paint, same class but different silhouette and livery shapes, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "vehicle",
+      "size": {
+        "length": 4.2
+      },
+      "maxVerts": 38000,
+      "seed": 4237
+    },
+    {
+      "key": "turboWheel",
+      "subject": "single open-wheel racing tyre with measured center hub, black rubber and compact alloy rim, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 0.72
+      }
+    },
+    {
+      "key": "turboPitGantry",
+      "subject": "compact club-race pit gantry with empty sign panels and amber start lights, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "length": 7
+      }
+    },
+    {
+      "key": "turboCornerMarker",
+      "subject": "low aerodynamic red white corner marker cone for racing circuit, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 0.55
+      }
+    }
+  ]
+}

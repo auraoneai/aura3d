@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:03:55.064Z",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet",
+    "renderedProbe": {
+      "url": "../../tests/reports/blockfall-reactor/release-asset-probes/reactorCabinet.png",
+      "sha256": "sha256-3c5a3e2a7e1f79a582461967972e2f655f1fce04d07bdb4a21ce05454fb7d3dd",
+      "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+      "checkedAt": "2026-11-26T06:03:55.064Z",
+      "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

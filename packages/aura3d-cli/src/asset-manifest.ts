@@ -154,9 +154,23 @@ function normalizeManifestIntegrity(manifest: AuraCliAssetManifest): AuraCliAsse
       if (asset === null || typeof asset !== "object" || Array.isArray(asset)) {
         throw new Error(`Asset manifest entry ${index} must be an object.`);
       }
-      return normalizeModelInspection(normalizeAssetIntegrity(validateAssetFormatMetadata(asset)));
+      return normalizeModelInspection(normalizeAssetIntegrity(normalizeRequiredLists(validateAssetFormatMetadata(asset))));
     }),
   };
+}
+
+/**
+ * `animations`, `materials`, `textures` and `warnings` are required lists on an entry, but hand-written or
+ * pipeline-appended entries can omit them, and every reader then crashed on `.length` or spread
+ * (`asset.animations is undefined`, `asset.warnings is not iterable`). An omitted list means empty.
+ */
+function normalizeRequiredLists(asset: AuraCliAssetEntry): AuraCliAssetEntry {
+  const record = asset as AuraCliAssetEntry & Record<string, unknown>;
+  const missing = (["animations", "materials", "textures", "warnings"] as const).filter((key) => record[key] === undefined);
+  if (missing.length === 0) return asset;
+  const filled: Record<string, readonly string[]> = {};
+  for (const key of missing) filled[key] = [];
+  return { ...asset, ...filled } as AuraCliAssetEntry;
 }
 
 function normalizeModelInspection(asset: AuraCliAssetEntry): AuraCliAssetEntry {

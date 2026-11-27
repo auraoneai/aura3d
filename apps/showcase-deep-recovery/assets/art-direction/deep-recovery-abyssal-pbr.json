@@ -1,0 +1,22 @@
+{
+  "id": "deep-recovery-abyssal-pbr",
+  "shading": "pbr",
+  "genre": "deep-sea salvage",
+  "fantasy": "Abyssal salvage operation \u2014 rugged submersible with painted pressure hull and viewport glass, wreck debris field, bioluminescent accents, dense particulate water, darkness beyond floodlights.",
+  "palette": {
+    "primary": [
+      "#0a1628",
+      "#1e3a5f",
+      "#2d5a7b"
+    ],
+    "accent": "#7ff0c5",
+    "warning": "#ffd24d"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": [
+    "vehicles-submersible",
+    "environments-deepsea"
+  ],
+  "notes": "PBR hull/wreckage; bioluminescence is small localized emissive."
+}

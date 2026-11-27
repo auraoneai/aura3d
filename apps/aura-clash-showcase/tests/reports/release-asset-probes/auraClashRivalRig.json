@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/auraClashRivalRig.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=auraClashRivalRig",
+    "checkedAt": "2026-11-26T06:03:14.056Z",
+    "sha256": "sha256-ac0b9f2a8604f140118ddd978cfe01db14a92f23ce3136c3c1ed8d5b3a69fa69",
+    "assetHash": "sha256-c8d844dc4a70bc5d548c1bdd5c20c7a2f336529088fd350098431adf87cdf13b",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 468718,
+    "colorBuckets": 17,
+    "foregroundBounds": {
+      "x": 199,
+      "y": 0,
+      "width": 434,
+      "height": 435
+    }
+  },
+  "evidence": {
+    "id": "auraClashRivalRig",
+    "hash": "sha256-c8d844dc4a70bc5d548c1bdd5c20c7a2f336529088fd350098431adf87cdf13b",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=auraClashRivalRig",
+    "foregroundBounds": {
+      "x": 199,
+      "y": 0,
+      "width": 434,
+      "height": 435
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 90,
+      "height": 140
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 10,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:39.716Z",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultMechanism",
+    "renderedProbe": {
+      "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultMechanism.png",
+      "sha256": "sha256-a91c0a6f23f7b1b1d6c1fb1bca4f010deab7d410c48376eb28d2cd134e8c0791",
+      "assetHash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+      "checkedAt": "2026-11-26T06:32:39.716Z",
+      "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultMechanism"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

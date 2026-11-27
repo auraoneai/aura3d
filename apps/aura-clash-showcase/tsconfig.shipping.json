@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/aura-assets.ts",
+    "src/main.ts",
+    "src/v2/**/*.ts",
+    "vite.config.ts"
+  ]
+}

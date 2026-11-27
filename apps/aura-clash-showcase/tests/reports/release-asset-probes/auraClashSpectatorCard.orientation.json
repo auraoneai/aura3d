@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-a5b562b8a8880185033397fd751c5919801abe8dc4146ad166d02206eeac9a68",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:03:15.221Z",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=auraClashSpectatorCard",
+    "renderedProbe": {
+      "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/auraClashSpectatorCard.png",
+      "sha256": "sha256-cfa2208b7bcf0cbe53f2e9ad4f40dd4bd2e38c5143ac5a48dd7a5ae0aba1b178",
+      "assetHash": "sha256-a5b562b8a8880185033397fd751c5919801abe8dc4146ad166d02206eeac9a68",
+      "checkedAt": "2026-11-26T06:03:15.221Z",
+      "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=auraClashSpectatorCard"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

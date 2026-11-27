@@ -1,0 +1,15 @@
+{
+  "id": "neon-corridor-industrial-pbr",
+  "shading": "pbr",
+  "genre": "sci-fi corridor shooter",
+  "fantasy": "Worn industrial corridor equipment — painted metal, scuffed crates, blast hardware, alarm plastics, and a compact pulse rifle with restrained emissive accents.",
+  "palette": {
+    "primary": ["#263238", "#5f6b73", "#8d9299"],
+    "accent": "#36e0ff",
+    "warning": "#ff4d38"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": ["props-industrial-urban", "characters-robots-mechs"],
+  "notes": "PBR metallic/roughness with baked occlusion; emissive accents are small functional lights, not broad neon fills. Generated fal.ai Idol assets are optimized derivatives and must keep their truthful generation provenance."
+}

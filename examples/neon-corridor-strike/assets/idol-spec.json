@@ -1,0 +1,102 @@
+{
+  "game": "neon-corridor-strike",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "corridorWardenAA",
+      "subject": "armored industrial corridor warden, red visor, heavy utility exosuit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "enemy",
+      "size": {
+        "height": 1.95
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4100
+    },
+    {
+      "key": "corridorWardenAB",
+      "subject": "armored industrial corridor warden, red visor, heavy utility exosuit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "enemy",
+      "size": {
+        "height": 1.95
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4237
+    },
+    {
+      "key": "corridorWardenAC",
+      "subject": "armored industrial corridor warden, red visor, heavy utility exosuit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "enemy",
+      "size": {
+        "height": 1.95
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4374
+    },
+    {
+      "key": "corridorWardenBA",
+      "subject": "lean industrial corridor warden scout, cyan-black armor, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "enemy",
+      "size": {
+        "height": 1.82
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4100
+    },
+    {
+      "key": "corridorWardenBB",
+      "subject": "lean industrial corridor warden scout, cyan-black armor, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "enemy",
+      "size": {
+        "height": 1.82
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4237
+    },
+    {
+      "key": "corridorPulseRifle",
+      "subject": "compact sci-fi pulse rifle, charcoal metal, cyan energy channel, no text, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "weapon",
+      "size": {
+        "length": 1.05
+      }
+    },
+    {
+      "key": "corridorBlastDoor",
+      "subject": "heavy industrial service-corridor blast door with hydraulic side pistons, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "height": 2.7
+      }
+    },
+    {
+      "key": "corridorAlarmBeacon",
+      "subject": "industrial red rotating alarm beacon with cage and wall mount, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 0.45
+      }
+    },
+    {
+      "key": "corridorCrate",
+      "subject": "reinforced industrial equipment crate with metal ribs and latch, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 1.1
+      }
+    }
+  ]
+}

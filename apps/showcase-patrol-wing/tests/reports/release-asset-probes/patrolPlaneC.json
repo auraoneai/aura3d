@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/patrol-wing/release-asset-probes/patrolPlaneC.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneC",
+    "checkedAt": "2026-11-26T06:48:57.993Z",
+    "sha256": "sha256-abadb1a4ba10181eec46fedafb48ec46187847a426299ef9d99f9a3af988676f",
+    "assetHash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 471093,
+    "colorBuckets": 19,
+    "foregroundBounds": {
+      "x": 107,
+      "y": 136,
+      "width": 565,
+      "height": 267
+    }
+  },
+  "evidence": {
+    "id": "patrolPlaneC",
+    "hash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneC",
+    "foregroundBounds": {
+      "x": 107,
+      "y": 136,
+      "width": 565,
+      "height": 267
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

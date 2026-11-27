@@ -1,7 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { primitives } from "../../../packages/engine/src/agent-api/index.js";
+import { group, primitives } from "../../../packages/engine/src/agent-api/index.js";
+import { composeWorldMatrix } from "../../../packages/engine/src/agent-api/sceneGraph.js";
 
 const snap = (b: { toJSON(): unknown }) => b.toJSON() as Record<string, unknown>;
+
+describe("group transform extras", () => {
+  // group() used to drop rotationOrder (and quaternion), so a YXZ correction silently rendered in the ZYX default.
+  it("forwards rotationOrder and quaternion like model() and primitive()", () => {
+    const yxz = snap(group("g", [], { rotation: [0.2, 0.3, 0.1], rotationOrder: "YXZ" }));
+    expect(yxz.rotationOrder).toBe("YXZ");
+    const q = snap(group("g", [], { quaternion: [0, 0.38268343, 0, 0.92387953] }));
+    expect(q.quaternion).toEqual([0, 0.38268343, 0, 0.92387953]);
+    expect(snap(group("g", [], { rotation: [0.2, 0.3, 0.1] })).rotationOrder).toBeUndefined();
+  });
+
+  it("the forwarded order changes the world matrix (YXZ differs from the ZYX default)", () => {
+    const rotation = [0.2, 0.3, 0.1] as const;
+    const node = snap(group("g", [], { rotation: [...rotation], rotationOrder: "YXZ" }));
+    const withOrder = composeWorldMatrix(null, { rotation: [...rotation], rotationOrder: node.rotationOrder as "YXZ" }, new Float32Array(16));
+    const defaultOrder = composeWorldMatrix(null, { rotation: [...rotation] }, new Float32Array(16));
+    const diff = Math.max(...Array.from(withOrder, (v, i) => Math.abs(v - defaultOrder[i]!)));
+    expect(diff).toBeGreaterThan(1e-3);
+  });
+});
 
 describe("node builder vector arguments", () => {
   it("position accepts three numbers or one array, with the same result", () => {

@@ -1,0 +1,22 @@
+{
+  "id": "aura-clash-neo-noir-pbr",
+  "shading": "pbr",
+  "genre": "arena fighting",
+  "fantasy": "Neon-lit metropolitan rooftop arena at night \u2014 metallic fighter rigs with rim-lit muscle shading, wet asphalt, holographic corner pylons. Emissive accents are restrained signage, not broad fills.",
+  "palette": {
+    "primary": [
+      "#64748b",
+      "#8d9299"
+    ],
+    "accent": "#36e0ff",
+    "warning": "#ff4d38"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": [
+    "fighters-humanoid",
+    "arena-urban-rooftop",
+    "props-fight-hardware"
+  ],
+  "notes": "PBR metallic/roughness with baked occlusion where present; emissive accents are small functional lights. Generated fal.ai Idol assets keep truthful generation provenance."
+}

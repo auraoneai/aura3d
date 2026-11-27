@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "patrol-wing": {
+      "source": "tools/retired17/final-evidence-capture.mjs, headless Chrome over loopback CDP, renderer: ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "states": [
+        "01-title",
+        "02-early",
+        "03-action",
+        "04-mid",
+        "05-results"
+      ],
+      "results": "captured at 115.1 s from the published results state",
+      "errors": "none",
+      "capturedAt": "2026-11-27"
+    }
+  }
+}

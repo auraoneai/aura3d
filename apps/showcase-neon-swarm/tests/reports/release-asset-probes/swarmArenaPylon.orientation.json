@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-9b1d9b09ca16a46831f57895fd4fab31e7c5510a6d3d64654f32b51590f2fe23",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:17:15.429Z",
+    "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmArenaPylon",
+    "renderedProbe": {
+      "url": "../../tests/reports/neon-swarm/release-asset-probes/swarmArenaPylon.png",
+      "sha256": "sha256-3ea69d01c3d7460c5a7a9e2a3de6d52ee03e90b38c62d6e132ec8b01949d855e",
+      "assetHash": "sha256-9b1d9b09ca16a46831f57895fd4fab31e7c5510a6d3d64654f32b51590f2fe23",
+      "checkedAt": "2026-11-26T06:17:15.429Z",
+      "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmArenaPylon"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

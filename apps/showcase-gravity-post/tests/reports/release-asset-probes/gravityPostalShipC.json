@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/gravity-post/release-asset-probes/gravityPostalShipC.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-gravity-post-harness?asset=gravityPostalShipC",
+    "checkedAt": "2026-11-26T06:18:43.147Z",
+    "sha256": "sha256-ab863116bdfb9dbf20f17085bb7932164cbe5358b588e094c9d92a16530a2c0a",
+    "assetHash": "sha256-e978002ff162119c9cff77840bdcc70c10ac293601640efb243a5e534587ba06",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 449606,
+    "colorBuckets": 42,
+    "foregroundBounds": {
+      "x": 232,
+      "y": 54,
+      "width": 391,
+      "height": 342
+    }
+  },
+  "evidence": {
+    "id": "gravityPostalShipC",
+    "hash": "sha256-e978002ff162119c9cff77840bdcc70c10ac293601640efb243a5e534587ba06",
+    "route": "tests/browser/r17-probe-gravity-post-harness?asset=gravityPostalShipC",
+    "foregroundBounds": {
+      "x": 232,
+      "y": 54,
+      "width": 391,
+      "height": 342
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/mech-hangar/release-asset-probes/mechLegs.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=mechLegs",
+    "checkedAt": "2026-11-26T06:31:50.687Z",
+    "sha256": "sha256-74a7f160e6c585e5443a7b32556c1eb75a2b565f88d879b89b74cb15c9d214cd",
+    "assetHash": "sha256-828983c64a30de7f8b444a4e910ff0190db36e8a53f962fcd76d635e01a71c9b",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 435227,
+    "colorBuckets": 22,
+    "foregroundBounds": {
+      "x": 203,
+      "y": 0,
+      "width": 397,
+      "height": 500
+    }
+  },
+  "evidence": {
+    "id": "mechLegs",
+    "hash": "sha256-828983c64a30de7f8b444a4e910ff0190db36e8a53f962fcd76d635e01a71c9b",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=mechLegs",
+    "foregroundBounds": {
+      "x": 203,
+      "y": 0,
+      "width": 397,
+      "height": 500
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

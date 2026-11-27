@@ -121,6 +121,33 @@ function makeHud(opts?: Parameters<typeof mountHud>[1]) {
 }
 
 describe("mountHud (PRD-09 1758/1759)", () => {
+  it("applies theme custom properties through style.setProperty, as a real CSSStyleDeclaration requires", () => {
+    // A browser CSSStyleDeclaration drops `style["--a3g-accent"] = v`; only setProperty stores custom properties.
+    // The plain-object fake below accepted index writes, which hid that the theme never applied in browsers.
+    const set = new Map<string, string>();
+    class CssStyleDoc extends FakeDoc {
+      override createElement(tag: string): HudElement {
+        const el = new FakeEl(tag, this);
+        Object.defineProperty(el, "style", {
+          value: new Proxy({ setProperty: (name: string, value: string) => { set.set(name, value); } } as Record<string, unknown>, {
+            set: (target, key, value) => {
+              if (typeof key === "string" && key.startsWith("--")) return true; // silently ignored, like a browser
+              target[key as string] = value;
+              return true;
+            }
+          })
+        });
+        return el;
+      }
+    }
+    const doc = new CssStyleDoc();
+    mountHud(
+      { root: doc.createElement("div"), doc, schedule: () => {}, now: () => 0, warn: () => {}, devAssertions: false },
+      { theme: "arcade-neon", widgets: [{ id: "hp", kind: "meter", anchor: "top", max: 100 }] }
+    );
+    for (const [name, value] of Object.entries(HUD_THEMES["arcade-neon"])) expect(set.get(name)).toBe(value);
+  });
+
   it("mounts a 3x3 slot grid with one element per widget, themed", () => {
     const { root, hud } = makeHud();
     const hudEl = root.children[0] as FakeEl;

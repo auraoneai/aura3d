@@ -10,6 +10,8 @@ import {
 export interface QaHookApp {
   capture?(options: { type: "png-blob" }): Promise<unknown>;
   diagnostics?(): unknown;
+  pause?(): void;
+  resume?(): void;
   /** Renderer info: either a getter function or the info object itself (`AuraApp.info`). */
   readonly info?: unknown;
 }
@@ -19,6 +21,8 @@ export interface QaHooksOptions<S, I, X extends object = {}> {
   readonly ready: () => boolean;
   /** Plain-data snapshot of the simulation (compared against recorded references). */
   readonly state: () => S;
+  /** Runtime input controller whose snapshot proves live keyboard/touch mutation. */
+  readonly input?: { snapshot(): unknown } | null;
   /** Advance `n` simulation steps (input applies to the first step) and present once. Default: not installed. */
   readonly stepFrames?: (n: number, input?: Partial<I>) => void;
   /** Rebuild the simulation, optionally with a new seed. */
@@ -51,12 +55,15 @@ export interface QaStandardHooks<S, I> {
   ready(): boolean;
   readonly seed: number | undefined;
   state(): S;
+  input(): unknown;
   stepFrames(n: number, input?: Partial<I>): S;
   reset(seed?: number): void;
   replay(script: string, ...rest: number[]): unknown;
   begin(): void;
   traceRow(): unknown;
   readonly traceColumns: readonly string[] | undefined;
+  pause(): void;
+  resume(): void;
   frame(width?: number, height?: number, quality?: number): Promise<string>;
   pixels(): Promise<QaPixels>;
   info(): unknown;
@@ -153,6 +160,7 @@ export function installQaHooks<S, I = Record<string, unknown>, X extends object 
     ready: options.ready,
     seed: options.seed,
     state: options.state,
+    input: () => options.input?.snapshot?.() ?? null,
     stepFrames(n, input) {
       const hasInput = input !== undefined && Object.keys(input as object).length > 0;
       let latestState!: S;
@@ -182,6 +190,12 @@ export function installQaHooks<S, I = Record<string, unknown>, X extends object 
     },
     traceRow: () => options.traceRow?.() ?? null,
     traceColumns: options.traceColumns,
+    pause() {
+      app()?.pause?.();
+    },
+    resume() {
+      app()?.resume?.();
+    },
     async frame(width = 480, height = 270, quality = 0.7) {
       const blob = await capturePng();
       const bitmap = await createImageBitmap(blob);

@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-4bbfd7b6b152dd415fbffb83a5bb2165cdf31348ff6c8e35c4b1be29f923ae18",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:03:43.132Z",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashSpeakerTower",
+    "renderedProbe": {
+      "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/clashSpeakerTower.png",
+      "sha256": "sha256-ded36430e87debc9bc01ea79ca18eddc38b4630a0bebd9fb4ca2ec9c63109277",
+      "assetHash": "sha256-4bbfd7b6b152dd415fbffb83a5bb2165cdf31348ff6c8e35c4b1be29f923ae18",
+      "checkedAt": "2026-11-26T06:03:43.132Z",
+      "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashSpeakerTower"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

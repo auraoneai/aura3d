@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-08-23T18:56:15.562Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/neonBarricadeProp.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/neonBarricadeProp.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=neonBarricadeProp",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-08-23T18:56:15.562Z",
+    "sha256": "sha256-56a57360cca9208d8c46f3054f670b02d531e8153b1e519e1a641b14c89ecedd",
+    "assetHash": "sha256-81e5f972fb3d6b6a0c33f30e1eb57f22bd3bcdd4f77f696ccd7b96b24cfa846b",
+    "nonBlankPixels": 451200,
+    "colorBuckets": 98,
+    "foregroundBounds": {
+      "x": 240,
+      "y": 157,
+      "width": 253,
+      "height": 406
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=neonBarricadeProp",
+    "asset": {
+      "id": "neonBarricadeProp",
+      "typed": "assets.neonBarricadeProp",
+      "url": "/aura-assets/neonBarricadeProp.81e5f972.glb",
+      "hash": "sha256-81e5f972fb3d6b6a0c33f30e1eb57f22bd3bcdd4f77f696ccd7b96b24cfa846b"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 2,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 54102,
+      "colorBuckets": 325,
+      "foregroundBounds": {
+        "x": 240,
+        "y": 157,
+        "width": 253,
+        "height": 406
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

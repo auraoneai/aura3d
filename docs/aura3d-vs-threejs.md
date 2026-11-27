@@ -2,7 +2,7 @@
 
 Version: 5.6.0
 
-Aura3D is a complete engine for browser games and interactive 3D apps. three.js is a rendering library. A three.js project starts with a renderer and then assembles the rest from addons, third-party libraries and custom code: loaders, environment lighting, shadows, post-processing, controls, physics, the game loop, the HUD, audio, asset handling, licensing and deploy checks. Aura3D ships all of it as one engine and one toolchain, with its own renderer (WebGPU and WebGL2 from the same code, optionally in a worker), a typed declarative scene, an asset pipeline with AI generation built in, and docs and tooling designed for AI coding agents. Thirty-one live games on [aura3d.auraone.ai](https://aura3d.auraone.ai/apps/showcase-index/) are built on it.
+Aura3D is a complete engine for browser games and interactive 3D apps. three.js is a rendering library. A three.js project starts with a renderer and then assembles the rest from addons, third-party libraries and custom code: loaders, environment lighting, shadows, post-processing, controls, physics, the game loop, the HUD, audio, asset handling, licensing and deploy checks. Aura3D ships all of it as one engine and one toolchain, with its own renderer (WebGPU and WebGL2 from the same code, optionally in a worker), a typed declarative scene, an asset pipeline with AI generation built in, and docs and tooling designed for AI coding agents. Forty-eight live games on [aura3d.auraone.ai](https://aura3d.auraone.ai/apps/showcase-index/) are built on it.
 
 `@aura3d/engine` is a standalone engine: it has no `three` dependency and renders through its own `@aura3d/rendering` package. Every row below names its source. Per-capability status with code paths: [`comparisons/aura3d-capability-audit.md`](comparisons/aura3d-capability-audit.md).
 
@@ -46,7 +46,7 @@ It loads a GLB, lights it with an HDRI studio look, casts a shadow, frames the c
 | AI coding agents | `llms.txt`, 14 skills and compiled recipes in every new project; `aura3d help --json`, `info`, `examples`, `validate`, `render`; three.js names that models guess resolve or name the Aura3D call | No official agent docs | `packages/aura3d-cli/skills/`; [`agents/agent-tools.md`](agents/agent-tools.md); [`agents/guessable-api.md`](agents/guessable-api.md) |
 | Deploy gate | `check-deploy --dist dist` fails on missing hashed assets, stray files and asset errors; `--browser` loads every route in headless Chromium and fails on failed requests and console errors; `--release` adds licence and quality gates | Not included | `packages/aura3d-cli/src/index.ts` (check-deploy) |
 | Starting a project | 26 `create-aura3d` templates, each with route-health and screenshot tests | Generic Vite templates | `packages/create-aura3d/templates/` |
-| Proof it ships | 31 live games, real-GPU QA'd, all on WebGPU by default and all able to render in a worker | n/a | `docs/workflows/game-inventory.json` |
+| Proof it ships | 48 live games, real-GPU QA'd; the original 31 also checked on WebGPU by default and rendering in a worker | n/a | `docs/workflows/game-inventory.json` |
 
 ## Measured: less code, fewer APIs
 
@@ -128,7 +128,7 @@ const app = createAuraApp("#app", {
 void app.ready().then(() => console.log(app.diagnostics().renderer?.backendSelection));
 ```
 
-Post effects (SSAO/GTAO, screen-space reflections, depth of field, god rays, motion blur, volumetric light, bloom, grade), sky, fog, particles and generated PBR all have native WGSL paths. All 31 showcase games ship with `backend: "auto"` and run on WebGPU by default, each switched after a real-GPU check showed the same frame as WebGL2 with 0 errors; `?backend=webgl2` selects WebGL2. Without the option, `createAuraApp` uses WebGL2. Sources: CHANGELOG 5.3.0, 5.5.0 and 5.6.0; per-game tables in [`upgrade-5.0.0/README.md`](upgrade-5.0.0/README.md).
+Post effects (SSAO/GTAO, screen-space reflections, depth of field, god rays, motion blur, volumetric light, bloom, grade), sky, fog, particles and generated PBR all have native WGSL paths. The original 31 catalog games ship with `backend: "auto"` and run on WebGPU by default, each switched after a real-GPU check showed the same frame as WebGL2 with 0 errors; `?backend=webgl2` selects WebGL2. Without the option, `createAuraApp` uses WebGL2. Sources: CHANGELOG 5.3.0, 5.5.0 and 5.6.0; per-game tables in [`upgrade-5.0.0/README.md`](upgrade-5.0.0/README.md).
 
 ### 4. Worker rendering in one option
 
@@ -143,7 +143,7 @@ const app = createAuraApp("#app", {
 app.onFrame((f) => app.nodes.require("crate").setRotation(0, f.time, 0)); // patches cross to the worker
 ```
 
-Worker apps keep `app.nodes` patches, frame callbacks, step and advance, and host-side picking, and `app.diagnostics().fps` counts the frames the worker presents. All 31 showcase games render in a worker with `?worker=1`; on the real-GPU check each title frame matched the main-thread frame and each game played with no errors. Physics, DOM labels and the diagnostics overlay run with main-thread apps, and a worker app reports any of them with a typed `AuraWorkerError`. Sources: CHANGELOG 5.3.0, 5.5.0 and 5.6.0; [`agents/native-capability-recipes.md`](agents/native-capability-recipes.md) (`worker-render`).
+Worker apps keep `app.nodes` patches, frame callbacks, step and advance, and host-side picking, and `app.diagnostics().fps` counts the frames the worker presents. The original 31 catalog games render in a worker with `?worker=1`; on the real-GPU check each title frame matched the main-thread frame and each game played with no errors. Physics, DOM labels and the diagnostics overlay run with main-thread apps, and a worker app reports any of them with a typed `AuraWorkerError`. Sources: CHANGELOG 5.3.0, 5.5.0 and 5.6.0; [`agents/native-capability-recipes.md`](agents/native-capability-recipes.md) (`worker-render`).
 
 ### 5. A good-looking frame with no setup
 

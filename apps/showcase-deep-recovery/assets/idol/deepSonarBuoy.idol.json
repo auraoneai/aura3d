@@ -1,0 +1,76 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "deep-recovery",
+  "key": "deepSonarBuoy",
+  "generatedAt": "2026-11-25T16:26:13.166Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21381-e2e1-76f3-ae65-f4138cca52e6",
+      "prompt": "green cyan sonar buoy with ring antenna and glowing pulse core, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21385-5bdd-7533-ab37-645167da98fe",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 880204,
+        "num_faces": 1760616,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "green cyan sonar buoy with ring antenna and glowing pulse core, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 1.5
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.338,
+    "size": [
+      1.087,
+      1.5,
+      1.107
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.65, metalness median 0.55; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 4302224,
+    "after": 4302224
+  },
+  "finalGlb": "assets/idol/deepSonarBuoy.glb",
+  "sizeBytes": 4302224,
+  "preview": ".aura3d/fal/deep-recovery/deepSonarBuoy/views.png",
+  "work": ".aura3d/fal/deep-recovery/deepSonarBuoy",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

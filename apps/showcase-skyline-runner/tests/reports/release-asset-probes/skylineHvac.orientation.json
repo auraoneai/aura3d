@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-858cdc1b444866403cc5e56efb7142de94398c36ed89191986d0c1efb71c8ffa",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:04:25.821Z",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineHvac",
+    "renderedProbe": {
+      "url": "../../tests/reports/skyline-runner/release-asset-probes/skylineHvac.png",
+      "sha256": "sha256-01ece9c784db33d2f9b122667b357446b06daad520c8591e9868915dac841cb8",
+      "assetHash": "sha256-858cdc1b444866403cc5e56efb7142de94398c36ed89191986d0c1efb71c8ffa",
+      "checkedAt": "2026-11-26T06:04:25.821Z",
+      "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineHvac"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

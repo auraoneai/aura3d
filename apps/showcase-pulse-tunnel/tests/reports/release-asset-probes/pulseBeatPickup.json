@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/pulse-tunnel/release-asset-probes/pulseBeatPickup.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseBeatPickup",
+    "checkedAt": "2026-11-26T06:31:03.914Z",
+    "sha256": "sha256-9d2a1895509a4c6b93b1e4e404605b8ab6655f36c8c43dd521e0c464394a03bd",
+    "assetHash": "sha256-4580425a2d0a5382963d1a5ef2dc454f2fb839c7d024f9c9123df942ae3adaa7",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 443065,
+    "colorBuckets": 91,
+    "foregroundBounds": {
+      "x": 190,
+      "y": 39,
+      "width": 422,
+      "height": 423
+    }
+  },
+  "evidence": {
+    "id": "pulseBeatPickup",
+    "hash": "sha256-4580425a2d0a5382963d1a5ef2dc454f2fb839c7d024f9c9123df942ae3adaa7",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseBeatPickup",
+    "foregroundBounds": {
+      "x": 190,
+      "y": 39,
+      "width": 422,
+      "height": 423
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

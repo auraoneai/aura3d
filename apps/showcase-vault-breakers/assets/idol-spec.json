@@ -1,0 +1,60 @@
+{
+  "game": "vault-breakers",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "vaultPremiumTable",
+      "subject": "premium pinball table cabinet shell, black lacquer brass trim, empty playfield surface, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "length": 2.8
+      }
+    },
+    {
+      "key": "vaultDoorMassive",
+      "subject": "massive round bank vault door with brass spokes and hinged frame, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 2.2
+      }
+    },
+    {
+      "key": "vaultFlipperTrim",
+      "subject": "decorative brass pinball flipper trim piece, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "length": 0.8
+      }
+    },
+    {
+      "key": "vaultTargetBank",
+      "subject": "pinball target bank module with five blank brass target plates, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "length": 1.3
+      }
+    },
+    {
+      "key": "vaultGoldBars",
+      "subject": "small pile of original gold-colored vault bars, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 0.7
+      }
+    },
+    {
+      "key": "vaultMechanism",
+      "subject": "exposed brass and steel pinball vault mechanism cluster, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 1.2
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-332627363b17a85fdb6f34aa1f397c2451cd3844f14856186873bfeff34b7bf8",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-09-01T13:35:35.937Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopCourt",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/rooftopCourt.png",
+      "sha256": "sha256-7cfac9c76579f68dd1379cdec8544f18c0aa567d36dd4efb725e513eb9abcb51",
+      "assetHash": "sha256-332627363b17a85fdb6f34aa1f397c2451cd3844f14856186873bfeff34b7bf8",
+      "checkedAt": "2026-09-01T13:35:35.937Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopCourt"
+    },
+    "messages": [
+      "The hash-bound original Rooftop Buckets court is presented +Y-up at its authored metre scale. This proves only its readable world slab and bounds; route-local spots, lines, contacts, and ballistics are separately tested."
+    ]
+  }
+}

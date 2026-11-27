@@ -1661,6 +1661,29 @@ describe("@aura3d/cli assets", () => {
     expect(shippingReport.assets.map((asset) => asset.id)).toEqual(["shippingFighter"]);
   });
 
+  test("game readiness trusts an unskinned vehicle or enemy role over a character-like id", () => {
+    const projectDir = createProject();
+    const staticMesh = (name: string) => JSON.stringify({
+      asset: { version: "2.0" },
+      materials: [{ name: "paint" }],
+      nodes: [{ name, mesh: 0 }],
+      meshes: [{ primitives: [{}] }],
+      accessors: [{ min: [-1, 0, -2], max: [1, 1, 2] }]
+    });
+    writeFileSync(join(projectDir, "assets", "hero-car.gltf"), staticMesh("HeroCar"));
+    writeFileSync(join(projectDir, "assets", "enemy-mech.gltf"), staticMesh("EnemyMech"));
+    writeFileSync(join(projectDir, "assets", "enemy-guard.gltf"), JSON.stringify(createAnimatedCharacterGltf({ clips: ["Idle_Loop"] })));
+    addAsset({ projectDir, file: "assets/hero-car.gltf", name: "turboHeroCar", role: "vehicle" });
+    addAsset({ projectDir, file: "assets/enemy-mech.gltf", name: "enemyMech", role: "enemy" });
+    addAsset({ projectDir, file: "assets/enemy-guard.gltf", name: "enemyGuard", role: "enemy" });
+
+    const failures = validateGameAssets({ projectDir }).failures.join("\n");
+    expect(failures).not.toContain("turboHeroCar: missing required game animation clip");
+    expect(failures).not.toContain("enemyMech: missing required game animation clip");
+    // A skinned enemy is still a character and still owes its clip set.
+    expect(failures).toContain("enemyGuard: missing required game animation clips: walk, lightPunch");
+  });
+
   test("fighting-character game profile accepts a rigged animated fighter with provenance", () => {
     const projectDir = createProject();
     writeFileSync(join(projectDir, "assets", "fighter.gltf"), JSON.stringify(createAnimatedCharacterGltf({

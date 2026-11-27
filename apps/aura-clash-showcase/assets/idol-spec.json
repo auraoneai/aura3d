@@ -1,0 +1,105 @@
+{
+  "game": "aura-clash-arena",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "clashJadeFighterA",
+      "subject": "athletic rooftop duel fighter in jade technical cloth armor, T pose, full body humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.82
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4100
+    },
+    {
+      "key": "clashJadeFighterB",
+      "subject": "athletic rooftop duel fighter in jade technical cloth armor, T pose, full body humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.82
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4237
+    },
+    {
+      "key": "clashJadeFighterC",
+      "subject": "athletic rooftop duel fighter in jade technical cloth armor, T pose, full body humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.82
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4374
+    },
+    {
+      "key": "clashMagentaFighterA",
+      "subject": "athletic rooftop duel fighter in magenta technical cloth armor, T pose, full body humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.86
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4100
+    },
+    {
+      "key": "clashMagentaFighterB",
+      "subject": "athletic rooftop duel fighter in magenta technical cloth armor, T pose, full body humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.86
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4237
+    },
+    {
+      "key": "clashMagentaFighterC",
+      "subject": "athletic rooftop duel fighter in magenta technical cloth armor, T pose, full body humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.86
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4374
+    },
+    {
+      "key": "clashBrazierPylon",
+      "subject": "rooftop ceremony brazier pylon, dark metal, amber fire bowl, angular silhouette, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 2.4
+      }
+    },
+    {
+      "key": "clashSpeakerTower",
+      "subject": "stacked rooftop arena speaker tower with abstract amber light strips, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 3.2
+      }
+    },
+    {
+      "key": "clashCeremonySign",
+      "subject": "large blank rooftop duel ceremony sign frame, no text, jade magenta accent lamps, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 2.5
+      }
+    }
+  ]
+}

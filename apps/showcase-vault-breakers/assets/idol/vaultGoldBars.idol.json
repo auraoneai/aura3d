@@ -1,0 +1,76 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "vault-breakers",
+  "key": "vaultGoldBars",
+  "generatedAt": "2026-11-25T16:12:07.687Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21373-ad80-75b1-8f2f-e3a50c23e29a",
+      "prompt": "small pile of original gold-colored vault bars, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21375-4722-7d33-aee3-8e41e3520e9b",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1301950,
+        "num_faces": 2603932,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "small pile of original gold-colored vault bars, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "maxDim": 0.7
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 0.701,
+    "size": [
+      0.699,
+      0.466,
+      0.7
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.51, metalness median 1.00; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 2853780,
+    "after": 2853780
+  },
+  "finalGlb": "assets/idol/vaultGoldBars.glb",
+  "sizeBytes": 2853780,
+  "preview": ".aura3d/fal/vault-breakers/vaultGoldBars/views.png",
+  "work": ".aura3d/fal/vault-breakers/vaultGoldBars",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

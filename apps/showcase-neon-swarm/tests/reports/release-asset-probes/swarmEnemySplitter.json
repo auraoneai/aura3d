@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/neon-swarm/release-asset-probes/swarmEnemySplitter.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmEnemySplitter",
+    "checkedAt": "2026-11-26T06:17:31.166Z",
+    "sha256": "sha256-2a25d043163d15b98b1cf7ba05ce16a5480ffff455084048d2458636541c18ce",
+    "assetHash": "sha256-af1bca0698297cc988febe00e1f61f6388f9a6b16354a6b1c857d547c794c182",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 458200,
+    "colorBuckets": 46,
+    "foregroundBounds": {
+      "x": 225,
+      "y": 152,
+      "width": 433,
+      "height": 297
+    }
+  },
+  "evidence": {
+    "id": "swarmEnemySplitter",
+    "hash": "sha256-af1bca0698297cc988febe00e1f61f6388f9a6b16354a6b1c857d547c794c182",
+    "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmEnemySplitter",
+    "foregroundBounds": {
+      "x": 225,
+      "y": 152,
+      "width": 433,
+      "height": 297
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

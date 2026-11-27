@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-b180e7a42b71791ee7c9d18de9ba3df7c83fd99f5f8af2301d7a2091e939c27f",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:03:20.678Z",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashCeremonySign",
+    "renderedProbe": {
+      "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/clashCeremonySign.png",
+      "sha256": "sha256-904a3a057c075b20c3c0897f61f9b891c4d7dda3c756360cfafb2b1c9351b491",
+      "assetHash": "sha256-b180e7a42b71791ee7c9d18de9ba3df7c83fd99f5f8af2301d7a2091e939c27f",
+      "checkedAt": "2026-11-26T06:03:20.678Z",
+      "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashCeremonySign"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

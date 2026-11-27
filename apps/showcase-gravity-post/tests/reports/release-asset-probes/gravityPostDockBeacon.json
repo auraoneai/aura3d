@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-08-23T19:59:44.679Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/gravityPostDockBeacon.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/gravityPostDockBeacon.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=gravityPostDockBeacon",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-08-23T19:59:44.679Z",
+    "sha256": "sha256-5803d4742cef60d3b1690128b399f3495246afbb0417d02dae27918559c5becc",
+    "assetHash": "sha256-171e21cba4f1cca3abeaaa58ec54c3e672274d719bd1e5a7318e3ef681c72a14",
+    "nonBlankPixels": 451200,
+    "colorBuckets": 47,
+    "foregroundBounds": {
+      "x": 212,
+      "y": 236,
+      "width": 392,
+      "height": 142
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=gravityPostDockBeacon",
+    "asset": {
+      "id": "gravityPostDockBeacon",
+      "typed": "assets.gravityPostDockBeacon",
+      "url": "/aura-assets/gravityPostDockBeacon.171e21cb.glb",
+      "hash": "sha256-171e21cba4f1cca3abeaaa58ec54c3e672274d719bd1e5a7318e3ef681c72a14"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 60,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 33579,
+      "colorBuckets": 120,
+      "foregroundBounds": {
+        "x": 212,
+        "y": 236,
+        "width": 392,
+        "height": 142
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-08-30T00:01:29.762Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/auroraExtractionBayBackdrop.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/auroraExtractionBayBackdrop.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=auroraExtractionBayBackdrop",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-08-30T00:01:29.761Z",
+    "sha256": "sha256-d9f024230871b07a69191af689b8ef353ebe6f309a0a44427197c5852016998a",
+    "assetHash": "sha256-23ba59592c969605e2647a5120da3c7582fd433af2c00e308c0f4a75bd772ff7",
+    "nonBlankPixels": 421563,
+    "colorBuckets": 96,
+    "foregroundBounds": {
+      "x": 125,
+      "y": 212,
+      "width": 502,
+      "height": 299
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=auroraExtractionBayBackdrop",
+    "asset": {
+      "id": "auroraExtractionBayBackdrop",
+      "typed": "assets.auroraExtractionBayBackdrop",
+      "url": "/aura-assets/auroraExtractionBayBackdrop.23ba5959.glb",
+      "hash": "sha256-23ba59592c969605e2647a5120da3c7582fd433af2c00e308c0f4a75bd772ff7"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 2,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 76087,
+      "colorBuckets": 395,
+      "foregroundBounds": {
+        "x": 125,
+        "y": 212,
+        "width": 502,
+        "height": 299
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

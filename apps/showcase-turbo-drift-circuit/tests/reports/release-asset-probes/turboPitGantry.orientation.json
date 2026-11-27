@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-c6fb5e66f0dfda53bfed4120abd5e4cdcc08b7aaaa46b5f76b3114c72f8dcab0",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:02:18.509Z",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboPitGantry",
+    "renderedProbe": {
+      "url": "../../tests/reports/turbo-drift-circuit/release-asset-probes/turboPitGantry.png",
+      "sha256": "sha256-b8434de63a560551c45e1ecd0377ad5482b98948e91ea97edd027ee8ad05cb0f",
+      "assetHash": "sha256-c6fb5e66f0dfda53bfed4120abd5e4cdcc08b7aaaa46b5f76b3114c72f8dcab0",
+      "checkedAt": "2026-11-26T06:02:18.509Z",
+      "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboPitGantry"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

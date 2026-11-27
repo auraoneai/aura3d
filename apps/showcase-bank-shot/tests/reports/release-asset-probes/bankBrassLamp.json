@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/bank-shot/release-asset-probes/bankBrassLamp.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankBrassLamp",
+    "checkedAt": "2026-11-26T06:32:54.224Z",
+    "sha256": "sha256-66ed3136706efc1d4694ee27495442bfdd538793f10a9afc82ab5a78704c0d97",
+    "assetHash": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 466086,
+    "colorBuckets": 41,
+    "foregroundBounds": {
+      "x": 200,
+      "y": 33,
+      "width": 438,
+      "height": 434
+    }
+  },
+  "evidence": {
+    "id": "bankBrassLamp",
+    "hash": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankBrassLamp",
+    "foregroundBounds": {
+      "x": 200,
+      "y": 33,
+      "width": 438,
+      "height": 434
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

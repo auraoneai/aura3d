@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:49:01.041Z",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolRadarTower",
+    "renderedProbe": {
+      "url": "../../tests/reports/patrol-wing/release-asset-probes/patrolRadarTower.png",
+      "sha256": "sha256-7d89859f5aa72f1b0461a50bd30f715f467f50495e3ebffb54f4069cf11fa10a",
+      "assetHash": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c",
+      "checkedAt": "2026-11-26T06:49:01.041Z",
+      "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolRadarTower"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

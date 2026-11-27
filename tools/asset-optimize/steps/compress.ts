@@ -27,5 +27,8 @@ export const stepCompress = recordStep("compress", async (doc, ctx) => {
   if (mode === "none") return;
 
   await MeshoptEncoder.ready;
-  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: "medium" }));
+  // gltf-transform's meshopt convenience transform quantizes WEIGHTS to 8 bits
+  // by default. That is visibly lossy on rigged characters and measurably
+  // increases skin stretch; use 16-bit normalized weights for skinned meshes.
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: "medium", ...(hasSkin ? { quantizeWeight: 16 } : {}) }));
 });

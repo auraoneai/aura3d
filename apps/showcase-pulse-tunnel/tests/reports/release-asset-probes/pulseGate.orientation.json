@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-41eb045a7357b0e1877686bc8347bec488c9e5d80318d1db15ffe285eee76405",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:31:06.577Z",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseGate",
+    "renderedProbe": {
+      "url": "../../tests/reports/pulse-tunnel/release-asset-probes/pulseGate.png",
+      "sha256": "sha256-d31f4c5c8b7e55aec52879bd122fdeb3e8d4c0d8e4085f7a197d6991a138bfbd",
+      "assetHash": "sha256-41eb045a7357b0e1877686bc8347bec488c9e5d80318d1db15ffe285eee76405",
+      "checkedAt": "2026-11-26T06:31:06.577Z",
+      "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseGate"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

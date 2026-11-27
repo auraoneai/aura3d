@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultTargetBank.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultTargetBank",
+    "checkedAt": "2026-11-26T06:32:47.942Z",
+    "sha256": "sha256-0752b74439d7106a2c089ba905dabff0a3f04cbd2a19a66efd660305fe29e2d4",
+    "assetHash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 437060,
+    "colorBuckets": 64,
+    "foregroundBounds": {
+      "x": 167,
+      "y": 39,
+      "width": 468,
+      "height": 443
+    }
+  },
+  "evidence": {
+    "id": "vaultTargetBank",
+    "hash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultTargetBank",
+    "foregroundBounds": {
+      "x": 167,
+      "y": 39,
+      "width": 468,
+      "height": 443
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

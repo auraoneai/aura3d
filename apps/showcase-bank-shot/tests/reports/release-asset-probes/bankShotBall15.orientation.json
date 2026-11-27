@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-7258fd47ead8029c0e91824286a248cdaca6572865b4b220424d747a9bcfb191",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-09-02T12:10:23.389Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=bankShotBall15",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/bankShotBall15.png",
+      "sha256": "sha256-f7753d5829bdd87b062235ec4cf93175702745d76369cd6c1d0c31c9a377ac1f",
+      "assetHash": "sha256-7258fd47ead8029c0e91824286a248cdaca6572865b4b220424d747a9bcfb191",
+      "checkedAt": "2026-09-02T12:10:23.389Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=bankShotBall15"
+    },
+    "messages": [
+      "The hash-bound original Bank Shot ball is presented +Y-up from above so its renderer-owned solid/stripe treatment and high-contrast top identity mark are inspectable. Live translation comes from the public Rapier sphere body; no angular simulation is inferred."
+    ]
+  }
+}

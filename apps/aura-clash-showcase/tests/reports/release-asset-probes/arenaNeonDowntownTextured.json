@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/arenaNeonDowntownTextured.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=arenaNeonDowntownTextured",
+    "checkedAt": "2026-11-26T06:02:59.128Z",
+    "sha256": "sha256-b231561909dc8754b62842a2e62ab61912d5885be61bccc47e721044a35a0a7c",
+    "assetHash": "sha256-312f2320db1f8c7057a5f3e90ee10fa7ff2f16acd8e14460fdb6041a8e985af1",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 441095,
+    "colorBuckets": 63,
+    "foregroundBounds": {
+      "x": 190,
+      "y": 28,
+      "width": 476,
+      "height": 454
+    }
+  },
+  "evidence": {
+    "id": "arenaNeonDowntownTextured",
+    "hash": "sha256-312f2320db1f8c7057a5f3e90ee10fa7ff2f16acd8e14460fdb6041a8e985af1",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=arenaNeonDowntownTextured",
+    "foregroundBounds": {
+      "x": 190,
+      "y": 28,
+      "width": 476,
+      "height": 454
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 135,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "hdr-msaa",
+        "quality": "auto",
+        "reason": "scene needs the HDR target: model asset has a transparent (BLEND) material",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

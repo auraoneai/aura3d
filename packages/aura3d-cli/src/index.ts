@@ -1845,7 +1845,7 @@ function validateAssetReadiness(profile: AuraAssetReadinessProfile, options: Ass
     const provenance = resolveAssetProvenance(asset, externalProvenance);
     const placeholderFree = !isPlaceholderAsset(asset, provenance);
     const licenseVerified = hasUsableLicenseEvidence(provenance);
-    const assetWarnings = [...asset.warnings];
+    const assetWarnings = [...(asset.warnings ?? [])];
     const readinessIssues = createAssetReadinessIssues(profile, asset);
     const profileTarget = gameProfile === "fighting-character" && profileTargetAssetIds.has(asset.id);
     const profileIssues = profileTarget
@@ -2453,8 +2453,15 @@ function createFightingCharacterReadinessIssues(
   return { failures, warnings };
 }
 
+// Manifest roles that are never a clip-driven character, whatever the id says (turboHeroCar, swarmHeroDrone...).
+const NON_CHARACTER_ROLES: ReadonlySet<string> = new Set(["vehicle", "prop", "set-dressing", "backdrop", "world", "environment", "track", "product", "weapon", "proxy", "hdri", "texture-set", "vfx-atlas", "audio", "abstract"]);
+
 function isCharacterLikeAsset(asset: AuraCliAssetEntry): boolean {
   if (asset.humanoid?.humanoid) return true;
+  // The id regex is a guess. It loses when inspection proved the model has no skin and the manifest declares a role
+  // that cannot carry character clips: a non-character role, or "enemy" on an unskinned mesh (a mech, drone, turret).
+  const skinCount = asset.skeleton?.skinCount ?? asset.humanoid?.skinCount;
+  if (skinCount === 0 && asset.role && (NON_CHARACTER_ROLES.has(asset.role) || asset.role === "enemy")) return false;
   return /fighter|player|opponent|enemy|hero|character|avatar|humanoid|npc|body|mara/i.test(asset.id);
 }
 
@@ -4246,11 +4253,11 @@ function createReleaseAssetQualityWarnings(projectDir: string, asset: AuraCliAss
       warnings.push(`${asset.id}: release primary model has extreme aspect/scale mismatch.`);
     }
   }
-  if (asset.materials.length === 0) warnings.push(`${asset.id}: release primary model has no material metadata.`);
+  if ((asset.materials ?? []).length === 0) warnings.push(`${asset.id}: release primary model has no material metadata.`);
   if (asset.materialMetadata?.some((material) => !material.visible || !material.readable)) {
     warnings.push(`${asset.id}: release primary model has invisible or unreadable material metadata.`);
   }
-  if (["glb", "gltf"].includes(asset.format) && asset.textures.length === 0) {
+  if (["glb", "gltf"].includes(asset.format) && (asset.textures ?? []).length === 0) {
     // PRD-05 Phase 0: the hash-bound flat-color evidence waiver is deleted.
     // The check fails unless the role's profile does not require PBR coverage
     // (G3 waived-by-role) or `artDirection` resolves to a `stylized-flat`

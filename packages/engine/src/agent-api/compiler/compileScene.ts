@@ -181,7 +181,9 @@ export function resolveMountCompressedTextureCapabilities(
       return {
         astc: gl.getExtension("WEBGL_compressed_texture_astc") !== null,
         bptc: gl.getExtension("EXT_texture_compression_bptc") !== null,
-        etc2: true,
+        // ETC2 is optional in WebGL2; probing also enables it on this (the renderer's) context, which
+        // Chrome/ANGLE requires before an ETC2 upload succeeds.
+        etc2: gl.getExtension("WEBGL_compressed_texture_etc") !== null,
         s3tc: gl.getExtension("WEBGL_compressed_texture_s3tc") !== null,
         s3tcSrgb: gl.getExtension("WEBGL_compressed_texture_s3tc_srgb") !== null
       };

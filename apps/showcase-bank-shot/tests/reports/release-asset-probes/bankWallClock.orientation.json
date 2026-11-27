@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-07b66e2b9c33bcb85b2809e74dbedd65b3d678107d9da68a554f7a076f6b5bab",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:33:05.147Z",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankWallClock",
+    "renderedProbe": {
+      "url": "../../tests/reports/bank-shot/release-asset-probes/bankWallClock.png",
+      "sha256": "sha256-e9765506ca06cc8f5f6fcc41e3ad215dac7a63b20ee2fb32fe580919a05578ed",
+      "assetHash": "sha256-07b66e2b9c33bcb85b2809e74dbedd65b3d678107d9da68a554f7a076f6b5bab",
+      "checkedAt": "2026-11-26T06:33:05.147Z",
+      "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankWallClock"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

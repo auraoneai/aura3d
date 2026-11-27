@@ -1,0 +1,51 @@
+{
+  "game": "bank-shot",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "bankBrassLamp",
+      "subject": "long brass billiards table lamp with three green shades, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "length": 1.8
+      }
+    },
+    {
+      "key": "bankLoungeChair",
+      "subject": "walnut leather billiards hall lounge chair, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 1.1
+      }
+    },
+    {
+      "key": "bankWallClock",
+      "subject": "classic round billiards hall wall clock with blank face and brass rim, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 0.75
+      }
+    },
+    {
+      "key": "bankCueRack",
+      "subject": "walnut wall cue rack with brass clips, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 1.8
+      }
+    },
+    {
+      "key": "bankChalkSet",
+      "subject": "small billiards chalk and rack accessory set, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 0.35
+      }
+    }
+  ]
+}

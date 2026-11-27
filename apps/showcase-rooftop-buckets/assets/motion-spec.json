@@ -1,0 +1,43 @@
+{
+  "game": "rooftop-buckets-defender",
+  "onto": "assets/idol/rooftopDefenderA.glb",
+  "outGlb": "assets/motion/rooftopDefenderA.animated.glb",
+  "clips": [
+    {
+      "key": "idle",
+      "prompt": "basketball defender low athletic stance idle",
+      "duration": 2.2,
+      "loop": true
+    },
+    {
+      "key": "defensiveSlide",
+      "prompt": "basketball defensive lateral slide, low and wide",
+      "duration": 1.6,
+      "loop": true
+    },
+    {
+      "key": "jumpBlock",
+      "prompt": "basketball defender jumps vertically for a block attempt",
+      "duration": 1.2,
+      "loop": false
+    },
+    {
+      "key": "rebound",
+      "prompt": "basketball defender jumps to secure a rebound",
+      "duration": 1.5,
+      "loop": false
+    },
+    {
+      "key": "contest",
+      "prompt": "basketball defender closeout with one hand high",
+      "duration": 1.5,
+      "loop": false
+    },
+    {
+      "key": "celebrate",
+      "prompt": "defender celebration after a stop",
+      "duration": 2,
+      "loop": false
+    }
+  ]
+}

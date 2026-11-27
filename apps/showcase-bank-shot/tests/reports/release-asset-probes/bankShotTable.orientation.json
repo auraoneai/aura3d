@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+X",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-612bc413d945c69a70cb62da758216e3d739bc56a9508e955eba9f79a4e90fac",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-09-02T12:09:14.518Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=bankShotTable",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/bankShotTable.png",
+      "sha256": "sha256-d9dd8199e9723d4b3923dcb2091768a88557b4064266a4827c0992ad2596399e",
+      "assetHash": "sha256-612bc413d945c69a70cb62da758216e3d739bc56a9508e955eba9f79a4e90fac",
+      "checkedAt": "2026-09-02T12:09:14.518Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=bankShotTable"
+    },
+    "messages": [
+      "The original metre-scale Bank Shot table is presented +Y-up with its long play axis along +X. This proves static table, rail, felt, leg, and six mouth readability only; contacts and pocket truth are separately route-tested."
+    ]
+  }
+}

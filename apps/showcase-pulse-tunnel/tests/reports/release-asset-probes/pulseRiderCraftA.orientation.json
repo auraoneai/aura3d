@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-910e59fe99379d9e689ab9eab95b523b43e073235091a7a1c0c42025455ebde8",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:31:14.346Z",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseRiderCraftA",
+    "renderedProbe": {
+      "url": "../../tests/reports/pulse-tunnel/release-asset-probes/pulseRiderCraftA.png",
+      "sha256": "sha256-f9724989e72df904d8e25f39b848da4af878bfd15af56f80835f13e023055d58",
+      "assetHash": "sha256-910e59fe99379d9e689ab9eab95b523b43e073235091a7a1c0c42025455ebde8",
+      "checkedAt": "2026-11-26T06:31:14.346Z",
+      "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseRiderCraftA"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

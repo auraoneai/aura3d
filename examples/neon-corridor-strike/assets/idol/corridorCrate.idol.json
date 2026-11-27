@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "neon-corridor-strike",
+  "key": "corridorCrate",
+  "generatedAt": "2026-11-25T16:27:35.230Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21382-fa63-7c40-892a-5ee901a0edf7",
+      "prompt": "reinforced industrial equipment crate with metal ribs and latch, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21385-baba-75d2-8736-a9fdd5c4c4c0",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1317426,
+        "num_faces": 2634912,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "reinforced industrial equipment crate with metal ribs and latch, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "maxDim": 1.1
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.098,
+    "size": [
+      1.1,
+      0.801,
+      0.856
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3564612,
+    "after": 2253996
+  },
+  "finalGlb": "assets/idol/corridorCrate.glb",
+  "sizeBytes": 2253996,
+  "preview": ".aura3d/fal/neon-corridor-strike/corridorCrate/views.png",
+  "work": ".aura3d/fal/neon-corridor-strike/corridorCrate",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

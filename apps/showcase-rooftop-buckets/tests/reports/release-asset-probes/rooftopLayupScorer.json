@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-09-01T13:35:50.445Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/rooftopLayupScorer.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/rooftopLayupScorer.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopLayupScorer",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-09-01T13:35:50.445Z",
+    "sha256": "sha256-d4008346e385545c7367fda00421a8a3ea7fd2bca6ab42b5b2ff2b25b3107b2c",
+    "assetHash": "sha256-03a093f24ef11e534a39278710db5a56111eaf2bb093264683cd1c44a6d0ed4a",
+    "nonBlankPixels": 451199,
+    "colorBuckets": 50,
+    "foregroundBounds": {
+      "x": 237,
+      "y": 214,
+      "width": 289,
+      "height": 304
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopLayupScorer",
+    "asset": {
+      "id": "rooftopLayupScorer",
+      "typed": "assets.rooftopLayupScorer",
+      "url": "/aura-assets/rooftopLayupScorer.03a093f2.glb",
+      "hash": "sha256-03a093f24ef11e534a39278710db5a56111eaf2bb093264683cd1c44a6d0ed4a"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 27,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 13744,
+      "colorBuckets": 160,
+      "foregroundBounds": {
+        "x": 237,
+        "y": 214,
+        "width": 289,
+        "height": 304
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

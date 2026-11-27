@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "skyline-runner",
+  "key": "skylineLandmark",
+  "generatedAt": "2026-11-25T16:21:20.865Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a2137d-069f-7c21-9464-749061c224b4",
+      "prompt": "stylized sunrise skyline landmark tower cluster, crisp architectural silhouette, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2137e-879c-7072-83a8-c678be80e7b6",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1050018,
+        "num_faces": 2100192,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "stylized sunrise skyline landmark tower cluster, crisp architectural silhouette, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "set-dressing",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "set-dressing",
+    "size": {
+      "height": 18
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 17.931,
+    "size": [
+      20.004,
+      18,
+      20.179
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3694092,
+    "after": 1953420
+  },
+  "finalGlb": "assets/idol/skylineLandmark.glb",
+  "sizeBytes": 1953420,
+  "preview": ".aura3d/fal/skyline-runner/skylineLandmark/views.png",
+  "work": ".aura3d/fal/skyline-runner/skylineLandmark",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

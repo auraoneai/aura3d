@@ -1,0 +1,23 @@
+{
+  "id": "rooftop-buckets-vernacular-pbr",
+  "shading": "pbr",
+  "genre": "rooftop action puzzler",
+  "fantasy": "Weathered urban rooftopscape \u2014 terracotta and tar-paper roofing, painted metal buckets and vents, laundry-line vernacular detail, warm late-afternoon sun.",
+  "palette": {
+    "primary": [
+      "#ea580c",
+      "#ffd24d",
+      "#1e293b"
+    ],
+    "accent": "#ffd24d",
+    "warning": "#38bdf8"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": [
+    "rooftops-vernacular",
+    "props-buckets",
+    "urban-detail"
+  ],
+  "notes": "PBR metallic/roughness with baked occlusion where present; emissive accents are small functional lights. Generated fal.ai Idol assets keep truthful generation provenance."
+}

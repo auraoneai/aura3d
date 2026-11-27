@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+X",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-28T18:41:50.899Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPlane",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/patrolWingPlane.png",
+      "sha256": "sha256-507dcb104ffa25b1698b589785c614908d992904ae7ef302b384e27a6c5ad077",
+      "assetHash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade",
+      "checkedAt": "2026-08-28T18:41:50.899Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPlane"
+    },
+    "messages": [
+      "The original Patrol Wing cream/red aircraft is presented +Y-up with its authored nose facing +X. Route-local arcade response, collision, and landing classification are separately tested; this probe makes no aerodynamic claim."
+    ]
+  }
+}

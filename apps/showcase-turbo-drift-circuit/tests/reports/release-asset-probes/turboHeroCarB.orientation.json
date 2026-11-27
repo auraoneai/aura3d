@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-275f507778953ac1a1944734f302fb8b9df312d7e1506d08d00cee5ec509313b",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:02:11.651Z",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboHeroCarB",
+    "renderedProbe": {
+      "url": "../../tests/reports/turbo-drift-circuit/release-asset-probes/turboHeroCarB.png",
+      "sha256": "sha256-713dcaa5648ed9183ad7502c40bf9151c5d2dd3d3a7e65d064c6aaf059fa6f3a",
+      "assetHash": "sha256-275f507778953ac1a1944734f302fb8b9df312d7e1506d08d00cee5ec509313b",
+      "checkedAt": "2026-11-26T06:02:11.651Z",
+      "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboHeroCarB"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

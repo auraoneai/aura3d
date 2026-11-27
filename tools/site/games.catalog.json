@@ -503,6 +503,278 @@
     "detail": "Drawing or loosing an arrow while airborne triggers a brief time-scale drop in the fixed-step simulation, giving the player room to line up a headshot before landing.",
     "source": "apps/showcase-ramayan/src/sim.ts"
    }
+  },
+  {
+   "appFolder": "showcase-turbo-drift-circuit",
+   "previewSlug": "turbo-drift-circuit",
+   "url": "/apps/showcase-turbo-drift-circuit/",
+   "title": "Turbo Drift Circuit",
+   "genre": "racing",
+   "verification": "playable",
+   "evidenceFolder": "turbo-drift-circuit",
+   "text": "Open-wheel club-circuit duel at golden hour: three laps against one cobalt rival and your own best-lap ghost, on a banked, kerbed procedural circuit.",
+   "guide": {
+    "summary": "Take the inside line through the banked bend and stay a car length ahead of the rival.",
+    "heading": "Why the cars stay on the road",
+    "detail": "The race rules step on a fixed 60 Hz clock and the cars are drawn between steps, so the duel plays at the same speed on 60, 120 and 144 Hz displays. The drivable surface is built from the same triangles as the drawn road.",
+    "source": "apps/showcase-turbo-drift-circuit/src/present-motion.ts"
+   }
+  },
+  {
+   "appFolder": "aura-clash-showcase",
+   "previewSlug": "parapet-duel",
+   "url": "/apps/parapet-duel/",
+   "title": "Parapet Duel",
+   "genre": "action",
+   "verification": "playable",
+   "evidenceFolder": "aura-clash-arena",
+   "text": "A graphic-poster rooftop duel: footwork, short strings and guarded returns between two rigged fighters, ending in a KO freeze with an in-world K O.",
+   "guide": {
+    "summary": "Read the gap, step in for a two-hit string, then guard the return.",
+    "heading": "How the KO freeze works",
+    "detail": "The fight sim freezes on the knockout while the fighters' clips keep running on real time, so the loser falls and stays down and the title rises over the stage.",
+    "source": "apps/aura-clash-showcase/src/v2/boot.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-neon-corridor-strike",
+   "previewSlug": "neon-corridor-strike",
+   "url": "/apps/showcase-neon-corridor-strike/",
+   "title": "Neon Corridor Strike",
+   "genre": "action",
+   "verification": "playable",
+   "evidenceFolder": "neon-corridor-strike",
+   "text": "A short authored service-deck run: wardens behind bulkheads, line-of-sight shots, a ten-round magazine and reloads in cover.",
+   "guide": {
+    "summary": "Peek the bulkhead, put two shots on the warden you can see, and reload in cover.",
+    "heading": "Why every shot needs a sight line",
+    "detail": "Movement, shots and warden vision all read the same cover list, so nothing can be hit through a bulkhead and wardens only fire at a player they can see.",
+    "source": "examples/neon-corridor-strike/src/rules.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-blockfall-reactor",
+   "previewSlug": "blockfall-reactor",
+   "url": "/apps/showcase-blockfall-reactor/",
+   "title": "Blockfall Reactor",
+   "genre": "arcade",
+   "verification": "playable",
+   "evidenceFolder": "blockfall-reactor",
+   "text": "A falling-block puzzle inside a reactor cabinet: clear lines to vent the core before the stack overheats.",
+   "guide": {
+    "summary": "Clear four rows at once to discharge the core.",
+    "heading": "Smooth pieces on a 30 Hz rule set",
+    "detail": "The rules tick at 30 Hz; the falling piece glides between cells at the display rate, so it never jumps on a fast screen.",
+    "source": "apps/showcase-blockfall-reactor/src/present.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-skyline-runner",
+   "previewSlug": "skyline-runner",
+   "url": "/apps/showcase-skyline-runner/",
+   "title": "Skyline Runner",
+   "genre": "platformer",
+   "verification": "playable",
+   "evidenceFolder": "skyline-runner",
+   "text": "Side-on rooftop relay at sunrise through three named districts, racing a ghost of your best run.",
+   "guide": {
+    "summary": "Leap the longest gap against the sunrise and land the relay.",
+    "heading": "One rise, not two",
+    "detail": "The jump clip's baked hip lift is removed on airborne beats so the simulation's arc is the only vertical motion.",
+    "source": "apps/showcase-skyline-runner/src/hero-pose.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-neon-swarm",
+   "previewSlug": "neon-swarm",
+   "url": "/apps/showcase-neon-swarm/",
+   "title": "Neon Swarm",
+   "genre": "arcade",
+   "verification": "playable",
+   "evidenceFolder": "neon-swarm",
+   "text": "Top-down wave arena against hundreds of drones; the finale drops a 320-drone ring around you.",
+   "guide": {
+    "summary": "Kite the swarm, hold your burst until the ring closes, then clear it.",
+    "heading": "Hundreds of drones in a few draws",
+    "detail": "Drones are instanced from pools sized to the measured peak, so the 300-drone finale stays inside the draw budget.",
+    "source": "apps/showcase-neon-swarm/src/gameplay/waves.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-aurora-lander",
+   "previewSlug": "aurora-lander",
+   "url": "/apps/showcase-aurora-lander/",
+   "title": "Aurora Lander",
+   "genre": "arcade",
+   "verification": "playable",
+   "evidenceFolder": "aurora-lander",
+   "text": "Thrust a lander down through the aurora and set it on a lit research pad.",
+   "guide": {
+    "summary": "Kill your sideways drift before the pad, then feather the thrust.",
+    "heading": "Drawn between steps",
+    "detail": "The lander's pose is interpolated between simulation steps so the descent stays smooth at any refresh rate.",
+    "source": "apps/showcase-aurora-lander/src/present-motion.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-gravity-post",
+   "previewSlug": "gravity-post",
+   "url": "/apps/showcase-gravity-post/",
+   "title": "Gravity Post",
+   "genre": "arcade",
+   "verification": "playable",
+   "evidenceFolder": "gravity-post",
+   "text": "Slingshot a postal capsule round planets and dock it at the station.",
+   "guide": {
+    "summary": "Use the planet's pull to bend the capsule into the dock.",
+    "heading": "A smooth coast",
+    "detail": "The pod coasts in 1/120 s steps and is drawn blended between them, so it never stalls on a 144 Hz display.",
+    "source": "apps/showcase-gravity-post/src/gameplay/pod.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-courier-rush",
+   "previewSlug": "rain-relay-dispatch",
+   "url": "/apps/rain-relay-dispatch/",
+   "title": "Rain Relay Dispatch",
+   "genre": "racing",
+   "verification": "playable",
+   "evidenceFolder": "courier-rush",
+   "text": "Rain-night dispatch in a neon city: thread two lanes of traffic, pick up parcels at the docks and deliver before the timer.",
+   "guide": {
+    "summary": "Pick up at the canal stand, then take the depot lane through traffic.",
+    "heading": "Keeping the camera clear",
+    "detail": "The chase camera tests every pole, dock post and sign between it and the van and pulls in or rises past them.",
+    "source": "apps/showcase-courier-rush/src/main.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-pulse-tunnel",
+   "previewSlug": "pulse-tunnel",
+   "url": "/apps/showcase-pulse-tunnel/",
+   "title": "Pulse Tunnel",
+   "genre": "platformer",
+   "verification": "playable",
+   "evidenceFolder": "pulse-tunnel",
+   "text": "A tunnel graze runner in four musical sections: switch lanes and graze the gates on the beat.",
+   "guide": {
+    "summary": "Graze the gate on the beat for the bonus.",
+    "heading": "Four stems, one clock",
+    "detail": "Gates are spawned from a beat clock shared with the four-stem mixer, with a deterministic pattern fallback.",
+    "source": "apps/showcase-pulse-tunnel/src/gameplay/beat-clock.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-mech-hangar",
+   "previewSlug": "mech-hangar",
+   "url": "/apps/showcase-mech-hangar/",
+   "title": "Mech Hangar",
+   "genre": "action",
+   "verification": "playable",
+   "evidenceFolder": "mech-hangar",
+   "text": "Assemble a mech on the turntable, walk it out and win a short duel in the pit.",
+   "guide": {
+    "summary": "Seat every part, then step back between strikes.",
+    "heading": "A hangar that never stands still",
+    "detail": "Between strikes the mechs shift weight and scan, the pit crane traverses and the turntable keeps turning.",
+    "source": "apps/showcase-mech-hangar/src/present-motion.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-vault-breakers",
+   "previewSlug": "vault-breakers",
+   "url": "/apps/showcase-vault-breakers/",
+   "title": "Vault Breakers",
+   "genre": "arcade",
+   "verification": "playable",
+   "evidenceFolder": "vault-breakers",
+   "text": "Black-lacquer pinball: clear the target banks to swing the vault door open and release multiball.",
+   "guide": {
+    "summary": "Clear five banks and the vault opens.",
+    "heading": "Physics at the right speed",
+    "detail": "The table turns frame time into whole physics steps, so the ball plays at the same speed on 60, 120 and 144 Hz screens.",
+    "source": "apps/showcase-vault-breakers/src/gameplay/frame-clock.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-bank-shot",
+   "previewSlug": "bank-shot",
+   "url": "/apps/showcase-bank-shot/",
+   "title": "Bank Shot",
+   "genre": "sports",
+   "verification": "playable",
+   "evidenceFolder": "bank-shot",
+   "text": "Pool under a brass lamp: line up the cue, draw back and bank the rack.",
+   "guide": {
+    "summary": "Aim, draw back, and strike with the right power.",
+    "heading": "Felt that stops the ball",
+    "detail": "Cloth rolling resistance stops balls in one to three seconds, and the physics steps on real time with each ball drawn between steps.",
+    "source": "apps/showcase-bank-shot/src/gameplay/table.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-patrol-wing",
+   "previewSlug": "patrol-wing",
+   "url": "/apps/showcase-patrol-wing/",
+   "title": "Patrol Wing",
+   "genre": "racing",
+   "verification": "playable",
+   "evidenceFolder": "patrol-wing",
+   "text": "Dieselpunk patrol flights: fly the beacon ring, land on the pad and earn a grade.",
+   "guide": {
+    "summary": "Hold the ring line, then flare onto the pad.",
+    "heading": "Alive on the pad",
+    "detail": "After touchdown the propeller winds down and the plane rolls out while the grade is shown.",
+    "source": "apps/showcase-patrol-wing/src/landed-motion.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-gallery-shift",
+   "previewSlug": "gallery-shift",
+   "url": "/apps/showcase-gallery-shift/",
+   "title": "Gallery Shift",
+   "genre": "action",
+   "verification": "playable",
+   "evidenceFolder": "gallery-shift",
+   "text": "A two-floor museum heist: hide behind plinths while guard lights pass, lift the exhibits and escape.",
+   "guide": {
+    "summary": "Wait behind the plinth until the light passes, then move on the guard's back-turn.",
+    "heading": "Fair stealth",
+    "detail": "Guards, cameras and lasers follow the same detection rules for the player and the autopilot; cover counts only when the shoulders are hidden too.",
+    "source": "apps/showcase-gallery-shift/src/gameplay/plan.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-deep-recovery",
+   "previewSlug": "deep-recovery",
+   "url": "/apps/showcase-deep-recovery/",
+   "title": "Deep Recovery",
+   "genre": "arcade",
+   "verification": "playable",
+   "evidenceFolder": "deep-recovery",
+   "text": "Underwater salvage down a terraced trench: ping sonar, find the wrecks and winch the cargo to the buoy.",
+   "guide": {
+    "summary": "Ping the sonar and follow the ring of returns to the wreck.",
+    "heading": "One seabed",
+    "detail": "One terrain table draws the trench and drives the collision, so the sub can never pass through the visible seabed.",
+    "source": "apps/showcase-deep-recovery/src/gameplay/seabed.ts"
+   }
+  },
+  {
+   "appFolder": "showcase-rooftop-buckets",
+   "previewSlug": "rooftop-buckets",
+   "url": "/apps/showcase-rooftop-buckets/",
+   "title": "Rooftop Buckets",
+   "genre": "sports",
+   "verification": "playable",
+   "evidenceFolder": "rooftop-buckets",
+   "text": "Shooting heats against the clock on a sodium-lit rooftop court, with a gold-ball finale on the buzzer.",
+   "guide": {
+    "summary": "Sink the gold ball as the buzzer sounds.",
+    "heading": "A ball you can see",
+    "detail": "The ball is drawn at its real 24 cm size and blended between physics steps.",
+    "source": "apps/showcase-rooftop-buckets/src/gameplay/shot.ts"
+   }
   }
  ]
 }

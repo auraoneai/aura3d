@@ -84,37 +84,38 @@ const showcaseRoutes = [
   "showcase-splat-turf",
   "showcase-polarity-orbs",
   "showcase-beat-hopper",
-  "showcase-ramayan"
+  "showcase-ramayan",
+  "showcase-turbo-drift-circuit",
+  "aura-clash-showcase",
+  "showcase-neon-corridor-strike",
+  "showcase-blockfall-reactor",
+  "showcase-skyline-runner",
+  "showcase-neon-swarm",
+  "showcase-aurora-lander",
+  "showcase-gravity-post",
+  "showcase-courier-rush",
+  "showcase-pulse-tunnel",
+  "showcase-mech-hangar",
+  "showcase-vault-breakers",
+  "showcase-bank-shot",
+  "showcase-patrol-wing",
+  "showcase-gallery-shift",
+  "showcase-deep-recovery",
+  "showcase-rooftop-buckets"
 ];
 
 const retiredPrototypeRoutes = [
-  "aura-clash-showcase",
-  "showcase-blockfall-reactor",
   "showcase-turbo-ball",
   "showcase-bean-brawl-race",
   "showcase-kart-havoc",
-  "showcase-bank-shot",
-  "showcase-aurora-lander",
-  "showcase-vault-breakers",
   "showcase-product-configurator",
   "showcase-smart-city-control",
   "showcase-cinematic-architecture",
   "showcase-digital-twin-ops",
   "showcase-data-galaxy",
   "showcase-webgpu-particle-lab",
-  "showcase-skyline-runner",
   "showcase-siege-golf",
-  "showcase-mech-hangar",
-  "showcase-patrol-wing",
-  "showcase-turbo-drift-circuit",
-  "showcase-gravity-post",
-  "showcase-neon-swarm",
-  "showcase-courier-rush",
   "showcase-orbital-defense",
-  "showcase-pulse-tunnel",
-  "showcase-gallery-shift",
-  "showcase-deep-recovery",
-  "showcase-rooftop-buckets",
   "loader-gltf-variants",
   "loader-obj",
   "texture-anisotropy",
@@ -156,6 +157,38 @@ const supersededPublicRoutes = [
   "showcase-public-platformer-presentation-proof"
 ];
 const reservedAliasRoutes = [...retiredPrototypeRoutes, ...supersededPublicRoutes, "aura-clash"];
+
+
+function syncCatalogueDrivenPublicRoutes(catalog) {
+  // Catalog admission is the point at which a retired prototype becomes public.
+  // Include catalogued app folders in the build set, then remove them from the
+  // retired redirect/deletion list. Until admission the hard-coded retirement
+  // behavior is unchanged.
+  for (const game of catalog.games ?? []) {
+    const folder = typeof game?.appFolder === "string" ? game.appFolder.trim() : "";
+    if (folder && !publicRoutes.includes(folder) && existsSync(path.join(repoRoot, "apps", folder))) {
+      publicRoutes.push(folder);
+    }
+  }
+  // A catalogued folder must not also be on the retired list (it would be redirected away after the build).
+  const cataloguedFolders = new Set((catalog.games ?? []).map((game) => game?.appFolder).filter(Boolean));
+  const stillRetired = retiredPrototypeRoutes.filter((route) => cataloguedFolders.has(route));
+  if (stillRetired.length) throw new Error(`catalogued games are still in retiredPrototypeRoutes: ${stillRetired.join(", ")}`);
+}
+
+function dropRedirectRulesForCataloguedRoutes(existing, catalog) {
+  const cataloguedPaths = new Set((catalog.games ?? [])
+    .map((game) => typeof game?.url === "string" ? game.url.trim().replace(/\/+$/, "") : "")
+    .filter(Boolean));
+  if (cataloguedPaths.size === 0) return existing;
+  return existing.split("\n").filter((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) return true;
+    const from = trimmed.split(/\s+/)[0] ?? "";
+    const normalized = from.replace(/\/\*$/, "").replace(/\/+$/, "");
+    return !cataloguedPaths.has(normalized);
+  }).join("\n");
+}
 
 const requiredPublicGameEngineHelpers = [
   "racingRoadMesh",
@@ -735,7 +768,7 @@ function copyRouteLocalAuraAssets(route) {
   copyMissingOnly(source, target, rootAuraAssets);
 }
 
-export function assertBuiltRoutes(onlyRoute = undefined, outDir = distDir) {
+export function assertBuiltRoutes(onlyRoute = undefined, outDir = distDir, catalog = readJson(path.join(repoRoot, "tools", "site", "games.catalog.json"))) {
   if (onlyRoute) {
     // Single-route build: dist may hold other routes' stale output, so only this route is checked and nothing else
     // (retired redirects, `showcase-index`) is written or required.
@@ -792,10 +825,10 @@ export function assertBuiltRoutes(onlyRoute = undefined, outDir = distDir) {
 
   const retiredRedirectPaths = [
     ...retiredPrototypeRoutes.map((route) => `/apps/${route}`),
-    "/showcase/aura-clash/playable", "/showcase/aura-clash", "/apps/aura-clash", "/examples/neon-corridor-strike"
+    "/showcase/aura-clash/playable", "/showcase/aura-clash", "/apps/aura-clash"
   ];
   const builtRedirects = path.join(distDir, "_redirects");
-  const existing = existsSync(builtRedirects) ? readFileSync(builtRedirects, "utf8") : "";
+  const existing = dropRedirectRulesForCataloguedRoutes(existsSync(builtRedirects) ? readFileSync(builtRedirects, "utf8") : "", catalog);
   const rules = retiredRedirectPaths.flatMap((from) => [`${from} /apps/showcase-index/ 301`, `${from}/ /apps/showcase-index/ 301`])
     .filter((rule) => !existing.split("\n").some((line) => line.trim().startsWith(rule.split(" ")[0] + " ")));
   if (rules.length) {
@@ -810,9 +843,10 @@ export function assertBuiltRoutes(onlyRoute = undefined, outDir = distDir) {
 }
 
 export function main() {
-  const onlyRoute = resolveOnlyRoute();
   assertEngineBuildContract();
   const catalog = readJson(path.join(repoRoot, "tools", "site", "games.catalog.json"));
+  syncCatalogueDrivenPublicRoutes(catalog);
+  const onlyRoute = resolveOnlyRoute();
   // Validate catalog paths/collisions before starting the expensive Vite build.
   catalogRouteAliases(catalog, publicRoutes, reservedAliasRoutes);
   const showcaseAssetBaseUrl = resolveShowcaseAssetBaseUrl();
@@ -841,7 +875,7 @@ export function main() {
     } else if (!onlyRoute || !existsSync(path.join(distDir, "aura-assets"))) {
       copyAuraAssets(onlyRoute);
     }
-    assertBuiltRoutes(onlyRoute);
+    assertBuiltRoutes(onlyRoute, distDir, catalog);
     let aliases;
     if (!onlyRoute) {
       aliases = buildCatalogRouteAliases({ catalog, routes: publicRoutes, reservedRoutes: reservedAliasRoutes, rootDir: repoRoot, outDir: distDir });

@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-468426dcc37615b0d5554966a5db20cbd4fb6bbc154153f5a7492143a8524575",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:59.990Z",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankCueRack",
+    "renderedProbe": {
+      "url": "../../tests/reports/bank-shot/release-asset-probes/bankCueRack.png",
+      "sha256": "sha256-b803b61128b17ea79e86ebdd84c37fc64d012ecb255293433b6e8ab7273e663d",
+      "assetHash": "sha256-468426dcc37615b0d5554966a5db20cbd4fb6bbc154153f5a7492143a8524575",
+      "checkedAt": "2026-11-26T06:32:59.990Z",
+      "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankCueRack"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/courier-rush/release-asset-probes/trafficHatch.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-courier-rush-harness?asset=trafficHatch",
+    "checkedAt": "2026-11-26T06:19:30.147Z",
+    "sha256": "sha256-e835596344358a620d2218b885e89efdb42637fa0bd92e786a2acaa450493f80",
+    "assetHash": "sha256-14934bfe3cf97fbef751704ca41b8aff03457969d45f60c898a15ae9b13dd288",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 450499,
+    "colorBuckets": 30,
+    "foregroundBounds": {
+      "x": 126,
+      "y": 75,
+      "width": 504,
+      "height": 408
+    }
+  },
+  "evidence": {
+    "id": "trafficHatch",
+    "hash": "sha256-14934bfe3cf97fbef751704ca41b8aff03457969d45f60c898a15ae9b13dd288",
+    "route": "tests/browser/r17-probe-courier-rush-harness?asset=trafficHatch",
+    "foregroundBounds": {
+      "x": 126,
+      "y": 75,
+      "width": 504,
+      "height": 408
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

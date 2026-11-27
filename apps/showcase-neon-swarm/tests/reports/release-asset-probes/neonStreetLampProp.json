@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-08-23T18:56:20.075Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/neonStreetLampProp.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/neonStreetLampProp.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=neonStreetLampProp",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-08-23T18:56:20.075Z",
+    "sha256": "sha256-99d87043b12ed3575c80ab4859fac5b5f83499e2329d3a33ee2fe356782c2756",
+    "assetHash": "sha256-1c0ed5ac46e535406f00a485c38d9fdbf1618a29b0a84647120cb76c6f8c4d8c",
+    "nonBlankPixels": 450899,
+    "colorBuckets": 83,
+    "foregroundBounds": {
+      "x": 260,
+      "y": 149,
+      "width": 221,
+      "height": 451
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=neonStreetLampProp",
+    "asset": {
+      "id": "neonStreetLampProp",
+      "typed": "assets.neonStreetLampProp",
+      "url": "/aura-assets/neonStreetLampProp.1c0ed5ac.glb",
+      "hash": "sha256-1c0ed5ac46e535406f00a485c38d9fdbf1618a29b0a84647120cb76c6f8c4d8c"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 48,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 23743,
+      "colorBuckets": 216,
+      "foregroundBounds": {
+        "x": 260,
+        "y": 149,
+        "width": 221,
+        "height": 451
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-6ebed2bc98fa62f4750afd35707a7be6fbb1dac770b7c89fa7310d867c774023",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-24T00:27:18.382Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopRim",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/rooftopRim.png",
+      "sha256": "sha256-cbaee47b370e58138cf0014bd7bb787dad3526d1238e120cb477a515a7080408",
+      "assetHash": "sha256-6ebed2bc98fa62f4750afd35707a7be6fbb1dac770b7c89fa7310d867c774023",
+      "checkedAt": "2026-08-24T00:27:18.382Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopRim"
+    },
+    "messages": [
+      "The hash-bound original Rooftop Buckets rim is presented +Y-up from an elevated readable angle. The probe proves the prop only; composed contact and scoring authority remain route-local."
+    ]
+  }
+}

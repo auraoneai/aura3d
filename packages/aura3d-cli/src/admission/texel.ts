@@ -17,6 +17,11 @@
  * Untextured materials contribute no triangles to the report (G3/G5 already
  * cover missing textures).
  */
+
+import { NodeIO, type Accessor, type Document, type Node } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { MeshoptDecoder } from "meshoptimizer";
+
 import type { AdmissionGltfJson } from "./glb.js";
 
 export interface TexelCamera {
@@ -232,5 +237,131 @@ export function measureTexelDensity(json: AdmissionGltfJson, bin: Buffer | undef
     texelsPerMeterP50: median,
     camera,
     textureSize: medianSize
+  };
+}
+
+
+let meshoptDecoderReady: Promise<unknown> | undefined;
+async function texelIo(): Promise<NodeIO> {
+  meshoptDecoderReady ??= MeshoptDecoder.ready;
+  await meshoptDecoderReady;
+  return new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
+}
+
+function decodedAccessorArray(accessor: Accessor): ArrayLike<number> {
+  const array = accessor.getArray() ?? [];
+  if (!accessor.getNormalized()) return array;
+  const type = accessor.getComponentType();
+  const scale = type === 5121 ? 255 : type === 5123 ? 65535 : type === 5120 ? 127 : type === 5122 ? 32767 : 1;
+  const out = new Float32Array(array.length);
+  for (let i = 0; i < array.length; i++) {
+    const v = array[i] ?? 0;
+    out[i] = type === 5120 || type === 5122 ? Math.max(v / scale, -1) : v / scale;
+  }
+  return out;
+}
+
+function transformPoint(m: readonly number[], p: readonly [number, number, number]): readonly [number, number, number] {
+  const [x, y, z] = p;
+  return [
+    (m[0] ?? 0) * x + (m[4] ?? 0) * y + (m[8] ?? 0) * z + (m[12] ?? 0),
+    (m[1] ?? 0) * x + (m[5] ?? 0) * y + (m[9] ?? 0) * z + (m[13] ?? 0),
+    (m[2] ?? 0) * x + (m[6] ?? 0) * y + (m[10] ?? 0) * z + (m[14] ?? 0),
+  ];
+}
+
+function sceneMeshNodes(doc: Document): Node[] {
+  const out: Node[] = [];
+  const visit = (node: Node): void => {
+    if (node.getMesh()) out.push(node);
+    for (const child of node.listChildren()) visit(child);
+  };
+  for (const scene of doc.getRoot().listScenes()) for (const child of scene.listChildren()) visit(child);
+  return out;
+}
+
+/**
+ * Decoded meshopt/KHR_mesh_quantization-aware G2 measurement. The legacy
+ * dependency-free reader above intentionally remains for source/uncompressed
+ * fixtures; release-derived GLBs are measured here through glTF Transform so
+ * compressed bufferViews and normalized integer accessors cannot masquerade
+ * as missing UV coverage. Out-of-scene MSFT_lod targets are ignored.
+ */
+export async function measureTexelDensityGlb(file: string, camera: TexelCamera): Promise<TexelDensityReport> {
+  const io = await texelIo();
+  const doc = await io.read(file);
+  const samples: { texelsPerMeter: number; worldArea: number; textureSize: readonly [number, number] }[] = [];
+  let skippedTriangles = 0;
+  for (const node of sceneMeshNodes(doc)) {
+    const world = node.getWorldMatrix();
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    for (const primitive of mesh.listPrimitives()) {
+      const positionsAccessor = primitive.getAttribute("POSITION");
+      const uvAccessor = primitive.getAttribute("TEXCOORD_0");
+      const baseColor = primitive.getMaterial()?.getBaseColorTexture();
+      const textureSize = baseColor?.getSize();
+      const indexCount = primitive.getIndices()?.getCount() ?? positionsAccessor?.getCount() ?? 0;
+      const triangleCount = Math.floor(indexCount / 3);
+      if (!positionsAccessor || !uvAccessor || !baseColor || !textureSize || textureSize[0] <= 0 || textureSize[1] <= 0) {
+        skippedTriangles += triangleCount;
+        continue;
+      }
+      const positions = decodedAccessorArray(positionsAccessor);
+      const uvs = decodedAccessorArray(uvAccessor);
+      const indices = primitive.getIndices()?.getArray();
+      for (let i = 0; i + 2 < indexCount; i += 3) {
+        const a = indices?.[i] ?? i;
+        const b = indices?.[i + 1] ?? i + 1;
+        const c = indices?.[i + 2] ?? i + 2;
+        if (a >= positionsAccessor.getCount() || b >= positionsAccessor.getCount() || c >= positionsAccessor.getCount()) continue;
+        const local0: readonly [number, number, number] = [positions[a * 3] ?? 0, positions[a * 3 + 1] ?? 0, positions[a * 3 + 2] ?? 0];
+        const local1: readonly [number, number, number] = [positions[b * 3] ?? 0, positions[b * 3 + 1] ?? 0, positions[b * 3 + 2] ?? 0];
+        const local2: readonly [number, number, number] = [positions[c * 3] ?? 0, positions[c * 3 + 1] ?? 0, positions[c * 3 + 2] ?? 0];
+        const p0 = transformPoint(world, local0);
+        const p1 = transformPoint(world, local1);
+        const p2 = transformPoint(world, local2);
+        const t0 = [uvs[a * 2] ?? 0, uvs[a * 2 + 1] ?? 0];
+        const t1 = [uvs[b * 2] ?? 0, uvs[b * 2 + 1] ?? 0];
+        const t2 = [uvs[c * 2] ?? 0, uvs[c * 2 + 1] ?? 0];
+        const e1 = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+        const e2 = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+        const cross = [
+          e1[1] * e2[2] - e1[2] * e2[1],
+          e1[2] * e2[0] - e1[0] * e2[2],
+          e1[0] * e2[1] - e1[1] * e2[0]
+        ];
+        const worldArea = 0.5 * Math.hypot(cross[0]!, cross[1]!, cross[2]!);
+        const uvArea = 0.5 * Math.abs((t1[0] - t0[0]) * (t2[1] - t0[1]) - (t2[0] - t0[0]) * (t1[1] - t0[1]));
+        if (worldArea <= 0 || uvArea <= 0) continue;
+        const uvTexels = Math.sqrt(uvArea * textureSize[0] * textureSize[1]);
+        samples.push({ texelsPerMeter: uvTexels / Math.sqrt(worldArea), worldArea, textureSize });
+      }
+    }
+  }
+  if (samples.length === 0) return { trianglesMeasured: 0, trianglesSkipped: skippedTriangles, camera };
+  const sorted = [...samples].sort((x, y) => x.texelsPerMeter - y.texelsPerMeter);
+  const totalArea = samples.reduce((sum, sample) => sum + sample.worldArea, 0);
+  const quantile = (q: number): number => {
+    let acc = 0;
+    for (const sample of sorted) {
+      acc += sample.worldArea;
+      if (acc >= q * totalArea) return sample.texelsPerMeter;
+    }
+    return sorted[sorted.length - 1]!.texelsPerMeter;
+  };
+  const median = quantile(0.5);
+  const mpp = metersPerPixel(camera);
+  return {
+    trianglesMeasured: samples.length,
+    trianglesSkipped: skippedTriangles,
+    p10: quantile(0.1) * mpp,
+    p50: median * mpp,
+    p90: quantile(0.9) * mpp,
+    texelsPerMeterP50: median,
+    camera,
+    textureSize: sorted[Math.floor((sorted.length - 1) / 2)]!.textureSize,
   };
 }

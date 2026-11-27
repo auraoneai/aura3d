@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-5c94e5276ff405d3b12aad17a9733bd2eecf0e4a1af6c0ce2010fe211b0620ae",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-24T01:10:11.167Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersBall",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/vaultBreakersBall.png",
+      "sha256": "sha256-9d7f12c4b0ba7c8929a2fb1835d5e6ec2d884804f62da3dd5efa05eb29c1be2d",
+      "assetHash": "sha256-5c94e5276ff405d3b12aad17a9733bd2eecf0e4a1af6c0ce2010fe211b0620ae",
+      "checkedAt": "2026-08-24T01:10:11.167Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersBall"
+    },
+    "messages": [
+      "The hash-bound original Vault Breakers chrome ball is presented +Y-up at its authored 0.28 metre diameter. Rapier motion and contact authority are separately proven by route tests."
+    ]
+  }
+}

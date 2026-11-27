@@ -1,0 +1,3403 @@
+{
+  "schema": "aura3d.assets/1.0",
+  "assetBasePath": "/aura-assets/",
+  "outputDir": "public/aura-assets",
+  "typegen": "src/aura-assets.ts",
+  "assets": [
+    {
+      "id": "auroraAstronautA",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/motion/auroraAstronautA.animated.glb",
+      "outputPath": "public/aura-assets/auroraAstronautA.3f919abc.glb",
+      "url": "/aura-assets/auroraAstronautA.3f919abc.glb",
+      "hash": "sha256-3f919abc6150cc8a0b95dc3341471b417db071a7d5519ca3d5efd6fc4a24620c",
+      "sizeBytes": 5585244,
+      "bounds": [
+        0.983,
+        0.999,
+        0.216
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.492,
+          0,
+          -0.108
+        ],
+        "max": [
+          0.492,
+          0.999,
+          0.108
+        ],
+        "size": [
+          0.983,
+          0.999,
+          0.216
+        ],
+        "center": [
+          0,
+          0.499,
+          0
+        ],
+        "maxDimension": 0.999,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [
+        "idle",
+        "walk",
+        "float",
+        "plantBeacon",
+        "celebrate"
+      ],
+      "animationMetadata": {
+        "clipCount": 5,
+        "clips": [
+          {
+            "index": 0,
+            "name": "idle",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.7666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 1,
+            "name": "walk",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.9666666984558105,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 2,
+            "name": "float",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.366666555404663,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.000028610256777
+          },
+          {
+            "index": 3,
+            "name": "plantBeacon",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.1666667461395264,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.000028610256777
+          },
+          {
+            "index": 4,
+            "name": "celebrate",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.2666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.000028610256777
+          }
+        ],
+        "messages": [
+          "Detected 5 embedded animation clips."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 1,
+        "jointCount": 28,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid status is unknown; missing bone groups: hips, spine, head, leftArm, rightArm, leftLeg, rightLeg."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 1,
+        "jointCount": 28,
+        "skins": [
+          {
+            "index": 0,
+            "name": "skin-0",
+            "jointCount": 28,
+            "joints": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ]
+          }
+        ],
+        "messages": [
+          "Detected 1 skin with 28 unique joints."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 30,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 5,
+        "skinCount": 1,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "auraRoot"
+        ],
+        "maxDepth": 12,
+        "messages": [
+          "Detected 30 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/motion/auroraAstronautA.animated.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. HY-Motion clips generated with fal-ai/hunyuan-motion. Provenance: assets/idol/auroraAstronautA.idol.json and .aura3d/fal/motion/aurora-lander/.",
+        "author": "Generated with speridlabs/idol/max and HY-Motion on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:13:12.729Z",
+        "evidence": [
+          "assets/idol/auroraAstronautA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:13:12.729Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate",
+          "operation": "image-to-3d-rigged"
+        }
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-3f919abc6150cc8a0b95dc3341471b417db071a7d5519ca3d5efd6fc4a24620c",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:17:52.099Z",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraAstronautA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/auroraAstronautA.png",
+          "sha256": "sha256-aae9ac1a83f5d01c5224b6201e88aec16220f3231bb497154a2e518761f2cd18",
+          "assetHash": "sha256-3f919abc6150cc8a0b95dc3341471b417db071a7d5519ca3d5efd6fc4a24620c",
+          "checkedAt": "2026-11-26T06:17:52.099Z",
+          "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraAstronautA"
+        }
+      },
+      "nodeNames": [
+        "geometry_0",
+        "bone_0",
+        "bone_1",
+        "bone_2",
+        "bone_3",
+        "bone_4",
+        "bone_5",
+        "bone_6",
+        "bone_7",
+        "bone_8",
+        "bone_9",
+        "bone_10",
+        "bone_11",
+        "bone_12",
+        "bone_13",
+        "bone_14",
+        "bone_15",
+        "bone_16",
+        "bone_17",
+        "bone_18",
+        "bone_19",
+        "bone_20",
+        "bone_21",
+        "bone_22",
+        "bone_23",
+        "bone_24",
+        "bone_25",
+        "bone_26",
+        "bone_27",
+        "auraRoot"
+      ],
+      "thumbnailUrl": "/aura-assets/auroraAstronautA.thumb.png",
+      "quality": "candidate",
+      "role": "character",
+      "audio": {
+        "author": "Generated with speridlabs/idol/max and HY-Motion on fal.ai"
+      },
+      "animationClips": [
+        {
+          "name": "idle",
+          "duration": 1.7666666507720947,
+          "channelCount": 29
+        },
+        {
+          "name": "walk",
+          "duration": 1.9666666984558105,
+          "channelCount": 29
+        },
+        {
+          "name": "float",
+          "duration": 2.366666555404663,
+          "channelCount": 29
+        },
+        {
+          "name": "plantBeacon",
+          "duration": 2.1666667461395264,
+          "channelCount": 29
+        },
+        {
+          "name": "celebrate",
+          "duration": 2.2666666507720947,
+          "channelCount": 29
+        }
+      ],
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-3f919abc6150cc8a0b95dc3341471b417db071a7d5519ca3d5efd6fc4a24620c"
+      },
+      "suitabilityReason": "auroraAstronautA is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/auroraAstronautA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraAstronautA",
+        "checkedAt": "2026-11-26T06:17:52.099Z",
+        "sha256": "sha256-aae9ac1a83f5d01c5224b6201e88aec16220f3231bb497154a2e518761f2cd18",
+        "assetHash": "sha256-3f919abc6150cc8a0b95dc3341471b417db071a7d5519ca3d5efd6fc4a24620c",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 473289,
+        "colorBuckets": 25,
+        "foregroundBounds": {
+          "x": 196,
+          "y": 0,
+          "width": 439,
+          "height": 438
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/auroraAstronautA.d8d77aeb.glb",
+        "hash": "sha256-d8d77aebcb96577afa5b7bde1d1a35f056ed9544e9240e15238d5746eed1ced6",
+        "mobileUrl": "/aura-assets/auroraAstronautA.8cda15f6.mobile.glb",
+        "collisionUrl": "/aura-assets/auroraAstronautA.d8d77aeb.collision.glb",
+        "profile": "npc-character",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 5585244
+          },
+          {
+            "step": "sliver-check",
+            "ms": 15,
+            "bytesBefore": 5585244,
+            "bytesAfter": 5585244
+          },
+          {
+            "step": "skinned-simplify",
+            "ms": 24,
+            "bytesBefore": 5585244,
+            "bytesAfter": 4288588
+          },
+          {
+            "step": "sliver-check",
+            "ms": 4,
+            "bytesBefore": 4253011,
+            "bytesAfter": 4253011
+          },
+          {
+            "step": "single-sided",
+            "ms": 6,
+            "bytesBefore": 4253011,
+            "bytesAfter": 4253011
+          },
+          {
+            "step": "weld",
+            "ms": 11,
+            "bytesBefore": 4253011,
+            "bytesAfter": 3378627
+          },
+          {
+            "step": "dedup",
+            "ms": 67,
+            "bytesBefore": 3378627,
+            "bytesAfter": 3023363
+          },
+          {
+            "step": "join",
+            "ms": 0,
+            "bytesBefore": 3023363,
+            "bytesAfter": 3023363
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 3023363,
+            "bytesAfter": 3023363
+          },
+          {
+            "step": "resize",
+            "ms": 185,
+            "bytesBefore": 3023363,
+            "bytesAfter": 5532397
+          },
+          {
+            "step": "tangents",
+            "ms": 49,
+            "bytesBefore": 5532397,
+            "bytesAfter": 5702109
+          },
+          {
+            "step": "lod",
+            "ms": 4,
+            "bytesBefore": 5702109,
+            "bytesAfter": 5762109
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 5762109,
+            "bytesAfter": 5762109
+          },
+          {
+            "step": "quantize",
+            "ms": 0,
+            "bytesBefore": 5762109,
+            "bytesAfter": 5762109
+          },
+          {
+            "step": "compress",
+            "ms": 56,
+            "bytesBefore": 5762109,
+            "bytesAfter": 5553765
+          },
+          {
+            "step": "ktx2",
+            "ms": 5164,
+            "bytesBefore": 5553765,
+            "bytesAfter": 1966679
+          }
+        ],
+        "sourceHash": "sha256-3f919abc6150cc8a0b95dc3341471b417db071a7d5519ca3d5efd6fc4a24620c",
+        "outputPath": "public/aura-assets/auroraAstronautA.d8d77aeb.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 10000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 6208136,
+              "medium": 18791048,
+              "high": 69122696,
+              "ultra": 69122696
+            },
+            "downloadBytes": 4253011
+          },
+          "after": {
+            "triangles": 10000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1329840,
+              "medium": 2902704,
+              "high": 2902704,
+              "ultra": 2902704
+            },
+            "downloadBytes": 1966679,
+            "fileBytes": 1719388
+          }
+        }
+      },
+      "artDirection": "aurora-lander-expedition-pbr"
+    },
+    {
+      "id": "auroraAstronautB",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/auroraAstronautB.glb",
+      "outputPath": "public/aura-assets/auroraAstronautB.445c7924.glb",
+      "url": "/aura-assets/auroraAstronautB.445c7924.glb",
+      "hash": "sha256-445c79249cd3953dbaeaf515cf2ce903b0449d22652065878a2ae8b670d39f4d",
+      "sizeBytes": 4117968,
+      "bounds": [
+        0.995,
+        1,
+        0.316
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.498,
+          0,
+          -0.158
+        ],
+        "max": [
+          0.498,
+          1,
+          0.158
+        ],
+        "size": [
+          0.995,
+          1,
+          0.316
+        ],
+        "center": [
+          0,
+          0.5,
+          0
+        ],
+        "maxDimension": 1,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "jump"
+      ],
+      "animationMetadata": {
+        "clipCount": 4,
+        "clips": [
+          {
+            "index": 0,
+            "name": "idle",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.5333333015441895,
+            "hasRootMotionCandidate": false,
+            "frameRate": 15.000000894069725
+          },
+          {
+            "index": 1,
+            "name": "walk",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.6666666269302368,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 2,
+            "name": "run",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.1666666269302368,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 3,
+            "name": "jump",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.6666666269302368,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          }
+        ],
+        "messages": [
+          "Detected 4 embedded animation clips."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 1,
+        "jointCount": 28,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid status is unknown; missing bone groups: hips, spine, head, leftArm, rightArm, leftLeg, rightLeg."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 1,
+        "jointCount": 28,
+        "skins": [
+          {
+            "index": 0,
+            "name": "skin-0",
+            "jointCount": 28,
+            "joints": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ]
+          }
+        ],
+        "messages": [
+          "Detected 1 skin with 28 unique joints."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 30,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 4,
+        "skinCount": 1,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "auraRoot"
+        ],
+        "maxDepth": 12,
+        "messages": [
+          "Detected 30 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/auroraAstronautB.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/auroraAstronautB.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:13:42.533Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21376-c188-7063-a4b3-7ae3f778106d",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-312debce576c4e340fe513c454003b3bdbc31dd2a87ef72b2d160593c7cf7566",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "character",
+            "rig": true,
+            "role": "character",
+            "size": {
+              "height": 1.82
+            },
+            "maxVerts": 30000,
+            "seed": 4237
+          },
+          "createdAt": "2026-11-25T16:13:42.533Z",
+          "localMetadata": "assets/idol/auroraAstronautB.idol.json",
+          "rightsEvidence": "assets/idol/auroraAstronautB.idol.json"
+        },
+        "evidence": [
+          "assets/idol/auroraAstronautB.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:13:42.533Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-445c79249cd3953dbaeaf515cf2ce903b0449d22652065878a2ae8b670d39f4d",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:17:55.397Z",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraAstronautB",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/auroraAstronautB.png",
+          "sha256": "sha256-79b6c91ce226ab782339845238af638877bd28c2027c43c1424dfbdc8199efe1",
+          "assetHash": "sha256-445c79249cd3953dbaeaf515cf2ce903b0449d22652065878a2ae8b670d39f4d",
+          "checkedAt": "2026-11-26T06:17:55.397Z",
+          "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraAstronautB"
+        }
+      },
+      "nodeNames": [
+        "geometry_0",
+        "bone_0",
+        "bone_1",
+        "bone_2",
+        "bone_3",
+        "bone_4",
+        "bone_5",
+        "bone_6",
+        "bone_7",
+        "bone_8",
+        "bone_9",
+        "bone_10",
+        "bone_11",
+        "bone_12",
+        "bone_13",
+        "bone_14",
+        "bone_15",
+        "bone_16",
+        "bone_17",
+        "bone_18",
+        "bone_19",
+        "bone_20",
+        "bone_21",
+        "bone_22",
+        "bone_23",
+        "bone_24",
+        "bone_25",
+        "bone_26",
+        "bone_27",
+        "auraRoot"
+      ],
+      "thumbnailUrl": "/aura-assets/auroraAstronautB.thumb.png",
+      "quality": "candidate",
+      "role": "character",
+      "animationClips": [
+        {
+          "name": "idle",
+          "duration": 2.5333333015441895,
+          "channelCount": 29
+        },
+        {
+          "name": "walk",
+          "duration": 1.6666666269302368,
+          "channelCount": 29
+        },
+        {
+          "name": "run",
+          "duration": 1.1666666269302368,
+          "channelCount": 29
+        },
+        {
+          "name": "jump",
+          "duration": 1.6666666269302368,
+          "channelCount": 29
+        }
+      ],
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-445c79249cd3953dbaeaf515cf2ce903b0449d22652065878a2ae8b670d39f4d"
+      },
+      "suitabilityReason": "auroraAstronautB is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/auroraAstronautB.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraAstronautB",
+        "checkedAt": "2026-11-26T06:17:55.397Z",
+        "sha256": "sha256-79b6c91ce226ab782339845238af638877bd28c2027c43c1424dfbdc8199efe1",
+        "assetHash": "sha256-445c79249cd3953dbaeaf515cf2ce903b0449d22652065878a2ae8b670d39f4d",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 470491,
+        "colorBuckets": 24,
+        "foregroundBounds": {
+          "x": 194,
+          "y": 0,
+          "width": 438,
+          "height": 442
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/auroraAstronautB.2a2e9a14.glb",
+        "hash": "sha256-2a2e9a141a19b73071c93455c299891220d01265179d9e417e508ca383b632a1",
+        "mobileUrl": "/aura-assets/auroraAstronautB.e553af3a.mobile.glb",
+        "collisionUrl": "/aura-assets/auroraAstronautB.2a2e9a14.collision.glb",
+        "profile": "npc-character",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 4117968
+          },
+          {
+            "step": "sliver-check",
+            "ms": 18,
+            "bytesBefore": 4117968,
+            "bytesAfter": 4117968
+          },
+          {
+            "step": "skinned-simplify",
+            "ms": 28,
+            "bytesBefore": 4117968,
+            "bytesAfter": 3997968
+          },
+          {
+            "step": "sliver-check",
+            "ms": 4,
+            "bytesBefore": 3965492,
+            "bytesAfter": 3965492
+          },
+          {
+            "step": "single-sided",
+            "ms": 5,
+            "bytesBefore": 3965492,
+            "bytesAfter": 3965492
+          },
+          {
+            "step": "weld",
+            "ms": 8,
+            "bytesBefore": 3965492,
+            "bytesAfter": 3105812
+          },
+          {
+            "step": "dedup",
+            "ms": 20,
+            "bytesBefore": 3105812,
+            "bytesAfter": 3105812
+          },
+          {
+            "step": "join",
+            "ms": 0,
+            "bytesBefore": 3105812,
+            "bytesAfter": 3105812
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 3105812,
+            "bytesAfter": 3105812
+          },
+          {
+            "step": "resize",
+            "ms": 148,
+            "bytesBefore": 3105812,
+            "bytesAfter": 5801871
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 5801871,
+            "bytesAfter": 5801871
+          },
+          {
+            "step": "lod",
+            "ms": 4,
+            "bytesBefore": 5801871,
+            "bytesAfter": 5861871
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 5861871,
+            "bytesAfter": 5861871
+          },
+          {
+            "step": "quantize",
+            "ms": 0,
+            "bytesBefore": 5861871,
+            "bytesAfter": 5861871
+          },
+          {
+            "step": "compress",
+            "ms": 55,
+            "bytesBefore": 5861871,
+            "bytesAfter": 5678115
+          },
+          {
+            "step": "ktx2",
+            "ms": 3208,
+            "bytesBefore": 5678115,
+            "bytesAfter": 1872151
+          }
+        ],
+        "sourceHash": "sha256-445c79249cd3953dbaeaf515cf2ce903b0449d22652065878a2ae8b670d39f4d",
+        "outputPath": "public/aura-assets/auroraAstronautB.2a2e9a14.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 10000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5833748,
+              "medium": 18416660,
+              "high": 68748308,
+              "ultra": 68748308
+            },
+            "downloadBytes": 3965492
+          },
+          "after": {
+            "triangles": 10000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1180296,
+              "medium": 2753160,
+              "high": 2753160,
+              "ultra": 2753160
+            },
+            "downloadBytes": 1872151,
+            "fileBytes": 1699456
+          }
+        }
+      },
+      "artDirection": "aurora-lander-expedition-pbr"
+    },
+    {
+      "id": "auroraBeacon",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/auroraBeacon.glb",
+      "outputPath": "public/aura-assets/auroraBeacon.37201870.glb",
+      "url": "/aura-assets/auroraBeacon.37201870.glb",
+      "hash": "sha256-37201870ea1ad75ecfc4e7b755dd96b624de1275eb21ef4e6cb3dcbcf18b64eb",
+      "sizeBytes": 2410540,
+      "bounds": [
+        0.995,
+        1.4,
+        1.071
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.497,
+          0,
+          -0.535
+        ],
+        "max": [
+          0.497,
+          1.4,
+          0.535
+        ],
+        "size": [
+          0.995,
+          1.4,
+          1.071
+        ],
+        "center": [
+          0,
+          0.7,
+          0
+        ],
+        "maxDimension": 1.4,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/auroraBeacon.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/auroraBeacon.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:20:18.518Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2137d-d2a1-7530-848d-bc33c498c878",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-931b15efa09e19cd4e5e0a30746eabc3b8edb3f5af5853c24449cb16826d274b",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "height": 1.4
+            }
+          },
+          "createdAt": "2026-11-25T16:20:18.518Z",
+          "localMetadata": "assets/idol/auroraBeacon.idol.json",
+          "rightsEvidence": "assets/idol/auroraBeacon.idol.json"
+        },
+        "evidence": [
+          "assets/idol/auroraBeacon.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:20:18.518Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-37201870ea1ad75ecfc4e7b755dd96b624de1275eb21ef4e6cb3dcbcf18b64eb",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:17:58.157Z",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraBeacon",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/auroraBeacon.png",
+          "sha256": "sha256-df8923b76e0912b86b99beda12f41dfc8774a26b6218c7a89300c718a654348c",
+          "assetHash": "sha256-37201870ea1ad75ecfc4e7b755dd96b624de1275eb21ef4e6cb3dcbcf18b64eb",
+          "checkedAt": "2026-11-26T06:17:58.157Z",
+          "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraBeacon"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/auroraBeacon.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-37201870ea1ad75ecfc4e7b755dd96b624de1275eb21ef4e6cb3dcbcf18b64eb"
+      },
+      "suitabilityReason": "auroraBeacon is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/auroraBeacon.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraBeacon",
+        "checkedAt": "2026-11-26T06:17:58.157Z",
+        "sha256": "sha256-df8923b76e0912b86b99beda12f41dfc8774a26b6218c7a89300c718a654348c",
+        "assetHash": "sha256-37201870ea1ad75ecfc4e7b755dd96b624de1275eb21ef4e6cb3dcbcf18b64eb",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 470225,
+        "colorBuckets": 55,
+        "foregroundBounds": {
+          "x": 277,
+          "y": 0,
+          "width": 305,
+          "height": 515
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/auroraBeacon.5ae3619b.glb",
+        "hash": "sha256-5ae3619b0e62e6c0e3815f1799576c266bf8f15e5949451023b1c910196f187f",
+        "mobileUrl": "/aura-assets/auroraBeacon.1ac62038.mobile.glb",
+        "collisionUrl": "/aura-assets/auroraBeacon.5ae3619b.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 10,
+            "bytesBefore": 2410540,
+            "bytesAfter": 2410540
+          },
+          {
+            "step": "remesh",
+            "ms": 6160,
+            "bytesBefore": 2410540,
+            "bytesAfter": 2302092
+          },
+          {
+            "step": "bake",
+            "ms": 16356,
+            "bytesBefore": 2302092,
+            "bytesAfter": 12583652
+          },
+          {
+            "step": "sliver-check",
+            "ms": 6,
+            "bytesBefore": 12581939,
+            "bytesAfter": 12581939
+          },
+          {
+            "step": "single-sided",
+            "ms": 5,
+            "bytesBefore": 12581939,
+            "bytesAfter": 12581939
+          },
+          {
+            "step": "weld",
+            "ms": 7,
+            "bytesBefore": 12581939,
+            "bytesAfter": 12581939
+          },
+          {
+            "step": "dedup",
+            "ms": 71,
+            "bytesBefore": 12581939,
+            "bytesAfter": 12581939
+          },
+          {
+            "step": "join",
+            "ms": 6,
+            "bytesBefore": 12581939,
+            "bytesAfter": 12581939
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 12581939,
+            "bytesAfter": 12581939
+          },
+          {
+            "step": "resize",
+            "ms": 218,
+            "bytesBefore": 12581939,
+            "bytesAfter": 6118765
+          },
+          {
+            "step": "tangents",
+            "ms": 50,
+            "bytesBefore": 6118765,
+            "bytesAfter": 6262381
+          },
+          {
+            "step": "lod",
+            "ms": 18,
+            "bytesBefore": 6262381,
+            "bytesAfter": 6348565
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 6348565,
+            "bytesAfter": 6348565
+          },
+          {
+            "step": "quantize",
+            "ms": 31,
+            "bytesBefore": 6348565,
+            "bytesAfter": 6090049
+          },
+          {
+            "step": "compress",
+            "ms": 41,
+            "bytesBefore": 6090049,
+            "bytesAfter": 6304993
+          },
+          {
+            "step": "ktx2",
+            "ms": 4864,
+            "bytesBefore": 6304993,
+            "bytesAfter": 1862068
+          }
+        ],
+        "sourceHash": "sha256-37201870ea1ad75ecfc4e7b755dd96b624de1275eb21ef4e6cb3dcbcf18b64eb",
+        "outputPath": "public/aura-assets/auroraBeacon.5ae3619b.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 8008,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4529584,
+              "medium": 17112496,
+              "high": 67444144,
+              "ultra": 67444144
+            },
+            "downloadBytes": 12581939
+          },
+          "after": {
+            "triangles": 8008,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1220559,
+              "medium": 3317711,
+              "high": 3317711,
+              "ultra": 3317711
+            },
+            "downloadBytes": 1862068,
+            "fileBytes": 1736608
+          }
+        }
+      },
+      "artDirection": "aurora-lander-expedition-pbr"
+    },
+    {
+      "id": "auroraCargoCrate",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/auroraCargoCrate.glb",
+      "outputPath": "public/aura-assets/auroraCargoCrate.61e8228f.glb",
+      "url": "/aura-assets/auroraCargoCrate.61e8228f.glb",
+      "hash": "sha256-61e8228f2cc97ac8b48323369a5fa428b8da8f7f24f70455b010fcad342faf71",
+      "sizeBytes": 2148424,
+      "bounds": [
+        1,
+        0.793,
+        0.89
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.5,
+          0,
+          -0.445
+        ],
+        "max": [
+          0.5,
+          0.793,
+          0.445
+        ],
+        "size": [
+          1,
+          0.793,
+          0.89
+        ],
+        "center": [
+          0,
+          0.397,
+          0
+        ],
+        "maxDimension": 1,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/auroraCargoCrate.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/auroraCargoCrate.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:27:13.271Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21385-850b-7521-a7cf-48088892faa1",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-189d65c7aaf281465b93a9cfdc9a04b27259bed191dfbc3f6decdcddcbc4cef7",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "maxDim": 1
+            }
+          },
+          "createdAt": "2026-11-25T16:27:13.271Z",
+          "localMetadata": "assets/idol/auroraCargoCrate.idol.json",
+          "rightsEvidence": "assets/idol/auroraCargoCrate.idol.json"
+        },
+        "evidence": [
+          "assets/idol/auroraCargoCrate.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:27:13.271Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-61e8228f2cc97ac8b48323369a5fa428b8da8f7f24f70455b010fcad342faf71",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:18:01.722Z",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraCargoCrate",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/auroraCargoCrate.png",
+          "sha256": "sha256-96981e593fdbbff5ed50430db167aa6ecf4cf1a0b5679610bc3800de408ad956",
+          "assetHash": "sha256-61e8228f2cc97ac8b48323369a5fa428b8da8f7f24f70455b010fcad342faf71",
+          "checkedAt": "2026-11-26T06:18:01.722Z",
+          "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraCargoCrate"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/auroraCargoCrate.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-61e8228f2cc97ac8b48323369a5fa428b8da8f7f24f70455b010fcad342faf71"
+      },
+      "suitabilityReason": "auroraCargoCrate is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/auroraCargoCrate.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraCargoCrate",
+        "checkedAt": "2026-11-26T06:18:01.722Z",
+        "sha256": "sha256-96981e593fdbbff5ed50430db167aa6ecf4cf1a0b5679610bc3800de408ad956",
+        "assetHash": "sha256-61e8228f2cc97ac8b48323369a5fa428b8da8f7f24f70455b010fcad342faf71",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 440702,
+        "colorBuckets": 35,
+        "foregroundBounds": {
+          "x": 139,
+          "y": 48,
+          "width": 529,
+          "height": 433
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/auroraCargoCrate.7dd5cd04.glb",
+        "hash": "sha256-7dd5cd044f264956f973238e6a8ff2cea5f306ff9f342687d07cb73c90878c80",
+        "collisionUrl": "/aura-assets/auroraCargoCrate.7dd5cd04.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 64512636
+          },
+          {
+            "step": "sliver-check",
+            "ms": 530,
+            "bytesBefore": 64512636,
+            "bytesAfter": 64512636
+          },
+          {
+            "step": "remesh",
+            "ms": 16522,
+            "bytesBefore": 64512636,
+            "bytesAfter": 182716
+          },
+          {
+            "step": "bake",
+            "ms": 13820,
+            "bytesBefore": 182716,
+            "bytesAfter": 9283460
+          },
+          {
+            "step": "sliver-check",
+            "ms": 3,
+            "bytesBefore": 9281628,
+            "bytesAfter": 9281628
+          },
+          {
+            "step": "single-sided",
+            "ms": 3,
+            "bytesBefore": 9281628,
+            "bytesAfter": 9281628
+          },
+          {
+            "step": "weld",
+            "ms": 3,
+            "bytesBefore": 9281628,
+            "bytesAfter": 9281564
+          },
+          {
+            "step": "dedup",
+            "ms": 47,
+            "bytesBefore": 9281564,
+            "bytesAfter": 9281564
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 9281564,
+            "bytesAfter": 9281564
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 9281564,
+            "bytesAfter": 9281564
+          },
+          {
+            "step": "resize",
+            "ms": 84,
+            "bytesBefore": 9281564,
+            "bytesAfter": 1139063
+          },
+          {
+            "step": "tangents",
+            "ms": 30,
+            "bytesBefore": 1139063,
+            "bytesAfter": 1207831
+          },
+          {
+            "step": "lod",
+            "ms": 10,
+            "bytesBefore": 1207831,
+            "bytesAfter": 1253959
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 1253959,
+            "bytesAfter": 1253959
+          },
+          {
+            "step": "quantize",
+            "ms": 12,
+            "bytesBefore": 1253959,
+            "bytesAfter": 1127743
+          },
+          {
+            "step": "compress",
+            "ms": 13,
+            "bytesBefore": 1127743,
+            "bytesAfter": 1190479
+          },
+          {
+            "step": "ktx2",
+            "ms": 652,
+            "bytesBefore": 1190479,
+            "bytesAfter": 512396
+          }
+        ],
+        "sourceHash": "sha256-079d6167e536581be5b939376157744ae0479a6bc72463c845eea97a9f88cfbc",
+        "outputPath": "public/aura-assets/auroraCargoCrate.7dd5cd04.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 7368,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4376112,
+              "medium": 16959024,
+              "high": 67290672,
+              "ultra": 67290672
+            },
+            "downloadBytes": 9281628
+          },
+          "after": {
+            "triangles": 7368,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 932211,
+              "medium": 932211,
+              "high": 932211,
+              "ultra": 932211
+            },
+            "downloadBytes": 512396,
+            "fileBytes": 427644
+          }
+        }
+      },
+      "artDirection": "aurora-lander-expedition-pbr"
+    },
+    {
+      "id": "auroraLanderA",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/auroraLanderA.glb",
+      "outputPath": "public/aura-assets/auroraLanderA.e445d43b.glb",
+      "url": "/aura-assets/auroraLanderA.e445d43b.glb",
+      "hash": "sha256-e445d43b72ddcec750d528d38aeff8c89c22c9c752ff2f4e4eb2a584b5a3d998",
+      "sizeBytes": 7559840,
+      "bounds": [
+        1.904,
+        1.8,
+        1.867
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.952,
+          0,
+          -0.933
+        ],
+        "max": [
+          0.952,
+          1.8,
+          0.933
+        ],
+        "size": [
+          1.904,
+          1.8,
+          1.867
+        ],
+        "center": [
+          0,
+          0.9,
+          0
+        ],
+        "maxDimension": 1.904,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/auroraLanderA.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/auroraLanderA.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:00:02.371Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2136a-bec9-7e11-9232-8ca0c18c67fc",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-9e97b4a963ab00c2c632d0be364b89b56242c7e4af600d44799788a9bdf23c87",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "vehicle",
+            "size": {
+              "height": 1.8
+            },
+            "maxVerts": 32000,
+            "seed": 4100
+          },
+          "createdAt": "2026-11-25T16:00:02.371Z",
+          "localMetadata": "assets/idol/auroraLanderA.idol.json",
+          "rightsEvidence": "assets/idol/auroraLanderA.idol.json"
+        },
+        "evidence": [
+          "assets/idol/auroraLanderA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:00:02.371Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-e445d43b72ddcec750d528d38aeff8c89c22c9c752ff2f4e4eb2a584b5a3d998",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:18:05.545Z",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/auroraLanderA.png",
+          "sha256": "sha256-f50ba624ef637d3bc6a8ea3df40b0035d58c1987fa76f46b5c449e34f293485c",
+          "assetHash": "sha256-e445d43b72ddcec750d528d38aeff8c89c22c9c752ff2f4e4eb2a584b5a3d998",
+          "checkedAt": "2026-11-26T06:18:05.545Z",
+          "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderA"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/auroraLanderA.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-e445d43b72ddcec750d528d38aeff8c89c22c9c752ff2f4e4eb2a584b5a3d998"
+      },
+      "suitabilityReason": "auroraLanderA is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/auroraLanderA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderA",
+        "checkedAt": "2026-11-26T06:18:05.545Z",
+        "sha256": "sha256-f50ba624ef637d3bc6a8ea3df40b0035d58c1987fa76f46b5c449e34f293485c",
+        "assetHash": "sha256-e445d43b72ddcec750d528d38aeff8c89c22c9c752ff2f4e4eb2a584b5a3d998",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 462872,
+        "colorBuckets": 45,
+        "foregroundBounds": {
+          "x": 153,
+          "y": 29,
+          "width": 482,
+          "height": 476
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/auroraLanderA.559b3d52.glb",
+        "hash": "sha256-559b3d525983811ca389a71ff0d7cadd53441e658a91c6b35f05f36f87f9c06b",
+        "mobileUrl": "/aura-assets/auroraLanderA.4399a9b2.mobile.glb",
+        "collisionUrl": "/aura-assets/auroraLanderA.559b3d52.collision.glb",
+        "profile": "traffic-vehicle",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 34,
+            "bytesBefore": 7559840,
+            "bytesAfter": 7559840
+          },
+          {
+            "step": "remesh",
+            "ms": 82303,
+            "bytesBefore": 7559840,
+            "bytesAfter": 7583484
+          },
+          {
+            "step": "bake",
+            "ms": 21868,
+            "bytesBefore": 7583484,
+            "bytesAfter": 12791864
+          },
+          {
+            "step": "sliver-check",
+            "ms": 13,
+            "bytesBefore": 12790122,
+            "bytesAfter": 12790122
+          },
+          {
+            "step": "single-sided",
+            "ms": 21,
+            "bytesBefore": 12790122,
+            "bytesAfter": 12790122
+          },
+          {
+            "step": "weld",
+            "ms": 23,
+            "bytesBefore": 12790122,
+            "bytesAfter": 12787370
+          },
+          {
+            "step": "dedup",
+            "ms": 97,
+            "bytesBefore": 12787370,
+            "bytesAfter": 12787370
+          },
+          {
+            "step": "join",
+            "ms": 5,
+            "bytesBefore": 12787370,
+            "bytesAfter": 12787370
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 12787370,
+            "bytesAfter": 12787370
+          },
+          {
+            "step": "resize",
+            "ms": 287,
+            "bytesBefore": 12787370,
+            "bytesAfter": 6637418
+          },
+          {
+            "step": "tangents",
+            "ms": 154,
+            "bytesBefore": 6637418,
+            "bytesAfter": 7317162
+          },
+          {
+            "step": "lod",
+            "ms": 42,
+            "bytesBefore": 7317162,
+            "bytesAfter": 7798146
+          },
+          {
+            "step": "colliders",
+            "ms": 5,
+            "bytesBefore": 7798146,
+            "bytesAfter": 7798146
+          },
+          {
+            "step": "quantize",
+            "ms": 138,
+            "bytesBefore": 7798146,
+            "bytesAfter": 6538038
+          },
+          {
+            "step": "compress",
+            "ms": 188,
+            "bytesBefore": 6538038,
+            "bytesAfter": 8501574
+          },
+          {
+            "step": "ktx2",
+            "ms": 5074,
+            "bytesBefore": 8501574,
+            "bytesAfter": 4692526
+          }
+        ],
+        "sourceHash": "sha256-e445d43b72ddcec750d528d38aeff8c89c22c9c752ff2f4e4eb2a584b5a3d998",
+        "outputPath": "public/aura-assets/auroraLanderA.559b3d52.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 21178,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5683612,
+              "medium": 18266524,
+              "high": 68598172,
+              "ultra": 68598172
+            },
+            "downloadBytes": 12790122
+          },
+          "after": {
+            "triangles": 21178,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4049763,
+              "medium": 6146915,
+              "high": 6146915,
+              "ultra": 6146915
+            },
+            "downloadBytes": 4692526,
+            "fileBytes": 3427136
+          }
+        }
+      },
+      "artDirection": "aurora-lander-expedition-pbr"
+    },
+    {
+      "id": "auroraLanderB",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/auroraLanderB.glb",
+      "outputPath": "public/aura-assets/auroraLanderB.17df59a2.glb",
+      "url": "/aura-assets/auroraLanderB.17df59a2.glb",
+      "hash": "sha256-17df59a209d4dd150bf442dbaee4d7850c27e5b9ec8b454596cd0ed6fc88eacf",
+      "sizeBytes": 4718432,
+      "bounds": [
+        1.862,
+        1.8,
+        1.626
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.931,
+          0,
+          -0.813
+        ],
+        "max": [
+          0.931,
+          1.8,
+          0.813
+        ],
+        "size": [
+          1.862,
+          1.8,
+          1.626
+        ],
+        "center": [
+          0,
+          0.9,
+          0
+        ],
+        "maxDimension": 1.862,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/auroraLanderB.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/auroraLanderB.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:06:41.498Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2136b-a4da-74d0-ad6b-38b39344c225",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-9e97b4a963ab00c2c632d0be364b89b56242c7e4af600d44799788a9bdf23c87",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "vehicle",
+            "size": {
+              "height": 1.8
+            },
+            "maxVerts": 32000,
+            "seed": 4237
+          },
+          "createdAt": "2026-11-25T16:06:41.498Z",
+          "localMetadata": "assets/idol/auroraLanderB.idol.json",
+          "rightsEvidence": "assets/idol/auroraLanderB.idol.json"
+        },
+        "evidence": [
+          "assets/idol/auroraLanderB.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:06:41.498Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-17df59a209d4dd150bf442dbaee4d7850c27e5b9ec8b454596cd0ed6fc88eacf",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:18:09.420Z",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderB",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/auroraLanderB.png",
+          "sha256": "sha256-1d07c84c3573b58dc68312e1a3c731cc412b15dbe612f7ddf476ad25f07fa3b2",
+          "assetHash": "sha256-17df59a209d4dd150bf442dbaee4d7850c27e5b9ec8b454596cd0ed6fc88eacf",
+          "checkedAt": "2026-11-26T06:18:09.420Z",
+          "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderB"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/auroraLanderB.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-17df59a209d4dd150bf442dbaee4d7850c27e5b9ec8b454596cd0ed6fc88eacf"
+      },
+      "suitabilityReason": "auroraLanderB is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/auroraLanderB.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderB",
+        "checkedAt": "2026-11-26T06:18:09.420Z",
+        "sha256": "sha256-1d07c84c3573b58dc68312e1a3c731cc412b15dbe612f7ddf476ad25f07fa3b2",
+        "assetHash": "sha256-17df59a209d4dd150bf442dbaee4d7850c27e5b9ec8b454596cd0ed6fc88eacf",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 458301,
+        "colorBuckets": 62,
+        "foregroundBounds": {
+          "x": 176,
+          "y": 22,
+          "width": 434,
+          "height": 486
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/auroraLanderB.e6b3462a.glb",
+        "hash": "sha256-e6b3462adb2f8e1d4c01b693efc6f6d1464ab5867e290d7ed4e8ff4e797e0c3f",
+        "mobileUrl": "/aura-assets/auroraLanderB.0518ef45.mobile.glb",
+        "collisionUrl": "/aura-assets/auroraLanderB.e6b3462a.collision.glb",
+        "profile": "traffic-vehicle",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 24,
+            "bytesBefore": 4718432,
+            "bytesAfter": 4718432
+          },
+          {
+            "step": "remesh",
+            "ms": 66266,
+            "bytesBefore": 4718432,
+            "bytesAfter": 4783528
+          },
+          {
+            "step": "bake",
+            "ms": 15670,
+            "bytesBefore": 4783528,
+            "bytesAfter": 13150552
+          },
+          {
+            "step": "sliver-check",
+            "ms": 14,
+            "bytesBefore": 13148820,
+            "bytesAfter": 13148820
+          },
+          {
+            "step": "single-sided",
+            "ms": 21,
+            "bytesBefore": 13148820,
+            "bytesAfter": 13148820
+          },
+          {
+            "step": "weld",
+            "ms": 15,
+            "bytesBefore": 13148820,
+            "bytesAfter": 13146964
+          },
+          {
+            "step": "dedup",
+            "ms": 84,
+            "bytesBefore": 13146964,
+            "bytesAfter": 13146964
+          },
+          {
+            "step": "join",
+            "ms": 6,
+            "bytesBefore": 13146964,
+            "bytesAfter": 13146964
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 13146964,
+            "bytesAfter": 13146964
+          },
+          {
+            "step": "resize",
+            "ms": 258,
+            "bytesBefore": 13146964,
+            "bytesAfter": 6658961
+          },
+          {
+            "step": "tangents",
+            "ms": 127,
+            "bytesBefore": 6658961,
+            "bytesAfter": 7325713
+          },
+          {
+            "step": "lod",
+            "ms": 36,
+            "bytesBefore": 7325713,
+            "bytesAfter": 7795693
+          },
+          {
+            "step": "colliders",
+            "ms": 3,
+            "bytesBefore": 7795693,
+            "bytesAfter": 7795693
+          },
+          {
+            "step": "quantize",
+            "ms": 116,
+            "bytesBefore": 7795693,
+            "bytesAfter": 6560575
+          },
+          {
+            "step": "compress",
+            "ms": 173,
+            "bytesBefore": 6560575,
+            "bytesAfter": 8481895
+          },
+          {
+            "step": "ktx2",
+            "ms": 5117,
+            "bytesBefore": 8481895,
+            "bytesAfter": 4641936
+          }
+        ],
+        "sourceHash": "sha256-17df59a209d4dd150bf442dbaee4d7850c27e5b9ec8b454596cd0ed6fc88eacf",
+        "outputPath": "public/aura-assets/auroraLanderB.e6b3462a.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 20732,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5654056,
+              "medium": 18236968,
+              "high": 68568616,
+              "ultra": 68568616
+            },
+            "downloadBytes": 13148820
+          },
+          "after": {
+            "triangles": 20732,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 3979881,
+              "medium": 6077033,
+              "high": 6077033,
+              "ultra": 6077033
+            },
+            "downloadBytes": 4641936,
+            "fileBytes": 3413176
+          }
+        }
+      },
+      "artDirection": "aurora-lander-expedition-pbr"
+    },
+    {
+      "id": "auroraLanderC",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/auroraLanderC.glb",
+      "outputPath": "public/aura-assets/auroraLanderC.3e91a09d.glb",
+      "url": "/aura-assets/auroraLanderC.3e91a09d.glb",
+      "hash": "sha256-3e91a09d0d9d9b23465b47f38d91a0b1232094890f08f57c29c2769a87937c81",
+      "sizeBytes": 7547304,
+      "bounds": [
+        2.015,
+        1.8,
+        1.878
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1.008,
+          0,
+          -0.939
+        ],
+        "max": [
+          1.008,
+          1.8,
+          0.939
+        ],
+        "size": [
+          2.015,
+          1.8,
+          1.878
+        ],
+        "center": [
+          0,
+          0.9,
+          0
+        ],
+        "maxDimension": 2.015,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/auroraLanderC.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/auroraLanderC.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:07:07.156Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21373-5e58-7c52-be9c-b5b030126805",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-9e97b4a963ab00c2c632d0be364b89b56242c7e4af600d44799788a9bdf23c87",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "vehicle",
+            "size": {
+              "height": 1.8
+            },
+            "maxVerts": 32000,
+            "seed": 4374
+          },
+          "createdAt": "2026-11-25T16:07:07.156Z",
+          "localMetadata": "assets/idol/auroraLanderC.idol.json",
+          "rightsEvidence": "assets/idol/auroraLanderC.idol.json"
+        },
+        "evidence": [
+          "assets/idol/auroraLanderC.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:07:07.156Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-3e91a09d0d9d9b23465b47f38d91a0b1232094890f08f57c29c2769a87937c81",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:18:13.195Z",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderC",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/auroraLanderC.png",
+          "sha256": "sha256-988b02d053ed2a81b205dad798a8797bdf83cdab471800384825b367799f4d14",
+          "assetHash": "sha256-3e91a09d0d9d9b23465b47f38d91a0b1232094890f08f57c29c2769a87937c81",
+          "checkedAt": "2026-11-26T06:18:13.195Z",
+          "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderC"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/auroraLanderC.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-3e91a09d0d9d9b23465b47f38d91a0b1232094890f08f57c29c2769a87937c81"
+      },
+      "suitabilityReason": "auroraLanderC is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/auroraLanderC.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraLanderC",
+        "checkedAt": "2026-11-26T06:18:13.195Z",
+        "sha256": "sha256-988b02d053ed2a81b205dad798a8797bdf83cdab471800384825b367799f4d14",
+        "assetHash": "sha256-3e91a09d0d9d9b23465b47f38d91a0b1232094890f08f57c29c2769a87937c81",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 462294,
+        "colorBuckets": 52,
+        "foregroundBounds": {
+          "x": 169,
+          "y": 41,
+          "width": 475,
+          "height": 452
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/auroraLanderC.2a6ac576.glb",
+        "hash": "sha256-2a6ac576a91cc8e7795891ba579d5da5c59a67be4dd657f003980cbc9a43e993",
+        "mobileUrl": "/aura-assets/auroraLanderC.724dd925.mobile.glb",
+        "collisionUrl": "/aura-assets/auroraLanderC.2a6ac576.collision.glb",
+        "profile": "traffic-vehicle",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 21,
+            "bytesBefore": 7547304,
+            "bytesAfter": 7547304
+          },
+          {
+            "step": "remesh",
+            "ms": 72562,
+            "bytesBefore": 7547304,
+            "bytesAfter": 7569788
+          },
+          {
+            "step": "bake",
+            "ms": 19020,
+            "bytesBefore": 7569788,
+            "bytesAfter": 13008560
+          },
+          {
+            "step": "sliver-check",
+            "ms": 19,
+            "bytesBefore": 13006831,
+            "bytesAfter": 13006831
+          },
+          {
+            "step": "single-sided",
+            "ms": 19,
+            "bytesBefore": 13006831,
+            "bytesAfter": 13006831
+          },
+          {
+            "step": "weld",
+            "ms": 15,
+            "bytesBefore": 13006831,
+            "bytesAfter": 13006383
+          },
+          {
+            "step": "dedup",
+            "ms": 84,
+            "bytesBefore": 13006383,
+            "bytesAfter": 13006383
+          },
+          {
+            "step": "join",
+            "ms": 7,
+            "bytesBefore": 13006383,
+            "bytesAfter": 13006383
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 13006383,
+            "bytesAfter": 13006383
+          },
+          {
+            "step": "resize",
+            "ms": 260,
+            "bytesBefore": 13006383,
+            "bytesAfter": 6758265
+          },
+          {
+            "step": "tangents",
+            "ms": 110,
+            "bytesBefore": 6758265,
+            "bytesAfter": 7412025
+          },
+          {
+            "step": "lod",
+            "ms": 34,
+            "bytesBefore": 7412025,
+            "bytesAfter": 7871337
+          },
+          {
+            "step": "colliders",
+            "ms": 3,
+            "bytesBefore": 7871337,
+            "bytesAfter": 7871337
+          },
+          {
+            "step": "quantize",
+            "ms": 116,
+            "bytesBefore": 7871337,
+            "bytesAfter": 6661041
+          },
+          {
+            "step": "compress",
+            "ms": 148,
+            "bytesBefore": 6661041,
+            "bytesAfter": 8540865
+          },
+          {
+            "step": "ktx2",
+            "ms": 5289,
+            "bytesBefore": 8540865,
+            "bytesAfter": 4593092
+          }
+        ],
+        "sourceHash": "sha256-3e91a09d0d9d9b23465b47f38d91a0b1232094890f08f57c29c2769a87937c81",
+        "outputPath": "public/aura-assets/auroraLanderC.2a6ac576.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 20316,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5624168,
+              "medium": 18207080,
+              "high": 68538728,
+              "ultra": 68538728
+            },
+            "downloadBytes": 13006831
+          },
+          "after": {
+            "triangles": 20316,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 3911067,
+              "medium": 6008219,
+              "high": 6008219,
+              "ultra": 6008219
+            },
+            "downloadBytes": 4593092,
+            "fileBytes": 3408380
+          }
+        }
+      },
+      "artDirection": "aurora-lander-expedition-pbr"
+    },
+    {
+      "id": "auroraResearchModule",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/auroraResearchModule.glb",
+      "outputPath": "public/aura-assets/auroraResearchModule.6df6fa02.glb",
+      "url": "/aura-assets/auroraResearchModule.6df6fa02.glb",
+      "hash": "sha256-6df6fa025067d87c790ac9d2e4a6757aed8ba62543ad356ff13a73cb297e255a",
+      "sizeBytes": 2776212,
+      "bounds": [
+        3.755,
+        4.292,
+        4.5
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1.877,
+          0,
+          -2.25
+        ],
+        "max": [
+          1.877,
+          4.292,
+          2.25
+        ],
+        "size": [
+          3.755,
+          4.292,
+          4.5
+        ],
+        "center": [
+          0,
+          2.146,
+          0
+        ],
+        "maxDimension": 4.5,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/auroraResearchModule.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/auroraResearchModule.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:21:49.999Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2137e-381f-7a42-9b10-f73f04c6be6c",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-e2eece51f046002f0a275181a53a055f5fe43f62ae01a0a0f72c14454e295b29",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "set-dressing",
+            "size": {
+              "length": 4.5
+            }
+          },
+          "createdAt": "2026-11-25T16:21:49.999Z",
+          "localMetadata": "assets/idol/auroraResearchModule.idol.json",
+          "rightsEvidence": "assets/idol/auroraResearchModule.idol.json"
+        },
+        "evidence": [
+          "assets/idol/auroraResearchModule.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:21:49.999Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-6df6fa025067d87c790ac9d2e4a6757aed8ba62543ad356ff13a73cb297e255a",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:18:16.585Z",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraResearchModule",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/auroraResearchModule.png",
+          "sha256": "sha256-7bdcb6a72841e06b701a659ae9232b191e699ee46999a69f9ff51ead5c9bb2e4",
+          "assetHash": "sha256-6df6fa025067d87c790ac9d2e4a6757aed8ba62543ad356ff13a73cb297e255a",
+          "checkedAt": "2026-11-26T06:18:16.585Z",
+          "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraResearchModule"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/auroraResearchModule.thumb.png",
+      "quality": "candidate",
+      "role": "set-dressing",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-6df6fa025067d87c790ac9d2e4a6757aed8ba62543ad356ff13a73cb297e255a"
+      },
+      "suitabilityReason": "auroraResearchModule is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/auroraResearchModule.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraResearchModule",
+        "checkedAt": "2026-11-26T06:18:16.585Z",
+        "sha256": "sha256-7bdcb6a72841e06b701a659ae9232b191e699ee46999a69f9ff51ead5c9bb2e4",
+        "assetHash": "sha256-6df6fa025067d87c790ac9d2e4a6757aed8ba62543ad356ff13a73cb297e255a",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 451886,
+        "colorBuckets": 37,
+        "foregroundBounds": {
+          "x": 150,
+          "y": 25,
+          "width": 475,
+          "height": 482
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/auroraResearchModule.3de659cd.glb",
+        "hash": "sha256-3de659cd24c8f4d4af5c7d0fee2b0a7c5b7f7d7d9a478764acb93f51a5c65932",
+        "mobileUrl": "/aura-assets/auroraResearchModule.31cbaab6.mobile.glb",
+        "profile": "backdrop",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 63962016
+          },
+          {
+            "step": "sliver-check",
+            "ms": 533,
+            "bytesBefore": 63962016,
+            "bytesAfter": 63962016
+          },
+          {
+            "step": "remesh",
+            "ms": 19844,
+            "bytesBefore": 63962016,
+            "bytesAfter": 113924
+          },
+          {
+            "step": "bake",
+            "ms": 10277,
+            "bytesBefore": 113924,
+            "bytesAfter": 10376780
+          },
+          {
+            "step": "sliver-check",
+            "ms": 1,
+            "bytesBefore": 10374945,
+            "bytesAfter": 10374945
+          },
+          {
+            "step": "single-sided",
+            "ms": 1,
+            "bytesBefore": 10374945,
+            "bytesAfter": 10374945
+          },
+          {
+            "step": "weld",
+            "ms": 4,
+            "bytesBefore": 10374945,
+            "bytesAfter": 10374945
+          },
+          {
+            "step": "dedup",
+            "ms": 49,
+            "bytesBefore": 10374945,
+            "bytesAfter": 10374945
+          },
+          {
+            "step": "join",
+            "ms": 2,
+            "bytesBefore": 10374945,
+            "bytesAfter": 10374945
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 10374945,
+            "bytesAfter": 10374945
+          },
+          {
+            "step": "resize",
+            "ms": 300,
+            "bytesBefore": 10374945,
+            "bytesAfter": 13225592
+          },
+          {
+            "step": "tangents",
+            "ms": 9,
+            "bytesBefore": 13225592,
+            "bytesAfter": 13277608
+          },
+          {
+            "step": "lod",
+            "ms": 0,
+            "bytesBefore": 13277608,
+            "bytesAfter": 13277608
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 13277608,
+            "bytesAfter": 13277608
+          },
+          {
+            "step": "quantize",
+            "ms": 6,
+            "bytesBefore": 13277608,
+            "bytesAfter": 13199584
+          },
+          {
+            "step": "compress",
+            "ms": 5,
+            "bytesBefore": 13199584,
+            "bytesAfter": 13199584
+          },
+          {
+            "step": "ktx2",
+            "ms": 6161,
+            "bytesBefore": 13199584,
+            "bytesAfter": 4729504
+          }
+        ],
+        "sourceHash": "sha256-ecfeb6d0d38f8764e0e6c232dd9665d21ab65486be044eddbfb4beea09661358",
+        "outputPath": "public/aura-assets/auroraResearchModule.3de659cd.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 1612,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4308008,
+              "medium": 16890920,
+              "high": 67222568,
+              "ultra": 67222568
+            },
+            "downloadBytes": 10374945
+          },
+          "after": {
+            "triangles": 1612,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 2010085,
+              "medium": 7777253,
+              "high": 30845925,
+              "ultra": 30845925
+            },
+            "downloadBytes": 4729504,
+            "fileBytes": 4699120
+          }
+        }
+      },
+      "artDirection": "aurora-lander-expedition-pbr"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "patrol-wing-aviation-pbr",
+  "shading": "pbr",
+  "genre": "aerial patrol shooter",
+  "fantasy": "High-altitude aviation combat \u2014 painted aluminum aircraft with squadron markings, cloud-deck backdrop, tracer and explosion effects with tight emissive cores. Clear sky readability.",
+  "palette": {
+    "primary": [
+      "#ff5d4d",
+      "#59d7ff",
+      "#39d7a8"
+    ],
+    "accent": "#38bdf8",
+    "warning": "#ff4d38"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": [
+    "aircraft-patrol",
+    "weapons-tracer",
+    "sky-backdrop"
+  ],
+  "notes": "PBR metallic/roughness with baked occlusion where present; emissive accents are small functional lights. Generated fal.ai Idol assets keep truthful generation provenance."
+}

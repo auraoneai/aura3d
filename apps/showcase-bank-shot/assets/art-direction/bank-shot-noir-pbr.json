@@ -1,0 +1,23 @@
+{
+  "id": "bank-shot-noir-pbr",
+  "shading": "pbr",
+  "genre": "banking/ricochet puzzle",
+  "fantasy": "Noir banking hall \u2014 dark wood paneling, brass fixtures, green-shaded lamps, marble flooring. Rich low-key lighting with warm practicals.",
+  "palette": {
+    "primary": [
+      "#f5f2e8",
+      "#f2c230",
+      "#1f54c4"
+    ],
+    "accent": "#ffd24d",
+    "warning": "#7ff0c5"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": [
+    "bank-noir",
+    "props-furniture",
+    "hall-interior"
+  ],
+  "notes": "PBR metallic/roughness with baked occlusion where present; emissive accents are small functional lights. Generated fal.ai Idol assets keep truthful generation provenance."
+}

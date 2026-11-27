@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-af1bca0698297cc988febe00e1f61f6388f9a6b16354a6b1c857d547c794c182",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:17:31.166Z",
+    "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmEnemySplitter",
+    "renderedProbe": {
+      "url": "../../tests/reports/neon-swarm/release-asset-probes/swarmEnemySplitter.png",
+      "sha256": "sha256-2a25d043163d15b98b1cf7ba05ce16a5480ffff455084048d2458636541c18ce",
+      "assetHash": "sha256-af1bca0698297cc988febe00e1f61f6388f9a6b16354a6b1c857d547c794c182",
+      "checkedAt": "2026-11-26T06:17:31.166Z",
+      "route": "tests/browser/r17-probe-neon-swarm-harness?asset=swarmEnemySplitter"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

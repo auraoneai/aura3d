@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/clashCeremonySign.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashCeremonySign",
+    "checkedAt": "2026-11-26T06:03:20.678Z",
+    "sha256": "sha256-904a3a057c075b20c3c0897f61f9b891c4d7dda3c756360cfafb2b1c9351b491",
+    "assetHash": "sha256-b180e7a42b71791ee7c9d18de9ba3df7c83fd99f5f8af2301d7a2091e939c27f",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 449590,
+    "colorBuckets": 58,
+    "foregroundBounds": {
+      "x": 171,
+      "y": 27,
+      "width": 465,
+      "height": 460
+    }
+  },
+  "evidence": {
+    "id": "clashCeremonySign",
+    "hash": "sha256-b180e7a42b71791ee7c9d18de9ba3df7c83fd99f5f8af2301d7a2091e939c27f",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashCeremonySign",
+    "foregroundBounds": {
+      "x": 171,
+      "y": 27,
+      "width": 465,
+      "height": 460
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

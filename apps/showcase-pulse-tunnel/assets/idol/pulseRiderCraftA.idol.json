@@ -1,0 +1,78 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "pulse-tunnel",
+  "key": "pulseRiderCraftA",
+  "generatedAt": "2026-11-25T15:59:35.665Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21369-fb9c-72b0-b13a-29b648036200",
+      "prompt": "low neon tunnel rider craft, black violet hull, cyan leading edge, gold rear fins, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2136a-aafc-71d1-ac80-662f4dff6c94",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 4100,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 985134,
+        "num_faces": 1970412,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "low neon tunnel rider craft, black violet hull, cyan leading edge, gold rear fins, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "vehicle",
+  "admitRole": "vehicle",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "size": {
+      "length": 2.2
+    },
+    "maxVerts": 26000,
+    "seed": 4100
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 2.209,
+    "size": [
+      2.053,
+      0.98,
+      2.2
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.45, metalness median 0.88; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 6567772,
+    "after": 6567772
+  },
+  "finalGlb": "assets/idol/pulseRiderCraftA.glb",
+  "sizeBytes": 6567772,
+  "preview": ".aura3d/fal/pulse-tunnel/pulseRiderCraftA/views.png",
+  "work": ".aura3d/fal/pulse-tunnel/pulseRiderCraftA",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

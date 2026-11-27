@@ -76,3 +76,9 @@ packages/create-aura3d/hdri/kloppenheim_02_1k.hdr filter=lfs diff=lfs merge=lfs 
 packages/create-aura3d/hdri/deep_space_starfield_1k.hdr filter=lfs diff=lfs merge=lfs -text
 packages/create-aura3d/hdri/sunset-dramatic_1k.hdr filter=lfs diff=lfs merge=lfs -text
 packages/create-aura3d/hdri/indoor-workshop_1k.hdr filter=lfs diff=lfs merge=lfs -text
+# Retired-17 rebuild (2026-11-26): fighter/arena GLBs outside the showcase-* glob, generated
+# scene GLBs and HDR environments are multi-MB binaries.
+apps/aura-clash-showcase/assets/**/*.glb filter=lfs diff=lfs merge=lfs -text
+apps/showcase-*/generated/*.glb filter=lfs diff=lfs merge=lfs -text
+apps/showcase-*/assets/**/*.hdr filter=lfs diff=lfs merge=lfs -text
+apps/aura-clash-showcase/assets/**/*.hdr filter=lfs diff=lfs merge=lfs -text

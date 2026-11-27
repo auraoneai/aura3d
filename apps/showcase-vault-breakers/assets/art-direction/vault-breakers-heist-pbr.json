@@ -1,0 +1,22 @@
+{
+  "id": "vault-breakers-heist-pbr",
+  "shading": "pbr",
+  "genre": "heist action",
+  "fantasy": "High-security vault interior \u2014 brushed steel vault door, safety-deposit gridwork, marble-and-brass banking hall, dramatic spot lighting, laser-grid accents.",
+  "palette": {
+    "primary": [
+      "#1c2530",
+      "#37474f",
+      "#78909c"
+    ],
+    "accent": "#ffd24d",
+    "warning": "#ef4444"
+  },
+  "texelDensity": 256,
+  "referenceImages": [],
+  "mix": [
+    "environments-bank",
+    "props-security"
+  ],
+  "notes": "PBR metal/marble; laser accents are thin functional emissives."
+}

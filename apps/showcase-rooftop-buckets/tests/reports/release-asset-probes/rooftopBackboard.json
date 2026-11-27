@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-08-24T00:27:13.953Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/rooftopBackboard.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/rooftopBackboard.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopBackboard",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-08-24T00:27:13.953Z",
+    "sha256": "sha256-c127be78ef17f1dd4466625a83bebf64c7e4c63026880fb9a1eab1ee212d5718",
+    "assetHash": "sha256-d2d48af6e4ea2e6274c968a19873565f1445bceeadbb35540d29bcd4a17c529e",
+    "nonBlankPixels": 451200,
+    "colorBuckets": 15,
+    "foregroundBounds": {
+      "x": 158,
+      "y": 195,
+      "width": 472,
+      "height": 314
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopBackboard",
+    "asset": {
+      "id": "rooftopBackboard",
+      "typed": "assets.rooftopBackboard",
+      "url": "/aura-assets/rooftopBackboard.d2d48af6.glb",
+      "hash": "sha256-d2d48af6e4ea2e6274c968a19873565f1445bceeadbb35540d29bcd4a17c529e"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 2,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 130785,
+      "colorBuckets": 21,
+      "foregroundBounds": {
+        "x": 158,
+        "y": 195,
+        "width": 472,
+        "height": 314
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

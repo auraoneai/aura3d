@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/clashMagentaFighterC.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashMagentaFighterC",
+    "checkedAt": "2026-11-26T06:03:40.207Z",
+    "sha256": "sha256-0868177c8b1bad7a2844f86cd41b0c74997633707f7bb9fbf5cf5d0ae19d9fb3",
+    "assetHash": "sha256-c2caa0a02f20c4642174d568daf890be822a071edae3001d7cc060055cd756e2",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 474890,
+    "colorBuckets": 16,
+    "foregroundBounds": {
+      "x": 199,
+      "y": 0,
+      "width": 430,
+      "height": 441
+    }
+  },
+  "evidence": {
+    "id": "clashMagentaFighterC",
+    "hash": "sha256-c2caa0a02f20c4642174d568daf890be822a071edae3001d7cc060055cd756e2",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashMagentaFighterC",
+    "foregroundBounds": {
+      "x": 199,
+      "y": 0,
+      "width": 430,
+      "height": 441
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 90,
+      "height": 140
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

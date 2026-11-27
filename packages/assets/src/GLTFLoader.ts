@@ -1353,7 +1353,7 @@ function createGLTFLoaderDiagnostics(
   const compression = {
     draco: usesGLTFExtension(json, "KHR_draco_mesh_compression"),
     meshopt: usesGLTFMeshoptExtension(json),
-    ktx2Basis: usesGLTFExtension(json, "KHR_texture_basisu") || asset.images.some((image) => /\.ktx2(?:[?#]|$)/i.test(image.uri ?? "") || image.mimeType === "image/ktx2")
+    ktx2Basis: usesGLTFExtension(json, "KHR_texture_basisu") || (asset.images ?? []).some((image) => /\.ktx2(?:[?#]|$)/i.test(image.uri ?? "") || image.mimeType === "image/ktx2")
   };
   const features = new Set<string>([
     "gltf",

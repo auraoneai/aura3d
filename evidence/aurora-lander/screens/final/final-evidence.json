@@ -1,0 +1,614 @@
+{
+  "schema": "aura3d-retired17-final-evidence/1",
+  "game": "aurora-lander",
+  "displayName": null,
+  "app": "apps/showcase-aurora-lander",
+  "capturedAt": "2026-11-26T23:36:26.671Z",
+  "outDir": "/Users/gurbakshchahal/platforms/A-LIVE/aura3d/evidence/aurora-lander/screens/final",
+  "tool": "tools/retired17/final-evidence-capture.mjs",
+  "method": "headless Chrome --headless=new, isolated temp profile, loopback CDP, real GPU",
+  "dist": {
+    "builtAt": "2026-11-26T23:36:26.453Z",
+    "staleSources": [],
+    "stale": false
+  },
+  "signatureConfig": {
+    "status": "mapped",
+    "event": "soft touchdown on a lit pad under the aurora",
+    "when": "p.phase === 'descent' && c.phase === 'site-clear' && c.grade === 'soft'"
+  },
+  "lock": {
+    "path": "/tmp/a3d-rea.lock",
+    "takenAt": "2026-11-26T23:36:26.672Z",
+    "releasedAt": "2026-11-26T23:38:30.550Z"
+  },
+  "desktop": {
+    "viewport": [
+      1280,
+      720
+    ],
+    "deviceScaleFactor": 2,
+    "mobile": false,
+    "touch": false,
+    "reducedMotion": false,
+    "frames": [
+      {
+        "label": "title",
+        "tMs": 0,
+        "file": "aurora-lander/screens/final/1280-01-title.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 3005,
+        "file": "aurora-lander/screens/final/timeline/1280-t003.0s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 6011,
+        "file": "aurora-lander/screens/final/timeline/1280-t006.0s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 9017,
+        "file": "aurora-lander/screens/final/timeline/1280-t009.0s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 12007,
+        "file": "aurora-lander/screens/final/timeline/1280-t012.0s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        }
+      },
+      {
+        "label": "signature-01",
+        "tMs": 16294,
+        "file": "aurora-lander/screens/final/signature/1280-signature-01.png",
+        "state": {
+          "phase": "site-clear",
+          "grade": "soft",
+          "site": 0
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 17029,
+        "file": "aurora-lander/screens/final/timeline/1280-t017.0s.jpg",
+        "state": {
+          "phase": "site-clear",
+          "grade": "soft",
+          "site": 0
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 19481,
+        "file": "aurora-lander/screens/final/timeline/1280-t019.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 1
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 22489,
+        "file": "aurora-lander/screens/final/timeline/1280-t022.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 1
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 25484,
+        "file": "aurora-lander/screens/final/timeline/1280-t025.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 1
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 28477,
+        "file": "aurora-lander/screens/final/timeline/1280-t028.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 1
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 31488,
+        "file": "aurora-lander/screens/final/timeline/1280-t031.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 1
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 34485,
+        "file": "aurora-lander/screens/final/timeline/1280-t034.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 1
+        }
+      },
+      {
+        "label": "signature-02",
+        "tMs": 36102,
+        "file": "aurora-lander/screens/final/signature/1280-signature-02.png",
+        "state": {
+          "phase": "site-clear",
+          "grade": "soft",
+          "site": 1
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 37484,
+        "file": "aurora-lander/screens/final/timeline/1280-t037.5s.jpg",
+        "state": {
+          "phase": "site-clear",
+          "grade": "soft",
+          "site": 1
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 40488,
+        "file": "aurora-lander/screens/final/timeline/1280-t040.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 2
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 43484,
+        "file": "aurora-lander/screens/final/timeline/1280-t043.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 2
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 46480,
+        "file": "aurora-lander/screens/final/timeline/1280-t046.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 2
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 49479,
+        "file": "aurora-lander/screens/final/timeline/1280-t049.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 2
+        }
+      },
+      {
+        "label": "periodic",
+        "tMs": 52479,
+        "file": "aurora-lander/screens/final/timeline/1280-t052.5s.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 2
+        }
+      },
+      {
+        "label": "results-edge",
+        "tMs": 55452,
+        "file": "aurora-lander/screens/final/timeline/1280-results-edge.jpg",
+        "state": {
+          "phase": "campaign-complete",
+          "grade": "soft",
+          "site": 2
+        }
+      },
+      {
+        "label": "results",
+        "tMs": 56458,
+        "file": "aurora-lander/screens/final/1280-05-results.jpg",
+        "state": {
+          "phase": "campaign-complete",
+          "grade": "soft",
+          "site": 2
+        }
+      },
+      {
+        "label": "early",
+        "tMs": 3005,
+        "file": "aurora-lander/screens/final/1280-02-early.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        },
+        "from": "aurora-lander/screens/final/timeline/1280-t003.0s.jpg"
+      },
+      {
+        "label": "mid",
+        "tMs": 28477,
+        "file": "aurora-lander/screens/final/1280-04-mid.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 1
+        },
+        "from": "aurora-lander/screens/final/timeline/1280-t028.5s.jpg"
+      },
+      {
+        "label": "action",
+        "tMs": 16294,
+        "file": "aurora-lander/screens/final/1280-03-action.jpg",
+        "from": "aurora-lander/screens/final/signature/1280-signature-01.png"
+      }
+    ],
+    "signatureEvents": [
+      {
+        "index": 0,
+        "pageFrame": 974,
+        "watched": {
+          "phase": "site-clear",
+          "grade": "soft",
+          "site": 0
+        },
+        "previous": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        },
+        "frozen": true,
+        "latencyMs": 16203,
+        "tMs": 16294,
+        "file": "aurora-lander/screens/final/signature/1280-signature-01.png"
+      },
+      {
+        "index": 1,
+        "pageFrame": 2118,
+        "watched": {
+          "phase": "site-clear",
+          "grade": "soft",
+          "site": 1
+        },
+        "previous": {
+          "phase": "descent",
+          "grade": null,
+          "site": 1
+        },
+        "frozen": true,
+        "latencyMs": 36102,
+        "tMs": 36102,
+        "file": "aurora-lander/screens/final/signature/1280-signature-02.png"
+      }
+    ],
+    "results": {
+      "tMs": 55452,
+      "pageFrame": 3238,
+      "watched": {
+        "phase": "campaign-complete",
+        "grade": "soft",
+        "site": 2
+      }
+    },
+    "readyMs": 2269,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "canvasBacking": [
+      2560,
+      1440
+    ],
+    "burst": {
+      "method": "Page.startScreencast (compositor frames, presentation timestamps)",
+      "sourceFrames": 71,
+      "frames": [
+        {
+          "i": 0,
+          "tMs": 15067,
+          "presentedMs": 0,
+          "file": "aurora-lander/screens/final/burst/1280-burst-0.jpg"
+        },
+        {
+          "i": 1,
+          "tMs": 15119,
+          "presentedMs": 50,
+          "file": "aurora-lander/screens/final/burst/1280-burst-1.jpg"
+        },
+        {
+          "i": 2,
+          "tMs": 15169,
+          "presentedMs": 100,
+          "file": "aurora-lander/screens/final/burst/1280-burst-2.jpg"
+        },
+        {
+          "i": 3,
+          "tMs": 15218,
+          "presentedMs": 150,
+          "file": "aurora-lander/screens/final/burst/1280-burst-3.jpg"
+        },
+        {
+          "i": 4,
+          "tMs": 15268,
+          "presentedMs": 200,
+          "file": "aurora-lander/screens/final/burst/1280-burst-4.jpg"
+        },
+        {
+          "i": 5,
+          "tMs": 15320,
+          "presentedMs": 250,
+          "file": "aurora-lander/screens/final/burst/1280-burst-5.jpg"
+        },
+        {
+          "i": 6,
+          "tMs": 15369,
+          "presentedMs": 300,
+          "file": "aurora-lander/screens/final/burst/1280-burst-6.jpg"
+        },
+        {
+          "i": 7,
+          "tMs": 15418,
+          "presentedMs": 350,
+          "file": "aurora-lander/screens/final/burst/1280-burst-7.jpg"
+        }
+      ],
+      "pairs": [
+        {
+          "from": 0,
+          "to": 1,
+          "dtMs": 50,
+          "diff": 2.201,
+          "moving": true
+        },
+        {
+          "from": 1,
+          "to": 2,
+          "dtMs": 50,
+          "diff": 2.178,
+          "moving": true
+        },
+        {
+          "from": 2,
+          "to": 3,
+          "dtMs": 50,
+          "diff": 2.182,
+          "moving": true
+        },
+        {
+          "from": 3,
+          "to": 4,
+          "dtMs": 50,
+          "diff": 2.195,
+          "moving": true
+        },
+        {
+          "from": 4,
+          "to": 5,
+          "dtMs": 50,
+          "diff": 2.153,
+          "moving": true
+        },
+        {
+          "from": 5,
+          "to": 6,
+          "dtMs": 50,
+          "diff": 2.084,
+          "moving": true
+        },
+        {
+          "from": 6,
+          "to": 7,
+          "dtMs": 50,
+          "diff": 2.083,
+          "moving": true
+        }
+      ],
+      "threshold": 0.2,
+      "movingPairs": 7,
+      "meanDiff": 2.154,
+      "intervalMs": {
+        "target": 50,
+        "min": 50,
+        "max": 50,
+        "mean": 50
+      },
+      "cadenceOk": true
+    },
+    "watcher": {
+      "frames": 3310,
+      "signatureCount": 2,
+      "resultsAt": 57786.10000000149,
+      "watchErrors": 0
+    },
+    "consoleTail": []
+  },
+  "cards": {
+    "from": "aurora-lander/screens/final/signature/1280-signature-01.png",
+    "x1": {
+      "file": "aurora-lander/screens/final/card-1x.jpg",
+      "width": 720,
+      "height": 450,
+      "source": [
+        2560,
+        1440
+      ],
+      "crop": [
+        2304,
+        1440
+      ],
+      "upscaled": false
+    },
+    "x2": {
+      "file": "aurora-lander/screens/final/card-2x.jpg",
+      "width": 1440,
+      "height": 900,
+      "source": [
+        2560,
+        1440
+      ],
+      "crop": [
+        2304,
+        1440
+      ],
+      "upscaled": false
+    }
+  },
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "realGpu": true,
+  "mobile": {
+    "viewport": [
+      390,
+      844
+    ],
+    "deviceScaleFactor": 1,
+    "mobile": true,
+    "touch": true,
+    "reducedMotion": false,
+    "frames": [
+      {
+        "label": "title",
+        "tMs": 0,
+        "file": "aurora-lander/screens/final/390-01-title.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        }
+      },
+      {
+        "label": "active-play",
+        "tMs": 8002,
+        "file": "aurora-lander/screens/final/390-02-action.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        }
+      },
+      {
+        "label": "results",
+        "tMs": 55433,
+        "file": "aurora-lander/screens/final/390-03-results.jpg",
+        "state": {
+          "phase": "campaign-complete",
+          "grade": "soft",
+          "site": 2
+        }
+      }
+    ],
+    "signatureEvents": [],
+    "results": {
+      "tMs": 54630,
+      "pageFrame": 3278,
+      "watched": {
+        "phase": "campaign-complete",
+        "grade": "soft",
+        "site": 2
+      }
+    },
+    "readyMs": 2168,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "canvasBacking": [
+      390,
+      844
+    ],
+    "watcher": {
+      "frames": 3332,
+      "signatureCount": 0,
+      "resultsAt": 56852.80000000447,
+      "watchErrors": 0
+    },
+    "touchLayout": "captured for visual review (clipping/occlusion/target size are reviewer judgements, §8.2.10)",
+    "consoleTail": []
+  },
+  "reducedMotion": {
+    "viewport": [
+      1280,
+      720
+    ],
+    "deviceScaleFactor": 1,
+    "mobile": false,
+    "touch": false,
+    "reducedMotion": true,
+    "frames": [
+      {
+        "label": "reduced-motion",
+        "tMs": 4001,
+        "file": "aurora-lander/screens/final/1280-reduced-motion.jpg",
+        "state": {
+          "phase": "descent",
+          "grade": null,
+          "site": 0
+        }
+      }
+    ],
+    "signatureEvents": [],
+    "results": null,
+    "readyMs": 2165,
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "canvasBacking": [
+      1280,
+      720
+    ],
+    "reducedMotionMatches": true,
+    "watcher": {
+      "frames": 251,
+      "signatureCount": 0,
+      "resultsAt": null,
+      "watchErrors": 0
+    },
+    "consoleTail": []
+  },
+  "consoleErrors": [],
+  "exceptions": [],
+  "failedRequests": [],
+  "safetyLines": [],
+  "signature": {
+    "status": "mapped",
+    "detected": true,
+    "captured": true,
+    "events": 2,
+    "firstFile": "aurora-lander/screens/final/signature/1280-signature-01.png",
+    "missing": []
+  },
+  "verdict": {
+    "pass": true,
+    "failures": [],
+    "notes": []
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aurora-lander/release-asset-probes/auroraBeacon.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraBeacon",
+    "checkedAt": "2026-11-26T06:17:58.157Z",
+    "sha256": "sha256-df8923b76e0912b86b99beda12f41dfc8774a26b6218c7a89300c718a654348c",
+    "assetHash": "sha256-37201870ea1ad75ecfc4e7b755dd96b624de1275eb21ef4e6cb3dcbcf18b64eb",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 470225,
+    "colorBuckets": 55,
+    "foregroundBounds": {
+      "x": 277,
+      "y": 0,
+      "width": 305,
+      "height": 515
+    }
+  },
+  "evidence": {
+    "id": "auroraBeacon",
+    "hash": "sha256-37201870ea1ad75ecfc4e7b755dd96b624de1275eb21ef4e6cb3dcbcf18b64eb",
+    "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraBeacon",
+    "foregroundBounds": {
+      "x": 277,
+      "y": 0,
+      "width": 305,
+      "height": 515
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

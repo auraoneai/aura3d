@@ -1,0 +1,13 @@
+{
+ "targets": {
+  "turbo-drift-circuit": {
+   "route": "apps/showcase-turbo-drift-circuit",
+   "ids": [
+    "turboHeroCarCBody",
+    "turboRivalCarABody",
+    "turboHeroCarCWheel",
+    "turboRivalCarAWheel"
+   ]
+  }
+ }
+}

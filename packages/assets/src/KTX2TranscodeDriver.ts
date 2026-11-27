@@ -25,7 +25,7 @@ export function basisTranscoderFormat(target: KTX2BasisTargetFormat): number {
     case "astc-4x4-rgba-unorm": return BASIS_TRANSCODER_FORMAT.ASTC_4x4;
     case "bc7-rgba-unorm": return BASIS_TRANSCODER_FORMAT.BC7_M5;
     case "etc2-rgba8unorm": return BASIS_TRANSCODER_FORMAT.ETC2;
-    case "etc2-rgb8unorm": return BASIS_TRANSCODER_FORMAT.ETC2;
+    case "etc2-rgb8unorm": return BASIS_TRANSCODER_FORMAT.ETC1;
     case "bc3-rgba-unorm": return BASIS_TRANSCODER_FORMAT.BC3;
     case "bc1-rgb-unorm": return BASIS_TRANSCODER_FORMAT.BC1;
     case "rgba8": return BASIS_TRANSCODER_FORMAT.RGBA32;

@@ -70,6 +70,31 @@ describe("PRD-05 §6.4 admission gates on real repo GLBs", () => {
   });
 });
 
+describe("admission glTF projection", () => {
+  test("MSFT_lod out-of-scene LOD meshes do not count toward LOD0 triangles", () => {
+    const model = admissionModelFromGltf({
+      accessors: [
+        { count: 30, min: [0, 0, 0], max: [1, 1, 1] },
+        { count: 30 },
+        { count: 15, min: [0, 0, 0], max: [1, 1, 1] },
+        { count: 15 },
+      ],
+      meshes: [
+        { primitives: [{ attributes: { POSITION: 0, TEXCOORD_0: 4 }, indices: 1, material: 0 }] },
+        { primitives: [{ attributes: { POSITION: 2, TEXCOORD_0: 4 }, indices: 3, material: 0 }] },
+      ],
+      materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 1 } }, normalTexture: { index: 2 }, occlusionTexture: { index: 3 } }],
+      nodes: [
+        { mesh: 0, extensions: { MSFT_lod: { ids: [1] } } },
+        { mesh: 1 },
+      ],
+      scenes: [{ nodes: [0] }],
+    });
+    expect(model.totalTriangles).toBe(10);
+    expect(model.primitives).toHaveLength(1);
+  });
+});
+
 describe("admission gate units", () => {
   const solid: AdmissionModel = {
     generator: "hand-built",

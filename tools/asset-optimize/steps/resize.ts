@@ -38,6 +38,29 @@ export const stepResize = recordStep("resize", async (doc, ctx) => {
     })
   );
 
+  // Optional separate cap for normal maps (UASTC normals dominate bytes; G2
+  // texel density is measured on baseColor, which keeps `max`).
+  const normalMax = ctx.profile.textures.normalMaxSize;
+  if (normalMax && normalMax < max) {
+    const normals = new Set<import("@gltf-transform/core").Texture>();
+    for (const material of doc.getRoot().listMaterials()) {
+      const t = material.getNormalTexture();
+      if (t) normals.add(t);
+    }
+    if (normals.size > 0) {
+      await doc.transform(
+        textureCompress({
+          encoder: sharp,
+          targetFormat: "png",
+          resize: [normalMax, normalMax],
+          resizeFilter: TextureResizeFilter.LANCZOS3,
+          slots: /^normalTexture$/
+        })
+      );
+      ctx.flags.push(`resize:normal-max-${normalMax}`);
+    }
+  }
+
   // Renormalize normal-map pixels post-resize.
   const normalTextures = new Set<import("@gltf-transform/core").Texture>();
   for (const material of doc.getRoot().listMaterials()) {

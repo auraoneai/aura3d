@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultBreakersFlipperReal.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultBreakersFlipperReal",
+    "checkedAt": "2026-11-26T06:32:24.669Z",
+    "sha256": "sha256-3988204286ec6c8a5e2f11f65aa6e8c96211c5748b3860f328929d069dd8e339",
+    "assetHash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 480000,
+    "colorBuckets": 23,
+    "foregroundBounds": {
+      "x": 159,
+      "y": 157,
+      "width": 531,
+      "height": 255
+    }
+  },
+  "evidence": {
+    "id": "vaultBreakersFlipperReal",
+    "hash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultBreakersFlipperReal",
+    "foregroundBounds": {
+      "x": 159,
+      "y": 157,
+      "width": 531,
+      "height": 255
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

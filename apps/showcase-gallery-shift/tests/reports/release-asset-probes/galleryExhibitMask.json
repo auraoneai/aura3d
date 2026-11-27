@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/gallery-shift/release-asset-probes/galleryExhibitMask.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitMask",
+    "checkedAt": "2026-11-26T06:49:13.520Z",
+    "sha256": "sha256-e6bdd188263a9ad819dbf222af58355adac1662717231f8c540709b5e2fcbe6d",
+    "assetHash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 469590,
+    "colorBuckets": 24,
+    "foregroundBounds": {
+      "x": 280,
+      "y": 0,
+      "width": 320,
+      "height": 441
+    }
+  },
+  "evidence": {
+    "id": "galleryExhibitMask",
+    "hash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitMask",
+    "foregroundBounds": {
+      "x": 280,
+      "y": 0,
+      "width": 320,
+      "height": 441
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

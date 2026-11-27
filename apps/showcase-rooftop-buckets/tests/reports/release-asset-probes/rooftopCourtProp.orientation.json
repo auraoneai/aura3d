@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-10b0dc8d125ddba7411e60c1866628e03f8e272bb8b4aeb47447fa0ca0a0269b",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:50:10.311Z",
+    "route": "tests/browser/r17-probe-rooftop-buckets-harness?asset=rooftopCourtProp",
+    "renderedProbe": {
+      "url": "../../tests/reports/rooftop-buckets/release-asset-probes/rooftopCourtProp.png",
+      "sha256": "sha256-fd32e422baf18f57ffd596d191db05654dded18ce51607c65af279f13e235ef3",
+      "assetHash": "sha256-10b0dc8d125ddba7411e60c1866628e03f8e272bb8b4aeb47447fa0ca0a0269b",
+      "checkedAt": "2026-11-26T06:50:10.311Z",
+      "route": "tests/browser/r17-probe-rooftop-buckets-harness?asset=rooftopCourtProp"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

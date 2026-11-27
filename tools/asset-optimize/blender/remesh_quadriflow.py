@@ -15,6 +15,7 @@ Steps (§6.5 items 1, 2, 4):
      QuadriFlow output is manifold so doubleSided is cleared by the TS side).
 """
 
+import json
 import sys
 
 import bpy
@@ -94,14 +95,39 @@ def main():
 
     bpy.context.view_layer.objects.active = src
     src.select_set(True)
-    bpy.ops.object.quadriflow_remesh(
-        use_target_faces=True,
-        target_faces=target,
-        preserve_sharp=True,
-        preserve_boundary=True,
-        adaptive_scale=0.0,
-        use_mesh_symmetry=False,
-    )
+    kwargs = quadriflow_kwargs(target)
+    # Blender 5.2.1 QuadriFlow returns {'CANCELLED'} ("mesh needs to be manifold")
+    # on dense multi-million-face generator meshes even when they are manifold,
+    # and the earlier script ignored that result and exported the unremeshed
+    # input. Check the result; when QuadriFlow refuses the raw mesh, retry from a
+    # pristine copy reduced to a density it accepts. QuadriFlow then rebuilds
+    # the whole topology, so the pre-reduction's triangles never ship, and the
+    # TS side re-measures the sliver ratio on the output (§6.5).
+    method = "direct"
+    if not run_quadriflow(src, kwargs):
+        src_faces = len(source_copy.data.polygons)
+        attempts = [("collapse", min(1.0, target * m / max(1, src_faces))) for m in (16, 8, 4)]
+        attempts += [("voxel", n) for n in (64, 48, 32)]
+        method = None
+        for kind, param in attempts:
+            bpy.data.objects.remove(src, do_unlink=True)
+            src = duplicate_visible(source_copy)
+            if kind == "collapse":
+                mod = src.modifiers.new(name="prereduce", type="DECIMATE")
+                mod.ratio = param
+                bpy.ops.object.modifier_apply(modifier="prereduce")
+            else:
+                src.data.remesh_voxel_size = max(src.dimensions) / param
+                bpy.ops.object.voxel_remesh()
+            if run_quadriflow(src, kwargs):
+                method = f"prereduce-{kind}-{param:.4g}"
+                break
+        if method is None:
+            print(f"remesh_quadriflow: QuadriFlow refused {in_path} after all pre-reduction attempts", file=sys.stderr)
+            sys.exit(3)
+    print(f"remesh_quadriflow: method={method} faces={len(src.data.polygons)}")
+    with open(out_path + ".remesh.json", "w") as fh:
+        json.dump({"method": method, "faces": len(src.data.polygons), "targetFaces": target}, fh)
 
     # §6.5 item 2 — provider UVs via transfer when the source had them.
     if has_uv_layer(source_copy):
@@ -117,6 +143,22 @@ def main():
         if o.hide_viewport or o.hide_render:
             bpy.data.objects.remove(o, do_unlink=True)
 
+    # Step 4 (docstring): export SMOOTH shading. QuadriFlow output is flat by
+    # default, so without this every quad exported with per-face normals and
+    # the derivative rendered as faceted shards (65% flat-shaded tris on
+    # bankChalkSet vs 1.4% in the source). Shade smooth with an angle limit so
+    # genuinely hard edges (> 40°) stay crisp.
+    bpy.ops.object.select_all(action="DESELECT")
+    src.select_set(True)
+    bpy.context.view_layer.objects.active = src
+    if hasattr(bpy.ops.object, "shade_smooth_by_angle"):
+        bpy.ops.object.shade_smooth_by_angle(angle=0.6981, keep_sharp_edges=True)
+    else:
+        bpy.ops.object.shade_smooth()
+        if hasattr(src.data, "use_auto_smooth"):
+            src.data.use_auto_smooth = True
+            src.data.auto_smooth_angle = 0.6981
+
     bpy.ops.export_scene.gltf(
         filepath=out_path,
         export_format="GLB",
@@ -126,6 +168,53 @@ def main():
         export_skins=True,
         export_morph=True,
     )
+
+
+def duplicate_visible(source_copy):
+    """Visible working duplicate of the hidden pristine source."""
+    work = source_copy.copy()
+    work.data = source_copy.data.copy()
+    bpy.context.scene.collection.objects.link(work)
+    work.hide_render = False
+    work.hide_viewport = False
+    bpy.ops.object.select_all(action="DESELECT")
+    work.select_set(True)
+    bpy.context.view_layer.objects.active = work
+    return work
+
+
+def run_quadriflow(obj, kwargs):
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    result = bpy.ops.object.quadriflow_remesh(**kwargs)
+    return "FINISHED" in result
+
+
+def quadriflow_kwargs(target):
+    # Blender version-adaptive call: 3.x/4.x used use_target_faces/preserve_sharp/
+    # preserve_boundary/adaptive_scale; 5.x renamed to use_preserve_sharp/
+    # use_preserve_boundary and added a mode enum (FACES/RATIO/EDGE).
+    available = {p.identifier for p in bpy.ops.object.quadriflow_remesh.get_rna_type().properties}
+    kwargs = {}
+    if "mode" in available:
+        kwargs["mode"] = "FACES"
+    elif "use_target_faces" in available:
+        kwargs["use_target_faces"] = True
+    kwargs["target_faces"] = target
+    if "use_preserve_sharp" in available:
+        kwargs["use_preserve_sharp"] = True
+    elif "preserve_sharp" in available:
+        kwargs["preserve_sharp"] = True
+    if "use_preserve_boundary" in available:
+        kwargs["use_preserve_boundary"] = True
+    elif "preserve_boundary" in available:
+        kwargs["preserve_boundary"] = True
+    if "adaptive_scale" in available:
+        kwargs["adaptive_scale"] = 0.0
+    if "use_mesh_symmetry" in available:
+        kwargs["use_mesh_symmetry"] = False
+    return kwargs
 
 
 main()

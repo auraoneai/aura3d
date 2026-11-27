@@ -1,0 +1,3346 @@
+{
+  "schema": "aura3d.assets/1.0",
+  "assetBasePath": "/aura-assets/",
+  "outputDir": "public/aura-assets",
+  "typegen": "src/aura-assets.ts",
+  "assets": [
+    {
+      "id": "vaultBreakersBall",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/vault-breakers-ball.glb",
+      "outputPath": "public/aura-assets/vaultBreakersBall.49b8a09b.glb",
+      "url": "/aura-assets/vaultBreakersBall.49b8a09b.glb",
+      "hash": "sha256-49b8a09b2f9333b150eb24a9416073618c49bb11c7a48bc79174789791a17a31",
+      "sizeBytes": 81692,
+      "bounds": [
+        0.28,
+        0.28,
+        0.28
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.14,
+          -0.14,
+          -0.14
+        ],
+        "max": [
+          0.14,
+          0.14,
+          0.14
+        ],
+        "size": [
+          0.28,
+          0.28,
+          0.28
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "maxDimension": 0.28,
+        "grounded": false
+      },
+      "materials": [
+        "chrome-material"
+      ],
+      "materialMetadata": [
+        {
+          "name": "chrome-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "chrome"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/vault-breakers-ball.glb",
+        "sourcePage": "https://github.com/auraoneai/aura3d",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "AuraOne",
+        "sourceFamily": "aura3d-legacy",
+        "evidence": [
+          "Retired Vault Breakers source asset restored in-place from the Aura3D repository.",
+          "local-only legacy asset: originally authored for the retired AuraOne portfolio and curated in this repository; the in-repo file is the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T17:46:20.414Z",
+        "retrievedAt": "2026-10-13T21:28:15-07:00"
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+Z",
+        "upAxis": "+Y",
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-49b8a09b2f9333b150eb24a9416073618c49bb11c7a48bc79174789791a17a31",
+        "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+        "checkedAt": "2026-08-24T01:10:11.167Z",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersBall",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultBreakersBall.png",
+          "sha256": "sha256-9d7f12c4b0ba7c8929a2fb1835d5e6ec2d884804f62da3dd5efa05eb29c1be2d",
+          "assetHash": "sha256-49b8a09b2f9333b150eb24a9416073618c49bb11c7a48bc79174789791a17a31",
+          "checkedAt": "2026-08-24T01:10:11.167Z",
+          "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersBall"
+        },
+        "messages": [
+          "The hash-bound original Vault Breakers chrome ball is presented +Y-up at its authored 0.28 metre diameter. Rapier motion and contact authority are separately proven by route tests."
+        ]
+      },
+      "nodeNames": [
+        "chrome"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultBreakersBall.thumb.png",
+      "quality": "candidate",
+      "role": "product",
+      "audio": {
+        "author": "AuraOne"
+      },
+      "warnings": [
+        "no texture references detected"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-49b8a09b2f9333b150eb24a9416073618c49bb11c7a48bc79174789791a17a31"
+      },
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultBreakersBall.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersBall",
+        "width": 752,
+        "height": 600,
+        "checkedAt": "2026-08-24T01:10:11.167Z",
+        "sha256": "sha256-9d7f12c4b0ba7c8929a2fb1835d5e6ec2d884804f62da3dd5efa05eb29c1be2d",
+        "assetHash": "sha256-49b8a09b2f9333b150eb24a9416073618c49bb11c7a48bc79174789791a17a31",
+        "nonBlankPixels": 451200,
+        "colorBuckets": 15,
+        "foregroundBounds": {
+          "x": 215,
+          "y": 203,
+          "width": 320,
+          "height": 321
+        }
+      },
+      "suitabilityReason": "vaultBreakersBall is used as a product-viewer subject in this route, with readable dimensions and material evidence requirements appropriate for close inspection.",
+      "derived": {
+        "url": "/aura-assets/vaultBreakersBall.6bc77688.glb",
+        "hash": "sha256-6bc77688190395c08a9b7655384b46a4c909465f6d63e821b3fa890f3345a0ef",
+        "mobileUrl": "/aura-assets/vaultBreakersBall.6bc77688.mobile.glb",
+        "profile": "product",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 6,
+            "bytesBefore": 80640,
+            "bytesAfter": 52944
+          },
+          {
+            "step": "dedup",
+            "ms": 1,
+            "bytesBefore": 52944,
+            "bytesAfter": 52944
+          },
+          {
+            "step": "join",
+            "ms": 1,
+            "bytesBefore": 52944,
+            "bytesAfter": 52944
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 52944,
+            "bytesAfter": 52944
+          },
+          {
+            "step": "resize",
+            "ms": 1,
+            "bytesBefore": 52944,
+            "bytesAfter": 52944
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 52944,
+            "bytesAfter": 52944
+          },
+          {
+            "step": "lod",
+            "ms": 2,
+            "bytesBefore": 52944,
+            "bytesAfter": 64428
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 64428,
+            "bytesAfter": 64428
+          },
+          {
+            "step": "quantize",
+            "ms": 7,
+            "bytesBefore": 64428,
+            "bytesAfter": 35094
+          },
+          {
+            "step": "compress",
+            "ms": 8,
+            "bytesBefore": 35094,
+            "bytesAfter": 58626
+          },
+          {
+            "step": "ktx2",
+            "ms": 0,
+            "bytesBefore": 58626,
+            "bytesAfter": 58626
+          }
+        ],
+        "sourceHash": "sha256-49b8a09b2f9333b150eb24a9416073618c49bb11c7a48bc79174789791a17a31",
+        "outputPath": "public/aura-assets/vaultBreakersBall.6bc77688.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 960,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 80640,
+              "medium": 80640,
+              "high": 80640,
+              "ultra": 80640
+            },
+            "downloadBytes": 80640
+          },
+          "after": {
+            "triangles": 960,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 58626,
+              "medium": 58626,
+              "high": 58626,
+              "ultra": 58626
+            },
+            "downloadBytes": 58626,
+            "fileBytes": 35004
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultBreakersFlipperReal",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/vault-breakers-flipper-real.glb",
+      "outputPath": "public/aura-assets/vaultBreakersFlipperReal.ae70acd9.glb",
+      "url": "/aura-assets/vaultBreakersFlipperReal.ae70acd9.glb",
+      "hash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+      "sizeBytes": 256700,
+      "bounds": [
+        5.235,
+        1.394,
+        1.86
+      ],
+      "boundsMetadata": {
+        "min": [
+          -2.692,
+          -0.389,
+          -0.93
+        ],
+        "max": [
+          2.543,
+          1.004,
+          0.93
+        ],
+        "size": [
+          5.235,
+          1.394,
+          1.86
+        ],
+        "center": [
+          -0.075,
+          0.308,
+          0
+        ],
+        "maxDimension": 5.235,
+        "grounded": false
+      },
+      "materials": [
+        "Material.002"
+      ],
+      "materialMetadata": [
+        {
+          "name": "Material.002",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 6,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 1,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "Sketchfab_model"
+        ],
+        "maxDepth": 4,
+        "messages": [
+          "Detected 6 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/vault-breakers-flipper-real.glb",
+        "sourcePage": "https://github.com/auraoneai/aura3d",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "AuraOne",
+        "sourceFamily": "aura3d-legacy",
+        "evidence": [
+          "Retired Vault Breakers source asset restored in-place from the Aura3D repository.",
+          "local-only legacy asset: originally authored for the retired AuraOne portfolio and curated in this repository; the in-repo file is the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T17:46:21.048Z",
+        "retrievedAt": "2026-10-13T21:28:15-07:00"
+      },
+      "textures": [
+        "image-0"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:32:24.669Z",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultBreakersFlipperReal",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultBreakersFlipperReal.png",
+          "sha256": "sha256-3988204286ec6c8a5e2f11f65aa6e8c96211c5748b3860f328929d069dd8e339",
+          "assetHash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+          "checkedAt": "2026-11-26T06:32:24.669Z",
+          "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultBreakersFlipperReal"
+        }
+      },
+      "nodeNames": [
+        "Sketchfab_model",
+        "Root",
+        "flipper",
+        "flipper_0",
+        "Sun",
+        "Sun"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultBreakersFlipperReal.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "audio": {
+        "author": "AuraOne"
+      },
+      "warnings": [
+        "orientation metadata missing; facing direction cannot be validated until GLTF extras declare aura3d.orientation.forwardAxis"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16"
+      },
+      "suitabilityReason": "vaultBreakersFlipperReal is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultBreakersFlipperReal.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultBreakersFlipperReal",
+        "checkedAt": "2026-11-26T06:32:24.669Z",
+        "sha256": "sha256-3988204286ec6c8a5e2f11f65aa6e8c96211c5748b3860f328929d069dd8e339",
+        "assetHash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 480000,
+        "colorBuckets": 23,
+        "foregroundBounds": {
+          "x": 159,
+          "y": 157,
+          "width": 531,
+          "height": 255
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/vaultBreakersFlipperReal.f7f497c6.glb",
+        "hash": "sha256-f7f497c6f4290da5f69bc911790574e0c4a7382eaaa3d5a907ee22dd867c8fb1",
+        "mobileUrl": "/aura-assets/vaultBreakersFlipperReal.dc646f70.mobile.glb",
+        "collisionUrl": "/aura-assets/vaultBreakersFlipperReal.f7f497c6.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 3,
+            "bytesBefore": 254163,
+            "bytesAfter": 247659
+          },
+          {
+            "step": "dedup",
+            "ms": 11,
+            "bytesBefore": 247659,
+            "bytesAfter": 247659
+          },
+          {
+            "step": "join",
+            "ms": 2,
+            "bytesBefore": 247659,
+            "bytesAfter": 247659
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 247659,
+            "bytesAfter": 247659
+          },
+          {
+            "step": "resize",
+            "ms": 33,
+            "bytesBefore": 247659,
+            "bytesAfter": 249175
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 249175,
+            "bytesAfter": 249175
+          },
+          {
+            "step": "lod",
+            "ms": 4,
+            "bytesBefore": 249175,
+            "bytesAfter": 256351
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 256351,
+            "bytesAfter": 256351
+          },
+          {
+            "step": "quantize",
+            "ms": 7,
+            "bytesBefore": 256351,
+            "bytesAfter": 242427
+          },
+          {
+            "step": "compress",
+            "ms": 5,
+            "bytesBefore": 242427,
+            "bytesAfter": 249051
+          },
+          {
+            "step": "ktx2",
+            "ms": 493,
+            "bytesBefore": 249051,
+            "bytesAfter": 71063
+          }
+        ],
+        "sourceHash": "sha256-ae70acd937068af1b31ab1316272c2dedb6072542ed714052d74aec2614a4d16",
+        "outputPath": "public/aura-assets/vaultBreakersFlipperReal.f7f497c6.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 1084,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1431781,
+              "medium": 5626085,
+              "high": 5626085,
+              "ultra": 5626085
+            },
+            "downloadBytes": 254163
+          },
+          "after": {
+            "triangles": 1084,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 201815,
+              "medium": 726103,
+              "high": 726103,
+              "ultra": 726103
+            },
+            "downloadBytes": 71063,
+            "fileBytes": 67080
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultBreakersMechanisms",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/vault-breakers-mechanisms.glb",
+      "outputPath": "public/aura-assets/vaultBreakersMechanisms.274e6bf9.glb",
+      "url": "/aura-assets/vaultBreakersMechanisms.274e6bf9.glb",
+      "hash": "sha256-274e6bf9d38b2a7a6b78c977d8e0dc726d9139ae479c6af4a5c29dd5c237dbd6",
+      "sizeBytes": 460768,
+      "bounds": [
+        5.13,
+        0.34,
+        7.06
+      ],
+      "boundsMetadata": {
+        "min": [
+          -2.59,
+          0,
+          -3.81
+        ],
+        "max": [
+          2.54,
+          0.34,
+          3.25
+        ],
+        "size": [
+          5.13,
+          0.34,
+          7.06
+        ],
+        "center": [
+          -0.025,
+          0.17,
+          -0.28
+        ],
+        "maxDimension": 7.06,
+        "grounded": true
+      },
+      "materials": [
+        "brassMechanisms-material",
+        "cyanMechanisms-material",
+        "targetFaces-material",
+        "slingshots-material",
+        "laneGuides-material"
+      ],
+      "materialMetadata": [
+        {
+          "name": "brassMechanisms-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "cyanMechanisms-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "targetFaces-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "slingshots-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "laneGuides-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 5,
+        "meshCount": 5,
+        "materialCount": 5,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "brassMechanisms",
+          "cyanMechanisms",
+          "targetFaces",
+          "slingshots",
+          "laneGuides"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 5 nodes across 5 roots."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/vault-breakers-mechanisms.glb",
+        "sourcePage": "https://github.com/auraoneai/aura3d",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "AuraOne",
+        "sourceFamily": "aura3d-legacy",
+        "evidence": [
+          "Retired Vault Breakers source asset restored in-place from the Aura3D repository.",
+          "local-only legacy asset: originally authored for the retired AuraOne portfolio and curated in this repository; the in-repo file is the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T17:46:21.741Z",
+        "retrievedAt": "2026-10-13T21:28:15-07:00"
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+Z",
+        "upAxis": "+Y",
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-274e6bf9d38b2a7a6b78c977d8e0dc726d9139ae479c6af4a5c29dd5c237dbd6",
+        "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+        "checkedAt": "2026-08-24T02:01:30.181Z",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersMechanisms",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultBreakersMechanisms.png",
+          "sha256": "sha256-0357734eead7ae377574251a57611ecab87b8d9d4bdf3bd0b6b945517b0a55da",
+          "assetHash": "sha256-274e6bf9d38b2a7a6b78c977d8e0dc726d9139ae479c6af4a5c29dd5c237dbd6",
+          "checkedAt": "2026-08-24T02:01:30.181Z",
+          "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersMechanisms"
+        },
+        "messages": [
+          "The hash-bound original Vault Breakers mechanism overlay is presented +Y-up at its authored metre scale. It proves static bumper, target-bank, orbit, and vault landmark readability only; route-local Rapier bodies and sensors remain gameplay authority."
+        ]
+      },
+      "nodeNames": [
+        "brassMechanisms",
+        "cyanMechanisms",
+        "targetFaces",
+        "slingshots",
+        "laneGuides"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultBreakersMechanisms.thumb.png",
+      "quality": "candidate",
+      "role": "world",
+      "audio": {
+        "author": "AuraOne"
+      },
+      "warnings": [
+        "no texture references detected"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-274e6bf9d38b2a7a6b78c977d8e0dc726d9139ae479c6af4a5c29dd5c237dbd6"
+      },
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultBreakersMechanisms.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersMechanisms",
+        "width": 752,
+        "height": 600,
+        "checkedAt": "2026-08-24T02:01:30.181Z",
+        "sha256": "sha256-0357734eead7ae377574251a57611ecab87b8d9d4bdf3bd0b6b945517b0a55da",
+        "assetHash": "sha256-274e6bf9d38b2a7a6b78c977d8e0dc726d9139ae479c6af4a5c29dd5c237dbd6",
+        "nonBlankPixels": 451200,
+        "colorBuckets": 38,
+        "foregroundBounds": {
+          "x": 102,
+          "y": 130,
+          "width": 504,
+          "height": 282
+        }
+      },
+      "suitabilityReason": "vaultBreakersMechanisms is used as gameplay world geometry in this route, with inspected dimensions establishing the traversable scene footprint, route scale, and readable world extent.",
+      "derived": {
+        "url": "/aura-assets/vaultBreakersMechanisms.3da53c52.glb",
+        "hash": "sha256-3da53c5265ae87b3a0fae5498d8027f44e375be6ec2e6721f528a5e102df3287",
+        "mobileUrl": "/aura-assets/vaultBreakersMechanisms.3da53c52.mobile.glb",
+        "collisionUrl": "/aura-assets/vaultBreakersMechanisms.3da53c52.collision.glb",
+        "profile": "world-chunk",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 9,
+            "bytesBefore": 456624,
+            "bytesAfter": 285384
+          },
+          {
+            "step": "dedup",
+            "ms": 2,
+            "bytesBefore": 285384,
+            "bytesAfter": 285384
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 285384,
+            "bytesAfter": 285384
+          },
+          {
+            "step": "palette",
+            "ms": 36,
+            "bytesBefore": 285384,
+            "bytesAfter": 369997
+          },
+          {
+            "step": "resize",
+            "ms": 17,
+            "bytesBefore": 369997,
+            "bytesAfter": 369996
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 369996,
+            "bytesAfter": 369996
+          },
+          {
+            "step": "lod",
+            "ms": 12,
+            "bytesBefore": 369996,
+            "bytesAfter": 500220
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 500220,
+            "bytesAfter": 500220
+          },
+          {
+            "step": "quantize",
+            "ms": 69,
+            "bytesBefore": 500220,
+            "bytesAfter": 224392
+          },
+          {
+            "step": "compress",
+            "ms": 46,
+            "bytesBefore": 224392,
+            "bytesAfter": 341928
+          },
+          {
+            "step": "ktx2",
+            "ms": 115,
+            "bytesBefore": 341928,
+            "bytesAfter": 343873
+          }
+        ],
+        "sourceHash": "sha256-274e6bf9d38b2a7a6b78c977d8e0dc726d9139ae479c6af4a5c29dd5c237dbd6",
+        "outputPath": "public/aura-assets/vaultBreakersMechanisms.3da53c52.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 5436,
+            "drawCalls": 5,
+            "gpuBytesByTier": {
+              "low": 456624,
+              "medium": 456624,
+              "high": 456624,
+              "ultra": 456624
+            },
+            "downloadBytes": 456624
+          },
+          "after": {
+            "triangles": 5436,
+            "drawCalls": 5,
+            "gpuBytesByTier": {
+              "low": 341828,
+              "medium": 341828,
+              "high": 341828,
+              "ultra": 341828
+            },
+            "downloadBytes": 343873,
+            "fileBytes": 141176
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultBreakersVaultDoor",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/vault-breakers-vault-door.glb",
+      "outputPath": "public/aura-assets/vaultBreakersVaultDoor.af04f8d4.glb",
+      "url": "/aura-assets/vaultBreakersVaultDoor.af04f8d4.glb",
+      "hash": "sha256-af04f8d4b05a9bf42d11b9248d406d74040022f7fae88b228cf3e5f277d60467",
+      "sizeBytes": 35736,
+      "bounds": [
+        0.52,
+        0.515,
+        0.09
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.26,
+          -0.257,
+          0
+        ],
+        "max": [
+          0.26,
+          0.257,
+          0.09
+        ],
+        "size": [
+          0.52,
+          0.515,
+          0.09
+        ],
+        "center": [
+          0,
+          0,
+          0.045
+        ],
+        "maxDimension": 0.52,
+        "grounded": false
+      },
+      "materials": [
+        "rim-material",
+        "disc-material",
+        "wheel-material",
+        "statusLeds-material"
+      ],
+      "materialMetadata": [
+        {
+          "name": "rim-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "disc-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "wheel-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "statusLeds-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 4,
+        "meshCount": 4,
+        "materialCount": 4,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "rim",
+          "disc",
+          "wheel",
+          "statusLeds"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 4 nodes across 4 roots."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/vault-breakers-vault-door.glb",
+        "sourcePage": "https://github.com/auraoneai/aura3d",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "AuraOne",
+        "sourceFamily": "aura3d-legacy",
+        "evidence": [
+          "Retired Vault Breakers source asset restored in-place from the Aura3D repository.",
+          "local-only legacy asset: originally authored for the retired AuraOne portfolio and curated in this repository; the in-repo file is the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T17:46:22.383Z",
+        "retrievedAt": "2026-10-13T21:28:15-07:00"
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+Z",
+        "upAxis": "+Y",
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-af04f8d4b05a9bf42d11b9248d406d74040022f7fae88b228cf3e5f277d60467",
+        "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+        "checkedAt": "2026-08-24T01:10:18.256Z",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersVaultDoor",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultBreakersVaultDoor.png",
+          "sha256": "sha256-a6bc74290a1b8ea2d36d8364c33f04d6237637dab5113e5f577a60d6d07520fc",
+          "assetHash": "sha256-af04f8d4b05a9bf42d11b9248d406d74040022f7fae88b228cf3e5f277d60467",
+          "checkedAt": "2026-08-24T01:10:18.256Z",
+          "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersVaultDoor"
+        },
+        "messages": [
+          "The hash-bound original Vault Breakers vault door is presented +Y-up and front-readable. Its route-local authored opening and multiball transition are separately tested."
+        ]
+      },
+      "nodeNames": [
+        "rim",
+        "disc",
+        "wheel",
+        "statusLeds"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultBreakersVaultDoor.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "audio": {
+        "author": "AuraOne"
+      },
+      "warnings": [
+        "no texture references detected"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-af04f8d4b05a9bf42d11b9248d406d74040022f7fae88b228cf3e5f277d60467"
+      },
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultBreakersVaultDoor.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersVaultDoor",
+        "width": 752,
+        "height": 600,
+        "checkedAt": "2026-08-24T01:10:18.256Z",
+        "sha256": "sha256-a6bc74290a1b8ea2d36d8364c33f04d6237637dab5113e5f577a60d6d07520fc",
+        "assetHash": "sha256-af04f8d4b05a9bf42d11b9248d406d74040022f7fae88b228cf3e5f277d60467",
+        "nonBlankPixels": 451200,
+        "colorBuckets": 33,
+        "foregroundBounds": {
+          "x": 221,
+          "y": 200,
+          "width": 344,
+          "height": 366
+        }
+      },
+      "suitabilityReason": "vaultBreakersVaultDoor is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "derived": {
+        "url": "/aura-assets/vaultBreakersVaultDoor.26a68da6.glb",
+        "hash": "sha256-26a68da6454a7f3cb23f1a1b05820429188b7318e464f81f0882e4d690ce1118",
+        "collisionUrl": "/aura-assets/vaultBreakersVaultDoor.26a68da6.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 2,
+            "bytesBefore": 32424,
+            "bytesAfter": 21060
+          },
+          {
+            "step": "dedup",
+            "ms": 2,
+            "bytesBefore": 21060,
+            "bytesAfter": 21060
+          },
+          {
+            "step": "join",
+            "ms": 1,
+            "bytesBefore": 21060,
+            "bytesAfter": 21060
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 21060,
+            "bytesAfter": 21060
+          },
+          {
+            "step": "resize",
+            "ms": 0,
+            "bytesBefore": 21060,
+            "bytesAfter": 21060
+          },
+          {
+            "step": "tangents",
+            "ms": 57,
+            "bytesBefore": 21060,
+            "bytesAfter": 21060
+          },
+          {
+            "step": "lod",
+            "ms": 5,
+            "bytesBefore": 21060,
+            "bytesAfter": 25692
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 25692,
+            "bytesAfter": 25692
+          },
+          {
+            "step": "quantize",
+            "ms": 13,
+            "bytesBefore": 25692,
+            "bytesAfter": 11688
+          },
+          {
+            "step": "compress",
+            "ms": 4,
+            "bytesBefore": 11688,
+            "bytesAfter": 11688
+          },
+          {
+            "step": "ktx2",
+            "ms": 0,
+            "bytesBefore": 11688,
+            "bytesAfter": 11688
+          }
+        ],
+        "sourceHash": "sha256-af04f8d4b05a9bf42d11b9248d406d74040022f7fae88b228cf3e5f277d60467",
+        "outputPath": "public/aura-assets/vaultBreakersVaultDoor.26a68da6.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 386,
+            "drawCalls": 4,
+            "gpuBytesByTier": {
+              "low": 32424,
+              "medium": 32424,
+              "high": 32424,
+              "ultra": 32424
+            },
+            "downloadBytes": 32424
+          },
+          "after": {
+            "triangles": 386,
+            "drawCalls": 4,
+            "gpuBytesByTier": {
+              "low": 11688,
+              "medium": 11688,
+              "high": 11688,
+              "ultra": 11688
+            },
+            "downloadBytes": 11688,
+            "fileBytes": 12776
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultDoorMassive",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/vaultDoorMassive.glb",
+      "outputPath": "public/aura-assets/vaultDoorMassive.837b905f.glb",
+      "url": "/aura-assets/vaultDoorMassive.837b905f.glb",
+      "hash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+      "sizeBytes": 2769404,
+      "bounds": [
+        2.126,
+        2.2,
+        1.339
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1.063,
+          0,
+          -0.669
+        ],
+        "max": [
+          1.063,
+          2.2,
+          0.669
+        ],
+        "size": [
+          2.126,
+          2.2,
+          1.339
+        ],
+        "center": [
+          0,
+          1.1,
+          0
+        ],
+        "maxDimension": 2.2,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/vaultDoorMassive.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/vaultDoorMassive.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:02:46.980Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2136b-d7dd-7333-8592-0926b67e4e03",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-3d6002f9d920bd098f6872611a08984f295e86516af79174e239e51b49e2cae1",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "maxDim": 2.2
+            }
+          },
+          "createdAt": "2026-11-25T16:02:46.980Z",
+          "localMetadata": "assets/idol/vaultDoorMassive.idol.json",
+          "rightsEvidence": "assets/idol/vaultDoorMassive.idol.json"
+        },
+        "evidence": [
+          "assets/idol/vaultDoorMassive.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:02:46.980Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:32:28.196Z",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultDoorMassive",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultDoorMassive.png",
+          "sha256": "sha256-de4146c4edf408a7422f45fb6a4cb40023619788763f861ccb1eb84d7ba975cd",
+          "assetHash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+          "checkedAt": "2026-11-26T06:32:28.196Z",
+          "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultDoorMassive"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultDoorMassive.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628"
+      },
+      "suitabilityReason": "vaultDoorMassive is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultDoorMassive.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultDoorMassive",
+        "checkedAt": "2026-11-26T06:32:28.196Z",
+        "sha256": "sha256-de4146c4edf408a7422f45fb6a4cb40023619788763f861ccb1eb84d7ba975cd",
+        "assetHash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 414786,
+        "colorBuckets": 31,
+        "foregroundBounds": {
+          "x": 241,
+          "y": 0,
+          "width": 394,
+          "height": 451
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/vaultDoorMassive.541311b6.glb",
+        "hash": "sha256-541311b615cb4df6cd470d806e2415073aba28a80fb8088493b025dc1da60461",
+        "mobileUrl": "/aura-assets/vaultDoorMassive.9c69e2c7.mobile.glb",
+        "collisionUrl": "/aura-assets/vaultDoorMassive.541311b6.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 7,
+            "bytesBefore": 2767638,
+            "bytesAfter": 2767638
+          },
+          {
+            "step": "dedup",
+            "ms": 17,
+            "bytesBefore": 2767638,
+            "bytesAfter": 2767638
+          },
+          {
+            "step": "join",
+            "ms": 4,
+            "bytesBefore": 2767638,
+            "bytesAfter": 2767638
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 2767638,
+            "bytesAfter": 2767638
+          },
+          {
+            "step": "resize",
+            "ms": 173,
+            "bytesBefore": 2767638,
+            "bytesAfter": 7082752
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 7082752,
+            "bytesAfter": 7082752
+          },
+          {
+            "step": "lod",
+            "ms": 11,
+            "bytesBefore": 7082752,
+            "bytesAfter": 7255888
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 7255888,
+            "bytesAfter": 7255888
+          },
+          {
+            "step": "quantize",
+            "ms": 30,
+            "bytesBefore": 7255888,
+            "bytesAfter": 6901960
+          },
+          {
+            "step": "compress",
+            "ms": 36,
+            "bytesBefore": 6901960,
+            "bytesAfter": 7411600
+          },
+          {
+            "step": "ktx2",
+            "ms": 4813,
+            "bytesBefore": 7411600,
+            "bytesAfter": 2515456
+          }
+        ],
+        "sourceHash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+        "outputPath": "public/aura-assets/vaultDoorMassive.541311b6.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 7680,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4775104,
+              "medium": 17358016,
+              "high": 17358016,
+              "ultra": 17358016
+            },
+            "downloadBytes": 2767638
+          },
+          "after": {
+            "triangles": 7680,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1433936,
+              "medium": 3006800,
+              "high": 3006800,
+              "ultra": 3006800
+            },
+            "downloadBytes": 2515456,
+            "fileBytes": 2285816
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultFlipperTrim",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/vaultFlipperTrim.glb",
+      "outputPath": "public/aura-assets/vaultFlipperTrim.453de507.glb",
+      "url": "/aura-assets/vaultFlipperTrim.453de507.glb",
+      "hash": "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b",
+      "sizeBytes": 2257012,
+      "bounds": [
+        13.667,
+        6.391,
+        0.8
+      ],
+      "boundsMetadata": {
+        "min": [
+          -6.834,
+          0,
+          -0.4
+        ],
+        "max": [
+          6.834,
+          6.391,
+          0.4
+        ],
+        "size": [
+          13.667,
+          6.391,
+          0.8
+        ],
+        "center": [
+          0,
+          3.196,
+          0
+        ],
+        "maxDimension": 13.667,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/vaultFlipperTrim.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/vaultFlipperTrim.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:04:37.817Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21372-b716-7d61-baef-67ee3716550f",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-59b7781c8c46c208d79c6ac96601b6c88619dd3e43060888ab04a25f08f74412",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "length": 0.8
+            }
+          },
+          "createdAt": "2026-11-25T16:04:37.817Z",
+          "localMetadata": "assets/idol/vaultFlipperTrim.idol.json",
+          "rightsEvidence": "assets/idol/vaultFlipperTrim.idol.json"
+        },
+        "evidence": [
+          "assets/idol/vaultFlipperTrim.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:04:37.817Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:32:30.633Z",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultFlipperTrim",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultFlipperTrim.png",
+          "sha256": "sha256-09a52682f9d9b820bb7684b46934b751155402ff68245e1f650f7f66c94a99e9",
+          "assetHash": "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b",
+          "checkedAt": "2026-11-26T06:32:30.633Z",
+          "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultFlipperTrim"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultFlipperTrim.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b"
+      },
+      "suitabilityReason": "vaultFlipperTrim is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultFlipperTrim.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultFlipperTrim",
+        "checkedAt": "2026-11-26T06:32:30.633Z",
+        "sha256": "sha256-09a52682f9d9b820bb7684b46934b751155402ff68245e1f650f7f66c94a99e9",
+        "assetHash": "sha256-453de5073543e9e711f1f5181bdc65b437212f7185a6cec94d61ba34ecd06c2b",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 469766,
+        "colorBuckets": 34,
+        "foregroundBounds": {
+          "x": 185,
+          "y": 93,
+          "width": 501,
+          "height": 249
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/vaultFlipperTrim.bbedc319.glb",
+        "hash": "sha256-bbedc3198a2753b617b9a8d21fcec0ee11d4cb91702ff38005826391fff479de",
+        "mobileUrl": "/aura-assets/vaultFlipperTrim.a991d784.mobile.glb",
+        "collisionUrl": "/aura-assets/vaultFlipperTrim.bbedc319.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 21266816
+          },
+          {
+            "step": "sliver-check",
+            "ms": 178,
+            "bytesBefore": 21266816,
+            "bytesAfter": 21266816
+          },
+          {
+            "step": "remesh",
+            "ms": 7030,
+            "bytesBefore": 21266816,
+            "bytesAfter": 204836
+          },
+          {
+            "step": "bake",
+            "ms": 11823,
+            "bytesBefore": 204836,
+            "bytesAfter": 6043344
+          },
+          {
+            "step": "sliver-check",
+            "ms": 4,
+            "bytesBefore": 6041515,
+            "bytesAfter": 6041515
+          },
+          {
+            "step": "single-sided",
+            "ms": 5,
+            "bytesBefore": 6041515,
+            "bytesAfter": 6041515
+          },
+          {
+            "step": "weld",
+            "ms": 5,
+            "bytesBefore": 6041515,
+            "bytesAfter": 6041515
+          },
+          {
+            "step": "dedup",
+            "ms": 55,
+            "bytesBefore": 6041515,
+            "bytesAfter": 6041515
+          },
+          {
+            "step": "join",
+            "ms": 5,
+            "bytesBefore": 6041515,
+            "bytesAfter": 6041515
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 6041515,
+            "bytesAfter": 6041515
+          },
+          {
+            "step": "resize",
+            "ms": 133,
+            "bytesBefore": 6041515,
+            "bytesAfter": 2556940
+          },
+          {
+            "step": "tangents",
+            "ms": 41,
+            "bytesBefore": 2556940,
+            "bytesAfter": 2635340
+          },
+          {
+            "step": "lod",
+            "ms": 14,
+            "bytesBefore": 2635340,
+            "bytesAfter": 2684252
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 2684252,
+            "bytesAfter": 2684252
+          },
+          {
+            "step": "quantize",
+            "ms": 17,
+            "bytesBefore": 2684252,
+            "bytesAfter": 2542196
+          },
+          {
+            "step": "compress",
+            "ms": 19,
+            "bytesBefore": 2542196,
+            "bytesAfter": 2612948
+          },
+          {
+            "step": "ktx2",
+            "ms": 2593,
+            "bytesBefore": 2612948,
+            "bytesAfter": 854088
+          }
+        ],
+        "sourceHash": "sha256-66e14ed8a7736902b0ce1dc0e94fb9d0c8f26a077885cc60a0cd97059f45d5ef",
+        "outputPath": "public/aura-assets/vaultFlipperTrim.bbedc319.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 7840,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4398144,
+              "medium": 16981056,
+              "high": 67312704,
+              "ultra": 67312704
+            },
+            "downloadBytes": 6041515
+          },
+          "after": {
+            "triangles": 7840,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 958899,
+              "medium": 3056051,
+              "high": 3056051,
+              "ultra": 3056051
+            },
+            "downloadBytes": 854088,
+            "fileBytes": 762176
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultGoldBars",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/vaultGoldBars.glb",
+      "outputPath": "public/aura-assets/vaultGoldBars.a6e3e652.glb",
+      "url": "/aura-assets/vaultGoldBars.a6e3e652.glb",
+      "hash": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+      "sizeBytes": 2853780,
+      "bounds": [
+        0.699,
+        0.466,
+        0.7
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.35,
+          0,
+          -0.35
+        ],
+        "max": [
+          0.35,
+          0.466,
+          0.35
+        ],
+        "size": [
+          0.699,
+          0.466,
+          0.7
+        ],
+        "center": [
+          0,
+          0.233,
+          0
+        ],
+        "maxDimension": 0.7,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/vaultGoldBars.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/vaultGoldBars.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:12:07.687Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21375-4722-7d33-aee3-8e41e3520e9b",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-eb0a5dd520df4361aec48ff159863a7a196568b329916b13fe482e8584cb3321",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "maxDim": 0.7
+            }
+          },
+          "createdAt": "2026-11-25T16:12:07.687Z",
+          "localMetadata": "assets/idol/vaultGoldBars.idol.json",
+          "rightsEvidence": "assets/idol/vaultGoldBars.idol.json"
+        },
+        "evidence": [
+          "assets/idol/vaultGoldBars.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:12:07.687Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:32:33.897Z",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultGoldBars",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultGoldBars.png",
+          "sha256": "sha256-2251cde31dcdda7fc06902c4b3070ca78da221604e6978a9b2fe094bb467d029",
+          "assetHash": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+          "checkedAt": "2026-11-26T06:32:33.897Z",
+          "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultGoldBars"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultGoldBars.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15"
+      },
+      "suitabilityReason": "vaultGoldBars is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultGoldBars.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultGoldBars",
+        "checkedAt": "2026-11-26T06:32:33.897Z",
+        "sha256": "sha256-2251cde31dcdda7fc06902c4b3070ca78da221604e6978a9b2fe094bb467d029",
+        "assetHash": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 427509,
+        "colorBuckets": 25,
+        "foregroundBounds": {
+          "x": 116,
+          "y": 89,
+          "width": 543,
+          "height": 407
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/vaultGoldBars.efff18d1.glb",
+        "hash": "sha256-efff18d1bd30d8c71ea869b1dcef475005b4531ffa8776c60baa0009888a97d8",
+        "collisionUrl": "/aura-assets/vaultGoldBars.efff18d1.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 67703008
+          },
+          {
+            "step": "sliver-check",
+            "ms": 562,
+            "bytesBefore": 67703008,
+            "bytesAfter": 67703008
+          },
+          {
+            "step": "remesh",
+            "ms": 16341,
+            "bytesBefore": 67703008,
+            "bytesAfter": 64988
+          },
+          {
+            "step": "bake",
+            "ms": 13716,
+            "bytesBefore": 64988,
+            "bytesAfter": 8702536
+          },
+          {
+            "step": "sliver-check",
+            "ms": 2,
+            "bytesBefore": 8700706,
+            "bytesAfter": 8700706
+          },
+          {
+            "step": "single-sided",
+            "ms": 4,
+            "bytesBefore": 8700706,
+            "bytesAfter": 8700706
+          },
+          {
+            "step": "weld",
+            "ms": 4,
+            "bytesBefore": 8700706,
+            "bytesAfter": 8700674
+          },
+          {
+            "step": "dedup",
+            "ms": 74,
+            "bytesBefore": 8700674,
+            "bytesAfter": 8700674
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 8700674,
+            "bytesAfter": 8700674
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 8700674,
+            "bytesAfter": 8700674
+          },
+          {
+            "step": "resize",
+            "ms": 136,
+            "bytesBefore": 8700674,
+            "bytesAfter": 1193984
+          },
+          {
+            "step": "tangents",
+            "ms": 19,
+            "bytesBefore": 1193984,
+            "bytesAfter": 1220032
+          },
+          {
+            "step": "lod",
+            "ms": 4,
+            "bytesBefore": 1220032,
+            "bytesAfter": 1229896
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 1229896,
+            "bytesAfter": 1229896
+          },
+          {
+            "step": "quantize",
+            "ms": 11,
+            "bytesBefore": 1229896,
+            "bytesAfter": 1185892
+          },
+          {
+            "step": "compress",
+            "ms": 12,
+            "bytesBefore": 1185892,
+            "bytesAfter": 1207732
+          },
+          {
+            "step": "ktx2",
+            "ms": 1266,
+            "bytesBefore": 1207732,
+            "bytesAfter": 399954
+          }
+        ],
+        "sourceHash": "sha256-7b3e95353b47d82a38496b25652dbb4b24cab6362c860d4e6ba6c02898b35333",
+        "outputPath": "public/aura-assets/vaultGoldBars.efff18d1.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 1976,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4258288,
+              "medium": 16841200,
+              "high": 67172848,
+              "ultra": 67172848
+            },
+            "downloadBytes": 8700706
+          },
+          "after": {
+            "triangles": 1976,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 776751,
+              "medium": 776751,
+              "high": 776751,
+              "ultra": 776751
+            },
+            "downloadBytes": 399954,
+            "fileBytes": 381532
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultMechanism",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/vaultMechanism.glb",
+      "outputPath": "public/aura-assets/vaultMechanism.86f78c37.glb",
+      "url": "/aura-assets/vaultMechanism.86f78c37.glb",
+      "hash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+      "sizeBytes": 5252436,
+      "bounds": [
+        1.2,
+        1.187,
+        0.942
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.6,
+          0,
+          -0.471
+        ],
+        "max": [
+          0.6,
+          1.187,
+          0.471
+        ],
+        "size": [
+          1.2,
+          1.187,
+          0.942
+        ],
+        "center": [
+          0,
+          0.594,
+          0
+        ],
+        "maxDimension": 1.2,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/vaultMechanism.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/vaultMechanism.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:20:05.142Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2137d-6b57-7ea3-a20a-c6e45db493e7",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-b3ab8e45a926565bce58c0758e04d9d824a839e33d5238d4414a731293f08d27",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "maxDim": 1.2
+            }
+          },
+          "createdAt": "2026-11-25T16:20:05.142Z",
+          "localMetadata": "assets/idol/vaultMechanism.idol.json",
+          "rightsEvidence": "assets/idol/vaultMechanism.idol.json"
+        },
+        "evidence": [
+          "assets/idol/vaultMechanism.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:20:05.142Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:32:39.716Z",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultMechanism",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultMechanism.png",
+          "sha256": "sha256-a91c0a6f23f7b1b1d6c1fb1bca4f010deab7d410c48376eb28d2cd134e8c0791",
+          "assetHash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+          "checkedAt": "2026-11-26T06:32:39.716Z",
+          "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultMechanism"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultMechanism.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d"
+      },
+      "suitabilityReason": "vaultMechanism is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultMechanism.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultMechanism",
+        "checkedAt": "2026-11-26T06:32:39.716Z",
+        "sha256": "sha256-a91c0a6f23f7b1b1d6c1fb1bca4f010deab7d410c48376eb28d2cd134e8c0791",
+        "assetHash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 436098,
+        "colorBuckets": 50,
+        "foregroundBounds": {
+          "x": 165,
+          "y": 8,
+          "width": 431,
+          "height": 493
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/vaultMechanism.c9a9c836.glb",
+        "hash": "sha256-c9a9c8366477b471a08a1b8fc0d0efde659b9b2df0be02b0674ec03b117a2061",
+        "mobileUrl": "/aura-assets/vaultMechanism.b1f74fba.mobile.glb",
+        "collisionUrl": "/aura-assets/vaultMechanism.c9a9c836.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 18,
+            "bytesBefore": 5252436,
+            "bytesAfter": 5252436
+          },
+          {
+            "step": "remesh",
+            "ms": 45065,
+            "bytesBefore": 5252436,
+            "bytesAfter": 4930196
+          },
+          {
+            "step": "bake",
+            "ms": 13890,
+            "bytesBefore": 4930196,
+            "bytesAfter": 16599040
+          },
+          {
+            "step": "sliver-check",
+            "ms": 10,
+            "bytesBefore": 16597326,
+            "bytesAfter": 16597326
+          },
+          {
+            "step": "single-sided",
+            "ms": 14,
+            "bytesBefore": 16597326,
+            "bytesAfter": 16597326
+          },
+          {
+            "step": "weld",
+            "ms": 15,
+            "bytesBefore": 16597326,
+            "bytesAfter": 16597326
+          },
+          {
+            "step": "dedup",
+            "ms": 103,
+            "bytesBefore": 16597326,
+            "bytesAfter": 16597326
+          },
+          {
+            "step": "join",
+            "ms": 4,
+            "bytesBefore": 16597326,
+            "bytesAfter": 16597326
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 16597326,
+            "bytesAfter": 16597326
+          },
+          {
+            "step": "resize",
+            "ms": 279,
+            "bytesBefore": 16597326,
+            "bytesAfter": 8077602
+          },
+          {
+            "step": "tangents",
+            "ms": 79,
+            "bytesBefore": 8077602,
+            "bytesAfter": 8424658
+          },
+          {
+            "step": "lod",
+            "ms": 22,
+            "bytesBefore": 8424658,
+            "bytesAfter": 8749858
+          },
+          {
+            "step": "colliders",
+            "ms": 2,
+            "bytesBefore": 8749858,
+            "bytesAfter": 8749858
+          },
+          {
+            "step": "quantize",
+            "ms": 63,
+            "bytesBefore": 8749858,
+            "bytesAfter": 8066674
+          },
+          {
+            "step": "compress",
+            "ms": 89,
+            "bytesBefore": 8066674,
+            "bytesAfter": 9084586
+          },
+          {
+            "step": "ktx2",
+            "ms": 4378,
+            "bytesBefore": 9084586,
+            "bytesAfter": 3482356
+          }
+        ],
+        "sourceHash": "sha256-86f78c37ad98d4b67cd822ceb8048cb1c0fe8b935bc89346c8551165f8a1027d",
+        "outputPath": "public/aura-assets/vaultMechanism.c9a9c836.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 13917,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4971918,
+              "medium": 17554830,
+              "high": 67886478,
+              "ultra": 67886478
+            },
+            "downloadBytes": 16597326
+          },
+          "after": {
+            "triangles": 13917,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 2483649,
+              "medium": 4580801,
+              "high": 4580801,
+              "ultra": 4580801
+            },
+            "downloadBytes": 3482356,
+            "fileBytes": 3085412
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultPremiumTable",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/vaultPremiumTable.glb",
+      "outputPath": "public/aura-assets/vaultPremiumTable.52751844.glb",
+      "url": "/aura-assets/vaultPremiumTable.52751844.glb",
+      "hash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+      "sizeBytes": 3017708,
+      "bounds": [
+        1.493,
+        3.084,
+        2.8
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.746,
+          0,
+          -1.4
+        ],
+        "max": [
+          0.746,
+          3.084,
+          1.4
+        ],
+        "size": [
+          1.493,
+          3.084,
+          2.8
+        ],
+        "center": [
+          0,
+          1.542,
+          0
+        ],
+        "maxDimension": 3.084,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/vaultPremiumTable.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/vaultPremiumTable.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T15:59:10.577Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2136a-aa8c-7411-a148-3f21b772ad10",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-a8212d116b11b62f3e5ff7ebd82f0c1866756c464c15bd7450d95b00624db55d",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "set-dressing",
+            "size": {
+              "length": 2.8
+            }
+          },
+          "createdAt": "2026-11-25T15:59:10.577Z",
+          "localMetadata": "assets/idol/vaultPremiumTable.idol.json",
+          "rightsEvidence": "assets/idol/vaultPremiumTable.idol.json"
+        },
+        "evidence": [
+          "assets/idol/vaultPremiumTable.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T15:59:10.577Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:32:43.346Z",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultPremiumTable",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultPremiumTable.png",
+          "sha256": "sha256-145d3f4f432a09befda04a4805149c991c417654c9f69c588841b2ff2e16188c",
+          "assetHash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+          "checkedAt": "2026-11-26T06:32:43.346Z",
+          "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultPremiumTable"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultPremiumTable.thumb.png",
+      "quality": "candidate",
+      "role": "set-dressing",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5"
+      },
+      "suitabilityReason": "vaultPremiumTable is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultPremiumTable.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultPremiumTable",
+        "checkedAt": "2026-11-26T06:32:43.346Z",
+        "sha256": "sha256-145d3f4f432a09befda04a4805149c991c417654c9f69c588841b2ff2e16188c",
+        "assetHash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 419263,
+        "colorBuckets": 39,
+        "foregroundBounds": {
+          "x": 200,
+          "y": 0,
+          "width": 394,
+          "height": 511
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/vaultPremiumTable.ca8a4736.glb",
+        "hash": "sha256-ca8a4736af511a562960e7bb84e842a0c2cdb69e2cf058b806e83d282f91ee8c",
+        "collisionUrl": "/aura-assets/vaultPremiumTable.ca8a4736.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 11,
+            "bytesBefore": 3015943,
+            "bytesAfter": 3015943
+          },
+          {
+            "step": "dedup",
+            "ms": 21,
+            "bytesBefore": 3015943,
+            "bytesAfter": 3015943
+          },
+          {
+            "step": "join",
+            "ms": 9,
+            "bytesBefore": 3015943,
+            "bytesAfter": 3015943
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 3015943,
+            "bytesAfter": 3015943
+          },
+          {
+            "step": "resize",
+            "ms": 83,
+            "bytesBefore": 3015943,
+            "bytesAfter": 2192763
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 2192763,
+            "bytesAfter": 2192763
+          },
+          {
+            "step": "lod",
+            "ms": 25,
+            "bytesBefore": 2192763,
+            "bytesAfter": 2278275
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 2278275,
+            "bytesAfter": 2278275
+          },
+          {
+            "step": "quantize",
+            "ms": 38,
+            "bytesBefore": 2278275,
+            "bytesAfter": 1836207
+          },
+          {
+            "step": "compress",
+            "ms": 76,
+            "bytesBefore": 1836207,
+            "bytesAfter": 2005167
+          },
+          {
+            "step": "ktx2",
+            "ms": 1318,
+            "bytesBefore": 2005167,
+            "bytesAfter": 1085557
+          }
+        ],
+        "sourceHash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+        "outputPath": "public/aura-assets/vaultPremiumTable.ca8a4736.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 20360,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5115088,
+              "medium": 17698000,
+              "high": 17698000,
+              "ultra": 17698000
+            },
+            "downloadBytes": 3015943
+          },
+          "after": {
+            "triangles": 20360,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1257476,
+              "medium": 1257476,
+              "high": 1257476,
+              "ultra": 1257476
+            },
+            "downloadBytes": 1085557,
+            "fileBytes": 809416
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    },
+    {
+      "id": "vaultTargetBank",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/vaultTargetBank.glb",
+      "outputPath": "public/aura-assets/vaultTargetBank.5b5ede55.glb",
+      "url": "/aura-assets/vaultTargetBank.5b5ede55.glb",
+      "hash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+      "sizeBytes": 5118748,
+      "bounds": [
+        2.327,
+        1.72,
+        1.3
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1.164,
+          0,
+          -0.65
+        ],
+        "max": [
+          1.164,
+          1.72,
+          0.65
+        ],
+        "size": [
+          2.327,
+          1.72,
+          1.3
+        ],
+        "center": [
+          0,
+          0.86,
+          0
+        ],
+        "maxDimension": 2.327,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/vaultTargetBank.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/vaultTargetBank.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:11:55.713Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21374-e834-74e1-9b44-7defd8b80910",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-d5d8a9985b1674e593d20422d944b4a73bb48067d928fc4d98e864f487497e55",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "length": 1.3
+            }
+          },
+          "createdAt": "2026-11-25T16:11:55.713Z",
+          "localMetadata": "assets/idol/vaultTargetBank.idol.json",
+          "rightsEvidence": "assets/idol/vaultTargetBank.idol.json"
+        },
+        "evidence": [
+          "assets/idol/vaultTargetBank.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:11:55.713Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:32:47.942Z",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultTargetBank",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/vaultTargetBank.png",
+          "sha256": "sha256-0752b74439d7106a2c089ba905dabff0a3f04cbd2a19a66efd660305fe29e2d4",
+          "assetHash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+          "checkedAt": "2026-11-26T06:32:47.942Z",
+          "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultTargetBank"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/vaultTargetBank.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646"
+      },
+      "suitabilityReason": "vaultTargetBank is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/vaultTargetBank.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultTargetBank",
+        "checkedAt": "2026-11-26T06:32:47.942Z",
+        "sha256": "sha256-0752b74439d7106a2c089ba905dabff0a3f04cbd2a19a66efd660305fe29e2d4",
+        "assetHash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 437060,
+        "colorBuckets": 64,
+        "foregroundBounds": {
+          "x": 167,
+          "y": 39,
+          "width": 468,
+          "height": 443
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/vaultTargetBank.22be6d4d.glb",
+        "hash": "sha256-22be6d4dfe0cbd9cb3f4982372a398eafa6b2c4558f36d95e65c60378d907678",
+        "mobileUrl": "/aura-assets/vaultTargetBank.661c2a9b.mobile.glb",
+        "collisionUrl": "/aura-assets/vaultTargetBank.22be6d4d.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 13,
+            "bytesBefore": 5118748,
+            "bytesAfter": 5118748
+          },
+          {
+            "step": "remesh",
+            "ms": 34649,
+            "bytesBefore": 5118748,
+            "bytesAfter": 4860468
+          },
+          {
+            "step": "bake",
+            "ms": 17974,
+            "bytesBefore": 4860468,
+            "bytesAfter": 16280552
+          },
+          {
+            "step": "sliver-check",
+            "ms": 6,
+            "bytesBefore": 16278840,
+            "bytesAfter": 16278840
+          },
+          {
+            "step": "single-sided",
+            "ms": 7,
+            "bytesBefore": 16278840,
+            "bytesAfter": 16278840
+          },
+          {
+            "step": "weld",
+            "ms": 9,
+            "bytesBefore": 16278840,
+            "bytesAfter": 16278712
+          },
+          {
+            "step": "dedup",
+            "ms": 74,
+            "bytesBefore": 16278712,
+            "bytesAfter": 16278712
+          },
+          {
+            "step": "join",
+            "ms": 4,
+            "bytesBefore": 16278712,
+            "bytesAfter": 16278712
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 16278712,
+            "bytesAfter": 16278712
+          },
+          {
+            "step": "resize",
+            "ms": 204,
+            "bytesBefore": 16278712,
+            "bytesAfter": 7944836
+          },
+          {
+            "step": "tangents",
+            "ms": 52,
+            "bytesBefore": 7944836,
+            "bytesAfter": 8227044
+          },
+          {
+            "step": "lod",
+            "ms": 14,
+            "bytesBefore": 8227044,
+            "bytesAfter": 8493060
+          },
+          {
+            "step": "colliders",
+            "ms": 2,
+            "bytesBefore": 8493060,
+            "bytesAfter": 8493060
+          },
+          {
+            "step": "quantize",
+            "ms": 41,
+            "bytesBefore": 8493060,
+            "bytesAfter": 7936740
+          },
+          {
+            "step": "compress",
+            "ms": 59,
+            "bytesBefore": 7936740,
+            "bytesAfter": 8757972
+          },
+          {
+            "step": "ktx2",
+            "ms": 4068,
+            "bytesBefore": 8757972,
+            "bytesAfter": 3082241
+          }
+        ],
+        "sourceHash": "sha256-5b5ede5574986740208bb092f5b788a06111531c2262feb8dffd14d4cdc0a646",
+        "outputPath": "public/aura-assets/vaultTargetBank.22be6d4d.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 11495,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4827818,
+              "medium": 17410730,
+              "high": 67742378,
+              "ultra": 67742378
+            },
+            "downloadBytes": 16278840
+          },
+          "after": {
+            "triangles": 11495,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 2145573,
+              "medium": 4242725,
+              "high": 4242725,
+              "ultra": 4242725
+            },
+            "downloadBytes": 3082241,
+            "fileBytes": 2756380
+          }
+        }
+      },
+      "artDirection": "vault-breakers-heist-pbr"
+    }
+  ]
+}

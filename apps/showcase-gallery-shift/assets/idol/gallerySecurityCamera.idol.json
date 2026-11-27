@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "gallery-shift",
+  "key": "gallerySecurityCamera",
+  "generatedAt": "2026-11-25T16:29:53.694Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21388-bf28-72b3-8256-3c1d3837409c",
+      "prompt": "compact white museum security camera with cold lens light, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21389-58e1-78d1-9974-8666ffc74966",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1187970,
+        "num_faces": 2376008,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "compact white museum security camera with cold lens light, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "maxDim": 0.45
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 0.411,
+    "size": [
+      0.347,
+      0.45,
+      0.305
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3063512,
+    "after": 1961328
+  },
+  "finalGlb": "assets/idol/gallerySecurityCamera.glb",
+  "sizeBytes": 1961328,
+  "preview": ".aura3d/fal/gallery-shift/gallerySecurityCamera/views.png",
+  "work": ".aura3d/fal/gallery-shift/gallerySecurityCamera",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

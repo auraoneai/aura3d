@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-ddb7304c0e473915dbf577c0207dd75b24093b8f2774cb2988a8869d7c7dbbbe",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-24T01:10:18.256Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersVaultDoor",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/vaultBreakersVaultDoor.png",
+      "sha256": "sha256-a6bc74290a1b8ea2d36d8364c33f04d6237637dab5113e5f577a60d6d07520fc",
+      "assetHash": "sha256-ddb7304c0e473915dbf577c0207dd75b24093b8f2774cb2988a8869d7c7dbbbe",
+      "checkedAt": "2026-08-24T01:10:18.256Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=vaultBreakersVaultDoor"
+    },
+    "messages": [
+      "The hash-bound original Vault Breakers vault door is presented +Y-up and front-readable. Its route-local authored opening and multiball transition are separately tested."
+    ]
+  }
+}

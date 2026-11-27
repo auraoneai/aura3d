@@ -542,3 +542,77 @@ export function createKTX2TranscodeWorkerPool(transcoderUrl: string, workerCount
     disposeAsync: dispose
   };
 }
+
+export interface KTX2TranscodeAdmissionLimits {
+  /** In-flight pool jobs; keep below the pool's `maxJobs` (default 16 of 32). */
+  readonly maxInFlight?: number;
+  /** In-flight input bytes; keep at or below the pool's `maxPendingBytes` (default 128 MiB). */
+  readonly maxInFlightBytes?: number;
+}
+
+/**
+ * FIFO admission in front of a bounded pool: requests beyond the job or byte
+ * budget wait for capacity instead of failing with "queue is full". The pool
+ * keeps its own hard bound; this only keeps its private caller under it. An
+ * aborted waiter leaves the queue and rejects with AbortError; capacity is
+ * released when the pool settles the job (after any cancellation ack).
+ */
+export function admitKTX2TranscodeJobs(pool: KTX2TranscodeWorkerPool, limits: KTX2TranscodeAdmissionLimits = {}): KTX2TranscodeWorkerPool {
+  const maxInFlight = positiveInteger(limits.maxInFlight, 16, "admission job limit");
+  const maxInFlightBytes = positiveInteger(limits.maxInFlightBytes, 128 * MiB, "admission byte limit");
+  type Waiter = { readonly bytes: number; readonly start: () => void; readonly fail: (error: Error) => void };
+  const waiters: Waiter[] = [];
+  let active = 0;
+  let activeBytes = 0;
+  let closed = false;
+  // An oversize request is admitted alone so the pool reports its own limit error.
+  const fits = (bytes: number): boolean => active === 0 || (active < maxInFlight && bytes <= maxInFlightBytes - activeBytes);
+  const pump = (): void => {
+    while (!closed && waiters.length && fits(waiters[0]!.bytes)) waiters.shift()!.start();
+  };
+  const transcode = (request: KTX2WorkerTranscodeRequest): Promise<KTX2WorkerTranscodeResult> => {
+    if (closed) return Promise.reject(new Error("KTX2 worker pool is disposed"));
+    if (request.signal?.aborted) return Promise.reject(abortError());
+    const bytes = request.bytes instanceof Uint8Array ? request.bytes.byteLength : 0;
+    return new Promise<KTX2WorkerTranscodeResult>((resolve, reject) => {
+      const onAbort = (): void => {
+        const index = waiters.indexOf(waiter);
+        if (index === -1) return;
+        waiters.splice(index, 1);
+        reject(abortError());
+        pump();
+      };
+      const waiter: Waiter = {
+        bytes,
+        start: () => {
+          request.signal?.removeEventListener("abort", onAbort);
+          active += 1;
+          activeBytes += bytes;
+          let submitted: Promise<KTX2WorkerTranscodeResult>;
+          try { submitted = pool.transcode(request); } catch (error) { submitted = Promise.reject(error); }
+          submitted.then(resolve, reject).finally(() => {
+            active -= 1;
+            activeBytes -= bytes;
+            pump();
+          });
+        },
+        fail: (error) => {
+          request.signal?.removeEventListener("abort", onAbort);
+          reject(error);
+        }
+      };
+      request.signal?.addEventListener("abort", onAbort, { once: true });
+      waiters.push(waiter);
+      pump();
+    });
+  };
+  const close = (): void => {
+    closed = true;
+    for (const waiter of waiters.splice(0)) waiter.fail(new Error("KTX2 worker pool disposed"));
+  };
+  return {
+    transcode,
+    dispose: () => { close(); pool.dispose(); },
+    disposeAsync: () => { close(); return pool.disposeAsync ? pool.disposeAsync() : Promise.resolve(pool.dispose()); }
+  };
+}

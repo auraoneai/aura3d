@@ -1,0 +1,72 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "patrol-wing",
+  "key": "patrolPlaneC",
+  "generatedAt": "2026-11-25T16:13:26.780Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a2136f-1378-7860-bbba-10fcce2fd7ae",
+      "prompt": "cream red dieselpunk patrol aircraft, single propeller, rugged canyon patrol silhouette, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21372-ed04-76d2-a6de-9cae5fb70d34",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 4374,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 748028,
+        "num_faces": 1496256,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "cream red dieselpunk patrol aircraft, single propeller, rugged canyon patrol silhouette, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "vehicle",
+  "admitRole": "vehicle",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "size": {
+      "length": 7.2
+    },
+    "maxVerts": 36000,
+    "seed": 4374
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 7.223,
+    "size": [
+      7.228,
+      3.742,
+      7.2
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 6264364,
+    "after": 4242716
+  },
+  "finalGlb": "assets/idol/patrolPlaneC.glb",
+  "sizeBytes": 4242716,
+  "preview": ".aura3d/fal/patrol-wing/patrolPlaneC/views.png",
+  "work": ".aura3d/fal/patrol-wing/patrolPlaneC",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:49:24.542Z",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera",
+    "renderedProbe": {
+      "url": "../../tests/reports/gallery-shift/release-asset-probes/gallerySecurityCamera.png",
+      "sha256": "sha256-fdf7e0f491ec015720c4433f420e6ae041a3ac4a64a9019626d30a84adc53ef8",
+      "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+      "checkedAt": "2026-11-26T06:49:24.542Z",
+      "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

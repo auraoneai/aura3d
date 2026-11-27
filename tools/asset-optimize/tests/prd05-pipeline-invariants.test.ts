@@ -43,6 +43,8 @@ describe("prd05 asset-optimize tool", () => {
     expect(profileForRole("character")?.id).toBe("hero-character");
     expect(profileForRole("enemy")?.id).toBe("npc-character");
     expect(profileForRole("vehicle")?.id).toBe("hero-vehicle");
+    expect(profileForRole("product")?.id).toBe("product");
+    expect(profileForRole("weapon")?.id).toBe("weapon");
     expect(profileForRole("world")?.id).toBe("world-chunk");
     expect(profileForRole("backdrop")?.id).toBe("backdrop");
     expect(profileForRole("hdri")?.id).toBe("hdri");
@@ -74,6 +76,26 @@ describe("prd05 asset-optimize tool", () => {
     const lods = (n0!.getExtension(MSFT_LOD_EXTENSION_NAME) as { listLods(): unknown[] }).listLods();
     expect(lods.length).toBe(2);
     expect(roundTrip.getRoot().listExtensionsUsed().map((e: { extensionName: string }) => e.extensionName)).toContain(MSFT_LOD_EXTENSION_NAME);
+  });
+
+  it("measureDocument counts scene LOD0 meshes, not out-of-scene MSFT_lod targets", async () => {
+    const toolRequire = createRequire(join(toolDir, "package.json"));
+    const { Document, Primitive } = await import(toolRequire.resolve("@gltf-transform/core"));
+    const { measureDocument } = await import("../measure.js");
+    const doc = new Document();
+    const positions = doc.createAccessor("pos").setType("VEC3").setArray(new Float32Array(9));
+    const highIndices = doc.createAccessor("high").setType("SCALAR").setArray(new Uint16Array([0, 1, 2, 0, 2, 3]));
+    const lowIndices = doc.createAccessor("low").setType("SCALAR").setArray(new Uint16Array([0, 1, 2]));
+    const highPrim = doc.createPrimitive().setMode(Primitive.Mode.TRIANGLES).setAttribute("POSITION", positions).setIndices(highIndices);
+    const lowPrim = doc.createPrimitive().setMode(Primitive.Mode.TRIANGLES).setAttribute("POSITION", positions).setIndices(lowIndices);
+    const highMesh = doc.createMesh("high").addPrimitive(highPrim);
+    const lowMesh = doc.createMesh("low-lod-target").addPrimitive(lowPrim);
+    const highNode = doc.createNode("high").setMesh(highMesh);
+    doc.createNode("low-lod-target").setMesh(lowMesh); // intentionally out of scene, like stepLod
+    doc.createScene("scene").addChild(highNode);
+    const measured = measureDocument(doc);
+    expect(measured.triangles).toBe(2);
+    expect(measured.primitives).toBe(1);
   });
 
   it("determinism: damaged-helmet optimizes twice to identical sha256", async () => {

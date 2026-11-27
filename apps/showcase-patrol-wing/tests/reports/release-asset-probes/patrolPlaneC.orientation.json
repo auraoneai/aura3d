@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:48:57.993Z",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneC",
+    "renderedProbe": {
+      "url": "../../tests/reports/patrol-wing/release-asset-probes/patrolPlaneC.png",
+      "sha256": "sha256-abadb1a4ba10181eec46fedafb48ec46187847a426299ef9d99f9a3af988676f",
+      "assetHash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+      "checkedAt": "2026-11-26T06:48:57.993Z",
+      "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneC"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

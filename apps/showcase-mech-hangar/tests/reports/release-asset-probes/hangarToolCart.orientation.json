@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-2923b32801b7f6cd8022983fe6b00f1de482d6de1a98f788fecefe647ca216c1",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:31:39.293Z",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=hangarToolCart",
+    "renderedProbe": {
+      "url": "../../tests/reports/mech-hangar/release-asset-probes/hangarToolCart.png",
+      "sha256": "sha256-98e372e3f7aa9ef95f57a9ffc85b8314b5f924f5dfa3db65a3f000c5ea0b776d",
+      "assetHash": "sha256-2923b32801b7f6cd8022983fe6b00f1de482d6de1a98f788fecefe647ca216c1",
+      "checkedAt": "2026-11-26T06:31:39.293Z",
+      "route": "tests/browser/r17-probe-mech-hangar-harness?asset=hangarToolCart"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

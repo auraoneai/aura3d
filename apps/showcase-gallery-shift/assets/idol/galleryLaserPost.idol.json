@@ -1,0 +1,76 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "gallery-shift",
+  "key": "galleryLaserPost",
+  "generatedAt": "2026-11-25T16:30:03.191Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21389-852c-70b1-a36e-8a2e244a2f6d",
+      "prompt": "slim museum laser tripwire post with red lens, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2138a-1d4b-70a0-97b4-9f889c7b041a",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 301284,
+        "num_faces": 602564,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "slim museum laser tripwire post with red lens, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 0.9
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 0.899,
+    "size": [
+      0.24,
+      0.9,
+      0.243
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.45, metalness median 0.72; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 1908036,
+    "after": 1908036
+  },
+  "finalGlb": "assets/idol/galleryLaserPost.glb",
+  "sizeBytes": 1908036,
+  "preview": ".aura3d/fal/gallery-shift/galleryLaserPost/views.png",
+  "work": ".aura3d/fal/gallery-shift/galleryLaserPost",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

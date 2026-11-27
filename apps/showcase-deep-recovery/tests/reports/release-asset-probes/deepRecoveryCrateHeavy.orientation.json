@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-b4848ad9a23be8b8b9064f84a820bf5dc9fc1fe70e8c30a8de7dd055c2aed7c5",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-24T04:07:47.267Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=deepRecoveryCrateHeavy",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/deepRecoveryCrateHeavy.png",
+      "sha256": "sha256-f33efe5f9df08bd9b70c2d775219b80c6eeae583e931c9a65a07e110a67b4c71",
+      "assetHash": "sha256-b4848ad9a23be8b8b9064f84a820bf5dc9fc1fe70e8c30a8de7dd055c2aed7c5",
+      "checkedAt": "2026-08-24T04:07:47.267Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=deepRecoveryCrateHeavy"
+    },
+    "messages": [
+      "The original amber heavy salvage pod is presented +Y-up; its 280+ kg authored tow drag and higher value are separately route-tested."
+    ]
+  }
+}

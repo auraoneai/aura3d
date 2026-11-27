@@ -49,6 +49,7 @@ import { setTypedGLBActorQrFlags } from "../../../packages/engine/src/lanes/prd0
 import type { LookdevStage } from "./stage";
 import type { LookdevRequest } from "./shared";
 import { PRD05_DEBUG_VIEWS, PRD05_DEBUG_VIEW_ALIASES } from "./shared";
+import { lookAt, matMul4, normalize3, perspective } from "./camera-math";
 
 // resolveQrFlags takes the SHORT names ("assets.lookdev" → A3D_QR_ASSETS_LOOKDEV).
 const QR_FLAGS = ["assets", "assets.lookdev", "assets.lod", "materials"] as const;
@@ -107,6 +108,7 @@ export interface LookdevRunResult {
   readonly errors: readonly string[];
   readonly debugApplied: string | null;
   readonly materialsWithDebugView: number;
+  readonly subjectBounds?: { readonly min: readonly number[]; readonly max: readonly number[] };
   readonly textureCount?: number;
   readonly materialCount?: number;
   readonly textureSlots?: readonly string[];
@@ -163,46 +165,6 @@ function generatedProgramAttributes(material: Material): readonly string[] {
   return material.requiredAttributes.filter((a) => !drop.has(a));
 }
 
-// ---------------------------------------------------------------- mat4 (column-major)
-function perspective(fovDeg: number, aspect: number, near: number, far: number): number[] {
-  const f = 1 / Math.tan((fovDeg * Math.PI) / 360);
-  const m = new Array(16).fill(0);
-  m[0] = f / aspect;
-  m[5] = f;
-  m[10] = (far + near) / (near - far);
-  m[11] = -1;
-  m[14] = (2 * far * near) / (near - far);
-  return m;
-}
-
-function lookAt(eye: readonly number[], target: readonly number[], up: readonly number[]): number[] {
-  const z = normalize3([eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]]);
-  const x = normalize3(cross3(up, z));
-  const y = cross3(z, x);
-  return [
-    x[0], y[0], z[0], 0,
-    x[1], y[1], z[1], 0,
-    x[2], y[2], z[2], 0,
-    -dot3(x, eye), -dot3(y, eye), -dot3(z, eye), 1
-  ];
-}
-function matMul4(a: readonly number[], b: readonly number[]): number[] {
-  const out = new Array(16).fill(0);
-  for (let c = 0; c < 4; c += 1)
-    for (let r = 0; r < 4; r += 1)
-      for (let k = 0; k < 4; k += 1) out[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
-  return out;
-}
-function normalize3(v: readonly number[]): number[] {
-  const l = Math.hypot(v[0], v[1], v[2]) || 1;
-  return [v[0] / l, v[1] / l, v[2] / l];
-}
-function cross3(a: readonly number[], b: readonly number[]): number[] {
-  return [a[1] * b[2] - a[2] * b[0], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-}
-function dot3(a: readonly number[], b: readonly number[]): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
 function srgbChannel(c: number): number {
   const s = c / 255;
   return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
@@ -279,7 +241,7 @@ export async function runAuraAdapter(
     ? {
         astc: probeGl.getExtension("WEBGL_compressed_texture_astc") !== null,
         bptc: probeGl.getExtension("EXT_texture_compression_bptc") !== null,
-        etc2: true,
+        etc2: probeGl.getExtension("WEBGL_compressed_texture_etc") !== null,
         s3tc: probeGl.getExtension("WEBGL_compressed_texture_s3tc") !== null,
         s3tcSrgb: probeGl.getExtension("WEBGL_compressed_texture_s3tc_srgb") !== null
       }
@@ -458,6 +420,8 @@ export async function runAuraAdapter(
     warnings: pipeline.metadata.unsupportedExtensions.map((e) => `unsupported extension: ${e}`),
     errors: [],
     debugApplied: materialsWithDebugView > 0 ? debugChannel ?? null : null,
-    materialsWithDebugView
+    materialsWithDebugView,
+    // Renderer-side subject bounds (what the camera actually frames against).
+    subjectBounds: { min: [...bounds.min], max: [...bounds.max] }
   };
 }

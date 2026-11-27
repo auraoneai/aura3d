@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-08-23T18:57:01.178Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/neonCourierAvatar.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/neonCourierAvatar.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=neonCourierAvatar",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-08-23T18:57:01.178Z",
+    "sha256": "sha256-34ecd850d50bf783866cb6b4a56f8c1c0ac53571c94955f14097c14196e82dbc",
+    "assetHash": "sha256-6ac2371a41d80273ef0c6467e1f50f8eb3f6b6d639e1000768a78f83c4cdf1e7",
+    "nonBlankPixels": 451200,
+    "colorBuckets": 15,
+    "foregroundBounds": {
+      "x": 225,
+      "y": 194,
+      "width": 301,
+      "height": 381
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=neonCourierAvatar",
+    "asset": {
+      "id": "neonCourierAvatar",
+      "typed": "assets.neonCourierAvatar",
+      "url": "/aura-assets/neonCourierAvatar.6ac2371a.glb",
+      "hash": "sha256-6ac2371a41d80273ef0c6467e1f50f8eb3f6b6d639e1000768a78f83c4cdf1e7"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 6,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 23654,
+      "colorBuckets": 21,
+      "foregroundBounds": {
+        "x": 225,
+        "y": 194,
+        "width": 301,
+        "height": 381
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

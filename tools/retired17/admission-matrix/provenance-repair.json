@@ -1,0 +1,125 @@
+{
+ "mode": "write",
+ "repaired": 225,
+ "skippedExternal": [
+  "corridorAlarmBeacon (local-procedural) in neon-corridor-strike"
+ ],
+ "errors": [],
+ "perFamily": {
+  "idol": 121,
+  "aura3d-original": 80,
+  "aura3d-legacy": 24
+ },
+ "researched": {
+  "verified": 29,
+  "localOnly": 6,
+  "unresolved": [
+   "arenaNeonDowntownTextured (aura-clash-showcase)",
+   "arenaRooftopBuilding (aura-clash-showcase)",
+   "auraClashPlayerRig (aura-clash-showcase)",
+   "auraClashRivalRig (aura-clash-showcase)",
+   "showcaseKenneyOobiPlatformerHero (showcase-skyline-runner)"
+  ],
+  "corrections": [
+   {
+    "route": "aura-clash-showcase",
+    "id": "auraClashSpectatorCard",
+    "field": "sourceFamily",
+    "from": "Aura3D Blockfall Reactor generated set dressing",
+    "to": "aura3d-original"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPlanetEarth",
+    "field": "license",
+    "from": "CC0-1.0",
+    "to": "LicenseRef-NASA-media-guidelines"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPlanetEarth",
+    "field": "author",
+    "from": "AuraOne",
+    "to": "NASA Visualization Technology Applications and Development (VTAD)"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPlanetEarth",
+    "field": "sourceFamily",
+    "from": "aura3d-legacy",
+    "to": "nasa"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPlanetEarth",
+    "field": "sourcePage",
+    "from": "https://github.com/auraoneai/aura3d",
+    "to": "https://science.nasa.gov/learn/heat/resource/earth-3d-model/"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPostCourierSkiff",
+    "field": "sourceFamily",
+    "from": "aura3d-legacy",
+    "to": "aura3d-original"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPostCourierSkiff",
+    "field": "author",
+    "from": "AuraOne",
+    "to": "Aura3D synthesis"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPostDockBeacon",
+    "field": "license",
+    "from": "CC0-1.0",
+    "to": "CC-BY-4.0"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPostDockBeacon",
+    "field": "author",
+    "from": "AuraOne",
+    "to": "DjalalxJay"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPostDockBeacon",
+    "field": "sourceFamily",
+    "from": "aura3d-legacy",
+    "to": "objaverse"
+   },
+   {
+    "route": "showcase-gravity-post",
+    "id": "gravityPostDockBeacon",
+    "field": "sourcePage",
+    "from": "https://github.com/auraoneai/aura3d",
+    "to": "https://sketchfab.com/3d-models/f23b484cda664f1cb91b4f62ea5ef8bf"
+   },
+   {
+    "route": "showcase-mech-hangar",
+    "id": "quaterniusMech",
+    "field": "sourcePage",
+    "from": "https://poly.pizza/m/2l4L8G0Z0D",
+    "to": "https://poly.pizza/m/o3Ps8z8ByP"
+   },
+   {
+    "route": "showcase-mech-hangar",
+    "id": "quaterniusRobotEnemyLarge",
+    "field": "sourcePage",
+    "from": "https://poly.pizza/m/9h2N2a0Z0Z",
+    "to": "https://poly.pizza/m/mPDR0L5uKx"
+   },
+   {
+    "route": "showcase-mech-hangar",
+    "id": "quaterniusRobotEnemyLargeGun",
+    "field": "sourcePage",
+    "from": "https://poly.pizza/m/6k0d0l0z0A",
+    "to": "https://poly.pizza/m/mWojM4i2IH"
+   }
+  ]
+ },
+ "skippedCount": 1
+}

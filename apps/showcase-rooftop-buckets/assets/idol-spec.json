@@ -1,0 +1,90 @@
+{
+  "game": "rooftop-buckets",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "rooftopShooterA",
+      "subject": "athletic street basketball shooter in warm white orange summer night kit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.88
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4100
+    },
+    {
+      "key": "rooftopShooterB",
+      "subject": "athletic street basketball shooter in warm white orange summer night kit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.88
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4237
+    },
+    {
+      "key": "rooftopDefenderA",
+      "subject": "athletic street basketball defender in deep blue violet kit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "enemy",
+      "size": {
+        "height": 1.94
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4100
+    },
+    {
+      "key": "rooftopDefenderB",
+      "subject": "athletic street basketball defender in deep blue violet kit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "enemy",
+      "size": {
+        "height": 1.94
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4237
+    },
+    {
+      "key": "rooftopHoop",
+      "subject": "heavy rooftop basketball hoop backboard rim and white net assembly, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 3.8
+      }
+    },
+    {
+      "key": "rooftopBall",
+      "subject": "orange basketball with dark seams and subtle wear, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 0.24
+      }
+    },
+    {
+      "key": "rooftopCourtProp",
+      "subject": "rooftop court bench water cooler and training cone cluster, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "maxDim": 1.4
+      }
+    },
+    {
+      "key": "rooftopSkylineProp",
+      "subject": "deep blue nighttime rooftop skyline parapet and distant tower cluster, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "height": 10
+      }
+    }
+  ]
+}

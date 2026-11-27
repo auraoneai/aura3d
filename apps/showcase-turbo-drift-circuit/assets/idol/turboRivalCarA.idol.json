@@ -1,0 +1,78 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "turbo-drift-circuit",
+  "key": "turboRivalCarA",
+  "generatedAt": "2026-11-25T16:10:33.249Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21371-2ab6-7aa0-9c82-08c54490e2d0",
+      "prompt": "open-wheel club racing car, cobalt paint, same class but different silhouette and livery shapes, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21374-33ff-73e0-b701-7e838ec22ff5",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 4100,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1331868,
+        "num_faces": 2664232,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "open-wheel club racing car, cobalt paint, same class but different silhouette and livery shapes, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "vehicle",
+  "admitRole": "vehicle",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "size": {
+      "length": 4.2
+    },
+    "maxVerts": 38000,
+    "seed": 4100
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 4.202,
+    "size": [
+      3.567,
+      2.268,
+      4.2
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.71, metalness median 0.70; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 7679016,
+    "after": 7679016
+  },
+  "finalGlb": "assets/idol/turboRivalCarA.glb",
+  "sizeBytes": 7679016,
+  "preview": ".aura3d/fal/turbo-drift-circuit/turboRivalCarA/views.png",
+  "work": ".aura3d/fal/turbo-drift-circuit/turboRivalCarA",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

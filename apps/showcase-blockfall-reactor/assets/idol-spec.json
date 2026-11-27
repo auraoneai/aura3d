@@ -1,0 +1,51 @@
+{
+  "game": "blockfall-reactor",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "reactorCabinet",
+      "subject": "premium arcade reactor cabinet shell, obsidian metal, ion-blue vents, no text, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "set-dressing",
+      "size": {
+        "height": 3.3
+      }
+    },
+    {
+      "key": "reactorCoreVessel",
+      "subject": "transparent reactor core vessel with nested coils and amber plasma chamber, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 1.7
+      }
+    },
+    {
+      "key": "reactorCoil",
+      "subject": "heavy copper-blue reactor induction coil module, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 0.8
+      }
+    },
+    {
+      "key": "reactorConsole",
+      "subject": "low reactor control console with blank glowing indicator tiles, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 1.15
+      }
+    },
+    {
+      "key": "reactorWarningPylon",
+      "subject": "small orange reactor warning pylon with cage lamp, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 0.7
+      }
+    }
+  ]
+}

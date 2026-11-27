@@ -23,7 +23,7 @@ import { stepColliders } from "./steps/colliders.js";
 import { stepQuantize } from "./steps/quantize.js";
 import { stepCompress } from "./steps/compress.js";
 import { stepKtx2 } from "./steps/ktx2.js";
-import { generatedPreStage, stepSingleSided, stepSliverCheck } from "./steps/remesh.js";
+import { generatedPreStage, simplifyWithUvsToTarget, stepSingleSided, stepSliverCheck } from "./steps/remesh.js";
 import { measureBudget, type AssetBudgetMeasurement } from "./measure.js";
 import type { AssetOptimizeProfile, OptimizeStepContext, OptimizeStepRecord } from "./types.js";
 
@@ -40,6 +40,9 @@ export interface OptimizeGlbOptions {
   readonly remote?: boolean;
   /** Explicit blender binary override (else A3D_BLENDER_BINARY / PATH). */
   readonly blenderBinary?: string;
+  /** §6.5 reduction path for generated input: QuadriFlow remesh+bake (default) or UV-preserving meshopt simplify. */
+  readonly reduce?: "quadriflow" | "simplify";
+  readonly remeshTargetScale?: number;
   /** Absolute path the `source` bytes came from. When set and the payload
    * references external (non-data:) resources or is a `.gltf` document, the
    * doc is read through `io.read(sourcePath)` so relative URIs resolve
@@ -126,12 +129,12 @@ async function runSteps(
     log: opts.log ?? (() => {})
   };
   for (const step of steps) await step(doc, ctx);
-  // gltf-transform writes each logical buffer's bytes into the shared GLB BIN
-  // chunk while keeping every entry in `buffers` — meshopt output in
-  // particular always carries a second `EXT_meshopt_compression.fallback`
-  // buffer. Aura's GLTFLoader accepts only buffer 0 without a uri, so merge
-  // buffers before serialization: one buffers[] entry, one BIN stream.
-  await doc.transform(unpartition());
+  // Do not unpartition meshopt output. EXT_meshopt_compression deliberately
+  // carries a second fallback-marked buffer whose uncompressed bytes are
+  // declared but not shipped; Aura's GLTFLoader understands that stub and
+  // decodes every accessor through buffer 0. Unpartitioning would physically
+  // merge the fallback bytes into the GLB and can make the "compressed" asset
+  // larger than its source.
   const glb = await io.writeBinary(doc);
   let collisionGlb: Uint8Array | undefined;
   if (ctx.collisionDoc) {
@@ -144,7 +147,7 @@ async function runSteps(
     await ctx.collisionDoc.transform(unpartition());
     collisionGlb = await io.writeBinary(ctx.collisionDoc);
   }
-  return { glb, collisionGlb, ctx, budget: measureBudget(doc, ctx), budgetBefore };
+  return { glb, collisionGlb, ctx, budget: measureBudget(doc, ctx, glb.byteLength), budgetBefore };
 }
 
 export async function optimizeGLB(source: Uint8Array, opts: OptimizeGlbOptions): Promise<OptimizeGlbResult> {
@@ -162,11 +165,27 @@ export async function optimizeGLB(source: Uint8Array, opts: OptimizeGlbOptions):
         remote: opts.remote,
         blenderBinary: opts.blenderBinary,
         profileTargetTriangles: opts.profile.triangles.target,
+        reduce: opts.reduce,
+        remeshTargetScale: opts.remeshTargetScale,
         log: opts.log,
       });
       pipelineInput = pre.bytes;
       preSteps.push(...pre.steps);
       preFlags.push(...pre.flags);
+    } else if (opts.reduce === "simplify") {
+      // Committed-source input (no --from-generated): bring LOD0 under the
+      // profile ceiling with UV-preserving, index-only meshopt simplify. The
+      // caller (reopt-shepherd) gates the committed source on the sliver
+      // check before using this path; the pipeline's G1 still applies.
+      const doc = await io.readBinary(source);
+      const tris = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((n, p) => n + (p.getIndices()?.getCount() ?? 0) / 3, 0);
+      if (tris > opts.profile.triangles.ceiling) {
+        const t0 = Date.now();
+        const reduced = simplifyWithUvsToTarget(doc, Math.floor(opts.profile.triangles.ceiling * 0.98));
+        pipelineInput = await io.writeBinary(doc);
+        preSteps.push({ step: "simplify", ms: Date.now() - t0, bytesBefore: source.byteLength, bytesAfter: pipelineInput.byteLength });
+        preFlags.push("remesh:simplify-uv-preserving", `simplify:${reduced.before}->${reduced.after}`);
+      }
     }
     const main = await runSteps(pipelineInput, opts.profile, opts, io, workDir);
     main.ctx.steps.unshift(...preSteps);
@@ -179,6 +198,22 @@ export async function optimizeGLB(source: Uint8Array, opts: OptimizeGlbOptions):
       mobile = (await runSteps(pipelineInput, mobileProfile, { ...opts, fromGenerated: false }, io, workDir)).glb;
     }
     const extensionsUsed = (await io.readBinary(main.glb)).getRoot().listExtensionsUsed().map((e) => e.extensionName);
+    // Rig integrity: output skins and clip names must equal the source's (no
+    // dropped skins, no Blender `.001` clip copies) on the main and mobile GLBs.
+    const sourceRoot = (await io.readBinary(source)).getRoot();
+    const sourceSkins = sourceRoot.listSkins().length;
+    const sourceClips = sourceRoot.listAnimations().map((a) => a.getName()).sort();
+    for (const [label, glb] of [["main", main.glb], ["mobile", mobile]] as const) {
+      if (!glb) continue;
+      const outRoot = (await io.readBinary(glb)).getRoot();
+      const outSkins = outRoot.listSkins().length;
+      const outClips = outRoot.listAnimations().map((a) => a.getName()).sort();
+      if (outSkins !== sourceSkins || outClips.join("\n") !== sourceClips.join("\n")) {
+        throw new Error(
+          `rig integrity failed (${label}): skins ${sourceSkins}->${outSkins}, clips [${sourceClips.join(",")}] -> [${outClips.join(",")}]`
+        );
+      }
+    }
     const hasKtx2 = (await io.readBinary(main.glb)).getRoot().listTextures().some((t) => t.getMimeType() === "image/ktx2");
     const requiredDecoders = [
       extensionsUsed.includes("EXT_meshopt_compression") ? "meshopt" : undefined,

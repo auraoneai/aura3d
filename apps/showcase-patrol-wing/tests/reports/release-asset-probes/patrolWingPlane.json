@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-08-28T18:41:50.899Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/patrolWingPlane.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/patrolWingPlane.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPlane",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-08-28T18:41:50.899Z",
+    "sha256": "sha256-507dcb104ffa25b1698b589785c614908d992904ae7ef302b384e27a6c5ad077",
+    "assetHash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade",
+    "nonBlankPixels": 451200,
+    "colorBuckets": 40,
+    "foregroundBounds": {
+      "x": 197,
+      "y": 250,
+      "width": 338,
+      "height": 127
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPlane",
+    "asset": {
+      "id": "patrolWingPlane",
+      "typed": "assets.patrolWingPlane",
+      "url": "/aura-assets/patrolWingPlane.59b5f485.glb",
+      "hash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 12,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 23701,
+      "colorBuckets": 85,
+      "foregroundBounds": {
+        "x": 197,
+        "y": 250,
+        "width": 338,
+        "height": 127
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

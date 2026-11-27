@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/turbo-drift-circuit/release-asset-probes/turboHeroCarA.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboHeroCarA",
+    "checkedAt": "2026-11-26T06:02:08.097Z",
+    "sha256": "sha256-82ca6c28e3f8ea20968c970c2b5488e8262d4eac0732b67d7241fbb80a212e63",
+    "assetHash": "sha256-d061d09bf3b177eac1a1921d3dc9ef5f439f6eaa637f5f84764bdc7ddd81bbe2",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 449864,
+    "colorBuckets": 36,
+    "foregroundBounds": {
+      "x": 194,
+      "y": 144,
+      "width": 370,
+      "height": 297
+    }
+  },
+  "evidence": {
+    "id": "turboHeroCarA",
+    "hash": "sha256-d061d09bf3b177eac1a1921d3dc9ef5f439f6eaa637f5f84764bdc7ddd81bbe2",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboHeroCarA",
+    "foregroundBounds": {
+      "x": 194,
+      "y": 144,
+      "width": 370,
+      "height": 297
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

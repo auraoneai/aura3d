@@ -21,6 +21,22 @@ describe("C-17 schema 1.0/1.1 reader and writer", () => {
     expect(manifest.assets.length).toBeGreaterThan(300);
   });
 
+  test("reader fills omitted required lists so validators never crash on them", () => {
+    // A pipeline-appended entry without animations/materials/textures/warnings used to crash
+    // `assets validate-game` (TypeError reading `asset.animations.length`).
+    const projectDir = createProject();
+    const base = rootManifest().assets.find((asset) => asset.type === "model")!;
+    const { animations: _a, materials: _m, textures: _t, warnings: _w, ...bare } = base as typeof base & { warnings?: unknown };
+    writeFileSync(join(projectDir, "aura.assets.json"), JSON.stringify({ ...rootManifest(), assets: [{ ...bare, id: "bareModel" }] }));
+    const entry = readAssetManifest(projectDir).assets[0]!;
+    expect(entry.animations).toEqual([]);
+    expect(entry.materials).toEqual([]);
+    expect(entry.textures).toEqual([]);
+    expect((entry as unknown as { warnings: unknown }).warnings).toEqual([]);
+    // Lists that are present are kept as they are.
+    expect(readAssetManifest(process.cwd()).assets.find((asset) => asset.id === base.id)?.animations).toEqual(base.animations);
+  });
+
   test("writer emits 1.0 while A3D_QR_ASSETS is off", () => {
     const projectDir = createProject();
     const manifest = rootManifest();

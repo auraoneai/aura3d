@@ -1,0 +1,31 @@
+{
+  "game": "mech-hangar",
+  "onto": "assets/idol/mechPilotA.glb",
+  "outGlb": "assets/motion/mechPilotA.animated.glb",
+  "clips": [
+    {
+      "key": "idle",
+      "prompt": "mech pilot technician idle in a hangar suit, alert breathing",
+      "duration": 2.4,
+      "loop": true
+    },
+    {
+      "key": "sit",
+      "prompt": "mech pilot seated in cockpit, hands on controls",
+      "duration": 2.4,
+      "loop": true
+    },
+    {
+      "key": "operate",
+      "prompt": "mech pilot manipulating cockpit control sticks and switches",
+      "duration": 2,
+      "loop": true
+    },
+    {
+      "key": "celebrate",
+      "prompt": "mech pilot success celebration in hangar",
+      "duration": 2.2,
+      "loop": false
+    }
+  ]
+}

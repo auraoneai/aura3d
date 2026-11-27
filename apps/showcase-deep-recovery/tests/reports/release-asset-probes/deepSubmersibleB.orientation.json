@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-b4a5e3c2da8284651c32e169bf20ddd65193e28381e4406137c76eb9c2a4a254",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:49:54.813Z",
+    "route": "tests/browser/r17-probe-deep-recovery-harness?asset=deepSubmersibleB",
+    "renderedProbe": {
+      "url": "../../tests/reports/deep-recovery/release-asset-probes/deepSubmersibleB.png",
+      "sha256": "sha256-7d92952dad77dd48e7f5c1a80e3a0083864445a19e5348c776728324dffc9ec9",
+      "assetHash": "sha256-b4a5e3c2da8284651c32e169bf20ddd65193e28381e4406137c76eb9c2a4a254",
+      "checkedAt": "2026-11-26T06:49:54.813Z",
+      "route": "tests/browser/r17-probe-deep-recovery-harness?asset=deepSubmersibleB"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

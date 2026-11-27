@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/bank-shot/release-asset-probes/bankCueRack.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankCueRack",
+    "checkedAt": "2026-11-26T06:32:59.990Z",
+    "sha256": "sha256-b803b61128b17ea79e86ebdd84c37fc64d012ecb255293433b6e8ab7273e663d",
+    "assetHash": "sha256-468426dcc37615b0d5554966a5db20cbd4fb6bbc154153f5a7492143a8524575",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 460965,
+    "colorBuckets": 29,
+    "foregroundBounds": {
+      "x": 267,
+      "y": 0,
+      "width": 274,
+      "height": 471
+    }
+  },
+  "evidence": {
+    "id": "bankCueRack",
+    "hash": "sha256-468426dcc37615b0d5554966a5db20cbd4fb6bbc154153f5a7492143a8524575",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankCueRack",
+    "foregroundBounds": {
+      "x": 267,
+      "y": 0,
+      "width": 274,
+      "height": 471
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

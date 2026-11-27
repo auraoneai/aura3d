@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+X",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-d3bc4133591fa9a6c6770217744b06ee9e3d9a3db626d7baecc141db10a4e6e2",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-08-28T18:41:56.691Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneB",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/patrolWingDroneB.png",
+      "sha256": "sha256-b80c1aa92bc9b0725a0a424b94f0c3a5921ba35a16476a93b6580828520c7744",
+      "assetHash": "sha256-d3bc4133591fa9a6c6770217744b06ee9e3d9a3db626d7baecc141db10a4e6e2",
+      "checkedAt": "2026-08-28T18:41:56.691Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneB"
+    },
+    "messages": [
+      "The original alternate Patrol Wing drone B is presented +Y-up and +X-forward; seeded pursuit and combat hit truth are separately route-tested."
+    ]
+  }
+}

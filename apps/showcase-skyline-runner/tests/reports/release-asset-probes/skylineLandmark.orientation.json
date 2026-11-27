@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-dad1c84396b303271098b89a1d98060a48774ed20fb94c53f8c84ac4690d93f3",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:04:29.010Z",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineLandmark",
+    "renderedProbe": {
+      "url": "../../tests/reports/skyline-runner/release-asset-probes/skylineLandmark.png",
+      "sha256": "sha256-9c664a6e0c56b58b14fd351afac3a56aa2f49ea1fcaae47914e76f96539a830d",
+      "assetHash": "sha256-dad1c84396b303271098b89a1d98060a48774ed20fb94c53f8c84ac4690d93f3",
+      "checkedAt": "2026-11-26T06:04:29.010Z",
+      "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineLandmark"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

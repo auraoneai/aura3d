@@ -1,0 +1,2708 @@
+{
+  "schema": "aura3d.assets/1.0",
+  "assetBasePath": "/aura-assets/",
+  "outputDir": "public/aura-assets",
+  "typegen": "src/aura-assets.ts",
+  "assets": [
+    {
+      "id": "courierAmbientCitySfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/ambientCity.wav",
+      "outputPath": "public/aura-assets/courierAmbientCitySfx.995b1230.wav",
+      "url": "/aura-assets/courierAmbientCitySfx.995b1230.wav",
+      "hash": "sha256-995b1230697415d1aa56abf95135d10f27d9b778709bed34caa78f36205bb024",
+      "sizeBytes": 176444,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/ambientCity.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierAmbientCitySfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "loudnessLufs": -24.115770163222,
+        "truePeakDb": -14.991841101263574,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-995b1230697415d1aa56abf95135d10f27d9b778709bed34caa78f36205bb024"
+      }
+    },
+    {
+      "id": "courierDepotShelf",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/courierDepotShelf.glb",
+      "outputPath": "public/aura-assets/courierDepotShelf.4a94b8f8.glb",
+      "url": "/aura-assets/courierDepotShelf.4a94b8f8.glb",
+      "hash": "sha256-4a94b8f8caed4e6aad93a4765eac8fe1e1f93a78274f64718c3fccb9656ca196",
+      "sizeBytes": 3376652,
+      "bounds": [
+        1.689,
+        2.2,
+        1.729
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.845,
+          0,
+          -0.864
+        ],
+        "max": [
+          0.845,
+          2.2,
+          0.864
+        ],
+        "size": [
+          1.689,
+          2.2,
+          1.729
+        ],
+        "center": [
+          0,
+          1.1,
+          0
+        ],
+        "maxDimension": 2.2,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/courierDepotShelf.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/courierDepotShelf.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:28:56.528Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21386-c501-7941-a5f6-433680d31168",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-a25c8a21a674dc2afa28339e97559c1da6203bdd7303ad95f98409f6133dbaad",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "set-dressing",
+            "size": {
+              "height": 2.2
+            }
+          },
+          "createdAt": "2026-11-25T16:28:56.528Z",
+          "localMetadata": "assets/idol/courierDepotShelf.idol.json",
+          "rightsEvidence": "assets/idol/courierDepotShelf.idol.json"
+        },
+        "evidence": [
+          "assets/idol/courierDepotShelf.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:28:56.528Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-4a94b8f8caed4e6aad93a4765eac8fe1e1f93a78274f64718c3fccb9656ca196",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:19:01.919Z",
+        "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierDepotShelf",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/courierDepotShelf.png",
+          "sha256": "sha256-6180a43ba1d24b8387fa32eff5d4e3515eccb52c266fdb6eebaa9df3350bb7e5",
+          "assetHash": "sha256-4a94b8f8caed4e6aad93a4765eac8fe1e1f93a78274f64718c3fccb9656ca196",
+          "checkedAt": "2026-11-26T06:19:01.919Z",
+          "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierDepotShelf"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/courierDepotShelf.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-4a94b8f8caed4e6aad93a4765eac8fe1e1f93a78274f64718c3fccb9656ca196"
+      },
+      "suitabilityReason": "courierDepotShelf is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/courierDepotShelf.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierDepotShelf",
+        "checkedAt": "2026-11-26T06:19:01.919Z",
+        "sha256": "sha256-6180a43ba1d24b8387fa32eff5d4e3515eccb52c266fdb6eebaa9df3350bb7e5",
+        "assetHash": "sha256-4a94b8f8caed4e6aad93a4765eac8fe1e1f93a78274f64718c3fccb9656ca196",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 439874,
+        "colorBuckets": 35,
+        "foregroundBounds": {
+          "x": 185,
+          "y": 0,
+          "width": 394,
+          "height": 461
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/courierDepotShelf.7e0ef77e.glb",
+        "hash": "sha256-7e0ef77e4d592122566cf70f87292a5d3c06d1c4ae3bd8e9edb608fd9dfc1a5a",
+        "mobileUrl": "/aura-assets/courierDepotShelf.303972ad.mobile.glb",
+        "collisionUrl": "/aura-assets/courierDepotShelf.7e0ef77e.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "simplify",
+            "ms": 14,
+            "bytesBefore": 3376652,
+            "bytesAfter": 3372716
+          },
+          {
+            "step": "weld",
+            "ms": 6,
+            "bytesBefore": 3370953,
+            "bytesAfter": 3340953
+          },
+          {
+            "step": "dedup",
+            "ms": 13,
+            "bytesBefore": 3340953,
+            "bytesAfter": 3340953
+          },
+          {
+            "step": "join",
+            "ms": 2,
+            "bytesBefore": 3340953,
+            "bytesAfter": 3340953
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 3340953,
+            "bytesAfter": 3340953
+          },
+          {
+            "step": "resize",
+            "ms": 121,
+            "bytesBefore": 3340953,
+            "bytesAfter": 7806446
+          },
+          {
+            "step": "tangents",
+            "ms": 2,
+            "bytesBefore": 7806446,
+            "bytesAfter": 7806446
+          },
+          {
+            "step": "lod",
+            "ms": 10,
+            "bytesBefore": 7806446,
+            "bytesAfter": 8028158
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 8028158,
+            "bytesAfter": 8028158
+          },
+          {
+            "step": "quantize",
+            "ms": 28,
+            "bytesBefore": 8028158,
+            "bytesAfter": 7485662
+          },
+          {
+            "step": "compress",
+            "ms": 36,
+            "bytesBefore": 7485662,
+            "bytesAfter": 8103158
+          },
+          {
+            "step": "ktx2",
+            "ms": 2574,
+            "bytesBefore": 8103158,
+            "bytesAfter": 2860345
+          }
+        ],
+        "sourceHash": "sha256-4a94b8f8caed4e6aad93a4765eac8fe1e1f93a78274f64718c3fccb9656ca196",
+        "outputPath": "public/aura-assets/courierDepotShelf.7e0ef77e.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 14700,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5175784,
+              "medium": 17758696,
+              "high": 17758696,
+              "ultra": 17758696
+            },
+            "downloadBytes": 3370953
+          },
+          "after": {
+            "triangles": 14700,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1772480,
+              "medium": 3345344,
+              "high": 3345344,
+              "ultra": 3345344
+            },
+            "downloadBytes": 2860345,
+            "fileBytes": 2523484
+          }
+        }
+      },
+      "artDirection": "courier-rush-urban-pbr"
+    },
+    {
+      "id": "courierDispatchBlipSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/dispatchBlip.wav",
+      "outputPath": "public/aura-assets/courierDispatchBlipSfx.8f47ba51.wav",
+      "url": "/aura-assets/courierDispatchBlipSfx.8f47ba51.wav",
+      "hash": "sha256-8f47ba514fcbac57761264a77c2a617d4a0fafaf51afde40fe3d40ebef97c09e",
+      "sizeBytes": 24740,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/dispatchBlip.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierDispatchBlipSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "truePeakDb": -10.831839722686025,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-8f47ba514fcbac57761264a77c2a617d4a0fafaf51afde40fe3d40ebef97c09e"
+      }
+    },
+    {
+      "id": "courierEarlyBonusSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/earlyBonus.wav",
+      "outputPath": "public/aura-assets/courierEarlyBonusSfx.bd2aa402.wav",
+      "url": "/aura-assets/courierEarlyBonusSfx.bd2aa402.wav",
+      "hash": "sha256-bd2aa40241b19813225b02aa787ce5ed717ac0217ed0a83f6cdee3349e7706e6",
+      "sizeBytes": 27386,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/earlyBonus.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierEarlyBonusSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "truePeakDb": -13.716519456168665,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-bd2aa40241b19813225b02aa787ce5ed717ac0217ed0a83f6cdee3349e7706e6"
+      }
+    },
+    {
+      "id": "courierEngineSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/engineLoop.wav",
+      "outputPath": "public/aura-assets/courierEngineSfx.0cc87f79.wav",
+      "url": "/aura-assets/courierEngineSfx.0cc87f79.wav",
+      "hash": "sha256-0cc87f79f6f680bcae5f289ddc94d639a84a62626880cfcdc0c4125b18bf8fa7",
+      "sizeBytes": 123522,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/engineLoop.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierEngineSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "loudnessLufs": -30.647260068612297,
+        "truePeakDb": -22.222870223216656,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-0cc87f79f6f680bcae5f289ddc94d639a84a62626880cfcdc0c4125b18bf8fa7"
+      }
+    },
+    {
+      "id": "courierHornNearSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/hornNear.wav",
+      "outputPath": "public/aura-assets/courierHornNearSfx.8271dced.wav",
+      "url": "/aura-assets/courierHornNearSfx.8271dced.wav",
+      "hash": "sha256-8271dceda2c48f819789d53a1c83da4ff59382d67baf018397672b9c9b11f4bc",
+      "sizeBytes": 35324,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/hornNear.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierHornNearSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "loudnessLufs": -21.0163093472999,
+        "truePeakDb": -5.060748114149057,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-8271dceda2c48f819789d53a1c83da4ff59382d67baf018397672b9c9b11f4bc"
+      }
+    },
+    {
+      "id": "courierParcel",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/courierParcel.glb",
+      "outputPath": "public/aura-assets/courierParcel.3675f73f.glb",
+      "url": "/aura-assets/courierParcel.3675f73f.glb",
+      "hash": "sha256-3675f73fccdea267dc5e7103b1b4e1eefd0b3c600c4ffed2ac790ceaf3b78f86",
+      "sizeBytes": 1639664,
+      "bounds": [
+        0.547,
+        0.55,
+        0.464
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.273,
+          0,
+          -0.232
+        ],
+        "max": [
+          0.273,
+          0.55,
+          0.232
+        ],
+        "size": [
+          0.547,
+          0.55,
+          0.464
+        ],
+        "center": [
+          0,
+          0.275,
+          0
+        ],
+        "maxDimension": 0.55,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/courierParcel.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/courierParcel.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:28:04.588Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21386-1eab-76e0-b913-ade496166236",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-145e1dbf61f486abe30bd99b0c3b74fab0afa981ce7d9321ddb6cd259e0ac8ad",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "maxDim": 0.55
+            }
+          },
+          "createdAt": "2026-11-25T16:28:04.588Z",
+          "localMetadata": "assets/idol/courierParcel.idol.json",
+          "rightsEvidence": "assets/idol/courierParcel.idol.json"
+        },
+        "evidence": [
+          "assets/idol/courierParcel.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:28:04.588Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-3675f73fccdea267dc5e7103b1b4e1eefd0b3c600c4ffed2ac790ceaf3b78f86",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:19:05.301Z",
+        "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierParcel",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/courierParcel.png",
+          "sha256": "sha256-d6d91fd246f48abc383c7c2160ba0b7f09446eecbbf25c3736bc948935c23034",
+          "assetHash": "sha256-3675f73fccdea267dc5e7103b1b4e1eefd0b3c600c4ffed2ac790ceaf3b78f86",
+          "checkedAt": "2026-11-26T06:19:05.301Z",
+          "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierParcel"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/courierParcel.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-3675f73fccdea267dc5e7103b1b4e1eefd0b3c600c4ffed2ac790ceaf3b78f86"
+      },
+      "suitabilityReason": "courierParcel is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/courierParcel.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierParcel",
+        "checkedAt": "2026-11-26T06:19:05.301Z",
+        "sha256": "sha256-d6d91fd246f48abc383c7c2160ba0b7f09446eecbbf25c3736bc948935c23034",
+        "assetHash": "sha256-3675f73fccdea267dc5e7103b1b4e1eefd0b3c600c4ffed2ac790ceaf3b78f86",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 439736,
+        "colorBuckets": 28,
+        "foregroundBounds": {
+          "x": 167,
+          "y": 11,
+          "width": 440,
+          "height": 469
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/courierParcel.9f522e72.glb",
+        "hash": "sha256-9f522e723e3a6f770c33c8772015b9aa659055120e2c531629fa77b144ca70c5",
+        "collisionUrl": "/aura-assets/courierParcel.9f522e72.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 6,
+            "bytesBefore": 1637918,
+            "bytesAfter": 1637918
+          },
+          {
+            "step": "dedup",
+            "ms": 11,
+            "bytesBefore": 1637918,
+            "bytesAfter": 1637918
+          },
+          {
+            "step": "join",
+            "ms": 4,
+            "bytesBefore": 1637918,
+            "bytesAfter": 1637918
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 1637918,
+            "bytesAfter": 1637918
+          },
+          {
+            "step": "resize",
+            "ms": 66,
+            "bytesBefore": 1637918,
+            "bytesAfter": 1852713
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 1852713,
+            "bytesAfter": 1852713
+          },
+          {
+            "step": "lod",
+            "ms": 8,
+            "bytesBefore": 1852713,
+            "bytesAfter": 1904025
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 1904025,
+            "bytesAfter": 1904025
+          },
+          {
+            "step": "quantize",
+            "ms": 19,
+            "bytesBefore": 1904025,
+            "bytesAfter": 1678761
+          },
+          {
+            "step": "compress",
+            "ms": 20,
+            "bytesBefore": 1678761,
+            "bytesAfter": 1792281
+          },
+          {
+            "step": "ktx2",
+            "ms": 1789,
+            "bytesBefore": 1792281,
+            "bytesAfter": 787052
+          }
+        ],
+        "sourceHash": "sha256-3675f73fccdea267dc5e7103b1b4e1eefd0b3c600c4ffed2ac790ceaf3b78f86",
+        "outputPath": "public/aura-assets/courierParcel.9f522e72.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 8164,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4642504,
+              "medium": 17225416,
+              "high": 17225416,
+              "ultra": 17225416
+            },
+            "downloadBytes": 1637918
+          },
+          "after": {
+            "triangles": 8164,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 912056,
+              "medium": 912056,
+              "high": 912056,
+              "ultra": 912056
+            },
+            "downloadBytes": 787052,
+            "fileBytes": 675968
+          }
+        }
+      },
+      "artDirection": "courier-rush-urban-pbr"
+    },
+    {
+      "id": "courierParcelDropSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/parcelDrop.wav",
+      "outputPath": "public/aura-assets/courierParcelDropSfx.69469dfa.wav",
+      "url": "/aura-assets/courierParcelDropSfx.69469dfa.wav",
+      "hash": "sha256-69469dfaf7854a98c382abd52f7f199a4e781cb5a44ca8fe7ff7f4da768af02f",
+      "sizeBytes": 44144,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/parcelDrop.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierParcelDropSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "loudnessLufs": -28.110366631998545,
+        "truePeakDb": -11.478091899446415,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-69469dfaf7854a98c382abd52f7f199a4e781cb5a44ca8fe7ff7f4da768af02f"
+      }
+    },
+    {
+      "id": "courierParcelPickupSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/parcelPickup.wav",
+      "outputPath": "public/aura-assets/courierParcelPickupSfx.86c6b345.wav",
+      "url": "/aura-assets/courierParcelPickupSfx.86c6b345.wav",
+      "hash": "sha256-86c6b345a32b73c02f9b9304434baab1e465b75d6e2d217dd29eb8795feef740",
+      "sizeBytes": 28268,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/parcelPickup.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierParcelPickupSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "truePeakDb": -7.4255789532030985,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-86c6b345a32b73c02f9b9304434baab1e465b75d6e2d217dd29eb8795feef740"
+      }
+    },
+    {
+      "id": "courierRunnerA",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/motion/courierRunnerA.animated.glb",
+      "outputPath": "public/aura-assets/courierRunnerA.e9b93281.glb",
+      "url": "/aura-assets/courierRunnerA.e9b93281.glb",
+      "hash": "sha256-e9b93281947c1228f19049ab1972a4e9b8891d20be41c56191230a623fdd3683",
+      "sizeBytes": 5344072,
+      "bounds": [
+        0.926,
+        1,
+        0.232
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.463,
+          0,
+          -0.116
+        ],
+        "max": [
+          0.463,
+          1,
+          0.116
+        ],
+        "size": [
+          0.926,
+          1,
+          0.232
+        ],
+        "center": [
+          0,
+          0.5,
+          0
+        ],
+        "maxDimension": 1,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [
+        "idle",
+        "run",
+        "carry",
+        "pickup",
+        "dropoff"
+      ],
+      "animationMetadata": {
+        "clipCount": 5,
+        "clips": [
+          {
+            "index": 0,
+            "name": "idle",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.066666603088379,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 1,
+            "name": "run",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.1666666269302368,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 2,
+            "name": "carry",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.3666666746139526,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 3,
+            "name": "pickup",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.4666666984558105,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 4,
+            "name": "dropoff",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.7666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          }
+        ],
+        "messages": [
+          "Detected 5 embedded animation clips."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 1,
+        "jointCount": 28,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid status is unknown; missing bone groups: hips, spine, head, leftArm, rightArm, leftLeg, rightLeg."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 1,
+        "jointCount": 28,
+        "skins": [
+          {
+            "index": 0,
+            "name": "skin-0",
+            "jointCount": 28,
+            "joints": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ]
+          }
+        ],
+        "messages": [
+          "Detected 1 skin with 28 unique joints."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 30,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 5,
+        "skinCount": 1,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "auraRoot"
+        ],
+        "maxDepth": 12,
+        "messages": [
+          "Detected 30 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/motion/courierRunnerA.animated.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. HY-Motion clips generated with fal-ai/hunyuan-motion. Provenance: assets/idol/courierRunnerA.idol.json and .aura3d/fal/motion/courier-rush/.",
+        "author": "Generated with speridlabs/idol/max and HY-Motion on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:22:14.486Z",
+        "evidence": [
+          "assets/idol/courierRunnerA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:22:14.486Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate",
+          "operation": "image-to-3d-rigged"
+        }
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-e9b93281947c1228f19049ab1972a4e9b8891d20be41c56191230a623fdd3683",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:19:09.118Z",
+        "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierRunnerA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/courierRunnerA.png",
+          "sha256": "sha256-d57212bf7911fb09e99c3dda8aa5e659f98cb923b3a9a564de73c3fef80f7e29",
+          "assetHash": "sha256-e9b93281947c1228f19049ab1972a4e9b8891d20be41c56191230a623fdd3683",
+          "checkedAt": "2026-11-26T06:19:09.118Z",
+          "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierRunnerA"
+        }
+      },
+      "nodeNames": [
+        "geometry_0",
+        "bone_0",
+        "bone_1",
+        "bone_2",
+        "bone_3",
+        "bone_4",
+        "bone_5",
+        "bone_6",
+        "bone_7",
+        "bone_8",
+        "bone_9",
+        "bone_10",
+        "bone_11",
+        "bone_12",
+        "bone_13",
+        "bone_14",
+        "bone_15",
+        "bone_16",
+        "bone_17",
+        "bone_18",
+        "bone_19",
+        "bone_20",
+        "bone_21",
+        "bone_22",
+        "bone_23",
+        "bone_24",
+        "bone_25",
+        "bone_26",
+        "bone_27",
+        "auraRoot"
+      ],
+      "thumbnailUrl": "/aura-assets/courierRunnerA.thumb.png",
+      "quality": "candidate",
+      "role": "character",
+      "audio": {
+        "author": "Generated with speridlabs/idol/max and HY-Motion on fal.ai"
+      },
+      "animationClips": [
+        {
+          "name": "idle",
+          "duration": 2.066666603088379,
+          "channelCount": 29
+        },
+        {
+          "name": "run",
+          "duration": 1.1666666269302368,
+          "channelCount": 29
+        },
+        {
+          "name": "carry",
+          "duration": 1.3666666746139526,
+          "channelCount": 29
+        },
+        {
+          "name": "pickup",
+          "duration": 1.4666666984558105,
+          "channelCount": 29
+        },
+        {
+          "name": "dropoff",
+          "duration": 1.7666666507720947,
+          "channelCount": 29
+        }
+      ],
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-e9b93281947c1228f19049ab1972a4e9b8891d20be41c56191230a623fdd3683"
+      },
+      "suitabilityReason": "courierRunnerA is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/courierRunnerA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierRunnerA",
+        "checkedAt": "2026-11-26T06:19:09.118Z",
+        "sha256": "sha256-d57212bf7911fb09e99c3dda8aa5e659f98cb923b3a9a564de73c3fef80f7e29",
+        "assetHash": "sha256-e9b93281947c1228f19049ab1972a4e9b8891d20be41c56191230a623fdd3683",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 468080,
+        "colorBuckets": 32,
+        "foregroundBounds": {
+          "x": 204,
+          "y": 0,
+          "width": 424,
+          "height": 437
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/courierRunnerA.8ddd82e4.glb",
+        "hash": "sha256-8ddd82e4142eaae8ae76f4107bd2be715b71e03f76fa8f76825e7cc5cebad4ff",
+        "collisionUrl": "/aura-assets/courierRunnerA.8ddd82e4.collision.glb",
+        "profile": "hero-character",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 5344072
+          },
+          {
+            "step": "sliver-check",
+            "ms": 14,
+            "bytesBefore": 5344072,
+            "bytesAfter": 5344072
+          },
+          {
+            "step": "skinned-simplify",
+            "ms": 17,
+            "bytesBefore": 5344072,
+            "bytesAfter": 4126676
+          },
+          {
+            "step": "sliver-check",
+            "ms": 7,
+            "bytesBefore": 4090993,
+            "bytesAfter": 4090993
+          },
+          {
+            "step": "single-sided",
+            "ms": 8,
+            "bytesBefore": 4090993,
+            "bytesAfter": 4090993
+          },
+          {
+            "step": "weld",
+            "ms": 10,
+            "bytesBefore": 4090993,
+            "bytesAfter": 3823817
+          },
+          {
+            "step": "dedup",
+            "ms": 19,
+            "bytesBefore": 3823817,
+            "bytesAfter": 3474489
+          },
+          {
+            "step": "join",
+            "ms": 0,
+            "bytesBefore": 3474489,
+            "bytesAfter": 3474489
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 3474489,
+            "bytesAfter": 3474489
+          },
+          {
+            "step": "resize",
+            "ms": 122,
+            "bytesBefore": 3474489,
+            "bytesAfter": 6084801
+          },
+          {
+            "step": "tangents",
+            "ms": 79,
+            "bytesBefore": 6084801,
+            "bytesAfter": 6405073
+          },
+          {
+            "step": "lod",
+            "ms": 8,
+            "bytesBefore": 6405073,
+            "bytesAfter": 6555073
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 6555073,
+            "bytesAfter": 6555073
+          },
+          {
+            "step": "quantize",
+            "ms": 0,
+            "bytesBefore": 6555073,
+            "bytesAfter": 6555073
+          },
+          {
+            "step": "compress",
+            "ms": 84,
+            "bytesBefore": 6555073,
+            "bytesAfter": 6189949
+          },
+          {
+            "step": "ktx2",
+            "ms": 4859,
+            "bytesBefore": 6189949,
+            "bytesAfter": 3941213
+          }
+        ],
+        "sourceHash": "sha256-e9b93281947c1228f19049ab1972a4e9b8891d20be41c56191230a623fdd3683",
+        "outputPath": "public/aura-assets/courierRunnerA.8ddd82e4.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 25000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 6183392,
+              "medium": 18766304,
+              "high": 69097952,
+              "ultra": 69097952
+            },
+            "downloadBytes": 4090993
+          },
+          "after": {
+            "triangles": 25000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 2526308,
+              "medium": 5672036,
+              "high": 5672036,
+              "ultra": 5672036
+            },
+            "downloadBytes": 3941213,
+            "fileBytes": 3427980
+          }
+        }
+      },
+      "artDirection": "courier-rush-urban-pbr"
+    },
+    {
+      "id": "courierShiftClearSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/shiftClear.wav",
+      "outputPath": "public/aura-assets/courierShiftClearSfx.d6d76276.wav",
+      "url": "/aura-assets/courierShiftClearSfx.d6d76276.wav",
+      "hash": "sha256-d6d76276eefcda93c2fe15852f5722f1b5e82223061c19cce0f1c306d46128dc",
+      "sizeBytes": 77660,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/shiftClear.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierShiftClearSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "loudnessLufs": -27.99666495147103,
+        "truePeakDb": -9.570346629181133,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-d6d76276eefcda93c2fe15852f5722f1b5e82223061c19cce0f1c306d46128dc"
+      }
+    },
+    {
+      "id": "courierShiftFailSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/shiftFail.wav",
+      "outputPath": "public/aura-assets/courierShiftFailSfx.b9378836.wav",
+      "url": "/aura-assets/courierShiftFailSfx.b9378836.wav",
+      "hash": "sha256-b93788363910dd46585c68280e825e0e78fb0a0ed8723c3f861878ca9827ce1b",
+      "sizeBytes": 86480,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/shiftFail.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierShiftFailSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "loudnessLufs": -19.93601332206177,
+        "truePeakDb": -3.30271449246276,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-b93788363910dd46585c68280e825e0e78fb0a0ed8723c3f861878ca9827ce1b"
+      }
+    },
+    {
+      "id": "courierStrikeHitSfx",
+      "type": "audio",
+      "format": "wav",
+      "source": "assets/sfx/strikeHit.wav",
+      "outputPath": "public/aura-assets/courierStrikeHitSfx.c75e32f0.wav",
+      "url": "/aura-assets/courierStrikeHitSfx.c75e32f0.wav",
+      "hash": "sha256-c75e32f00e819d03e3c251128a6e8e88e3e3492db6f12e7f453c8a4be182fd4a",
+      "sizeBytes": 33560,
+      "materials": [],
+      "materialMetadata": [],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "Skeleton detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "Morph target detection is only available for GLB/glTF model assets."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 0,
+        "meshCount": 0,
+        "materialCount": 0,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [],
+        "maxDepth": 0,
+        "messages": [
+          "Scene hierarchy inspection is only available for GLB/glTF model assets."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/sfx/strikeHit.wav",
+        "sourcePage": "https://github.com/auraoneai/aura3d/blob/main/apps/showcase-courier-rush/scripts/build-sfx.mjs",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Aura3D synthesis",
+        "sourceFamily": "aura3d-original",
+        "retrievedAt": "2026-08-24T00:00:00.000Z",
+        "checkedAt": "2026-08-24T00:00:00.000Z",
+        "evidence": [
+          "local-only synthesized audio: deterministically authored in this repository; the checked-in synthesis script and audio metadata are the durable acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "unknown",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven."
+        ]
+      },
+      "nodeNames": [],
+      "thumbnailUrl": "/aura-assets/courierStrikeHitSfx.thumb.svg",
+      "quality": "candidate",
+      "role": "unknown",
+      "suitabilityReason": "Original synthesized Courier Rush audio cue generated deterministically in-repo.",
+      "audio": {
+        "loudnessMeasured": true,
+        "truePeakDb": -3.5473743390063097,
+        "author": "Aura3D synthesis"
+      },
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-c75e32f00e819d03e3c251128a6e8e88e3e3492db6f12e7f453c8a4be182fd4a"
+      }
+    },
+    {
+      "id": "courierVanC",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/courierVanC.glb",
+      "outputPath": "public/aura-assets/courierVanC.87a38ebd.glb",
+      "url": "/aura-assets/courierVanC.87a38ebd.glb",
+      "hash": "sha256-87a38ebdff14fcbd3a86b93e7dfb803b6e8f761303c87c3f12e4b9779c652a27",
+      "sizeBytes": 5479268,
+      "bounds": [
+        3.222,
+        3.731,
+        4.1
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1.611,
+          0,
+          -2.05
+        ],
+        "max": [
+          1.611,
+          3.731,
+          2.05
+        ],
+        "size": [
+          3.222,
+          3.731,
+          4.1
+        ],
+        "center": [
+          0,
+          1.866,
+          0
+        ],
+        "maxDimension": 4.1,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/courierVanC.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/courierVanC.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:10:32.079Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21373-bdeb-7360-b0d6-378dc3c799b7",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-e57616ddfa05eb2c77a679ac153564a79a7b6fcbb5f62b90ce00a36d0c44092f",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "vehicle",
+            "size": {
+              "length": 4.1
+            },
+            "maxVerts": 38000,
+            "seed": 4374
+          },
+          "createdAt": "2026-11-25T16:10:32.079Z",
+          "localMetadata": "assets/idol/courierVanC.idol.json",
+          "rightsEvidence": "assets/idol/courierVanC.idol.json"
+        },
+        "evidence": [
+          "assets/idol/courierVanC.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:10:32.079Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-87a38ebdff14fcbd3a86b93e7dfb803b6e8f761303c87c3f12e4b9779c652a27",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:19:25.828Z",
+        "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierVanC",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/courierVanC.png",
+          "sha256": "sha256-fc8991e2b7e4a236023acd0005db9907539e1f05f882870ea9ab44c33f63431a",
+          "assetHash": "sha256-87a38ebdff14fcbd3a86b93e7dfb803b6e8f761303c87c3f12e4b9779c652a27",
+          "checkedAt": "2026-11-26T06:19:25.828Z",
+          "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierVanC"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/courierVanC.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-87a38ebdff14fcbd3a86b93e7dfb803b6e8f761303c87c3f12e4b9779c652a27"
+      },
+      "suitabilityReason": "courierVanC is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/courierVanC.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierVanC",
+        "checkedAt": "2026-11-26T06:19:25.828Z",
+        "sha256": "sha256-fc8991e2b7e4a236023acd0005db9907539e1f05f882870ea9ab44c33f63431a",
+        "assetHash": "sha256-87a38ebdff14fcbd3a86b93e7dfb803b6e8f761303c87c3f12e4b9779c652a27",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 416262,
+        "colorBuckets": 39,
+        "foregroundBounds": {
+          "x": 176,
+          "y": 31,
+          "width": 434,
+          "height": 444
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/courierVanC.de42db19.glb",
+        "hash": "sha256-de42db196eb4138b8fca3d9cdd3daa5f645ef0ba1d3aa5ce2b2b43f0d93ce66d",
+        "mobileUrl": "/aura-assets/courierVanC.ec800f07.mobile.glb",
+        "collisionUrl": "/aura-assets/courierVanC.de42db19.collision.glb",
+        "profile": "hero-vehicle",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 25,
+            "bytesBefore": 5477509,
+            "bytesAfter": 5477509
+          },
+          {
+            "step": "dedup",
+            "ms": 83,
+            "bytesBefore": 5477509,
+            "bytesAfter": 5477509
+          },
+          {
+            "step": "join",
+            "ms": 34,
+            "bytesBefore": 5477509,
+            "bytesAfter": 5477509
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 5477509,
+            "bytesAfter": 5477509
+          },
+          {
+            "step": "resize",
+            "ms": 720,
+            "bytesBefore": 5477509,
+            "bytesAfter": 13868601
+          },
+          {
+            "step": "tangents",
+            "ms": 4,
+            "bytesBefore": 13868601,
+            "bytesAfter": 13868601
+          },
+          {
+            "step": "lod",
+            "ms": 90,
+            "bytesBefore": 13868601,
+            "bytesAfter": 14266881
+          },
+          {
+            "step": "colliders",
+            "ms": 4,
+            "bytesBefore": 14266881,
+            "bytesAfter": 14266881
+          },
+          {
+            "step": "quantize",
+            "ms": 674,
+            "bytesBefore": 14266881,
+            "bytesAfter": 13361205
+          },
+          {
+            "step": "compress",
+            "ms": 379,
+            "bytesBefore": 13361205,
+            "bytesAfter": 14413053
+          },
+          {
+            "step": "ktx2",
+            "ms": 21028,
+            "bytesBefore": 14413053,
+            "bytesAfter": 4653626
+          }
+        ],
+        "sourceHash": "sha256-87a38ebdff14fcbd3a86b93e7dfb803b6e8f761303c87c3f12e4b9779c652a27",
+        "outputPath": "public/aura-assets/courierVanC.de42db19.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 29932,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5786968,
+              "medium": 18369880,
+              "high": 68701528,
+              "ultra": 68701528
+            },
+            "downloadBytes": 5477509
+          },
+          "after": {
+            "triangles": 29932,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 2661404,
+              "medium": 4234268,
+              "high": 8428572,
+              "ultra": 8428572
+            },
+            "downloadBytes": 4653626,
+            "fileBytes": 3996896
+          }
+        }
+      },
+      "artDirection": "courier-rush-urban-pbr"
+    }
+  ]
+}

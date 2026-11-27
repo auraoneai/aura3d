@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "bank-shot",
+  "key": "bankCueRack",
+  "generatedAt": "2026-11-25T16:13:48.767Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21372-c999-7aa2-9691-7515489d48e6",
+      "prompt": "walnut wall cue rack with brass clips, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21375-029d-75d2-a829-77eba92cd98b",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1291176,
+        "num_faces": 2582436,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "walnut wall cue rack with brass clips, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 1.8
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.796,
+    "size": [
+      1.295,
+      1.8,
+      0.455
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3107612,
+    "after": 1795444
+  },
+  "finalGlb": "assets/idol/bankCueRack.glb",
+  "sizeBytes": 1795444,
+  "preview": ".aura3d/fal/bank-shot/bankCueRack/views.png",
+  "work": ".aura3d/fal/bank-shot/bankCueRack",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

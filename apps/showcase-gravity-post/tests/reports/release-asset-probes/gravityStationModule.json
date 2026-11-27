@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/gravity-post/release-asset-probes/gravityStationModule.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-gravity-post-harness?asset=gravityStationModule",
+    "checkedAt": "2026-11-26T06:18:52.811Z",
+    "sha256": "sha256-c5b7387d603b2558c0e8dd24822f544a5e15182830c446258e444e299d9d1c2c",
+    "assetHash": "sha256-1d75390e6af846d827d4ca12746275a4efee528cf8a7bbc4f6a0d70ecea55700",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 451701,
+    "colorBuckets": 30,
+    "foregroundBounds": {
+      "x": 200,
+      "y": 26,
+      "width": 385,
+      "height": 379
+    }
+  },
+  "evidence": {
+    "id": "gravityStationModule",
+    "hash": "sha256-1d75390e6af846d827d4ca12746275a4efee528cf8a7bbc4f6a0d70ecea55700",
+    "route": "tests/browser/r17-probe-gravity-post-harness?asset=gravityStationModule",
+    "foregroundBounds": {
+      "x": 200,
+      "y": 26,
+      "width": 385,
+      "height": 379
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

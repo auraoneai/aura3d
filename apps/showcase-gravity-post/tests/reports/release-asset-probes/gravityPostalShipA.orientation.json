@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-0a74714f2763f937a95d3b99dc7d8a898cc2a7ad4f43494a1d46999ac4dc8006",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:18:34.959Z",
+    "route": "tests/browser/r17-probe-gravity-post-harness?asset=gravityPostalShipA",
+    "renderedProbe": {
+      "url": "../../tests/reports/gravity-post/release-asset-probes/gravityPostalShipA.png",
+      "sha256": "sha256-0e1c70458851a15be246e43372718dc0dd8940b6aff5f893f12b04ff431648a8",
+      "assetHash": "sha256-0a74714f2763f937a95d3b99dc7d8a898cc2a7ad4f43494a1d46999ac4dc8006",
+      "checkedAt": "2026-11-26T06:18:34.959Z",
+      "route": "tests/browser/r17-probe-gravity-post-harness?asset=gravityPostalShipA"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

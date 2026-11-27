@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/turbo-drift-circuit/release-asset-probes/turboPitGantry.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboPitGantry",
+    "checkedAt": "2026-11-26T06:02:18.509Z",
+    "sha256": "sha256-b8434de63a560551c45e1ecd0377ad5482b98948e91ea97edd027ee8ad05cb0f",
+    "assetHash": "sha256-c6fb5e66f0dfda53bfed4120abd5e4cdcc08b7aaaa46b5f76b3114c72f8dcab0",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 443017,
+    "colorBuckets": 36,
+    "foregroundBounds": {
+      "x": 181,
+      "y": 6,
+      "width": 457,
+      "height": 476
+    }
+  },
+  "evidence": {
+    "id": "turboPitGantry",
+    "hash": "sha256-c6fb5e66f0dfda53bfed4120abd5e4cdcc08b7aaaa46b5f76b3114c72f8dcab0",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboPitGantry",
+    "foregroundBounds": {
+      "x": 181,
+      "y": 6,
+      "width": 457,
+      "height": 476
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

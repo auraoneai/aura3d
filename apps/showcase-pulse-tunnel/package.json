@@ -1,0 +1,21 @@
+{
+  "name": "@aura3d/showcase-pulse-tunnel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Aura3D Pulse Tunnel: beat-synced on-rails rhythm tunnel runner on the salvaged gameplay core (beat-clock, gates, player, patterns, style, conveyor) + createGame.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "build:music": "node scripts/build-music.mjs"
+  },
+  "dependencies": {
+    "@aura3d/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vite": "^7.3.2"
+  }
+}

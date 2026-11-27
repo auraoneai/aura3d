@@ -1,0 +1,78 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "aurora-lander",
+  "key": "auroraLanderA",
+  "generatedAt": "2026-11-25T16:00:02.371Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21369-fb9f-7940-bb20-b2488c06c747",
+      "prompt": "compact polar research lander, white probe hull, amber thrusters, four landing legs, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2136a-bec9-7e11-9232-8ca0c18c67fc",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 4100,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 861646,
+        "num_faces": 1723600,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "compact polar research lander, white probe hull, amber thrusters, four landing legs, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "vehicle",
+  "admitRole": "vehicle",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "size": {
+      "height": 1.8
+    },
+    "maxVerts": 32000,
+    "seed": 4100
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.898,
+    "size": [
+      1.904,
+      1.8,
+      1.867
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 0,
+    "keptLossless": [
+      {
+        "texture": "texture 1",
+        "material": "material 0",
+        "reason": "normal map on metallic (roughness median 0.53, metalness median 0.71; metalness > 0.5); kept PNG (pass --allow-glossy to re-encode)"
+      }
+    ],
+    "before": 7559840,
+    "after": 7559840
+  },
+  "finalGlb": "assets/idol/auroraLanderA.glb",
+  "sizeBytes": 7559840,
+  "preview": ".aura3d/fal/aurora-lander/auroraLanderA/views.png",
+  "work": ".aura3d/fal/aurora-lander/auroraLanderA",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

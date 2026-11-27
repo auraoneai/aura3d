@@ -215,7 +215,13 @@ export function mountHud(deps: HudKitDeps, options: HudMountOptions): Hud {
   hud.className = `a3g-hud a3g-theme-${themeName === "custom" ? "plain" : themeName}`;
   hud.setAttribute("aria-hidden", "false");
   safeAreaStyle(hud);
-  for (const [k, v] of Object.entries(themeVars)) hud.style[k] = v;
+  // Theme values are CSS custom properties (`--a3g-*`). A real CSSStyleDeclaration ignores `style["--x"] = v`, so the
+  // theme (accent, meter fill colours) silently never applied in browsers; setProperty is the only way to set them.
+  const hudStyle = hud.style as Record<string, string> & { setProperty?: (name: string, value: string) => void };
+  for (const [k, v] of Object.entries(themeVars)) {
+    if (typeof hudStyle.setProperty === "function") hudStyle.setProperty(k, v);
+    else hudStyle[k] = v;
+  }
 
   const slots = new Map<HudAnchor, HudElement>();
   for (const anchor of ANCHORS) {

@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/turbo-drift-circuit/release-asset-probes/turboCornerMarker.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboCornerMarker",
+    "checkedAt": "2026-11-26T06:02:04.285Z",
+    "sha256": "sha256-343b55944fd85be1505d2dd0c09f50dcd9f790f49542c6b9b1e41becaba3abc2",
+    "assetHash": "sha256-4f67a8d08b5fef9120146a74fbf4be34e33a4528fc71437c433a80641cdb1703",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 472814,
+    "colorBuckets": 35,
+    "foregroundBounds": {
+      "x": 186,
+      "y": 129,
+      "width": 488,
+      "height": 301
+    }
+  },
+  "evidence": {
+    "id": "turboCornerMarker",
+    "hash": "sha256-4f67a8d08b5fef9120146a74fbf4be34e33a4528fc71437c433a80641cdb1703",
+    "route": "tests/browser/r17-probe-turbo-drift-circuit-harness?asset=turboCornerMarker",
+    "foregroundBounds": {
+      "x": 186,
+      "y": 129,
+      "width": 488,
+      "height": 301
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

@@ -26,6 +26,8 @@ export interface ProfileTexturePlan {
   readonly orm: Ktx2Codec;
   /** Max texture dimension on the High tier. */
   readonly maxSize: number;
+  /** Optional lower cap for normal maps only (byte remediation; baseColor keeps maxSize). */
+  readonly normalMaxSize?: number;
   /** Ultra tier override (`product` is the only profile that uses it). */
   readonly ultraMaxSize?: number;
 }

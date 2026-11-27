@@ -43,7 +43,13 @@ export interface AdmissionGltfJson {
   readonly accessors?: readonly GltfAccessorLike[];
   readonly materials?: readonly GltfMaterialLike[];
   readonly meshes?: readonly { readonly primitives?: readonly GltfPrimitiveLike[] }[];
-  readonly nodes?: readonly { readonly mesh?: number; readonly skin?: number }[];
+  readonly nodes?: readonly {
+    readonly mesh?: number;
+    readonly skin?: number;
+    readonly children?: readonly number[];
+    readonly extensions?: Readonly<Record<string, { readonly ids?: readonly number[] } | undefined>>;
+  }[];
+  readonly scenes?: readonly { readonly nodes?: readonly number[] }[];
   readonly skins?: readonly { readonly joints?: readonly number[] }[];
 }
 
@@ -110,11 +116,46 @@ function toAdmissionMaterial(material: GltfMaterialLike | undefined): AdmissionM
 }
 
 /** Projects parsed glTF JSON into the admission gate input. */
+function lodTargetNodeIndexes(json: AdmissionGltfJson): ReadonlySet<number> {
+  const targets = new Set<number>();
+  for (const node of json.nodes ?? []) {
+    const ids = node.extensions?.MSFT_lod?.ids;
+    for (const id of ids ?? []) targets.add(id);
+  }
+  return targets;
+}
+
+/** Mesh indexes reachable from scene roots through nodes that are not MSFT_lod targets. */
+function sceneLod0MeshIndexes(json: AdmissionGltfJson): ReadonlySet<number> {
+  const nodes = json.nodes ?? [];
+  const lodTargets = lodTargetNodeIndexes(json);
+  const meshes = new Set<number>();
+  const visit = (nodeIndex: number, seen: ReadonlySet<number>): void => {
+    if (seen.has(nodeIndex) || lodTargets.has(nodeIndex)) return;
+    const node = nodes[nodeIndex];
+    if (!node) return;
+    const nextSeen = new Set(seen);
+    nextSeen.add(nodeIndex);
+    if (node.mesh !== undefined) meshes.add(node.mesh);
+    for (const child of node.children ?? []) visit(child, nextSeen);
+  };
+  for (const scene of json.scenes ?? []) {
+    for (const root of scene.nodes ?? []) visit(root, new Set());
+  }
+  // Hand-authored/fixture JSON sometimes omits scene graphs entirely. Keep the
+  // historical all-mesh projection there rather than inventing an empty model.
+  if (meshes.size === 0 && (json.scenes?.length ?? 0) === 0) {
+    (json.meshes ?? []).forEach((_, index) => meshes.add(index));
+  }
+  return meshes;
+}
+
 export function admissionModelFromGltf(json: AdmissionGltfJson): AdmissionModel {
   const accessors = json.accessors ?? [];
   const primitives: AdmissionPrimitive[] = [];
   let skinnedMesh = false;
   const skinnedMeshIndexes = new Set<number>();
+  const lod0Meshes = sceneLod0MeshIndexes(json);
   for (const node of json.nodes ?? []) {
     if (node.mesh !== undefined && node.skin !== undefined) skinnedMeshIndexes.add(node.mesh);
   }
@@ -122,6 +163,7 @@ export function admissionModelFromGltf(json: AdmissionGltfJson): AdmissionModel 
   const boundsMax = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY] as [number, number, number];
   let hasBounds = false;
   (json.meshes ?? []).forEach((mesh, meshIndex) => {
+    if (!lod0Meshes.has(meshIndex)) return;
     for (const primitive of mesh.primitives ?? []) {
       const attributes = primitive.attributes ?? {};
       const positionAccessor = typeof attributes.POSITION === "number" ? accessors[attributes.POSITION] : undefined;

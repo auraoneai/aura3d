@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "bank-shot",
+  "key": "bankChalkSet",
+  "generatedAt": "2026-11-25T16:14:58.313Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21376-bde4-7391-b523-a701b0829586",
+      "prompt": "small billiards chalk and rack accessory set, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2137b-9863-74f1-8785-71988c270187",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1239002,
+        "num_faces": 2478080,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "small billiards chalk and rack accessory set, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "maxDim": 0.35
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 0.35,
+    "size": [
+      0.35,
+      0.316,
+      0.347
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3157200,
+    "after": 1868752
+  },
+  "finalGlb": "assets/idol/bankChalkSet.glb",
+  "sizeBytes": 1868752,
+  "preview": ".aura3d/fal/bank-shot/bankChalkSet/views.png",
+  "work": ".aura3d/fal/bank-shot/bankChalkSet",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

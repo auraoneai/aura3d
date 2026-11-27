@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-e9b93281947c1228f19049ab1972a4e9b8891d20be41c56191230a623fdd3683",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:19:09.118Z",
+    "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierRunnerA",
+    "renderedProbe": {
+      "url": "../../tests/reports/courier-rush/release-asset-probes/courierRunnerA.png",
+      "sha256": "sha256-d57212bf7911fb09e99c3dda8aa5e659f98cb923b3a9a564de73c3fef80f7e29",
+      "assetHash": "sha256-e9b93281947c1228f19049ab1972a4e9b8891d20be41c56191230a623fdd3683",
+      "checkedAt": "2026-11-26T06:19:09.118Z",
+      "route": "tests/browser/r17-probe-courier-rush-harness?asset=courierRunnerA"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

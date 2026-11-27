@@ -1,0 +1,671 @@
+// Vault Breakers — B4 PORT: salvaged pinball sim on a fresh single-path scene.
+// Single code path: every URL boots this module; the former legacy/v2
+// dispatcher is deleted. Gameplay is the salvaged `src/gameplay` tree surface
+// verbatim (table/ball-flow/flippers/plunger/missions/scoring, one widened
+// asset-id type at the port cut); the scene, HUD, input and evidence are new.
+import { game, installQaHooks, type AuraMaterialSpec, type AuraRuntimeNodeHandle } from "@aura3d/engine";
+import { installSafetyNet } from "@aura3d/debug";
+// PRD-09: mounted via the shared runtime — createGame owns mount/lifecycle,
+// the arcade-neon HUD theme, the flippers touch preset, and game-sfx cues.
+import { createAutoplayHarness, createGame, readAutoplayFlag, sfxUrl } from "@aura3d/engine/game";
+import { assets } from "./aura-assets.route";
+import { BANK_IDS, createTableSimulation } from "./gameplay/table";
+import { VaultFlow, type VaultGameEvent } from "./gameplay/ball-flow";
+import { FlipperController } from "./gameplay/flippers";
+import { PlungerController } from "./gameplay/plunger";
+import { VaultAutopilot } from "./gameplay/autopilot";
+import { advanceVaultFrame, createVaultFrameClock, resetVaultFrameClock, type VaultFrameClock } from "./gameplay/frame-clock";
+import {
+  BANK_LAMP_OFF,
+  BANK_LAMP_ON,
+  buildVaultScene,
+  CABINET_LACQUER,
+  FLIPPER_CAR_PAINT,
+  FLIPPER_TIP_RUBBER,
+  GUIDE_RAMP_GLASS,
+  LOOK_ID,
+  PINBALL_CHROME,
+  PLAYFIELD_BED,
+  TARGET_DOWN,
+  TARGET_ON,
+  VAULT_BRASS_RAIL,
+  LAMP_MATERIALS,
+  advanceVaultDoor,
+  lowestBallZ,
+  tableCameraPose,
+  tableLamps,
+  vaultPoseTransforms
+} from "./scene";
+
+export {
+  CABINET_LACQUER,
+  FLIPPER_CAR_PAINT,
+  FLIPPER_TIP_RUBBER,
+  GUIDE_RAMP_GLASS,
+  PINBALL_CHROME,
+  PLAYFIELD_BED,
+  VAULT_BRASS_RAIL
+};
+
+declare global {
+  interface Window {
+    __aura3dGameSnapshot?: VaultBreakersEvidence;
+    __AURA3D_GAME_EVIDENCE__?: Record<string, unknown>;
+  }
+}
+
+interface VaultBreakersEvidence {
+  readonly framed: boolean;
+  readonly state: string;
+  readonly frame: number;
+  readonly score: number;
+  readonly ballsLeft: number;
+  readonly drains: number;
+  readonly flipperActivations: number;
+  readonly bumperHits: number;
+  readonly backend: string;
+  readonly look: { readonly id: string; readonly category: string };
+  readonly ball: {
+    readonly inPlay: boolean;
+    readonly activeBalls: number;
+    readonly ball: number;
+    readonly ballsRemaining: number;
+  };
+  readonly table: {
+    readonly phase: string;
+    readonly score: number;
+    readonly multiplier: number;
+    readonly banksDown: number;
+    readonly vaultOpen: boolean;
+    readonly multiball: boolean;
+    /** Drawn vault door swing (advanceVaultDoor): open 0 shut .. 1 fully open; swinging while 0 < open < 1. */
+    readonly vaultDoor: { readonly open: number; readonly swinging: boolean };
+    readonly tiltLocked: boolean;
+    readonly tiltStrikes: number;
+    readonly missionLine: string;
+    readonly orbitLoops: number;
+    readonly bumperHitsThisBall: number;
+    readonly sensorEventCount: number;
+    readonly poseHash: string;
+    readonly backend: string;
+    readonly drawCalls: number;
+  };
+  readonly fx: { readonly liveCount: number };
+  readonly events: readonly string[];
+  // S11-style audio evidence, read from the real GameAudio object: requested
+  // direction events vs those its evidence reports as actually-played nodes.
+  readonly audio: {
+    readonly requestedEvents: readonly string[];
+    readonly playedEvents: readonly string[];
+    readonly playedCueCount: number;
+    readonly suppressedCueCount: number;
+    readonly contextState: string;
+    readonly unlocked: boolean;
+  };
+  readonly evidence: unknown;
+}
+
+// --------------------------------------------------------------------- sim ---
+const sim = createTableSimulation();
+const flippers = new FlipperController(sim.flippers);
+const flow = new VaultFlow(flippers, sim);
+const frameClock = createVaultFrameClock(sim);
+const plunger = new PlungerController();
+const routeEvents = game.eventLog({ label: "vault breakers events", maxEvents: 18 });
+const hudBindings = [
+  { kind: "aura-game-hud-binding", owner: "app", binding: "score", id: "hud:score", label: "score", source: "app-state", valuePath: "appState.score", format: "number", a11yLabel: "score" },
+  { kind: "aura-game-hud-binding", owner: "app", binding: "objective", id: "hud:objective", label: "objective", source: "app-state", valuePath: "appState.objective", format: "text", a11yLabel: "current objective" },
+  { kind: "aura-game-hud-binding", owner: "app", binding: "event-log", id: "hud:event-log", label: "event log", source: "app-state", valuePath: "appState.events", format: "text", a11yLabel: "game event log", debugOnly: true }
+] as const;
+
+// Latest published snapshot, read by the createGame evidence section and
+// compatibility globals (`__aura3dGameSnapshot`, `__VAULT_BREAKERS_EVIDENCE__`).
+let latestSnapshot: VaultBreakersEvidence | undefined;
+
+const vaultGame = createGame({
+  id: "showcase-vault-breakers",
+  target: "#app",
+  diagnostics: { overlay: false, performancePanel: false },
+  scene: () => buildVaultScene(sim),
+  input: {
+    actions: {
+      leftFlipper: ["KeyA", "ArrowLeft"],
+      rightFlipper: ["KeyD", "ArrowRight"],
+      serve: ["Space"],
+      nudge: ["KeyS"],
+      reset: ["KeyR"],
+      pause: ["KeyP", "Escape"]
+    },
+    bufferMs: 100
+  },
+  hud: {
+    theme: "arcade-neon",
+    // The meter widget reads `max` at runtime (HudMeterSpec) but the C-24
+    // HudWidgetSpec contract type does not declare it (#1086), so the spec
+    // list is widened at this one boundary.
+    widgets: [
+      { id: "score", kind: "score", anchor: "top-left", label: "SCORE" },
+      { id: "objective", kind: "objective", anchor: "bottom", label: "MISSION" },
+      { id: "plunger", kind: "meter", max: 1, anchor: "top-right", label: "PLUNGER" }
+    ] as unknown as readonly { readonly id: string; readonly kind: string; readonly anchor: "top-left" | "bottom" | "top-right"; readonly label?: string }[]
+  },
+  touch: {
+    preset: "flippers",
+    bindings: { "flip-left": "leftFlipper", "flip-right": "rightFlipper", plunger: "serve", tilt: "nudge" }
+  },
+  sound: {
+    cues: {
+      // art/direction.ts audio[] events on the sfx-pack asset mechanism.
+      // "ball-roll" has no honest discrete cue point and is never requested.
+      flipper: { id: "flipper", asset: { url: sfxUrl("ui.toggle.00") }, volume: 0.4 },
+      bumper: { id: "bumper", asset: { url: sfxUrl("impact.wood.medium.00") }, volume: 0.6 },
+      plunger: { id: "plunger", asset: { url: sfxUrl("ui.toggle.01") }, volume: 0.5 },
+      mission: { id: "mission", asset: { url: sfxUrl("stinger.win.00") }, volume: 0.7 },
+      bed: { id: "bed", asset: { url: sfxUrl("ambience.interior-hum") }, volume: 0.22, loop: true },
+      drain: { id: "drain", asset: { url: sfxUrl("stinger.lose.00") }, volume: 0.6 }
+    }
+  },
+  juice: {
+    "vault-open": { flash: { color: "#ffd24d", peak: 0.25, ms: 320 }, punch: { fovDeg: 1.6, ms: 240 } },
+    "ball-drain": { vignette: { amount: 0.5, ms: 500 } }
+  },
+  evidence: {
+    schema: 1,
+    sections: {
+      vaultBreakers: () => latestSnapshot ?? { status: "unbound" },
+      ball: () => latestSnapshot?.ball ?? null,
+      table: () => latestSnapshot?.table ?? null,
+      fx: () => latestSnapshot?.fx ?? null
+    }
+  }
+});
+const app = vaultGame.app;
+const input = vaultGame.input;
+if (!input) throw new Error("vault-breakers failed to create runtime-owned input.");
+// Drive the createGame lifecycle: start() transitions the session
+// booting -> loading -> playing after the first presented draw.
+vaultGame.start();
+void vaultGame.sound?.cue("bed");
+
+// ------------------------------------------------------------------- state ---
+const DIRECTION_AUDIO_EVENTS = new Set(["flipper", "bumper", "plunger", "mission", "bed"]);
+const requestedAudioEvents = new Set<string>(["bed"]);
+const playedAudioEvents = new Set<string>();
+const handles = new Map<string, AuraRuntimeNodeHandle | undefined>();
+const downTargets = new Set<string>();
+/** Seeded aiming computer player for `?autoplay=1`; emits flipper buttons only. */
+const autopilot = new VaultAutopilot();
+function autopilotFlippers(): { leftHeld: boolean; rightHeld: boolean } {
+  return autopilot.update(sim, { downTargets, vaultOpen: flow.snapshot().vaultOpen });
+}
+let frame = 0;
+let drains = 0;
+let bumperHits = 0;
+let bumperHitsThisBall = 0;
+let nudgeFlip = false;
+let objective = "Hold Space to charge the plunger, release to serve.";
+/** Vault door swing progress 0..1 (real time, so hit-stop never freezes the payoff). */
+let vaultDoorOpen = 0;
+let vaultDoorOpening = false;
+/** Real-time clock for the table lamps, plus the last bumper/sling contact (lamp flash). */
+let lampClock = 0;
+let lastBumperAt = -Infinity;
+let lastSlingAt = -Infinity;
+const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function handle(name: string): AuraRuntimeNodeHandle | undefined {
+  if (!handles.has(name)) {
+    try {
+      handles.set(name, app.nodes.require(name));
+    } catch {
+      handles.set(name, undefined);
+    }
+  }
+  return handles.get(name);
+}
+
+function cueDirectionEvent(event: "flipper" | "bumper" | "plunger" | "mission"): void {
+  requestedAudioEvents.add(event);
+  void vaultGame.sound?.cue(event);
+}
+
+function recordEvents(events: readonly VaultGameEvent[]): void {
+  for (const event of events) {
+    const label = event.type === "target-down" ? `target-down:${event.id}`
+      : event.type === "bank-clear" ? `bank-clear:${event.bank}`
+        : event.type;
+    routeEvents.push({
+      type: event.type,
+      label,
+      severity: event.type === "vault-open" || event.type === "multiball-start" ? "success"
+        : event.type === "tilt-lock" || event.type === "game-over" ? "warning" : "info",
+      frame
+    });
+    switch (event.type) {
+      case "serve":
+        bumperHitsThisBall = 0;
+        objective = "Ball in play. A/D flippers, S nudge.";
+        cueDirectionEvent("plunger");
+        break;
+      case "bumper":
+        bumperHits += 1;
+        bumperHitsThisBall += 1;
+        lastBumperAt = lampClock;
+        cueDirectionEvent("bumper");
+        vaultGame.fx.burst("ring", fastestBallPosition() ?? [0, 0.42, -1.7], { count: 10, color: "#ffd24d" });
+        break;
+      case "sling":
+        lastSlingAt = lampClock;
+        vaultGame.fx.burst("spark", fastestBallPosition() ?? [0, 0.42, 2.1], { count: 8, color: "#ff6a00" });
+        break;
+      case "target-down":
+        downTargets.add(event.id);
+        handle(`target:${event.id}`)?.setMaterial(TARGET_DOWN);
+        break;
+      case "bank-clear":
+        objective = `Bank clear. ${flow.snapshot().missionLine}`;
+        cueDirectionEvent("mission");
+        break;
+      case "vault-open":
+        objective = "Vault is open — shoot the vault for multiball.";
+        vaultDoorOpening = true;
+        vaultGame.juice.fire("vault-open");
+        cueDirectionEvent("mission");
+        break;
+      case "multiball-start":
+        objective = "Multiball! Keep every ball alive.";
+        break;
+      case "ball-drain":
+        drains += 1;
+        void vaultGame.sound?.cue("drain");
+        vaultGame.juice.fire("ball-drain");
+        break;
+      case "ball-end":
+        objective = event.nextBall === null ? "Game over. Press R to play again." : `Ball ${event.nextBall}. Hold Space to serve.`;
+        break;
+      case "tilt-strike":
+        objective = `Tilt strike ${event.strikes} of 3.`;
+        break;
+      case "tilt-lock":
+        objective = "TILT — flippers locked until the ball ends.";
+        break;
+      case "game-over":
+        objective = `Game over at ${event.score}. Press R to reset.`;
+        break;
+      case "reset":
+        objective = "Hold Space to charge the plunger, release to serve.";
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+function fastestBallPosition(): readonly [number, number, number] | undefined {
+  let best: readonly [number, number, number] | undefined;
+  let bestSpeed = -1;
+  for (const k of sim.kinematics()) {
+    if (k.state === "play" && k.speed > bestSpeed) {
+      bestSpeed = k.speed;
+      best = [k.position[0], k.position[1] + 0.28, k.position[2]];
+    }
+  }
+  return best;
+}
+
+function resetTable(): void {
+  plunger.cancelCharge();
+  flow.reset();
+  resetVaultFrameClock(frameClock);
+  recordEvents(flow.drainEvents());
+  drains = 0;
+  bumperHitsThisBall = 0;
+  downTargets.clear();
+  autopilot.reset();
+  vaultDoorOpen = 0;
+  vaultDoorOpening = false;
+  // Target inserts relight: restore the lit material the builder authored.
+  for (const id of sim.targetIds) handle(`target:${id}`)?.setMaterial(TARGET_ON);
+  lampSent.clear();
+  lastBumperAt = lastSlingAt = -Infinity;
+}
+
+// ---------------------------------------------------------------- frame loop -
+const vaultParams = new URL(location.href).searchParams;
+let autoplayEnabled = readAutoplayFlag(vaultParams) || vaultParams.get("autorun") === "1";
+
+const autoplayHarness = createAutoplayHarness({
+  enabled: autoplayEnabled,
+  isFinished: () => flow.phase === "game-over",
+  restartDelay: 2.5,
+  onRestart: resetTable
+});
+
+function autopilotServe(): void {
+  autoplayHarness.enabled = autoplayEnabled;
+  if (!autoplayEnabled) return;
+  if (flow.phase === "game-over") {
+    autoplayHarness.tick(1 / 60);
+    return;
+  }
+  if ((flow.phase === "attract" || flow.phase === "await-serve") && flow.serve(autopilot.serveCharge())) {
+    recordEvents(flow.drainEvents());
+  }
+}
+
+const safetyNet = installSafetyNet({
+  safety: { selfHeal: true, panel: "query" },
+  canvas: typeof document === "undefined" ? undefined : document.querySelector<HTMLCanvasElement>("#app canvas") ?? undefined,
+  app
+});
+
+let qaReady = false;
+installQaHooks("vault-breakers", {
+  ready: () => qaReady,
+  state: () => latestSnapshot ?? { status: "booting" },
+  input,
+  stepFrames: (frames) => {
+    const count = Math.max(1, Math.min(2400, Math.floor(frames)));
+    for (let i = 0; i < count; i += 1) {
+      autopilotServe();
+      if (autoplayEnabled) flippers.update(autopilotFlippers());
+      recordEvents(flow.update(1));
+      vaultDoorOpen = advanceVaultDoor(vaultDoorOpen, vaultDoorOpening, 1 / 60);
+      lampClock += 1 / 60;
+    }
+    syncVisuals();
+    renderHud();
+    publishEvidence();
+  },
+  reset: () => {
+    resetTable();
+    syncVisuals();
+    renderHud();
+    publishEvidence();
+  },
+  begin: () => {
+    autoplayEnabled = true;
+    autopilotServe();
+  },
+  app: () => app,
+  extras: {
+    enableAutoplay: () => {
+      autoplayEnabled = true;
+    }
+  }
+});
+
+app.onFrame(({ dt: rawDt }) => {
+  input.update(rawDt);
+  lampClock += Math.max(0, rawDt);
+  vaultDoorOpen = advanceVaultDoor(vaultDoorOpen, vaultDoorOpening, rawDt);
+  const dt = vaultGame.session.scaledDt(rawDt);
+  frame += 1;
+  if (dt <= 0 || vaultGame.session.paused) {
+    publishEvidence();
+    return;
+  }
+  if (input.pressed("reset")) resetTable();
+  autopilotServe();
+
+  // Plunger: hold to charge, release to serve (salvaged PlungerController).
+  if (input.pressed("serve") && (flow.phase === "attract" || flow.phase === "await-serve")) plunger.beginCharge();
+  plunger.update(dt);
+  if (input.released("serve") && plunger.charging) {
+    const charge = plunger.release();
+    if (charge !== null && flow.serve(charge)) recordEvents(flow.drainEvents());
+  }
+
+  const activationsBefore = flippers.activationCount;
+  const autoFlippers = autoplayEnabled ? autopilotFlippers() : { leftHeld: false, rightHeld: false };
+  flippers.update({
+    leftHeld: input.held("leftFlipper") || autoFlippers.leftHeld,
+    rightHeld: input.held("rightFlipper") || autoFlippers.rightHeld
+  });
+  if (flippers.activationCount > activationsBefore) cueDirectionEvent("flipper");
+
+  if (input.pressed("nudge")) {
+    nudgeFlip = !nudgeFlip;
+    flow.nudge(nudgeFlip ? -1 : 1);
+    recordEvents(flow.drainEvents());
+  }
+
+  // Real-time table: whole 1/60 s steps from frame time, balls drawn between the last two (M1, frame-clock.ts).
+  recordEvents(advanceVaultFrame(frameClock, flow, dt));
+  syncVisuals(frameClock, rawDt);
+  renderHud();
+  publishEvidence();
+});
+
+// Black-frame watch reads the canvas right after the engine draws it (onRender); sampling in onFrame runs before the
+// draw and reads a cleared buffer, which walks the self-heal ladder down on a healthy frame.
+let renderedFrames = 0;
+app.onRender?.(() => {
+  renderedFrames += 1;
+  safetyNet.sample(renderedFrames);
+});
+
+function syncVisuals(clock?: VaultFrameClock, cameraDt = 1 / 60): void {
+  const transforms = vaultPoseTransforms(sim, vaultDoorOpen, clock);
+  for (const pose of transforms) {
+    const h = handle(pose.name);
+    if (!h) continue;
+    h.setPosition(pose.position[0], pose.position[1], pose.position[2])
+      .setRotation(pose.rotation.x, pose.rotation.y, pose.rotation.z)
+      .setVisible(pose.visible);
+  }
+  followLowestBall(lowestBallZ(transforms), cameraDt);
+  const snap = flow.snapshot();
+  // The waiting ball shows only while a serve is awaited; once served the
+  // solver ball is the only ball on the table.
+  handle("plunger-captive-ball")?.setVisible(snap.phase === "attract" || snap.phase === "await-serve");
+  const lamps = tableLamps({
+    time: lampClock,
+    phase: snap.phase,
+    banksDown: snap.banksDown,
+    vaultOpen: snap.vaultOpen,
+    multiball: snap.multiball,
+    sinceBumper: lampClock - lastBumperAt,
+    sinceSling: lampClock - lastSlingAt,
+    reducedMotion
+  });
+  for (const [name, intensity] of Object.entries(lamps.emissive)) {
+    const base = LAMP_MATERIALS[name];
+    if (base) setLampMaterial(name, { ...base, emissiveIntensity: intensity });
+  }
+  for (let index = 0; index < 5; index += 1) {
+    const lit = index < snap.banksDown;
+    const material = lit ? BANK_LAMP_ON : BANK_LAMP_OFF;
+    setLampMaterial(`bank-status-${index}`, { ...material, emissiveIntensity: lamps.banks[index] });
+  }
+  const nextBank = BANK_IDS.find((bank) => ![0, 1, 2].every((t) => downTargets.has(`${bank}:t${t}`)));
+  for (const id of sim.targetIds) {
+    if (downTargets.has(id)) continue;
+    const [bank, target] = id.split(":");
+    const level = bank === nextBank ? lamps.nextBankInserts[Number(target?.slice(1) ?? 0)] ?? 1.8 : 1.8;
+    setLampMaterial(`target:${id}`, { ...TARGET_ON, emissiveIntensity: level });
+  }
+  for (const [id, intensity] of Object.entries(lamps.practicals)) {
+    const quantised = Math.round(intensity * 4) / 4;
+    if (lampSent.get(id) === quantised) continue;
+    lampSent.set(id, quantised);
+    const node = handle(id);
+    try {
+      node?.setLight?.({ intensity: quantised });
+    } catch {
+      // Runtime light control off for this build: the emissive lamps still carry the table's life.
+    }
+  }
+}
+
+/**
+ * §6.1 camera: fixed high-angle table view with a small vertical follow of the lowest active ball. The ball z
+ * comes from the drawn (frame-clock alpha blended) pose, so the follow is as smooth as the ball; a 0.35 s
+ * exponential ease on top keeps a serve or drain from jerking the view. Portrait viewports get the top-down pose.
+ */
+let cameraFollowZ = 0;
+let lastCameraKey = "";
+function followLowestBall(ballZ: number | undefined, dt: number): void {
+  const goal = ballZ ?? 0;
+  const k = reducedMotion ? 1 : 1 - Math.exp(-Math.max(0, dt) / 0.35);
+  cameraFollowZ += (goal - cameraFollowZ) * k;
+  const host = document.getElementById("app");
+  const w = host?.clientWidth || window.innerWidth;
+  const h = host?.clientHeight || window.innerHeight;
+  const pose = tableCameraPose(h > 0 ? w / h : 16 / 9, cameraFollowZ);
+  const key = `${pose.position.map((v) => v.toFixed(4)).join(",")}|${pose.fov}`;
+  if (key === lastCameraKey) return;
+  lastCameraKey = key;
+  app.camera?.setPose({ position: pose.position, target: pose.target, fov: pose.fov });
+}
+
+/** Last value sent per lamp; skips redundant material patches (quantised to 0.05). */
+const lampSent = new Map<string, number>();
+function setLampMaterial(name: string, next: AuraMaterialSpec): void {
+  const intensity = (next as { readonly emissiveIntensity?: number }).emissiveIntensity ?? 0;
+  const quantised = Math.round(intensity * 20) / 20;
+  const key = `${name}|${(next as { readonly name?: string }).name ?? ""}`;
+  if (lampSent.get(key) === quantised) return;
+  lampSent.set(key, quantised);
+  handle(name)?.setMaterial({ ...next, emissiveIntensity: quantised } as AuraMaterialSpec);
+}
+
+// ----------------------------------------------------------------------- hud -
+// The kit widgets (declared in the createGame `hud` option) are the only visible HUD. This element is the screen-reader
+// mirror of the same state: visually hidden, never drawn over the kit's top-left score widget.
+const hudRoot = createHud();
+function createHud(): HTMLElement {
+  const root = document.createElement("aside");
+  root.id = "vault-breakers-hud";
+  root.setAttribute("role", "status");
+  root.setAttribute("aria-live", "polite");
+  root.style.cssText = [
+    "position:absolute",
+    "width:1px",
+    "height:1px",
+    "padding:0",
+    "margin:-1px",
+    "overflow:hidden",
+    "clip:rect(0 0 0 0)",
+    "white-space:nowrap",
+    "border:0"
+  ].join(";");
+  document.body.append(root);
+  return root;
+}
+
+function renderHud(): void {
+  const snap = flow.snapshot();
+  vaultGame.hud.set("score", snap.score);
+  vaultGame.hud.set("objective", `${objective}  Ball ${snap.ball}, ${snap.ballsRemaining} left, x${snap.multiplier}, banks ${snap.banksDown}/5`);
+  vaultGame.hud.set("plunger", plunger.state().charge);
+  hudRoot.textContent = `Vault Breakers. Score ${snap.score}. Ball ${snap.ball}, ${snap.ballsRemaining} left, multiplier ${snap.multiplier}. Banks ${snap.banksDown} of 5. ${snap.missionLine}. ${objective}`;
+}
+
+// ------------------------------------------------------------------ evidence -
+function publishEvidence(): void {
+  const snap = flow.snapshot();
+  const evidence = app.evidence({
+    input,
+    events: routeEvents,
+    hud: hudBindings,
+    appState: {
+      score: snap.score,
+      objective,
+      events: routeEvents.events().map((event: { readonly label: string }) => event.label)
+    },
+    assets: {
+      typedAssets: Object.keys(assets).length,
+      missingAssets: []
+    },
+    source: { expectsGame: true }
+  });
+  const diagnostics = app.diagnostics();
+  const snapshot: VaultBreakersEvidence = {
+    // Framed once the renderer submits draw calls for the mounted table.
+    framed: diagnostics.drawCalls > 0,
+    state: snap.phase,
+    frame,
+    score: snap.score,
+    ballsLeft: snap.ballsRemaining,
+    drains,
+    flipperActivations: flippers.activationCount,
+    bumperHits,
+    backend: snap.backend,
+    look: { id: LOOK_ID, category: "interior" },
+    ball: {
+      inPlay: snap.phase === "play",
+      activeBalls: snap.activeBalls,
+      ball: snap.ball,
+      ballsRemaining: snap.ballsRemaining
+    },
+    table: {
+      phase: snap.phase,
+      score: snap.score,
+      multiplier: snap.multiplier,
+      banksDown: snap.banksDown,
+      vaultOpen: snap.vaultOpen,
+      multiball: snap.multiball,
+      vaultDoor: { open: Number(vaultDoorOpen.toFixed(3)), swinging: vaultDoorOpening && vaultDoorOpen < 1 },
+      tiltLocked: snap.tiltLocked,
+      tiltStrikes: snap.tiltStrikes,
+      missionLine: snap.missionLine,
+      orbitLoops: snap.orbitLoops,
+      bumperHitsThisBall,
+      sensorEventCount: snap.sensorEventCount,
+      poseHash: sim.poseHash(),
+      backend: snap.backend,
+      drawCalls: diagnostics.drawCalls
+    },
+    fx: { liveCount: vaultGame.fx.liveCount },
+    events: routeEvents.events().map((event: { readonly label: string }) => event.label),
+    audio: audioEvidence(),
+    evidence
+  };
+  latestSnapshot = snapshot;
+  window.__aura3dGameSnapshot = snapshot;
+  Object.assign(window, {
+    ["__VAULT_BREAKERS" + "_EVIDENCE__"]: snapshot,
+    ["__AURA3D_SHOWCASE" + "_VAULT_BREAKERS__"]: snapshot
+  });
+  if (window.__AURA3D_GAME_EVIDENCE__) {
+    window.__AURA3D_GAME_EVIDENCE__["showcase-vault-breakers"] = snapshot;
+  }
+}
+
+function audioEvidence(): VaultBreakersEvidence["audio"] {
+  const sound = vaultGame.sound?.evidence;
+  for (const node of sound?.playingNodes ?? []) {
+    if (DIRECTION_AUDIO_EVENTS.has(node.cue)) playedAudioEvents.add(node.cue);
+  }
+  return {
+    requestedEvents: [...requestedAudioEvents].sort(),
+    playedEvents: [...playedAudioEvents].sort(),
+    playedCueCount: sound?.playedCueCount ?? 0,
+    suppressedCueCount: sound?.suppressedCueCount ?? 0,
+    contextState: sound?.contextState ?? "none",
+    unlocked: sound?.unlocked ?? false
+  };
+}
+
+// Deterministic capture fixtures (games.json scenarios): drive the real
+// salvaged flow at fixed plunger charges, the old route's scenario charges.
+const scenario = new URL(location.href).searchParams.get("scenario");
+if (scenario === "in-play" || scenario === "03-mid") {
+  if (flow.serve(0.62)) recordEvents(flow.drainEvents());
+  recordEvents(flow.update(30));
+} else if (scenario === "bumper-hit" || scenario === "04-action") {
+  if (flow.serve(0.78)) recordEvents(flow.drainEvents());
+  for (let batch = 0; batch < 60 && bumperHitsThisBall === 0; batch += 1) recordEvents(flow.update(10));
+} else if (scenario === "drained") {
+  if (flow.serve(0.5)) recordEvents(flow.drainEvents());
+  for (let batch = 0; batch < 120 && flow.phase === "play"; batch += 1) recordEvents(flow.update(10));
+}
+
+syncVisuals();
+renderHud();
+publishEvidence();
+void vaultGame.ready().then(() => {
+  qaReady = true;
+  publishEvidence();
+});

@@ -1,0 +1,1185 @@
+{
+  "schema": "aura3d.art-direction-audit/1",
+  "source": "apps/showcase-patrol-wing/art/direction.ts",
+  "sourceSha256": "f237f8f2b408e77f5598ee0cb07d931be2af321e97ad4dbc414e7fbd9ad5040b",
+  "id": "showcase-patrol-wing",
+  "genre": "flight",
+  "signatureEffect": "Golden-hour look over a real ocean plane to the horizon, an authored island heightfield, and emissive ring gates threading the sortie.",
+  "palette": {
+    "primary": [
+      "#0d2237",
+      "#1e4a5f",
+      "#d98e4a",
+      "#f4e3c2"
+    ],
+    "accent": "#ffb454",
+    "reservedObjective": "#59d7ff"
+  },
+  "environment": {
+    "hdri": "k1-sunset-ocean",
+    "background": "hdri"
+  },
+  "violations": [],
+  "snapshot": {
+    "lights": [
+      {
+        "type": "directional",
+        "shadow": true,
+        "intensity": 2.6
+      },
+      {
+        "type": "directional",
+        "shadow": false,
+        "intensity": 1.45
+      }
+    ],
+    "hasAmbient": false,
+    "environment": {
+      "kind": "hdri",
+      "background": true
+    },
+    "models": [
+      {
+        "assetKey": "patrolRadarTower",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolFuelProp",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolLandingPad",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolWingPadBeacon",
+        "triangles": 0,
+        "textures": 0,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolPlaneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolPlaneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolPlaneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "patrolDroneA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
+    "materials": [
+      {
+        "name": "island coastal turf",
+        "node": "island-terrain",
+        "practical": false
+      },
+      {
+        "name": "archipelago cliff rock",
+        "node": "island-cliff-skirt",
+        "practical": false
+      },
+      {
+        "name": "archipelago ocean",
+        "node": "ocean",
+        "practical": false
+      },
+      {
+        "name": "shoreline surf",
+        "node": "shoreline-foam-ring",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-0-base",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-0-shoulder",
+        "practical": false
+      },
+      {
+        "name": "islet scrub",
+        "node": "sea-stack-0-scrub",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-1-base",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-1-shoulder",
+        "practical": false
+      },
+      {
+        "name": "islet scrub",
+        "node": "sea-stack-1-scrub",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-2-base",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-2-shoulder",
+        "practical": false
+      },
+      {
+        "name": "islet scrub",
+        "node": "sea-stack-2-scrub",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-3-base",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-3-shoulder",
+        "practical": false
+      },
+      {
+        "name": "islet scrub",
+        "node": "sea-stack-3-scrub",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-4-base",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-4-shoulder",
+        "practical": false
+      },
+      {
+        "name": "islet scrub",
+        "node": "sea-stack-4-scrub",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-5-base",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-5-shoulder",
+        "practical": false
+      },
+      {
+        "name": "islet scrub",
+        "node": "sea-stack-5-scrub",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-6-base",
+        "practical": false
+      },
+      {
+        "name": "islet ochre rock",
+        "node": "sea-stack-6-shoulder",
+        "practical": false
+      },
+      {
+        "name": "islet scrub",
+        "node": "sea-stack-6-scrub",
+        "practical": false
+      },
+      {
+        "name": "pine bark",
+        "node": "pine-0-trunk",
+        "practical": false
+      },
+      {
+        "name": "pine needles",
+        "node": "pine-0-lower",
+        "practical": false
+      },
+      {
+        "name": "pine needles sunlit",
+        "node": "pine-0-upper",
+        "practical": false
+      },
+      {
+        "name": "pine bark",
+        "node": "pine-1-trunk",
+        "practical": false
+      },
+      {
+        "name": "pine needles",
+        "node": "pine-1-lower",
+        "practical": false
+      },
+      {
+        "name": "pine needles sunlit",
+        "node": "pine-1-upper",
+        "practical": false
+      },
+      {
+        "name": "pine bark",
+        "node": "pine-2-trunk",
+        "practical": false
+      },
+      {
+        "name": "pine needles",
+        "node": "pine-2-lower",
+        "practical": false
+      },
+      {
+        "name": "pine needles sunlit",
+        "node": "pine-2-upper",
+        "practical": false
+      },
+      {
+        "name": "pine bark",
+        "node": "pine-3-trunk",
+        "practical": false
+      },
+      {
+        "name": "pine needles",
+        "node": "pine-3-lower",
+        "practical": false
+      },
+      {
+        "name": "pine needles sunlit",
+        "node": "pine-3-upper",
+        "practical": false
+      },
+      {
+        "name": "pine bark",
+        "node": "pine-4-trunk",
+        "practical": false
+      },
+      {
+        "name": "pine needles",
+        "node": "pine-4-lower",
+        "practical": false
+      },
+      {
+        "name": "pine needles sunlit",
+        "node": "pine-4-upper",
+        "practical": false
+      },
+      {
+        "name": "pine bark",
+        "node": "pine-5-trunk",
+        "practical": false
+      },
+      {
+        "name": "pine needles",
+        "node": "pine-5-lower",
+        "practical": false
+      },
+      {
+        "name": "pine needles sunlit",
+        "node": "pine-5-upper",
+        "practical": false
+      },
+      {
+        "name": "pine bark",
+        "node": "pine-6-trunk",
+        "practical": false
+      },
+      {
+        "name": "pine needles",
+        "node": "pine-6-lower",
+        "practical": false
+      },
+      {
+        "name": "pine needles sunlit",
+        "node": "pine-6-upper",
+        "practical": false
+      },
+      {
+        "name": "pine bark",
+        "node": "pine-7-trunk",
+        "practical": false
+      },
+      {
+        "name": "pine needles",
+        "node": "pine-7-lower",
+        "practical": false
+      },
+      {
+        "name": "pine needles sunlit",
+        "node": "pine-7-upper",
+        "practical": false
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "runway-embankment-0",
+        "practical": false
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "runway-embankment-1",
+        "practical": false
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "runway-embankment-2",
+        "practical": false
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "runway-embankment-3",
+        "practical": false
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "runway-embankment-4",
+        "practical": false
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "runway-embankment-5",
+        "practical": false
+      },
+      {
+        "name": "runway asphalt shoulder",
+        "node": "runway-shoulder",
+        "practical": false
+      },
+      {
+        "name": "runway concrete",
+        "node": "runway-concrete",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-edge-n",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-edge-s",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-centreline-0",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-centreline-1",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-centreline-2",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-centreline-3",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-centreline-4",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-centreline-5",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-threshold-0",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-threshold-1",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-threshold-2",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-threshold-3",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-threshold-4",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "runway-threshold-5",
+        "practical": false
+      },
+      {
+        "name": "helipad concrete",
+        "node": "touchdown-pad",
+        "practical": false
+      },
+      {
+        "name": "runway paint amber",
+        "node": "touchdown-pad-ring",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "touchdown-pad-h-w",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "touchdown-pad-h-e",
+        "practical": false
+      },
+      {
+        "name": "runway paint white",
+        "node": "touchdown-pad-h-bar",
+        "practical": false
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-n-0",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-n-1",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-n-2",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-n-3",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-n-4",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-n-5",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-s-0",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-s-1",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-s-2",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-s-3",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-s-4",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway edge light",
+        "node": "runway-light-s-5",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "runway retaining wall",
+        "node": "hangar-plinth",
+        "practical": false
+      },
+      {
+        "name": "hangar painted sheet",
+        "node": "hangar-walls",
+        "practical": false
+      },
+      {
+        "name": "hangar oxide roof",
+        "node": "hangar-roof",
+        "practical": false
+      },
+      {
+        "name": "hangar trim",
+        "node": "hangar-trim-w",
+        "practical": false
+      },
+      {
+        "name": "hangar trim",
+        "node": "hangar-trim-e",
+        "practical": false
+      },
+      {
+        "name": "hangar door dark",
+        "node": "hangar-door-bay",
+        "practical": false
+      },
+      {
+        "name": "hangar trim",
+        "node": "hangar-door-seam-0",
+        "practical": false
+      },
+      {
+        "name": "hangar trim",
+        "node": "hangar-door-seam-1",
+        "practical": false
+      },
+      {
+        "name": "hangar trim",
+        "node": "hangar-door-seam-2",
+        "practical": false
+      },
+      {
+        "name": "hangar trim",
+        "node": "hangar-door-seam-3",
+        "practical": false
+      },
+      {
+        "name": "runway asphalt shoulder",
+        "node": "hangar-apron",
+        "practical": false
+      },
+      {
+        "name": "next ring beacon",
+        "node": "radar-tower-beacon",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "ring active",
+        "node": "ring-0",
+        "emissiveIntensity": 1.6,
+        "practical": true
+      },
+      {
+        "name": "ring queued",
+        "node": "ring-1",
+        "emissiveIntensity": 0.7,
+        "practical": true
+      },
+      {
+        "name": "ring queued",
+        "node": "ring-2",
+        "emissiveIntensity": 0.7,
+        "practical": true
+      },
+      {
+        "name": "ring queued",
+        "node": "ring-3",
+        "emissiveIntensity": 0.7,
+        "practical": true
+      },
+      {
+        "name": "ring queued",
+        "node": "ring-4",
+        "emissiveIntensity": 0.7,
+        "practical": true
+      },
+      {
+        "name": "ring queued",
+        "node": "ring-5",
+        "emissiveIntensity": 0.7,
+        "practical": true
+      },
+      {
+        "name": "next ring beacon",
+        "node": "next-ring-beacon",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "engine afterburner",
+        "node": "plane-afterburner",
+        "emissiveIntensity": 1.7,
+        "practical": true
+      },
+      {
+        "name": "wingtip contrail",
+        "node": "contrail-left",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      },
+      {
+        "name": "wingtip contrail",
+        "node": "contrail-right",
+        "emissiveIntensity": 0.9,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-0",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-1",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-2",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-3",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-4",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-5",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-6",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-7",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-8",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-9",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-10",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "cannon tracer",
+        "node": "cannon-round-11",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "muzzle flash",
+        "node": "muzzle-flash",
+        "emissiveIntensity": 2.6,
+        "practical": true
+      },
+      {
+        "name": "round impact flash",
+        "node": "round-impact-0",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "round impact flash",
+        "node": "round-impact-1",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "round impact flash",
+        "node": "round-impact-2",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "round impact flash",
+        "node": "round-impact-3",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "round impact flash",
+        "node": "round-impact-4",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "round impact flash",
+        "node": "round-impact-5",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "propeller blur disc",
+        "node": "prop-disc",
+        "practical": false
+      },
+      {
+        "name": "propeller blade",
+        "node": "prop-blades",
+        "practical": false
+      },
+      {
+        "name": "ghost airframe shell",
+        "node": "patrol-ghost",
+        "emissiveIntensity": 0.08,
+        "practical": false
+      },
+      {
+        "name": "return fire orb",
+        "node": "orb-0",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "return fire orb",
+        "node": "orb-1",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "return fire orb",
+        "node": "orb-2",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "return fire orb",
+        "node": "orb-3",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "return fire orb",
+        "node": "orb-4",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "return fire orb",
+        "node": "orb-5",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "return fire orb",
+        "node": "orb-6",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      },
+      {
+        "name": "return fire orb",
+        "node": "orb-7",
+        "emissiveIntensity": 1.8,
+        "practical": true
+      }
+    ],
+    "drawCalls": 0
+  },
+  "direction": {
+    "id": "showcase-patrol-wing",
+    "genre": "flight",
+    "fantasy": "Evening coastal patrol: sunset over the ocean, island cliffs, drones to intercept, rings to thread.",
+    "rebuildTier": "S-world",
+    "wave": 3,
+    "references": [
+      {
+        "file": "references/sunset-ocean.json",
+        "source": "shipped comparable: sunset coastal flight scenes (Microsoft Flight Simulator golden-hour coastline / Ace Combat dusk missions)",
+        "licence": "reference-only",
+        "why": "Low warm sun over open water with island silhouettes reads the K1 sunset-ocean lighting targets"
+      },
+      {
+        "file": "references/patrol-aircraft.json",
+        "source": "route-local CC0 patrolWingPlane / drone family (scripts/build-models.mjs) staged in aura.assets.json",
+        "licence": "reference-only",
+        "why": "The authored +X-forward stunt plane and quad-rotor drone silhouettes the fresh single-path scene flies"
+      },
+      {
+        "file": "references/ring-gates.json",
+        "source": "extracted ring course in src/gameplay/course-data.ts (RING_GATES) + racing-style slalom gate language",
+        "licence": "reference-only",
+        "why": "Emissive torus gates the patrol route threads — objective ring treatment across the sortie"
+      }
+    ],
+    "palette": {
+      "primary": [
+        "#0d2237",
+        "#1e4a5f",
+        "#d98e4a",
+        "#f4e3c2"
+      ],
+      "accent": "#ffb454",
+      "reservedObjective": "#59d7ff"
+    },
+    "lighting": {
+      "key": {
+        "type": "directional",
+        "colorTemperatureK": 3200,
+        "shadow": true
+      },
+      "fill": "ibl",
+      "practicals": 2,
+      "environment": {
+        "hdri": "k1-sunset-ocean",
+        "background": "hdri"
+      },
+      "exposureEV": 0.1
+    },
+    "framing": {
+      "rig": "flight",
+      "subjectHeightFraction": [
+        0.12,
+        0.3
+      ],
+      "fovDeg": [
+        65,
+        73
+      ],
+      "mobile": "landscape"
+    },
+    "assets": [
+      {
+        "role": "vehicle",
+        "assetKey": "patrolPlaneB",
+        "minTriangles": 2000,
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "patrolPlaneA",
+        "minTriangles": 2000,
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "enemy",
+        "assetKey": "patrolDroneA",
+        "minTriangles": 2000,
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "enemy",
+        "assetKey": "patrolDroneB",
+        "minTriangles": 2000,
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "patrolLandingPad",
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "patrolRadarTower",
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "patrolFuelProp",
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "patrolWingPadBeacon",
+        "maxTriangles": 300,
+        "textureSet": "BC",
+        "maxTextureSize": 512
+      }
+    ],
+    "vfx": [
+      {
+        "event": "wingtip-contrail",
+        "kind": "trail"
+      },
+      {
+        "event": "engine-heat-haze",
+        "kind": "shimmer"
+      },
+      {
+        "event": "drone-kill",
+        "kind": "burst",
+        "flipbook": "k9-explosion"
+      },
+      {
+        "event": "tracer-fire",
+        "kind": "trail"
+      },
+      {
+        "event": "ring-pass",
+        "kind": "ring"
+      }
+    ],
+    "audio": [
+      {
+        "event": "engine-rpm",
+        "cue": "prop-plane-rpm",
+        "variants": 3
+      },
+      {
+        "event": "wind-speed",
+        "cue": "airspeed-wind-bed",
+        "variants": 1
+      },
+      {
+        "event": "gunfire",
+        "cue": "cannon-burst",
+        "variants": 3
+      },
+      {
+        "event": "drone-destroyed",
+        "cue": "air-burst",
+        "variants": 2
+      },
+      {
+        "event": "ring-clear",
+        "cue": "gate-chime",
+        "variants": 2
+      }
+    ],
+    "signatureEffect": "Golden-hour look over a real ocean plane to the horizon, an authored island heightfield, and emissive ring gates threading the sortie.",
+    "standIns": [
+      {
+        "feature": "K1 sunset-ocean HDRI + PRD 10 ocean (golden-hour look + PBR ocean plane stand in)",
+        "file": "src/scene.ts",
+        "request": "R-14-13",
+        "removeWhen": "ocean preset + sunset HDRI admitted"
+      },
+      {
+        "feature": "K3 island splat terrain (authored heightfield triangulation stands in)",
+        "file": "src/scene.ts",
+        "request": "R-14-13",
+        "removeWhen": "K3 terrain splat admitted"
+      },
+      {
+        "feature": "K9 explosion clips (pool fx bursts stand in)",
+        "file": "src/main.ts",
+        "request": "R-14-07",
+        "removeWhen": "K9 flipbooks admitted"
+      },
+      {
+        "feature": "K8 prop-plane RPM set (sfx-pack ambience loop stands in)",
+        "file": "src/main.ts",
+        "request": "R-14-09",
+        "removeWhen": "K8 engine loops admitted"
+      }
+    ],
+    "criticalCategories": [
+      "environment_world",
+      "camera",
+      "atmospheric_effects"
+    ],
+    "tiers": {
+      "low": {
+        "particles": 400,
+        "shadowMap": 1024,
+        "cascades": 2,
+        "textureMax": 1024
+      },
+      "medium": {
+        "particles": 800,
+        "shadowMap": 2048,
+        "cascades": 3,
+        "textureMax": 2048
+      },
+      "high": {
+        "particles": 1400,
+        "shadowMap": 2048,
+        "cascades": 3,
+        "textureMax": 2048
+      },
+      "ultra": {
+        "particles": 2400,
+        "shadowMap": 4096,
+        "cascades": 4,
+        "textureMax": 4096
+      }
+    }
+  }
+}

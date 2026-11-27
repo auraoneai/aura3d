@@ -21,12 +21,14 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Document, NodeIO } from "@gltf-transform/core";
+import { Primitive } from "@gltf-transform/core";
+import { MeshoptSimplifier } from "meshoptimizer";
 import { recordStep } from "./common.js";
-import { runBlenderBake } from "./bake.js";
+import { BLENDER_TIMEOUT_MS, runBlenderBake } from "./bake.js";
 import type { OptimizeStepContext, OptimizeStepRecord } from "../types.js";
 
 /** §6.5 sliver threshold: fraction of triangles with min angle < 10°. */
@@ -149,10 +151,87 @@ function blenderBinary(explicit?: string): string | undefined {
 
 const BLENDER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "blender");
 
+/**
+ * Index-only meshopt simplification of every triangle primitive toward
+ * `targetTriangles` total. Vertex attributes (JOINTS_0/WEIGHTS_0, morph
+ * targets, UVs) are untouched, so skins and clips survive. Borders are locked
+ * so multi-primitive characters do not crack at seams.
+ */
+export function simplifySkinnedToTarget(doc: Document, targetTriangles: number): { before: number; after: number } {
+  const prims = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())
+    .filter((p) => p.getMode() === Primitive.Mode.TRIANGLES && p.getIndices() && p.getAttribute("POSITION"));
+  const before = prims.reduce((n, p) => n + p.getIndices()!.getCount() / 3, 0);
+  if (before <= targetTriangles || before === 0) return { before, after: before };
+  const ratio = targetTriangles / before;
+  let after = 0;
+  for (const prim of prims) {
+    const indices = prim.getIndices()!;
+    const src = indices.getArray()!;
+    const idx = src instanceof Uint32Array ? src : new Uint32Array(src);
+    const pos = prim.getAttribute("POSITION")!.getArray() as Float32Array;
+    const target = Math.max(3, Math.floor((idx.length * ratio) / 3) * 3);
+    const [out] = MeshoptSimplifier.simplify(idx, pos, 3, target, 0.05, ["LockBorder"]);
+    // Keep the source index component type (indices only shrink, so values still fit).
+    const Ctor = (src as { constructor: new (a: ArrayLike<number>) => typeof src }).constructor;
+    indices.setArray(src instanceof Uint32Array ? out : new Ctor(out));
+    after += out.length / 3;
+  }
+  return { before, after };
+}
+
+/**
+ * Attribute-weighted meshopt simplification (positions + normals + UVs) toward
+ * `targetTriangles`, after welding exact duplicates so UV seams stay intact.
+ * Index-only like the skinned path; provider UVs and textures are untouched.
+ */
+export function simplifyWithUvsToTarget(doc: Document, targetTriangles: number): { before: number; after: number } {
+  const prims = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())
+    .filter((p) => p.getMode() === Primitive.Mode.TRIANGLES && p.getIndices() && p.getAttribute("POSITION"));
+  const before = prims.reduce((n, p) => n + p.getIndices()!.getCount() / 3, 0);
+  if (before <= targetTriangles || before === 0) return { before, after: before };
+  const ratio = targetTriangles / before;
+  let after = 0;
+  for (const prim of prims) {
+    const indices = prim.getIndices()!;
+    const src = indices.getArray()!;
+    const idx = src instanceof Uint32Array ? src : new Uint32Array(src);
+    const pos = prim.getAttribute("POSITION")!.getArray() as Float32Array;
+    const normal = prim.getAttribute("NORMAL")?.getArray() as Float32Array | undefined;
+    const uv = prim.getAttribute("TEXCOORD_0")?.getArray() as Float32Array | undefined;
+    const vertexCount = pos.length / 3;
+    const stride = (normal ? 3 : 0) + (uv ? 2 : 0);
+    const attrs = new Float32Array(vertexCount * stride);
+    const weights: number[] = [...(normal ? [0.5, 0.5, 0.5] : []), ...(uv ? [1, 1] : [])];
+    for (let v = 0; v < vertexCount; v++) {
+      let o = v * stride;
+      if (normal) { attrs[o++] = normal[v * 3]; attrs[o++] = normal[v * 3 + 1]; attrs[o++] = normal[v * 3 + 2]; }
+      if (uv) { attrs[o++] = uv[v * 2]; attrs[o++] = uv[v * 2 + 1]; }
+    }
+    const target = Math.max(3, Math.floor((idx.length * ratio) / 3) * 3);
+    const [out] = stride > 0
+      ? MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attrs, stride, weights, null, target, 0.05, ["LockBorder"])
+      : MeshoptSimplifier.simplify(idx, pos, 3, target, 0.05, ["LockBorder"]);
+    const Ctor = (src as { constructor: new (a: ArrayLike<number>) => typeof src }).constructor;
+    indices.setArray(src instanceof Uint32Array ? out : new Ctor(out));
+    after += out.length / 3;
+  }
+  return { before, after };
+}
+
 export interface GeneratedPreStageOptions {
   readonly remote?: boolean;
   readonly blenderBinary?: string;
   readonly profileTargetTriangles: number;
+  /**
+   * "quadriflow" (default): Blender QuadriFlow remesh + high→low bake.
+   * "simplify": documented alternate path — attribute-weighted meshopt
+   * simplification of the generator-original mesh (keeps provider UVs and
+   * texture maps, so texel density is preserved). The sliver pre-check still
+   * runs on the input and the in-pipeline sliver re-check on the output.
+   */
+  readonly reduce?: "quadriflow" | "simplify";
+  /** Multiplier on the QuadriFlow target face count (thin/flat parts erode at low density). */
+  readonly remeshTargetScale?: number;
   readonly log?: (line: string) => void;
 }
 
@@ -193,6 +272,35 @@ export async function generatedPreStage(
   const blender = blenderBinary(options.blenderBinary);
   let bytes = source;
 
+  // Skinned input: QuadriFlow + the Blender bake rebuild topology and drop the
+  // skin (every remeshed idol rig shipped skins=0 with `.001` clip copies).
+  // Never send a skinned mesh through Blender here. Keep the source topology
+  // and reduce it with skin-preserving meshopt simplification (index-only:
+  // JOINTS_0/WEIGHTS_0 and morph targets are untouched), to the profile target.
+  if (inDoc.getRoot().listSkins().length > 0) {
+    const t0 = Date.now();
+    const reduced = simplifySkinnedToTarget(inDoc, options.profileTargetTriangles);
+    bytes = await io.writeBinary(inDoc);
+    steps.push({ step: "skinned-simplify", ms: Date.now() - t0, bytesBefore: source.byteLength, bytesAfter: bytes.byteLength });
+    flags.push("remesh-skipped:skinned", "bake-skipped:skinned", `skinned-simplify:${reduced.before}->${reduced.after}`);
+    log(`pre-stage: skinned input (${inDoc.getRoot().listSkins().length} skin) — remesh/bake skipped; meshopt simplify ${reduced.before}->${reduced.after} tris`);
+    return { bytes, steps, flags };
+  }
+
+  if (options.reduce === "simplify") {
+    const hasUv = inDoc.getRoot().listMeshes().every((m) => m.listPrimitives().every((p) => p.getAttribute("TEXCOORD_0")));
+    if (!hasUv) {
+      throw new Error("--reduce simplify needs TEXCOORD_0 + texture maps on the input; this generator-original mesh is vertex-colour only (use the default quadriflow remesh+bake path)");
+    }
+    const t0 = Date.now();
+    const reduced = simplifyWithUvsToTarget(inDoc, options.profileTargetTriangles);
+    bytes = await io.writeBinary(inDoc);
+    steps.push({ step: "simplify", ms: Date.now() - t0, bytesBefore: source.byteLength, bytesAfter: bytes.byteLength });
+    flags.push("remesh:simplify-uv-preserving", `simplify:${reduced.before}->${reduced.after}`, "bake-skipped:provider-maps-kept");
+    log(`pre-stage: meshopt UV-preserving simplify ${reduced.before}->${reduced.after} tris (provider UVs/maps kept)`);
+    return { bytes, steps, flags };
+  }
+
   if (!options.remote || !blender) {
     flags.push("remesh-skipped:remote-only", "bake-skipped:remote-only");
     log(`pre-stage: ${options.remote ? "no blender binary" : "not remote"} — remesh/bake skipped (§6.5 runs them on the remote worker)`);
@@ -207,10 +315,16 @@ export async function generatedPreStage(
     await io.write(inPath, sourceDoc);
     execFileSync(
       blender,
-      ["--background", "--python", join(BLENDER_DIR, "remesh_quadriflow.py"), "--", inPath, remeshOut, "--target-faces", String(options.profileTargetTriangles)],
-      { stdio: ["ignore", "pipe", "pipe"] },
+      ["--background", "--python", join(BLENDER_DIR, "remesh_quadriflow.py"), "--", inPath, remeshOut, "--target-faces", String(Math.round(options.profileTargetTriangles * (options.remeshTargetScale ?? 1)))],
+      { stdio: ["ignore", "pipe", "pipe"], timeout: BLENDER_TIMEOUT_MS, killSignal: "SIGKILL" },
     );
     if (!existsSync(remeshOut)) throw new Error("remesh_quadriflow.py produced no output — remote worker failure");
+    const remeshMetaPath = `${remeshOut}.remesh.json`;
+    if (existsSync(remeshMetaPath)) {
+      const meta = JSON.parse(readFileSync(remeshMetaPath, "utf8")) as { method?: string; faces?: number };
+      flags.push(`remesh-method:${meta.method}`);
+      log(`remesh: method=${meta.method} faces=${meta.faces}`);
+    }
     const remeshDoc = await io.read(remeshOut);
     steps.push({ step: "remesh", ms: Date.now() - t0, bytesBefore: bytesBeforeRemesh, bytesAfter: remeshOut ? (await io.writeBinary(remeshDoc)).byteLength : bytesBeforeRemesh });
     flags.push("remesh:quadriflow");
@@ -220,6 +334,22 @@ export async function generatedPreStage(
     await io.write(remeshOut, remeshDoc);
     runBlenderBake(blender, inPath, remeshOut, bakedOut);
     const bakedDoc = await io.read(bakedOut);
+    // The bake packs truthful AO into the ORM texture's R channel
+    // (bake_highpoly.py `pack_orm`), but Blender's exporter never wires the
+    // occlusion slot — G3 then fails non-skinned meshes on `hasOcclusionTexture`
+    // even though the occlusion data is genuinely present. Wire the baked ORM
+    // texture into the occlusion slot (glTF ORM convention: one texture, R=AO,
+    // G=roughness, B=metallic) wherever the bake left it unwired.
+    let occlusionWired = 0;
+    for (const mat of bakedDoc.getRoot().listMaterials()) {
+      const mr = mat.getMetallicRoughnessTexture();
+      if (mr && !mat.getOcclusionTexture()) {
+        mat.setOcclusionTexture(mr);
+        mat.setOcclusionStrength(1);
+        occlusionWired += 1;
+      }
+    }
+    if (occlusionWired > 0) flags.push(`bake:occlusion-wired-${occlusionWired}`);
     bytes = await io.writeBinary(bakedDoc);
     steps.push({ step: "bake", ms: Date.now() - t0, bytesBefore: remeshBytes.byteLength, bytesAfter: bytes.byteLength });
     flags.push("bake:cycles-orm");

@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "patrol-wing",
+  "key": "patrolLandingPad",
+  "generatedAt": "2026-11-25T16:21:02.248Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a2137b-bff1-7100-8f5e-3679fa6dbde7",
+      "prompt": "rugged canyon landing pad with amber edge lamps and metal deck, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2137e-0c34-7f42-b995-26c56b5fd35e",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1340786,
+        "num_faces": 2681880,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "rugged canyon landing pad with amber edge lamps and metal deck, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "set-dressing",
+  "admitRole": "set-dressing",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "set-dressing",
+    "size": {
+      "maxDim": 8
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 6.939,
+    "size": [
+      6.991,
+      3.851,
+      8
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 4869884,
+    "after": 3189084
+  },
+  "finalGlb": "assets/idol/patrolLandingPad.glb",
+  "sizeBytes": 3189084,
+  "preview": ".aura3d/fal/patrol-wing/patrolLandingPad/views.png",
+  "work": ".aura3d/fal/patrol-wing/patrolLandingPad",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

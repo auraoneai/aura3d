@@ -1,0 +1,131 @@
+{
+  "schema": "aura3d-retired17-final-evidence-signatures/1",
+  "notes": [
+    "One entry per retired-17 route. `hook` is the installQaHooks name (global window.__AURA_<NAME>__); `state()` is read every animation frame.",
+    "`watch` maps short names to JS expressions over the live state `s`. Only these values are copied each frame, so `when` and `results` compare current `c` with previous `p` cheaply (no getters, no deep clone).",
+    "signature.status: `mapped` = the §6.1 event is fully observable from published state; `partial` = a published proxy fires, `missing` lists what the frame cannot prove; `unmapped` = no published field identifies the event, the tool reports it and captures no signature frame.",
+    "`results` is edge-triggered: it fires only after it has been false at least once, so a boot-time terminal flag cannot end the run."
+  ],
+  "games": {
+    "blockfall-reactor": {
+      "app": "apps/showcase-blockfall-reactor",
+      "hook": "blockfall-reactor",
+      "watch": { "quads": "s.discharge.quads", "lastLines": "s.discharge.lastLines", "lines": "s.lines", "gameOver": "s.gameOver", "outcome": "s.outcome" },
+      "signature": { "status": "mapped", "event": "four-line discharge flashing through the cabinet vents", "when": "c.quads > p.quads && c.lastLines === 4" },
+      "results": "c.gameOver === true"
+    },
+    "pulse-tunnel": {
+      "app": "apps/showcase-pulse-tunnel",
+      "hook": "pulse-tunnel",
+      "watch": { "section": "s.run.sectionId", "grazes": "s.run.grazes", "runState": "s.run.state" },
+      "signature": { "status": "mapped", "event": "graze through a gate on the drop", "when": "c.section === 'drop' && c.grazes > p.grazes" },
+      "results": "c.runState === 'summary'"
+    },
+    "turbo-drift-circuit": {
+      "app": "apps/showcase-turbo-drift-circuit",
+      "hook": "turbo-drift-circuit",
+      "watch": { "state": "s.state", "racePosition": "s.racePosition", "inBend": "s.signature.inBend", "gap": "s.signature.rivalGapMetres", "carLength": "s.signature.carLengthMetres", "dust": "s.signature.dustTrail", "speed": "s.speed" },
+      "signature": { "status": "mapped", "event": "player car in the lower third, rival one length ahead, dust trail through a bend at dusk", "when": "c.state === 'racing' && c.inBend && c.dust && c.gap > 0 && c.gap <= 2 * c.carLength && (!p.inBend || !p.dust || !(p.gap > 0 && p.gap <= 2 * p.carLength))" },
+      "results": "c.state === 'finished'"
+    },
+    "aura-clash-arena": {
+      "app": "apps/aura-clash-showcase",
+      "hook": "aura-clash-showcase",
+      "displayName": "Parapet Duel",
+      "watch": { "ko": "s.route.koPlayed", "koRisen": "s.route.koTitle?.risen", "roundLocked": "s.combat.roundLocked" },
+      "signature": { "status": "mapped", "event": "KO freeze with in-world K O", "when": "c.ko === true && c.koRisen === true && p.koRisen !== true" },
+      "results": "c.roundLocked === true && c.koRisen === true"
+    },
+    "aurora-lander": {
+      "app": "apps/showcase-aurora-lander",
+      "hook": "aurora-lander",
+      "watch": { "phase": "s.state", "grade": "s.touchdown.lastGrade", "site": "s.site.index" },
+      "signature": { "status": "mapped", "event": "soft touchdown on a lit pad under the aurora", "when": "p.phase === 'descent' && c.phase === 'site-clear' && c.grade === 'soft'" },
+      "results": "c.phase === 'campaign-complete' || c.phase === 'crashed'"
+    },
+    "patrol-wing": {
+      "app": "apps/showcase-patrol-wing",
+      "hook": "patrol-wing",
+      "watch": { "gates": "s.rings.gatesCleared", "bank": "s.flight.bankDeg", "state": "s.state" },
+      "signature": { "status": "mapped", "event": "plane banking through a ring in the canyon", "when": "c.gates > p.gates && Math.abs(c.bank) >= 10" },
+      "results": "['complete', 'incomplete', 'crashed', 'shot-down'].includes(c.state)"
+    },
+    "deep-recovery": {
+      "app": "apps/showcase-deep-recovery",
+      "hook": "deep-recovery",
+      "watch": { "pings": "s.sonar.pingsTriggered", "pingActive": "s.sonar.pingActive", "wave": "s.sonar.waveRadius", "wrecks": "s.sonar.revealedWrecks", "crates": "s.sonar.revealedCrates", "done": "s.runComplete" },
+      "signature": { "status": "mapped", "event": "sonar pulse revealing the wreck in a ring of returns", "when": "c.pingActive && c.wave > 0 && c.wrecks > p.wrecks && c.crates >= 1" },
+      "results": "c.done === true"
+    },
+    "rooftop-buckets": {
+      "app": "apps/showcase-rooftop-buckets",
+      "hook": "rooftop-buckets",
+      "watch": { "heat": "s.heat", "scored": "s.ball.hasScored", "result": "s.ball.result", "buzzer": "s.buzzer.sounding", "state": "s.state" },
+      "signature": { "status": "mapped", "event": "swish on the gold ball as the buzzer sounds", "when": "c.heat === 5 && c.scored && !p.scored && c.result === 'swish' && c.buzzer === true" },
+      "results": "c.state === 'victory' || c.state === 'game-over'"
+    },
+    "vault-breakers": {
+      "app": "apps/showcase-vault-breakers",
+      "hook": "vault-breakers",
+      "watch": { "vaultOpen": "s.table.vaultOpen", "multiball": "s.table.multiball", "door": "s.table.vaultDoor.open", "state": "s.state" },
+      "signature": { "status": "mapped", "event": "vault door swinging open as multiball releases", "when": "c.vaultOpen && c.multiball && !p.multiball && c.door > 0" },
+      "results": "c.state === 'game-over'"
+    },
+    "neon-swarm": {
+      "app": "apps/showcase-neon-swarm",
+      "hook": "neon-swarm",
+      "watch": { "bursts": "s.bursts", "alive": "s.alive", "state": "s.state" },
+      "signature": { "status": "mapped", "event": "burst cascade clearing an encirclement of 300+ drones", "when": "c.bursts > p.bursts && p.alive >= 300" },
+      "results": "c.state === 'complete' || c.state === 'dead'"
+    },
+    "gravity-post": {
+      "app": "apps/showcase-gravity-post",
+      "hook": "gravity-post",
+      "watch": { "assists": "s.assists.length", "heading": "s.headingToStation", "shiftOver": "s.shiftOver", "campaignComplete": "s.campaignComplete" },
+      "signature": { "status": "mapped", "event": "capsule curving through a chained assist toward a lit station", "when": "c.assists >= 2 && c.heading === true && (c.assists > p.assists || p.heading !== true)" },
+      "results": "c.shiftOver === true || c.campaignComplete === true"
+    },
+    "mech-hangar": {
+      "app": "apps/showcase-mech-hangar",
+      "hook": "mech-hangar",
+      "watch": { "seated": "s.seated.length", "state": "s.state" },
+      "signature": { "status": "mapped", "event": "assembled mech on the turntable under inspection lamps", "when": "c.seated === 4 && p.seated < 4" },
+      "results": "c.state === 'rated'"
+    },
+    "bank-shot": {
+      "app": "apps/showcase-bank-shot",
+      "hook": "bank-shot",
+      "watch": { "shots": "s.table.shotCount", "state": "s.state" },
+      "signature": { "status": "mapped", "event": "cue contact with the whole table and all six pockets readable", "when": "c.shots > p.shots" },
+      "results": "c.state === 'rack-won' || c.state === 'rack-lost'"
+    },
+    "skyline-runner": {
+      "app": "apps/showcase-skyline-runner",
+      "hook": "skyline-runner",
+      "watch": { "gapId": "s.leap.gapId", "longest": "s.leap.longestGap", "finished": "s.finished" },
+      "signature": { "status": "mapped", "event": "runner mid-leap across the longest gap against the sunrise skyline", "when": "c.longest === true && p.longest !== true" },
+      "results": "c.finished === true"
+    },
+    "courier-rush": {
+      "app": "apps/showcase-courier-rush",
+      "hook": "courier-rush",
+      "watch": { "parcels": "s.parcelsInBed", "junction": "s.junction.id", "busy": "s.junction.busy", "phase": "s.phase" },
+      "signature": { "status": "mapped", "event": "van in the rain at a busy junction, parcel visible in the bed", "when": "c.parcels === true && c.busy === true && !(p.parcels === true && p.busy === true)" },
+      "results": "c.phase === 'shiftClear' || c.phase === 'shiftOver'"
+    },
+    "gallery-shift": {
+      "app": "apps/showcase-gallery-shift",
+      "hook": "gallery-shift",
+      "watch": { "state": "s.state", "kind": "s.stealth.coverKind", "hiddenBehind": "s.stealth.hiddenBehind", "guardLight": "s.stealth.guardLightOn", "plinth": "s.stealth.plinthBetween" },
+      "signature": { "status": "mapped", "event": "thief behind a plinth as a guard's light passes", "when": "c.guardLight !== null && (c.kind === 'plinth' || c.kind === 'case') && !(p.guardLight !== null && (p.kind === 'plinth' || p.kind === 'case'))" },
+      "results": "c.state !== 'playing'"
+    },
+    "neon-corridor-strike": {
+      "app": "apps/showcase-neon-corridor-strike",
+      "hook": "neon-corridor-strike",
+      "watch": { "status": "s.status", "won": "s.won", "alarm": "s.alarm.raised", "enemy": "s.alarm.enemyInView", "inWash": "s.alarm.enemyInAlarmWash" },
+      "signature": { "status": "mapped", "event": "alarm corridor in red with an enemy silhouette clear against it", "when": "c.alarm === true && c.inWash === true && !(p.alarm === true && p.inWash === true)" },
+      "results": "c.won === true"
+    }
+  }
+}

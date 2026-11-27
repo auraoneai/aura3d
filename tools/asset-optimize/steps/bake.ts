@@ -24,12 +24,15 @@ import { recordStep } from "./common.js";
 
 const BLENDER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "blender");
 
+/** Per-Blender-call wall clock limit (ms); a hung QuadriFlow/bake fails the asset instead of holding the GPU lock. */
+export const BLENDER_TIMEOUT_MS = Number(process.env.A3D_BLENDER_TIMEOUT_MS ?? 6 * 60 * 1000);
+
 /** Run bake_highpoly.py: `high` = generated source, `low` = remeshed target; writes `out`. */
 export function runBlenderBake(blender: string, highPath: string, lowPath: string, outPath: string): void {
   execFileSync(
     blender,
     ["--background", "--python", join(BLENDER_DIR, "bake_highpoly.py"), "--", highPath, lowPath, outPath],
-    { stdio: ["ignore", "pipe", "pipe"] },
+    { stdio: ["ignore", "pipe", "pipe"], timeout: BLENDER_TIMEOUT_MS, killSignal: "SIGKILL" },
   );
   if (!existsSync(outPath)) {
     throw new Error("bake_highpoly.py produced no output — remote worker failure");

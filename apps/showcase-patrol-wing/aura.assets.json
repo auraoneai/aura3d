@@ -1,0 +1,4107 @@
+{
+  "schema": "aura3d.assets/1.0",
+  "assetBasePath": "/aura-assets/",
+  "outputDir": "public/aura-assets",
+  "typegen": "src/aura-assets.ts",
+  "assets": [
+    {
+      "id": "patrolDroneA",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/patrolDroneA.glb",
+      "outputPath": "public/aura-assets/patrolDroneA.5c79cec8.glb",
+      "url": "/aura-assets/patrolDroneA.5c79cec8.glb",
+      "hash": "sha256-5c79cec8627f75acb3b829a304cbd9aab603cb0626aa323edf20c1794cd18528",
+      "sizeBytes": 3306148,
+      "bounds": [
+        2.411,
+        0.75,
+        2.4
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1.205,
+          0,
+          -1.2
+        ],
+        "max": [
+          1.205,
+          0.75,
+          1.2
+        ],
+        "size": [
+          2.411,
+          0.75,
+          2.4
+        ],
+        "center": [
+          0,
+          0.375,
+          0
+        ],
+        "maxDimension": 2.411,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/patrolDroneA.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/patrolDroneA.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:11:58.538Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21375-b0ef-77e2-bfe9-8ac7127f0b3f",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-40ff1a619ec64f2f37717e435fa4a218b93268a4c4a09e6bcde6f142c7602599",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "enemy",
+            "size": {
+              "length": 2.4
+            }
+          },
+          "createdAt": "2026-11-25T16:11:58.538Z",
+          "localMetadata": "assets/idol/patrolDroneA.idol.json",
+          "rightsEvidence": "assets/idol/patrolDroneA.idol.json"
+        },
+        "evidence": [
+          "assets/idol/patrolDroneA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:11:58.538Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-5c79cec8627f75acb3b829a304cbd9aab603cb0626aa323edf20c1794cd18528",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:48:39.856Z",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolDroneA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolDroneA.png",
+          "sha256": "sha256-2b2b767e4d04ab7ba3786e90c6809db5898749436dd68c074be7468b28050fb8",
+          "assetHash": "sha256-5c79cec8627f75acb3b829a304cbd9aab603cb0626aa323edf20c1794cd18528",
+          "checkedAt": "2026-11-26T06:48:39.856Z",
+          "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolDroneA"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolDroneA.thumb.png",
+      "quality": "candidate",
+      "role": "enemy",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-5c79cec8627f75acb3b829a304cbd9aab603cb0626aa323edf20c1794cd18528"
+      },
+      "suitabilityReason": "patrolDroneA is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolDroneA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolDroneA",
+        "checkedAt": "2026-11-26T06:48:39.856Z",
+        "sha256": "sha256-2b2b767e4d04ab7ba3786e90c6809db5898749436dd68c074be7468b28050fb8",
+        "assetHash": "sha256-5c79cec8627f75acb3b829a304cbd9aab603cb0626aa323edf20c1794cd18528",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 461151,
+        "colorBuckets": 26,
+        "foregroundBounds": {
+          "x": 138,
+          "y": 191,
+          "width": 547,
+          "height": 243
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/patrolDroneA.b1ccc6b9.glb",
+        "hash": "sha256-b1ccc6b9875f2dd8f4eac71917290e3d3aa243055ac169881a5ed29ade3f29f8",
+        "mobileUrl": "/aura-assets/patrolDroneA.106bf158.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolDroneA.b1ccc6b9.collision.glb",
+        "profile": "npc-character",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 14,
+            "bytesBefore": 3306148,
+            "bytesAfter": 3306148
+          },
+          {
+            "step": "remesh",
+            "ms": 23113,
+            "bytesBefore": 3306148,
+            "bytesAfter": 3181808
+          },
+          {
+            "step": "bake",
+            "ms": 16784,
+            "bytesBefore": 3181808,
+            "bytesAfter": 10104588
+          },
+          {
+            "step": "sliver-check",
+            "ms": 8,
+            "bytesBefore": 10102857,
+            "bytesAfter": 10102857
+          },
+          {
+            "step": "single-sided",
+            "ms": 14,
+            "bytesBefore": 10102857,
+            "bytesAfter": 10102857
+          },
+          {
+            "step": "weld",
+            "ms": 12,
+            "bytesBefore": 10102857,
+            "bytesAfter": 10100745
+          },
+          {
+            "step": "dedup",
+            "ms": 76,
+            "bytesBefore": 10100745,
+            "bytesAfter": 10100745
+          },
+          {
+            "step": "join",
+            "ms": 6,
+            "bytesBefore": 10100745,
+            "bytesAfter": 10100745
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 10100745,
+            "bytesAfter": 10100745
+          },
+          {
+            "step": "resize",
+            "ms": 220,
+            "bytesBefore": 10100745,
+            "bytesAfter": 4791254
+          },
+          {
+            "step": "tangents",
+            "ms": 95,
+            "bytesBefore": 4791254,
+            "bytesAfter": 5296214
+          },
+          {
+            "step": "lod",
+            "ms": 24,
+            "bytesBefore": 5296214,
+            "bytesAfter": 5653898
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 5653898,
+            "bytesAfter": 5653898
+          },
+          {
+            "step": "quantize",
+            "ms": 0,
+            "bytesBefore": 5653898,
+            "bytesAfter": 5653898
+          },
+          {
+            "step": "compress",
+            "ms": 97,
+            "bytesBefore": 5653898,
+            "bytesAfter": 6186296
+          },
+          {
+            "step": "ktx2",
+            "ms": 3762,
+            "bytesBefore": 6186296,
+            "bytesAfter": 3559914
+          }
+        ],
+        "sourceHash": "sha256-5c79cec8627f75acb3b829a304cbd9aab603cb0626aa323edf20c1794cd18528",
+        "outputPath": "public/aura-assets/patrolDroneA.b1ccc6b9.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 15594,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5299900,
+              "medium": 17882812,
+              "high": 68214460,
+              "ultra": 68214460
+            },
+            "downloadBytes": 10102857
+          },
+          "after": {
+            "triangles": 15594,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 3197577,
+              "medium": 5294729,
+              "high": 5294729,
+              "ultra": 5294729
+            },
+            "downloadBytes": 3559914,
+            "fileBytes": 2544848
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolDroneB",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/patrolDroneB.glb",
+      "outputPath": "public/aura-assets/patrolDroneB.103a7a94.glb",
+      "url": "/aura-assets/patrolDroneB.103a7a94.glb",
+      "hash": "sha256-103a7a9472238a0cf7efb2e2d6593d2802e1337e5175e8ec3f4ceca6ca55f0e2",
+      "sizeBytes": 6730892,
+      "bounds": [
+        1.2,
+        0.454,
+        1.199
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.6,
+          0,
+          -0.6
+        ],
+        "max": [
+          0.6,
+          0.454,
+          0.6
+        ],
+        "size": [
+          1.2,
+          0.454,
+          1.199
+        ],
+        "center": [
+          0,
+          0.227,
+          0
+        ],
+        "maxDimension": 1.2,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/patrolDroneB.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/patrolDroneB.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:19:08.122Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2137d-4059-7530-9a4d-47560a1844aa",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-05e5b584071e25f23794465d03d752739b82bfe52707c2cef2d9d347f371e203",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "enemy",
+            "size": {
+              "maxDim": 1.2
+            }
+          },
+          "createdAt": "2026-11-25T16:19:08.122Z",
+          "localMetadata": "assets/idol/patrolDroneB.idol.json",
+          "rightsEvidence": "assets/idol/patrolDroneB.idol.json"
+        },
+        "evidence": [
+          "assets/idol/patrolDroneB.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:19:08.122Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-103a7a9472238a0cf7efb2e2d6593d2802e1337e5175e8ec3f4ceca6ca55f0e2",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:48:43.270Z",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolDroneB",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolDroneB.png",
+          "sha256": "sha256-4310becd2f4f0ddffcc7035087188eeb5752a5b3997758c1242bcd25259e449b",
+          "assetHash": "sha256-103a7a9472238a0cf7efb2e2d6593d2802e1337e5175e8ec3f4ceca6ca55f0e2",
+          "checkedAt": "2026-11-26T06:48:43.270Z",
+          "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolDroneB"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolDroneB.thumb.png",
+      "quality": "candidate",
+      "role": "enemy",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-103a7a9472238a0cf7efb2e2d6593d2802e1337e5175e8ec3f4ceca6ca55f0e2"
+      },
+      "suitabilityReason": "patrolDroneB is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolDroneB.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolDroneB",
+        "checkedAt": "2026-11-26T06:48:43.270Z",
+        "sha256": "sha256-4310becd2f4f0ddffcc7035087188eeb5752a5b3997758c1242bcd25259e449b",
+        "assetHash": "sha256-103a7a9472238a0cf7efb2e2d6593d2802e1337e5175e8ec3f4ceca6ca55f0e2",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 440748,
+        "colorBuckets": 26,
+        "foregroundBounds": {
+          "x": 183,
+          "y": 174,
+          "width": 462,
+          "height": 246
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/patrolDroneB.bb678e9f.glb",
+        "hash": "sha256-bb678e9fb1e47161ffad60ccb57671580a544306f99a91e3b193fbb5c567ea77",
+        "mobileUrl": "/aura-assets/patrolDroneB.3b31df55.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolDroneB.bb678e9f.collision.glb",
+        "profile": "npc-character",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 27,
+            "bytesBefore": 6730892,
+            "bytesAfter": 6730892
+          },
+          {
+            "step": "remesh",
+            "ms": 33460,
+            "bytesBefore": 6730892,
+            "bytesAfter": 6490924
+          },
+          {
+            "step": "bake",
+            "ms": 14429,
+            "bytesBefore": 6490924,
+            "bytesAfter": 10869040
+          },
+          {
+            "step": "sliver-check",
+            "ms": 8,
+            "bytesBefore": 10867295,
+            "bytesAfter": 10867295
+          },
+          {
+            "step": "single-sided",
+            "ms": 12,
+            "bytesBefore": 10867295,
+            "bytesAfter": 10867295
+          },
+          {
+            "step": "weld",
+            "ms": 9,
+            "bytesBefore": 10867295,
+            "bytesAfter": 10866207
+          },
+          {
+            "step": "dedup",
+            "ms": 58,
+            "bytesBefore": 10866207,
+            "bytesAfter": 10866207
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 10866207,
+            "bytesAfter": 10866207
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 10866207,
+            "bytesAfter": 10866207
+          },
+          {
+            "step": "resize",
+            "ms": 212,
+            "bytesBefore": 10866207,
+            "bytesAfter": 5449045
+          },
+          {
+            "step": "tangents",
+            "ms": 76,
+            "bytesBefore": 5449045,
+            "bytesAfter": 5956917
+          },
+          {
+            "step": "lod",
+            "ms": 22,
+            "bytesBefore": 5956917,
+            "bytesAfter": 6313833
+          },
+          {
+            "step": "colliders",
+            "ms": 2,
+            "bytesBefore": 6313833,
+            "bytesAfter": 6313833
+          },
+          {
+            "step": "quantize",
+            "ms": 0,
+            "bytesBefore": 6313833,
+            "bytesAfter": 6313833
+          },
+          {
+            "step": "compress",
+            "ms": 86,
+            "bytesBefore": 6313833,
+            "bytesAfter": 6835767
+          },
+          {
+            "step": "ktx2",
+            "ms": 3512,
+            "bytesBefore": 6835767,
+            "bytesAfter": 3732686
+          }
+        ],
+        "sourceHash": "sha256-103a7a9472238a0cf7efb2e2d6593d2802e1337e5175e8ec3f4ceca6ca55f0e2",
+        "outputPath": "public/aura-assets/patrolDroneB.bb678e9f.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 15798,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5305924,
+              "medium": 17888836,
+              "high": 68220484,
+              "ultra": 68220484
+            },
+            "downloadBytes": 10867295
+          },
+          "after": {
+            "triangles": 15798,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 3196305,
+              "medium": 5293457,
+              "high": 5293457,
+              "ultra": 5293457
+            },
+            "downloadBytes": 3732686,
+            "fileBytes": 2787888
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolFuelProp",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/patrolFuelProp.glb",
+      "outputPath": "public/aura-assets/patrolFuelProp.ee92252d.glb",
+      "url": "/aura-assets/patrolFuelProp.ee92252d.glb",
+      "hash": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+      "sizeBytes": 2830836,
+      "bounds": [
+        1.174,
+        1.144,
+        1.2
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.587,
+          0,
+          -0.6
+        ],
+        "max": [
+          0.587,
+          1.144,
+          0.6
+        ],
+        "size": [
+          1.174,
+          1.144,
+          1.2
+        ],
+        "center": [
+          0,
+          0.572,
+          0
+        ],
+        "maxDimension": 1.2,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/patrolFuelProp.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/patrolFuelProp.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:27:25.252Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21385-a402-7582-83f2-5ff5b97c9417",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-c3d135dc32ac740faca6cbe478c5a42af525b85ff21ddb219863d03a199c6c08",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "maxDim": 1.2
+            }
+          },
+          "createdAt": "2026-11-25T16:27:25.252Z",
+          "localMetadata": "assets/idol/patrolFuelProp.idol.json",
+          "rightsEvidence": "assets/idol/patrolFuelProp.idol.json"
+        },
+        "evidence": [
+          "assets/idol/patrolFuelProp.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:27:25.252Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:48:46.282Z",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolFuelProp",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolFuelProp.png",
+          "sha256": "sha256-e3607bbc0b44786100e565a1eb102157ab95861eb8c5f12976d744dd434a62c0",
+          "assetHash": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+          "checkedAt": "2026-11-26T06:48:46.282Z",
+          "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolFuelProp"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolFuelProp.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a"
+      },
+      "suitabilityReason": "patrolFuelProp is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolFuelProp.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolFuelProp",
+        "checkedAt": "2026-11-26T06:48:46.282Z",
+        "sha256": "sha256-e3607bbc0b44786100e565a1eb102157ab95861eb8c5f12976d744dd434a62c0",
+        "assetHash": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 455378,
+        "colorBuckets": 24,
+        "foregroundBounds": {
+          "x": 174,
+          "y": 29,
+          "width": 446,
+          "height": 421
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/patrolFuelProp.48e77b80.glb",
+        "hash": "sha256-48e77b807f9fa42bda05a0c9016da77a70d0f4d55922e0006d75ed855767ccb9",
+        "collisionUrl": "/aura-assets/patrolFuelProp.48e77b80.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 88475548
+          },
+          {
+            "step": "sliver-check",
+            "ms": 934,
+            "bytesBefore": 88475548,
+            "bytesAfter": 88475548
+          },
+          {
+            "step": "remesh",
+            "ms": 29432,
+            "bytesBefore": 88475548,
+            "bytesAfter": 229168
+          },
+          {
+            "step": "bake",
+            "ms": 19657,
+            "bytesBefore": 229168,
+            "bytesAfter": 12355424
+          },
+          {
+            "step": "sliver-check",
+            "ms": 3,
+            "bytesBefore": 12353590,
+            "bytesAfter": 12353590
+          },
+          {
+            "step": "single-sided",
+            "ms": 4,
+            "bytesBefore": 12353590,
+            "bytesAfter": 12353590
+          },
+          {
+            "step": "weld",
+            "ms": 5,
+            "bytesBefore": 12353590,
+            "bytesAfter": 12353078
+          },
+          {
+            "step": "dedup",
+            "ms": 61,
+            "bytesBefore": 12353078,
+            "bytesAfter": 12353078
+          },
+          {
+            "step": "join",
+            "ms": 4,
+            "bytesBefore": 12353078,
+            "bytesAfter": 12353078
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 12353078,
+            "bytesAfter": 12353078
+          },
+          {
+            "step": "resize",
+            "ms": 119,
+            "bytesBefore": 12353078,
+            "bytesAfter": 1766751
+          },
+          {
+            "step": "tangents",
+            "ms": 43,
+            "bytesBefore": 1766751,
+            "bytesAfter": 1861871
+          },
+          {
+            "step": "lod",
+            "ms": 13,
+            "bytesBefore": 1861871,
+            "bytesAfter": 1932683
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 1932683,
+            "bytesAfter": 1932683
+          },
+          {
+            "step": "quantize",
+            "ms": 21,
+            "bytesBefore": 1932683,
+            "bytesAfter": 1754597
+          },
+          {
+            "step": "compress",
+            "ms": 25,
+            "bytesBefore": 1754597,
+            "bytesAfter": 1932077
+          },
+          {
+            "step": "ktx2",
+            "ms": 1127,
+            "bytesBefore": 1932077,
+            "bytesAfter": 819975
+          }
+        ],
+        "sourceHash": "sha256-9e7c6ceb904e34747471796e862336162079c1c23fde68cf8dc519c63083c3c2",
+        "outputPath": "public/aura-assets/patrolFuelProp.48e77b80.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 6278,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4422724,
+              "medium": 17005636,
+              "high": 67337284,
+              "ultra": 67337284
+            },
+            "downloadBytes": 12353590
+          },
+          "after": {
+            "triangles": 6278,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1092285,
+              "medium": 1092285,
+              "high": 1092285,
+              "ultra": 1092285
+            },
+            "downloadBytes": 819975,
+            "fileBytes": 719352
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolLandingPad",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/patrolLandingPad.glb",
+      "outputPath": "public/aura-assets/patrolLandingPad.6cf9a9e8.glb",
+      "url": "/aura-assets/patrolLandingPad.6cf9a9e8.glb",
+      "hash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+      "sizeBytes": 3189084,
+      "bounds": [
+        6.991,
+        3.851,
+        8
+      ],
+      "boundsMetadata": {
+        "min": [
+          -3.496,
+          0,
+          -4
+        ],
+        "max": [
+          3.496,
+          3.851,
+          4
+        ],
+        "size": [
+          6.991,
+          3.851,
+          8
+        ],
+        "center": [
+          0,
+          1.925,
+          0
+        ],
+        "maxDimension": 8,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/patrolLandingPad.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/patrolLandingPad.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:21:02.248Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2137e-0c34-7f42-b995-26c56b5fd35e",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-bebf66acc131ae4b49a3a45c7174c106d921a1bd45766508cb95d6ff020476c6",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "set-dressing",
+            "size": {
+              "maxDim": 8
+            }
+          },
+          "createdAt": "2026-11-25T16:21:02.248Z",
+          "localMetadata": "assets/idol/patrolLandingPad.idol.json",
+          "rightsEvidence": "assets/idol/patrolLandingPad.idol.json"
+        },
+        "evidence": [
+          "assets/idol/patrolLandingPad.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:21:02.248Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:48:49.345Z",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolLandingPad",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolLandingPad.png",
+          "sha256": "sha256-42ceb26ad9761079a5fcc836a280b54951215b14f755aa396689650aaf441551",
+          "assetHash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+          "checkedAt": "2026-11-26T06:48:49.345Z",
+          "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolLandingPad"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolLandingPad.thumb.png",
+      "quality": "candidate",
+      "role": "set-dressing",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07"
+      },
+      "suitabilityReason": "patrolLandingPad is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolLandingPad.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolLandingPad",
+        "checkedAt": "2026-11-26T06:48:49.345Z",
+        "sha256": "sha256-42ceb26ad9761079a5fcc836a280b54951215b14f755aa396689650aaf441551",
+        "assetHash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 443826,
+        "colorBuckets": 56,
+        "foregroundBounds": {
+          "x": 130,
+          "y": 121,
+          "width": 522,
+          "height": 304
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/patrolLandingPad.29c5fbe7.glb",
+        "hash": "sha256-29c5fbe7f31dfb20fcd04fd80bad09098ee3483d2a4d723c3b47aaa2ad219d01",
+        "collisionUrl": "/aura-assets/patrolLandingPad.29c5fbe7.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 11,
+            "bytesBefore": 3187359,
+            "bytesAfter": 3187359
+          },
+          {
+            "step": "dedup",
+            "ms": 20,
+            "bytesBefore": 3187359,
+            "bytesAfter": 3187359
+          },
+          {
+            "step": "join",
+            "ms": 5,
+            "bytesBefore": 3187359,
+            "bytesAfter": 3187359
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 3187359,
+            "bytesAfter": 3187359
+          },
+          {
+            "step": "resize",
+            "ms": 71,
+            "bytesBefore": 3187359,
+            "bytesAfter": 2738128
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 2738128,
+            "bytesAfter": 2738128
+          },
+          {
+            "step": "lod",
+            "ms": 22,
+            "bytesBefore": 2738128,
+            "bytesAfter": 2832472
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 2832472,
+            "bytesAfter": 2832472
+          },
+          {
+            "step": "quantize",
+            "ms": 39,
+            "bytesBefore": 2832472,
+            "bytesAfter": 2356468
+          },
+          {
+            "step": "compress",
+            "ms": 50,
+            "bytesBefore": 2356468,
+            "bytesAfter": 2595772
+          },
+          {
+            "step": "ktx2",
+            "ms": 2085,
+            "bytesBefore": 2595772,
+            "bytesAfter": 1262008
+          }
+        ],
+        "sourceHash": "sha256-6cf9a9e860cd351ca2410189e2a2cee111b5cae654f08b6462881a79b3e8ad07",
+        "outputPath": "public/aura-assets/patrolLandingPad.29c5fbe7.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 16972,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5153800,
+              "medium": 17736712,
+              "high": 17736712,
+              "ultra": 17736712
+            },
+            "downloadBytes": 3187359
+          },
+          "after": {
+            "triangles": 16972,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1341428,
+              "medium": 1341428,
+              "high": 1341428,
+              "ultra": 1341428
+            },
+            "downloadBytes": 1262008,
+            "fileBytes": 1003292
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolPlaneA",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/patrolPlaneA.glb",
+      "outputPath": "public/aura-assets/patrolPlaneA.21a5ffa0.glb",
+      "url": "/aura-assets/patrolPlaneA.21a5ffa0.glb",
+      "hash": "sha256-21a5ffa0d96cbf4d25ff7d1d98144f1cf7d13fe80dd245f8e74b210f07b65cd1",
+      "sizeBytes": 4149516,
+      "bounds": [
+        7.289,
+        4.098,
+        7.2
+      ],
+      "boundsMetadata": {
+        "min": [
+          -3.645,
+          0,
+          -3.6
+        ],
+        "max": [
+          3.645,
+          4.098,
+          3.6
+        ],
+        "size": [
+          7.289,
+          4.098,
+          7.2
+        ],
+        "center": [
+          0,
+          2.049,
+          0
+        ],
+        "maxDimension": 7.289,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/patrolPlaneA.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/patrolPlaneA.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T15:59:35.987Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2136a-abb2-7231-b1bb-3af6f873f7ae",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-c5d6c4307ebaa8c47e1b3cb8566c4ae8bdd14e5ad72a3786b01e33673275fd26",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "vehicle",
+            "size": {
+              "length": 7.2
+            },
+            "maxVerts": 36000,
+            "seed": 4100
+          },
+          "createdAt": "2026-11-25T15:59:35.987Z",
+          "localMetadata": "assets/idol/patrolPlaneA.idol.json",
+          "rightsEvidence": "assets/idol/patrolPlaneA.idol.json"
+        },
+        "evidence": [
+          "assets/idol/patrolPlaneA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T15:59:35.987Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-21a5ffa0d96cbf4d25ff7d1d98144f1cf7d13fe80dd245f8e74b210f07b65cd1",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:48:52.326Z",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolPlaneA.png",
+          "sha256": "sha256-1ce899ef7bcaf8974eaba7797cb382fec201ed5aa5de9d557fa9530cd15f7589",
+          "assetHash": "sha256-21a5ffa0d96cbf4d25ff7d1d98144f1cf7d13fe80dd245f8e74b210f07b65cd1",
+          "checkedAt": "2026-11-26T06:48:52.326Z",
+          "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneA"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolPlaneA.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-21a5ffa0d96cbf4d25ff7d1d98144f1cf7d13fe80dd245f8e74b210f07b65cd1"
+      },
+      "suitabilityReason": "patrolPlaneA is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolPlaneA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneA",
+        "checkedAt": "2026-11-26T06:48:52.326Z",
+        "sha256": "sha256-1ce899ef7bcaf8974eaba7797cb382fec201ed5aa5de9d557fa9530cd15f7589",
+        "assetHash": "sha256-21a5ffa0d96cbf4d25ff7d1d98144f1cf7d13fe80dd245f8e74b210f07b65cd1",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 469079,
+        "colorBuckets": 33,
+        "foregroundBounds": {
+          "x": 122,
+          "y": 106,
+          "width": 548,
+          "height": 289
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/patrolPlaneA.b45b49f4.glb",
+        "hash": "sha256-b45b49f4a2dea11b901000ea6a6f8a36efdc6a48bc1a0c5f6c8692303f49fd8c",
+        "mobileUrl": "/aura-assets/patrolPlaneA.d659d200.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolPlaneA.b45b49f4.collision.glb",
+        "profile": "traffic-vehicle",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 16,
+            "bytesBefore": 4149516,
+            "bytesAfter": 4149516
+          },
+          {
+            "step": "remesh",
+            "ms": 45248,
+            "bytesBefore": 4149516,
+            "bytesAfter": 4328180
+          },
+          {
+            "step": "bake",
+            "ms": 16633,
+            "bytesBefore": 4328180,
+            "bytesAfter": 12591000
+          },
+          {
+            "step": "sliver-check",
+            "ms": 15,
+            "bytesBefore": 12589268,
+            "bytesAfter": 12589268
+          },
+          {
+            "step": "single-sided",
+            "ms": 22,
+            "bytesBefore": 12589268,
+            "bytesAfter": 12589268
+          },
+          {
+            "step": "weld",
+            "ms": 14,
+            "bytesBefore": 12589268,
+            "bytesAfter": 12587764
+          },
+          {
+            "step": "dedup",
+            "ms": 88,
+            "bytesBefore": 12587764,
+            "bytesAfter": 12587764
+          },
+          {
+            "step": "join",
+            "ms": 5,
+            "bytesBefore": 12587764,
+            "bytesAfter": 12587764
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 12587764,
+            "bytesAfter": 12587764
+          },
+          {
+            "step": "resize",
+            "ms": 236,
+            "bytesBefore": 12587764,
+            "bytesAfter": 6366721
+          },
+          {
+            "step": "tangents",
+            "ms": 118,
+            "bytesBefore": 6366721,
+            "bytesAfter": 7042353
+          },
+          {
+            "step": "lod",
+            "ms": 36,
+            "bytesBefore": 7042353,
+            "bytesAfter": 7520577
+          },
+          {
+            "step": "colliders",
+            "ms": 3,
+            "bytesBefore": 7520577,
+            "bytesAfter": 7520577
+          },
+          {
+            "step": "quantize",
+            "ms": 117,
+            "bytesBefore": 7520577,
+            "bytesAfter": 6268017
+          },
+          {
+            "step": "compress",
+            "ms": 157,
+            "bytesBefore": 6268017,
+            "bytesAfter": 8226993
+          },
+          {
+            "step": "ktx2",
+            "ms": 4477,
+            "bytesBefore": 8226993,
+            "bytesAfter": 4565269
+          }
+        ],
+        "sourceHash": "sha256-21a5ffa0d96cbf4d25ff7d1d98144f1cf7d13fe80dd245f8e74b210f07b65cd1",
+        "outputPath": "public/aura-assets/patrolPlaneA.b45b49f4.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 20954,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5672796,
+              "medium": 18255708,
+              "high": 68587356,
+              "ultra": 68587356
+            },
+            "downloadBytes": 12589268
+          },
+          "after": {
+            "triangles": 20954,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4036311,
+              "medium": 6133463,
+              "high": 6133463,
+              "ultra": 6133463
+            },
+            "downloadBytes": 4565269,
+            "fileBytes": 3244956
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolPlaneB",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/patrolPlaneB.glb",
+      "outputPath": "public/aura-assets/patrolPlaneB.057fc3bf.glb",
+      "url": "/aura-assets/patrolPlaneB.057fc3bf.glb",
+      "hash": "sha256-057fc3bf6aac211b12fdee14a6e6f539960ecd9b92a3def39a261451249ecf9e",
+      "sizeBytes": 4331572,
+      "bounds": [
+        7.682,
+        3.008,
+        7.2
+      ],
+      "boundsMetadata": {
+        "min": [
+          -3.841,
+          0,
+          -3.6
+        ],
+        "max": [
+          3.841,
+          3.008,
+          3.6
+        ],
+        "size": [
+          7.682,
+          3.008,
+          7.2
+        ],
+        "center": [
+          0,
+          1.504,
+          0
+        ],
+        "maxDimension": 7.682,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/patrolPlaneB.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/patrolPlaneB.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:01:57.485Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2136b-d6f1-78c2-aad1-89673cabe44e",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-c5d6c4307ebaa8c47e1b3cb8566c4ae8bdd14e5ad72a3786b01e33673275fd26",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "vehicle",
+            "size": {
+              "length": 7.2
+            },
+            "maxVerts": 36000,
+            "seed": 4237
+          },
+          "createdAt": "2026-11-25T16:01:57.485Z",
+          "localMetadata": "assets/idol/patrolPlaneB.idol.json",
+          "rightsEvidence": "assets/idol/patrolPlaneB.idol.json"
+        },
+        "evidence": [
+          "assets/idol/patrolPlaneB.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:01:57.485Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-057fc3bf6aac211b12fdee14a6e6f539960ecd9b92a3def39a261451249ecf9e",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:48:55.174Z",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneB",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolPlaneB.png",
+          "sha256": "sha256-35a3a1827562a79dbd5e1523140e7acfbc98a42a5e23383e8b090ac4597b4f80",
+          "assetHash": "sha256-057fc3bf6aac211b12fdee14a6e6f539960ecd9b92a3def39a261451249ecf9e",
+          "checkedAt": "2026-11-26T06:48:55.174Z",
+          "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneB"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolPlaneB.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-057fc3bf6aac211b12fdee14a6e6f539960ecd9b92a3def39a261451249ecf9e"
+      },
+      "suitabilityReason": "patrolPlaneB is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolPlaneB.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneB",
+        "checkedAt": "2026-11-26T06:48:55.174Z",
+        "sha256": "sha256-35a3a1827562a79dbd5e1523140e7acfbc98a42a5e23383e8b090ac4597b4f80",
+        "assetHash": "sha256-057fc3bf6aac211b12fdee14a6e6f539960ecd9b92a3def39a261451249ecf9e",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 463814,
+        "colorBuckets": 32,
+        "foregroundBounds": {
+          "x": 194,
+          "y": 160,
+          "width": 417,
+          "height": 250
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/patrolPlaneB.043786dc.glb",
+        "hash": "sha256-043786dcf1bb05e27f3eb95726b93056d412c1f5dc29e5c7f8e56fa0f91e5182",
+        "mobileUrl": "/aura-assets/patrolPlaneB.5831cf7f.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolPlaneB.043786dc.collision.glb",
+        "profile": "traffic-vehicle",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 15,
+            "bytesBefore": 4331572,
+            "bytesAfter": 4331572
+          },
+          {
+            "step": "remesh",
+            "ms": 57194,
+            "bytesBefore": 4331572,
+            "bytesAfter": 4436812
+          },
+          {
+            "step": "bake",
+            "ms": 14501,
+            "bytesBefore": 4436812,
+            "bytesAfter": 12181812
+          },
+          {
+            "step": "sliver-check",
+            "ms": 18,
+            "bytesBefore": 12180077,
+            "bytesAfter": 12180077
+          },
+          {
+            "step": "single-sided",
+            "ms": 38,
+            "bytesBefore": 12180077,
+            "bytesAfter": 12180077
+          },
+          {
+            "step": "weld",
+            "ms": 33,
+            "bytesBefore": 12180077,
+            "bytesAfter": 12177357
+          },
+          {
+            "step": "dedup",
+            "ms": 114,
+            "bytesBefore": 12177357,
+            "bytesAfter": 12177357
+          },
+          {
+            "step": "join",
+            "ms": 11,
+            "bytesBefore": 12177357,
+            "bytesAfter": 12177357
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 12177357,
+            "bytesAfter": 12177357
+          },
+          {
+            "step": "resize",
+            "ms": 276,
+            "bytesBefore": 12177357,
+            "bytesAfter": 6155379
+          },
+          {
+            "step": "tangents",
+            "ms": 145,
+            "bytesBefore": 6155379,
+            "bytesAfter": 6837987
+          },
+          {
+            "step": "lod",
+            "ms": 43,
+            "bytesBefore": 6837987,
+            "bytesAfter": 7321671
+          },
+          {
+            "step": "colliders",
+            "ms": 4,
+            "bytesBefore": 7321671,
+            "bytesAfter": 7321671
+          },
+          {
+            "step": "quantize",
+            "ms": 139,
+            "bytesBefore": 7321671,
+            "bytesAfter": 6055917
+          },
+          {
+            "step": "compress",
+            "ms": 190,
+            "bytesBefore": 6055917,
+            "bytesAfter": 8036853
+          },
+          {
+            "step": "ktx2",
+            "ms": 7069,
+            "bytesBefore": 8036853,
+            "bytesAfter": 4562383
+          }
+        ],
+        "sourceHash": "sha256-057fc3bf6aac211b12fdee14a6e6f539960ecd9b92a3def39a261451249ecf9e",
+        "outputPath": "public/aura-assets/patrolPlaneB.043786dc.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 21140,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5689080,
+              "medium": 18271992,
+              "high": 68603640,
+              "ultra": 68603640
+            },
+            "downloadBytes": 12180077
+          },
+          "after": {
+            "triangles": 21140,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4072581,
+              "medium": 6169733,
+              "high": 6169733,
+              "ultra": 6169733
+            },
+            "downloadBytes": 4562383,
+            "fileBytes": 3164740
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolPlaneC",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/patrolPlaneC.glb",
+      "outputPath": "public/aura-assets/patrolPlaneC.b0bbe436.glb",
+      "url": "/aura-assets/patrolPlaneC.b0bbe436.glb",
+      "hash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+      "sizeBytes": 4242716,
+      "bounds": [
+        7.228,
+        3.742,
+        7.2
+      ],
+      "boundsMetadata": {
+        "min": [
+          -3.614,
+          0,
+          -3.6
+        ],
+        "max": [
+          3.614,
+          3.742,
+          3.6
+        ],
+        "size": [
+          7.228,
+          3.742,
+          7.2
+        ],
+        "center": [
+          0,
+          1.871,
+          0
+        ],
+        "maxDimension": 7.228,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/patrolPlaneC.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/patrolPlaneC.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:13:26.780Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21372-ed04-76d2-a6de-9cae5fb70d34",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-c5d6c4307ebaa8c47e1b3cb8566c4ae8bdd14e5ad72a3786b01e33673275fd26",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "vehicle",
+            "role": "vehicle",
+            "size": {
+              "length": 7.2
+            },
+            "maxVerts": 36000,
+            "seed": 4374
+          },
+          "createdAt": "2026-11-25T16:13:26.780Z",
+          "localMetadata": "assets/idol/patrolPlaneC.idol.json",
+          "rightsEvidence": "assets/idol/patrolPlaneC.idol.json"
+        },
+        "evidence": [
+          "assets/idol/patrolPlaneC.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:13:26.780Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:48:57.993Z",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneC",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolPlaneC.png",
+          "sha256": "sha256-abadb1a4ba10181eec46fedafb48ec46187847a426299ef9d99f9a3af988676f",
+          "assetHash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+          "checkedAt": "2026-11-26T06:48:57.993Z",
+          "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneC"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolPlaneC.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f"
+      },
+      "suitabilityReason": "patrolPlaneC is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolPlaneC.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolPlaneC",
+        "checkedAt": "2026-11-26T06:48:57.993Z",
+        "sha256": "sha256-abadb1a4ba10181eec46fedafb48ec46187847a426299ef9d99f9a3af988676f",
+        "assetHash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 471093,
+        "colorBuckets": 19,
+        "foregroundBounds": {
+          "x": 107,
+          "y": 136,
+          "width": 565,
+          "height": 267
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/patrolPlaneC.da5b6731.glb",
+        "hash": "sha256-da5b67310dfcc72ca27a695e26b7c330c9863fe16f34e29568e0f30c69741a34",
+        "mobileUrl": "/aura-assets/patrolPlaneC.0e2043c6.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolPlaneC.da5b6731.collision.glb",
+        "profile": "traffic-vehicle",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 15,
+            "bytesBefore": 4242716,
+            "bytesAfter": 4242716
+          },
+          {
+            "step": "remesh",
+            "ms": 52321,
+            "bytesBefore": 4242716,
+            "bytesAfter": 4314228
+          },
+          {
+            "step": "bake",
+            "ms": 18726,
+            "bytesBefore": 4314228,
+            "bytesAfter": 11932496
+          },
+          {
+            "step": "sliver-check",
+            "ms": 17,
+            "bytesBefore": 11930761,
+            "bytesAfter": 11930761
+          },
+          {
+            "step": "single-sided",
+            "ms": 27,
+            "bytesBefore": 11930761,
+            "bytesAfter": 11930761
+          },
+          {
+            "step": "weld",
+            "ms": 18,
+            "bytesBefore": 11930761,
+            "bytesAfter": 11928937
+          },
+          {
+            "step": "dedup",
+            "ms": 86,
+            "bytesBefore": 11928937,
+            "bytesAfter": 11928937
+          },
+          {
+            "step": "join",
+            "ms": 6,
+            "bytesBefore": 11928937,
+            "bytesAfter": 11928937
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 11928937,
+            "bytesAfter": 11928937
+          },
+          {
+            "step": "resize",
+            "ms": 268,
+            "bytesBefore": 11928937,
+            "bytesAfter": 6004860
+          },
+          {
+            "step": "tangents",
+            "ms": 167,
+            "bytesBefore": 6004860,
+            "bytesAfter": 6662348
+          },
+          {
+            "step": "lod",
+            "ms": 40,
+            "bytesBefore": 6662348,
+            "bytesAfter": 7130276
+          },
+          {
+            "step": "colliders",
+            "ms": 3,
+            "bytesBefore": 7130276,
+            "bytesAfter": 7130276
+          },
+          {
+            "step": "quantize",
+            "ms": 147,
+            "bytesBefore": 7130276,
+            "bytesAfter": 5910080
+          },
+          {
+            "step": "compress",
+            "ms": 286,
+            "bytesBefore": 5910080,
+            "bytesAfter": 7821584
+          },
+          {
+            "step": "ktx2",
+            "ms": 4988,
+            "bytesBefore": 7821584,
+            "bytesAfter": 4444154
+          }
+        ],
+        "sourceHash": "sha256-b0bbe43689a2ad8916e7f0667bce0214c656c4bbd6cb265db4db8d00da6d714f",
+        "outputPath": "public/aura-assets/patrolPlaneC.da5b6731.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 20370,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5633324,
+              "medium": 18216236,
+              "high": 68547884,
+              "ultra": 68547884
+            },
+            "downloadBytes": 11930761
+          },
+          "after": {
+            "triangles": 20370,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 3952971,
+              "medium": 6050123,
+              "high": 6050123,
+              "ultra": 6050123
+            },
+            "downloadBytes": 4444154,
+            "fileBytes": 3142540
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolRadarTower",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/patrolRadarTower.glb",
+      "outputPath": "public/aura-assets/patrolRadarTower.6f319154.glb",
+      "url": "/aura-assets/patrolRadarTower.6f319154.glb",
+      "hash": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c",
+      "sizeBytes": 3222884,
+      "bounds": [
+        4.116,
+        7,
+        5.072
+      ],
+      "boundsMetadata": {
+        "min": [
+          -2.058,
+          0,
+          -2.536
+        ],
+        "max": [
+          2.058,
+          7,
+          2.536
+        ],
+        "size": [
+          4.116,
+          7,
+          5.072
+        ],
+        "center": [
+          0,
+          3.5,
+          0
+        ],
+        "maxDimension": 7,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/patrolRadarTower.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/patrolRadarTower.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:23:18.126Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21383-504b-7342-a570-7c9947009321",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-1c50d4a139053215db074f1d33a582efa81e73dbf6bd9a4aed59ce7f9b8f9c4f",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "set-dressing",
+            "size": {
+              "height": 7
+            }
+          },
+          "createdAt": "2026-11-25T16:23:18.126Z",
+          "localMetadata": "assets/idol/patrolRadarTower.idol.json",
+          "rightsEvidence": "assets/idol/patrolRadarTower.idol.json"
+        },
+        "evidence": [
+          "assets/idol/patrolRadarTower.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:23:18.126Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:01.041Z",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolRadarTower",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolRadarTower.png",
+          "sha256": "sha256-7d89859f5aa72f1b0461a50bd30f715f467f50495e3ebffb54f4069cf11fa10a",
+          "assetHash": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c",
+          "checkedAt": "2026-11-26T06:49:01.041Z",
+          "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolRadarTower"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolRadarTower.thumb.png",
+      "quality": "candidate",
+      "role": "set-dressing",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c"
+      },
+      "suitabilityReason": "patrolRadarTower is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolRadarTower.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolRadarTower",
+        "checkedAt": "2026-11-26T06:49:01.041Z",
+        "sha256": "sha256-7d89859f5aa72f1b0461a50bd30f715f467f50495e3ebffb54f4069cf11fa10a",
+        "assetHash": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 465287,
+        "colorBuckets": 27,
+        "foregroundBounds": {
+          "x": 234,
+          "y": 0,
+          "width": 284,
+          "height": 478
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/patrolRadarTower.da30d245.glb",
+        "hash": "sha256-da30d2459e58ef4ad5a11df6384508e4093f05cc1ee77abc1e1cd97896392baf",
+        "collisionUrl": "/aura-assets/patrolRadarTower.da30d245.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 29,
+            "bytesBefore": 3221138,
+            "bytesAfter": 3221138
+          },
+          {
+            "step": "dedup",
+            "ms": 23,
+            "bytesBefore": 3221138,
+            "bytesAfter": 3221138
+          },
+          {
+            "step": "join",
+            "ms": 11,
+            "bytesBefore": 3221138,
+            "bytesAfter": 3221138
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 3221138,
+            "bytesAfter": 3221138
+          },
+          {
+            "step": "resize",
+            "ms": 83,
+            "bytesBefore": 3221138,
+            "bytesAfter": 2827424
+          },
+          {
+            "step": "tangents",
+            "ms": 6,
+            "bytesBefore": 2827424,
+            "bytesAfter": 2827424
+          },
+          {
+            "step": "lod",
+            "ms": 23,
+            "bytesBefore": 2827424,
+            "bytesAfter": 2919440
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 2919440,
+            "bytesAfter": 2919440
+          },
+          {
+            "step": "quantize",
+            "ms": 49,
+            "bytesBefore": 2919440,
+            "bytesAfter": 2439704
+          },
+          {
+            "step": "compress",
+            "ms": 58,
+            "bytesBefore": 2439704,
+            "bytesAfter": 2685080
+          },
+          {
+            "step": "ktx2",
+            "ms": 1742,
+            "bytesBefore": 2685080,
+            "bytesAfter": 1278238
+          }
+        ],
+        "sourceHash": "sha256-6f319154a31ab1348dffbd2019a3b5a8e238553ea07c9d94fcc692b8f8844f3c",
+        "outputPath": "public/aura-assets/patrolRadarTower.da30d245.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 16602,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 5161372,
+              "medium": 17744284,
+              "high": 17744284,
+              "ultra": 17744284
+            },
+            "downloadBytes": 3221138
+          },
+          "after": {
+            "triangles": 16602,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1349012,
+              "medium": 1349012,
+              "high": 1349012,
+              "ultra": 1349012
+            },
+            "downloadBytes": 1278238,
+            "fileBytes": 1007732
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolWingDroneA",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/patrol-drone-a.glb",
+      "outputPath": "public/aura-assets/patrolWingDroneA.85a89a42.glb",
+      "url": "/aura-assets/patrolWingDroneA.85a89a42.glb",
+      "hash": "sha256-85a89a42c35ab35aa6c39a8e187080b3868c5f90f8c2425f3d97ed3dfedd7250",
+      "sizeBytes": 12156,
+      "bounds": [
+        1.545,
+        0.64,
+        1.8
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.72,
+          -0.24,
+          -0.9
+        ],
+        "max": [
+          0.825,
+          0.4,
+          0.9
+        ],
+        "size": [
+          1.545,
+          0.64,
+          1.8
+        ],
+        "center": [
+          0.053,
+          0.08,
+          0
+        ],
+        "maxDimension": 1.8,
+        "grounded": false
+      },
+      "materials": [
+        "frame-material",
+        "arms-material",
+        "rotors-material",
+        "eye-material"
+      ],
+      "materialMetadata": [
+        {
+          "name": "frame-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "arms-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "rotors-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "eye-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 4,
+        "meshCount": 4,
+        "materialCount": 4,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "frame",
+          "arms",
+          "rotors",
+          "eye"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 4 nodes across 4 roots."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/patrol-drone-a.glb",
+        "sourcePage": "https://github.com/auraoneai/aura3d",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "AuraOne",
+        "sourceFamily": "aura3d-legacy",
+        "evidence": [
+          "Retired Patrol Wing source asset restored in-place from the Aura3D repository.",
+          "local-only legacy asset: originally authored for the retired AuraOne portfolio and curated in this repository; the in-repo file is the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T17:46:03.607Z",
+        "retrievedAt": "2026-10-13T21:28:25-07:00"
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+X",
+        "upAxis": "+Y",
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-85a89a42c35ab35aa6c39a8e187080b3868c5f90f8c2425f3d97ed3dfedd7250",
+        "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+        "checkedAt": "2026-08-28T18:41:53.813Z",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolWingDroneA.png",
+          "sha256": "sha256-7e952eb436996bb9e355f8f1083c40227ed82e4ed6ba78521fb7f91af610ac24",
+          "assetHash": "sha256-85a89a42c35ab35aa6c39a8e187080b3868c5f90f8c2425f3d97ed3dfedd7250",
+          "checkedAt": "2026-08-28T18:41:53.813Z",
+          "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneA"
+        },
+        "messages": [
+          "The original black/orange Patrol Wing drone A is presented +Y-up and +X-forward; seeded pursuit and combat hit truth are separately route-tested."
+        ]
+      },
+      "nodeNames": [
+        "frame",
+        "arms",
+        "rotors",
+        "eye"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolWingDroneA.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "audio": {
+        "author": "AuraOne"
+      },
+      "warnings": [
+        "no texture references detected",
+        "orientation metadata missing; facing direction cannot be validated until GLTF extras declare aura3d.orientation.forwardAxis"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-85a89a42c35ab35aa6c39a8e187080b3868c5f90f8c2425f3d97ed3dfedd7250"
+      },
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolWingDroneA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneA",
+        "width": 752,
+        "height": 600,
+        "checkedAt": "2026-08-28T18:41:53.813Z",
+        "sha256": "sha256-7e952eb436996bb9e355f8f1083c40227ed82e4ed6ba78521fb7f91af610ac24",
+        "assetHash": "sha256-85a89a42c35ab35aa6c39a8e187080b3868c5f90f8c2425f3d97ed3dfedd7250",
+        "nonBlankPixels": 451200,
+        "colorBuckets": 41,
+        "foregroundBounds": {
+          "x": 186,
+          "y": 256,
+          "width": 356,
+          "height": 159
+        }
+      },
+      "suitabilityReason": "patrolWingDroneA is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "derived": {
+        "url": "/aura-assets/patrolWingDroneA.c194ae7a.glb",
+        "hash": "sha256-c194ae7af0ff88079e1bc61235cacd30d33ac0513ca932a7554ca73a3b0b806b",
+        "mobileUrl": "/aura-assets/patrolWingDroneA.c194ae7a.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolWingDroneA.c194ae7a.collision.glb",
+        "profile": "hero-vehicle",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 1,
+            "bytesBefore": 9072,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "dedup",
+            "ms": 1,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "join",
+            "ms": 1,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "resize",
+            "ms": 0,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "tangents",
+            "ms": 2,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "lod",
+            "ms": 1,
+            "bytesBefore": 6864,
+            "bytesAfter": 10752
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 10752,
+            "bytesAfter": 10752
+          },
+          {
+            "step": "quantize",
+            "ms": 4,
+            "bytesBefore": 10752,
+            "bytesAfter": 3756
+          },
+          {
+            "step": "compress",
+            "ms": 2,
+            "bytesBefore": 3756,
+            "bytesAfter": 3756
+          },
+          {
+            "step": "ktx2",
+            "ms": 1,
+            "bytesBefore": 3756,
+            "bytesAfter": 3756
+          }
+        ],
+        "sourceHash": "sha256-85a89a42c35ab35aa6c39a8e187080b3868c5f90f8c2425f3d97ed3dfedd7250",
+        "outputPath": "public/aura-assets/patrolWingDroneA.c194ae7a.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 108,
+            "drawCalls": 4,
+            "gpuBytesByTier": {
+              "low": 9072,
+              "medium": 9072,
+              "high": 9072,
+              "ultra": 9072
+            },
+            "downloadBytes": 9072
+          },
+          "after": {
+            "triangles": 108,
+            "drawCalls": 4,
+            "gpuBytesByTier": {
+              "low": 3756,
+              "medium": 3756,
+              "high": 3756,
+              "ultra": 3756
+            },
+            "downloadBytes": 3756,
+            "fileBytes": 11140
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolWingDroneB",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/patrol-drone-b.glb",
+      "outputPath": "public/aura-assets/patrolWingDroneB.d3bc4133.glb",
+      "url": "/aura-assets/patrolWingDroneB.d3bc4133.glb",
+      "hash": "sha256-d3bc4133591fa9a6c6770217744b06ee9e3d9a3db626d7baecc141db10a4e6e2",
+      "sizeBytes": 12152,
+      "bounds": [
+        1.545,
+        0.6,
+        1.52
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.72,
+          -0.2,
+          -0.76
+        ],
+        "max": [
+          0.825,
+          0.4,
+          0.76
+        ],
+        "size": [
+          1.545,
+          0.6,
+          1.52
+        ],
+        "center": [
+          0.053,
+          0.1,
+          0
+        ],
+        "maxDimension": 1.545,
+        "grounded": false
+      },
+      "materials": [
+        "frame-material",
+        "arms-material",
+        "rotors-material",
+        "eye-material"
+      ],
+      "materialMetadata": [
+        {
+          "name": "frame-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "arms-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "rotors-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "eye-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 4,
+        "meshCount": 4,
+        "materialCount": 4,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "frame",
+          "arms",
+          "rotors",
+          "eye"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 4 nodes across 4 roots."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/patrol-drone-b.glb",
+        "sourcePage": "https://github.com/auraoneai/aura3d",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "AuraOne",
+        "sourceFamily": "aura3d-legacy",
+        "evidence": [
+          "Retired Patrol Wing source asset restored in-place from the Aura3D repository.",
+          "local-only legacy asset: originally authored for the retired AuraOne portfolio and curated in this repository; the in-repo file is the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T17:46:04.270Z",
+        "retrievedAt": "2026-10-13T21:28:25-07:00"
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+X",
+        "upAxis": "+Y",
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-d3bc4133591fa9a6c6770217744b06ee9e3d9a3db626d7baecc141db10a4e6e2",
+        "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+        "checkedAt": "2026-08-28T18:41:56.691Z",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneB",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolWingDroneB.png",
+          "sha256": "sha256-b80c1aa92bc9b0725a0a424b94f0c3a5921ba35a16476a93b6580828520c7744",
+          "assetHash": "sha256-d3bc4133591fa9a6c6770217744b06ee9e3d9a3db626d7baecc141db10a4e6e2",
+          "checkedAt": "2026-08-28T18:41:56.691Z",
+          "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneB"
+        },
+        "messages": [
+          "The original alternate Patrol Wing drone B is presented +Y-up and +X-forward; seeded pursuit and combat hit truth are separately route-tested."
+        ]
+      },
+      "nodeNames": [
+        "frame",
+        "arms",
+        "rotors",
+        "eye"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolWingDroneB.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "audio": {
+        "author": "AuraOne"
+      },
+      "warnings": [
+        "no texture references detected",
+        "orientation metadata missing; facing direction cannot be validated until GLTF extras declare aura3d.orientation.forwardAxis"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-d3bc4133591fa9a6c6770217744b06ee9e3d9a3db626d7baecc141db10a4e6e2"
+      },
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolWingDroneB.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingDroneB",
+        "width": 752,
+        "height": 600,
+        "checkedAt": "2026-08-28T18:41:56.691Z",
+        "sha256": "sha256-b80c1aa92bc9b0725a0a424b94f0c3a5921ba35a16476a93b6580828520c7744",
+        "assetHash": "sha256-d3bc4133591fa9a6c6770217744b06ee9e3d9a3db626d7baecc141db10a4e6e2",
+        "nonBlankPixels": 451200,
+        "colorBuckets": 38,
+        "foregroundBounds": {
+          "x": 168,
+          "y": 254,
+          "width": 390,
+          "height": 165
+        }
+      },
+      "suitabilityReason": "patrolWingDroneB is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "derived": {
+        "url": "/aura-assets/patrolWingDroneB.fb5255f1.glb",
+        "hash": "sha256-fb5255f1dbf2a594f882052695f5ccb760668e593be94959a3a87f959d95ba48",
+        "mobileUrl": "/aura-assets/patrolWingDroneB.fb5255f1.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolWingDroneB.fb5255f1.collision.glb",
+        "profile": "hero-vehicle",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 2,
+            "bytesBefore": 9072,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "dedup",
+            "ms": 2,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "join",
+            "ms": 1,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "resize",
+            "ms": 0,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "tangents",
+            "ms": 2,
+            "bytesBefore": 6864,
+            "bytesAfter": 6864
+          },
+          {
+            "step": "lod",
+            "ms": 3,
+            "bytesBefore": 6864,
+            "bytesAfter": 10752
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 10752,
+            "bytesAfter": 10752
+          },
+          {
+            "step": "quantize",
+            "ms": 5,
+            "bytesBefore": 10752,
+            "bytesAfter": 3756
+          },
+          {
+            "step": "compress",
+            "ms": 4,
+            "bytesBefore": 3756,
+            "bytesAfter": 3756
+          },
+          {
+            "step": "ktx2",
+            "ms": 0,
+            "bytesBefore": 3756,
+            "bytesAfter": 3756
+          }
+        ],
+        "sourceHash": "sha256-d3bc4133591fa9a6c6770217744b06ee9e3d9a3db626d7baecc141db10a4e6e2",
+        "outputPath": "public/aura-assets/patrolWingDroneB.fb5255f1.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 108,
+            "drawCalls": 4,
+            "gpuBytesByTier": {
+              "low": 9072,
+              "medium": 9072,
+              "high": 9072,
+              "ultra": 9072
+            },
+            "downloadBytes": 9072
+          },
+          "after": {
+            "triangles": 108,
+            "drawCalls": 4,
+            "gpuBytesByTier": {
+              "low": 3756,
+              "medium": 3756,
+              "high": 3756,
+              "ultra": 3756
+            },
+            "downloadBytes": 3756,
+            "fileBytes": 11144
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolWingPadBeacon",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/patrol-pad-beacon.glb",
+      "outputPath": "public/aura-assets/patrolWingPadBeacon.e91f8211.glb",
+      "url": "/aura-assets/patrolWingPadBeacon.e91f8211.glb",
+      "hash": "sha256-e91f821164182982b3223a1ba7055c74c76cf80ffc081140269aea7dcf3de0e4",
+      "sizeBytes": 9764,
+      "bounds": [
+        4.4,
+        0.54,
+        4.4
+      ],
+      "boundsMetadata": {
+        "min": [
+          -2.2,
+          -0.18,
+          -2.2
+        ],
+        "max": [
+          2.2,
+          0.36,
+          2.2
+        ],
+        "size": [
+          4.4,
+          0.54,
+          4.4
+        ],
+        "center": [
+          0,
+          0.09,
+          0
+        ],
+        "maxDimension": 4.4,
+        "grounded": false
+      },
+      "materials": [
+        "deck-material",
+        "ring-material",
+        "beacons-material"
+      ],
+      "materialMetadata": [
+        {
+          "name": "deck-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "ring-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "beacons-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 3,
+        "meshCount": 3,
+        "materialCount": 3,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "deck",
+          "ring",
+          "beacons"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 3 nodes across 3 roots."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/patrol-pad-beacon.glb",
+        "sourcePage": "https://github.com/auraoneai/aura3d",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "AuraOne",
+        "sourceFamily": "aura3d-legacy",
+        "evidence": [
+          "Retired Patrol Wing source asset restored in-place from the Aura3D repository.",
+          "local-only legacy asset: originally authored for the retired AuraOne portfolio and curated in this repository; the in-repo file is the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T17:46:04.916Z",
+        "retrievedAt": "2026-10-13T21:28:25-07:00"
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+X",
+        "upAxis": "+Y",
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-e91f821164182982b3223a1ba7055c74c76cf80ffc081140269aea7dcf3de0e4",
+        "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+        "checkedAt": "2026-08-24T04:37:36.705Z",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPadBeacon",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolWingPadBeacon.png",
+          "sha256": "sha256-80a0969f2194a7c5e4d996760b05551ba974ccd0821ccda0aa25be3a01c2fb3b",
+          "assetHash": "sha256-e91f821164182982b3223a1ba7055c74c76cf80ffc081140269aea7dcf3de0e4",
+          "checkedAt": "2026-08-24T04:37:36.705Z",
+          "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPadBeacon"
+        },
+        "messages": [
+          "The original Patrol Wing pad/beacon assembly is presented +Y-up; its pinned sensor radius, approach bounds, and touchdown classification are separately route-tested."
+        ]
+      },
+      "nodeNames": [
+        "deck",
+        "ring",
+        "beacons"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolWingPadBeacon.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "audio": {
+        "author": "AuraOne"
+      },
+      "warnings": [
+        "no texture references detected",
+        "orientation metadata missing; facing direction cannot be validated until GLTF extras declare aura3d.orientation.forwardAxis"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-e91f821164182982b3223a1ba7055c74c76cf80ffc081140269aea7dcf3de0e4"
+      },
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolWingPadBeacon.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPadBeacon",
+        "width": 752,
+        "height": 600,
+        "checkedAt": "2026-08-24T04:37:36.705Z",
+        "sha256": "sha256-80a0969f2194a7c5e4d996760b05551ba974ccd0821ccda0aa25be3a01c2fb3b",
+        "assetHash": "sha256-e91f821164182982b3223a1ba7055c74c76cf80ffc081140269aea7dcf3de0e4",
+        "nonBlankPixels": 451200,
+        "colorBuckets": 28,
+        "foregroundBounds": {
+          "x": 112,
+          "y": 152,
+          "width": 519,
+          "height": 254
+        }
+      },
+      "suitabilityReason": "patrolWingPadBeacon is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "derived": {
+        "url": "/aura-assets/patrolWingPadBeacon.0e1cfa73.glb",
+        "hash": "sha256-0e1cfa734fc84170aca5e18c393ed66959a2ea6fb55d2c944a9c88a6dee45c21",
+        "mobileUrl": "/aura-assets/patrolWingPadBeacon.0e1cfa73.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolWingPadBeacon.0e1cfa73.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 2,
+            "bytesBefore": 7392,
+            "bytesAfter": 4896
+          },
+          {
+            "step": "dedup",
+            "ms": 2,
+            "bytesBefore": 4896,
+            "bytesAfter": 4896
+          },
+          {
+            "step": "join",
+            "ms": 1,
+            "bytesBefore": 4896,
+            "bytesAfter": 4896
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 4896,
+            "bytesAfter": 4896
+          },
+          {
+            "step": "resize",
+            "ms": 1,
+            "bytesBefore": 4896,
+            "bytesAfter": 4896
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 4896,
+            "bytesAfter": 4896
+          },
+          {
+            "step": "lod",
+            "ms": 2,
+            "bytesBefore": 4896,
+            "bytesAfter": 7008
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 7008,
+            "bytesAfter": 7008
+          },
+          {
+            "step": "quantize",
+            "ms": 6,
+            "bytesBefore": 7008,
+            "bytesAfter": 2712
+          },
+          {
+            "step": "compress",
+            "ms": 3,
+            "bytesBefore": 2712,
+            "bytesAfter": 2712
+          },
+          {
+            "step": "ktx2",
+            "ms": 0,
+            "bytesBefore": 2712,
+            "bytesAfter": 2712
+          }
+        ],
+        "sourceHash": "sha256-e91f821164182982b3223a1ba7055c74c76cf80ffc081140269aea7dcf3de0e4",
+        "outputPath": "public/aura-assets/patrolWingPadBeacon.0e1cfa73.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 88,
+            "drawCalls": 3,
+            "gpuBytesByTier": {
+              "low": 7392,
+              "medium": 7392,
+              "high": 7392,
+              "ultra": 7392
+            },
+            "downloadBytes": 7392
+          },
+          "after": {
+            "triangles": 88,
+            "drawCalls": 3,
+            "gpuBytesByTier": {
+              "low": 2712,
+              "medium": 2712,
+              "high": 2712,
+              "ultra": 2712
+            },
+            "downloadBytes": 2712,
+            "fileBytes": 7312
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    },
+    {
+      "id": "patrolWingPlane",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/patrol-plane.glb",
+      "outputPath": "public/aura-assets/patrolWingPlane.59b5f485.glb",
+      "url": "/aura-assets/patrolWingPlane.59b5f485.glb",
+      "hash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade",
+      "sizeBytes": 22952,
+      "bounds": [
+        2.96,
+        0.88,
+        3.56
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1.44,
+          -0.3,
+          -1.78
+        ],
+        "max": [
+          1.52,
+          0.58,
+          1.78
+        ],
+        "size": [
+          2.96,
+          0.88,
+          3.56
+        ],
+        "center": [
+          0.04,
+          0.14,
+          0
+        ],
+        "maxDimension": 3.56,
+        "grounded": false
+      },
+      "materials": [
+        "fuselage-material",
+        "canopy-material",
+        "wing-material",
+        "trim-material",
+        "tail-material",
+        "engines-material"
+      ],
+      "materialMetadata": [
+        {
+          "name": "fuselage-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "canopy-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "wing-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "trim-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "tail-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        },
+        {
+          "name": "engines-material",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 6,
+        "meshCount": 6,
+        "materialCount": 6,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "fuselage",
+          "canopy",
+          "wing",
+          "trim",
+          "tail",
+          "engines"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 6 nodes across 6 roots."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/patrol-plane.glb",
+        "sourcePage": "https://github.com/auraoneai/aura3d",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "AuraOne",
+        "sourceFamily": "aura3d-legacy",
+        "evidence": [
+          "Retired Patrol Wing source asset restored in-place from the Aura3D repository.",
+          "local-only legacy asset: originally authored for the retired AuraOne portfolio and curated in this repository; the in-repo file is the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T17:46:05.560Z",
+        "retrievedAt": "2026-10-13T21:28:25-07:00"
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+X",
+        "upAxis": "+Y",
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade",
+        "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+        "checkedAt": "2026-08-28T18:41:50.899Z",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPlane",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/patrolWingPlane.png",
+          "sha256": "sha256-507dcb104ffa25b1698b589785c614908d992904ae7ef302b384e27a6c5ad077",
+          "assetHash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade",
+          "checkedAt": "2026-08-28T18:41:50.899Z",
+          "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPlane"
+        },
+        "messages": [
+          "The original Patrol Wing cream/red aircraft is presented +Y-up with its authored nose facing +X. Route-local arcade response, collision, and landing classification are separately tested; this probe makes no aerodynamic claim."
+        ]
+      },
+      "nodeNames": [
+        "fuselage",
+        "canopy",
+        "wing",
+        "trim",
+        "tail",
+        "engines"
+      ],
+      "thumbnailUrl": "/aura-assets/patrolWingPlane.thumb.png",
+      "quality": "candidate",
+      "role": "vehicle",
+      "audio": {
+        "author": "AuraOne"
+      },
+      "warnings": [
+        "no texture references detected",
+        "orientation metadata missing; facing direction cannot be validated until GLTF extras declare aura3d.orientation.forwardAxis"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade"
+      },
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/patrolWingPlane.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+        "route": "tests/browser/showcase-release-asset-probe-harness?asset=patrolWingPlane",
+        "width": 752,
+        "height": 600,
+        "checkedAt": "2026-08-28T18:41:50.899Z",
+        "sha256": "sha256-507dcb104ffa25b1698b589785c614908d992904ae7ef302b384e27a6c5ad077",
+        "assetHash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade",
+        "nonBlankPixels": 451200,
+        "colorBuckets": 40,
+        "foregroundBounds": {
+          "x": 197,
+          "y": 250,
+          "width": 338,
+          "height": 127
+        }
+      },
+      "suitabilityReason": "patrolWingPlane is used as a drivable vehicle subject in this route, with inspected footprint, forward orientation evidence requirements, and dimensions appropriate for vehicle placement and motion.",
+      "derived": {
+        "url": "/aura-assets/patrolWingPlane.c517acd1.glb",
+        "hash": "sha256-c517acd19a87014ed4abf96e15cfbd2f1a27449c3b19ce0c76d00dc04a3b58bb",
+        "mobileUrl": "/aura-assets/patrolWingPlane.c517acd1.mobile.glb",
+        "collisionUrl": "/aura-assets/patrolWingPlane.c517acd1.collision.glb",
+        "profile": "hero-vehicle",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 2,
+            "bytesBefore": 18480,
+            "bytesAfter": 13656
+          },
+          {
+            "step": "dedup",
+            "ms": 1,
+            "bytesBefore": 13656,
+            "bytesAfter": 13512
+          },
+          {
+            "step": "join",
+            "ms": 1,
+            "bytesBefore": 13512,
+            "bytesAfter": 13656
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 13656,
+            "bytesAfter": 13656
+          },
+          {
+            "step": "resize",
+            "ms": 0,
+            "bytesBefore": 13656,
+            "bytesAfter": 13656
+          },
+          {
+            "step": "tangents",
+            "ms": 2,
+            "bytesBefore": 13656,
+            "bytesAfter": 13656
+          },
+          {
+            "step": "lod",
+            "ms": 2,
+            "bytesBefore": 13656,
+            "bytesAfter": 21576
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 21576,
+            "bytesAfter": 21576
+          },
+          {
+            "step": "quantize",
+            "ms": 4,
+            "bytesBefore": 21576,
+            "bytesAfter": 7344
+          },
+          {
+            "step": "compress",
+            "ms": 3,
+            "bytesBefore": 7344,
+            "bytesAfter": 7344
+          },
+          {
+            "step": "ktx2",
+            "ms": 0,
+            "bytesBefore": 7344,
+            "bytesAfter": 7344
+          }
+        ],
+        "sourceHash": "sha256-59b5f48521f44ec5c56ce95b3d58a4e8c9eb99d7b02e0a36a44429631df09ade",
+        "outputPath": "public/aura-assets/patrolWingPlane.c517acd1.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 220,
+            "drawCalls": 6,
+            "gpuBytesByTier": {
+              "low": 18480,
+              "medium": 18480,
+              "high": 18480,
+              "ultra": 18480
+            },
+            "downloadBytes": 18480
+          },
+          "after": {
+            "triangles": 220,
+            "drawCalls": 6,
+            "gpuBytesByTier": {
+              "low": 7344,
+              "medium": 7344,
+              "high": 7344,
+              "ultra": 7344
+            },
+            "downloadBytes": 7344,
+            "fileBytes": 17704
+          }
+        }
+      },
+      "artDirection": "patrol-wing-aviation-pbr"
+    }
+  ]
+}

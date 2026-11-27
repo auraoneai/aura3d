@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:54.224Z",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankBrassLamp",
+    "renderedProbe": {
+      "url": "../../tests/reports/bank-shot/release-asset-probes/bankBrassLamp.png",
+      "sha256": "sha256-66ed3136706efc1d4694ee27495442bfdd538793f10a9afc82ab5a78704c0d97",
+      "assetHash": "sha256-7b8da4d2e06fa0dcda4e5794e8a1cb33c055cd910b336893f2af18dec8f0938f",
+      "checkedAt": "2026-11-26T06:32:54.224Z",
+      "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankBrassLamp"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

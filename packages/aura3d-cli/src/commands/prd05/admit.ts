@@ -24,7 +24,7 @@ import { runAdmissionGates, type AdmissionEntryContext, type AdmissionMeasured, 
 import { admissionModelFromGltf, readAdmissionGltf, type AdmissionGltfJson } from "../../admission/glb.js";
 import type { AdmissionModel } from "../../admission/gates.js";
 import { profileForRole } from "../../admission/profiles.js";
-import { measureTexelDensity } from "../../admission/texel.js";
+import { measureTexelDensityGlb } from "../../admission/texel.js";
 import { measureTextureSanity } from "../../admission/textureStats.js";
 
 export interface AdmitOptions {
@@ -72,7 +72,7 @@ export async function measureAdmissionInputs(projectDir: string, entry: AuraCliA
   const profile = profileForRole(entry.role, model.boundsSize);
   const camera = entry.gameplayCamera ?? profile?.gameplayCamera;
   const texelDensity = camera
-    ? measureTexelDensity(json, bin, {
+    ? await measureTexelDensityGlb(glbPath, {
         distance: camera.distance,
         fovDegrees: camera.fovDegrees,
         viewportWidth: 1920,
@@ -80,7 +80,7 @@ export async function measureAdmissionInputs(projectDir: string, entry: AuraCliA
       })
     : undefined;
   const texelDensityMobile = camera
-    ? measureTexelDensity(json, bin, {
+    ? await measureTexelDensityGlb(glbPath, {
         distance: camera.distance,
         fovDegrees: camera.fovDegrees,
         viewportWidth: 390,

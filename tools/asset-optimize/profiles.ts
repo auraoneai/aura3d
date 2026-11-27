@@ -10,7 +10,7 @@
 import type { AssetOptimizeProfile, ColliderKind, Ktx2Codec } from "./types.js";
 
 export type AssetOptimizeProfileId =
-  | "hero-character" | "npc-character" | "hero-vehicle" | "traffic-vehicle"
+  | "hero-character" | "npc-character" | "crowd-character" | "hero-vehicle" | "traffic-vehicle"
   | "product" | "weapon" | "prop-large" | "prop-small"
   | "world-chunk" | "track" | "backdrop" | "hdri" | "proxy";
 
@@ -45,6 +45,10 @@ function profile(
 export const ASSET_OPTIMIZE_PROFILES: Record<AssetOptimizeProfileId, AssetOptimizeProfile> = {
   "hero-character": profile("hero-character", ["hero", "character"], [5000, 25000, 60000], [1, 0.5, 0.25], [0.25, 0.08, 0.02], "uastc", "uastc", 2048, { quantize: false }, "capsule"),
   "npc-character": profile("npc-character", ["character", "enemy"], [2000, 10000, 25000], [1, 0.5, 0.2], [0.25, 0.08, 0.02], "etc1s", "etc1s", 1024, { quantize: false }, "capsule"),
+  // Instanced crowds (hundreds of live LOD0 instances, e.g. neon-swarm finale):
+  // the floor stays at the npc-character admission floor (2000), so the CLI
+  // admission G1 band for role "enemy" still applies unchanged.
+  "crowd-character": profile("crowd-character", ["character", "enemy"], [2000, 2200, 2500], [1, 0.5], [0.25, 0.08], "etc1s", "etc1s", 512, { quantize: false }, "capsule"),
   "hero-vehicle": profile("hero-vehicle", ["vehicle"], [8000, 40000, 80000], [1, 0.5, 0.2, 0.08], [0.25, 0.08, 0.02, 0.005], "uastc", "uastc", 2048, { quantize: true }, "convex"),
   "traffic-vehicle": profile("traffic-vehicle", ["vehicle"], [3000, 12000, 25000], [1, 0.4, 0.12], [0.25, 0.08, 0.02], "etc1s", "etc1s", 1024, { quantize: true }, "convex"),
   product: profile("product", ["prop"], [10000, 60000, 150000], [1, 0.5], [0.25, 0.08], "uastc", "uastc", 2048, { quantize: true }, "none", { ultraMaxSize: 4096 }),
@@ -75,6 +79,10 @@ export function profileForRole(role: string | undefined, bounds?: readonly [numb
       return ASSET_OPTIMIZE_PROFILES["npc-character"];
     case "vehicle":
       return ASSET_OPTIMIZE_PROFILES["hero-vehicle"];
+    case "product":
+      return ASSET_OPTIMIZE_PROFILES.product;
+    case "weapon":
+      return ASSET_OPTIMIZE_PROFILES.weapon;
     case "world":
       return ASSET_OPTIMIZE_PROFILES["world-chunk"];
     case "environment":

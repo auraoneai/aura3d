@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-6c43f9e1c341b0aaa0dee159fa70cac33828aad4c9b57b9c78f9ef84bc5e0e6b",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-09-01T13:35:44.518Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopDefender",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/rooftopDefender.png",
+      "sha256": "sha256-df5364d4c9a70f28e997825615f383df9659f125a0313d48b07290df1203a7b6",
+      "assetHash": "sha256-6c43f9e1c341b0aaa0dee159fa70cac33828aad4c9b57b9c78f9ef84bc5e0e6b",
+      "checkedAt": "2026-09-01T13:35:44.518Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=rooftopDefender"
+    },
+    "messages": [
+      "The hash-bound CC-BY-4.0 Rooftop Buckets defender derivative is presented +Y-up and front-facing. Its 191-joint skin and Plant, Telegraph, Jump, and Contest clips are retained as authored deformation evidence; root placement, telegraph timing, collision, and scoring remain route-local."
+    ]
+  }
+}

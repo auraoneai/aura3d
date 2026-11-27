@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/bank-shot/release-asset-probes/bankChalkSet.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankChalkSet",
+    "checkedAt": "2026-11-26T06:32:57.371Z",
+    "sha256": "sha256-14b32a0666194c63e896df2e64f68871381b30d0a1fb7914522f1e4a159ebaef",
+    "assetHash": "sha256-aa1f712016b76acf8682e5319ac1071efacfc22dd6580bc0706d51d8bed5f17c",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 451748,
+    "colorBuckets": 40,
+    "foregroundBounds": {
+      "x": 164,
+      "y": 39,
+      "width": 488,
+      "height": 448
+    }
+  },
+  "evidence": {
+    "id": "bankChalkSet",
+    "hash": "sha256-aa1f712016b76acf8682e5319ac1071efacfc22dd6580bc0706d51d8bed5f17c",
+    "route": "tests/browser/r17-probe-bank-shot-harness?asset=bankChalkSet",
+    "foregroundBounds": {
+      "x": 164,
+      "y": 39,
+      "width": 488,
+      "height": 448
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

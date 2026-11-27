@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:48:46.282Z",
+    "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolFuelProp",
+    "renderedProbe": {
+      "url": "../../tests/reports/patrol-wing/release-asset-probes/patrolFuelProp.png",
+      "sha256": "sha256-e3607bbc0b44786100e565a1eb102157ab95861eb8c5f12976d744dd434a62c0",
+      "assetHash": "sha256-ee92252d7254e0565cb3639df5820fcefed7dae3e6386d1b5763c8eb256ed50a",
+      "checkedAt": "2026-11-26T06:48:46.282Z",
+      "route": "tests/browser/r17-probe-patrol-wing-harness?asset=patrolFuelProp"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "bank-shot",
+  "key": "bankLoungeChair",
+  "generatedAt": "2026-11-25T16:03:39.445Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21369-fc04-7c72-a689-664ec29f3632",
+      "prompt": "walnut leather billiards hall lounge chair, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2136c-4583-7fe0-9d73-88f0fb6c997a",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 980122,
+        "num_faces": 1960308,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "walnut leather billiards hall lounge chair, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 1.1
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 1.118,
+    "size": [
+      1.118,
+      1.1,
+      1.068
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 2858156,
+    "after": 1767876
+  },
+  "finalGlb": "assets/idol/bankLoungeChair.glb",
+  "sizeBytes": 1767876,
+  "preview": ".aura3d/fal/bank-shot/bankLoungeChair/views.png",
+  "work": ".aura3d/fal/bank-shot/bankLoungeChair",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

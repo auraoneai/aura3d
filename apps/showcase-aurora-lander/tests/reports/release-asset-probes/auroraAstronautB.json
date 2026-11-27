@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/aurora-lander/release-asset-probes/auroraAstronautB.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraAstronautB",
+    "checkedAt": "2026-11-26T06:17:55.397Z",
+    "sha256": "sha256-79b6c91ce226ab782339845238af638877bd28c2027c43c1424dfbdc8199efe1",
+    "assetHash": "sha256-445c79249cd3953dbaeaf515cf2ce903b0449d22652065878a2ae8b670d39f4d",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 470491,
+    "colorBuckets": 24,
+    "foregroundBounds": {
+      "x": 194,
+      "y": 0,
+      "width": 438,
+      "height": 442
+    }
+  },
+  "evidence": {
+    "id": "auroraAstronautB",
+    "hash": "sha256-445c79249cd3953dbaeaf515cf2ce903b0449d22652065878a2ae8b670d39f4d",
+    "route": "tests/browser/r17-probe-aurora-lander-harness?asset=auroraAstronautB",
+    "foregroundBounds": {
+      "x": 194,
+      "y": 0,
+      "width": 438,
+      "height": 442
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 90,
+      "height": 140
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

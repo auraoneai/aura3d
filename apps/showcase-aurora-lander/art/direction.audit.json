@@ -1,0 +1,618 @@
+{
+  "schema": "aura3d.art-direction-audit/1",
+  "source": "apps/showcase-aurora-lander/art/direction.ts",
+  "sourceSha256": "f33721b69a7920b1abec7e0eb9dd5d847310d790f09084b821c306bf928d5aaa",
+  "id": "showcase-aurora-lander",
+  "genre": "lander",
+  "signatureEffect": "Aurora ribbons drifting over a starfield night sky while the nozzle exhaust casts a moving light across icy regolith.",
+  "palette": {
+    "primary": [
+      "#050a18",
+      "#0c1a33",
+      "#26426b",
+      "#9fd8ff"
+    ],
+    "accent": "#46e0a0",
+    "reservedObjective": "#59d7ff"
+  },
+  "environment": {
+    "hdri": "k1-starfield",
+    "background": "hdri"
+  },
+  "violations": [],
+  "snapshot": {
+    "lights": [
+      {
+        "type": "directional",
+        "shadow": true,
+        "intensity": 1.7
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 1.8
+      },
+      {
+        "type": "point",
+        "shadow": false,
+        "intensity": 1.5
+      }
+    ],
+    "hasAmbient": false,
+    "environment": {
+      "kind": "preset",
+      "background": true
+    },
+    "models": [
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraResearchModule",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraCargoCrate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraCargoCrate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraResearchModule",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraCargoCrate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraCargoCrate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraBeacon",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraResearchModule",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraCargoCrate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraCargoCrate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraLanderB",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "auroraAstronautA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
+    "materials": [
+      {
+        "name": "aurora ribbon 0",
+        "node": "aurora-ribbon-0",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "aurora ribbon 1",
+        "node": "aurora-ribbon-1",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "name": "aurora ribbon 2",
+        "node": "aurora-ribbon-2",
+        "emissiveIntensity": 1.35,
+        "practical": true
+      },
+      {
+        "node": "terrain-site-1",
+        "practical": false
+      },
+      {
+        "name": "pad brushed titanium",
+        "node": "site-1-landing-deck",
+        "practical": false
+      },
+      {
+        "name": "pad emerald guidance",
+        "node": "site-1-outer-pad-ring",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "pad cyan guidance",
+        "node": "site-1-inner-pad-ring",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-1-glacial-spire-0",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-1-glacial-spire-1",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-1-glacial-spire-2",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-1-glacial-spire-3",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-1-glacial-spire-4",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-1-glacial-spire-5",
+        "practical": false
+      },
+      {
+        "node": "terrain-site-2",
+        "practical": false
+      },
+      {
+        "name": "pad brushed titanium",
+        "node": "site-2-landing-deck",
+        "practical": false
+      },
+      {
+        "name": "pad emerald guidance",
+        "node": "site-2-outer-pad-ring",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "pad cyan guidance",
+        "node": "site-2-inner-pad-ring",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-2-glacial-spire-0",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-2-glacial-spire-1",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-2-glacial-spire-2",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-2-glacial-spire-3",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-2-glacial-spire-4",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-2-glacial-spire-5",
+        "practical": false
+      },
+      {
+        "node": "terrain-site-3",
+        "practical": false
+      },
+      {
+        "name": "pad brushed titanium",
+        "node": "site-3-landing-deck",
+        "practical": false
+      },
+      {
+        "name": "pad emerald guidance",
+        "node": "site-3-outer-pad-ring",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      },
+      {
+        "name": "pad cyan guidance",
+        "node": "site-3-inner-pad-ring",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-3-glacial-spire-0",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-3-glacial-spire-1",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-3-glacial-spire-2",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-3-glacial-spire-3",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-3-glacial-spire-4",
+        "practical": false
+      },
+      {
+        "name": "blue slate spire",
+        "node": "site-3-glacial-spire-5",
+        "practical": false
+      },
+      {
+        "name": "ghost cyan hologram",
+        "node": "ghost lander hologram",
+        "emissiveIntensity": 1.5,
+        "practical": true
+      },
+      {
+        "name": "main exhaust",
+        "node": "main exhaust plume",
+        "emissiveIntensity": 3.2,
+        "practical": true
+      },
+      {
+        "name": "prediction marker",
+        "node": "prediction landing marker",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "pad emerald guidance",
+        "node": "pad touchdown ring",
+        "emissiveIntensity": 2.1,
+        "practical": true
+      }
+    ],
+    "drawCalls": 0
+  },
+  "direction": {
+    "id": "showcase-aurora-lander",
+    "genre": "lander",
+    "fantasy": "Night landing on an icy moon under a moving aurora; the exhaust lights the regolith.",
+    "rebuildTier": "S-world",
+    "wave": 3,
+    "references": [
+      {
+        "file": "references/aurora-sky.json",
+        "source": "shipped comparable: aurora-lit night skies (Death Stranding north / FS night ops)",
+        "licence": "reference-only",
+        "why": "Moving aurora ribbons over a star field — the game's title promise — read the K1 starfield targets"
+      },
+      {
+        "file": "references/icy-regolith.json",
+        "source": "shipped comparable: icy moon surfaces (Moon in Kerbal / Deliver Us Mars surface runs)",
+        "licence": "reference-only",
+        "why": "Triplanar regolith/ice albedo + normal + detail layering the far-ring terrain is built from"
+      },
+      {
+        "file": "references/lander-craft.json",
+        "source": "admitted auroraLanderProbe GLB (460 tris) to be replaced by a panel-lined 3-5k lander",
+        "licence": "reference-only",
+        "why": "Panel-lined descent craft silhouette with nozzle assembly — the hero body every shot frames"
+      }
+    ],
+    "palette": {
+      "primary": [
+        "#050a18",
+        "#0c1a33",
+        "#26426b",
+        "#9fd8ff"
+      ],
+      "accent": "#46e0a0",
+      "reservedObjective": "#59d7ff"
+    },
+    "lighting": {
+      "key": {
+        "type": "directional",
+        "colorTemperatureK": 6500,
+        "shadow": true
+      },
+      "fill": "ibl",
+      "practicals": 2,
+      "environment": {
+        "hdri": "k1-starfield",
+        "background": "hdri"
+      },
+      "exposureEV": -0.2
+    },
+    "framing": {
+      "rig": "altitude",
+      "subjectHeightFraction": [
+        0.08,
+        0.12
+      ],
+      "fovDeg": [
+        35,
+        50
+      ],
+      "mobile": "landscape"
+    },
+    "assets": [
+      {
+        "role": "vehicle",
+        "assetKey": "auroraLanderB",
+        "minTriangles": 2000,
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "character",
+        "assetKey": "auroraAstronautA",
+        "minTriangles": 2000,
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "auroraBeacon",
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "set-dressing",
+        "assetKey": "auroraResearchModule",
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "auroraCargoCrate",
+        "maxTriangles": 30000,
+        "textureSet": "BC+N",
+        "maxTextureSize": 2048
+      }
+    ],
+    "vfx": [
+      {
+        "event": "thrust-plume",
+        "kind": "cone"
+      },
+      {
+        "event": "ground-dust",
+        "kind": "burst"
+      },
+      {
+        "event": "snow-drift",
+        "kind": "ambient"
+      },
+      {
+        "event": "crash-debris",
+        "kind": "burst",
+        "flipbook": "k9-debris"
+      },
+      {
+        "event": "touchdown-shockwave",
+        "kind": "ring"
+      }
+    ],
+    "audio": [
+      {
+        "event": "throttle",
+        "cue": "thruster-rpm",
+        "variants": 3
+      },
+      {
+        "event": "wind",
+        "cue": "high-altitude-wind-bed",
+        "variants": 1
+      },
+      {
+        "event": "touchdown",
+        "cue": "landing-thud",
+        "variants": 3
+      },
+      {
+        "event": "crash",
+        "cue": "hull-crunch",
+        "variants": 2
+      },
+      {
+        "event": "success",
+        "cue": "pad-stinger",
+        "variants": 1
+      }
+    ],
+    "signatureEffect": "Aurora ribbons drifting over a starfield night sky while the nozzle exhaust casts a moving light across icy regolith.",
+    "standIns": [
+      {
+        "feature": "K1 starfield + aurora ribbon layer",
+        "file": "src/main.ts",
+        "request": "R-14-13",
+        "removeWhen": "starfield sky + aurora preset admitted"
+      },
+      {
+        "feature": "K3 regolith splat + far rings",
+        "file": "src/main.ts",
+        "request": "R-14-13",
+        "removeWhen": "K3 terrain splat admitted"
+      },
+      {
+        "feature": "panel-lined lander + pad beacons",
+        "file": "src/main.ts",
+        "request": "R-14-07",
+        "removeWhen": "K7 lander craft admitted"
+      },
+      {
+        "feature": "K8 thruster loop set",
+        "file": "src/main.ts",
+        "request": "R-14-09",
+        "removeWhen": "K8 thruster clips admitted"
+      }
+    ],
+    "criticalCategories": [
+      "environment_world",
+      "atmospheric_effects",
+      "vfx"
+    ],
+    "tiers": {
+      "low": {
+        "particles": 300,
+        "shadowMap": 1024,
+        "cascades": 2,
+        "textureMax": 1024
+      },
+      "medium": {
+        "particles": 600,
+        "shadowMap": 2048,
+        "cascades": 3,
+        "textureMax": 2048
+      },
+      "high": {
+        "particles": 1000,
+        "shadowMap": 2048,
+        "cascades": 3,
+        "textureMax": 2048
+      },
+      "ultra": {
+        "particles": 1800,
+        "shadowMap": 4096,
+        "cascades": 4,
+        "textureMax": 4096
+      }
+    }
+  }
+}

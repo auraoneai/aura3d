@@ -1,0 +1,60 @@
+{
+  "schema": "aura3d-showcase-release-asset-probe/1.0",
+  "generatedAt": "2026-09-02T01:51:19.757Z",
+  "screenshotPath": "tests/reports/showcase-release-asset-probes/pulseTerminalSentry.png",
+  "renderedProbe": {
+    "url": "tests/reports/showcase-release-asset-probes/pulseTerminalSentry.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine showcase release asset probe",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=pulseTerminalSentry",
+    "width": 752,
+    "height": 600,
+    "checkedAt": "2026-09-02T01:51:19.757Z",
+    "sha256": "sha256-a3ee8fe00278fc67146745725e76772a78ed90a513c1ae6770aafc3e0f198343",
+    "assetHash": "sha256-0d38226c385a82c58b83554bcb240bf376ee4bf4f2430b90372eacc521b7ad61",
+    "nonBlankPixels": 447776,
+    "colorBuckets": 106,
+    "foregroundBounds": {
+      "x": 202,
+      "y": 196,
+      "width": 393,
+      "height": 342
+    }
+  },
+  "evidence": {
+    "imports": [
+      "@aura3d/engine",
+      "../../src/aura-assets"
+    ],
+    "renderer": "createAuraApp",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=pulseTerminalSentry",
+    "asset": {
+      "id": "pulseTerminalSentry",
+      "typed": "assets.pulseTerminalSentry",
+      "url": "/aura-assets/pulseTerminalSentry.0d38226c.glb",
+      "hash": "sha256-0d38226c385a82c58b83554bcb240bf376ee4bf4f2430b90372eacc521b7ad61"
+    },
+    "diagnostics": {
+      "runtimeBackend": "production-runtime",
+      "drawCalls": 132,
+      "renderSize": [
+        752,
+        600
+      ]
+    },
+    "pixels": {
+      "canvasWidth": 752,
+      "canvasHeight": 600,
+      "nonBackgroundPixels": 46187,
+      "colorBuckets": 320,
+      "foregroundBounds": {
+        "x": 202,
+        "y": 196,
+        "width": 393,
+        "height": 342
+      }
+    },
+    "pass": true,
+    "failures": []
+  }
+}

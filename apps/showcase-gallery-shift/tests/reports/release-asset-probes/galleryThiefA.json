@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/gallery-shift/release-asset-probes/galleryThiefA.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryThiefA",
+    "checkedAt": "2026-11-26T06:49:27.357Z",
+    "sha256": "sha256-dab1438041f5102b5777aceb15b40a8e73bad167b8f63eefdbc7460509d33d5c",
+    "assetHash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 466285,
+    "colorBuckets": 17,
+    "foregroundBounds": {
+      "x": 200,
+      "y": 0,
+      "width": 431,
+      "height": 438
+    }
+  },
+  "evidence": {
+    "id": "galleryThiefA",
+    "hash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryThiefA",
+    "foregroundBounds": {
+      "x": 200,
+      "y": 0,
+      "width": 431,
+      "height": 438
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 90,
+      "height": 140
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

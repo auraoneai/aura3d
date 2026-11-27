@@ -13,9 +13,9 @@ Built for agent-written browser 3D; people who write it by hand use the same API
 
 [![Apex Overdrive, a browser racing game built with Aura3D](https://raw.githubusercontent.com/auraoneai/aura3d/main/evidence/apex-overdrive/screens/final/1280-05-boost.jpg)](https://aura3d.auraone.ai/apps/showcase-roadster-rush/)
 
-*Apex Overdrive, one of the 31 games built with Aura3D. [Play it in your browser](https://aura3d.auraone.ai/apps/showcase-roadster-rush/).*
+*Apex Overdrive, one of the 48 games built with Aura3D. [Play it in your browser](https://aura3d.auraone.ai/apps/showcase-roadster-rush/).*
 
-**[Website](https://aura3d.auraone.ai)** · **[Docs](https://aura3d.auraone.ai/docs/)** · **[Play the 31 games](https://aura3d.auraone.ai/apps/showcase-index/)** · **[Aura3D vs three.js](https://aura3d.auraone.ai/docs/aura3d-vs-threejs)** · **[llms.txt](https://aura3d.auraone.ai/llms.txt)** · **[npm](https://www.npmjs.com/package/@aura3d/engine)**
+**[Website](https://aura3d.auraone.ai)** · **[Docs](https://aura3d.auraone.ai/docs/)** · **[Play the 48 games](https://aura3d.auraone.ai/apps/showcase-index/)** · **[Aura3D vs three.js](https://aura3d.auraone.ai/docs/aura3d-vs-threejs)** · **[llms.txt](https://aura3d.auraone.ai/llms.txt)** · **[npm](https://www.npmjs.com/package/@aura3d/engine)**
 
 A lit, shadowed, framed product with orbit controls, in 10 lines:
 
@@ -68,7 +68,7 @@ three.js is a rendering library: you assemble loaders, controls, post-processing
 
 - **Less code.** In the five-scene benchmark, Aura3D scene code is shorter in 4 of 5 scenes (PBR viewer 24 vs 49 lines, forest 49 vs 71, skinned character 45 vs 62, game loop 61 vs 82), with 1 import module instead of up to 8 ([results](https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md)).
 - **Agents write it well.** The same AI model built the same eight scenes three times with each engine (measured on Aura3D 5.5.1 against three.js 0.185.1). The Aura3D apps came out 17% shorter (median 270 lines against 326), passed the same functional checks, and a blind visual judge picked the Aura3D frame in 13 of 24 pairs ([results](https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS-agent-authoring-c1-5.5.1.md)).
-- **31 playable games** run on it, all on WebGPU by default with WebGL2 fallback and worker rendering ([showcase](https://aura3d.auraone.ai/apps/showcase-index/)).
+- **48 playable games** run on it; the original 31 run on WebGPU by default with WebGL2 fallback and worker rendering ([showcase](https://aura3d.auraone.ai/apps/showcase-index/)).
 
 Full comparison with sources: [`docs/aura3d-vs-threejs.md`](https://github.com/auraoneai/aura3d/blob/main/docs/aura3d-vs-threejs.md). Porting a three.js project: [`docs/migration/from-threejs.md`](https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md).
 
@@ -92,7 +92,7 @@ Full comparison with sources: [`docs/aura3d-vs-threejs.md`](https://github.com/a
 
 **Game kit (`@aura3d/engine/game`)**
 - `createGame` (lifecycle, pause, results, DOM HUD, touch), `createFixedStepLoop`, seeded replay and QA hooks, Rapier physics, audio cue banks.
-- Kits taken from the 31 live games: `?autoplay=1` (the computer plays to the results screen, then loops), render interpolation between fixed steps, hit-stop and camera shake, procedural sound effects, and flipbook VFX sheets with no image files.
+- Kits taken from the 48 live games: `?autoplay=1` (the computer plays to the results screen, then loops), render interpolation between fixed steps, hit-stop and camera shake, procedural sound effects, and flipbook VFX sheets with no image files.
 
 **Tooling**
 - `aura3d help --json` lists every command and flag; `doctor`, `validate`, `render`, `look capture` and `look lint` for checking a scene; `check-deploy` before you ship.

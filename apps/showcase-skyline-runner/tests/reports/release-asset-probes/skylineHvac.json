@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/skyline-runner/release-asset-probes/skylineHvac.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineHvac",
+    "checkedAt": "2026-11-26T06:04:25.821Z",
+    "sha256": "sha256-01ece9c784db33d2f9b122667b357446b06daad520c8591e9868915dac841cb8",
+    "assetHash": "sha256-858cdc1b444866403cc5e56efb7142de94398c36ed89191986d0c1efb71c8ffa",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 435151,
+    "colorBuckets": 19,
+    "foregroundBounds": {
+      "x": 149,
+      "y": 78,
+      "width": 493,
+      "height": 408
+    }
+  },
+  "evidence": {
+    "id": "skylineHvac",
+    "hash": "sha256-858cdc1b444866403cc5e56efb7142de94398c36ed89191986d0c1efb71c8ffa",
+    "route": "tests/browser/r17-probe-skyline-runner-harness?asset=skylineHvac",
+    "foregroundBounds": {
+      "x": 149,
+      "y": 78,
+      "width": 493,
+      "height": 408
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

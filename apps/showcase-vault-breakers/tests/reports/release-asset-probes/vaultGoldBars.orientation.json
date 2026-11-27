@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:33.897Z",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultGoldBars",
+    "renderedProbe": {
+      "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultGoldBars.png",
+      "sha256": "sha256-2251cde31dcdda7fc06902c4b3070ca78da221604e6978a9b2fe094bb467d029",
+      "assetHash": "sha256-a6e3e65207d5ac1998b31c9501d02646adbe0a092a57680a5a7e61b0823d3e15",
+      "checkedAt": "2026-11-26T06:32:33.897Z",
+      "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultGoldBars"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

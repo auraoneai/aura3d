@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultPremiumTable.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultPremiumTable",
+    "checkedAt": "2026-11-26T06:32:43.346Z",
+    "sha256": "sha256-145d3f4f432a09befda04a4805149c991c417654c9f69c588841b2ff2e16188c",
+    "assetHash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 419263,
+    "colorBuckets": 39,
+    "foregroundBounds": {
+      "x": 200,
+      "y": 0,
+      "width": 394,
+      "height": 511
+    }
+  },
+  "evidence": {
+    "id": "vaultPremiumTable",
+    "hash": "sha256-52751844121a43aa3c955b6388372ebc960a7d41003238440631f8532342f7e5",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultPremiumTable",
+    "foregroundBounds": {
+      "x": 200,
+      "y": 0,
+      "width": 394,
+      "height": 511
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

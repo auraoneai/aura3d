@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "gallery-shift",
+  "key": "galleryExhibitMask",
+  "generatedAt": "2026-11-25T16:21:50.680Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a2137b-87eb-7780-b8a1-296441fe15b3",
+      "prompt": "original carved ceremonial mask exhibit, no real culture reference, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a2137e-c917-75b1-8f4e-91c38dc264a1",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1063580,
+        "num_faces": 2127324,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "original carved ceremonial mask exhibit, no real culture reference, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "height": 0.65
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 0.65,
+    "size": [
+      0.542,
+      0.65,
+      0.321
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 3329884,
+    "after": 1648932
+  },
+  "finalGlb": "assets/idol/galleryExhibitMask.glb",
+  "sizeBytes": 1648932,
+  "preview": ".aura3d/fal/gallery-shift/galleryExhibitMask/views.png",
+  "work": ".aura3d/fal/gallery-shift/galleryExhibitMask",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

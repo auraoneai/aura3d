@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ASSET_OPTIMIZE_PROFILES, profileForRole, type AssetOptimizeProfileId } from "./profiles.js";
 import { optimizeGLB } from "./pipeline.js";
@@ -105,6 +105,12 @@ interface OptimizeRow {
   readonly budget?: AssetBudgetMeasurement;
   readonly checks: readonly AssetQualityCheck[];
   readonly error?: string;
+  /** Override path that fed the pipeline (§6.5 generator-original re-export), when used. */
+  readonly inputOverride?: string;
+  /** Pipeline flags (sliver ratio, remesh method, bake) for batch reporting. */
+  readonly flags?: readonly string[];
+  /** Derived output written for this row (absent on dry runs / errors). */
+  readonly outputPath?: string;
 }
 
 export interface OptimizeFileSpec {
@@ -128,12 +134,33 @@ export interface OptimizeAssetsOptions {
   /** Runs the pre-stage Blender steps — true only on the remote worker. */
   readonly remote?: boolean;
   readonly blenderBinary?: string;
+  /** §6.5 reduction path for --from-generated (see OptimizeGlbOptions.reduce). */
+  readonly reduce?: "quadriflow" | "simplify";
+  readonly remeshTargetScale?: number;
+  /** Override the profile's baseColor/ORM KTX2 codec (normal maps stay UASTC per §6.2). */
+  readonly textureCodec?: "etc1s" | "uastc";
+  /** Lower cap for normal maps only (px). */
+  readonly normalMax?: number;
+  /** Lower the profile's texture max (px) for this run; never raises it. Recorded on the row. */
+  readonly textureMax?: number;
   readonly reportPath?: string;
   readonly writeManifest?: boolean;
   /** Directory holding the aura.assets.json to read/update (default: repo root).
    *  Set it to a template/app dir so its manifest entries can earn `derived`
    *  records — the default repo-root manifest cannot carry template assets. */
   readonly manifestDir?: string;
+  /**
+   * Per-id input byte overrides (id → GLB path, resolved against manifestDir
+   * unless absolute). §6.5 remedy support: when a generated asset's committed
+   * source is a collapse-decimated delivery derivative, the truthful re-export
+   * path feeds the pipeline the generator's original full-fidelity output
+   * (e.g. Idol `model_glb`, re-normalized with the recorded generator
+   * parameters) instead of the degraded derivative. The override is recorded
+   * in `derived.steps` as an `input-override` record and in the report row;
+   * `derived.sourceHash` is the hash of the bytes that actually fed the
+   * pipeline (the override), never a fabricated value.
+   */
+  readonly inputOverrides?: Readonly<Record<string, string>>;
   readonly log?: (line: string) => void;
 }
 
@@ -238,23 +265,41 @@ export async function optimizeAssets(options: OptimizeAssetsOptions): Promise<{ 
 
   for (const entry of modelEntries) {
     const rel = (entry as { source?: string }).source ?? entry.outputPath;
-    const sourcePath = join(manifestDir, rel);
+    const overrideRel = options.inputOverrides?.[entry.id];
+    const sourcePath = overrideRel
+      ? (isAbsolute(overrideRel) ? overrideRel : join(manifestDir, overrideRel))
+      : join(manifestDir, rel);
     if (!existsSync(sourcePath)) {
       // Fail closed (P-57): a manifest model whose source is not in the
       // repo is a report row with an error, not a silent omission (the
       // 213/226 dry-run gap was these skips).
-      log(`${entry.id}: ERROR missing source ${rel}`);
-      rows.push({ id: entry.id, checks: [], error: `missing source ${rel}` });
+      log(`${entry.id}: ERROR missing source ${overrideRel ?? rel}`);
+      rows.push({ id: entry.id, checks: [], error: `missing source ${overrideRel ?? rel}` });
       continue;
+    }
+    if (overrideRel) {
+      log(`${entry.id}: input-override — reading generator-original bytes from ${overrideRel} (manifest source ${rel} untouched)`);
     }
     const sourceBytes = readFileSync(sourcePath);
     const sourceHash = createHash("sha256").update(sourceBytes).digest("hex");
-    const profile = options.profile ? ASSET_OPTIMIZE_PROFILES[options.profile as AssetOptimizeProfileId] : profileForRole(entry.role, entry.bounds);
-    if (!profile) {
+    const baseProfile = options.profile ? ASSET_OPTIMIZE_PROFILES[options.profile as AssetOptimizeProfileId] : profileForRole(entry.role, entry.bounds);
+    if (!baseProfile) {
       log(`${entry.id}: ERROR unknown profile "${options.profile}"`);
       rows.push({ id: entry.id, checks: [], error: `unknown profile "${options.profile}"` });
       continue;
     }
+    // --texture-max only lowers the profile cap (G7 byte remediation); the
+    // triangle band and codecs stay the profile's.
+    const cappedMax = options.textureMax && options.textureMax < baseProfile.textures.maxSize
+      ? { ...baseProfile, textures: { ...baseProfile.textures, maxSize: options.textureMax } }
+      : baseProfile;
+    const capped = options.normalMax && options.normalMax < cappedMax.textures.maxSize
+      ? { ...cappedMax, textures: { ...cappedMax.textures, normalMaxSize: options.normalMax } }
+      : cappedMax;
+    // --texture-codec swaps baseColor/ORM codecs only; codecFor() keeps normals UASTC.
+    const profile: typeof capped = options.textureCodec && capped.textures.baseColor !== "none"
+      ? { ...capped, textures: { ...capped.textures, baseColor: options.textureCodec, orm: options.textureCodec } }
+      : capped;
 
     const heavy = profile.textures.baseColor !== "none" || profile.collider !== "none";
     if (heavy && !inCi && !options.dryRun && !(options.allowLocalSmall && sourceBytes.byteLength < LOCAL_KTX2_MAX_SOURCE_BYTES)) {
@@ -274,6 +319,8 @@ export async function optimizeAssets(options: OptimizeAssetsOptions): Promise<{ 
         requireKtx2: inCi && heavy,
         mobileCap,
         fromGenerated: options.fromGenerated,
+        reduce: options.reduce,
+        remeshTargetScale: options.remeshTargetScale,
         remote: options.remote ?? inCi,
         blenderBinary: options.blenderBinary,
         sourcePath,
@@ -285,6 +332,13 @@ export async function optimizeAssets(options: OptimizeAssetsOptions): Promise<{ 
       rows.push({ id: entry.id, checks: [], error: message });
       continue;
     }
+
+    // Truthful provenance when the generator-original re-export fed the
+    // pipeline: prepended to `derived.steps` ahead of remesh/bake.
+    const overrideStep = overrideRel
+      ? [{ step: "input-override", ms: 0, bytesBefore: 0, bytesAfter: sourceBytes.byteLength } as const]
+      : [];
+    const recordedSteps = [...overrideStep, ...result.steps];
 
     const derivedHash = createHash("sha256").update(result.glb).digest("hex");
     const hash8 = derivedHash.slice(0, 8);
@@ -316,12 +370,12 @@ export async function optimizeAssets(options: OptimizeAssetsOptions): Promise<{ 
         if (target) {
           (target as { derived?: unknown }).derived = {
             url,
-            hash: `sha256:${derivedHash}`,
+            hash: `sha256-${derivedHash}`,
             mobileUrl,
             collisionUrl,
             profile: profile.id,
-            steps: result.steps,
-            sourceHash: `sha256:${sourceHash}`,
+            steps: recordedSteps,
+            sourceHash: `sha256-${sourceHash}`,
             outputPath,
             extensionsUsed: result.extensionsUsed,
             requiredDecoders: result.requiredDecoders,
@@ -332,8 +386,8 @@ export async function optimizeAssets(options: OptimizeAssetsOptions): Promise<{ 
         }
       }
     }
-    rows.push({ id: entry.id, budget: result.budget, checks });
-    log(`${entry.id} [${profile.id}]: tris=${result.budget.triangles} draws=${result.budget.drawCalls} bytes=${result.budget.downloadBytes} checks=${checks.map((c) => `${c.gate}:${c.verdict}`).join(",")}`);
+    rows.push({ id: entry.id, budget: result.budget, checks, ...(overrideRel ? { inputOverride: overrideRel } : {}), flags: result.flags, ...(options.dryRun ? {} : { outputPath }) });
+    log(`${entry.id} [${profile.id}]: tris=${result.budget.triangles} draws=${result.budget.drawCalls} bytes=${result.budget.fileBytes ?? result.budget.downloadBytes} checks=${checks.map((c) => `${c.gate}:${c.verdict}`).join(",")}`);
   }
   return { rows };
 }
@@ -355,6 +409,17 @@ async function main(): Promise<number> {
     const [path, profile] = spec.split(":");
     return { path: path.trim(), profile: (profile ?? "prop-large").trim() };
   });
+  // --input-override id=path[,id2=path2] — §6.5 generator-original re-export bytes (see OptimizeAssetsOptions).
+  const inputOverrideSpecs = readFlag(argv, "--input-override")?.split(",").filter(Boolean) ?? [];
+  const inputOverrides: Record<string, string> = {};
+  for (const spec of inputOverrideSpecs) {
+    const eq = spec.indexOf("=");
+    if (eq <= 0) {
+      console.error(`--input-override entries must be id=path (got "${spec}")`);
+      process.exit(2);
+    }
+    inputOverrides[spec.slice(0, eq).trim()] = spec.slice(eq + 1).trim();
+  }
   const result = await optimizeAssets({
     ids,
     files,
@@ -366,9 +431,15 @@ async function main(): Promise<number> {
     fromGenerated: argv.includes("--from-generated"),
     remote: argv.includes("--remote") ? (readFlag(argv, "--remote") !== "false") : undefined,
     blenderBinary: readFlag(argv, "--blender"),
+    normalMax: readFlag(argv, "--normal-max") ? Number(readFlag(argv, "--normal-max")) : undefined,
+    textureCodec: readFlag(argv, "--texture-codec") as "etc1s" | "uastc" | undefined,
+    remeshTargetScale: readFlag(argv, "--remesh-target-scale") ? Number(readFlag(argv, "--remesh-target-scale")) : undefined,
+    reduce: readFlag(argv, "--reduce") as "quadriflow" | "simplify" | undefined,
+    textureMax: readFlag(argv, "--texture-max") ? Number(readFlag(argv, "--texture-max")) : undefined,
     writeManifest: !argv.includes("--no-manifest"),
     manifestDir: readFlag(argv, "--manifest"),
     ktxBinary: readFlag(argv, "--ktx"),
+    ...(Object.keys(inputOverrides).length ? { inputOverrides } : {}),
     log: (line) => console.log(line)
   });
   if (reportPath) {

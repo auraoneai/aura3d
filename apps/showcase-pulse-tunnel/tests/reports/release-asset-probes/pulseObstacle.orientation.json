@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-15651743774b1a446afc228d7cb431bd9cb8520912821382e45841b51a49a0c5",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:31:10.662Z",
+    "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseObstacle",
+    "renderedProbe": {
+      "url": "../../tests/reports/pulse-tunnel/release-asset-probes/pulseObstacle.png",
+      "sha256": "sha256-674926b4c094d52f428fd87130ffc3eb2ac8ca6fa575d613f1957d607affae5f",
+      "assetHash": "sha256-15651743774b1a446afc228d7cb431bd9cb8520912821382e45841b51a49a0c5",
+      "checkedAt": "2026-11-26T06:31:10.662Z",
+      "route": "tests/browser/r17-probe-pulse-tunnel-harness?asset=pulseObstacle"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

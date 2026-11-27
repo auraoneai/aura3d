@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:32:28.196Z",
+    "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultDoorMassive",
+    "renderedProbe": {
+      "url": "../../tests/reports/vault-breakers/release-asset-probes/vaultDoorMassive.png",
+      "sha256": "sha256-de4146c4edf408a7422f45fb6a4cb40023619788763f861ccb1eb84d7ba975cd",
+      "assetHash": "sha256-837b905fd836b061c4585fbf39dfd9315cc84af040fe5338374b34b56cf38628",
+      "checkedAt": "2026-11-26T06:32:28.196Z",
+      "route": "tests/browser/r17-probe-vault-breakers-harness?asset=vaultDoorMassive"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

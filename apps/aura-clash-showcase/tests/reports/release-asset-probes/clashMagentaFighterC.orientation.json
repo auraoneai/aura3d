@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-c2caa0a02f20c4642174d568daf890be822a071edae3001d7cc060055cd756e2",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:03:40.207Z",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashMagentaFighterC",
+    "renderedProbe": {
+      "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/clashMagentaFighterC.png",
+      "sha256": "sha256-0868177c8b1bad7a2844f86cd41b0c74997633707f7bb9fbf5cf5d0ae19d9fb3",
+      "assetHash": "sha256-c2caa0a02f20c4642174d568daf890be822a071edae3001d7cc060055cd756e2",
+      "checkedAt": "2026-11-26T06:03:40.207Z",
+      "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=clashMagentaFighterC"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}

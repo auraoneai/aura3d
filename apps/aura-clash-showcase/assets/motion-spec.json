@@ -1,0 +1,85 @@
+{
+  "game": "aura-clash-arena",
+  "onto": "assets/idol/clashJadeFighterA.glb",
+  "outGlb": "assets/motion/clashJadeFighterA.animated.glb",
+  "clips": [
+    {
+      "key": "idle",
+      "prompt": "loose fighting stance idle, subtle breathing, feet planted",
+      "duration": 2.5,
+      "loop": true
+    },
+    {
+      "key": "walk",
+      "prompt": "balanced fighting walk forward, guard hands up",
+      "duration": 2,
+      "loop": true
+    },
+    {
+      "key": "run",
+      "prompt": "short explosive fighting dash forward, low center of gravity",
+      "duration": 1.2,
+      "loop": true
+    },
+    {
+      "key": "air",
+      "prompt": "controlled vertical jump with knees tucked and guard up",
+      "duration": 1.1,
+      "loop": false
+    },
+    {
+      "key": "down",
+      "prompt": "lying knocked down on the ground then beginning to rise",
+      "duration": 2.2,
+      "loop": false
+    },
+    {
+      "key": "guard",
+      "prompt": "tight martial arts blocking guard, forearms raised, weight shifting",
+      "duration": 2,
+      "loop": true
+    },
+    {
+      "key": "attack",
+      "prompt": "fast orthodox punch combination and recover to guard",
+      "duration": 1.1,
+      "loop": false
+    },
+    {
+      "key": "hit",
+      "prompt": "sharp upper body hit reaction, recoiling backward while staying standing",
+      "duration": 1.1,
+      "loop": false
+    },
+    {
+      "key": "death",
+      "prompt": "heavy knockout collapse to the ground and remain down",
+      "duration": 2.5,
+      "loop": false
+    },
+    {
+      "key": "lightPunch",
+      "prompt": "fast orthodox jab and immediate recover to guard",
+      "duration": 0.8,
+      "loop": false
+    },
+    {
+      "key": "heavyStrike",
+      "prompt": "powerful rear hand heavy strike with full body commitment and recover",
+      "duration": 1.3,
+      "loop": false
+    },
+    {
+      "key": "win",
+      "prompt": "fighting victory celebration, raised fists, confident but restrained",
+      "duration": 2.5,
+      "loop": false
+    },
+    {
+      "key": "lose",
+      "prompt": "fighting defeat reaction, shoulders drop, one hand on knee",
+      "duration": 2.5,
+      "loop": false
+    }
+  ]
+}

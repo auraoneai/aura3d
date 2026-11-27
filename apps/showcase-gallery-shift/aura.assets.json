@@ -1,0 +1,4709 @@
+{
+  "schema": "aura3d.assets/1.0",
+  "assetBasePath": "/aura-assets/",
+  "outputDir": "public/aura-assets",
+  "typegen": "src/aura-assets.ts",
+  "assets": [
+    {
+      "id": "galleryDisplayCase",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/galleryDisplayCase.glb",
+      "outputPath": "public/aura-assets/galleryDisplayCase.918f5254.glb",
+      "url": "/aura-assets/galleryDisplayCase.918f5254.glb",
+      "hash": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01",
+      "sizeBytes": 2441388,
+      "bounds": [
+        1.708,
+        1.7,
+        1.338
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.854,
+          0,
+          -0.669
+        ],
+        "max": [
+          0.854,
+          1.7,
+          0.669
+        ],
+        "size": [
+          1.708,
+          1.7,
+          1.338
+        ],
+        "center": [
+          0,
+          0.85,
+          0
+        ],
+        "maxDimension": 1.708,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/galleryDisplayCase.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/galleryDisplayCase.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:28:29.295Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21386-1fca-7c91-a47b-94aab4f31e73",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-f8a7f4d6b76aa6a5dc26ba417a0c655314772fdcc14e660341f180854fa78885",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "height": 1.7
+            }
+          },
+          "createdAt": "2026-11-25T16:28:29.295Z",
+          "localMetadata": "assets/idol/galleryDisplayCase.idol.json",
+          "rightsEvidence": "assets/idol/galleryDisplayCase.idol.json"
+        },
+        "evidence": [
+          "assets/idol/galleryDisplayCase.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:28:29.295Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:08.872Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryDisplayCase",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryDisplayCase.png",
+          "sha256": "sha256-719bbcb96a3ee16985e64e6c53207e20b38bdd8460bbdcd4d275885854768ad6",
+          "assetHash": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01",
+          "checkedAt": "2026-11-26T06:49:08.872Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryDisplayCase"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/galleryDisplayCase.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01"
+      },
+      "suitabilityReason": "galleryDisplayCase is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryDisplayCase.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryDisplayCase",
+        "checkedAt": "2026-11-26T06:49:08.872Z",
+        "sha256": "sha256-719bbcb96a3ee16985e64e6c53207e20b38bdd8460bbdcd4d275885854768ad6",
+        "assetHash": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 429142,
+        "colorBuckets": 30,
+        "foregroundBounds": {
+          "x": 164,
+          "y": 4,
+          "width": 472,
+          "height": 502
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/galleryDisplayCase.b6378a06.glb",
+        "hash": "sha256-b6378a06b1d978421e239ab339f73381917cdf3471a2bf709877e7b8954406fb",
+        "mobileUrl": "/aura-assets/galleryDisplayCase.bd86000e.mobile.glb",
+        "collisionUrl": "/aura-assets/galleryDisplayCase.b6378a06.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 7,
+            "bytesBefore": 2439632,
+            "bytesAfter": 2439632
+          },
+          {
+            "step": "dedup",
+            "ms": 12,
+            "bytesBefore": 2439632,
+            "bytesAfter": 2439632
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 2439632,
+            "bytesAfter": 2439632
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 2439632,
+            "bytesAfter": 2439632
+          },
+          {
+            "step": "resize",
+            "ms": 154,
+            "bytesBefore": 2439632,
+            "bytesAfter": 6350342
+          },
+          {
+            "step": "tangents",
+            "ms": 3,
+            "bytesBefore": 6350342,
+            "bytesAfter": 6350342
+          },
+          {
+            "step": "lod",
+            "ms": 13,
+            "bytesBefore": 6350342,
+            "bytesAfter": 6557102
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 6557102,
+            "bytesAfter": 6557102
+          },
+          {
+            "step": "quantize",
+            "ms": 34,
+            "bytesBefore": 6557102,
+            "bytesAfter": 6131858
+          },
+          {
+            "step": "compress",
+            "ms": 42,
+            "bytesBefore": 6131858,
+            "bytesAfter": 6735650
+          },
+          {
+            "step": "ktx2",
+            "ms": 3836,
+            "bytesBefore": 6735650,
+            "bytesAfter": 2596851
+          }
+        ],
+        "sourceHash": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01",
+        "outputPath": "public/aura-assets/galleryDisplayCase.b6378a06.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 9318,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4893940,
+              "medium": 17476852,
+              "high": 17476852,
+              "ultra": 17476852
+            },
+            "downloadBytes": 2439632
+          },
+          "after": {
+            "triangles": 9318,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1609232,
+              "medium": 3182096,
+              "high": 3182096,
+              "ultra": 3182096
+            },
+            "downloadBytes": 2596851,
+            "fileBytes": 2302452
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "galleryExhibitGem",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/galleryExhibitGem.glb",
+      "outputPath": "public/aura-assets/galleryExhibitGem.74d20ca6.glb",
+      "url": "/aura-assets/galleryExhibitGem.74d20ca6.glb",
+      "hash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+      "sizeBytes": 1904932,
+      "bounds": [
+        0.293,
+        0.35,
+        0.298
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.146,
+          0,
+          -0.149
+        ],
+        "max": [
+          0.146,
+          0.35,
+          0.149
+        ],
+        "size": [
+          0.293,
+          0.35,
+          0.298
+        ],
+        "center": [
+          0,
+          0.175,
+          0
+        ],
+        "maxDimension": 0.35,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/galleryExhibitGem.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/galleryExhibitGem.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:27:38.610Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21385-e87e-7c61-88c3-8a8a088e2244",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-1f0d5a047211dc4a60d4d6a823c811c170955536c1b5124f1940c8c45a87e50d",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "height": 0.35
+            }
+          },
+          "createdAt": "2026-11-25T16:27:38.610Z",
+          "localMetadata": "assets/idol/galleryExhibitGem.idol.json",
+          "rightsEvidence": "assets/idol/galleryExhibitGem.idol.json"
+        },
+        "evidence": [
+          "assets/idol/galleryExhibitGem.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:27:38.610Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:11.240Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitGem",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryExhibitGem.png",
+          "sha256": "sha256-96163ed63656c1f874b8db231f011116441b292b8cf34f9032a0c2f7e6ea7c3a",
+          "assetHash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+          "checkedAt": "2026-11-26T06:49:11.240Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitGem"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/galleryExhibitGem.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67"
+      },
+      "suitabilityReason": "galleryExhibitGem is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryExhibitGem.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitGem",
+        "checkedAt": "2026-11-26T06:49:11.240Z",
+        "sha256": "sha256-96163ed63656c1f874b8db231f011116441b292b8cf34f9032a0c2f7e6ea7c3a",
+        "assetHash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 456031,
+        "colorBuckets": 34,
+        "foregroundBounds": {
+          "x": 217,
+          "y": 0,
+          "width": 378,
+          "height": 482
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/galleryExhibitGem.7fb8a919.glb",
+        "hash": "sha256-7fb8a91900b3440ad68877f9a5257270b845e1592531218dee966a3d57869aeb",
+        "collisionUrl": "/aura-assets/galleryExhibitGem.7fb8a919.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 53663852
+          },
+          {
+            "step": "sliver-check",
+            "ms": 543,
+            "bytesBefore": 53663852,
+            "bytesAfter": 53663852
+          },
+          {
+            "step": "remesh",
+            "ms": 13780,
+            "bytesBefore": 53663852,
+            "bytesAfter": 128860
+          },
+          {
+            "step": "bake",
+            "ms": 16528,
+            "bytesBefore": 128860,
+            "bytesAfter": 9164364
+          },
+          {
+            "step": "sliver-check",
+            "ms": 2,
+            "bytesBefore": 9162527,
+            "bytesAfter": 9162527
+          },
+          {
+            "step": "single-sided",
+            "ms": 3,
+            "bytesBefore": 9162527,
+            "bytesAfter": 9162527
+          },
+          {
+            "step": "weld",
+            "ms": 3,
+            "bytesBefore": 9162527,
+            "bytesAfter": 9162527
+          },
+          {
+            "step": "dedup",
+            "ms": 63,
+            "bytesBefore": 9162527,
+            "bytesAfter": 9162527
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 9162527,
+            "bytesAfter": 9162527
+          },
+          {
+            "step": "palette",
+            "ms": 1,
+            "bytesBefore": 9162527,
+            "bytesAfter": 9162527
+          },
+          {
+            "step": "resize",
+            "ms": 82,
+            "bytesBefore": 9162527,
+            "bytesAfter": 442921
+          },
+          {
+            "step": "tangents",
+            "ms": 23,
+            "bytesBefore": 442921,
+            "bytesAfter": 494633
+          },
+          {
+            "step": "lod",
+            "ms": 6,
+            "bytesBefore": 494633,
+            "bytesAfter": 513617
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 513617,
+            "bytesAfter": 513617
+          },
+          {
+            "step": "quantize",
+            "ms": 11,
+            "bytesBefore": 513617,
+            "bytesAfter": 426557
+          },
+          {
+            "step": "compress",
+            "ms": 12,
+            "bytesBefore": 426557,
+            "bytesAfter": 467693
+          },
+          {
+            "step": "ktx2",
+            "ms": 363,
+            "bytesBefore": 467693,
+            "bytesAfter": 256620
+          }
+        ],
+        "sourceHash": "sha256-402ea62c41adde2dec625cce162008c8cb6019f5f8bd1a1264bd025a91acadd7",
+        "outputPath": "public/aura-assets/galleryExhibitGem.7fb8a919.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 4066,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4322124,
+              "medium": 16905036,
+              "high": 67236684,
+              "ultra": 67236684
+            },
+            "downloadBytes": 9162527
+          },
+          "after": {
+            "triangles": 4066,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 327355,
+              "medium": 327355,
+              "high": 327355,
+              "ultra": 327355
+            },
+            "downloadBytes": 256620,
+            "fileBytes": 215884
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "galleryExhibitMask",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/galleryExhibitMask.glb",
+      "outputPath": "public/aura-assets/galleryExhibitMask.b89166eb.glb",
+      "url": "/aura-assets/galleryExhibitMask.b89166eb.glb",
+      "hash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+      "sizeBytes": 1648932,
+      "bounds": [
+        0.542,
+        0.65,
+        0.321
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.271,
+          0,
+          -0.16
+        ],
+        "max": [
+          0.271,
+          0.65,
+          0.16
+        ],
+        "size": [
+          0.542,
+          0.65,
+          0.321
+        ],
+        "center": [
+          0,
+          0.325,
+          0
+        ],
+        "maxDimension": 0.65,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/galleryExhibitMask.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/galleryExhibitMask.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:21:50.680Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2137e-c917-75b1-8f4e-91c38dc264a1",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-316a242d6df7bd923e6d2bd3e118e48c2eed22cdc0d2d86f05368a38931ada2e",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "height": 0.65
+            }
+          },
+          "createdAt": "2026-11-25T16:21:50.680Z",
+          "localMetadata": "assets/idol/galleryExhibitMask.idol.json",
+          "rightsEvidence": "assets/idol/galleryExhibitMask.idol.json"
+        },
+        "evidence": [
+          "assets/idol/galleryExhibitMask.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:21:50.680Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:13.520Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitMask",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryExhibitMask.png",
+          "sha256": "sha256-e6bdd188263a9ad819dbf222af58355adac1662717231f8c540709b5e2fcbe6d",
+          "assetHash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+          "checkedAt": "2026-11-26T06:49:13.520Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitMask"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/galleryExhibitMask.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646"
+      },
+      "suitabilityReason": "galleryExhibitMask is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryExhibitMask.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitMask",
+        "checkedAt": "2026-11-26T06:49:13.520Z",
+        "sha256": "sha256-e6bdd188263a9ad819dbf222af58355adac1662717231f8c540709b5e2fcbe6d",
+        "assetHash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 469590,
+        "colorBuckets": 24,
+        "foregroundBounds": {
+          "x": 280,
+          "y": 0,
+          "width": 320,
+          "height": 441
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/galleryExhibitMask.6cac3bdc.glb",
+        "hash": "sha256-6cac3bdcfd632a354804700dce9b6a795c8d8d60da58ebc58837f596e3195a08",
+        "collisionUrl": "/aura-assets/galleryExhibitMask.6cac3bdc.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 4,
+            "bytesBefore": 1647174,
+            "bytesAfter": 1647174
+          },
+          {
+            "step": "dedup",
+            "ms": 9,
+            "bytesBefore": 1647174,
+            "bytesAfter": 1647174
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 1647174,
+            "bytesAfter": 1647174
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 1647174,
+            "bytesAfter": 1647174
+          },
+          {
+            "step": "resize",
+            "ms": 42,
+            "bytesBefore": 1647174,
+            "bytesAfter": 1971079
+          },
+          {
+            "step": "tangents",
+            "ms": 2,
+            "bytesBefore": 1971079,
+            "bytesAfter": 1971079
+          },
+          {
+            "step": "lod",
+            "ms": 5,
+            "bytesBefore": 1971079,
+            "bytesAfter": 2038831
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 2038831,
+            "bytesAfter": 2038831
+          },
+          {
+            "step": "quantize",
+            "ms": 14,
+            "bytesBefore": 2038831,
+            "bytesAfter": 1792147
+          },
+          {
+            "step": "compress",
+            "ms": 18,
+            "bytesBefore": 1792147,
+            "bytesAfter": 1973419
+          },
+          {
+            "step": "ktx2",
+            "ms": 742,
+            "bytesBefore": 1973419,
+            "bytesAfter": 895914
+          }
+        ],
+        "sourceHash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+        "outputPath": "public/aura-assets/galleryExhibitMask.6cac3bdc.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 6954,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4661644,
+              "medium": 17244556,
+              "high": 17244556,
+              "ultra": 17244556
+            },
+            "downloadBytes": 1647174
+          },
+          "after": {
+            "triangles": 6954,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 993968,
+              "medium": 993968,
+              "high": 993968,
+              "ultra": 993968
+            },
+            "downloadBytes": 895914,
+            "fileBytes": 776852
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "galleryExhibitStatue",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/galleryExhibitStatue.glb",
+      "outputPath": "public/aura-assets/galleryExhibitStatue.8b1cec60.glb",
+      "url": "/aura-assets/galleryExhibitStatue.8b1cec60.glb",
+      "hash": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9",
+      "sizeBytes": 2837028,
+      "bounds": [
+        0.61,
+        1.1,
+        0.554
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.305,
+          0,
+          -0.277
+        ],
+        "max": [
+          0.305,
+          1.1,
+          0.277
+        ],
+        "size": [
+          0.61,
+          1.1,
+          0.554
+        ],
+        "center": [
+          0,
+          0.55,
+          0
+        ],
+        "maxDimension": 1.1,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/galleryExhibitStatue.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/galleryExhibitStatue.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:23:26.156Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2137e-3235-7183-9d89-ddeb9a1e0225",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-2efc1be34096a2f275b43d973022351a8670e04c6503e3a9ceacfb1284bfc61f",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "height": 1.1
+            }
+          },
+          "createdAt": "2026-11-25T16:23:26.156Z",
+          "localMetadata": "assets/idol/galleryExhibitStatue.idol.json",
+          "rightsEvidence": "assets/idol/galleryExhibitStatue.idol.json"
+        },
+        "evidence": [
+          "assets/idol/galleryExhibitStatue.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:23:26.156Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:15.682Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitStatue",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryExhibitStatue.png",
+          "sha256": "sha256-67eddef6a49a16528d688c0b46ad1b2b1ed64ee89920fbae0286b71a70650bdc",
+          "assetHash": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9",
+          "checkedAt": "2026-11-26T06:49:15.682Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitStatue"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/galleryExhibitStatue.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9"
+      },
+      "suitabilityReason": "galleryExhibitStatue is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryExhibitStatue.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitStatue",
+        "checkedAt": "2026-11-26T06:49:15.682Z",
+        "sha256": "sha256-67eddef6a49a16528d688c0b46ad1b2b1ed64ee89920fbae0286b71a70650bdc",
+        "assetHash": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 436872,
+        "colorBuckets": 21,
+        "foregroundBounds": {
+          "x": 271,
+          "y": 0,
+          "width": 267,
+          "height": 485
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/galleryExhibitStatue.73778e18.glb",
+        "hash": "sha256-73778e18a2602686578d2438b34f4004a1b7f0fc4d76441ae86e24013979494e",
+        "mobileUrl": "/aura-assets/galleryExhibitStatue.76126add.mobile.glb",
+        "collisionUrl": "/aura-assets/galleryExhibitStatue.73778e18.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 9,
+            "bytesBefore": 2837028,
+            "bytesAfter": 2837028
+          },
+          {
+            "step": "remesh",
+            "ms": 11395,
+            "bytesBefore": 2837028,
+            "bytesAfter": 2829456
+          },
+          {
+            "step": "bake",
+            "ms": 13280,
+            "bytesBefore": 2829456,
+            "bytesAfter": 7255324
+          },
+          {
+            "step": "sliver-check",
+            "ms": 4,
+            "bytesBefore": 7253584,
+            "bytesAfter": 7253584
+          },
+          {
+            "step": "single-sided",
+            "ms": 5,
+            "bytesBefore": 7253584,
+            "bytesAfter": 7253584
+          },
+          {
+            "step": "weld",
+            "ms": 9,
+            "bytesBefore": 7253584,
+            "bytesAfter": 7249712
+          },
+          {
+            "step": "dedup",
+            "ms": 74,
+            "bytesBefore": 7249712,
+            "bytesAfter": 7249712
+          },
+          {
+            "step": "join",
+            "ms": 4,
+            "bytesBefore": 7249712,
+            "bytesAfter": 7249712
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 7249712,
+            "bytesAfter": 7249712
+          },
+          {
+            "step": "resize",
+            "ms": 181,
+            "bytesBefore": 7249712,
+            "bytesAfter": 3381039
+          },
+          {
+            "step": "tangents",
+            "ms": 49,
+            "bytesBefore": 3381039,
+            "bytesAfter": 3579087
+          },
+          {
+            "step": "lod",
+            "ms": 15,
+            "bytesBefore": 3579087,
+            "bytesAfter": 3716235
+          },
+          {
+            "step": "colliders",
+            "ms": 2,
+            "bytesBefore": 3716235,
+            "bytesAfter": 3716235
+          },
+          {
+            "step": "quantize",
+            "ms": 55,
+            "bytesBefore": 3716235,
+            "bytesAfter": 3350589
+          },
+          {
+            "step": "compress",
+            "ms": 122,
+            "bytesBefore": 3350589,
+            "bytesAfter": 3914613
+          },
+          {
+            "step": "ktx2",
+            "ms": 4500,
+            "bytesBefore": 3914613,
+            "bytesAfter": 1827778
+          }
+        ],
+        "sourceHash": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9",
+        "outputPath": "public/aura-assets/galleryExhibitStatue.73778e18.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 6370,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4632492,
+              "medium": 17215404,
+              "high": 67547052,
+              "ultra": 67547052
+            },
+            "downloadBytes": 7253584
+          },
+          "after": {
+            "triangles": 6370,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1666941,
+              "medium": 3764093,
+              "high": 3764093,
+              "ultra": 3764093
+            },
+            "downloadBytes": 1827778,
+            "fileBytes": 1439560
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "galleryExhibitVase",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/galleryExhibitVase.glb",
+      "outputPath": "public/aura-assets/galleryExhibitVase.2bb277a6.glb",
+      "url": "/aura-assets/galleryExhibitVase.2bb277a6.glb",
+      "hash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+      "sizeBytes": 1320572,
+      "bounds": [
+        0.513,
+        0.8,
+        0.516
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.256,
+          0,
+          -0.258
+        ],
+        "max": [
+          0.256,
+          0.8,
+          0.258
+        ],
+        "size": [
+          0.513,
+          0.8,
+          0.516
+        ],
+        "center": [
+          0,
+          0.4,
+          0
+        ],
+        "maxDimension": 0.8,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/galleryExhibitVase.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/galleryExhibitVase.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:13:12.500Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21376-0437-7af0-9ddf-2a7b5d27f453",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-f494ec998b8228cb9207a6240039d21fbb23f45871072a5454e30c69210cee36",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "height": 0.8
+            }
+          },
+          "createdAt": "2026-11-25T16:13:12.500Z",
+          "localMetadata": "assets/idol/galleryExhibitVase.idol.json",
+          "rightsEvidence": "assets/idol/galleryExhibitVase.idol.json"
+        },
+        "evidence": [
+          "assets/idol/galleryExhibitVase.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:13:12.500Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:17.819Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitVase",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryExhibitVase.png",
+          "sha256": "sha256-0d2ad8e60c66b537f49dcbcccfba89b55018f9318010d508f1bbaacbf03e41bc",
+          "assetHash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+          "checkedAt": "2026-11-26T06:49:17.819Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitVase"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/galleryExhibitVase.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c"
+      },
+      "suitabilityReason": "galleryExhibitVase is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryExhibitVase.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitVase",
+        "checkedAt": "2026-11-26T06:49:17.819Z",
+        "sha256": "sha256-0d2ad8e60c66b537f49dcbcccfba89b55018f9318010d508f1bbaacbf03e41bc",
+        "assetHash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 458887,
+        "colorBuckets": 35,
+        "foregroundBounds": {
+          "x": 242,
+          "y": 0,
+          "width": 315,
+          "height": 452
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/galleryExhibitVase.aa70583c.glb",
+        "hash": "sha256-aa70583c049f64a1210e30c0d136e2f6246df311110fac0ff389389af6b86ca6",
+        "collisionUrl": "/aura-assets/galleryExhibitVase.aa70583c.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "sliver-check",
+            "ms": 9,
+            "bytesBefore": 1320572,
+            "bytesAfter": 1320572
+          },
+          {
+            "step": "remesh",
+            "ms": 6566,
+            "bytesBefore": 1320572,
+            "bytesAfter": 987944
+          },
+          {
+            "step": "bake",
+            "ms": 12599,
+            "bytesBefore": 987944,
+            "bytesAfter": 6337380
+          },
+          {
+            "step": "sliver-check",
+            "ms": 1,
+            "bytesBefore": 6335656,
+            "bytesAfter": 6335656
+          },
+          {
+            "step": "single-sided",
+            "ms": 2,
+            "bytesBefore": 6335656,
+            "bytesAfter": 6335656
+          },
+          {
+            "step": "weld",
+            "ms": 5,
+            "bytesBefore": 6335656,
+            "bytesAfter": 6335624
+          },
+          {
+            "step": "dedup",
+            "ms": 84,
+            "bytesBefore": 6335624,
+            "bytesAfter": 6335624
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 6335624,
+            "bytesAfter": 6335624
+          },
+          {
+            "step": "palette",
+            "ms": 1,
+            "bytesBefore": 6335624,
+            "bytesAfter": 6335624
+          },
+          {
+            "step": "resize",
+            "ms": 139,
+            "bytesBefore": 6335624,
+            "bytesAfter": 915743
+          },
+          {
+            "step": "tangents",
+            "ms": 18,
+            "bytesBefore": 915743,
+            "bytesAfter": 964063
+          },
+          {
+            "step": "lod",
+            "ms": 5,
+            "bytesBefore": 964063,
+            "bytesAfter": 981355
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 981355,
+            "bytesAfter": 981355
+          },
+          {
+            "step": "quantize",
+            "ms": 34,
+            "bytesBefore": 981355,
+            "bytesAfter": 900229
+          },
+          {
+            "step": "compress",
+            "ms": 67,
+            "bytesBefore": 900229,
+            "bytesAfter": 971077
+          },
+          {
+            "step": "ktx2",
+            "ms": 1565,
+            "bytesBefore": 971077,
+            "bytesAfter": 414466
+          }
+        ],
+        "sourceHash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+        "outputPath": "public/aura-assets/galleryExhibitVase.aa70583c.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 1496,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4299952,
+              "medium": 16882864,
+              "high": 67214512,
+              "ultra": 67214512
+            },
+            "downloadBytes": 6335656
+          },
+          "after": {
+            "triangles": 1496,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 860001,
+              "medium": 860001,
+              "high": 860001,
+              "ultra": 860001
+            },
+            "downloadBytes": 414466,
+            "fileBytes": 366440
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "galleryGuardA",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/motion/galleryGuardA.animated.glb",
+      "outputPath": "public/aura-assets/galleryGuardA.24116e73.glb",
+      "url": "/aura-assets/galleryGuardA.24116e73.glb",
+      "hash": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85",
+      "sizeBytes": 5210264,
+      "bounds": [
+        0.968,
+        1.001,
+        0.171
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.484,
+          0,
+          -0.085
+        ],
+        "max": [
+          0.484,
+          1.001,
+          0.085
+        ],
+        "size": [
+          0.968,
+          1.001,
+          0.171
+        ],
+        "center": [
+          0,
+          0.5,
+          0
+        ],
+        "maxDimension": 1.001,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [
+        "idle",
+        "patrol",
+        "walk",
+        "search",
+        "chase",
+        "alert",
+        "capture",
+        "radio"
+      ],
+      "animationMetadata": {
+        "clipCount": 8,
+        "clips": [
+          {
+            "index": 0,
+            "name": "idle",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.1666667461395264,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.000028610256777
+          },
+          {
+            "index": 1,
+            "name": "patrol",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.1666667461395264,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.000028610256777
+          },
+          {
+            "index": 2,
+            "name": "walk",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.7666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 3,
+            "name": "search",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.1666667461395264,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.000028610256777
+          },
+          {
+            "index": 4,
+            "name": "chase",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.1666666269302368,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 5,
+            "name": "alert",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.1666666269302368,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 6,
+            "name": "capture",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.4666666984558105,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 7,
+            "name": "radio",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.7666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          }
+        ],
+        "messages": [
+          "Detected 8 embedded animation clips."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 1,
+        "jointCount": 28,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid status is unknown; missing bone groups: hips, spine, head, leftArm, rightArm, leftLeg, rightLeg."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 1,
+        "jointCount": 28,
+        "skins": [
+          {
+            "index": 0,
+            "name": "skin-0",
+            "jointCount": 28,
+            "joints": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ]
+          }
+        ],
+        "messages": [
+          "Detected 1 skin with 28 unique joints."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 30,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 8,
+        "skinCount": 1,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "auraRoot"
+        ],
+        "maxDepth": 12,
+        "messages": [
+          "Detected 30 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/motion/galleryGuardA.animated.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. HY-Motion clips generated with fal-ai/hunyuan-motion. Provenance: assets/idol/galleryGuardA.idol.json and .aura3d/fal/motion/gallery-shift-guard/.",
+        "author": "Generated with speridlabs/idol/max and HY-Motion on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:05:46.427Z",
+        "evidence": [
+          "assets/idol/galleryGuardA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:05:46.427Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate",
+          "operation": "image-to-3d-rigged"
+        }
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:20.707Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryGuardA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryGuardA.png",
+          "sha256": "sha256-f9ba28cea37fc976e220add6d6cd8f4009f757381d38f4e406d58e3afcc68ba2",
+          "assetHash": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85",
+          "checkedAt": "2026-11-26T06:49:20.707Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryGuardA"
+        }
+      },
+      "nodeNames": [
+        "geometry_0",
+        "bone_0",
+        "bone_1",
+        "bone_2",
+        "bone_3",
+        "bone_4",
+        "bone_5",
+        "bone_6",
+        "bone_7",
+        "bone_8",
+        "bone_9",
+        "bone_10",
+        "bone_11",
+        "bone_12",
+        "bone_13",
+        "bone_14",
+        "bone_15",
+        "bone_16",
+        "bone_17",
+        "bone_18",
+        "bone_19",
+        "bone_20",
+        "bone_21",
+        "bone_22",
+        "bone_23",
+        "bone_24",
+        "bone_25",
+        "bone_26",
+        "bone_27",
+        "auraRoot"
+      ],
+      "thumbnailUrl": "/aura-assets/galleryGuardA.thumb.png",
+      "quality": "candidate",
+      "role": "enemy",
+      "audio": {
+        "author": "Generated with speridlabs/idol/max and HY-Motion on fal.ai"
+      },
+      "animationClips": [
+        {
+          "name": "idle",
+          "duration": 2.1666667461395264,
+          "channelCount": 29
+        },
+        {
+          "name": "patrol",
+          "duration": 2.1666667461395264,
+          "channelCount": 29
+        },
+        {
+          "name": "walk",
+          "duration": 1.7666666507720947,
+          "channelCount": 29
+        },
+        {
+          "name": "search",
+          "duration": 2.1666667461395264,
+          "channelCount": 29
+        },
+        {
+          "name": "chase",
+          "duration": 1.1666666269302368,
+          "channelCount": 29
+        },
+        {
+          "name": "alert",
+          "duration": 1.1666666269302368,
+          "channelCount": 29
+        },
+        {
+          "name": "capture",
+          "duration": 1.4666666984558105,
+          "channelCount": 29
+        },
+        {
+          "name": "radio",
+          "duration": 1.7666666507720947,
+          "channelCount": 29
+        }
+      ],
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85"
+      },
+      "suitabilityReason": "galleryGuardA is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryGuardA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryGuardA",
+        "checkedAt": "2026-11-26T06:49:20.707Z",
+        "sha256": "sha256-f9ba28cea37fc976e220add6d6cd8f4009f757381d38f4e406d58e3afcc68ba2",
+        "assetHash": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 468192,
+        "colorBuckets": 26,
+        "foregroundBounds": {
+          "x": 235,
+          "y": 0,
+          "width": 393,
+          "height": 441
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/galleryGuardA.74fc228b.glb",
+        "hash": "sha256-74fc228bf26700ae95d34ce8dd8f15b802340d6633060f3f86a25df7ff52ce79",
+        "mobileUrl": "/aura-assets/galleryGuardA.feaf214d.mobile.glb",
+        "collisionUrl": "/aura-assets/galleryGuardA.74fc228b.collision.glb",
+        "profile": "npc-character",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 5210264
+          },
+          {
+            "step": "sliver-check",
+            "ms": 56,
+            "bytesBefore": 5210264,
+            "bytesAfter": 5210264
+          },
+          {
+            "step": "skinned-simplify",
+            "ms": 56,
+            "bytesBefore": 5210264,
+            "bytesAfter": 3899668
+          },
+          {
+            "step": "sliver-check",
+            "ms": 20,
+            "bytesBefore": 3847461,
+            "bytesAfter": 3847461
+          },
+          {
+            "step": "single-sided",
+            "ms": 19,
+            "bytesBefore": 3847461,
+            "bytesAfter": 3847461
+          },
+          {
+            "step": "weld",
+            "ms": 59,
+            "bytesBefore": 3847461,
+            "bytesAfter": 3022245
+          },
+          {
+            "step": "dedup",
+            "ms": 42,
+            "bytesBefore": 3022245,
+            "bytesAfter": 2638669
+          },
+          {
+            "step": "join",
+            "ms": 0,
+            "bytesBefore": 2638669,
+            "bytesAfter": 2638669
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 2638669,
+            "bytesAfter": 2638669
+          },
+          {
+            "step": "resize",
+            "ms": 282,
+            "bytesBefore": 2638669,
+            "bytesAfter": 4511641
+          },
+          {
+            "step": "tangents",
+            "ms": 84,
+            "bytesBefore": 4511641,
+            "bytesAfter": 4680057
+          },
+          {
+            "step": "lod",
+            "ms": 8,
+            "bytesBefore": 4680057,
+            "bytesAfter": 4740057
+          },
+          {
+            "step": "colliders",
+            "ms": 3,
+            "bytesBefore": 4740057,
+            "bytesAfter": 4740057
+          },
+          {
+            "step": "quantize",
+            "ms": 0,
+            "bytesBefore": 4740057,
+            "bytesAfter": 4740057
+          },
+          {
+            "step": "compress",
+            "ms": 117,
+            "bytesBefore": 4740057,
+            "bytesAfter": 4534629
+          },
+          {
+            "step": "ktx2",
+            "ms": 6223,
+            "bytesBefore": 4534629,
+            "bytesAfter": 1918406
+          }
+        ],
+        "sourceHash": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85",
+        "outputPath": "public/aura-assets/galleryGuardA.74fc228b.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 10000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 6204896,
+              "medium": 18787808,
+              "high": 69119456,
+              "ultra": 69119456
+            },
+            "downloadBytes": 3847461
+          },
+          "after": {
+            "triangles": 10000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 1349076,
+              "medium": 2921940,
+              "high": 2921940,
+              "ultra": 2921940
+            },
+            "downloadBytes": 1918406,
+            "fileBytes": 1690900
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "galleryLaserPost",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/galleryLaserPost.glb",
+      "outputPath": "public/aura-assets/galleryLaserPost.1712ac41.glb",
+      "url": "/aura-assets/galleryLaserPost.1712ac41.glb",
+      "hash": "sha256-1712ac4135d617e63f6c5d9062afd2e3a95365e7e14fda12c2f38f7a3ed092f1",
+      "sizeBytes": 1908036,
+      "bounds": [
+        0.24,
+        0.9,
+        0.243
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.12,
+          0,
+          -0.122
+        ],
+        "max": [
+          0.12,
+          0.9,
+          0.122
+        ],
+        "size": [
+          0.24,
+          0.9,
+          0.243
+        ],
+        "center": [
+          0,
+          0.45,
+          0
+        ],
+        "maxDimension": 0.9,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/galleryLaserPost.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/galleryLaserPost.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:30:03.191Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a2138a-1d4b-70a0-97b4-9f889c7b041a",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-81baca665e6241b94edd527aeba6d923ea96e9423b941c497daf942f0198a6c1",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "height": 0.9
+            }
+          },
+          "createdAt": "2026-11-25T16:30:03.191Z",
+          "localMetadata": "assets/idol/galleryLaserPost.idol.json",
+          "rightsEvidence": "assets/idol/galleryLaserPost.idol.json"
+        },
+        "evidence": [
+          "assets/idol/galleryLaserPost.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:30:03.191Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-1712ac4135d617e63f6c5d9062afd2e3a95365e7e14fda12c2f38f7a3ed092f1",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:22.387Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryLaserPost",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryLaserPost.png",
+          "sha256": "sha256-93946dc53c0372a7928579c5efc89ad13d0f5f83efb2d480a19d87493409b13d",
+          "assetHash": "sha256-1712ac4135d617e63f6c5d9062afd2e3a95365e7e14fda12c2f38f7a3ed092f1",
+          "checkedAt": "2026-11-26T06:49:22.387Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryLaserPost"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/galleryLaserPost.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-1712ac4135d617e63f6c5d9062afd2e3a95365e7e14fda12c2f38f7a3ed092f1"
+      },
+      "suitabilityReason": "galleryLaserPost is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryLaserPost.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryLaserPost",
+        "checkedAt": "2026-11-26T06:49:22.387Z",
+        "sha256": "sha256-93946dc53c0372a7928579c5efc89ad13d0f5f83efb2d480a19d87493409b13d",
+        "assetHash": "sha256-1712ac4135d617e63f6c5d9062afd2e3a95365e7e14fda12c2f38f7a3ed092f1",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 460112,
+        "colorBuckets": 9,
+        "foregroundBounds": {
+          "x": 324,
+          "y": 0,
+          "width": 152,
+          "height": 486
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/galleryLaserPost.3427dd6b.glb",
+        "hash": "sha256-3427dd6b56a4ef440ad74307bf08505e5e43234cca54bec1eb602de9d26dc542",
+        "collisionUrl": "/aura-assets/galleryLaserPost.3427dd6b.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 15667940
+          },
+          {
+            "step": "sliver-check",
+            "ms": 136,
+            "bytesBefore": 15667940,
+            "bytesAfter": 15667940
+          },
+          {
+            "step": "remesh",
+            "ms": 5370,
+            "bytesBefore": 15667940,
+            "bytesAfter": 67740
+          },
+          {
+            "step": "bake",
+            "ms": 21608,
+            "bytesBefore": 67740,
+            "bytesAfter": 5531904
+          },
+          {
+            "step": "sliver-check",
+            "ms": 4,
+            "bytesBefore": 5530073,
+            "bytesAfter": 5530073
+          },
+          {
+            "step": "single-sided",
+            "ms": 4,
+            "bytesBefore": 5530073,
+            "bytesAfter": 5530073
+          },
+          {
+            "step": "weld",
+            "ms": 5,
+            "bytesBefore": 5530073,
+            "bytesAfter": 5530073
+          },
+          {
+            "step": "dedup",
+            "ms": 84,
+            "bytesBefore": 5530073,
+            "bytesAfter": 5530073
+          },
+          {
+            "step": "join",
+            "ms": 4,
+            "bytesBefore": 5530073,
+            "bytesAfter": 5530073
+          },
+          {
+            "step": "palette",
+            "ms": 1,
+            "bytesBefore": 5530073,
+            "bytesAfter": 5530073
+          },
+          {
+            "step": "resize",
+            "ms": 149,
+            "bytesBefore": 5530073,
+            "bytesAfter": 775171
+          },
+          {
+            "step": "tangents",
+            "ms": 33,
+            "bytesBefore": 775171,
+            "bytesAfter": 801411
+          },
+          {
+            "step": "lod",
+            "ms": 6,
+            "bytesBefore": 801411,
+            "bytesAfter": 811323
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 811323,
+            "bytesAfter": 811323
+          },
+          {
+            "step": "quantize",
+            "ms": 11,
+            "bytesBefore": 811323,
+            "bytesAfter": 767007
+          },
+          {
+            "step": "compress",
+            "ms": 18,
+            "bytesBefore": 767007,
+            "bytesAfter": 784383
+          },
+          {
+            "step": "ktx2",
+            "ms": 1514,
+            "bytesBefore": 784383,
+            "bytesAfter": 297635
+          }
+        ],
+        "sourceHash": "sha256-d2fea388fec2acf66143b5cbef620150e08789131ba28f2a2c1e4ab831f43f62",
+        "outputPath": "public/aura-assets/galleryLaserPost.3427dd6b.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 2360,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4260944,
+              "medium": 16843856,
+              "high": 67175504,
+              "ultra": 67175504
+            },
+            "downloadBytes": 5530073
+          },
+          "after": {
+            "triangles": 2360,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 774903,
+              "medium": 774903,
+              "high": 774903,
+              "ultra": 774903
+            },
+            "downloadBytes": 297635,
+            "fileBytes": 275540
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "gallerySecurityCamera",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/idol/gallerySecurityCamera.glb",
+      "outputPath": "public/aura-assets/gallerySecurityCamera.56af87d0.glb",
+      "url": "/aura-assets/gallerySecurityCamera.56af87d0.glb",
+      "hash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+      "sizeBytes": 1961328,
+      "bounds": [
+        0.347,
+        0.45,
+        0.305
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.174,
+          0,
+          -0.152
+        ],
+        "max": [
+          0.174,
+          0.45,
+          0.152
+        ],
+        "size": [
+          0.347,
+          0.45,
+          0.305
+        ],
+        "center": [
+          0,
+          0.225,
+          0
+        ],
+        "maxDimension": 0.45,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 1,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "geometry_0"
+        ],
+        "maxDepth": 1,
+        "messages": [
+          "Detected 1 node across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/idol/gallerySecurityCamera.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. Provenance: assets/idol/gallerySecurityCamera.idol.json.",
+        "author": "Generated with speridlabs/idol/max on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T16:29:53.694Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate --provider idol",
+          "taskId": "01a21389-58e1-78d1-9974-8666ffc74966",
+          "operation": "image-to-3d",
+          "promptHash": "sha256-eca1652032ab3a7c7450738407baf071c2f92cd9a5e40999afaf3cf79fb630ab",
+          "model": "speridlabs/idol/max",
+          "settings": {
+            "kind": "object",
+            "role": "prop",
+            "size": {
+              "maxDim": 0.45
+            }
+          },
+          "createdAt": "2026-11-25T16:29:53.694Z",
+          "localMetadata": "assets/idol/gallerySecurityCamera.idol.json",
+          "rightsEvidence": "assets/idol/gallerySecurityCamera.idol.json"
+        },
+        "evidence": [
+          "assets/idol/gallerySecurityCamera.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T16:29:53.694Z"
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:24.542Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/gallerySecurityCamera.png",
+          "sha256": "sha256-fdf7e0f491ec015720c4433f420e6ae041a3ac4a64a9019626d30a84adc53ef8",
+          "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+          "checkedAt": "2026-11-26T06:49:24.542Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera"
+        }
+      },
+      "nodeNames": [
+        "geometry_0"
+      ],
+      "thumbnailUrl": "/aura-assets/gallerySecurityCamera.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35"
+      },
+      "suitabilityReason": "gallerySecurityCamera is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/gallerySecurityCamera.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera",
+        "checkedAt": "2026-11-26T06:49:24.542Z",
+        "sha256": "sha256-fdf7e0f491ec015720c4433f420e6ae041a3ac4a64a9019626d30a84adc53ef8",
+        "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 459001,
+        "colorBuckets": 22,
+        "foregroundBounds": {
+          "x": 238,
+          "y": 0,
+          "width": 336,
+          "height": 420
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/gallerySecurityCamera.9f999222.glb",
+        "hash": "sha256-9f999222752e328a578d5903b7724484e2238186b0d4252dfb6a49c1d8846eb7",
+        "collisionUrl": "/aura-assets/gallerySecurityCamera.9f999222.collision.glb",
+        "profile": "prop-small",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 61776488
+          },
+          {
+            "step": "sliver-check",
+            "ms": 1624,
+            "bytesBefore": 61776488,
+            "bytesAfter": 61776488
+          },
+          {
+            "step": "remesh",
+            "ms": 45194,
+            "bytesBefore": 61776488,
+            "bytesAfter": 59116
+          },
+          {
+            "step": "bake",
+            "ms": 34598,
+            "bytesBefore": 59116,
+            "bytesAfter": 8105624
+          },
+          {
+            "step": "sliver-check",
+            "ms": 2,
+            "bytesBefore": 8103790,
+            "bytesAfter": 8103790
+          },
+          {
+            "step": "single-sided",
+            "ms": 4,
+            "bytesBefore": 8103790,
+            "bytesAfter": 8103790
+          },
+          {
+            "step": "weld",
+            "ms": 5,
+            "bytesBefore": 8103790,
+            "bytesAfter": 8103790
+          },
+          {
+            "step": "dedup",
+            "ms": 104,
+            "bytesBefore": 8103790,
+            "bytesAfter": 8103790
+          },
+          {
+            "step": "join",
+            "ms": 3,
+            "bytesBefore": 8103790,
+            "bytesAfter": 8103790
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 8103790,
+            "bytesAfter": 8103790
+          },
+          {
+            "step": "resize",
+            "ms": 177,
+            "bytesBefore": 8103790,
+            "bytesAfter": 1030935
+          },
+          {
+            "step": "tangents",
+            "ms": 30,
+            "bytesBefore": 1030935,
+            "bytesAfter": 1054503
+          },
+          {
+            "step": "lod",
+            "ms": 6,
+            "bytesBefore": 1054503,
+            "bytesAfter": 1066455
+          },
+          {
+            "step": "colliders",
+            "ms": 0,
+            "bytesBefore": 1066455,
+            "bytesAfter": 1066455
+          },
+          {
+            "step": "quantize",
+            "ms": 16,
+            "bytesBefore": 1066455,
+            "bytesAfter": 1025127
+          },
+          {
+            "step": "compress",
+            "ms": 40,
+            "bytesBefore": 1025127,
+            "bytesAfter": 1048935
+          },
+          {
+            "step": "ktx2",
+            "ms": 2968,
+            "bytesBefore": 1048935,
+            "bytesAfter": 378860
+          }
+        ],
+        "sourceHash": "sha256-1341a54284f68da35b5d339ca806e75b5ac6512bfd5ef33a4f505c82460d2e14",
+        "outputPath": "public/aura-assets/gallerySecurityCamera.9f999222.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 1814,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 4252324,
+              "medium": 16835236,
+              "high": 67166884,
+              "ultra": 67166884
+            },
+            "downloadBytes": 8103790
+          },
+          "after": {
+            "triangles": 1814,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 775071,
+              "medium": 775071,
+              "high": 775071,
+              "ultra": 775071
+            },
+            "downloadBytes": 378860,
+            "fileBytes": 363828
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "galleryThiefA",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "assets/motion/galleryThiefA.animated.glb",
+      "outputPath": "public/aura-assets/galleryThiefA.d790adca.glb",
+      "url": "/aura-assets/galleryThiefA.d790adca.glb",
+      "hash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+      "sizeBytes": 5714368,
+      "bounds": [
+        0.94,
+        1,
+        0.188
+      ],
+      "boundsMetadata": {
+        "min": [
+          -0.47,
+          0,
+          -0.094
+        ],
+        "max": [
+          0.47,
+          1,
+          0.094
+        ],
+        "size": [
+          0.94,
+          1,
+          0.188
+        ],
+        "center": [
+          0,
+          0.5,
+          0
+        ],
+        "maxDimension": 1,
+        "grounded": true
+      },
+      "materials": [
+        "material-0"
+      ],
+      "materialMetadata": [
+        {
+          "name": "material-0",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "reasons": []
+        }
+      ],
+      "animations": [
+        "idle",
+        "sneak",
+        "walk",
+        "run",
+        "crouch",
+        "crawl",
+        "steal",
+        "celebrate",
+        "captured"
+      ],
+      "animationMetadata": {
+        "clipCount": 9,
+        "clips": [
+          {
+            "index": 0,
+            "name": "idle",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.1666667461395264,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.000028610256777
+          },
+          {
+            "index": 1,
+            "name": "sneak",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.9666666984558105,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 2,
+            "name": "walk",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.7666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 3,
+            "name": "run",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.1666666269302368,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 4,
+            "name": "crouch",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.7666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 5,
+            "name": "crawl",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.7666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 6,
+            "name": "steal",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.7666666507720947,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 7,
+            "name": "celebrate",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 1.9666666984558105,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 8,
+            "name": "captured",
+            "channelCount": 29,
+            "samplerCount": 29,
+            "targetPaths": [
+              "rotation",
+              "translation"
+            ],
+            "targetNodes": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ],
+            "duration": 2.1666667461395264,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.000028610256777
+          }
+        ],
+        "messages": [
+          "Detected 9 embedded animation clips."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "unknown",
+        "confidence": "low",
+        "skinCount": 1,
+        "jointCount": 28,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "Humanoid status is unknown; missing bone groups: hips, spine, head, leftArm, rightArm, leftLeg, rightLeg."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 1,
+        "jointCount": 28,
+        "skins": [
+          {
+            "index": 0,
+            "name": "skin-0",
+            "jointCount": 28,
+            "joints": [
+              "bone_0",
+              "bone_1",
+              "bone_2",
+              "bone_3",
+              "bone_4",
+              "bone_5",
+              "bone_6",
+              "bone_7",
+              "bone_8",
+              "bone_9",
+              "bone_10",
+              "bone_11",
+              "bone_12",
+              "bone_13",
+              "bone_14",
+              "bone_15",
+              "bone_16",
+              "bone_17",
+              "bone_18",
+              "bone_19",
+              "bone_20",
+              "bone_21",
+              "bone_22",
+              "bone_23",
+              "bone_24",
+              "bone_25",
+              "bone_26",
+              "bone_27"
+            ]
+          }
+        ],
+        "messages": [
+          "Detected 1 skin with 28 unique joints."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 30,
+        "meshCount": 1,
+        "materialCount": 1,
+        "textureCount": 3,
+        "animationClipCount": 9,
+        "skinCount": 1,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "auraRoot"
+        ],
+        "maxDepth": 12,
+        "messages": [
+          "Detected 30 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "assets/motion/galleryThiefA.animated.glb",
+        "sourcePage": "https://fal.ai/models/speridlabs/idol/max",
+        "license": "LicenseRef-fal-idol-generated",
+        "licenseName": "fal.ai generated output (speridlabs/idol/max)",
+        "licenseUrl": "https://fal.ai/models/speridlabs/idol/max",
+        "licenseRaw": "Generated through the authenticated fal.ai API with speridlabs/idol/max (commercial use listed as supported); prompts name no brand, logo or real person. HY-Motion clips generated with fal-ai/hunyuan-motion. Provenance: assets/idol/galleryThiefA.idol.json and .aura3d/fal/motion/gallery-shift-thief/.",
+        "author": "Generated with speridlabs/idol/max and HY-Motion on fal.ai",
+        "sourceFamily": "idol",
+        "retrievedAt": "2026-11-25T15:59:37.550Z",
+        "evidence": [
+          "assets/idol/galleryThiefA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
+        ],
+        "checkedAt": "2026-11-25T15:59:37.550Z",
+        "generation": {
+          "provider": "fal",
+          "providerCli": "aura3d assets generate",
+          "operation": "image-to-3d-rigged"
+        }
+      },
+      "textures": [
+        "image-0",
+        "image-1",
+        "image-2"
+      ],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "forwardAxis": "+z",
+        "upAxis": "+y",
+        "messages": [
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:27.357Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryThiefA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryThiefA.png",
+          "sha256": "sha256-dab1438041f5102b5777aceb15b40a8e73bad167b8f63eefdbc7460509d33d5c",
+          "assetHash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+          "checkedAt": "2026-11-26T06:49:27.357Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryThiefA"
+        }
+      },
+      "nodeNames": [
+        "geometry_0",
+        "bone_0",
+        "bone_1",
+        "bone_2",
+        "bone_3",
+        "bone_4",
+        "bone_5",
+        "bone_6",
+        "bone_7",
+        "bone_8",
+        "bone_9",
+        "bone_10",
+        "bone_11",
+        "bone_12",
+        "bone_13",
+        "bone_14",
+        "bone_15",
+        "bone_16",
+        "bone_17",
+        "bone_18",
+        "bone_19",
+        "bone_20",
+        "bone_21",
+        "bone_22",
+        "bone_23",
+        "bone_24",
+        "bone_25",
+        "bone_26",
+        "bone_27",
+        "auraRoot"
+      ],
+      "thumbnailUrl": "/aura-assets/galleryThiefA.thumb.png",
+      "quality": "candidate",
+      "role": "character",
+      "audio": {
+        "author": "Generated with speridlabs/idol/max and HY-Motion on fal.ai"
+      },
+      "animationClips": [
+        {
+          "name": "idle",
+          "duration": 2.1666667461395264,
+          "channelCount": 29
+        },
+        {
+          "name": "sneak",
+          "duration": 1.9666666984558105,
+          "channelCount": 29
+        },
+        {
+          "name": "walk",
+          "duration": 1.7666666507720947,
+          "channelCount": 29
+        },
+        {
+          "name": "run",
+          "duration": 1.1666666269302368,
+          "channelCount": 29
+        },
+        {
+          "name": "crouch",
+          "duration": 1.7666666507720947,
+          "channelCount": 29
+        },
+        {
+          "name": "crawl",
+          "duration": 1.7666666507720947,
+          "channelCount": 29
+        },
+        {
+          "name": "steal",
+          "duration": 1.7666666507720947,
+          "channelCount": 29
+        },
+        {
+          "name": "celebrate",
+          "duration": 1.9666666984558105,
+          "channelCount": 29
+        },
+        {
+          "name": "captured",
+          "duration": 2.1666667461395264,
+          "channelCount": 29
+        }
+      ],
+      "warnings": [],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de"
+      },
+      "suitabilityReason": "galleryThiefA is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryThiefA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryThiefA",
+        "checkedAt": "2026-11-26T06:49:27.357Z",
+        "sha256": "sha256-dab1438041f5102b5777aceb15b40a8e73bad167b8f63eefdbc7460509d33d5c",
+        "assetHash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 466285,
+        "colorBuckets": 17,
+        "foregroundBounds": {
+          "x": 200,
+          "y": 0,
+          "width": 431,
+          "height": 438
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/galleryThiefA.b004f62d.glb",
+        "hash": "sha256-b004f62d86e534acbced2ac71fbb6a9e2bc25229afca30672e7a75b4bf114f76",
+        "collisionUrl": "/aura-assets/galleryThiefA.b004f62d.collision.glb",
+        "profile": "hero-character",
+        "steps": [
+          {
+            "step": "input-override",
+            "ms": 0,
+            "bytesBefore": 0,
+            "bytesAfter": 5714368
+          },
+          {
+            "step": "sliver-check",
+            "ms": 18,
+            "bytesBefore": 5714368,
+            "bytesAfter": 5714368
+          },
+          {
+            "step": "skinned-simplify",
+            "ms": 20,
+            "bytesBefore": 5714368,
+            "bytesAfter": 4469628
+          },
+          {
+            "step": "sliver-check",
+            "ms": 7,
+            "bytesBefore": 4411573,
+            "bytesAfter": 4411573
+          },
+          {
+            "step": "single-sided",
+            "ms": 8,
+            "bytesBefore": 4411573,
+            "bytesAfter": 4411573
+          },
+          {
+            "step": "weld",
+            "ms": 9,
+            "bytesBefore": 4411573,
+            "bytesAfter": 4078821
+          },
+          {
+            "step": "dedup",
+            "ms": 20,
+            "bytesBefore": 4078821,
+            "bytesAfter": 3685957
+          },
+          {
+            "step": "join",
+            "ms": 0,
+            "bytesBefore": 3685957,
+            "bytesAfter": 3685957
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 3685957,
+            "bytesAfter": 3685957
+          },
+          {
+            "step": "resize",
+            "ms": 122,
+            "bytesBefore": 3685957,
+            "bytesAfter": 6016191
+          },
+          {
+            "step": "tangents",
+            "ms": 80,
+            "bytesBefore": 6016191,
+            "bytesAfter": 6348495
+          },
+          {
+            "step": "lod",
+            "ms": 8,
+            "bytesBefore": 6348495,
+            "bytesAfter": 6498495
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 6498495,
+            "bytesAfter": 6498495
+          },
+          {
+            "step": "quantize",
+            "ms": 0,
+            "bytesBefore": 6498495,
+            "bytesAfter": 6498495
+          },
+          {
+            "step": "compress",
+            "ms": 85,
+            "bytesBefore": 6498495,
+            "bytesAfter": 6124299
+          },
+          {
+            "step": "ktx2",
+            "ms": 5734,
+            "bytesBefore": 6124299,
+            "bytesAfter": 4028910
+          }
+        ],
+        "sourceHash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+        "outputPath": "public/aura-assets/galleryThiefA.b004f62d.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 25000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 6420248,
+              "medium": 19003160,
+              "high": 69334808,
+              "ultra": 69334808
+            },
+            "downloadBytes": 4411573
+          },
+          "after": {
+            "triangles": 25000,
+            "drawCalls": 1,
+            "gpuBytesByTier": {
+              "low": 2657012,
+              "medium": 5802740,
+              "high": 5802740,
+              "ultra": 5802740
+            },
+            "downloadBytes": 4028910,
+            "fileBytes": 3484344
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "quaterniusCubeCrate",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/quaternius-cube-crate.glb",
+      "outputPath": "public/aura-assets/quaterniusCubeCrate.e0c4c594.glb",
+      "url": "/aura-assets/quaterniusCubeCrate.e0c4c594.glb",
+      "hash": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
+      "sizeBytes": 12960,
+      "bounds": [
+        2.021,
+        2.021,
+        2.021
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1.01,
+          -1.01,
+          -1.01
+        ],
+        "max": [
+          1.01,
+          1.01,
+          1.01
+        ],
+        "size": [
+          2.021,
+          2.021,
+          2.021
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "maxDimension": 2.021,
+        "grounded": false
+      },
+      "materials": [
+        "Wood",
+        "Wood_Light"
+      ],
+      "materialMetadata": [
+        {
+          "name": "Wood",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "alphaMode": "OPAQUE",
+          "reasons": []
+        },
+        {
+          "name": "Wood_Light",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "alphaMode": "OPAQUE",
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 2,
+        "meshCount": 1,
+        "materialCount": 2,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "RootNode"
+        ],
+        "maxDepth": 2,
+        "messages": [
+          "Detected 2 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/quaternius-cube-crate.glb",
+        "sourcePage": "https://poly.pizza/m/YAghI6GBls",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Quaternius",
+        "sourceFamily": "quaternius",
+        "checkedAt": "2026-11-25T17:44:34.025Z",
+        "downloadUrl": "https://static.poly.pizza/9b0c7d9b-344c-48d2-9a49-a59df0f4f838.glb",
+        "attribution": "Quaternius",
+        "retrievedAt": "2026-10-07T10:22:45.576Z",
+        "downloadVerified": true,
+        "evidence": [
+          "downloadUrl fetched 2026-11-26; sha256 route matches the route bytes; retrievedAt from aura.library.json acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:29.051Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusCubeCrate",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/quaterniusCubeCrate.png",
+          "sha256": "sha256-1778da6969e995e60a7b3d1541b416a06cef620fbd23e061ed3b2bf7e608ddc9",
+          "assetHash": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
+          "checkedAt": "2026-11-26T06:49:29.051Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusCubeCrate"
+        }
+      },
+      "nodeNames": [
+        "RootNode",
+        "Cube_Crate"
+      ],
+      "thumbnailUrl": "/aura-assets/quaterniusCubeCrate.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "audio": {
+        "author": "Quaternius"
+      },
+      "warnings": [
+        "no texture references detected",
+        "orientation metadata missing; facing direction cannot be validated until GLTF extras declare aura3d.orientation.forwardAxis"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8"
+      },
+      "suitabilityReason": "quaterniusCubeCrate is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/quaterniusCubeCrate.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusCubeCrate",
+        "checkedAt": "2026-11-26T06:49:29.051Z",
+        "sha256": "sha256-1778da6969e995e60a7b3d1541b416a06cef620fbd23e061ed3b2bf7e608ddc9",
+        "assetHash": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 411553,
+        "colorBuckets": 10,
+        "foregroundBounds": {
+          "x": 123,
+          "y": 17,
+          "width": 530,
+          "height": 485
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/quaterniusCubeCrate.3792d0fe.glb",
+        "hash": "sha256-3792d0feed8b4f50105ed93e4c3a3572f82f1d6dafd3e6416c55d6cec4d786c5",
+        "mobileUrl": "/aura-assets/quaterniusCubeCrate.3792d0fe.mobile.glb",
+        "collisionUrl": "/aura-assets/quaterniusCubeCrate.3792d0fe.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 1,
+            "bytesBefore": 10224,
+            "bytesAfter": 10224
+          },
+          {
+            "step": "dedup",
+            "ms": 1,
+            "bytesBefore": 10224,
+            "bytesAfter": 10224
+          },
+          {
+            "step": "join",
+            "ms": 1,
+            "bytesBefore": 10224,
+            "bytesAfter": 10224
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 10224,
+            "bytesAfter": 10224
+          },
+          {
+            "step": "resize",
+            "ms": 0,
+            "bytesBefore": 10224,
+            "bytesAfter": 10224
+          },
+          {
+            "step": "tangents",
+            "ms": 2,
+            "bytesBefore": 10224,
+            "bytesAfter": 10224
+          },
+          {
+            "step": "lod",
+            "ms": 1,
+            "bytesBefore": 10224,
+            "bytesAfter": 16272
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 16272,
+            "bytesAfter": 16272
+          },
+          {
+            "step": "quantize",
+            "ms": 3,
+            "bytesBefore": 16272,
+            "bytesAfter": 7272
+          },
+          {
+            "step": "compress",
+            "ms": 3,
+            "bytesBefore": 7272,
+            "bytesAfter": 11016
+          },
+          {
+            "step": "ktx2",
+            "ms": 0,
+            "bytesBefore": 11016,
+            "bytesAfter": 11016
+          }
+        ],
+        "sourceHash": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
+        "outputPath": "public/aura-assets/quaterniusCubeCrate.3792d0fe.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 264,
+            "drawCalls": 2,
+            "gpuBytesByTier": {
+              "low": 10224,
+              "medium": 10224,
+              "high": 10224,
+              "ultra": 10224
+            },
+            "downloadBytes": 10224
+          },
+          "after": {
+            "triangles": 264,
+            "drawCalls": 2,
+            "gpuBytesByTier": {
+              "low": 11016,
+              "medium": 11016,
+              "high": 11016,
+              "ultra": 11016
+            },
+            "downloadBytes": 11016,
+            "fileBytes": 11380
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    },
+    {
+      "id": "quaterniusWallModular",
+      "type": "model",
+      "format": "glb",
+      "modelInspection": {
+        "version": 1,
+        "status": "metadata-only"
+      },
+      "source": "public/aura-assets/quaternius-wall-modular.glb",
+      "outputPath": "public/aura-assets/quaterniusWallModular.052a5ff5.glb",
+      "url": "/aura-assets/quaterniusWallModular.052a5ff5.glb",
+      "hash": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
+      "sizeBytes": 91404,
+      "bounds": [
+        2.001,
+        2.005,
+        0.438
+      ],
+      "boundsMetadata": {
+        "min": [
+          -1,
+          -1.002,
+          -0.219
+        ],
+        "max": [
+          1.001,
+          1.003,
+          0.219
+        ],
+        "size": [
+          2.001,
+          2.005,
+          0.438
+        ],
+        "center": [
+          0.001,
+          0.001,
+          0
+        ],
+        "maxDimension": 2.005,
+        "grounded": false
+      },
+      "materials": [
+        "Wall_Dark",
+        "Wall_Medium",
+        "Wall_Highlights"
+      ],
+      "materialMetadata": [
+        {
+          "name": "Wall_Dark",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "alphaMode": "OPAQUE",
+          "reasons": []
+        },
+        {
+          "name": "Wall_Medium",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "alphaMode": "OPAQUE",
+          "reasons": []
+        },
+        {
+          "name": "Wall_Highlights",
+          "visible": true,
+          "readable": true,
+          "opacity": 1,
+          "alphaMode": "OPAQUE",
+          "reasons": []
+        }
+      ],
+      "animations": [],
+      "animationMetadata": {
+        "clipCount": 0,
+        "clips": [],
+        "messages": [
+          "No embedded animation clips detected."
+        ]
+      },
+      "humanoid": {
+        "humanoid": false,
+        "status": "non-humanoid",
+        "confidence": "low",
+        "skinCount": 0,
+        "jointCount": 0,
+        "matchedBones": [],
+        "missingBones": [
+          "hips",
+          "spine",
+          "head",
+          "leftArm",
+          "rightArm",
+          "leftLeg",
+          "rightLeg"
+        ],
+        "messages": [
+          "No humanoid skeleton signals detected."
+        ]
+      },
+      "skeleton": {
+        "skinCount": 0,
+        "jointCount": 0,
+        "skins": [],
+        "messages": [
+          "No skin/skeleton metadata detected."
+        ]
+      },
+      "morphTargets": {
+        "targetCount": 0,
+        "targetNames": [],
+        "meshes": [],
+        "messages": [
+          "No morph target metadata detected."
+        ]
+      },
+      "hierarchy": {
+        "nodeCount": 2,
+        "meshCount": 1,
+        "materialCount": 3,
+        "textureCount": 0,
+        "animationClipCount": 0,
+        "skinCount": 0,
+        "morphTargetCount": 0,
+        "rootNodeNames": [
+          "RootNode"
+        ],
+        "maxDepth": 2,
+        "messages": [
+          "Detected 2 nodes across 1 root."
+        ]
+      },
+      "provenance": {
+        "sourcePath": "public/aura-assets/quaternius-wall-modular.glb",
+        "sourcePage": "https://poly.pizza/m/itasw0GWNf",
+        "license": "CC0-1.0",
+        "licenseName": "CC0 1.0 Universal",
+        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "Quaternius",
+        "sourceFamily": "quaternius",
+        "checkedAt": "2026-11-25T17:44:34.681Z",
+        "downloadUrl": "https://static.poly.pizza/7da31d48-b414-4eae-a8d6-7a1c7c796078.glb",
+        "attribution": "Quaternius",
+        "retrievedAt": "2026-10-07T10:22:48.523Z",
+        "downloadVerified": true,
+        "evidence": [
+          "downloadUrl fetched 2026-11-26; sha256 route matches the route bytes; retrievedAt from aura.library.json acquisition record."
+        ]
+      },
+      "textures": [],
+      "dependencies": [],
+      "orientation": {
+        "source": "manifest-override",
+        "messages": [
+          "No orientation metadata detected; facing direction cannot be proven.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:30.732Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusWallModular",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/quaterniusWallModular.png",
+          "sha256": "sha256-c1dc159d461baecb64b7f0d07ff2c453a0247cbfb70a5ea740f08b76ce2b5a1c",
+          "assetHash": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
+          "checkedAt": "2026-11-26T06:49:30.732Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusWallModular"
+        }
+      },
+      "nodeNames": [
+        "RootNode",
+        "Wall_Modular"
+      ],
+      "thumbnailUrl": "/aura-assets/quaterniusWallModular.thumb.png",
+      "quality": "candidate",
+      "role": "prop",
+      "audio": {
+        "author": "Quaternius"
+      },
+      "warnings": [
+        "no texture references detected",
+        "orientation metadata missing; facing direction cannot be validated until GLTF extras declare aura3d.orientation.forwardAxis"
+      ],
+      "integrity": {
+        "version": 1,
+        "digest": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6"
+      },
+      "suitabilityReason": "quaterniusWallModular is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/quaterniusWallModular.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusWallModular",
+        "checkedAt": "2026-11-26T06:49:30.732Z",
+        "sha256": "sha256-c1dc159d461baecb64b7f0d07ff2c453a0247cbfb70a5ea740f08b76ce2b5a1c",
+        "assetHash": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 457237,
+        "colorBuckets": 4,
+        "foregroundBounds": {
+          "x": 198,
+          "y": 0,
+          "width": 450,
+          "height": 479
+        }
+      },
+      "derived": {
+        "url": "/aura-assets/quaterniusWallModular.604ff7bb.glb",
+        "hash": "sha256-604ff7bb0dab624703999d55dcc8e7541647d9c76365726d94547e642b41c107",
+        "mobileUrl": "/aura-assets/quaterniusWallModular.604ff7bb.mobile.glb",
+        "collisionUrl": "/aura-assets/quaterniusWallModular.604ff7bb.collision.glb",
+        "profile": "prop-large",
+        "steps": [
+          {
+            "step": "weld",
+            "ms": 3,
+            "bytesBefore": 87588,
+            "bytesAfter": 87588
+          },
+          {
+            "step": "dedup",
+            "ms": 1,
+            "bytesBefore": 87588,
+            "bytesAfter": 87588
+          },
+          {
+            "step": "join",
+            "ms": 1,
+            "bytesBefore": 87588,
+            "bytesAfter": 87588
+          },
+          {
+            "step": "palette",
+            "ms": 0,
+            "bytesBefore": 87588,
+            "bytesAfter": 87588
+          },
+          {
+            "step": "resize",
+            "ms": 1,
+            "bytesBefore": 87588,
+            "bytesAfter": 87588
+          },
+          {
+            "step": "tangents",
+            "ms": 2,
+            "bytesBefore": 87588,
+            "bytesAfter": 87588
+          },
+          {
+            "step": "lod",
+            "ms": 3,
+            "bytesBefore": 87588,
+            "bytesAfter": 127668
+          },
+          {
+            "step": "colliders",
+            "ms": 1,
+            "bytesBefore": 127668,
+            "bytesAfter": 127668
+          },
+          {
+            "step": "quantize",
+            "ms": 7,
+            "bytesBefore": 127668,
+            "bytesAfter": 48804
+          },
+          {
+            "step": "compress",
+            "ms": 8,
+            "bytesBefore": 48804,
+            "bytesAfter": 48804
+          },
+          {
+            "step": "ktx2",
+            "ms": 0,
+            "bytesBefore": 48804,
+            "bytesAfter": 48804
+          }
+        ],
+        "sourceHash": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
+        "outputPath": "public/aura-assets/quaterniusWallModular.604ff7bb.glb",
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization",
+          "KHR_texture_basisu",
+          "MSFT_lod"
+        ],
+        "requiredDecoders": [
+          "meshopt",
+          "ktx2"
+        ],
+        "lods": [],
+        "measurements": {
+          "before": {
+            "triangles": 1670,
+            "drawCalls": 3,
+            "gpuBytesByTier": {
+              "low": 87588,
+              "medium": 87588,
+              "high": 87588,
+              "ultra": 87588
+            },
+            "downloadBytes": 87588
+          },
+          "after": {
+            "triangles": 1670,
+            "drawCalls": 3,
+            "gpuBytesByTier": {
+              "low": 48804,
+              "medium": 48804,
+              "high": 48804,
+              "ultra": 48804
+            },
+            "downloadBytes": 48804,
+            "fileBytes": 32236
+          }
+        }
+      },
+      "artDirection": "gallery-shift-museum-pbr"
+    }
+  ]
+}

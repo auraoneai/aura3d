@@ -1,0 +1,22 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "forwardAxis": "+Z",
+    "upAxis": "+Y",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-0d38226c385a82c58b83554bcb240bf376ee4bf4f2430b90372eacc521b7ad61",
+    "generatedBy": "tests/browser/showcase-release-asset-probes.spec.ts root createAuraApp release probe",
+    "checkedAt": "2026-09-02T01:51:19.757Z",
+    "route": "tests/browser/showcase-release-asset-probe-harness?asset=pulseTerminalSentry",
+    "renderedProbe": {
+      "url": "tests/reports/showcase-release-asset-probes/pulseTerminalSentry.png",
+      "sha256": "sha256-a3ee8fe00278fc67146745725e76772a78ed90a513c1ae6770aafc3e0f198343",
+      "assetHash": "sha256-0d38226c385a82c58b83554bcb240bf376ee4bf4f2430b90372eacc521b7ad61",
+      "checkedAt": "2026-09-02T01:51:19.757Z",
+      "route": "tests/browser/showcase-release-asset-probe-harness?asset=pulseTerminalSentry"
+    },
+    "messages": [
+      "The original rigid Pulse terminal sentry is presented +Y-up and +Z-forward at its authored metre scale. This proves static armour, mechanics, reactor, optics, wing, and claw readability only; no rig, skin, animation, aiming, damage, or projectile behavior is inferred."
+    ]
+  }
+}

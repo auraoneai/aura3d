@@ -6,6 +6,7 @@
 
 export interface NavigatorVibrateLike {
   vibrate?: (pattern: number | readonly number[]) => boolean;
+  readonly userActivation?: { readonly isActive?: boolean; readonly hasBeenActive?: boolean };
 }
 
 export interface GamepadRumbleActuatorLike {
@@ -40,10 +41,12 @@ export interface HapticResult {
 
 /** Probe what the host actually supports. Never touches hardware. */
 export function probeHaptics(input: HapticProbeInput = {}): HapticsCapability {
-  const vibrate = typeof input.navigatorLike?.vibrate === "function";
+  const activation = input.navigatorLike?.userActivation;
+  const activationBlocked = activation !== undefined && activation.isActive !== true && activation.hasBeenActive !== true;
+  const vibrate = typeof input.navigatorLike?.vibrate === "function" && !activationBlocked;
   const gamepadRumble = (input.actuators ?? []).some((actuator) => typeof actuator?.playEffect === "function");
   const parts: string[] = [];
-  parts.push(vibrate ? "navigator.vibrate available" : "navigator.vibrate unavailable");
+  parts.push(vibrate ? "navigator.vibrate available" : activationBlocked ? "navigator.vibrate blocked until user activation" : "navigator.vibrate unavailable");
   parts.push(gamepadRumble ? "gamepad rumble available" : "gamepad rumble unavailable");
   return { vibrate, gamepadRumble, details: parts.join("; ") };
 }

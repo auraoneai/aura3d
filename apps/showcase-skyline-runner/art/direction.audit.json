@@ -1,0 +1,981 @@
+{
+  "schema": "aura3d.art-direction-audit/1",
+  "source": "apps/showcase-skyline-runner/art/direction.ts",
+  "sourceSha256": "36f732e65642c9801f9ee5eee9a4319441b8135b7a1a819fa88d50c0e391cc2e",
+  "id": "showcase-skyline-runner",
+  "genre": "platformer",
+  "signatureEffect": "Runner mid-leap across Crown Heights' 1.5 m gap against the sunrise skyline, best-run ghost a stride behind.",
+  "palette": {
+    "primary": [
+      "#3a4a5e",
+      "#5a4634",
+      "#4a3e2c",
+      "#ffc78a"
+    ],
+    "accent": "#ffd27a",
+    "reservedObjective": "#62f8e7"
+  },
+  "environment": {
+    "hdri": "golden-hour",
+    "background": "sky"
+  },
+  "violations": [],
+  "snapshot": {
+    "lights": [
+      {
+        "type": "directional",
+        "shadow": true,
+        "intensity": 2.7
+      },
+      {
+        "type": "directional",
+        "shadow": false,
+        "intensity": 1.2
+      }
+    ],
+    "hasAmbient": false,
+    "environment": {
+      "kind": "hdri",
+      "background": true
+    },
+    "models": [
+      {
+        "assetKey": "skylineHvac",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineHvac",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineHvac",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineHvac",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineHvac",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineHvac",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineRelayGate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineRelayGate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineRelayGate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineRelayGate",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineDrone",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineDrone",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineDrone",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineLandmark",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineLandmark",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineLandmark",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      },
+      {
+        "assetKey": "skylineRunnerA",
+        "triangles": 0,
+        "textures": 3,
+        "unlit": false,
+        "overridesTextures": false
+      }
+    ],
+    "materials": [
+      {
+        "name": "steel-dawn roof deck",
+        "node": "launch roof deck",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof slab",
+        "node": "launch roof slab",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn edge trim",
+        "node": "launch edge trim",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn safety rail",
+        "node": "launch back rail",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof slab",
+        "node": "launch building",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof deck",
+        "node": "step roof deck",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof slab",
+        "node": "step roof slab",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn edge trim",
+        "node": "step edge trim",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn safety rail",
+        "node": "step back rail",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof slab",
+        "node": "step building",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof deck",
+        "node": "mid roof deck",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof slab",
+        "node": "mid roof slab",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn edge trim",
+        "node": "mid edge trim",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn safety rail",
+        "node": "mid back rail",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof slab",
+        "node": "mid building",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof deck",
+        "node": "high roof deck",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof slab",
+        "node": "high roof slab",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn edge trim",
+        "node": "high edge trim",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn safety rail",
+        "node": "high back rail",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn roof slab",
+        "node": "high building",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof deck",
+        "node": "grove-gate roof deck",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof slab",
+        "node": "grove-gate roof slab",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove edge trim",
+        "node": "grove-gate edge trim",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove safety rail",
+        "node": "grove-gate back rail",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof slab",
+        "node": "grove-gate building",
+        "practical": false
+      },
+      {
+        "name": "grove planter soil",
+        "node": "grove-gate planter",
+        "practical": false
+      },
+      {
+        "name": "grove leaf",
+        "node": "grove-gate hedge",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof deck",
+        "node": "grove-terrace roof deck",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof slab",
+        "node": "grove-terrace roof slab",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove edge trim",
+        "node": "grove-terrace edge trim",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove safety rail",
+        "node": "grove-terrace back rail",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof slab",
+        "node": "grove-terrace building",
+        "practical": false
+      },
+      {
+        "name": "grove planter soil",
+        "node": "grove-terrace planter",
+        "practical": false
+      },
+      {
+        "name": "grove leaf",
+        "node": "grove-terrace hedge",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof deck",
+        "node": "grove-dip roof deck",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof slab",
+        "node": "grove-dip roof slab",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove edge trim",
+        "node": "grove-dip edge trim",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove safety rail",
+        "node": "grove-dip back rail",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof slab",
+        "node": "grove-dip building",
+        "practical": false
+      },
+      {
+        "name": "grove planter soil",
+        "node": "grove-dip planter",
+        "practical": false
+      },
+      {
+        "name": "grove leaf",
+        "node": "grove-dip hedge",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof deck",
+        "node": "grove-rise roof deck",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof slab",
+        "node": "grove-rise roof slab",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove edge trim",
+        "node": "grove-rise edge trim",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove safety rail",
+        "node": "grove-rise back rail",
+        "practical": false
+      },
+      {
+        "name": "hanging-grove roof slab",
+        "node": "grove-rise building",
+        "practical": false
+      },
+      {
+        "name": "grove planter soil",
+        "node": "grove-rise planter",
+        "practical": false
+      },
+      {
+        "name": "grove leaf",
+        "node": "grove-rise hedge",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof deck",
+        "node": "crown-gate roof deck",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "crown-gate roof slab",
+        "practical": false
+      },
+      {
+        "name": "crown-heights edge trim",
+        "node": "crown-gate edge trim",
+        "practical": false
+      },
+      {
+        "name": "crown-heights safety rail",
+        "node": "crown-gate back rail",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "crown-gate building",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof deck",
+        "node": "crown-step roof deck",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "crown-step roof slab",
+        "practical": false
+      },
+      {
+        "name": "crown-heights edge trim",
+        "node": "crown-step edge trim",
+        "practical": false
+      },
+      {
+        "name": "crown-heights safety rail",
+        "node": "crown-step back rail",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "crown-step building",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof deck",
+        "node": "crown-ledge roof deck",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "crown-ledge roof slab",
+        "practical": false
+      },
+      {
+        "name": "crown-heights edge trim",
+        "node": "crown-ledge edge trim",
+        "practical": false
+      },
+      {
+        "name": "crown-heights safety rail",
+        "node": "crown-ledge back rail",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "crown-ledge building",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof deck",
+        "node": "crown-far roof deck",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "crown-far roof slab",
+        "practical": false
+      },
+      {
+        "name": "crown-heights edge trim",
+        "node": "crown-far edge trim",
+        "practical": false
+      },
+      {
+        "name": "crown-heights safety rail",
+        "node": "crown-far back rail",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "crown-far building",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof deck",
+        "node": "finish-run roof deck",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "finish-run roof slab",
+        "practical": false
+      },
+      {
+        "name": "crown-heights edge trim",
+        "node": "finish-run edge trim",
+        "practical": false
+      },
+      {
+        "name": "crown-heights safety rail",
+        "node": "finish-run back rail",
+        "practical": false
+      },
+      {
+        "name": "crown-heights roof slab",
+        "node": "finish-run building",
+        "practical": false
+      },
+      {
+        "name": "relay beacon",
+        "node": "finish relay beacon",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-01 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-01 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-01 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-02 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-02 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-02 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-03 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-03 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-03 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-04 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-04 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-04 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-05 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-05 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-05 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-06 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-06 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-06 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-07 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-07 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-07 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-08 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-08 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-08 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-09 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-09 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-09 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-10 shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-10 shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-10 core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-bonus shard top",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard",
+        "node": "coin-bonus shard base",
+        "emissiveIntensity": 2.4,
+        "practical": true
+      },
+      {
+        "name": "relay shard core",
+        "node": "coin-bonus core",
+        "emissiveIntensity": 3,
+        "practical": true
+      },
+      {
+        "name": "hazard grate",
+        "node": "gap-spikes grate",
+        "practical": false
+      },
+      {
+        "name": "hazard glow",
+        "node": "gap-spikes spikes",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "hazard grate",
+        "node": "grove-thorns grate",
+        "practical": false
+      },
+      {
+        "name": "hazard glow",
+        "node": "grove-thorns spikes",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "hazard grate",
+        "node": "crown-vent grate",
+        "practical": false
+      },
+      {
+        "name": "hazard glow",
+        "node": "crown-vent spikes",
+        "emissiveIntensity": 1.1,
+        "practical": true
+      },
+      {
+        "name": "relay beacon",
+        "node": "checkpoint grove ring",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "relay beacon",
+        "node": "checkpoint crown ring",
+        "emissiveIntensity": 2.2,
+        "practical": true
+      },
+      {
+        "name": "steel-dawn edge trim",
+        "node": "bonus lift deck",
+        "practical": false
+      },
+      {
+        "name": "steel-dawn safety rail",
+        "node": "bonus lift underframe",
+        "practical": false
+      },
+      {
+        "name": "best-run ghost",
+        "node": "best-run ghost",
+        "emissiveIntensity": 1.2,
+        "practical": true
+      }
+    ],
+    "drawCalls": 0
+  },
+  "direction": {
+    "id": "showcase-skyline-runner",
+    "genre": "platformer",
+    "fantasy": "Side-on rooftop relay at sunrise through Steel Dawn, Hanging Grove and Crown Heights, racing your own best-run ghost.",
+    "rebuildTier": "S-presentation",
+    "wave": 4,
+    "references": [
+      {
+        "file": "references/winter-dusk-rooftops.json",
+        "source": "shipped comparable: winter dusk platformer skies (Celeste snowy ridgelines / INSIDE cold dusk gradients)",
+        "licence": "reference-only",
+        "why": "The five-act winter-dusk gradient bands and fog-matched parallax depth the backdrop re-cut targets"
+      },
+      {
+        "file": "references/painted-foreground.json",
+        "source": "shipped comparable: lit 3D foreground over painted backdrops (Rayman Legends stage layering / Ori environments)",
+        "licence": "reference-only",
+        "why": "Lit textured kit pieces floating over a 3-4 layer parallax painting with matched key direction"
+      },
+      {
+        "file": "references/runner-hero.json",
+        "source": "shipped comparable: compact runner hero readability (Celeste Madeline silhouette / Geometry Dash icon contrast)",
+        "licence": "reference-only",
+        "why": "A 0.44u hero that stays readable against dark blue at gameplay distance with jump/fall silhouettes"
+      }
+    ],
+    "palette": {
+      "primary": [
+        "#3a4a5e",
+        "#5a4634",
+        "#4a3e2c",
+        "#ffc78a"
+      ],
+      "accent": "#ffd27a",
+      "reservedObjective": "#62f8e7"
+    },
+    "lighting": {
+      "key": {
+        "type": "directional",
+        "colorTemperatureK": 2800,
+        "shadow": true
+      },
+      "fill": "ibl",
+      "practicals": 1,
+      "environment": {
+        "hdri": "golden-hour",
+        "background": "sky"
+      },
+      "exposureEV": 0
+    },
+    "framing": {
+      "rig": "follow2d",
+      "subjectHeightFraction": [
+        0.1,
+        0.22
+      ],
+      "fovDeg": [
+        42,
+        50
+      ],
+      "mobile": "landscape"
+    },
+    "assets": [
+      {
+        "role": "character",
+        "assetKey": "skylineRunnerA",
+        "maxTriangles": 40000,
+        "minTriangles": 5000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048,
+        "animated": {
+          "clips": [
+            "sprint",
+            "jump",
+            "fall",
+            "land"
+          ]
+        }
+      },
+      {
+        "role": "prop",
+        "assetKey": "skylineRelayGate",
+        "maxTriangles": 16000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "skylineHvac",
+        "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "prop",
+        "assetKey": "skylineDrone",
+        "maxTriangles": 62000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048
+      },
+      {
+        "role": "world",
+        "assetKey": "skylineLandmark",
+        "maxTriangles": 20000,
+        "textureSet": "BC+N+ORM",
+        "maxTextureSize": 2048
+      }
+    ],
+    "vfx": [
+      {
+        "event": "pickup",
+        "kind": "flash"
+      },
+      {
+        "event": "checkpoint",
+        "kind": "ring"
+      },
+      {
+        "event": "hazard",
+        "kind": "flash"
+      },
+      {
+        "event": "ghost",
+        "kind": "trail"
+      }
+    ],
+    "audio": [
+      {
+        "event": "footstep",
+        "cue": "snow-metal-steps",
+        "variants": 6
+      },
+      {
+        "event": "jump",
+        "cue": "runner-jump",
+        "variants": 3
+      },
+      {
+        "event": "land",
+        "cue": "runner-land",
+        "variants": 3
+      },
+      {
+        "event": "pickup",
+        "cue": "shard-pickup",
+        "variants": 3
+      },
+      {
+        "event": "act-ambience",
+        "cue": "winter-wind-bed",
+        "variants": 5
+      }
+    ],
+    "signatureEffect": "Runner mid-leap across Crown Heights' 1.5 m gap against the sunrise skyline, best-run ghost a stride behind.",
+    "standIns": [],
+    "criticalCategories": [
+      "animation_quality"
+    ],
+    "tiers": {
+      "low": {
+        "particles": 400,
+        "shadowMap": 1024,
+        "cascades": 2,
+        "textureMax": 1024
+      },
+      "medium": {
+        "particles": 800,
+        "shadowMap": 2048,
+        "cascades": 3,
+        "textureMax": 2048
+      },
+      "high": {
+        "particles": 1200,
+        "shadowMap": 2048,
+        "cascades": 3,
+        "textureMax": 2048
+      },
+      "ultra": {
+        "particles": 2000,
+        "shadowMap": 4096,
+        "cascades": 4,
+        "textureMax": 4096
+      }
+    }
+  }
+}

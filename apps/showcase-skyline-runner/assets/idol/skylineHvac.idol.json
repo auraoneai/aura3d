@@ -1,0 +1,70 @@
+{
+  "schema": "aura3d.idol-provenance/1",
+  "game": "skyline-runner",
+  "key": "skylineHvac",
+  "generatedAt": "2026-11-25T16:08:35.002Z",
+  "generator": "aura3d assets generate",
+  "terms": "fal.ai model output; speridlabs/idol/max lists commercial use as supported. Generated for this project; no third-party likeness, brand or logo requested.",
+  "steps": [
+    {
+      "step": "reference",
+      "model": "openai/gpt-image-2.6/sunburst/text-to-image",
+      "requestId": "01a21370-1b71-71b1-a5e6-bd430714004b",
+      "prompt": "large rooftop HVAC unit with bevelled metal panels and fan grille, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+      "usd": 0.17
+    },
+    {
+      "step": "idol",
+      "model": "speridlabs/idol/max",
+      "requestId": "01a21373-9617-7af0-8c6c-1892da18d7e6",
+      "input": {
+        "image_url": "(reference still)",
+        "enable_pbr": true,
+        "image_type": "synthetic",
+        "seed": 7,
+        "mesh_resolution": 1024
+      },
+      "usd": 0.2,
+      "meshStats": {
+        "num_vertices": 1236426,
+        "num_faces": 2473188,
+        "watertight": true
+      },
+      "rig": null
+    }
+  ],
+  "prompt": "large rooftop HVAC unit with bevelled metal panels and fan grille, original design, no real person, no brand, no logo, no trademark. Photoreal studio render, physically based materials, real-world surface detail and wear, high detail. Single isolated object, the entire object in frame with margin, centered, three-quarter front view from slightly above, even soft studio lighting, no cast shadow, plain light-grey seamless background. No text, no logos, no lettering, no numbers, no brand marks, no emblems anywhere on the object.",
+  "role": "prop",
+  "admitRole": "prop",
+  "rig": false,
+  "skin": null,
+  "settings": {
+    "kind": "object",
+    "role": "prop",
+    "size": {
+      "maxDim": 2.2
+    }
+  },
+  "normalized": {
+    "yawDeg": -90,
+    "scale": 2.193,
+    "size": [
+      2.192,
+      1.649,
+      2.2
+    ],
+    "minY": 0
+  },
+  "slim": {
+    "reencoded": 1,
+    "keptLossless": [],
+    "before": 2743800,
+    "after": 1355096
+  },
+  "finalGlb": "assets/idol/skylineHvac.glb",
+  "sizeBytes": 1355096,
+  "preview": ".aura3d/fal/skyline-runner/skylineHvac/views.png",
+  "work": ".aura3d/fal/skyline-runner/skylineHvac",
+  "ledger": ".aura3d/fal/ledger.jsonl",
+  "usd": 0.37
+}

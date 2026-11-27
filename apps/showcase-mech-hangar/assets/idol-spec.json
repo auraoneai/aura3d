@@ -1,0 +1,93 @@
+{
+  "game": "mech-hangar",
+  "outDir": "assets/idol",
+  "items": [
+    {
+      "key": "mechTorso",
+      "subject": "modular heavy mech torso core with empty socket hardpoints and inspection panels, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "vehicle",
+      "size": {
+        "height": 1.8
+      }
+    },
+    {
+      "key": "mechArmLeft",
+      "subject": "modular heavy mech left arm with measured shoulder hub and gripping claw, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "vehicle",
+      "size": {
+        "length": 1.7
+      }
+    },
+    {
+      "key": "mechArmRight",
+      "subject": "modular heavy mech right arm with measured shoulder hub and tool mount, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "vehicle",
+      "size": {
+        "length": 1.7
+      }
+    },
+    {
+      "key": "mechLegs",
+      "subject": "modular heavy mech leg assembly with measured hip hubs and broad feet, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "vehicle",
+      "size": {
+        "height": 2.2
+      }
+    },
+    {
+      "key": "mechWeapon",
+      "subject": "heavy modular industrial mech maintenance armature with amber coil details and no text, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "length": 2.1
+      }
+    },
+    {
+      "key": "enemyMech",
+      "subject": "complete asymmetric enemy industrial mech, dark red black armor, separate limbs, original design, no real person, no brand, no logo, no trademark",
+      "kind": "vehicle",
+      "role": "enemy",
+      "size": {
+        "height": 4.2
+      }
+    },
+    {
+      "key": "mechPilotA",
+      "subject": "mech hangar pilot in orange grey utility flight suit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.78
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4100
+    },
+    {
+      "key": "mechPilotB",
+      "subject": "mech hangar pilot in orange grey utility flight suit, T pose humanoid, original design, no real person, no brand, no logo, no trademark",
+      "kind": "character",
+      "role": "character",
+      "size": {
+        "height": 1.78
+      },
+      "rig": true,
+      "maxVerts": 30000,
+      "seed": 4237
+    },
+    {
+      "key": "hangarToolCart",
+      "subject": "industrial mech maintenance tool cart with robotic arm and drawers, original design, no real person, no brand, no logo, no trademark",
+      "kind": "object",
+      "role": "prop",
+      "size": {
+        "height": 1.3
+      }
+    }
+  ]
+}

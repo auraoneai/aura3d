@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/gallery-shift/release-asset-probes/quaterniusWallModular.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusWallModular",
+    "checkedAt": "2026-11-26T06:49:30.732Z",
+    "sha256": "sha256-c1dc159d461baecb64b7f0d07ff2c453a0247cbfb70a5ea740f08b76ce2b5a1c",
+    "assetHash": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 457237,
+    "colorBuckets": 4,
+    "foregroundBounds": {
+      "x": 198,
+      "y": 0,
+      "width": 450,
+      "height": 479
+    }
+  },
+  "evidence": {
+    "id": "quaterniusWallModular",
+    "hash": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
+    "route": "tests/browser/r17-probe-gallery-shift-harness?asset=quaterniusWallModular",
+    "foregroundBounds": {
+      "x": 198,
+      "y": 0,
+      "width": 450,
+      "height": 479
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 3,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

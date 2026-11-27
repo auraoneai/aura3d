@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/mech-hangar/release-asset-probes/quaterniusRobotEnemy.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=quaterniusRobotEnemy",
+    "checkedAt": "2026-11-26T06:32:09.784Z",
+    "sha256": "sha256-ad46845a187d5ba5f9a53ff9ceddd853ab5dc4bf043fac8714a4558e00dec802",
+    "assetHash": "sha256-22022ffcbd02af23172f4eb3caeab8ac52d0e3a70de36b5c9b3f6649ebc69287",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 468702,
+    "colorBuckets": 37,
+    "foregroundBounds": {
+      "x": 122,
+      "y": 84,
+      "width": 575,
+      "height": 317
+    }
+  },
+  "evidence": {
+    "id": "quaterniusRobotEnemy",
+    "hash": "sha256-22022ffcbd02af23172f4eb3caeab8ac52d0e3a70de36b5c9b3f6649ebc69287",
+    "route": "tests/browser/r17-probe-mech-hangar-harness?asset=quaterniusRobotEnemy",
+    "foregroundBounds": {
+      "x": 122,
+      "y": 84,
+      "width": 575,
+      "height": 317
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 5,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

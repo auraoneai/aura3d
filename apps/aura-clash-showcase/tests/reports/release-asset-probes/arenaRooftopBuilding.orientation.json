@@ -1,0 +1,20 @@
+{
+  "orientation": {
+    "source": "manifest-override",
+    "view": "hash-bound-readable-prop-view",
+    "assetHash": "sha256-3e351f481bf801e63cef696fc1b6127516cbf63dc737244072dda348551e1319",
+    "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+    "checkedAt": "2026-11-26T06:03:04.628Z",
+    "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=arenaRooftopBuilding",
+    "renderedProbe": {
+      "url": "../../tests/reports/aura-clash-showcase/release-asset-probes/arenaRooftopBuilding.png",
+      "sha256": "sha256-d8058973238e6964f5edbfb2739e18705503b457d7192bcfdca80d8d02ef930a",
+      "assetHash": "sha256-3e351f481bf801e63cef696fc1b6127516cbf63dc737244072dda348551e1319",
+      "checkedAt": "2026-11-26T06:03:04.628Z",
+      "route": "tests/browser/r17-probe-aura-clash-showcase-harness?asset=arenaRooftopBuilding"
+    },
+    "messages": [
+      "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+    ]
+  }
+}
