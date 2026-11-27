@@ -11,8 +11,6 @@ type AuraGeneratedAssetDefinitions = {
   readonly "galleryLaserPost": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "gallerySecurityCamera": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "galleryThiefA": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
-  readonly "quaterniusCubeCrate": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
-  readonly "quaterniusWallModular": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
 };
 
 export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAssets({
@@ -90,7 +88,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:28:29.295Z",
         "evidence": [
-          "assets/idol/galleryDisplayCase.idol.json"
+          "assets/idol/galleryDisplayCase.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:28:29.295Z"
       },
@@ -136,12 +135,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:08.872Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryDisplayCase",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryDisplayCase.png",
+          "sha256": "sha256-719bbcb96a3ee16985e64e6c53207e20b38bdd8460bbdcd4d275885854768ad6",
+          "assetHash": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01",
+          "checkedAt": "2026-11-26T06:49:08.872Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryDisplayCase"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -154,7 +166,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/galleryDisplayCase.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "galleryDisplayCase is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryDisplayCase.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryDisplayCase",
+        "checkedAt": "2026-11-26T06:49:08.872Z",
+        "sha256": "sha256-719bbcb96a3ee16985e64e6c53207e20b38bdd8460bbdcd4d275885854768ad6",
+        "assetHash": "sha256-918f5254709e7fa9610514d48b4d7d8f795785af9924b9cefe215e3106009e01",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 429142,
+        "colorBuckets": 30,
+        "foregroundBounds": {
+          "x": 164,
+          "y": 4,
+          "width": 472,
+          "height": 502
+        }
+      }
     },
   },
   "galleryExhibitGem": {
@@ -231,7 +263,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:27:38.610Z",
         "evidence": [
-          "assets/idol/galleryExhibitGem.idol.json"
+          "assets/idol/galleryExhibitGem.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:27:38.610Z"
       },
@@ -277,12 +310,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:11.240Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitGem",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryExhibitGem.png",
+          "sha256": "sha256-96163ed63656c1f874b8db231f011116441b292b8cf34f9032a0c2f7e6ea7c3a",
+          "assetHash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+          "checkedAt": "2026-11-26T06:49:11.240Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitGem"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -295,7 +341,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/galleryExhibitGem.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "galleryExhibitGem is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryExhibitGem.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitGem",
+        "checkedAt": "2026-11-26T06:49:11.240Z",
+        "sha256": "sha256-96163ed63656c1f874b8db231f011116441b292b8cf34f9032a0c2f7e6ea7c3a",
+        "assetHash": "sha256-74d20ca6a1e3be28e70c6d75e1fbcb9b5b287fe19a94d3c529dedcd707b3fa67",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 456031,
+        "colorBuckets": 34,
+        "foregroundBounds": {
+          "x": 217,
+          "y": 0,
+          "width": 378,
+          "height": 482
+        }
+      }
     },
   },
   "galleryExhibitMask": {
@@ -372,7 +438,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:21:50.680Z",
         "evidence": [
-          "assets/idol/galleryExhibitMask.idol.json"
+          "assets/idol/galleryExhibitMask.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:21:50.680Z"
       },
@@ -418,12 +485,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:13.520Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitMask",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryExhibitMask.png",
+          "sha256": "sha256-e6bdd188263a9ad819dbf222af58355adac1662717231f8c540709b5e2fcbe6d",
+          "assetHash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+          "checkedAt": "2026-11-26T06:49:13.520Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitMask"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -436,7 +516,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/galleryExhibitMask.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "galleryExhibitMask is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryExhibitMask.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitMask",
+        "checkedAt": "2026-11-26T06:49:13.520Z",
+        "sha256": "sha256-e6bdd188263a9ad819dbf222af58355adac1662717231f8c540709b5e2fcbe6d",
+        "assetHash": "sha256-b89166ebe4b4c39d43a1d56d616bb51d9808ac0f7a2e536f6ba4ea2ce9da1646",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 469590,
+        "colorBuckets": 24,
+        "foregroundBounds": {
+          "x": 280,
+          "y": 0,
+          "width": 320,
+          "height": 441
+        }
+      }
     },
   },
   "galleryExhibitStatue": {
@@ -513,7 +613,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:23:26.156Z",
         "evidence": [
-          "assets/idol/galleryExhibitStatue.idol.json"
+          "assets/idol/galleryExhibitStatue.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:23:26.156Z"
       },
@@ -559,12 +660,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:15.682Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitStatue",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryExhibitStatue.png",
+          "sha256": "sha256-67eddef6a49a16528d688c0b46ad1b2b1ed64ee89920fbae0286b71a70650bdc",
+          "assetHash": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9",
+          "checkedAt": "2026-11-26T06:49:15.682Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitStatue"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -577,7 +691,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/galleryExhibitStatue.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "galleryExhibitStatue is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryExhibitStatue.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitStatue",
+        "checkedAt": "2026-11-26T06:49:15.682Z",
+        "sha256": "sha256-67eddef6a49a16528d688c0b46ad1b2b1ed64ee89920fbae0286b71a70650bdc",
+        "assetHash": "sha256-8b1cec60e3f889af15542beaece0dc99f84ed0ff8ba107c9f7acf8b8a5e347d9",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 436872,
+        "colorBuckets": 21,
+        "foregroundBounds": {
+          "x": 271,
+          "y": 0,
+          "width": 267,
+          "height": 485
+        }
+      }
     },
   },
   "galleryExhibitVase": {
@@ -654,7 +788,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:13:12.500Z",
         "evidence": [
-          "assets/idol/galleryExhibitVase.idol.json"
+          "assets/idol/galleryExhibitVase.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:13:12.500Z"
       },
@@ -700,12 +835,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:17.819Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitVase",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryExhibitVase.png",
+          "sha256": "sha256-0d2ad8e60c66b537f49dcbcccfba89b55018f9318010d508f1bbaacbf03e41bc",
+          "assetHash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+          "checkedAt": "2026-11-26T06:49:17.819Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitVase"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -718,7 +866,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/galleryExhibitVase.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "galleryExhibitVase is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryExhibitVase.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryExhibitVase",
+        "checkedAt": "2026-11-26T06:49:17.819Z",
+        "sha256": "sha256-0d2ad8e60c66b537f49dcbcccfba89b55018f9318010d508f1bbaacbf03e41bc",
+        "assetHash": "sha256-2bb277a6aa056c8a1eaaa2a7052dea9e75539f225659932aad2df578a568a31c",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 458887,
+        "colorBuckets": 35,
+        "foregroundBounds": {
+          "x": 242,
+          "y": 0,
+          "width": 315,
+          "height": 452
+        }
+      }
     },
   },
   "galleryGuardA": {
@@ -1236,7 +1404,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:05:46.427Z",
         "evidence": [
-          "assets/idol/galleryGuardA.idol.json"
+          "assets/idol/galleryGuardA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:05:46.427Z"
       },
@@ -1282,12 +1451,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:20.707Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryGuardA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryGuardA.png",
+          "sha256": "sha256-f9ba28cea37fc976e220add6d6cd8f4009f757381d38f4e406d58e3afcc68ba2",
+          "assetHash": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85",
+          "checkedAt": "2026-11-26T06:49:20.707Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryGuardA"
+        }
       },
       "nodeNames": [
         "geometry_0",
@@ -1329,7 +1511,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/galleryGuardA.thumb.png",
       "quality": "candidate",
-      "role": "enemy"
+      "role": "enemy",
+      "suitabilityReason": "galleryGuardA is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryGuardA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryGuardA",
+        "checkedAt": "2026-11-26T06:49:20.707Z",
+        "sha256": "sha256-f9ba28cea37fc976e220add6d6cd8f4009f757381d38f4e406d58e3afcc68ba2",
+        "assetHash": "sha256-24116e7399f543ce7aa6fa1be2de9ba614aefc041696149b8b014610f6eebf85",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 468192,
+        "colorBuckets": 26,
+        "foregroundBounds": {
+          "x": 235,
+          "y": 0,
+          "width": 393,
+          "height": 441
+        }
+      }
     },
   },
   "galleryLaserPost": {
@@ -1406,7 +1608,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:30:03.191Z",
         "evidence": [
-          "assets/idol/galleryLaserPost.idol.json"
+          "assets/idol/galleryLaserPost.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:30:03.191Z"
       },
@@ -1452,12 +1655,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-1712ac4135d617e63f6c5d9062afd2e3a95365e7e14fda12c2f38f7a3ed092f1",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:22.387Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryLaserPost",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryLaserPost.png",
+          "sha256": "sha256-93946dc53c0372a7928579c5efc89ad13d0f5f83efb2d480a19d87493409b13d",
+          "assetHash": "sha256-1712ac4135d617e63f6c5d9062afd2e3a95365e7e14fda12c2f38f7a3ed092f1",
+          "checkedAt": "2026-11-26T06:49:22.387Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryLaserPost"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -1470,7 +1686,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/galleryLaserPost.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "galleryLaserPost is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryLaserPost.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryLaserPost",
+        "checkedAt": "2026-11-26T06:49:22.387Z",
+        "sha256": "sha256-93946dc53c0372a7928579c5efc89ad13d0f5f83efb2d480a19d87493409b13d",
+        "assetHash": "sha256-1712ac4135d617e63f6c5d9062afd2e3a95365e7e14fda12c2f38f7a3ed092f1",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 460112,
+        "colorBuckets": 9,
+        "foregroundBounds": {
+          "x": 324,
+          "y": 0,
+          "width": 152,
+          "height": 486
+        }
+      }
     },
   },
   "gallerySecurityCamera": {
@@ -1547,7 +1783,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:29:53.694Z",
         "evidence": [
-          "assets/idol/gallerySecurityCamera.idol.json"
+          "assets/idol/gallerySecurityCamera.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:29:53.694Z"
       },
@@ -1593,12 +1830,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:24.542Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/gallerySecurityCamera.png",
+          "sha256": "sha256-fdf7e0f491ec015720c4433f420e6ae041a3ac4a64a9019626d30a84adc53ef8",
+          "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+          "checkedAt": "2026-11-26T06:49:24.542Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -1611,7 +1861,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/gallerySecurityCamera.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "gallerySecurityCamera is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/gallerySecurityCamera.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=gallerySecurityCamera",
+        "checkedAt": "2026-11-26T06:49:24.542Z",
+        "sha256": "sha256-fdf7e0f491ec015720c4433f420e6ae041a3ac4a64a9019626d30a84adc53ef8",
+        "assetHash": "sha256-56af87d07b235fd71788f001c2eb366f413921131e5fc311f0233c4e3da25e35",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 459001,
+        "colorBuckets": 22,
+        "foregroundBounds": {
+          "x": 238,
+          "y": 0,
+          "width": 336,
+          "height": 420
+        }
+      }
     },
   },
   "galleryThiefA": {
@@ -2179,7 +2449,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T15:59:37.550Z",
         "evidence": [
-          "assets/idol/galleryThiefA.idol.json"
+          "assets/idol/galleryThiefA.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T15:59:37.550Z"
       },
@@ -2225,12 +2496,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:49:27.357Z",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryThiefA",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/galleryThiefA.png",
+          "sha256": "sha256-dab1438041f5102b5777aceb15b40a8e73bad167b8f63eefdbc7460509d33d5c",
+          "assetHash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+          "checkedAt": "2026-11-26T06:49:27.357Z",
+          "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryThiefA"
+        }
       },
       "nodeNames": [
         "geometry_0",
@@ -2272,298 +2556,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/galleryThiefA.thumb.png",
       "quality": "candidate",
-      "role": "character"
-    },
-  },
-  "quaterniusCubeCrate": {
-    type: "model",
-    format: "glb",
-    url: "/aura-assets/quaterniusCubeCrate.e0c4c594.glb",
-    hash: "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
-    integrity: {
-      "version": 1,
-      "digest": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8"
-    },
-    bounds: [
-      2.021,
-      2.021,
-      2.021
-    ],
-    sizeBytes: 12960,
-    metadata: {
-      "materials": [
-        "Wood",
-        "Wood_Light"
-      ],
-      "animations": [],
-      "animationClips": [],
-      "animationMetadata": {
-        "clipCount": 0,
-        "clips": [],
-        "messages": [
-          "No embedded animation clips detected."
-        ]
-      },
-      "humanoid": false,
-      "humanoidStatus": "non-humanoid",
-      "humanoidConfidence": "low",
-      "skeleton": {
-        "skinCount": 0,
-        "jointCount": 0,
-        "skins": [],
-        "messages": [
-          "No skin/skeleton metadata detected."
-        ]
-      },
-      "morphTargets": {
-        "targetCount": 0,
-        "targetNames": [],
-        "meshes": [],
-        "messages": [
-          "No morph target metadata detected."
-        ]
-      },
-      "hierarchy": {
-        "nodeCount": 2,
-        "meshCount": 1,
-        "materialCount": 2,
-        "textureCount": 0,
-        "animationClipCount": 0,
-        "skinCount": 0,
-        "morphTargetCount": 0,
-        "rootNodeNames": [
-          "RootNode"
-        ],
-        "maxDepth": 2,
-        "messages": [
-          "Detected 2 nodes across 1 root."
-        ]
-      },
-      "provenance": {
-        "sourcePath": "public/aura-assets/quaternius-cube-crate.glb",
-        "sourcePage": "https://poly.pizza/m/YAghI6GBls",
-        "license": "CC0-1.0",
-        "licenseName": "CC0 1.0 Universal",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "author": "Quaternius",
-        "sourceFamily": "quaternius",
-        "checkedAt": "2026-11-25T17:44:34.025Z"
-      },
-      "modelInspection": {
-        "version": 1,
-        "status": "metadata-only"
-      },
-      "sourcePath": "public/aura-assets/quaternius-cube-crate.glb",
-      "outputPath": "public/aura-assets/quaterniusCubeCrate.e0c4c594.glb",
-      "license": "CC0-1.0",
-      "author": "Quaternius",
-      "boundsMetadata": {
-        "min": [
-          -1.01,
-          -1.01,
-          -1.01
-        ],
-        "max": [
-          1.01,
-          1.01,
-          1.01
-        ],
-        "size": [
-          2.021,
-          2.021,
-          2.021
-        ],
-        "center": [
-          0,
-          0,
-          0
-        ],
-        "maxDimension": 2.021,
-        "grounded": false
-      },
-      "materialMetadata": [
-        {
-          "name": "Wood",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        },
-        {
-          "name": "Wood_Light",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
+      "role": "character",
+      "suitabilityReason": "galleryThiefA is used as a readable animated character in this route, with humanoid scale, rig/orientation evidence requirements, and dimensions appropriate for player-visible animation.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/galleryThiefA.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-gallery-shift-harness?asset=galleryThiefA",
+        "checkedAt": "2026-11-26T06:49:27.357Z",
+        "sha256": "sha256-dab1438041f5102b5777aceb15b40a8e73bad167b8f63eefdbc7460509d33d5c",
+        "assetHash": "sha256-d790adca31e10a0242b150cd817fd27b964cb3666330906c8fbcd86bbd6371de",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 466285,
+        "colorBuckets": 17,
+        "foregroundBounds": {
+          "x": 200,
+          "y": 0,
+          "width": 431,
+          "height": 438
         }
-      ],
-      "orientation": {
-        "source": "unknown",
-        "messages": [
-          "No orientation metadata detected; facing direction cannot be proven."
-        ]
-      },
-      "nodeNames": [
-        "RootNode",
-        "Cube_Crate"
-      ],
-      "textures": [],
-      "dependencies": [],
-      "thumbnailUrl": "/aura-assets/quaterniusCubeCrate.thumb.png",
-      "quality": "candidate",
-      "role": "prop"
-    },
-  },
-  "quaterniusWallModular": {
-    type: "model",
-    format: "glb",
-    url: "/aura-assets/quaterniusWallModular.052a5ff5.glb",
-    hash: "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
-    integrity: {
-      "version": 1,
-      "digest": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6"
-    },
-    bounds: [
-      2.001,
-      2.005,
-      0.438
-    ],
-    sizeBytes: 91404,
-    metadata: {
-      "materials": [
-        "Wall_Dark",
-        "Wall_Medium",
-        "Wall_Highlights"
-      ],
-      "animations": [],
-      "animationClips": [],
-      "animationMetadata": {
-        "clipCount": 0,
-        "clips": [],
-        "messages": [
-          "No embedded animation clips detected."
-        ]
-      },
-      "humanoid": false,
-      "humanoidStatus": "non-humanoid",
-      "humanoidConfidence": "low",
-      "skeleton": {
-        "skinCount": 0,
-        "jointCount": 0,
-        "skins": [],
-        "messages": [
-          "No skin/skeleton metadata detected."
-        ]
-      },
-      "morphTargets": {
-        "targetCount": 0,
-        "targetNames": [],
-        "meshes": [],
-        "messages": [
-          "No morph target metadata detected."
-        ]
-      },
-      "hierarchy": {
-        "nodeCount": 2,
-        "meshCount": 1,
-        "materialCount": 3,
-        "textureCount": 0,
-        "animationClipCount": 0,
-        "skinCount": 0,
-        "morphTargetCount": 0,
-        "rootNodeNames": [
-          "RootNode"
-        ],
-        "maxDepth": 2,
-        "messages": [
-          "Detected 2 nodes across 1 root."
-        ]
-      },
-      "provenance": {
-        "sourcePath": "public/aura-assets/quaternius-wall-modular.glb",
-        "sourcePage": "https://poly.pizza/m/itasw0GWNf",
-        "license": "CC0-1.0",
-        "licenseName": "CC0 1.0 Universal",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "author": "Quaternius",
-        "sourceFamily": "quaternius",
-        "checkedAt": "2026-11-25T17:44:34.681Z"
-      },
-      "modelInspection": {
-        "version": 1,
-        "status": "metadata-only"
-      },
-      "sourcePath": "public/aura-assets/quaternius-wall-modular.glb",
-      "outputPath": "public/aura-assets/quaterniusWallModular.052a5ff5.glb",
-      "license": "CC0-1.0",
-      "author": "Quaternius",
-      "boundsMetadata": {
-        "min": [
-          -1,
-          -1.002,
-          -0.219
-        ],
-        "max": [
-          1.001,
-          1.003,
-          0.219
-        ],
-        "size": [
-          2.001,
-          2.005,
-          0.438
-        ],
-        "center": [
-          0.001,
-          0.001,
-          0
-        ],
-        "maxDimension": 2.005,
-        "grounded": false
-      },
-      "materialMetadata": [
-        {
-          "name": "Wall_Dark",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        },
-        {
-          "name": "Wall_Medium",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        },
-        {
-          "name": "Wall_Highlights",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        }
-      ],
-      "orientation": {
-        "source": "unknown",
-        "messages": [
-          "No orientation metadata detected; facing direction cannot be proven."
-        ]
-      },
-      "nodeNames": [
-        "RootNode",
-        "Wall_Modular"
-      ],
-      "textures": [],
-      "dependencies": [],
-      "thumbnailUrl": "/aura-assets/quaterniusWallModular.thumb.png",
-      "quality": "candidate",
-      "role": "prop"
+      }
     },
   },
 } as const);

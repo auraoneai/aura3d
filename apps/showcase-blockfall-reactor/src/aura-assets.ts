@@ -2,8 +2,6 @@ import { defineAuraAssets } from "@aura3d/engine";
 import type { AuraAssetDefinition, AuraAssetMap } from "@aura3d/engine";
 
 type AuraGeneratedAssetDefinitions = {
-  readonly "quaterniusCubeCrate": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
-  readonly "quaterniusWallModular": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "reactorCabinet": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "reactorCoil": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
   readonly "reactorConsole": AuraAssetDefinition & { readonly type: "model"; readonly format: "glb"; readonly url: string; readonly hash: string; readonly bounds: readonly [number, number, number]; readonly integrity: { readonly version: 1; readonly digest: string; readonly dependencies?: Readonly<Record<string, string>>; readonly requireDependencies?: boolean }; };
@@ -12,297 +10,6 @@ type AuraGeneratedAssetDefinitions = {
 };
 
 export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAssets({
-  "quaterniusCubeCrate": {
-    type: "model",
-    format: "glb",
-    url: "/aura-assets/quaterniusCubeCrate.e0c4c594.glb",
-    hash: "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8",
-    integrity: {
-      "version": 1,
-      "digest": "sha256-e0c4c5946b53ba314ec6e22bdb5d3329e4a2f0950b3c477a88e0d456d85baea8"
-    },
-    bounds: [
-      2.021,
-      2.021,
-      2.021
-    ],
-    sizeBytes: 12960,
-    metadata: {
-      "materials": [
-        "Wood",
-        "Wood_Light"
-      ],
-      "animations": [],
-      "animationClips": [],
-      "animationMetadata": {
-        "clipCount": 0,
-        "clips": [],
-        "messages": [
-          "No embedded animation clips detected."
-        ]
-      },
-      "humanoid": false,
-      "humanoidStatus": "non-humanoid",
-      "humanoidConfidence": "low",
-      "skeleton": {
-        "skinCount": 0,
-        "jointCount": 0,
-        "skins": [],
-        "messages": [
-          "No skin/skeleton metadata detected."
-        ]
-      },
-      "morphTargets": {
-        "targetCount": 0,
-        "targetNames": [],
-        "meshes": [],
-        "messages": [
-          "No morph target metadata detected."
-        ]
-      },
-      "hierarchy": {
-        "nodeCount": 2,
-        "meshCount": 1,
-        "materialCount": 2,
-        "textureCount": 0,
-        "animationClipCount": 0,
-        "skinCount": 0,
-        "morphTargetCount": 0,
-        "rootNodeNames": [
-          "RootNode"
-        ],
-        "maxDepth": 2,
-        "messages": [
-          "Detected 2 nodes across 1 root."
-        ]
-      },
-      "provenance": {
-        "sourcePath": "public/aura-assets/quaternius-cube-crate.glb",
-        "sourcePage": "https://poly.pizza/m/YAghI6GBls",
-        "license": "CC0-1.0",
-        "licenseName": "CC0 1.0 Universal",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "author": "Quaternius",
-        "sourceFamily": "quaternius",
-        "checkedAt": "2026-11-25T17:44:32.695Z"
-      },
-      "modelInspection": {
-        "version": 1,
-        "status": "metadata-only"
-      },
-      "sourcePath": "public/aura-assets/quaternius-cube-crate.glb",
-      "outputPath": "public/aura-assets/quaterniusCubeCrate.e0c4c594.glb",
-      "license": "CC0-1.0",
-      "author": "Quaternius",
-      "boundsMetadata": {
-        "min": [
-          -1.01,
-          -1.01,
-          -1.01
-        ],
-        "max": [
-          1.01,
-          1.01,
-          1.01
-        ],
-        "size": [
-          2.021,
-          2.021,
-          2.021
-        ],
-        "center": [
-          0,
-          0,
-          0
-        ],
-        "maxDimension": 2.021,
-        "grounded": false
-      },
-      "materialMetadata": [
-        {
-          "name": "Wood",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        },
-        {
-          "name": "Wood_Light",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        }
-      ],
-      "orientation": {
-        "source": "unknown",
-        "messages": [
-          "No orientation metadata detected; facing direction cannot be proven."
-        ]
-      },
-      "nodeNames": [
-        "RootNode",
-        "Cube_Crate"
-      ],
-      "textures": [],
-      "dependencies": [],
-      "thumbnailUrl": "/aura-assets/quaterniusCubeCrate.thumb.png",
-      "quality": "candidate",
-      "role": "prop"
-    },
-  },
-  "quaterniusWallModular": {
-    type: "model",
-    format: "glb",
-    url: "/aura-assets/quaterniusWallModular.052a5ff5.glb",
-    hash: "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6",
-    integrity: {
-      "version": 1,
-      "digest": "sha256-052a5ff5a468c946dcfe170d907a0c4554a96c7f253c89ff54e72fdf048d22c6"
-    },
-    bounds: [
-      2.001,
-      2.005,
-      0.438
-    ],
-    sizeBytes: 91404,
-    metadata: {
-      "materials": [
-        "Wall_Dark",
-        "Wall_Medium",
-        "Wall_Highlights"
-      ],
-      "animations": [],
-      "animationClips": [],
-      "animationMetadata": {
-        "clipCount": 0,
-        "clips": [],
-        "messages": [
-          "No embedded animation clips detected."
-        ]
-      },
-      "humanoid": false,
-      "humanoidStatus": "non-humanoid",
-      "humanoidConfidence": "low",
-      "skeleton": {
-        "skinCount": 0,
-        "jointCount": 0,
-        "skins": [],
-        "messages": [
-          "No skin/skeleton metadata detected."
-        ]
-      },
-      "morphTargets": {
-        "targetCount": 0,
-        "targetNames": [],
-        "meshes": [],
-        "messages": [
-          "No morph target metadata detected."
-        ]
-      },
-      "hierarchy": {
-        "nodeCount": 2,
-        "meshCount": 1,
-        "materialCount": 3,
-        "textureCount": 0,
-        "animationClipCount": 0,
-        "skinCount": 0,
-        "morphTargetCount": 0,
-        "rootNodeNames": [
-          "RootNode"
-        ],
-        "maxDepth": 2,
-        "messages": [
-          "Detected 2 nodes across 1 root."
-        ]
-      },
-      "provenance": {
-        "sourcePath": "public/aura-assets/quaternius-wall-modular.glb",
-        "sourcePage": "https://poly.pizza/m/itasw0GWNf",
-        "license": "CC0-1.0",
-        "licenseName": "CC0 1.0 Universal",
-        "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-        "author": "Quaternius",
-        "sourceFamily": "quaternius",
-        "checkedAt": "2026-11-25T17:44:33.346Z"
-      },
-      "modelInspection": {
-        "version": 1,
-        "status": "metadata-only"
-      },
-      "sourcePath": "public/aura-assets/quaternius-wall-modular.glb",
-      "outputPath": "public/aura-assets/quaterniusWallModular.052a5ff5.glb",
-      "license": "CC0-1.0",
-      "author": "Quaternius",
-      "boundsMetadata": {
-        "min": [
-          -1,
-          -1.002,
-          -0.219
-        ],
-        "max": [
-          1.001,
-          1.003,
-          0.219
-        ],
-        "size": [
-          2.001,
-          2.005,
-          0.438
-        ],
-        "center": [
-          0.001,
-          0.001,
-          0
-        ],
-        "maxDimension": 2.005,
-        "grounded": false
-      },
-      "materialMetadata": [
-        {
-          "name": "Wall_Dark",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        },
-        {
-          "name": "Wall_Medium",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        },
-        {
-          "name": "Wall_Highlights",
-          "visible": true,
-          "readable": true,
-          "opacity": 1,
-          "alphaMode": "OPAQUE",
-          "reasons": []
-        }
-      ],
-      "orientation": {
-        "source": "unknown",
-        "messages": [
-          "No orientation metadata detected; facing direction cannot be proven."
-        ]
-      },
-      "nodeNames": [
-        "RootNode",
-        "Wall_Modular"
-      ],
-      "textures": [],
-      "dependencies": [],
-      "thumbnailUrl": "/aura-assets/quaterniusWallModular.thumb.png",
-      "quality": "candidate",
-      "role": "prop"
-    },
-  },
   "reactorCabinet": {
     type: "model",
     format: "glb",
@@ -377,7 +84,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:00:27.090Z",
         "evidence": [
-          "assets/idol/reactorCabinet.idol.json"
+          "assets/idol/reactorCabinet.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:00:27.090Z"
       },
@@ -423,12 +131,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:03:55.064Z",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/reactorCabinet.png",
+          "sha256": "sha256-3c5a3e2a7e1f79a582461967972e2f655f1fce04d07bdb4a21ce05454fb7d3dd",
+          "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+          "checkedAt": "2026-11-26T06:03:55.064Z",
+          "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -441,7 +162,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/reactorCabinet.thumb.png",
       "quality": "candidate",
-      "role": "set-dressing"
+      "role": "set-dressing",
+      "suitabilityReason": "reactorCabinet is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/reactorCabinet.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet",
+        "checkedAt": "2026-11-26T06:03:55.064Z",
+        "sha256": "sha256-3c5a3e2a7e1f79a582461967972e2f655f1fce04d07bdb4a21ce05454fb7d3dd",
+        "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 364226,
+        "colorBuckets": 52,
+        "foregroundBounds": {
+          "x": 204,
+          "y": 0,
+          "width": 374,
+          "height": 496
+        }
+      }
     },
   },
   "reactorCoil": {
@@ -518,7 +259,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:08:51.211Z",
         "evidence": [
-          "assets/idol/reactorCoil.idol.json"
+          "assets/idol/reactorCoil.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:08:51.211Z"
       },
@@ -564,12 +306,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-fb6506fdd0d8f2759cd305602b709350b1e467b6b9d5da542b33cdf82cdc31ab",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:03:58.226Z",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoil",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/reactorCoil.png",
+          "sha256": "sha256-148dd94fa226c8caaf0dd6e556be02716530613f2fb68c7a47aab4c513c64d11",
+          "assetHash": "sha256-fb6506fdd0d8f2759cd305602b709350b1e467b6b9d5da542b33cdf82cdc31ab",
+          "checkedAt": "2026-11-26T06:03:58.226Z",
+          "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoil"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -582,7 +337,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/reactorCoil.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "reactorCoil is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/reactorCoil.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoil",
+        "checkedAt": "2026-11-26T06:03:58.226Z",
+        "sha256": "sha256-148dd94fa226c8caaf0dd6e556be02716530613f2fb68c7a47aab4c513c64d11",
+        "assetHash": "sha256-fb6506fdd0d8f2759cd305602b709350b1e467b6b9d5da542b33cdf82cdc31ab",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 433211,
+        "colorBuckets": 75,
+        "foregroundBounds": {
+          "x": 169,
+          "y": 64,
+          "width": 444,
+          "height": 423
+        }
+      }
     },
   },
   "reactorConsole": {
@@ -659,7 +434,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:10:21.338Z",
         "evidence": [
-          "assets/idol/reactorConsole.idol.json"
+          "assets/idol/reactorConsole.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:10:21.338Z"
       },
@@ -705,12 +481,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:04:02.007Z",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorConsole",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/reactorConsole.png",
+          "sha256": "sha256-4595fee1f52429fee18d2cf5e2414d9477e60c81e892132bae8b3388aadb65d2",
+          "assetHash": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+          "checkedAt": "2026-11-26T06:04:02.007Z",
+          "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorConsole"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -723,7 +512,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/reactorConsole.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "reactorConsole is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/reactorConsole.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorConsole",
+        "checkedAt": "2026-11-26T06:04:02.007Z",
+        "sha256": "sha256-4595fee1f52429fee18d2cf5e2414d9477e60c81e892132bae8b3388aadb65d2",
+        "assetHash": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 440370,
+        "colorBuckets": 56,
+        "foregroundBounds": {
+          "x": 128,
+          "y": 100,
+          "width": 528,
+          "height": 367
+        }
+      }
     },
   },
   "reactorCoreVessel": {
@@ -800,7 +609,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:01:58.296Z",
         "evidence": [
-          "assets/idol/reactorCoreVessel.idol.json"
+          "assets/idol/reactorCoreVessel.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:01:58.296Z"
       },
@@ -846,12 +656,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:04:07.311Z",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoreVessel",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/reactorCoreVessel.png",
+          "sha256": "sha256-6c8b4fe58f0f123b6ec5241d890ddfc8c0c2d83ef4c86d45001c022faecfeccc",
+          "assetHash": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+          "checkedAt": "2026-11-26T06:04:07.311Z",
+          "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoreVessel"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -864,7 +687,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/reactorCoreVessel.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "reactorCoreVessel is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/reactorCoreVessel.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoreVessel",
+        "checkedAt": "2026-11-26T06:04:07.311Z",
+        "sha256": "sha256-6c8b4fe58f0f123b6ec5241d890ddfc8c0c2d83ef4c86d45001c022faecfeccc",
+        "assetHash": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 423677,
+        "colorBuckets": 60,
+        "foregroundBounds": {
+          "x": 179,
+          "y": 0,
+          "width": 390,
+          "height": 491
+        }
+      }
     },
   },
   "reactorWarningPylon": {
@@ -941,7 +784,8 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         "sourceFamily": "idol",
         "retrievedAt": "2026-11-25T16:15:07.181Z",
         "evidence": [
-          "assets/idol/reactorWarningPylon.idol.json"
+          "assets/idol/reactorWarningPylon.idol.json",
+          "local-only generated asset: authored through the authenticated fal.ai Idol/HY-Motion pipeline in this repository; local generation metadata and prompts are the durable acquisition record."
         ],
         "checkedAt": "2026-11-25T16:15:07.181Z"
       },
@@ -987,12 +831,25 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         }
       ],
       "orientation": {
-        "source": "gltf-extras",
+        "source": "manifest-override",
         "forwardAxis": "+z",
         "upAxis": "+y",
         "messages": [
-          "Orientation metadata detected with forwardAxis=+z and upAxis=+y."
-        ]
+          "Orientation metadata detected with forwardAxis=+z and upAxis=+y.",
+          "The current hash-bound isolated root probe proves a readable static presentation of this asset; no forward-axis or gameplay behavior is inferred."
+        ],
+        "view": "hash-bound-readable-prop-view",
+        "assetHash": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+        "generatedBy": "tests/browser/r17-release-asset-probes.spec.ts",
+        "checkedAt": "2026-11-26T06:04:09.987Z",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorWarningPylon",
+        "renderedProbe": {
+          "url": "tests/reports/release-asset-probes/reactorWarningPylon.png",
+          "sha256": "sha256-33359109503b4e7fa52d08cc1203ec38a9a5cd6c1644d81a3b943195809898c7",
+          "assetHash": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+          "checkedAt": "2026-11-26T06:04:09.987Z",
+          "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorWarningPylon"
+        }
       },
       "nodeNames": [
         "geometry_0"
@@ -1005,7 +862,27 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/reactorWarningPylon.thumb.png",
       "quality": "candidate",
-      "role": "prop"
+      "role": "prop",
+      "suitabilityReason": "reactorWarningPylon is used as a supporting prop or set-dressing element in this route, with readable dimensions and materials appropriate for non-primary scene composition.",
+      "renderedProbe": {
+        "url": "tests/reports/release-asset-probes/reactorWarningPylon.png",
+        "kind": "browser-screenshot",
+        "renderer": "createAuraApp @aura3d/engine production-runtime",
+        "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorWarningPylon",
+        "checkedAt": "2026-11-26T06:04:09.987Z",
+        "sha256": "sha256-33359109503b4e7fa52d08cc1203ec38a9a5cd6c1644d81a3b943195809898c7",
+        "assetHash": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+        "width": 800,
+        "height": 600,
+        "nonBlankPixels": 458572,
+        "colorBuckets": 49,
+        "foregroundBounds": {
+          "x": 260,
+          "y": 0,
+          "width": 295,
+          "height": 483
+        }
+      }
     },
   },
 } as const);
