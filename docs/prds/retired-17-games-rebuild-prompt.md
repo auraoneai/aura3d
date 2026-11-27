@@ -703,3 +703,37 @@ This section records what the swarm round changed. A.1–A.6 above describe the 
 5. **Not done:** catalog admission (renames "Parapet Duel" and "Rain Relay Dispatch"), `check-deploy --release`, the site deploy (it also ships the KTX2 worker fix), and committing the routes and evidence. Nothing is committed; the routes are untracked.
 
 Per-fix detail for every item above is in `execution-state.json` → `handover20261126.findings`.
+
+## A.8 — Completion report (PRD §9, 2026-11-27T03:55Z)
+
+All 17 are live on the catalog (deploy `1a48aa0e`, aura3d.auraone.ai, 48 live games). None is PRD §8.1 10/10: the art-panel round has not run, so every row is `prototype` against §8.1 even though it is public. Spend is the idol audit (`fal-spend-audit.json`, models only); HY-Motion is ledger-only ($6.96 across the 17, A.2). Evidence is `evidence/<slug>/screens/final/` (real GPU, ANGLE Metal, Apple M4 Max).
+
+| Game | Slug | Status | Reused models | fal models | fal clips | Model spend | Panel median / weakest | Evidence | Blocker to 10/10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Turbo Drift Circuit | `turbo-drift-circuit` | prototype (live) | 0 | 12 | 0 | $2.96 | not scored | `evidence/turbo-drift-circuit/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Original procedural circuit replaced the IP-blocked track |
+| Parapet Duel | `aura-clash-arena` | prototype (live) | 0 | 8 | 48 | $3.63 | not scored | `evidence/aura-clash-arena/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Pink emissive sign draws over the winner's head |
+| Neon Corridor Strike | `neon-corridor-strike` | prototype (live) | 1 | 4 | 7 | $3.58 | not scored | `evidence/neon-corridor-strike/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing |
+| Blockfall Reactor | `blockfall-reactor` | prototype (live) | 2 | 5 | 0 | $1.85 | not scored | `evidence/blockfall-reactor/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Shattered cabinet props |
+| Skyline Runner | `skyline-runner` | prototype (live) | 0 | 5 | 11 | $2.74 | not scored | `evidence/skyline-runner/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; HVAC and gate post overlap the runner mid-run |
+| Neon Swarm | `neon-swarm` | prototype (live) | 1 | 8 | 0 | $2.96 | not scored | `evidence/neon-swarm/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Capsule drones; shattered ship mesh |
+| Aurora Lander | `aurora-lander` | prototype (live) | 0 | 8 | 9 | $3.06 | not scored | `evidence/aurora-lander/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Lander rests behind the pad; flat aurora bands |
+| Gravity Post | `gravity-post` | prototype (live) | 1 | 7 | 0 | $2.59 | not scored | `evidence/gravity-post/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Capsule and assist curve unreadable in the signature |
+| Rain Relay Dispatch | `courier-rush` | prototype (live) | 0 | 4 | 5 | $3.80 | not scored | `evidence/courier-rush/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Camera runs into a canopy light at ~22.5 s; draw peak 160 |
+| Pulse Tunnel | `pulse-tunnel` | prototype (live) | 3 | 8 | 0 | $2.96 | not scored | `evidence/pulse-tunnel/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Ship clips the right rib |
+| Mech Hangar | `mech-hangar` | prototype (live) | 7 | 8 | 4 | $3.43 | not scored | `evidence/mech-hangar/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Shattered gantry; grey-box lamp heads |
+| Vault Breakers | `vault-breakers` | prototype (live) | 4 | 6 | 0 | $2.22 | not scored | `evidence/vault-breakers/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Balls small at card size |
+| Bank Shot | `bank-shot` | prototype (live) | 18 | 5 | 0 | $1.85 | not scored | `evidence/bank-shot/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Primitive lamp shades; bare room |
+| Patrol Wing | `patrol-wing` | prototype (live) | 4 | 8 | 0 | $2.96 | not scored | `evidence/patrol-wing/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Floating untextured cylinders; no canyon |
+| Gallery Shift | `gallery-shift` | prototype (live) | 2 | 9 | 17 | $4.27 | not scored | `evidence/gallery-shift/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Plain grey walls and flat paintings |
+| Deep Recovery | `deep-recovery` | prototype (live) | 5 | 8 | 6 | $3.43 | not scored | `evidence/deep-recovery/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Shattered wreck meshes; flat terrace boxes |
+| Rooftop Buckets | `rooftop-buckets` | prototype (live) | 3 | 4 | 13 | $3.16 | not scored | `evidence/rooftop-buckets/screens/final/` | §8.1.1 panel round not run (needs ≥2 non-self scorers); G9 look-dev records missing; Box skyline; capsule crowd; grey court |
+
+Catalog and deploy actions:
+1. Added the 17 to `tools/site/games.catalog.json` and `showcaseRoutes`, removed them from `retiredPrototypeRoutes` and from the retirement 301s in `marketing/public/_redirects`.
+2. Renamed per §6.2: Parapet Duel (`/apps/parapet-duel/`) and Rain Relay Dispatch (`/apps/rain-relay-dispatch/`); rows added to `docs/workflows/game-names.md`.
+3. Regenerated `game-inventory.json` (48 live), the gallery and 48 guides, card images, social cards, SEO heads, `llms*.txt` and catalog digests; `check-site`, `check-game-count`, `seo-meta-pass --check` and `verify-asset-urls` pass.
+4. Built the engine and the marketing site; real-GPU check of the built dist (index plus the 17 routes, `?autoplay=1`): 0 exceptions, 0 failed requests, 0 console errors, all moving.
+5. Deployed Cloudflare Pages preview `1d3872ce`, verified, then production `1a48aa0e`; all 1,397 asset URLs resolve on aura3d.auraone.ai.
+6. Committed `8592c1148` on `main` (3,613 files; large binaries in LFS). **Push blocked:** GitHub returns "This repository exceeded its LFS budget" for 381 LFS objects (805 MB). The org owner must raise the LFS budget, then run `git push origin main`.
+
+Owner-only checks (unverified): game feel, and 120 Hz smoothness on the owner's display.
