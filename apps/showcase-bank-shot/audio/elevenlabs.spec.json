@@ -1,0 +1,9 @@
+{
+  "game": "bank-shot",
+  "music": [
+    { "id": "music-bed", "seconds": 90, "loop": true, "prompt": "Smoky late-night jazz lounge for a billiards hall: upright bass walking line, brushed snare and ride cymbal, warm Rhodes piano comping, soft muted trumpet melody, relaxed 92 BPM swing, intimate, instrumental, seamless loop, mixed as background under game sound effects, no vocals" }
+  ],
+  "sfx": [
+    { "id": "cue-strike", "seconds": 0.7, "influence": 0.65, "prompt": "Pool cue tip striking an ivory cue ball, crisp solid wooden clack, close microphone, dry billiards room, single hit" }
+  ]
+}

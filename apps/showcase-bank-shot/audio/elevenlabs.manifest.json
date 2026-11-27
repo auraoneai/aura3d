@@ -1,0 +1,66 @@
+{
+  "schema": "aura3d.elevenlabs-audio/1",
+  "game": "bank-shot",
+  "entries": [
+    {
+      "id": "cue-strike",
+      "kind": "sfx",
+      "class": "one-shot",
+      "paramsHash": "1e4b93d4a1bb9014",
+      "prompt": "Pool cue tip striking an ivory cue ball, crisp solid wooden clack, close microphone, dry billiards room, single hit",
+      "endpoint": "/v1/sound-generation",
+      "model": "eleven_text_to_sound_v2",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:05:10.153Z",
+      "durationSeconds": 0.68,
+      "sourceLufs": -57.84,
+      "sourceTruePeakDb": -40.17,
+      "gainDb": 39.17,
+      "files": {
+        "opus": "assets/packs/bank-shot/cue-strike.opus.webm",
+        "m4a": "assets/packs/bank-shot/cue-strike.m4a",
+        "url": "/packs/bank-shot/cue-strike.{format}"
+      },
+      "sha256": {
+        "source": "3d86aa7f756514935735cbe8aa14a2533d7712dd6530a20c6b7571531c70c8cc",
+        "opus": "daae6252a25d947eddf1bc53e1f4965a4f4742a2ed614f4e1cfe716d50b85aad",
+        "m4a": "5fe406b493a6fd2feffce8646a4dc5e82fe0bc25bfe268e0951816bac458beb8"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    },
+    {
+      "id": "music-bed",
+      "kind": "music",
+      "class": "music",
+      "paramsHash": "1495bedfbb4cca70",
+      "prompt": "Smoky late-night jazz lounge for a billiards hall: upright bass walking line, brushed snare and ride cymbal, warm Rhodes piano comping, soft muted trumpet melody, relaxed 92 BPM swing, intimate, instrumental, seamless loop, mixed as background under game sound effects, no vocals",
+      "endpoint": "/v1/music",
+      "model": "music_v1",
+      "provider": "elevenlabs",
+      "prismVoiceKey": "elevenlabs-51-1b2aa6",
+      "songId": null,
+      "characterCost": null,
+      "generatedAt": "2026-11-27T19:05:08.485Z",
+      "durationSeconds": 89.992,
+      "sourceLufs": -13.1,
+      "sourceTruePeakDb": -1.09,
+      "gainDb": -2.9,
+      "files": {
+        "opus": "assets/packs/bank-shot/music-bed.opus.webm",
+        "m4a": "assets/packs/bank-shot/music-bed.m4a",
+        "url": "/packs/bank-shot/music-bed.{format}"
+      },
+      "sha256": {
+        "source": "22b3304202002c6bb4cc6cb6ff8f7bba55f3eafb9875ee0edd732444b1cb23c8",
+        "opus": "8006c2fe2f9e152b862d19154269b71a08696e2477b32bc8ed2edd3ec31cdb40",
+        "m4a": "a6088f3ecdec7293a564ad9200b54b0a6d9b6728533a1f8dca145fea40ab493e"
+      },
+      "license": "LicenseRef-elevenlabs-paid-output",
+      "terms": "ElevenLabs output generated on a paid ElevenLabs plan through the Kiro Prism key pool; paid plans permit commercial use (ElevenLabs Terms of Service §1(c)). Prompts name no artist, song, brand or real person."
+    }
+  ]
+}
