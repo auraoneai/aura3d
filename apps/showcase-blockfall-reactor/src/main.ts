@@ -989,7 +989,7 @@ app.onRender?.(() => {
 
 app.onFrame(({ dt }) => {
   maybeReframe();
-  input.update(dt);
+  // createGame's runtime already updates this input before frame callbacks; a second update here cleared the pressed/released edges, so Space (plunger, strike, hard drop) and pause/reset never fired.
   applyPlayerInput();
   if (!paused && app.diagnostics().drawCalls > 0) {
     tickAccumulator += Math.min(dt, 0.1);

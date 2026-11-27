@@ -414,7 +414,7 @@ installQaHooks("vault-breakers", {
 });
 
 app.onFrame(({ dt: rawDt }) => {
-  input.update(rawDt);
+  // createGame's runtime already updates this input before frame callbacks; a second update here cleared the pressed/released edges, so Space (plunger, strike, hard drop) and pause/reset never fired.
   lampClock += Math.max(0, rawDt);
   vaultDoorOpen = advanceVaultDoor(vaultDoorOpen, vaultDoorOpening, rawDt);
   const dt = vaultGame.session.scaledDt(rawDt);

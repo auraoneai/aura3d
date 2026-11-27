@@ -567,7 +567,7 @@ installQaHooks("bank-shot", {
 
 // ---- frame loop ------------------------------------------------------------------
 app.onFrame(({ dt }) => {
-  input.update(dt);
+  // createGame's runtime already updates this input before frame callbacks; a second update here cleared the pressed/released edges, so Space (plunger, strike, hard drop) and pause/reset never fired.
   frame += 1;
   (bankShotGame.touch as { update?: () => void } | null)?.update?.();
   const paused = bankShotGame.session.paused;
