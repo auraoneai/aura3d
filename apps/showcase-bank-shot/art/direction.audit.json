@@ -616,6 +616,21 @@
         "name": "aim-guide-mat",
         "node": "aim-bank",
         "practical": false
+      },
+      {
+        "name": "aim-guide-mat",
+        "node": "aim-ghost",
+        "practical": false
+      },
+      {
+        "name": "aim-guide-mat",
+        "node": "aim-object",
+        "practical": false
+      },
+      {
+        "name": "aim-guide-mat",
+        "node": "aim-tangent",
+        "practical": false
       }
     ],
     "drawCalls": 0

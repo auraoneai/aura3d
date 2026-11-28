@@ -1,0 +1,29 @@
+{
+  "dist": "/tmp/bank-dist-before",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "runs": {
+    "perf": {
+      "idle": {
+        "frames": 899,
+        "fps": 59.86907386072283,
+        "p50": 16.69999999999891,
+        "p95": 16.799999999999272,
+        "p99": 16.80000000000109,
+        "max": 33.30000000000018,
+        "drawCalls": 144,
+        "gameFrames": 904
+      },
+      "autoplay": {
+        "frames": 892,
+        "fps": 59.46904542848381,
+        "p50": 16.69999999999891,
+        "p95": 16.799999999999272,
+        "p99": 16.80000000000109,
+        "max": 100,
+        "drawCalls": 149,
+        "gameFrames": 893
+      }
+    }
+  },
+  "exceptions": []
+}

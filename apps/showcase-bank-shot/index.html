@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#070707" />
     <title>Bank Shot</title>
     <meta name="description" content="Aura3D Bank Shot: arcade 8-ball with 16 dynamic physics spheres, pocket sensors, fouls, and three clocked racks." />
@@ -29,10 +29,22 @@
         margin: 0;
         overflow: hidden;
         background: #05070a;
+        /* No page scroll, rubber-band or pull-to-refresh behind the table on phones. */
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
       }
-      /* Touch layout (html.bank-touch, set by main.ts while the touch controls show): an AIM pad bottom-left and a
-         STRIKE hold button bottom-right in one band under the table, the objective wrapping above that band inside the
-         safe area, and the credit centred under the band. */
+      /* The canvas owns every gesture (drag aims, two fingers zoom and look); src/controls.ts also sets this inline. */
+      #app canvas {
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* Touch layout (html.bank-touch, set by main.ts while the touch controls show). One band under the table: the
+         AIM/SPIN pad bottom-left, the FINE AIM strip between, the STRIKE hold button bottom-right (drag off it to cancel).
+         LOOK and CUE (behind the cue) sit on the left edge. A one-finger drag on the table turns the cue and the camera;
+         it never shoots. The objective wraps above the band and the credit centres under it. */
       .bank-touch .a3g-touch-aim-drag .a3g-tc {
         background: rgba(20, 14, 8, 0.72);
         border: 1.5px solid rgba(212, 169, 79, 0.7);
@@ -117,6 +129,24 @@
         box-sizing: border-box;
         text-align: center;
         font-size: 13px;
+      }
+      .bank-touch .bank-strip {
+        left: 118px;
+        right: 118px;
+        width: auto;
+        bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+      }
+      .bank-touch .bank-btn {
+        left: 12px;
+        top: calc(50% - 56px);
+        bottom: auto;
+      }
+      .bank-touch .bank-behind {
+        top: calc(50% + 8px);
+      }
+      .bank-touch .a3g-touch-aim-drag .a3g-tc-down.bank-cancelled[data-control="charge"] {
+        background: rgba(40, 30, 24, 0.85);
+        border-color: rgba(212, 169, 79, 0.4);
       }
       .bank-touch .a3d-credit {
         right: 50% !important;

@@ -1,0 +1,1691 @@
+{
+  "dist": "/Users/gurbakshchahal/platforms/A-LIVE/aura3d/apps/showcase-bank-shot/dist",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "runs": {
+    "perf": {
+      "idle": {
+        "frames": 1200,
+        "fps": 60.00240009600383,
+        "p50": 16.69999999999891,
+        "p95": 16.700000000000728,
+        "p99": 16.800000000000182,
+        "max": 16.80000000000291,
+        "drawCalls": 123,
+        "gameFrames": 1200
+      },
+      "autoplay": {
+        "frames": 1200,
+        "fps": 60.002400096003846,
+        "p50": 16.69999999999891,
+        "p95": 16.799999999999272,
+        "p99": 16.80000000000109,
+        "max": 16.80000000000291,
+        "drawCalls": 96,
+        "gameFrames": 1191
+      }
+    },
+    "desktop-1440x900@1": {
+      "frames": {
+        "behindCue": "evidence/bank-shot/controls-redesign/frames/desktop-1440x900@1-behind-cue.jpg",
+        "look": "evidence/bank-shot/controls-redesign/frames/desktop-1440x900@1-look.jpg",
+        "charging": "evidence/bank-shot/controls-redesign/frames/desktop-1440x900@1-charging-meter.jpg",
+        "postShot": "evidence/bank-shot/controls-redesign/frames/desktop-1440x900@1-post-shot.jpg",
+        "ballInHand": "evidence/bank-shot/controls-redesign/frames/desktop-1440x900@1-ball-in-hand.jpg"
+      },
+      "checks": [
+        {
+          "name": "left drag rotates aim",
+          "pass": true,
+          "detail": {
+            "dAim": 0.6981317007977318
+          }
+        },
+        {
+          "name": "camera follows aim (stays behind cue)",
+          "pass": true,
+          "detail": {
+            "yaw": 39.9959350244421,
+            "aim": 0.6981317007977318
+          }
+        },
+        {
+          "name": "drag did not strike",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "vertical drag changes pitch",
+          "pass": true,
+          "detail": {
+            "from": 22,
+            "to": 7.017157014681465
+          }
+        },
+        {
+          "name": "shift-drag looks round, aim unchanged",
+          "pass": true,
+          "detail": {
+            "aim0": 0.6981317007977318,
+            "aim1": 0.6981317007977318,
+            "look": 50
+          }
+        },
+        {
+          "name": "right-drag looks round, aim unchanged",
+          "pass": true,
+          "detail": {
+            "look0": 50,
+            "look1": 20.00000000000002
+          }
+        },
+        {
+          "name": "C re-centres behind the cue",
+          "pass": true,
+          "detail": {
+            "look": 0
+          }
+        },
+        {
+          "name": "wheel down zooms out",
+          "pass": true,
+          "detail": {
+            "from": 2.1,
+            "to": 2.823000580209602
+          }
+        },
+        {
+          "name": "wheel up zooms in",
+          "pass": true,
+          "detail": {
+            "from": 2.823000580209602,
+            "to": 2.1115491510146898
+          }
+        },
+        {
+          "name": "page did not scroll",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "D turns the aim",
+          "pass": true,
+          "detail": {
+            "d": 0.6720000000000005
+          }
+        },
+        {
+          "name": "A turns the aim back",
+          "pass": true,
+          "detail": {
+            "d": -0.7000000000000006
+          }
+        },
+        {
+          "name": "click-hold charges",
+          "pass": true,
+          "detail": {
+            "charge": 0.24242424242424232
+          }
+        },
+        {
+          "name": "Esc cancels the charge; release then does not strike",
+          "pass": true,
+          "detail": {
+            "shots": 0,
+            "paused": "none"
+          }
+        },
+        {
+          "name": "right-click cancels a charge",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "click-hold-release strikes",
+          "pass": true,
+          "detail": {
+            "inFlight": true,
+            "cueSpeed": 0.5273438399556564,
+            "mode": "shot"
+          }
+        },
+        {
+          "name": "post-shot camera opens up",
+          "pass": true,
+          "detail": {
+            "mode": "shot",
+            "pitch": 48.499966299452446
+          }
+        },
+        {
+          "name": "ball in hand uses the raised placement view",
+          "pass": true,
+          "detail": {
+            "pitch": 54.99999999999998
+          }
+        },
+        {
+          "name": "drag + click places the cue ball",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "camera returns behind the cue at the player's pitch and zoom",
+          "pass": true,
+          "detail": {
+            "userPitch": 7,
+            "pitch": 7.000002346998279,
+            "userDistance": 2.1,
+            "distance": 2.1000271880712322,
+            "mode": "aim"
+          }
+        },
+        {
+          "name": "Space hold/release strikes",
+          "pass": true,
+          "detail": {
+            "inFlight": true,
+            "cueSpeed": 0.9273590078572904
+          }
+        }
+      ]
+    },
+    "desktop-2155x1123@2": {
+      "checks": [
+        {
+          "name": "left drag rotates aim",
+          "pass": true,
+          "detail": {
+            "dAim": 0.6981317007977319
+          }
+        },
+        {
+          "name": "camera follows aim (stays behind cue)",
+          "pass": true,
+          "detail": {
+            "yaw": 39.994605798637544,
+            "aim": 0.6981317007977319
+          }
+        },
+        {
+          "name": "drag did not strike",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "vertical drag changes pitch",
+          "pass": true,
+          "detail": {
+            "from": 22,
+            "to": 7.014468209679547
+          }
+        },
+        {
+          "name": "shift-drag looks round, aim unchanged",
+          "pass": true,
+          "detail": {
+            "aim0": 0.6981317007977319,
+            "aim1": 0.6981317007977319,
+            "look": 49.99999999999999
+          }
+        },
+        {
+          "name": "right-drag looks round, aim unchanged",
+          "pass": true,
+          "detail": {
+            "look0": 49.99999999999999,
+            "look1": 20.000000000000014
+          }
+        },
+        {
+          "name": "C re-centres behind the cue",
+          "pass": true,
+          "detail": {
+            "look": 0
+          }
+        },
+        {
+          "name": "wheel down zooms out",
+          "pass": true,
+          "detail": {
+            "from": 2.1,
+            "to": 2.823000580209602
+          }
+        },
+        {
+          "name": "wheel up zooms in",
+          "pass": true,
+          "detail": {
+            "from": 2.823000580209602,
+            "to": 2.1115491510146898
+          }
+        },
+        {
+          "name": "page did not scroll",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "D turns the aim",
+          "pass": true,
+          "detail": {
+            "d": 0.6720000000000006
+          }
+        },
+        {
+          "name": "A turns the aim back",
+          "pass": true,
+          "detail": {
+            "d": -0.7000000000000006
+          }
+        },
+        {
+          "name": "click-hold charges",
+          "pass": true,
+          "detail": {
+            "charge": 0.24242424242424232
+          }
+        },
+        {
+          "name": "Esc cancels the charge; release then does not strike",
+          "pass": true,
+          "detail": {
+            "shots": 0,
+            "paused": "none"
+          }
+        },
+        {
+          "name": "right-click cancels a charge",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "click-hold-release strikes",
+          "pass": true,
+          "detail": {
+            "inFlight": true,
+            "cueSpeed": 0.520796114866769,
+            "mode": "shot"
+          }
+        },
+        {
+          "name": "post-shot camera opens up",
+          "pass": true,
+          "detail": {
+            "mode": "shot",
+            "pitch": 48.54066371303647
+          }
+        },
+        {
+          "name": "ball in hand uses the raised placement view",
+          "pass": true,
+          "detail": {
+            "pitch": 54.99999999999998
+          }
+        },
+        {
+          "name": "drag + click places the cue ball",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "camera returns behind the cue at the player's pitch and zoom",
+          "pass": true,
+          "detail": {
+            "userPitch": 7,
+            "pitch": 7.000002346998279,
+            "userDistance": 2.1,
+            "distance": 2.1000271880712322,
+            "mode": "aim"
+          }
+        },
+        {
+          "name": "Space hold/release strikes",
+          "pass": true,
+          "detail": {
+            "inFlight": true,
+            "cueSpeed": 1.3227894725749745
+          }
+        }
+      ]
+    },
+    "touch-iphone-390x844@3": {
+      "layout": {
+        "strike": {
+          "x": 282,
+          "y": 724,
+          "w": 96,
+          "h": 96
+        },
+        "stick": {
+          "x": 12,
+          "y": 724,
+          "w": 96,
+          "h": 96
+        },
+        "strip": {
+          "x": 118,
+          "y": 748,
+          "w": 154,
+          "h": 48
+        },
+        "look": {
+          "x": 12,
+          "y": 366,
+          "w": 48,
+          "h": 48
+        },
+        "cue": {
+          "x": 12,
+          "y": 430,
+          "w": 48,
+          "h": 48
+        },
+        "credit": {
+          "x": 144.1796875,
+          "y": 822,
+          "w": 101.640625,
+          "h": 16
+        },
+        "touchClass": true
+      },
+      "checks": [
+        {
+          "name": "touch controls visible",
+          "pass": true,
+          "detail": {
+            "strike": {
+              "x": 282,
+              "y": 724,
+              "w": 96,
+              "h": 96
+            },
+            "stick": {
+              "x": 12,
+              "y": 724,
+              "w": 96,
+              "h": 96
+            },
+            "strip": {
+              "x": 118,
+              "y": 748,
+              "w": 154,
+              "h": 48
+            },
+            "look": {
+              "x": 12,
+              "y": 366,
+              "w": 48,
+              "h": 48
+            },
+            "cue": {
+              "x": 12,
+              "y": 430,
+              "w": 48,
+              "h": 48
+            },
+            "credit": {
+              "x": 144.1796875,
+              "y": 822,
+              "w": 101.640625,
+              "h": 16
+            },
+            "touchClass": true
+          }
+        },
+        {
+          "name": "one-finger drag rotates aim",
+          "pass": true,
+          "detail": {
+            "d": 0.5235987755982988
+          }
+        },
+        {
+          "name": "one-finger drag (with a long hold) never strikes",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "pinch out zooms in",
+          "pass": true,
+          "detail": {
+            "from": 2.5,
+            "to": 0.7175202235054934
+          }
+        },
+        {
+          "name": "two-finger drag looks, aim unchanged",
+          "pass": true,
+          "detail": {
+            "look": 36.005729577951314
+          }
+        },
+        {
+          "name": "CUE button re-centres",
+          "pass": true,
+          "detail": {
+            "look": 0
+          }
+        },
+        {
+          "name": "fine strip turns aim at ~0.2x",
+          "pass": true,
+          "detail": {
+            "fine": 0.0872664625997166,
+            "expectFull": 0.4363323129985824
+          }
+        },
+        {
+          "name": "dragging off STRIKE cancels",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "STRIKE hold/release strikes",
+          "pass": true,
+          "detail": {
+            "inFlight": true,
+            "cueSpeed": 3.050958931911028,
+            "mode": "shot"
+          }
+        },
+        {
+          "name": "page did not scroll or zoom",
+          "pass": true,
+          "detail": {
+            "scrollY": 0,
+            "scale": 1,
+            "docScroll": 0
+          }
+        }
+      ],
+      "frames": {
+        "defaultView": "evidence/bank-shot/controls-redesign/frames/touch-iphone-390x844@3-default.jpg",
+        "controls": "evidence/bank-shot/controls-redesign/frames/touch-iphone-390x844@3-controls.jpg",
+        "postShot": "evidence/bank-shot/controls-redesign/frames/touch-iphone-390x844@3-post-shot.jpg"
+      }
+    },
+    "touch-ipad-1024x1366@2": {
+      "layout": {
+        "strike": {
+          "x": 916,
+          "y": 1246,
+          "w": 96,
+          "h": 96
+        },
+        "stick": {
+          "x": 12,
+          "y": 1246,
+          "w": 96,
+          "h": 96
+        },
+        "strip": {
+          "x": 118,
+          "y": 1270,
+          "w": 788,
+          "h": 48
+        },
+        "look": {
+          "x": 12,
+          "y": 627,
+          "w": 48,
+          "h": 48
+        },
+        "cue": {
+          "x": 12,
+          "y": 691,
+          "w": 48,
+          "h": 48
+        },
+        "credit": {
+          "x": 461.1796875,
+          "y": 1344,
+          "w": 101.640625,
+          "h": 16
+        },
+        "touchClass": true
+      },
+      "checks": [
+        {
+          "name": "touch controls visible",
+          "pass": true,
+          "detail": {
+            "strike": {
+              "x": 916,
+              "y": 1246,
+              "w": 96,
+              "h": 96
+            },
+            "stick": {
+              "x": 12,
+              "y": 1246,
+              "w": 96,
+              "h": 96
+            },
+            "strip": {
+              "x": 118,
+              "y": 1270,
+              "w": 788,
+              "h": 48
+            },
+            "look": {
+              "x": 12,
+              "y": 627,
+              "w": 48,
+              "h": 48
+            },
+            "cue": {
+              "x": 12,
+              "y": 691,
+              "w": 48,
+              "h": 48
+            },
+            "credit": {
+              "x": 461.1796875,
+              "y": 1344,
+              "w": 101.640625,
+              "h": 16
+            },
+            "touchClass": true
+          }
+        },
+        {
+          "name": "one-finger drag rotates aim",
+          "pass": true,
+          "detail": {
+            "d": 0.5235987755982988
+          }
+        },
+        {
+          "name": "one-finger drag (with a long hold) never strikes",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "pinch out zooms in",
+          "pass": true,
+          "detail": {
+            "from": 2.4201952171791117,
+            "to": 0.6963356052583022
+          }
+        },
+        {
+          "name": "two-finger drag looks, aim unchanged",
+          "pass": true,
+          "detail": {
+            "look": 36.005729577951314
+          }
+        },
+        {
+          "name": "CUE button re-centres",
+          "pass": true,
+          "detail": {
+            "look": 0
+          }
+        },
+        {
+          "name": "fine strip turns aim at ~0.2x",
+          "pass": true,
+          "detail": {
+            "fine": 0.0872664625997166,
+            "expectFull": 0.4363323129985824
+          }
+        },
+        {
+          "name": "dragging off STRIKE cancels",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "STRIKE hold/release strikes",
+          "pass": true,
+          "detail": {
+            "inFlight": true,
+            "cueSpeed": 3.050958931911028,
+            "mode": "shot"
+          }
+        },
+        {
+          "name": "page did not scroll or zoom",
+          "pass": true,
+          "detail": {
+            "scrollY": 0,
+            "scale": 1,
+            "docScroll": 0
+          }
+        }
+      ],
+      "frames": {
+        "defaultView": "evidence/bank-shot/controls-redesign/frames/touch-ipad-1024x1366@2-default.jpg",
+        "controls": "evidence/bank-shot/controls-redesign/frames/touch-ipad-1024x1366@2-controls.jpg"
+      }
+    },
+    "touch-android-412x915@2.625": {
+      "layout": {
+        "strike": {
+          "x": 304,
+          "y": 795,
+          "w": 96,
+          "h": 96
+        },
+        "stick": {
+          "x": 12,
+          "y": 795,
+          "w": 96,
+          "h": 96
+        },
+        "strip": {
+          "x": 118,
+          "y": 819,
+          "w": 176,
+          "h": 48
+        },
+        "look": {
+          "x": 12,
+          "y": 401.5,
+          "w": 48,
+          "h": 48
+        },
+        "cue": {
+          "x": 12,
+          "y": 465.5,
+          "w": 48,
+          "h": 48
+        },
+        "credit": {
+          "x": 155.1796875,
+          "y": 893,
+          "w": 101.640625,
+          "h": 16
+        },
+        "touchClass": true
+      },
+      "checks": [
+        {
+          "name": "touch controls visible",
+          "pass": true,
+          "detail": {
+            "strike": {
+              "x": 304,
+              "y": 795,
+              "w": 96,
+              "h": 96
+            },
+            "stick": {
+              "x": 12,
+              "y": 795,
+              "w": 96,
+              "h": 96
+            },
+            "strip": {
+              "x": 118,
+              "y": 819,
+              "w": 176,
+              "h": 48
+            },
+            "look": {
+              "x": 12,
+              "y": 401.5,
+              "w": 48,
+              "h": 48
+            },
+            "cue": {
+              "x": 12,
+              "y": 465.5,
+              "w": 48,
+              "h": 48
+            },
+            "credit": {
+              "x": 155.1796875,
+              "y": 893,
+              "w": 101.640625,
+              "h": 16
+            },
+            "touchClass": true
+          }
+        },
+        {
+          "name": "one-finger drag rotates aim",
+          "pass": true,
+          "detail": {
+            "d": 0.5235987755982988
+          }
+        },
+        {
+          "name": "one-finger drag (with a long hold) never strikes",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "pinch out zooms in",
+          "pass": true,
+          "detail": {
+            "from": 2.5,
+            "to": 0.7175202235054934
+          }
+        },
+        {
+          "name": "two-finger drag looks, aim unchanged",
+          "pass": true,
+          "detail": {
+            "look": 36.005729577951314
+          }
+        },
+        {
+          "name": "CUE button re-centres",
+          "pass": true,
+          "detail": {
+            "look": 0
+          }
+        },
+        {
+          "name": "fine strip turns aim at ~0.2x",
+          "pass": true,
+          "detail": {
+            "fine": 0.0872664625997166,
+            "expectFull": 0.4363323129985824
+          }
+        },
+        {
+          "name": "dragging off STRIKE cancels",
+          "pass": true,
+          "detail": {
+            "shots": 0
+          }
+        },
+        {
+          "name": "STRIKE hold/release strikes",
+          "pass": true,
+          "detail": {
+            "inFlight": true,
+            "cueSpeed": 2.8571452151276158,
+            "mode": "shot"
+          }
+        },
+        {
+          "name": "page did not scroll or zoom",
+          "pass": true,
+          "detail": {
+            "scrollY": 0,
+            "scale": 1,
+            "docScroll": 0
+          }
+        }
+      ],
+      "frames": {
+        "defaultView": "evidence/bank-shot/controls-redesign/frames/touch-android-412x915@2.625-default.jpg",
+        "controls": "evidence/bank-shot/controls-redesign/frames/touch-android-412x915@2.625-controls.jpg"
+      }
+    },
+    "autoplay": {
+      "stats": {
+        "frames": 3519,
+        "fps": 58.65224833618622,
+        "p50": 16.69999999999709,
+        "p95": 16.799999999999272,
+        "p99": 33.39999999999418,
+        "max": 50.099999999998545,
+        "drawCalls": 106,
+        "gameFrames": 3569
+      },
+      "shots": [
+        0,
+        16
+      ],
+      "frames": [
+        111,
+        3680
+      ],
+      "exceptions": 0,
+      "aimFollow": {
+        "mode": "shot",
+        "yaw": -16.850542160380378,
+        "aim": -0.2904530767175797
+      },
+      "checks": [
+        {
+          "name": "frames climb",
+          "pass": true,
+          "detail": {
+            "f0": 111,
+            "f1": 3680
+          }
+        },
+        {
+          "name": "shots played",
+          "pass": true,
+          "detail": {
+            "shots": [
+              0,
+              16
+            ]
+          }
+        },
+        {
+          "name": "0 exceptions",
+          "pass": true,
+          "detail": []
+        }
+      ]
+    },
+    "sweep": {
+      "rows": [
+        {
+          "zoom": "min",
+          "yaw": 0,
+          "eye": [
+            -1.1962730614183665,
+            0.10200000000000001,
+            -0.000049627307499353926
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 15,
+          "eye": [
+            -1.1793629689061604,
+            0.10200000000000001,
+            -0.12844492359399434
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 30,
+          "eye": [
+            -1.1297850789540043,
+            0.10200000000000001,
+            -0.24813653791033047
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 45,
+          "eye": [
+            -1.050918045312166,
+            0.10200000000000001,
+            -0.350918057233095
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 60,
+          "eye": [
+            -0.9481365259894016,
+            0.10200000000000001,
+            -0.4297850908749333
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 75,
+          "eye": [
+            -0.8284449116730654,
+            0.10200000000000001,
+            -0.4793629808270894
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 90,
+          "eye": [
+            -0.699999988079071,
+            0.10200000000000001,
+            -0.496273075820661
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 105,
+          "eye": [
+            -0.5715550644850766,
+            0.10200000000000001,
+            -0.4793629808270894
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 120,
+          "eye": [
+            -0.45186345016874063,
+            0.10200000000000001,
+            -0.42978509087493333
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 135,
+          "eye": [
+            -0.34908193084597605,
+            0.10200000000000001,
+            -0.35091805723309505
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 150,
+          "eye": [
+            -0.2702148972041377,
+            0.10200000000000001,
+            -0.24813653791033047
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 165,
+          "eye": [
+            -0.2206370072519817,
+            0.10200000000000001,
+            -0.12844492359399448
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 180,
+          "eye": [
+            -0.20372691225841005,
+            0.10200000000000001,
+            -6.077592338067842e-17
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 195,
+          "eye": [
+            -0.2206370072519817,
+            0.10200000000000001,
+            0.12844492359399448
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 210,
+          "eye": [
+            -0.2702148972041378,
+            0.10200000000000001,
+            0.24813653791033066
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 225,
+          "eye": [
+            -0.34908193084597605,
+            0.10200000000000001,
+            0.35091805723309505
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 240,
+          "eye": [
+            -0.4518634501687404,
+            0.10200000000000001,
+            0.4297850908749332
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 255,
+          "eye": [
+            -0.5715550644850769,
+            0.10200000000000001,
+            0.47936298082708945
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 270,
+          "eye": [
+            -0.699999988079071,
+            0.10200000000000001,
+            0.496273075820661
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 285,
+          "eye": [
+            -0.8284449116730652,
+            0.10200000000000001,
+            0.4793629808270894
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 300,
+          "eye": [
+            -0.9481365259894017,
+            0.10200000000000001,
+            0.4297850908749332
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 315,
+          "eye": [
+            -1.050918045312166,
+            0.10200000000000001,
+            0.350918057233095
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 330,
+          "eye": [
+            -1.1297850789540043,
+            0.10200000000000001,
+            0.2481365379103306
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "min",
+          "yaw": 345,
+          "eye": [
+            -1.1793629689061604,
+            0.10200000000000001,
+            0.1284449235939942
+          ],
+          "pitch": 7,
+          "distance": 0.5,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": true,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 0,
+          "eye": [
+            -4.6,
+            0.5138597913793329,
+            -0.0003900000024920929
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 15,
+          "eye": [
+            -4.6,
+            0.5307521332924043,
+            -1.0450018536755816
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 30,
+          "eye": [
+            -4.396151769603497,
+            0.5590381766421342,
+            -2.1339742260288417
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 45,
+          "eye": [
+            -3.2999999880790716,
+            0.4864733373251737,
+            -2.6
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 60,
+          "eye": [
+            -2.1318286556693433,
+            0.38661290847652496,
+            -2.48
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "pull-in:1",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 75,
+          "eye": [
+            -1.3966678883999901,
+            0.36550142118470963,
+            -2.6
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 90,
+          "eye": [
+            -0.6999999880790712,
+            0.354239858347552,
+            -2.6
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 105,
+          "eye": [
+            -0.003332087758151747,
+            0.36550142118470963,
+            -2.6
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 120,
+          "eye": [
+            0.8011107118139553,
+            0.40362643630603423,
+            -2.6
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 135,
+          "eye": [
+            1.9000000119209286,
+            0.4864733373251737,
+            -2.6
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 150,
+          "eye": [
+            2.996151793445355,
+            0.5590381766421342,
+            -2.1339742260288417
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 165,
+          "eye": [
+            3.3600000000000003,
+            0.5510906792577066,
+            -1.0878737180761562
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "pull-in:2",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 180,
+          "eye": [
+            3.3600000000000003,
+            0.5335053158020867,
+            -4.972065989939326e-16
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "pull-in:2",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 195,
+          "eye": [
+            3.3600000000000003,
+            0.5510906792577066,
+            1.0878737180761562
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "pull-in:2",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 210,
+          "eye": [
+            2.996151793445354,
+            0.5590381766421342,
+            2.1339742260288435
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 225,
+          "eye": [
+            2.3178953041255457,
+            0.5590381766421342,
+            3.017895292204617
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 240,
+          "eye": [
+            1.433974237949772,
+            0.5590381766421342,
+            3.696151781524425
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 255,
+          "eye": [
+            0.3717967816454182,
+            0.5434637248995532,
+            4
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 270,
+          "eye": [
+            -0.6999999880790713,
+            0.5261382436116184,
+            4
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 285,
+          "eye": [
+            -1.7717967578035612,
+            0.5434637248995533,
+            4
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 300,
+          "eye": [
+            -2.8339742141079145,
+            0.5590381766421342,
+            3.696151781524425
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 315,
+          "eye": [
+            -3.717895280283688,
+            0.5590381766421342,
+            3.0178952922046167
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 330,
+          "eye": [
+            -4.396151769603496,
+            0.5590381766421342,
+            2.133974226028843
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "clear",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        },
+        {
+          "zoom": "max",
+          "yaw": 345,
+          "eye": [
+            -4.6,
+            0.5307521332924043,
+            1.0450018536755807
+          ],
+          "pitch": 7,
+          "distance": 4.3,
+          "clearance": "room",
+          "lampHidden": false,
+          "inRoom": true,
+          "overTable": false,
+          "aboveRail": true
+        }
+      ],
+      "frames": {
+        "min-0": "evidence/bank-shot/controls-redesign/frames/sweep-minpitch-minzoom-yaw0.jpg",
+        "min-90": "evidence/bank-shot/controls-redesign/frames/sweep-minpitch-minzoom-yaw90.jpg",
+        "min-180": "evidence/bank-shot/controls-redesign/frames/sweep-minpitch-minzoom-yaw180.jpg",
+        "min-270": "evidence/bank-shot/controls-redesign/frames/sweep-minpitch-minzoom-yaw270.jpg",
+        "max-0": "evidence/bank-shot/controls-redesign/frames/sweep-minpitch-maxzoom-yaw0.jpg",
+        "max-90": "evidence/bank-shot/controls-redesign/frames/sweep-minpitch-maxzoom-yaw90.jpg",
+        "max-180": "evidence/bank-shot/controls-redesign/frames/sweep-minpitch-maxzoom-yaw180.jpg",
+        "max-270": "evidence/bank-shot/controls-redesign/frames/sweep-minpitch-maxzoom-yaw270.jpg",
+        "overhead": "evidence/bank-shot/controls-redesign/frames/overhead-maxzoom.jpg"
+      },
+      "checks": [
+        {
+          "name": "eye inside the room for all 48 poses",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "eye above the rail inside the table footprint",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "no NaN eye",
+          "pass": true,
+          "detail": null
+        }
+      ]
+    }
+  },
+  "exceptions": []
+}

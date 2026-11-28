@@ -7,25 +7,10 @@ import { game, installQaHooks, type AuraRuntimeNodeHandle } from "@aura3d/engine
 import { installSafetyNet } from "@aura3d/debug";
 import { createAutoplayHarness, createGame, readAutoplayFlag } from "@aura3d/engine/game";
 import hdriUrl from "../assets/env/studio_small_08_1k.hdr?url";
-import {
-  buildBankScene,
-  BALL_DIAMETER,
-  BANK_AIM_CAMERA_POSITION,
-  BANK_AIM_CAMERA_TARGET,
-  BANK_CAMERA_FOV,
-  BANK_CAMERA_POSITION,
-  BANK_CAMERA_TARGET,
-  BANK_PORTRAIT_CAMERA_FOV,
-  BANK_PORTRAIT_CAMERA_POSITION,
-  BANK_PORTRAIT_CAMERA_TARGET,
-  KEY_SPOT_INTENSITY,
-  KEY_SPOT_NODE,
-  KEY_SPOT_PORTRAIT_INTENSITY,
-  KEY_SPOT_PORTRAIT_POSITION,
-  KEY_SPOT_POSITION,
-  LAMP_NODE
-} from "./scene";
+import { buildBankScene, BALL_DIAMETER, LAMP_NODE } from "./scene";
 import { AIM_STEP, SPIN_STEP, strikeSpeedFor } from "./gameplay/cue";
+import { DRAG_DEG_PER_PX, FINE_AIM_SCALE, createBankCamera, rayToPlane, type CameraInputs, type CameraPhase } from "./camera-rig";
+import { mountBankControls, type BankControls } from "./controls";
 import type { ShotOutcome, ShotRecord } from "./gameplay/rules";
 import { createBankSession } from "./gameplay/session";
 import {
@@ -40,8 +25,16 @@ import { strikeAudioMap, type StrikeAudioParams } from "./audio-map";
 const packUrl = (id: string): string => `/packs/bank-shot/${id}.{format}`;
 /** Number of recorded variants per frequent cue; variant 1 keeps the base cue id. */
 const CUE_VARIANTS: Partial<Record<string, number>> = { "ball-impact": 3, cushion: 2 };
+/** Seeded variant picker (mulberry32): deterministic per session, no Math.random in a file that fires juice. */
+let variantSeed = 0x9e3779b9;
+function variantRoll(): number {
+  variantSeed = (variantSeed + 0x6d2b79f5) | 0;
+  let t = Math.imul(variantSeed ^ (variantSeed >>> 15), 1 | variantSeed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
 function variantOf<T extends string>(cue: T): T {
-  const k = 1 + Math.floor(Math.random() * (CUE_VARIANTS[cue] ?? 1));
+  const k = 1 + Math.floor(variantRoll() * (CUE_VARIANTS[cue] ?? 1));
   return (k === 1 ? cue : `${cue}-${k}`) as T;
 }
 import { applyBankShotScenario } from "./scenarios";
@@ -80,7 +73,20 @@ interface BankShotEvidence {
   };
   readonly aim: { readonly aimAngle: number; readonly spin: number; readonly charge: number; readonly charging: boolean };
   readonly currentShot: { readonly inFlight: boolean; readonly frames: number };
-  readonly camera: { readonly mode: string; readonly aimBlend: number };
+  readonly camera: {
+    readonly mode: string;
+    readonly yawDeg: number;
+    readonly pitchDeg: number;
+    readonly distance: number;
+    readonly lookOffsetDeg: number;
+    readonly userPitchDeg: number;
+    readonly userDistance: number;
+    readonly eye: readonly number[];
+    readonly target: readonly number[];
+    readonly clearance: string;
+    readonly lampHidden: boolean;
+    readonly gesture: string;
+  };
   /** What the route drew this frame: the interpolated cue ball pose and the fastest live ball (m/s). */
   readonly drawn: { readonly cue: readonly [number, number] | null; readonly maxSpeed: number; readonly alpha: number };
   readonly lastShotRecord: (ShotRecord & { readonly hash: string }) | null;
@@ -148,7 +154,8 @@ const inputOptions = {
     spinDown: ["KeyS", "ArrowDown"],
     strike: ["Space"],
     reset: ["KeyR"],
-    pause: ["KeyP", "Escape"]
+    pause: ["KeyP", "Escape"],
+    recenter: ["KeyC"]
   },
   bufferMs: 100
 } as const;
@@ -163,7 +170,7 @@ let latestSnapshot: BankShotEvidence | undefined;
 /** Objective copy in keyboard and touch wording; the HUD shows the touch line while the touch controls are visible. */
 interface Objective { readonly keys: string; readonly touch: string }
 const say = (keys: string, touch = keys): Objective => ({ keys, touch });
-const AIM_OBJECTIVE = say("Aim with A/D, hold Space to charge, release to strike.", "Drag to aim, hold the strike button, release to shoot.");
+const AIM_OBJECTIVE = say("Drag or A/D to aim, hold the mouse or Space to charge, release to strike.", "Drag to aim, hold STRIKE, release to shoot.");
 let objective: Objective = AIM_OBJECTIVE;
 const touchActive = (): boolean => bankShotGame.touch?.visible === true;
 const objectiveText = (): string => (touchActive() ? objective.touch : objective.keys);
@@ -332,7 +339,7 @@ function applyOutcome(outcome: ShotOutcome): void {
     void bankShotGame.hud.banner("RACK LOST", { holdMs: 2200 });
     void bankShotGame.sound?.cue("rack-lost");
   } else if (outcome.foul) {
-    objective = say("Foul — ball in hand. Move with A/D/W/S, Space to place.", "Foul — ball in hand. Drag to move it, tap STRIKE to place.");
+    objective = say("Foul — ball in hand. Drag or A/D/W/S to move it, click or Space to place.", "Foul — ball in hand. Drag to move it, tap STRIKE to place.");
   } else if (outcome.pottedLegal.length > 0) {
     objective = say(`Potted ${outcome.pottedLegal.join(", ")}. Aim the next shot.`);
   } else {
@@ -380,13 +387,12 @@ function syncVisuals(): void {
   const cueInfo = sim.ballInfos().find((b) => b.number === 0);
   const cueBall = cuePose();
   const cueStick = handle("cue-stick"), aimLine = handle("aim-line"), aimBank = handle("aim-bank"), cueGhost = handle("cue-ghost");
-  // From straight above a 13 mm cue is a hairline on a phone: the portrait pose thickens it (group-local y/z, the
-  // shaft runs along x) so it reads at 390 px. Desktop keeps the true diameter.
-  cueStick?.setScale(portraitView ? [1, CUE_PORTRAIT_THICKNESS, CUE_PORTRAIT_THICKNESS] : 1);
+  const aimGhost = handle("aim-ghost"), aimObject = handle("aim-object"), aimTangent = handle("aim-tangent");
+  const parkGuide = () => { park(aimLine); park(aimBank); park(aimGhost); park(aimObject); park(aimTangent); };
   if (rules.phase === "shooting" && strikePose) {
     // Follow-through: the tip stays on the stroke line where the cue ball sat and eases back off it while the balls
     // run, so the player's cue stays on the table between strike and rest.
-    park(aimLine); park(aimBank); park(cueGhost);
+    parkGuide(); park(cueGhost);
     const t = Math.min(1, (performance.now() - strikePose.at) / 600);
     const back = BALL_RADIUS * 0.2 + (t * t * (3 - 2 * t)) * 0.16;
     const fx = Math.cos(strikePose.angle), fz = Math.sin(strikePose.angle);
@@ -395,13 +401,13 @@ function syncVisuals(): void {
       .setRotation(0, -strikePose.angle, 0);
     return;
   }
-  if (!cueInfo?.live || rules.phase === "rack-won" || rules.phase === "rack-lost" || rules.phase === "shooting") {
-    park(cueStick); park(aimLine); park(aimBank); park(cueGhost);
+  if (rules.phase === "ball-in-hand") {
+    park(cueStick); parkGuide();
+    cueGhost?.setVisible(true).setScale(BALL_DIAMETER).setPosition(ghost.x, BALL_RADIUS, ghost.z);
     return;
   }
-  if (rules.phase === "ball-in-hand") {
-    park(cueStick); park(aimLine); park(aimBank);
-    cueGhost?.setVisible(true).setScale(BALL_DIAMETER).setPosition(ghost.x, BALL_RADIUS, ghost.z);
+  if (!cueInfo?.live || rules.phase === "rack-won" || rules.phase === "rack-lost" || rules.phase === "shooting") {
+    park(cueStick); parkGuide(); park(cueGhost);
     return;
   }
   park(cueGhost);
@@ -414,69 +420,161 @@ function syncVisuals(): void {
   cueStick?.setVisible(true)
     .setPosition(cx - dirX * (BALL_RADIUS + pullback), BALL_RADIUS, cz - dirZ * (BALL_RADIUS + pullback))
     .setRotation(0, -angle, 0);
-  const sweep = sim.sweepFromCue(angle);
-  poseLine(aimLine, cueInfo.x, cueInfo.z, sweep.ghostX, sweep.ghostZ);
-  if (sweep.kind === "cushion") {
-    const dot = dirX * sweep.normalX + dirZ * sweep.normalZ;
-    poseLine(aimBank, sweep.ghostX, sweep.ghostZ,
-      sweep.ghostX + (dirX - 2 * dot * sweep.normalX) * 0.45,
-      sweep.ghostZ + (dirZ - 2 * dot * sweep.normalZ) * 0.45);
-  } else park(aimBank);
+  // The sweep is a physics sphereCast: only re-cast when the aim or the cue ball moved.
+  if (angle !== sweepAngle || cueInfo.x !== sweepX || cueInfo.z !== sweepZ) {
+    sweep = sim.sweepFromCue(angle);
+    sweepAngle = angle; sweepX = cueInfo.x; sweepZ = cueInfo.z;
+  }
+  const hit = sweep!;
+  poseLine(aimLine, cueInfo.x, cueInfo.z, hit.ghostX, hit.ghostZ);
+  if (hit.kind === "cushion") {
+    park(aimGhost); park(aimObject); park(aimTangent);
+    const dot = dirX * hit.normalX + dirZ * hit.normalZ;
+    poseLine(aimBank, hit.ghostX, hit.ghostZ,
+      hit.ghostX + (dirX - 2 * dot * hit.normalX) * 0.45,
+      hit.ghostZ + (dirZ - 2 * dot * hit.normalZ) * 0.45);
+  } else if (hit.kind === "ball") {
+    park(aimBank);
+    // Ghost ball at contact; the object ball leaves along the line of centres (ghost -> object = -normal), the cue
+    // ball along the tangent (its aim with the normal component removed), both scaled by how much of the hit each takes.
+    let nx = -hit.normalX, nz = -hit.normalZ;
+    const nl = Math.hypot(nx, nz) || 1;
+    nx /= nl; nz /= nl;
+    const cosCut = Math.max(0, dirX * nx + dirZ * nz);
+    aimGhost?.setVisible(true).setScale(BALL_DIAMETER).setPosition(hit.ghostX, BALL_RADIUS, hit.ghostZ);
+    const objLen = 0.08 + 0.42 * cosCut;
+    const ox = hit.ghostX + nx * BALL_DIAMETER, oz = hit.ghostZ + nz * BALL_DIAMETER;
+    poseLine(aimObject, ox, oz, ox + nx * objLen, oz + nz * objLen);
+    const tx = dirX - cosCut * nx, tz = dirZ - cosCut * nz;
+    const tl = Math.hypot(tx, tz);
+    if (tl > 0.05) {
+      const tanLen = 0.06 + 0.3 * tl;
+      poseLine(aimTangent, hit.ghostX, hit.ghostZ, hit.ghostX + (tx / tl) * tanLen, hit.ghostZ + (tz / tl) * tanLen);
+    } else park(aimTangent);
+  } else {
+    park(aimBank); park(aimGhost); park(aimObject); park(aimTangent);
+  }
 }
+let sweep: ReturnType<typeof sim.sweepFromCue> | null = null;
+let sweepAngle = Number.NaN, sweepX = Number.NaN, sweepZ = Number.NaN;
 
-// ---- camera: §6.1 high three-quarter that tightens while aiming ---------------------
-// Eased 0..1 blend toward the aim pose while the cue is drawn (aiming), back to the
-// wide pose for the roll-out. Portrait viewports keep a near top-down pose.
-let aimBlend = 0;
-let cameraMode = "rest";
-// Idle "breathing" drift: position and target translate together around an 8 cm
-// circle every 10 s (constant ~5 cm/s, never a bounce). Off under reduced motion.
-const DRIFT_RADIUS = 0.08;
-const DRIFT_PERIOD_S = 10;
-const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-let driftClock = 0;
-// The portrait camera looks straight down from above the pendant, so the lamp would
-// fill the frame: hide it there (the downlight still lights the cloth).
+// ---- camera: free orbit behind the cue ball (src/camera-rig.ts) -------------------------
+// Aim-coupled orbit round the cue ball, an independent look, wheel/pinch zoom, a raised view over the moving balls
+// after each strike, and clearance against the hall box, the table and the furniture. The canopy hides while the
+// eye or the sightline passes near it.
+const viewAspect = (): number => (typeof window === "undefined" ? 16 / 9 : Math.max(0.2, window.innerWidth / Math.max(1, window.innerHeight)));
+const bankCamera = createBankCamera({ aimAngle: cueController.aimAngle, aspect: viewAspect() });
+let cameraMode = "aim";
 let lampHidden = false;
-let portraitView = false;
-/** Cue diameter multiplier in the portrait top-down pose. */
-const CUE_PORTRAIT_THICKNESS = 2.2;
+let qaCameraFreeze = false;
+const cameraInputs: { -readonly [K in keyof CameraInputs]: CameraInputs[K] } = { aimAngle: 0, phase: "aim", focusX: 0, focusZ: 0, shotX: 0, shotZ: 0, aspect: 16 / 9 };
+function cameraPhase(): CameraPhase {
+  switch (rules.phase) {
+    case "aiming": return session.inFlight || !sim.allAtRest(0.05) ? "shot" : "aim";
+    case "ball-in-hand": return "place";
+    case "shooting": return "shot";
+    default: return "overview";
+  }
+}
 function setLampVisible(visible: boolean): void {
   if (lampHidden === !visible) return;
   lampHidden = !visible;
+  // The canopy geometry hides; its key spot stays put, so the cloth keeps the same light from every angle.
   handle(LAMP_NODE)?.setVisible(visible);
-  // With the canopy hidden the key spot rises and strengthens: the cloth lights evenly edge to edge from above
-  // instead of a hot, desaturated centre under a dark vignette at the 1 m lamp height.
-  handle(KEY_SPOT_NODE)?.setLight?.(visible
-    ? { position: [...KEY_SPOT_POSITION], intensity: KEY_SPOT_INTENSITY }
-    : { position: [...KEY_SPOT_PORTRAIT_POSITION], intensity: KEY_SPOT_PORTRAIT_INTENSITY });
 }
 function syncCamera(dt: number): void {
-  driftClock += Math.max(0, dt);
-  const phase = (driftClock / DRIFT_PERIOD_S) * Math.PI * 2;
-  const drift: [number, number, number] = reducedMotion ? [0, 0, 0] : [Math.cos(phase) * DRIFT_RADIUS, Math.sin(phase) * DRIFT_RADIUS * 0.4, Math.sin(phase) * DRIFT_RADIUS];
-  const portrait = typeof window !== "undefined" && window.innerHeight > window.innerWidth * 1.15;
-  portraitView = portrait;
-  const aiming = rules.phase === "aiming" && session.canStrike();
-  const goal = aiming ? 1 : 0;
-  // ~0.35 s half-life ease in both directions.
-  aimBlend += (goal - aimBlend) * (1 - Math.pow(0.5, Math.max(0, dt) / 0.35));
-  if (Math.abs(goal - aimBlend) < 1e-4) aimBlend = goal;
-  const k = aimBlend * aimBlend * (3 - 2 * aimBlend);
-  cameraMode = portrait ? "portrait" : k > 0.5 ? "aim" : "rest";
-  setLampVisible(!portrait);
-  if (portrait) {
-    const add = (v: readonly number[]): [number, number, number] => [v[0]! + drift[0], v[1]!, v[2]! + drift[2]];
-    app.camera?.setPose({ position: add(BANK_PORTRAIT_CAMERA_POSITION), target: add(BANK_PORTRAIT_CAMERA_TARGET), fov: BANK_PORTRAIT_CAMERA_FOV });
-    return;
+  const phase = cameraPhase();
+  cameraInputs.aimAngle = cueController.aimAngle;
+  cameraInputs.phase = phase;
+  cameraInputs.aspect = viewAspect();
+  if (phase === "place") {
+    cameraInputs.focusX = 0; cameraInputs.focusZ = 0;
+  } else {
+    const cue = cuePose();
+    if (cue && cue.position[1] > -1) { cameraInputs.focusX = cue.position[0]; cameraInputs.focusZ = cue.position[2]; }
   }
-  const mix = (a: readonly number[], b: readonly number[]): [number, number, number] =>
-    [a[0]! + (b[0]! - a[0]!) * k + drift[0], a[1]! + (b[1]! - a[1]!) * k + drift[1], a[2]! + (b[2]! - a[2]!) * k + drift[2]];
-  app.camera?.setPose({
-    position: mix(BANK_CAMERA_POSITION, BANK_AIM_CAMERA_POSITION),
-    target: mix(BANK_CAMERA_TARGET, BANK_AIM_CAMERA_TARGET),
-    fov: BANK_CAMERA_FOV
+  if (phase === "shot") {
+    // Centroid of the moving balls (fallback: keep the last one), so the camera follows the action.
+    let sx = 0, sz = 0, n = 0;
+    for (const b of sim.ballInfos()) if (b.live && b.speed > 0.05) { sx += b.x; sz += b.z; n += 1; }
+    if (n > 0) { cameraInputs.shotX = sx / n; cameraInputs.shotZ = sz / n; }
+  } else { cameraInputs.shotX = 0; cameraInputs.shotZ = 0; }
+  cameraMode = phase === "aim" ? (bankCamera.looking ? "look" : "aim") : phase;
+  if (qaCameraFreeze) return;
+  const pose = bankCamera.update(dt, cameraInputs);
+  setLampVisible(!bankCamera.lampOccluding);
+  app.camera?.setPose(pose);
+}
+
+// ---- pointer, wheel and touch controls (src/controls.ts, src/gestures.ts) ---------------------------
+let controls: BankControls | null = null;
+/** Pointer charge in progress (mouse hold), so a Space release does not strike it twice. */
+let pointerCharging = false;
+function placeGhostAt(clientX: number, clientY: number): void {
+  const rect = controls?.canvasRect();
+  if (!rect || rect.width <= 0 || rect.height <= 0) return;
+  const pose = bankCamera.pose;
+  const hit = rayToPlane(pose.position, pose.target, pose.fov, rect.width / rect.height,
+    ((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2, BALL_RADIUS);
+  if (!hit) return;
+  const m = BALL_RADIUS + 0.02;
+  ghost.x = Math.min(PLAY_HALF_X - m, Math.max(-PLAY_HALF_X + m, hit.x));
+  ghost.z = Math.min(PLAY_HALF_Z - m, Math.max(-PLAY_HALF_Z + m, hit.z));
+}
+function confirmPlacement(): void {
+  if (rules.phase === "ball-in-hand" && sim.canPlaceCue(ghost.x, ghost.z) && session.placeBallInHand()) {
+    objective = say("Ball in hand placed. Aim the next shot.");
+  }
+}
+function mountControls(): void {
+  const canvas = typeof document === "undefined" ? null : document.querySelector<HTMLCanvasElement>("#app canvas");
+  if (!canvas || controls) return;
+  controls = mountBankControls(canvas, {
+    phase: () => (bankShotGame.session.paused ? "view" : rules.phase === "aiming" ? (session.canStrike() ? "aim" : "view") : rules.phase === "ball-in-hand" ? "place" : "view"),
+    canCharge: () => !bankShotGame.session.paused && session.canStrike() && !cueController.charging,
+    lookMode: () => false,
+    aim: (dx, dy, fine) => {
+      if (rules.phase !== "aiming") return;
+      // Drag right swings the view (and the cue) to the right: the camera stays behind the cue line.
+      cueController.aimBy(dx * DRAG_DEG_PER_PX * (Math.PI / 180) * (fine ? FINE_AIM_SCALE : 1));
+      bankCamera.pitchBy(dy);
+    },
+    fineAim: (dx) => { if (rules.phase === "aiming") cueController.aimBy(dx * DRAG_DEG_PER_PX * (Math.PI / 180) * FINE_AIM_SCALE); },
+    look: (dx, dy) => bankCamera.lookBy(dx, dy),
+    zoom: (f) => bankCamera.zoomBy(f),
+    recenter: () => bankCamera.recenter(),
+    place: (x, y) => { if (rules.phase === "ball-in-hand") placeGhostAt(x, y); },
+    tap: () => {
+      if (rules.phase === "ball-in-hand") confirmPlacement();
+    },
+    chargeStart: () => {
+      if (session.canStrike() && !cueController.charging) { cueController.beginCharge(); pointerCharging = true; }
+    },
+    chargeRelease: () => {
+      if (pointerCharging && cueController.charging) doStrike();
+      pointerCharging = false;
+    },
+    chargeCancel: () => {
+      if (pointerCharging) cueController.cancelCharge();
+      pointerCharging = false;
+    },
+    strikeCancel: () => {
+      // STRIKE dragged off: drop the charge; the release that follows finds nothing to strike.
+      if (cueController.charging) cueController.cancelCharge();
+      bankShotGame.input?.setAction("strike", false);
+    }
   });
+}
+if (typeof window !== "undefined") {
+  // Esc during a mouse or Space charge cancels the stroke only; it is stopped in the capture phase so the session
+  // lifecycle's Esc pause does not also fire. Outside a charge Esc pauses as before.
+  window.addEventListener("keydown", (e) => {
+    if (e.code !== "Escape" || !cueController.charging) return;
+    e.stopPropagation();
+    controls?.cancelPointerCharge();
+    cueController.cancelCharge();
+    pointerCharging = false;
+  }, true);
 }
 
 // ---- HUD + evidence ------------------------------------------------------------
@@ -539,7 +637,10 @@ function publishEvidence(): void {
     },
     aim: cueController.state(),
     currentShot: { inFlight: session.inFlight, frames: session.shootingFrames },
-    camera: { mode: cameraMode, aimBlend },
+    camera: (() => {
+      const c = bankCamera.snapshot();
+      return { mode: cameraMode, yawDeg: c.yawDeg, pitchDeg: c.pitchDeg, distance: c.distance, lookOffsetDeg: c.lookOffsetDeg, userPitchDeg: c.userPitchDeg, userDistance: c.userDistance, eye: c.eye, target: c.target, clearance: c.clearance, lampHidden, gesture: controls?.gestureMode ?? "none" };
+    })(),
     drawn: { cue: drawnCue(), maxSpeed: maxBallSpeed(), alpha: session.alpha },
     lastShotRecord: session.lastShotRecord,
     poseHash: sim.poseHash(),
@@ -625,6 +726,13 @@ installQaHooks("bank-shot", {
   extras: {
     enableAutoplay: () => {
       autoplayEnabled = true;
+    },
+    /** Clipping sweep: set the camera goals (degrees, metres) and settle them; returns the solved eye. */
+    cameraGoal: (goal: { yawDeg?: number; pitchDeg?: number; distance?: number; snap?: boolean; settleFrames?: number }) => {
+      bankCamera.setGoal(goal);
+      for (let i = 0; i < (goal.settleFrames ?? 90); i += 1) syncCamera(1 / 60);
+      syncVisuals();
+      return bankCamera.snapshot();
     }
   }
 });
@@ -637,6 +745,7 @@ app.onFrame(({ dt }) => {
   const paused = bankShotGame.session.paused;
   if (!paused) {
     if (input.pressed("reset")) resetSession();
+    if (input.pressed("recenter")) bankCamera.recenter();
     runBankAutopilot(dt);
     cueController.updateCharge(dt);
     if (rules.phase === "aiming") {
@@ -646,8 +755,8 @@ app.onFrame(({ dt }) => {
       if (input.held("aimFineRight")) cueController.aimBy(AIM_STEP * 0.25);
       if (input.held("spinUp")) cueController.spinBy(SPIN_STEP);
       if (input.held("spinDown")) cueController.spinBy(-SPIN_STEP);
-      if (input.pressed("strike") && !cueController.charging && session.canStrike()) cueController.beginCharge();
-      if (input.released("strike") && cueController.charging) doStrike();
+      if (input.pressed("strike") && !cueController.charging && session.canStrike()) { cueController.beginCharge(); pointerCharging = false; }
+      if (input.released("strike") && cueController.charging && !pointerCharging) doStrike();
     } else if (rules.phase === "ball-in-hand") {
       const step = 0.03, m = BALL_RADIUS + 0.02;
       if (input.held("aimLeft") || input.held("aimFineLeft")) ghost.x = Math.max(-PLAY_HALF_X + m, ghost.x - step);
@@ -671,6 +780,9 @@ app.onFrame(({ dt }) => {
   }
   syncCamera(paused ? 0 : dt);
   syncVisuals();
+  if (!controls) mountControls();
+  const aimState = cueController.state();
+  controls?.update(performance.now(), aimState.charge, aimState.charging);
   if (frame % 6 === 0) syncHud();
   publishEvidence();
 });

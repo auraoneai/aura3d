@@ -24,28 +24,17 @@ import { BALL_RADIUS, PLAY_HALF_X, PLAY_HALF_Z, POCKET_CENTERS } from "./gamepla
 import { ballMap, baizeMaps, brickMap, diffuserMap, floorBoardMap, leatherMap, reededGlassMap, rugMap, walnutMap } from "./art/textures";
 
 export const BALL_DIAMETER = BALL_RADIUS * 2;
-/** §6.1: high three-quarter from the head-rail corner; the whole table and all six pockets sit inside the 16:9 frame. */
+/** Boot pose (first frame before the free camera takes over): high three-quarter from the head-rail corner. */
 export const BANK_CAMERA_POSITION: readonly [number, number, number] = [-2.5, 1.6, 2.75];
 export const BANK_CAMERA_TARGET: readonly [number, number, number] = [0.1, 0.02, 0];
 export const BANK_CAMERA_FOV = 40;
-/** §6.1 "tightens in aim": closer and lower on the same bearing; all six pockets stay in frame. */
-export const BANK_AIM_CAMERA_POSITION: readonly [number, number, number] = [-2.3, 1.42, 2.55];
-export const BANK_AIM_CAMERA_TARGET: readonly [number, number, number] = [0.1, -0.02, 0.06];
-/** Portrait (390x844): near top-down from behind the head rail, long axis up the screen, so the whole table fits. */
-/** Width-filling: the rail's outer edges sit just inside the screen edges and the table rides high, clear of the touch band. */
-export const BANK_PORTRAIT_CAMERA_POSITION: readonly [number, number, number] = [-0.8, 3.6, 0];
-export const BANK_PORTRAIT_CAMERA_TARGET: readonly [number, number, number] = [-0.36, -0.05, 0];
-export const BANK_PORTRAIT_CAMERA_FOV = 62;
-/** Runtime id of the lamp's key spot (portrait raises it so the cloth lights evenly from straight above). */
+/** Runtime id of the lamp's key spot. */
 export const KEY_SPOT_NODE = "pendant-spot";
 export const KEY_SPOT_INTENSITY = 52;
 export const KEY_SPOT_POSITION: readonly [number, number, number] = [0, 0.98, 0];
-/** Portrait key: higher and stronger, the same light on the cloth centre with far less falloff toward the rails. */
-export const KEY_SPOT_PORTRAIT_INTENSITY = 92;
-export const KEY_SPOT_PORTRAIT_POSITION: readonly [number, number, number] = [0, 1.75, 0];
 /** Underside of the canopy lamp above the cloth (regulation ~1 m). */
 export const LAMP_SHADE_RIM_Y = 1.0;
-/** Runtime id of the lamp group (hidden in the top-down portrait pose). */
+/** Runtime id of the lamp group (hidden while the free camera's eye or sightline passes near the canopy). */
 export const LAMP_NODE = "pendant-lamp";
 /** Room floor top (table legs stand on it). */
 export const FLOOR_Y = -0.79;
@@ -484,7 +473,15 @@ export function buildBankScene(hdriUrl: string) {
     primitives.box({ name: "aim-line", material: aimMat, castShadow: false }).position(0, -5, 0).scale([1, 0.004, 0.004])
       .runtime(game.runtimeNode("aim-line", { tags: ["aim-preview"] })).toJSON(),
     primitives.box({ name: "aim-bank", material: aimMat, castShadow: false }).position(0, -5, 0).scale([1, 0.004, 0.004])
-      .runtime(game.runtimeNode("aim-bank", { tags: ["aim-preview"] })).toJSON()
+      .runtime(game.runtimeNode("aim-bank", { tags: ["aim-preview"] })).toJSON(),
+    // Projected contact: the ghost ball where the cue ball meets the object ball, the object ball's departure
+    // line (along the contact normal) and the cue ball's tangent deflection line.
+    primitives.sphere({ name: "aim-ghost", material: aimMat, castShadow: false }).position(0, -5, 0).scale(BALL_DIAMETER)
+      .runtime(game.runtimeNode("aim-ghost", { tags: ["aim-preview"] })).toJSON(),
+    primitives.box({ name: "aim-object", material: aimMat, castShadow: false }).position(0, -5, 0).scale([1, 0.004, 0.004])
+      .runtime(game.runtimeNode("aim-object", { tags: ["aim-preview"] })).toJSON(),
+    primitives.box({ name: "aim-tangent", material: aimMat, castShadow: false }).position(0, -5, 0).scale([1, 0.004, 0.004])
+      .runtime(game.runtimeNode("aim-tangent", { tags: ["aim-preview"] })).toJSON()
   );
 
   // ---- light -------------------------------------------------------------------------------------------
