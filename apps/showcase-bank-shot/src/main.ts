@@ -19,6 +19,7 @@ import {
   PLAY_HALF_Z,
 } from "./gameplay/table";
 import { ballEulerFromBody } from "./gameplay/ball-visuals";
+import { CUE_BASE_ELEVATION, cueElevationFor, type CueClearanceTable } from "./gameplay/cue-clearance";
 import { strikeAudioMap, type StrikeAudioParams } from "./audio-map";
 
 /** ElevenLabs sample pack for this table; `{format}` is resolved by the sound engine's format probe. */
@@ -357,6 +358,20 @@ function resetSession(): void {
 }
 
 // ---- visual sync -------------------------------------------------------------
+// Butt rise so the drawn cue clears the cushion and rail (it used to run level through them and under the table when
+// the cue ball sat near a cushion). Rail values mirror scene.ts: RAIL_TOP 0.052, rail outer edge 0.23 m past the cloth.
+const CUE_TABLE: CueClearanceTable = { playHalfX: PLAY_HALF_X, playHalfZ: PLAY_HALF_Z, railOuterX: PLAY_HALF_X + 0.23, railOuterZ: PLAY_HALF_Z + 0.23, railTop: 0.052, shaftRadius: 0.0108 };
+const CUE_LENGTH = 1.472;
+let cueElevation = CUE_BASE_ELEVATION;
+/** Eases the cue's elevation toward what the current stroke line needs, so the butt lifts smoothly over a rail. */
+function cueTiltFor(tipX: number, tipZ: number, dirX: number, dirZ: number): number {
+  const want = cueElevationFor({ tipX, tipZ, tipY: BALL_RADIUS, dirX, dirZ, length: CUE_LENGTH }, CUE_TABLE);
+  cueElevation += (want - cueElevation) * 0.35;
+  if (Math.abs(want - cueElevation) < 1e-4) cueElevation = want;
+  // The turned cue already carries CUE_BASE_ELEVATION; a negative Z turn raises the butt further.
+  return -(cueElevation - CUE_BASE_ELEVATION);
+}
+
 function syncVisuals(): void {
   const snap = rules.snapshot();
   for (const pose of sim.poses()) {
@@ -396,9 +411,10 @@ function syncVisuals(): void {
     const t = Math.min(1, (performance.now() - strikePose.at) / 600);
     const back = BALL_RADIUS * 0.2 + (t * t * (3 - 2 * t)) * 0.16;
     const fx = Math.cos(strikePose.angle), fz = Math.sin(strikePose.angle);
+    const tipX = strikePose.x - fx * back, tipZ = strikePose.z - fz * back;
     cueStick?.setVisible(true)
-      .setPosition(strikePose.x - fx * back, BALL_RADIUS, strikePose.z - fz * back)
-      .setRotation(0, -strikePose.angle, 0);
+      .setPosition(tipX, BALL_RADIUS, tipZ)
+      .setRotation(0, -strikePose.angle, cueTiltFor(tipX, tipZ, fx, fz));
     return;
   }
   if (rules.phase === "ball-in-hand") {
@@ -417,9 +433,10 @@ function syncVisuals(): void {
   const cx = cueBall?.position[0] ?? cueInfo.x, cz = cueBall?.position[2] ?? cueInfo.z;
   // Turned cue group: tip at the group origin, shaft along -X raised 4 degrees, strike axis +X. The tip sits at the
   // ball's centre height behind the ball and draws back with the charge.
+  const tipX = cx - dirX * (BALL_RADIUS + pullback), tipZ = cz - dirZ * (BALL_RADIUS + pullback);
   cueStick?.setVisible(true)
-    .setPosition(cx - dirX * (BALL_RADIUS + pullback), BALL_RADIUS, cz - dirZ * (BALL_RADIUS + pullback))
-    .setRotation(0, -angle, 0);
+    .setPosition(tipX, BALL_RADIUS, tipZ)
+    .setRotation(0, -angle, cueTiltFor(tipX, tipZ, dirX, dirZ));
   // The sweep is a physics sphereCast: only re-cast when the aim or the cue ball moved.
   if (angle !== sweepAngle || cueInfo.x !== sweepX || cueInfo.z !== sweepZ) {
     sweep = sim.sweepFromCue(angle);
@@ -727,6 +744,15 @@ installQaHooks("bank-shot", {
     enableAutoplay: () => {
       autoplayEnabled = true;
     },
+    /** QA: move the resting cue ball (aiming phase) so the cue-over-rail pose can be checked against a cushion. */
+    placeCueBall: (x: number, z: number) => {
+      const placed = sim.placeCue(x, z);
+      syncVisuals();
+      publishEvidence();
+      return placed;
+    },
+    /** QA: the cue stick's current butt elevation (radians above horizontal). */
+    cueElevation: () => cueElevation,
     /** Clipping sweep: set the camera goals (degrees, metres) and settle them; returns the solved eye. */
     cameraGoal: (goal: { yawDeg?: number; pitchDeg?: number; distance?: number; snap?: boolean; settleFrames?: number }) => {
       bankCamera.setGoal(goal);
