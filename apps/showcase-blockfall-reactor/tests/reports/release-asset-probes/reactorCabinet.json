@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/blockfall-reactor/release-asset-probes/reactorCabinet.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet",
+    "checkedAt": "2026-11-26T06:03:55.064Z",
+    "sha256": "sha256-3c5a3e2a7e1f79a582461967972e2f655f1fce04d07bdb4a21ce05454fb7d3dd",
+    "assetHash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 364226,
+    "colorBuckets": 52,
+    "foregroundBounds": {
+      "x": 204,
+      "y": 0,
+      "width": 374,
+      "height": 496
+    }
+  },
+  "evidence": {
+    "id": "reactorCabinet",
+    "hash": "sha256-82429b0aed6667de88f978866892c6ef84817971890dd2ead6e9391ebdde25de",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCabinet",
+    "foregroundBounds": {
+      "x": 204,
+      "y": 0,
+      "width": 374,
+      "height": 496
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

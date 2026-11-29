@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/blockfall-reactor/release-asset-probes/reactorWarningPylon.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorWarningPylon",
+    "checkedAt": "2026-11-26T06:04:09.987Z",
+    "sha256": "sha256-33359109503b4e7fa52d08cc1203ec38a9a5cd6c1644d81a3b943195809898c7",
+    "assetHash": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 458572,
+    "colorBuckets": 49,
+    "foregroundBounds": {
+      "x": 260,
+      "y": 0,
+      "width": 295,
+      "height": 483
+    }
+  },
+  "evidence": {
+    "id": "reactorWarningPylon",
+    "hash": "sha256-6d8b325e5860806e44a10570b925ab86804ccdd4e668d807fbd0c0ed4193694f",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorWarningPylon",
+    "foregroundBounds": {
+      "x": 260,
+      "y": 0,
+      "width": 295,
+      "height": 483
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

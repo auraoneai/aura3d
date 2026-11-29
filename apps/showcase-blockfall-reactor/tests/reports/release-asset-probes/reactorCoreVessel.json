@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/blockfall-reactor/release-asset-probes/reactorCoreVessel.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoreVessel",
+    "checkedAt": "2026-11-26T06:04:07.311Z",
+    "sha256": "sha256-6c8b4fe58f0f123b6ec5241d890ddfc8c0c2d83ef4c86d45001c022faecfeccc",
+    "assetHash": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 423677,
+    "colorBuckets": 60,
+    "foregroundBounds": {
+      "x": 179,
+      "y": 0,
+      "width": 390,
+      "height": 491
+    }
+  },
+  "evidence": {
+    "id": "reactorCoreVessel",
+    "hash": "sha256-372641fe793aadc26b76c8fda2808f30a8831b2c34b036f1e447c9fdd66b21b2",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorCoreVessel",
+    "foregroundBounds": {
+      "x": 179,
+      "y": 0,
+      "width": 390,
+      "height": 491
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}

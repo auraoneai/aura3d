@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-r17-release-asset-probe/1.0",
+  "renderedProbe": {
+    "url": "../../tests/reports/blockfall-reactor/release-asset-probes/reactorConsole.png",
+    "kind": "browser-screenshot",
+    "renderer": "createAuraApp @aura3d/engine production-runtime",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorConsole",
+    "checkedAt": "2026-11-26T06:04:02.007Z",
+    "sha256": "sha256-4595fee1f52429fee18d2cf5e2414d9477e60c81e892132bae8b3388aadb65d2",
+    "assetHash": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+    "width": 800,
+    "height": 600,
+    "nonBlankPixels": 440370,
+    "colorBuckets": 56,
+    "foregroundBounds": {
+      "x": 128,
+      "y": 100,
+      "width": 528,
+      "height": 367
+    }
+  },
+  "evidence": {
+    "id": "reactorConsole",
+    "hash": "sha256-f88c2e99dac3074e55b2288b3aff740de56649a9ee38ff6509d39bcee9ed777d",
+    "route": "tests/browser/r17-probe-blockfall-reactor-harness?asset=reactorConsole",
+    "foregroundBounds": {
+      "x": 128,
+      "y": 100,
+      "width": 528,
+      "height": 367
+    },
+    "foregroundMeasurement": "playwright-screenshot",
+    "minimumForeground": {
+      "width": 100,
+      "height": 70
+    },
+    "diagnostics": {
+      "backend": "production-runtime",
+      "drawCalls": 1,
+      "errors": [],
+      "warnings": [
+        "Scene has no interactions. Suggested fix: add interactions.orbit() for product/viewer scenes."
+      ],
+      "renderPath": {
+        "path": "direct",
+        "quality": "auto",
+        "reason": "scene authors no post-processing, HDR output or transmission",
+        "bloomFusion": "off"
+      },
+      "renderSize": [
+        800,
+        600
+      ]
+    },
+    "failures": []
+  }
+}
