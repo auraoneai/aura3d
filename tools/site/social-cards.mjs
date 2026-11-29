@@ -13,6 +13,7 @@ const docFrames = {
   assets: "vesper-gt", "aura3d-vs-threejs": "vesper-gt", claims: "top-tennis@2x",
   claude: "where-the-wind-wanders-port@2x", cursor: "drift-and-deliver-port@2x",
   deployment: "roadster-rush@2x", evidence: "heatsink@2x", index: "ember-courier",
+  "webgpu-vs-webgl2": "heatsink@2x", "choose-a-browser-game-engine": "top-tennis@2x", "build-a-browser-game-with-ai": "pips-big-leap@2x",
   "migration/4-to-5": "relay-workcell", "prompt-recipes": "ember-courier", templates: "serpentine-sky-run-port@2x",
 };
 const sceneLabels = { "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };

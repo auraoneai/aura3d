@@ -70,6 +70,41 @@ pre { padding: 18px; margin: 18px 0 12px; overflow: auto; background: var(--stag
 code { font: 14px/1.65 "TT Commons Pro Mono", ui-monospace, monospace; }
 .footer { border-top: 1px solid var(--line); margin-top: 72px; padding-block: 24px 40px; font-size: 14px; }
 .footer .brand { margin-right: auto; }
+/* Guide body: answer + facts, illustrated loop, FAQ and related games. */
+.guide-about { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: clamp(24px,6vw,80px); align-items: start; padding: 40px 0; border-top: 1px solid var(--line); }
+.guide-about h2, .guide-faq h2, .guide-related-games h2 { font-size: clamp(24px,2.5vw,34px); }
+.answer { margin-top: 14px; font-size: clamp(17px,1.4vw,19px); color: var(--ink); max-width: 62ch; }
+.guide-facts { display: grid; gap: 0; margin: 0; background: var(--bg-1); border-radius: 12px; padding: 6px 20px; }
+.guide-facts div { display: grid; grid-template-columns: 9.5em minmax(0,1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.guide-facts div:last-child { border-bottom: 0; }
+.guide-facts dt { color: var(--ink-2); font-size: 14px; }
+.guide-facts dd { margin: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.loop-figure { margin: 28px 0 0; color: var(--accent); }
+.loop-figure svg { display: block; width: 100%; height: auto; aspect-ratio: 640 / 120; }
+.loop-figure .t1 { fill: var(--ink); font: 500 15px "Aeonik Pro", system-ui, sans-serif; }
+.loop-figure .t2 { fill: var(--ink-2); font: 12px "Aeonik Pro", system-ui, sans-serif; }
+.loop-figure figcaption { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.build-grid .actions { margin-top: 8px; }
+.guide-faq { margin-top: 64px; padding-top: 40px; border-top: 1px solid var(--line); }
+.faq-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 28px 56px; margin-top: 24px; }
+.faq-grid h3 { font-size: 18px; margin-bottom: 6px; }
+.faq-grid p { color: var(--ink-2); max-width: 60ch; overflow-wrap: anywhere; }
+.guide-next { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 32px; font-weight: 500; }
+.guide-related-games { margin-top: 64px; }
+.guide-related-games ul { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.guide-related-games li { display: grid; gap: 6px; padding: 18px 20px; background: var(--bg-1); border-radius: 12px; }
+.guide-related-games li a { font-weight: 500; font-size: 18px; text-decoration: none; }
+.guide-related-games li a:hover { text-decoration: underline; }
+.guide-related-games span { color: var(--ink-2); font-size: 15px; }
+.primary { min-height: 44px; }
+@media (prefers-reduced-motion: no-preference) {
+  .primary, .start, .browse a { transition: background-color .12s ease-out, border-color .12s ease-out; }
+}
+@media (max-width: 760px) {
+  .guide-about, .faq-grid { grid-template-columns: minmax(0,1fr); }
+  .guide-related-games ul { grid-template-columns: minmax(0,1fr); }
+  .guide-facts div { grid-template-columns: 8em minmax(0,1fr); }
+}
 @media (max-width: 950px) {
   .games-library { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

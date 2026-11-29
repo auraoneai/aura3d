@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>WebGPU vs WebGL2 for browser 3D games in 2026</title>
+<meta name="description" content="WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://aura3d.auraone.ai/docs/webgpu-vs-webgl2" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="WebGPU vs WebGL2 for browser 3D games in 2026" />
+<meta property="og:description" content="WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback." />
+<meta property="og:url" content="https://aura3d.auraone.ai/docs/webgpu-vs-webgl2" />
+<meta property="article:modified_time" content="2026-11-28" />
+
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/webgpu-vs-webgl2.jpg?v=347752f5ed71" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="WebGPU vs WebGL2 for browser games — Aura3D documentation featuring a frame from Thermal Drift." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/webgpu-vs-webgl2.jpg?v=347752f5ed71" /><meta name="twitter:image:alt" content="WebGPU vs WebGL2 for browser games — Aura3D documentation featuring a frame from Thermal Drift." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="WebGPU vs WebGL2 for browser 3D games in 2026" />
+<meta name="twitter:description" content="WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
+<link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
+<meta name="theme-color" content="#fbfbf8" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"WebGPU vs WebGL2 for browser 3D games in 2026","description":"WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback.","url":"https://aura3d.auraone.ai/docs/webgpu-vs-webgl2","datePublished":"2026-11-28","dateModified":"2026-11-28","inLanguage":"en","author":{"@type":"Organization","name":"Aura3D","url":"https://aura3d.auraone.ai"},"publisher":{"@type":"Organization","name":"AuraOne","url":"https://auraone.ai"},"about":{"@type":"SoftwareApplication","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.7.2"},"citation":["https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API","https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext","https://caniuse.com/webgpu","https://caniuse.com/webgl2","https://github.com/auraoneai/aura3d/blob/main/docs/upgrade-5.0.0/README.md"],"image":"https://aura3d.auraone.ai/previews/docs/webgpu-vs-webgl2.jpg?v=347752f5ed71"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is WebGPU faster than WebGL2?","acceptedAnswer":{"@type":"Answer","text":"Not automatically. WebGPU lowers CPU cost per draw and adds compute, so scenes with many objects or GPU simulation can gain. A simple scene may run the same or slower. Measure your own scene on the devices you target."}},{"@type":"Question","name":"Does Safari support WebGPU?","acceptedAnswer":{"@type":"Answer","text":"Safari on iOS 26 and later supports WebGPU according to caniuse, and desktop Safari 26 and later has partial support. Earlier Safari versions need the WebGL2 path."}},{"@type":"Question","name":"Does Firefox support WebGPU?","acceptedAnswer":{"@type":"Answer","text":"Caniuse lists WebGPU as disabled by default in current Firefox releases, on desktop and Android. Firefox players get WebGL2."}},{"@type":"Question","name":"Do I have to write my shaders twice?","acceptedAnswer":{"@type":"Answer","text":"With raw APIs, yes: GLSL for WebGL2 and WGSL for WebGPU. Aura3D's built-in materials, looks and effects cover both backends; a custom shader for the lower-level rendering package is authored as a paired GLSL and WGSL material."}},{"@type":"Question","name":"Can Aura3D force one backend?","acceptedAnswer":{"@type":"Answer","text":"Yes. Set renderer: { backend: \"webgpu\" } or { backend: \"webgl2\" }. Leaving the option out uses WebGL2; \"auto\" tries WebGPU first and falls back to WebGL2 on the same canvas."}},{"@type":"Question","name":"Is WebGL2 going away?","acceptedAnswer":{"@type":"Answer","text":"There is no sign of that. MDN notes no further OpenGL, and so no WebGL, feature updates are planned, but WebGL2 remains Baseline across browsers and is the fallback every WebGPU engine keeps."}}]}</script>
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+</head>
+<body class="guide-page">
+<a class="guide-skip" href="#guide-content">Skip to content</a>
+<nav class="guide-nav" aria-label="Main navigation">
+  <div class="wrap guide-nav-inner">
+    <a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a>
+    <div class="guide-links"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
+    <a class="guide-start" href="/docs/agent-quickstart" data-cta="nav-start">Get started</a>
+  </div>
+</nav>
+<main id="guide-content">
+<header class="doc-hero">
+  <div class="wrap doc-hero-grid">
+    <div>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>WebGPU vs WebGL2 for browser games</h1>
+      <p class="hero-lede">WebGPU is the newer, lower-level GPU API; WebGL2 reaches almost every browser. Aura3D renders the same scene code on both and falls back on its own.</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart" data-cta="webgpu-vs-webgl2-hero">Run the quickstart</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="webgpu-vs-webgl2-hero-games">Play the games</a></div>
+      <p class="doc-updated">Updated <time datetime="2026-11-28">November 28, 2026</time> · Aura3D 5.7.2</p>
+    </div>
+    <aside class="doc-hero-panel">
+      <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@5.7.2 my-scene --template product-viewer
+cd my-scene
+npm install
+npm run dev</code><!--/email_off--></pre>
+    </aside>
+  </div>
+</header>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<section class="section-tight"><div class="wrap">
+  <p class="doc-answer"><strong>Short answer:</strong> Use WebGPU where the browser offers it and keep WebGL2 as the fallback. WebGPU adds compute shaders and cheaper draw submission, but caniuse puts its global support near 87% against about 97% for WebGL2. Aura3D takes one option, <code>renderer: { backend: "auto" }</code>, and draws the same scene on WebGPU first and WebGL2 otherwise.</p>
+  <div class="doc-article">
+    <article class="doc-body">
+      <h2 id="what-is-the-difference">What is the difference between WebGPU and WebGL2?</h2>
+      <p>WebGL2 is a JavaScript binding of OpenGL ES 3.0: you get a rendering context on a <code>&lt;canvas&gt;</code>, compile GLSL shaders and issue draw calls against global state. MDN marks it Baseline, widely available across browsers since September 2021.</p>
+      <p>WebGPU is the successor. MDN describes it as providing better compatibility with modern GPUs, general-purpose GPU computation and access to more advanced GPU features. Shaders are written in WGSL, work is recorded into command buffers and submitted to a queue, and compute pipelines sit next to render pipelines.</p>
+      <div class="doc-table-wrap"><table class="doc-table" aria-label="WebGPU compared with WebGL2"><thead><tr><th scope="col"></th><th scope="col">WebGL2</th><th scope="col">WebGPU</th></tr></thead><tbody><tr><th scope="row">Based on</th><td>OpenGL ES 3.0</td><td>Direct3D 12, Metal and Vulkan era APIs</td></tr><tr><th scope="row">Shader language</th><td>GLSL ES 3.00</td><td>WGSL</td></tr><tr><th scope="row">Compute shaders</th><td>No</td><td>Yes, compute pipelines</td></tr><tr><th scope="row">Error model</th><td>Synchronous <code>getError()</code></td><td>Asynchronous error scopes</td></tr><tr><th scope="row">Global support (caniuse, Oct 2026)</th><td>About 97%</td><td>About 87%, plus about 2% partial</td></tr><tr><th scope="row">Secure context required</th><td>No</td><td>Yes (HTTPS)</td></tr></tbody></table></div>
+      <h2 id="which-browsers-support-webgpu">Which browsers support WebGPU today?</h2>
+      <p>Per caniuse (usage data for October 2026): Chrome and Edge from version 113, Opera from 99, Samsung Internet from 24 and Safari on iOS from 26 support WebGPU. Desktop Safari 26 and later has partial support. Firefox still ships it disabled by default, including Firefox for Android. WebGL2 runs on every one of those browsers.</p>
+      <p>That gap is why a browser game should not require WebGPU. A visitor on Firefox, an older iPhone or a locked-down machine still needs a frame.</p>
+      <h2 id="should-a-browser-game-use-webgpu">Should a browser game use WebGPU or WebGL2?</h2>
+      <p>Pick by what the game needs, not by which API is newer:</p>
+      <ul><li><strong>Reach first:</strong> WebGL2 alone reaches the most players. It is the right floor for every browser game.</li><li><strong>GPU compute:</strong> particle simulation, culling or skinning on the GPU need WebGPU compute pipelines.</li><li><strong>Many draws:</strong> WebGPU records work into command buffers, which MDN notes makes rendering individual objects cheaper on the CPU side.</li><li><strong>Both:</strong> run WebGPU where available and fall back to WebGL2. This is what most engines aim for, and what Aura3D does by default in its live games.</li></ul>
+      <div class="doc-mid-cta"><p>See both backends on one scene: every live game accepts <code>?backend=webgl2</code> to force the fallback.</p><a href="/apps/showcase-index/" data-cta="webgpu-mid-games">Open the games</a></div>
+      <h2 id="how-aura3d-handles-both">How does Aura3D run one scene on both backends?</h2>
+      <p>Aura3D has its own renderer with a WebGPU and a WebGL2 backend. You write the scene once against <code>@aura3d/engine</code>; the backend is a renderer option.</p>
+      <pre class="code" tabindex="0"><code>import { createAuraApp, looks, model, scene } from &quot;@aura3d/engine&quot;;
+import { assets } from &quot;./aura-assets&quot;;
+
+createAuraApp(&quot;#app&quot;, {
+  scene: scene().add(looks.preset(&quot;product-studio&quot;)).add(model(assets.product)),
+  renderer: { backend: &quot;auto&quot; },
+  ...looks.appOptions(&quot;product-studio&quot;)
+});</code></pre>
+      <figure class="doc-figure"><svg viewBox="0 0 738 106" role="img" aria-label="Illustrative method: what backend &quot;auto&quot; does at start-up."><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="16" width="166" height="74" rx="10"/><path d="M170 53h18m-6-6 6 6-6 6"/><text x="84" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Scene code</text><text x="84" y="70" text-anchor="middle" class="t2" stroke="none">one createAuraApp</text><rect x="191" y="16" width="166" height="74" rx="10"/><path d="M360 53h18m-6-6 6 6-6 6"/><text x="274" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Request adapter</text><text x="274" y="70" text-anchor="middle" class="t2" stroke="none">navigator.gpu</text><rect x="381" y="16" width="166" height="74" rx="10"/><path d="M550 53h18m-6-6 6 6-6 6"/><text x="464" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">WebGPU</text><text x="464" y="70" text-anchor="middle" class="t2" stroke="none">when available</text><rect x="571" y="16" width="166" height="74" rx="10"/><text x="654" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">WebGL2</text><text x="654" y="70" text-anchor="middle" class="t2" stroke="none">same canvas fallback</text></g></svg><figcaption>Illustrative method: what backend "auto" does at start-up.</figcaption></figure>
+      <p>Without a <code>renderer</code> option the engine uses WebGL2. On the live site, a game switched its default to <code>auto</code> only after it rendered correctly on a real GPU and ran at 0.9x of its WebGL2 frame rate or better; games that missed that bar stay on WebGL2 (method and table: <a href="https://github.com/auraoneai/aura3d/blob/main/docs/upgrade-5.0.0/README.md">upgrade-5.0.0 notes</a>). Those measurements were headless Chrome on one Apple silicon machine and are not a performance claim for other GPUs.</p>
+      <h2 id="how-to-test">How do I test the WebGL2 fallback?</h2>
+      <ol><li>Open a live game, for example <a href="/apps/showcase-top-tennis/">Aura Slam 3D</a>, and append <code>?backend=webgl2</code> to the URL.</li><li>Compare it with the default URL in a browser that has WebGPU.</li><li>In your own project, read <code>app.diagnostics()</code> to see which backend and render path ran.</li><li>Before you publish, run <code>npx @aura3d/cli@5.7.2 check-deploy --dist dist</code>.</li></ol>
+      <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+        <div class="faq-list"><div class="faq-item"><h3>Is WebGPU faster than WebGL2?</h3><p>Not automatically. WebGPU lowers CPU cost per draw and adds compute, so scenes with many objects or GPU simulation can gain. A simple scene may run the same or slower. Measure your own scene on the devices you target.</p></div><div class="faq-item"><h3>Does Safari support WebGPU?</h3><p>Safari on iOS 26 and later supports WebGPU according to caniuse, and desktop Safari 26 and later has partial support. Earlier Safari versions need the WebGL2 path.</p></div><div class="faq-item"><h3>Does Firefox support WebGPU?</h3><p>Caniuse lists WebGPU as disabled by default in current Firefox releases, on desktop and Android. Firefox players get WebGL2.</p></div><div class="faq-item"><h3>Do I have to write my shaders twice?</h3><p>With raw APIs, yes: GLSL for WebGL2 and WGSL for WebGPU. Aura3D's built-in materials, looks and effects cover both backends; a custom shader for the lower-level rendering package is authored as a paired GLSL and WGSL material.</p></div><div class="faq-item"><h3>Can Aura3D force one backend?</h3><p>Yes. Set renderer: { backend: "webgpu" } or { backend: "webgl2" }. Leaving the option out uses WebGL2; "auto" tries WebGPU first and falls back to WebGL2 on the same canvas.</p></div><div class="faq-item"><h3>Is WebGL2 going away?</h3><p>There is no sign of that. MDN notes no further OpenGL, and so no WebGL, feature updates are planned, but WebGL2 remains Baseline across browsers and is the fallback every WebGPU engine keeps.</p></div></div>
+      </section>
+      <div class="doc-cta-band"><div><h2>Start a scene in one command.</h2><p>MIT licensed and free. The starter ships a model, lighting and a dev server.</p></div><div class="hero-cta"><a class="btn" href="/docs/agent-quickstart" data-cta="webgpu-vs-webgl2-after-faq">Open the quickstart</a><a class="btn btn-ghost" href="https://github.com/auraoneai/aura3d" data-cta="webgpu-vs-webgl2-github">View on GitHub</a></div></div>
+      <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API">MDN: WebGPU API</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext">MDN: WebGL2RenderingContext</a></li><li><a href="https://caniuse.com/webgpu">Can I use: WebGPU</a></li><li><a href="https://caniuse.com/webgl2">Can I use: WebGL 2.0</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/upgrade-5.0.0/README.md">Aura3D upgrade notes: WebGPU defaults and method</a></li></ul></section>
+      <div class="guide-related"><a href="/docs/choose-a-browser-game-engine">How to choose a browser game engine</a><a href="/docs/aura3d-vs-threejs">Aura3D vs three.js</a><a href="/docs/deployment">Deploy a browser 3D app</a><a href="/docs/agent-quickstart">Quickstart</a></div>
+    </article>
+    <aside class="doc-aside" aria-label="Get started">
+      <h2>Try Aura3D</h2>
+      <p>One scene, two backends. Start from a template and switch the backend with one option.</p>
+      <pre><code>npx create-aura3d@5.7.2 my-scene --template product-viewer
+cd my-scene
+npm install
+npm run dev</code></pre>
+      <a class="btn btn-primary" href="/docs/agent-quickstart" data-cta="webgpu-vs-webgl2-sidebar">Run the quickstart</a>
+      <a class="btn btn-ghost" href="/docs/templates" data-cta="webgpu-vs-webgl2-sidebar-templates">Browse templates</a>
+    </aside>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav></div></footer>
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>

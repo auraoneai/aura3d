@@ -51,6 +51,54 @@
 .guide-page footer { padding: 26px 0; background: var(--bg-1); color: var(--ink); border-top: 1px solid var(--line); }
 .guide-footer { justify-content: space-between; flex-wrap: wrap; }
 .guide-footer nav { gap: 10px 18px; flex-wrap: wrap; }
+/* Long-form guides (answer box, article body, comparison table, flow diagram, FAQ, sources, CTA band). */
+.doc-answer { max-width: 72ch; margin: 0 0 28px; padding: 18px 22px; background: var(--bg-1); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; font-size: 18px; line-height: 1.6; color: var(--ink); }
+.doc-answer strong { font-weight: 500; }
+.doc-article { display: grid; grid-template-columns: minmax(0,1fr) 260px; gap: clamp(28px,5vw,72px); align-items: start; }
+.doc-body { min-width: 0; max-width: 74ch; }
+.doc-body h2 { margin: 48px 0 12px; font-weight: 500; font-size: clamp(24px,2.6vw,32px); line-height: 1.18; }
+.doc-body h2:first-child { margin-top: 0; }
+.doc-body h3 { margin: 26px 0 8px; font-weight: 500; font-size: 19px; }
+.doc-body p, .doc-body li { color: var(--ink-1); font-size: 17px; line-height: 1.65; }
+.doc-body p { margin: 0 0 14px; }
+.doc-body ul, .doc-body ol { margin: 0 0 16px; padding-left: 1.3em; }
+.doc-body li { margin-bottom: 6px; }
+.doc-body a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.doc-body pre.code { margin: 14px 0 20px; padding: 16px 18px; background: var(--stage); color: #eef2f6; border-radius: 8px; overflow-x: auto; font-size: 13.5px; line-height: 1.6; }
+.doc-body code { font-size: .92em; }
+.doc-label { display: inline-block; margin-left: 6px; padding: 1px 8px; border: 1px solid var(--line-mid); border-radius: 100px; font-size: 12px; color: var(--ink-2); vertical-align: middle; }
+.doc-table { width: 100%; margin: 14px 0 22px; border-collapse: collapse; font-size: 15px; }
+.doc-table th, .doc-table td { padding: 11px 12px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.5; }
+.doc-table th { color: var(--ink-2); font-weight: 500; font-size: 14px; }
+.doc-table-wrap { overflow-x: auto; }
+.doc-figure { margin: 18px 0 26px; color: var(--accent); }
+.doc-figure svg { display: block; width: 100%; height: auto; }
+.doc-figure .t1 { fill: var(--ink); font: 500 15px var(--sans); }
+.doc-figure .t2 { fill: var(--ink-2); font: 13px var(--sans); }
+.doc-figure figcaption { margin-top: 8px; font-size: 14px; color: var(--ink-2); }
+.doc-aside { position: sticky; top: 24px; display: grid; gap: 14px; padding: 20px; background: var(--bg-1); border-radius: 10px; }
+.doc-aside h2 { margin: 0; font-size: 17px; font-weight: 500; }
+.doc-aside p { margin: 0; font-size: 15px; color: var(--ink-2); line-height: 1.5; }
+.doc-aside pre { margin: 0; padding: 12px; background: var(--stage); color: #eef2f6; border-radius: 6px; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc-aside .btn { justify-content: center; }
+.doc-faq { margin-top: 56px; padding-top: 36px; border-top: 1px solid var(--line); }
+.doc-faq .faq-item { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.doc-faq .faq-item h3 { margin: 0 0 6px; }
+.doc-sources { margin-top: 40px; font-size: 15px; }
+.doc-sources li { font-size: 15px; color: var(--ink-2); }
+.doc-cta-band { margin-top: 48px; padding: 28px; background: var(--stage); color: #eef2f6; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.doc-cta-band h2 { margin: 0; color: #fbfbf8; font-size: 24px; }
+.doc-cta-band p { margin: 6px 0 0; color: #c9d1d9; }
+.doc-cta-band .btn { background: #fbfbf8; color: var(--ink); border-color: #fbfbf8; min-height: 44px; }
+.doc-cta-band .btn-ghost { background: transparent; color: #fbfbf8; border-color: rgba(251,251,248,.5); }
+.doc-mid-cta { margin: 26px 0; padding: 16px 18px; border: 1px solid var(--line-mid); border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.doc-mid-cta p { margin: 0; color: var(--ink-1); }
+.doc-mid-cta a { color: var(--accent); font-weight: 500; }
+.doc-updated { margin: 14px 0 0; font-size: 14px; color: var(--ink-3); }
+@media (max-width: 980px) {
+  .doc-article { grid-template-columns: minmax(0,1fr); }
+  .doc-aside { position: static; }
+}
 @media (max-width: 800px) {
   .guide-page .doc-hero-grid { grid-template-columns: 1fr; }
   .guide-page .doc-card-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }

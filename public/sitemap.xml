@@ -25,6 +25,12 @@
     <lastmod>2026-11-20</lastmod>
   </url>
   <url>
+    <loc>https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai</loc>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/choose-a-browser-game-engine</loc>
+  </url>
+  <url>
     <loc>https://aura3d.auraone.ai/docs/claims</loc>
     <lastmod>2026-11-20</lastmod>
   </url>
@@ -59,6 +65,9 @@
   <url>
     <loc>https://aura3d.auraone.ai/docs/templates</loc>
     <lastmod>2026-11-20</lastmod>
+  </url>
+  <url>
+    <loc>https://aura3d.auraone.ai/docs/webgpu-vs-webgl2</loc>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/apps/showcase-index/</loc>
@@ -326,27 +335,27 @@
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/apps/showcase-vault-breakers/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/games/vault-breakers/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/apps/showcase-bank-shot/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-28</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/games/bank-shot/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/apps/showcase-patrol-wing/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/games/patrol-wing/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://aura3d.auraone.ai/apps/showcase-blockfall-reactor/</loc>

@@ -37,6 +37,7 @@ const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
 
 // Search results show about 155 characters; cut at a sentence end when one fits, else at a word.
 const MAX_DESCRIPTION = 155;
+const MIN_DESCRIPTION = 120;
 function metaDescription(text) {
   const clean = unescapeHtml(text).replace(/\s+/g, " ").trim();
   if (clean.length <= MAX_DESCRIPTION) return clean;
@@ -44,6 +45,17 @@ function metaDescription(text) {
   const sentence = cut.lastIndexOf(". ");
   if (sentence >= 80) return cut.slice(0, sentence + 1);
   return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "")}…`;
+}
+
+// A description under 120 characters wastes the snippet. Extend it with the longest route-specific clause that still
+// fits in 155, so every game route says what it is and that it is free to play in the browser.
+function fullDescription(text, route) {
+  const base = metaDescription(text).replace(/[.…]?$/, ".");
+  if (base.length >= MIN_DESCRIPTION) return metaDescription(text);
+  const tails = route.ldType === "VideoGame"
+    ? [` Free to play in your browser: ${route.genre} built with Aura3D.`, ` Free ${route.genre} game, built with Aura3D.`, " Free in your browser, built with Aura3D.", " Built with Aura3D."]
+    : [" An interactive Aura3D scene that runs in your browser.", " Runs in your browser on Aura3D."];
+  return tails.map((t) => base + t).find((d) => d.length <= MAX_DESCRIPTION) ?? base;
 }
 
 function gameImage(previewSlug) {
@@ -55,6 +67,7 @@ const gameRoutes = catalog.games.map((g) => ({
   file: `apps/${g.appFolder}/index.html`,
   url: g.url,
   ldType: "VideoGame",
+  genre: genreLabel(g.genre).toLowerCase(),
   ld: {
     "@context": "https://schema.org",
     "@type": "VideoGame",
@@ -128,7 +141,7 @@ function normalizeHead(html, route) {
   if (!title) throw new Error(`${route.file}: missing <title>`);
   const canonical = `${ORIGIN}${route.url}`;
   const existingDesc = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i)?.[1];
-  const description = metaDescription(existingDesc ? existingDesc : (route.fallbackDescription ?? route.ld.description ?? title));
+  const description = fullDescription(existingDesc ? existingDesc : (route.fallbackDescription ?? route.ld.description ?? title), route);
   const ld = { ...route.ld };
   if (!ld.description) ld.description = description;
   if (!ld.image) ld.image = route.image;

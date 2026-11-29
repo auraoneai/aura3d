@@ -295,4 +295,4 @@ Use every feature freely; every claim ships with a judged capture.
 - Full guide and page map: https://aura3d.auraone.ai/llms-full.txt
 - Docs: https://aura3d.auraone.ai/docs/api, https://aura3d.auraone.ai/docs/agent-quickstart, https://aura3d.auraone.ai/docs/claims
 - Showcase (35 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
-- Last updated: 2026-11-27
+- Last updated: 2026-11-28

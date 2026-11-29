@@ -185,7 +185,7 @@ Whole starter scenes, each GPU-verified and passing `check-deploy`: `npx create-
 
 ## Fast path
 
-Why Aura3D: three.js is a rendering library; Aura3D is a complete engine with its own renderer: lighting, VFX, asset pipeline, AI generation, game kit, physics and deploy checks are built in, and every model is typed, hashed and licensed. `renderer: { backend: "auto" }` gives WebGPU with a WebGL2 fallback (all 34 showcase games; WebGL2 without it); `worker: { createWorker }` (`@aura3d/engine/worker`) renders off the main thread; `aura3d import-three` brings a three.js scene factory across as a typed asset. Comparison: `docs/aura3d-vs-threejs.md`.
+Why Aura3D: three.js is a rendering library; Aura3D is a complete engine with its own renderer: lighting, VFX, asset pipeline, AI generation, game kit, physics and deploy checks are built in, and every model is typed, hashed and licensed. `renderer: { backend: "auto" }` gives WebGPU with a WebGL2 fallback (all 35 showcase games; WebGL2 without it); `worker: { createWorker }` (`@aura3d/engine/worker`) renders off the main thread; `aura3d import-three` brings a three.js scene factory across as a typed asset. Comparison: `docs/aura3d-vs-threejs.md`.
 
 Five commands to a running scene:
 
@@ -295,4 +295,4 @@ Use every feature freely; every claim ships with a judged capture.
 - Full guide and page map: https://aura3d.auraone.ai/llms-full.txt
 - Docs: https://aura3d.auraone.ai/docs/api, https://aura3d.auraone.ai/docs/agent-quickstart, https://aura3d.auraone.ai/docs/claims
 - Showcase (35 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
-- Last updated: 2026-11-26
+- Last updated: 2026-11-28

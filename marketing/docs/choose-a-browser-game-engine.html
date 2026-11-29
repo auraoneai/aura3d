@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How to choose a browser 3D game engine in 2026</title>
+<meta name="description" content="How to choose a browser 3D game engine: compare three.js, Babylon.js, PlayCanvas and Aura3D on scope, WebGPU support, editor, licence and workflow." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://aura3d.auraone.ai/docs/choose-a-browser-game-engine" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="How to choose a browser 3D game engine in 2026" />
+<meta property="og:description" content="How to choose a browser 3D game engine: compare three.js, Babylon.js, PlayCanvas and Aura3D on scope, WebGPU support, editor, licence and workflow." />
+<meta property="og:url" content="https://aura3d.auraone.ai/docs/choose-a-browser-game-engine" />
+<meta property="article:modified_time" content="2026-11-28" />
+
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/choose-a-browser-game-engine.jpg?v=ada1bf65ded7" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="How to choose a browser 3D game engine — Aura3D documentation featuring a frame from Aura Slam 3D." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/choose-a-browser-game-engine.jpg?v=ada1bf65ded7" /><meta name="twitter:image:alt" content="How to choose a browser 3D game engine — Aura3D documentation featuring a frame from Aura Slam 3D." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="How to choose a browser 3D game engine in 2026" />
+<meta name="twitter:description" content="How to choose a browser 3D game engine: compare three.js, Babylon.js, PlayCanvas and Aura3D on scope, WebGPU support, editor, licence and workflow." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
+<link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
+<meta name="theme-color" content="#fbfbf8" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"How to choose a browser 3D game engine in 2026","description":"How to choose a browser 3D game engine: compare three.js, Babylon.js, PlayCanvas and Aura3D on scope, WebGPU support, editor, licence and workflow.","url":"https://aura3d.auraone.ai/docs/choose-a-browser-game-engine","datePublished":"2026-11-28","dateModified":"2026-11-28","inLanguage":"en","author":{"@type":"Organization","name":"Aura3D","url":"https://aura3d.auraone.ai"},"publisher":{"@type":"Organization","name":"AuraOne","url":"https://auraone.ai"},"about":{"@type":"SoftwareApplication","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.7.2"},"citation":["https://threejs.org/","https://www.babylonjs.com/","https://playcanvas.com/","https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md","https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-positioning.md"],"image":"https://aura3d.auraone.ai/previews/docs/choose-a-browser-game-engine.jpg?v=ada1bf65ded7"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is the best browser 3D game engine?","acceptedAnswer":{"@type":"Answer","text":"There is no single best one. Pick three.js for the largest ecosystem when you are happy to assemble an engine, Babylon.js or PlayCanvas for a full engine with visual tools, and Aura3D for a code-first TypeScript engine with a game kit and agent docs."}},{"@type":"Question","name":"Is three.js a game engine?","acceptedAnswer":{"@type":"Answer","text":"No. three.js describes itself as a JavaScript 3D library. It renders scenes; game systems such as physics, input and UI come from other libraries or your own code."}},{"@type":"Question","name":"Which browser engines support WebGPU?","acceptedAnswer":{"@type":"Answer","text":"three.js, Babylon.js, PlayCanvas and Aura3D all support WebGPU in some form. Check that each keeps a WebGL2 path, since some browsers still lack WebGPU."}},{"@type":"Question","name":"Are these engines free?","acceptedAnswer":{"@type":"Answer","text":"Yes. three.js, PlayCanvas's engine and Aura3D are MIT licensed and Babylon.js is Apache 2.0. PlayCanvas also sells paid editor plans."}},{"@type":"Question","name":"Which engine works best with AI coding agents?","acceptedAnswer":{"@type":"Answer","text":"Look for agent-facing docs and typed APIs. Aura3D ships llms.txt, agent skills and recipes into every new project, and its typed assets turn a guessed path into a compile error. PlayCanvas also publishes skills for coding agents."}},{"@type":"Question","name":"Can I move a three.js project to Aura3D?","acceptedAnswer":{"@type":"Answer","text":"Partly, with tooling. aura3d migrate three rewrites what maps and lists the rest as a worklist; it is a porting tool, not a drop-in replacement."}}]}</script>
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+</head>
+<body class="guide-page">
+<a class="guide-skip" href="#guide-content">Skip to content</a>
+<nav class="guide-nav" aria-label="Main navigation">
+  <div class="wrap guide-nav-inner">
+    <a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a>
+    <div class="guide-links"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
+    <a class="guide-start" href="/docs/agent-quickstart" data-cta="nav-start">Get started</a>
+  </div>
+</nav>
+<main id="guide-content">
+<header class="doc-hero">
+  <div class="wrap doc-hero-grid">
+    <div>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>How to choose a browser 3D game engine</h1>
+      <p class="hero-lede">Most browser 3D projects pick between a rendering library and a full engine. Here is what each option ships, and the questions that decide it.</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart" data-cta="choose-a-browser-game-engine-hero">Run the quickstart</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="choose-a-browser-game-engine-hero-games">Play the games</a></div>
+      <p class="doc-updated">Updated <time datetime="2026-11-28">November 28, 2026</time> · Aura3D 5.7.2</p>
+    </div>
+    <aside class="doc-hero-panel">
+      <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@5.7.2 my-game --template mini-game
+cd my-game
+npm install
+npm run dev</code><!--/email_off--></pre>
+    </aside>
+  </div>
+</header>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<section class="section-tight"><div class="wrap">
+  <p class="doc-answer"><strong>Short answer:</strong> Choose by how much you want to assemble yourself. three.js is a rendering library you build an engine around. Babylon.js and PlayCanvas are full engines with editors and large feature sets. Aura3D is a code-first TypeScript engine with a game kit, typed assets and docs written for AI coding agents. All four are open source; try the one whose workflow matches your team.</p>
+  <div class="doc-article">
+    <article class="doc-body">
+      <h2 id="library-or-engine">Do I need a rendering library or a game engine?</h2>
+      <p>A rendering library draws the scene: meshes, materials, lights, cameras. A game engine adds the parts a game needs around it: a loop, input, physics, audio, UI, asset handling and a way to ship. With a library you pick and wire those parts yourself; with an engine they arrive together and follow one set of conventions.</p>
+      <p>three.js is the best-known rendering library; its home page calls it a JavaScript 3D library. Babylon.js, PlayCanvas and Aura3D describe themselves as engines.</p>
+      <h2 id="how-do-they-compare">How do three.js, Babylon.js, PlayCanvas and Aura3D compare?</h2>
+      <p>The table states what each project says about itself on its own site, read on November 28, 2026. It is a scope comparison, not a benchmark.</p>
+      <div class="doc-table-wrap"><table class="doc-table" aria-label="Browser 3D engines compared by scope"><thead><tr><th scope="col"></th><th scope="col">Kind</th><th scope="col">Authoring</th><th scope="col">WebGPU</th><th scope="col">Licence</th></tr></thead><tbody><tr><th scope="row">three.js</th><td>Rendering library</td><td>Code; separate web editor</td><td>Yes, as a separate renderer you choose</td><td>MIT</td></tr><tr><th scope="row">Babylon.js</th><td>Engine</td><td>Code, Playground and node editors</td><td>Yes</td><td>Apache 2.0</td></tr><tr><th scope="row">PlayCanvas</th><td>Engine and hosted editor</td><td>Visual editor or code via npm</td><td>Yes, with WebGL2 compatibility</td><td>MIT</td></tr><tr><th scope="row">Aura3D</th><td>Engine</td><td>Code-first TypeScript and CLI</td><td>Yes, <code>backend: "auto"</code> with WebGL2 fallback</td><td>MIT</td></tr></tbody></table></div>
+      <p>Babylon.js lists features such as clustered lighting, Gaussian splats, a node particle editor and an inspector. PlayCanvas highlights its collaborative visual editor, Gaussian splat tooling and free hosting. three.js has the largest showcase and ecosystem of addons.</p>
+      <h2 id="what-to-ask">What questions decide the choice?</h2>
+      <ol><li><strong>Editor or code?</strong> If designers lay out scenes visually, an editor-first engine such as PlayCanvas fits. If everything lives in a Git repo and code review, a code-first engine fits.</li><li><strong>How much do you want to assemble?</strong> A library leaves physics, input, UI and asset policy to you. An engine decides them for you.</li><li><strong>Who writes the code?</strong> If AI coding agents write much of it, check for agent docs (an <code>llms.txt</code>, skills, typed APIs that fail at compile time) and a way for the agent to check its own output.</li><li><strong>Which browsers must work?</strong> Require a WebGL2 fallback unless every player is on a WebGPU browser.</li><li><strong>How are assets licensed?</strong> For third-party or AI-generated models, you need source, licence and hash recorded per asset.</li></ol>
+      <div class="doc-mid-cta"><p>Want to see a code-first engine's output first? 35 games run on Aura3D in the browser.</p><a href="/apps/showcase-index/" data-cta="choose-mid-games">Play the games</a></div>
+      <h2 id="where-aura3d-fits">Where does Aura3D fit?</h2>
+      <p>Aura3D is for teams that want an engine in code. One <code>@aura3d/engine</code> install gives a WebGPU and WebGL2 renderer, look presets, typed GLB assets (<code>model(assets.robot)</code>, so a missing asset is a compile error), a game kit with HUD, touch, audio, a fixed-step loop and seeded replay, Rapier physics and a CLI that resolves, converts, validates and admits assets.</p>
+      <figure class="doc-figure"><svg viewBox="0 0 738 106" role="img" aria-label="Illustrative method: the code-first path from scaffold to deploy check."><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="16" width="166" height="74" rx="10"/><path d="M170 53h18m-6-6 6 6-6 6"/><text x="84" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Scaffold</text><text x="84" y="70" text-anchor="middle" class="t2" stroke="none">create-aura3d</text><rect x="191" y="16" width="166" height="74" rx="10"/><path d="M360 53h18m-6-6 6 6-6 6"/><text x="274" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Assets</text><text x="274" y="70" text-anchor="middle" class="t2" stroke="none">assets resolve / add</text><rect x="381" y="16" width="166" height="74" rx="10"/><path d="M550 53h18m-6-6 6 6-6 6"/><text x="464" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Scene + game kit</text><text x="464" y="70" text-anchor="middle" class="t2" stroke="none">TypeScript</text><rect x="571" y="16" width="166" height="74" rx="10"/><text x="654" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Check</text><text x="654" y="70" text-anchor="middle" class="t2" stroke="none">check-deploy</text></g></svg><figcaption>Illustrative method: the code-first path from scaffold to deploy check.</figcaption></figure>
+      <p>Against three.js, the repository's benchmark counts fewer scene lines in 4 of 5 benchmark scenes (viewer 24 vs 49, forest 49 vs 71, character 45 vs 62, game loop 61 vs 82) and fewer distinct APIs in every scene (<a href="https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md">RESULTS.md</a>). The same report shows three.js ahead on bundle size and frame cost on software WebGL2, so Aura3D does not claim to be faster or lighter. The full comparison is on <a href="/docs/aura3d-vs-threejs">Aura3D vs three.js</a>.</p>
+      <p>Aura3D has no visual editor. If your team needs one, that is a reason to look at PlayCanvas or Babylon.js.</p>
+      <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+        <div class="faq-list"><div class="faq-item"><h3>What is the best browser 3D game engine?</h3><p>There is no single best one. Pick three.js for the largest ecosystem when you are happy to assemble an engine, Babylon.js or PlayCanvas for a full engine with visual tools, and Aura3D for a code-first TypeScript engine with a game kit and agent docs.</p></div><div class="faq-item"><h3>Is three.js a game engine?</h3><p>No. three.js describes itself as a JavaScript 3D library. It renders scenes; game systems such as physics, input and UI come from other libraries or your own code.</p></div><div class="faq-item"><h3>Which browser engines support WebGPU?</h3><p>three.js, Babylon.js, PlayCanvas and Aura3D all support WebGPU in some form. Check that each keeps a WebGL2 path, since some browsers still lack WebGPU.</p></div><div class="faq-item"><h3>Are these engines free?</h3><p>Yes. three.js, PlayCanvas's engine and Aura3D are MIT licensed and Babylon.js is Apache 2.0. PlayCanvas also sells paid editor plans.</p></div><div class="faq-item"><h3>Which engine works best with AI coding agents?</h3><p>Look for agent-facing docs and typed APIs. Aura3D ships llms.txt, agent skills and recipes into every new project, and its typed assets turn a guessed path into a compile error. PlayCanvas also publishes skills for coding agents.</p></div><div class="faq-item"><h3>Can I move a three.js project to Aura3D?</h3><p>Partly, with tooling. aura3d migrate three rewrites what maps and lists the rest as a worklist; it is a porting tool, not a drop-in replacement.</p></div></div>
+      </section>
+      <div class="doc-cta-band"><div><h2>Start a scene in one command.</h2><p>MIT licensed and free. The starter ships a model, lighting and a dev server.</p></div><div class="hero-cta"><a class="btn" href="/docs/agent-quickstart" data-cta="choose-a-browser-game-engine-after-faq">Open the quickstart</a><a class="btn btn-ghost" href="https://github.com/auraoneai/aura3d" data-cta="choose-a-browser-game-engine-github">View on GitHub</a></div></div>
+      <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul><li><a href="https://threejs.org/">three.js home page</a></li><li><a href="https://www.babylonjs.com/">Babylon.js home page</a></li><li><a href="https://playcanvas.com/">PlayCanvas home page</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md">Aura3D vs three.js benchmark results</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-positioning.md">Aura3D positioning against three.js</a></li></ul></section>
+      <div class="guide-related"><a href="/docs/aura3d-vs-threejs">Aura3D vs three.js</a><a href="/docs/webgpu-vs-webgl2">WebGPU vs WebGL2</a><a href="/docs/build-a-browser-game-with-ai">Build a browser game with an AI agent</a><a href="/docs/templates">Starter templates</a></div>
+    </article>
+    <aside class="doc-aside" aria-label="Get started">
+      <h2>Try Aura3D</h2>
+      <p>Code-first, TypeScript, MIT. Scaffold a playable game and read every line.</p>
+      <pre><code>npx create-aura3d@5.7.2 my-game --template mini-game
+cd my-game
+npm install
+npm run dev</code></pre>
+      <a class="btn btn-primary" href="/docs/agent-quickstart" data-cta="choose-a-browser-game-engine-sidebar">Run the quickstart</a>
+      <a class="btn btn-ghost" href="/docs/templates" data-cta="choose-a-browser-game-engine-sidebar-templates">Browse templates</a>
+    </aside>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav></div></footer>
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>

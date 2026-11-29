@@ -47,8 +47,32 @@ Aura3D public showcases should feel like compact, credible product demos for a b
 
 ### Font Stack
 
-- Primary: `Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
-- Mono: `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`
+Only the licensed house faces in `marketing/public/fonts/` ship (declared in `marketing/public/fonts/local.css` and `marketing/src/styles.css`). Do not add Inter, Roboto, Geist or any web-font service.
+
+| Role | Family | Files | Where |
+| --- | --- | --- | --- |
+| Marketing and UI text | `"Aeonik Pro"` (400, 500, 700) | `fonts/aeonik-pro/` | Home, game gallery and guides, nav and footer of every page (`--font-ui`, `--font-display`) |
+| Documentation text | `"DIN Pro"` (400, 500, 700) | `fonts/din-pro/` | `/docs/*` reading surface (`.guide-page` in `marketing/src/docs.css`), metric numerals (`--font-metric`) |
+| Code | `"TT Commons Pro Mono"` | `fonts/tt-commons-mono/` | `code`, `pre`, terminals (`--mono`) |
+| Legacy showcase text | `"Graphik Web"` | `fonts/graphik/` | Older showcase routes only; not for new marketing UI |
+
+- Fallback after the house face: `-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` (text) and `"SF Mono", Menlo, ui-monospace, monospace` (code).
+- Social cards rasterize from the same font files (`marketing/scripts/render-card-type.py` verifies the family and cut).
+
+### Marketing site palette (`marketing/src/styles.css`)
+
+The public site is a light paper surface; dark is reserved for media stages (game posters, iframes, terminals). The showcase-route palette in section 2 governs in-scene HUDs.
+
+| Token | Value | Use | Contrast |
+| --- | --- | --- | --- |
+| `--bg` / `--bg-1` / `--bg-2` / `--bg-3` | `#fbfbf8` / `#f4f4ef` / `#ecece5` / `#e3e3da` | Page, tinted bands, chips | |
+| `--ink` | `#1a1e26` | Headings, body | 16.1:1 on `--bg` |
+| `--ink-2` | `#565d69` | Supporting copy | 6.4:1 on `--bg`, 5.6:1 on `--bg-2` |
+| `--ink-3` | `#5f6570` | Small print, captions | 5.3:1 on `--bg-1`, 4.5:1 on `--bg-3` |
+| `--accent` | `#0e6b7c` (deep teal) | Links, active states, the one accent | 5.9:1 on `--bg`, 5.2:1 on `--bg-2` |
+| `--stage` | `#10141a` | Media stages and terminals | |
+
+Rule: one accent (teal). Support hues (`--emerald`, `--amber`, `--indigo`) mark code syntax and telemetry, never decoration.
 
 ### Rules
 

@@ -15,7 +15,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - Showcase gallery: https://aura3d.auraone.ai/apps/showcase-index/ (35 playable games; add `?autoplay=1` to any game URL and the computer plays it)
 - Sitemap: https://aura3d.auraone.ai/sitemap.xml
 - Crawl policy: https://aura3d.auraone.ai/robots.txt (public content allow-all; build internals and source maps disallowed)
-- Last updated: 2026-11-27
+- Last updated: 2026-11-28
 
 ## Pages
 
@@ -26,55 +26,58 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Quickstart: Build a 3D product viewer with Aura3D](https://aura3d.auraone.ai/docs/agent-quickstart): Create a product viewer with a model, studio lighting, and an orbit camera. Everything you need for the first frame comes with the starter.
 - [Configure an AI coding agent for Aura3D](https://aura3d.auraone.ai/docs/agent-rules): Point your coding assistant to the public API, the asset manifest, and the starter source before asking it to edit a scene.
 - [Aura3D TypeScript scene API](https://aura3d.auraone.ai/docs/api): Import the scene, camera, materials, and interactions you need. The engine mounts them together and owns the frame loop.
-- [Import and validate a 3D model with Aura3D](https://aura3d.auraone.ai/docs/assets): Register a GLB or glTF file once. The CLI records its source and generates a TypeScript name you can use in your scene.
+- [Import and validate a 3D model with Aura3D](https://aura3d.auraone.ai/docs/assets): Register a GLB or glTF file once. The Aura3D CLI records its source, licence and hash, and generates a typed name you can use in your scene.
 - [Aura3D vs three.js: complete engine vs renderer](https://aura3d.auraone.ai/docs/aura3d-vs-threejs): Aura3D ships the renderer, typed assets, AI generation, game kit and deploy checks three.js leaves to you: a lit, framed product in 10 lines vs 38.
+- [How to build a browser 3D game with an AI coding agent](https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai): Build a browser 3D game with an AI coding agent: start from a playable template, give the agent Aura3D's docs, add typed assets and check each build.
+- [How to choose a browser 3D game engine in 2026](https://aura3d.auraone.ai/docs/choose-a-browser-game-engine): How to choose a browser 3D game engine: compare three.js, Babylon.js, PlayCanvas and Aura3D on scope, WebGPU support, editor, licence and workflow.
 - [Aura3D capabilities and proof](https://aura3d.auraone.ai/docs/claims): What Aura3D 5.7.2 ships: the typed browser 3D workflow, the renderer, the asset pipeline and AI generation, the game stack, and the proof behind each.
-- [Build an Aura3D scene with Claude](https://aura3d.auraone.ai/docs/claude): Give Claude the project context, a working starter, and one visible change to make. Review the result in the browser.
+- [Build an Aura3D scene with Claude](https://aura3d.auraone.ai/docs/claude): Build a 3D scene with Claude: give it the Aura3D project context, a working starter and one visible change to make, then review the result in the browser.
 - [Use Cursor with an Aura3D project](https://aura3d.auraone.ai/docs/cursor): Open the scaffolded project in Cursor. Follow a typed asset from its manifest to the scene, then make one change you can see.
 - [Deploy an Aura3D app to a static host](https://aura3d.auraone.ai/docs/deployment): Build your static files, validate the asset manifest, and check the distribution folder before uploading it to your host.
-- [Verify an Aura3D scene and its assets](https://aura3d.auraone.ai/docs/evidence): Trace a capability from the working example to its source, asset record, or deployment check.
+- [Verify an Aura3D scene and its assets](https://aura3d.auraone.ai/docs/evidence): How Aura3D proves its claims: trace each capability from the working example to its source file, asset record, browser capture or deployment check.
 - [Aura3D developer documentation](https://aura3d.auraone.ai/docs/): Start with a working TypeScript scene. Learn to frame a model, light its surfaces, or build a game around a playable starter.
 - [Migrate from Aura3D 4.x to 5](https://aura3d.auraone.ai/docs/migration/4-to-5): Upgrade from Aura3D 4.x to 5: who is affected, upgrade steps, breaking and behaviour changes, new opt-in features and removed deprecated APIs.
-- [Write prompts for Aura3D scenes](https://aura3d.auraone.ai/docs/prompt-recipes): Start with a subject, camera, and interaction. Match the brief to a scene kit, then change the resulting TypeScript.
+- [Write prompts for Aura3D scenes](https://aura3d.auraone.ai/docs/prompt-recipes): Prompt recipes for Aura3D: start with a subject, camera and interaction, match the brief to a scene kit, then edit the TypeScript it produces.
 - [Choose an Aura3D starter template](https://aura3d.auraone.ai/docs/templates): Pick a starter: a product viewer, a cinematic scene, or a game with movement, scoring and input. Each one gives you editable TypeScript source.
+- [WebGPU vs WebGL2 for browser 3D games in 2026](https://aura3d.auraone.ai/docs/webgpu-vs-webgl2): WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback.
 
 ### How the games are built
 
-- [Aura Slam 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/top-tennis/): Serve on grass, rally on clay, then take your game to the Moon.
-- [Apex Overdrive | Making the Aura3D game](https://aura3d.auraone.ai/games/roadster-rush/): Thread sunset traffic, hit a ramp and take the race above the freeway.
-- [Thermal Drift | Making the Aura3D game](https://aura3d.auraone.ai/games/heatsink/): Push an anti-gravity drone through a rain-lit city. Stay on the throttle and watch the heat rise.
-- [Grid Dispatch | Making the Aura3D game](https://aura3d.auraone.ai/games/teleoperator/): Take the wheel of a San Francisco robotaxi and bring each fare to the right curb.
-- [Iron Crown | Making the Aura3D game](https://aura3d.auraone.ai/games/iron-crown/): Step into a best-of-three arena fight. Read the guard, close the gap and spend your meter at the right moment.
-- [Pip's Big Leap | Making the Aura3D game](https://aura3d.auraone.ai/games/pips-big-leap/): Double-jump, dive and glide across six worlds in search of sun-seeds.
-- [Aura Hoops 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/aura-hoops-3d/): Call for the ball, cross over a defender and release your shot on a street court.
-- [Aura Diamond 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/aura-diamond-3d/): Read the pitch and find the sweet spot. Take a three-inning game from a sandlot to a lunar ballpark.
-- [Aura FC 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/aura-fc-3d/): Play five-a-side from a neighborhood cage to an ice-lit arena. Curl a finisher past the keeper.
-- [Aura Links 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/aura-links-3d/): Pick a club, read the wind and time a three-click swing across six courses.
-- [Bunker Zero | Making the Aura3D game](https://aura3d.auraone.ai/games/bunker-zero/): Find the key, spot the false wall and fight your way through six floors of a retro bunker.
-- [Slingshot Siege | Making the Aura3D game](https://aura3d.auraone.ai/games/slingshot-siege/): Pull back, let go and watch the tower come apart. Choose your ammunition across 30 stages.
-- [Glint Courier | Making the Aura3D game](https://aura3d.auraone.ai/games/dot-dash-3d/): Sweep six glowing circuit boards for data shards while four sentries close in.
-- [Cross Hop | Making the Aura3D game](https://aura3d.auraone.ai/games/cross-hop/): Time a hop between cars, balance on a river log and keep moving before the hawk arrives.
-- [Craterline GP | Making the Aura3D game](https://aura3d.auraone.ai/games/craterline-gp/): Race a bike around a lunar rim. Split off the main line and find your way back to the surface.
-- [Splat | Making the Aura3D game](https://aura3d.auraone.ai/games/chroma-roll/): Guide a rolling ball through matching color gates and leave a splash on the course.
-- [Serpentine Sky Run | Making the Aura3D game](https://aura3d.auraone.ai/games/serpentine-sky-run/): Follow a twisting road through the sky. Boost through the straights and keep your footing as the track rolls.
-- [Gridlock Courier | Making the Aura3D game](https://aura3d.auraone.ai/games/gridlock-courier/): Slide around city blocks, scoop up coins and weave between lines of traffic.
-- [Ion Circuit | Making the Aura3D game](https://aura3d.auraone.ai/games/ion-circuit/): Chase a better solo time through the Vesper canyon. Trade heat for speed and leave room to cool down.
-- [Shadowstep Gauntlet | Making the Aura3D game](https://aura3d.auraone.ai/games/shadowstep-gauntlet/): Dodge rooftop hazards and gather a line of clones for the fight at the end of the course.
-- [Lamplight Line | Making the Aura3D game](https://aura3d.auraone.ai/games/lamplight-line/): Drive a tram through a changing day, picking up passengers and bringing them home.
-- [Saltwind Highway | Making the Aura3D game](https://aura3d.auraone.ai/games/saltwind-highway/): Follow a coastal highway over jumps, around traffic and through relay gates.
-- [The Bellkeeper's Walk | Making the Aura3D game](https://aura3d.auraone.ai/games/the-bellkeepers-walk/): Walk the meadow, collect three letters and ring the bell above the valley.
-- [Duneglide | Making the Aura3D game](https://aura3d.auraone.ai/games/duneglide/): Bank a glider over the dunes and pick a line between ring beacons and ruins.
-- [Cumulus Dash | Making the Aura3D game](https://aura3d.auraone.ai/games/cumulus-dash/): Ride a cloud through a sky course of creatures and boulders, then face the duel ahead.
-- [Shape Shift Sprint | Making the Aura3D game](https://aura3d.auraone.ai/games/shape-shift-sprint/): Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision.
-- [Number Surge | Making the Aura3D game](https://aura3d.auraone.ai/games/number-surge/): Take the better arithmetic gate, build your number and break through the boss wall.
-- [Splat Turf | Making the Aura3D game](https://aura3d.auraone.ai/games/splat-turf/): Paint your way along six lanes. Keep the tank topped up and protect your trail from eraser bots.
-- [Polarity Orbs | Making the Aura3D game](https://aura3d.auraone.ai/games/polarity-orbs/): Flip between red and blue to collect matching orbs. Time the switch as the opposite charge approaches.
-- [Beat Hopper | Making the Aura3D game](https://aura3d.auraone.ai/games/beat-hopper/): Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat.
-- [Ramayan | Making the Aura3D game](https://aura3d.auraone.ai/games/ramayan/): Wield your bow across a sunlit valley, shadow wood, sunset crag and canyon sky-flight.
-- [Vault Breakers | Making the Aura3D game](https://aura3d.auraone.ai/games/vault-breakers/): Clear five banks and the vault opens.
-- [Bank Shot | Making the Aura3D game](https://aura3d.auraone.ai/games/bank-shot/): Aim, draw back, and strike with the right power.
-- [Patrol Wing | Making the Aura3D game](https://aura3d.auraone.ai/games/patrol-wing/): Hold the ring line, then flare onto the pad.
-- [Blockfall Reactor | Making the Aura3D game](https://aura3d.auraone.ai/games/blockfall-reactor/): Clear four rows at once to discharge the core.
+- [Aura Slam 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/top-tennis/): Serve on grass, rally on clay, then take your game to the Moon. A free sports browser game built with Aura3D: play it, then read how it works.
+- [Apex Overdrive | Making the Aura3D game](https://aura3d.auraone.ai/games/roadster-rush/): Thread sunset traffic, hit a ramp and take the race above the freeway. A racing and driving game built with Aura3D: play free and read how it works.
+- [Thermal Drift | Making the Aura3D game](https://aura3d.auraone.ai/games/heatsink/): Push an anti-gravity drone through a rain-lit city. Stay on the throttle and watch the heat rise. A free racing and driving browser game built with Aura3D.
+- [Grid Dispatch | Making the Aura3D game](https://aura3d.auraone.ai/games/teleoperator/): Take the wheel of a San Francisco robotaxi and bring each fare to the right curb. A free racing and driving browser game built with Aura3D.
+- [Iron Crown | Making the Aura3D game](https://aura3d.auraone.ai/games/iron-crown/): Step into a best-of-three arena fight. Read the guard, close the gap and spend your meter at the right moment. A free browser game built with Aura3D.
+- [Pip's Big Leap | Making the Aura3D game](https://aura3d.auraone.ai/games/pips-big-leap/): Double-jump, dive and glide across six worlds in search of sun-seeds. A platformers and runners game built with Aura3D: play free and read how it works.
+- [Aura Hoops 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/aura-hoops-3d/): Call for the ball, cross over a defender and release your shot on a street court. A sports game built with Aura3D: play free and read how it works.
+- [Aura Diamond 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/aura-diamond-3d/): Read the pitch and find the sweet spot. Take a three-inning game from a sandlot to a lunar ballpark. A free sports browser game built with Aura3D.
+- [Aura FC 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/aura-fc-3d/): Play five-a-side from a neighborhood cage to an ice-lit arena. Curl a finisher past the keeper. A free sports browser game built with Aura3D.
+- [Aura Links 3D | Making the Aura3D game](https://aura3d.auraone.ai/games/aura-links-3d/): Pick a club, read the wind and time a three-click swing across six courses. A free sports browser game built with Aura3D: play it, then read how it works.
+- [Bunker Zero | Making the Aura3D game](https://aura3d.auraone.ai/games/bunker-zero/): Find the key, spot the false wall and fight your way through six floors of a retro bunker. A free action and combat browser game built with Aura3D.
+- [Slingshot Siege | Making the Aura3D game](https://aura3d.auraone.ai/games/slingshot-siege/): Pull back, let go and watch the tower come apart. Choose your ammunition across 30 stages. A free action and combat browser game built with Aura3D.
+- [Glint Courier | Making the Aura3D game](https://aura3d.auraone.ai/games/dot-dash-3d/): Sweep six glowing circuit boards for data shards while four sentries close in. A free arcade and exploration browser game built with Aura3D.
+- [Cross Hop | Making the Aura3D game](https://aura3d.auraone.ai/games/cross-hop/): Time a hop between cars, balance on a river log and keep moving before the hawk arrives. A free platformers and runners browser game built with Aura3D.
+- [Craterline GP | Making the Aura3D game](https://aura3d.auraone.ai/games/craterline-gp/): Race a bike around a lunar rim. Split off the main line and find your way back to the surface. A free racing and driving browser game built with Aura3D.
+- [Splat | Making the Aura3D game](https://aura3d.auraone.ai/games/chroma-roll/): Guide a rolling ball through matching color gates and leave a splash on the course. A free platformers and runners browser game built with Aura3D.
+- [Serpentine Sky Run | Making the Aura3D game](https://aura3d.auraone.ai/games/serpentine-sky-run/): Follow a twisting road through the sky. Boost through the straights and keep your footing as the track rolls. A free browser game built with Aura3D.
+- [Gridlock Courier | Making the Aura3D game](https://aura3d.auraone.ai/games/gridlock-courier/): Slide around city blocks, scoop up coins and weave between lines of traffic. A racing and driving game built with Aura3D: play free and read how it works.
+- [Ion Circuit | Making the Aura3D game](https://aura3d.auraone.ai/games/ion-circuit/): Chase a better solo time through the Vesper canyon. Trade heat for speed and leave room to cool down. A free browser game built with Aura3D.
+- [Shadowstep Gauntlet | Making the Aura3D game](https://aura3d.auraone.ai/games/shadowstep-gauntlet/): Dodge rooftop hazards and gather a line of clones for the fight at the end of the course. A free action and combat browser game built with Aura3D.
+- [Lamplight Line | Making the Aura3D game](https://aura3d.auraone.ai/games/lamplight-line/): Drive a tram through a changing day, picking up passengers and bringing them home. A free racing and driving browser game built with Aura3D.
+- [Saltwind Highway | Making the Aura3D game](https://aura3d.auraone.ai/games/saltwind-highway/): Follow a coastal highway over jumps, around traffic and through relay gates. A racing and driving game built with Aura3D: play free and read how it works.
+- [The Bellkeeper's Walk | Making the Aura3D game](https://aura3d.auraone.ai/games/the-bellkeepers-walk/): Walk the meadow, collect three letters and ring the bell above the valley. A free arcade and exploration browser game built with Aura3D.
+- [Duneglide | Making the Aura3D game](https://aura3d.auraone.ai/games/duneglide/): Bank a glider over the dunes and pick a line between ring beacons and ruins. A free arcade and exploration browser game built with Aura3D.
+- [Cumulus Dash | Making the Aura3D game](https://aura3d.auraone.ai/games/cumulus-dash/): Ride a cloud through a sky course of creatures and boulders, then face the duel ahead. A free platformers and runners browser game built with Aura3D.
+- [Shape Shift Sprint | Making the Aura3D game](https://aura3d.auraone.ai/games/shape-shift-sprint/): Thread a sphere, cube or cone through its matching cutout. A morph pickup changes the next decision. A free browser game built with Aura3D.
+- [Number Surge | Making the Aura3D game](https://aura3d.auraone.ai/games/number-surge/): Take the better arithmetic gate, build your number and break through the boss wall. A free platformers and runners browser game built with Aura3D.
+- [Splat Turf | Making the Aura3D game](https://aura3d.auraone.ai/games/splat-turf/): Paint your way along six lanes. Keep the tank topped up and protect your trail from eraser bots. A free browser game built with Aura3D.
+- [Polarity Orbs | Making the Aura3D game](https://aura3d.auraone.ai/games/polarity-orbs/): Flip between red and blue to collect matching orbs. Time the switch as the opposite charge approaches. A free browser game built with Aura3D.
+- [Beat Hopper | Making the Aura3D game](https://aura3d.auraone.ai/games/beat-hopper/): Jump, duck and change lanes to a 132 BPM pulse. Clear the next crate on the beat. A free platformers and runners browser game built with Aura3D.
+- [Ramayan | Making the Aura3D game](https://aura3d.auraone.ai/games/ramayan/): Wield your bow across a sunlit valley, shadow wood, sunset crag and canyon sky-flight. A free action and combat browser game built with Aura3D.
+- [Vault Breakers | Making the Aura3D game](https://aura3d.auraone.ai/games/vault-breakers/): Clear five banks and the vault opens. A free arcade and exploration browser game built with Aura3D: play it, then read how it works.
+- [Bank Shot | Making the Aura3D game](https://aura3d.auraone.ai/games/bank-shot/): Aim, draw back, and strike with the right power. A free sports browser game built with Aura3D: play it, then read how it works.
+- [Patrol Wing | Making the Aura3D game](https://aura3d.auraone.ai/games/patrol-wing/): Hold the ring line, then flare onto the pad. A free racing and driving browser game built with Aura3D: play it, then read how it works.
+- [Blockfall Reactor | Making the Aura3D game](https://aura3d.auraone.ai/games/blockfall-reactor/): Clear four rows at once to discharge the core. A free arcade and exploration browser game built with Aura3D: play it, then read how it works.
 
 ### Playable games and interactive examples
 
@@ -86,7 +89,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Apex Overdrive — 3D Sky-Lane Highway Racer on Aura3D](https://aura3d.auraone.ai/apps/showcase-roadster-rush/): High-speed sunset freeway & sky-lane combat racer — fly the Apex Interceptor over gridlocked traffic with cold-gas thrusters, barrel rolls, carrier ramps,…
 - [Thermal Drift — Combat Drone Racer | Aura3D](https://aura3d.auraone.ai/apps/showcase-heatsink/): Cyberpunk anti-gravity combat drone racing through a rain-soaked megacity with 7 playable drones, twin laser cannons, thermal overdrive management, and 3…
 - [Grid Dispatch — Robotaxi Fleet Game | Aura3D](https://aura3d.auraone.ai/apps/showcase-teleoperator/): San Francisco robotaxi shifts: stop at kerb beacons to pick up and drop off five fares, five driver-assist levels, AI rival cars, signals and a scored…
-- [IRON CROWN — 2.5D Arena Fighter · Aura3D Showcase](https://aura3d.auraone.ai/apps/showcase-iron-crown/): 2.5D arena fighter — six fighters battle across six stages with guards, dashes, metered specials, and throws.
+- [IRON CROWN — 2.5D Arena Fighter · Aura3D Showcase](https://aura3d.auraone.ai/apps/showcase-iron-crown/): 2.5D arena fighter — six fighters battle across six stages with guards, dashes, metered specials, and throws. Free in your browser, built with Aura3D.
 - [PIP'S BIG LEAP — 3D Mascot Platformer · Aura3D Showcase](https://aura3d.auraone.ai/apps/showcase-pips-big-leap/): 3D mascot platformer — guide Pip through six worlds gathering sun-seeds with double-jumps, dives, glide cape, and ground-pounds. Jump Academy gauntlet,…
 - [Aura Hoops 3D — Streetball Worldwide · Aura3D Showcase](https://aura3d.auraone.ai/apps/showcase-aura-hoops-3d/): Aura Hoops 3D: 5v5 streetball on the Aura3D engine — check ball, a timed shot meter, Jam Meter dunk packages, team kits, six world courts, Dunk Lab…
 - [Aura Diamond 3D — Baseball at Golden Hour · Aura3D Showcase](https://aura3d.auraone.ai/apps/showcase-aura-diamond-3d/): Aura Diamond 3D: broadcast-grade 3D baseball — real at-bats with PCI hitting, 4 pitch arsenals, 6 ballparks from Harbor Sandlot to Lunar Park, a 10-out…
@@ -96,17 +99,17 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Aura3D - Slingshot Siege](https://aura3d.auraone.ai/apps/showcase-slingshot-siege/): Aura3D Slingshot Siege: a Saturday-morning-cartoon physics destruction sandbox. Pull the pouch, lob five ammo types, squash every gull, topple every tower.
 - [Glint Courier — circuit-board chase](https://aura3d.auraone.ai/apps/showcase-dot-dash-3d/): Glint Courier: guide a courier drone across six circuit boards, collect data shards and dodge four patrol sentries with their own routines.
 - [Cross Hop — Aura3D Endless Lane Hopper](https://aura3d.auraone.ai/apps/showcase-cross-hop/): Aura3D Cross Hop showcase, an endless lane-hopping game: dodge cars, trams, trains, rivers and lava across 6 remixed themes, rescue critters, chase the…
-- [Craterline GP — Moon-Rim Bike Racing](https://aura3d.auraone.ai/apps/craterline-gp/): Moon-rim bike racing: a seven-lap cup against five rivals, with route splits, checkpoints and a rescue budget.
-- [Splat — Colour-Gate Ball Runner](https://aura3d.auraone.ai/apps/chroma-roll/): Colour-gate ball runner: switch colour to pass gates, grab power-ups and avoid the splatter game over.
-- [Serpentine Sky Run — Endless Sky-Road Runner](https://aura3d.auraone.ai/apps/serpentine-sky-run/): Endless runner on a winding sky road: eight stages with boost rungs, roll sections and traffic hazards (outbound run).
-- [Gridlock Courier — Arcade City Drift](https://aura3d.auraone.ai/apps/gridlock-courier/): Arcade drift driving through a block city: coin pickups, 84 traffic cars, bloom and a chase camera.
-- [Ion Circuit — Anti-Gravity Time Trial](https://aura3d.auraone.ai/apps/ion-circuit/): Anti-gravity time trial with boost pads, pickups, barrels and heat management. Time Trial mode.
-- [Shadowstep Gauntlet — Lane-Running Combat](https://aura3d.auraone.ai/apps/shadowstep-gauntlet/): Lane-running combat with a dozen skinned clones, form changes and a full course finish.
-- [Lamplight Line — Night Tram Driving](https://aura3d.auraone.ai/apps/lamplight-line/): Tram-driving loop with day and night, passengers, fares and tips: balance the lean and keep every rider happy.
+- [Craterline GP — Moon-Rim Bike Racing](https://aura3d.auraone.ai/apps/craterline-gp/): Moon-rim bike racing: a seven-lap cup against five rivals, with route splits, checkpoints and a rescue budget. Free in your browser, built with Aura3D.
+- [Splat — Colour-Gate Ball Runner](https://aura3d.auraone.ai/apps/chroma-roll/): Colour-gate ball runner: switch colour to pass gates, grab power-ups and avoid the splatter game over. Free in your browser, built with Aura3D.
+- [Serpentine Sky Run — Endless Sky-Road Runner](https://aura3d.auraone.ai/apps/serpentine-sky-run/): Endless runner on a winding sky road: eight stages with boost rungs, roll sections and traffic hazards (outbound run). Built with Aura3D.
+- [Gridlock Courier — Arcade City Drift](https://aura3d.auraone.ai/apps/gridlock-courier/): Arcade drift driving through a block city: coin pickups, 84 traffic cars, bloom and a chase camera. Free racing and driving game, built with Aura3D.
+- [Ion Circuit — Anti-Gravity Time Trial](https://aura3d.auraone.ai/apps/ion-circuit/): Anti-gravity time trial with boost pads, pickups, barrels and heat management. Time Trial mode. Free racing and driving game, built with Aura3D.
+- [Shadowstep Gauntlet — Lane-Running Combat](https://aura3d.auraone.ai/apps/shadowstep-gauntlet/): Lane-running combat with a dozen skinned clones, form changes and a full course finish. Free to play in your browser: action and combat built with Aura3D.
+- [Lamplight Line — Night Tram Driving](https://aura3d.auraone.ai/apps/lamplight-line/): Tram-driving loop with day and night, passengers, fares and tips: balance the lean and keep every rider happy. Free in your browser, built with Aura3D.
 - [Saltwind Highway — Coastal Highway Drive](https://aura3d.auraone.ai/apps/saltwind-highway/): Coastal highway drive with jumps, traffic and relay gates: 33 to 35 vehicles per route in batched meshes, with sun shadows, sky and ocean.
-- [The Bellkeeper's Walk — Meadow Walk](https://aura3d.auraone.ai/apps/the-bellkeepers-walk/): Meadow walk: collect three letters and ring the bell, with a boat epilogue, a journal and audio.
-- [Duneglide — Silt-World Flight](https://aura3d.auraone.ai/apps/duneglide/): Free-ride flight over a silt world, through ring beacons; the first chapter has real colliders.
-- [Cumulus Dash — Cloud Obstacle Runner](https://aura3d.auraone.ai/apps/cumulus-dash/): Obstacle runner on a cloud: creatures, boulders, a duel and a finale, with audio.
+- [The Bellkeeper's Walk — Meadow Walk](https://aura3d.auraone.ai/apps/the-bellkeepers-walk/): Meadow walk: collect three letters and ring the bell, with a boat epilogue, a journal and audio. Free arcade and exploration game, built with Aura3D.
+- [Duneglide — Silt-World Flight](https://aura3d.auraone.ai/apps/duneglide/): Free-ride flight over a silt world, through ring beacons; the first chapter has real colliders. Free arcade and exploration game, built with Aura3D.
+- [Cumulus Dash — Cloud Obstacle Runner](https://aura3d.auraone.ai/apps/cumulus-dash/): Obstacle runner on a cloud: creatures, boulders, a duel and a finale, with audio. Free to play in your browser: platformers and runners built with Aura3D.
 - [Shape Shift Sprint — Aura3D Shape-Matching Runner](https://aura3d.auraone.ai/apps/showcase-shape-shift-sprint/): Shape Shift Sprint: an endless shape-matching runner. Steer through the hole that fits your shape, grab morph tokens to switch, and chain perfect fits for…
 - [Number Surge — Aura3D](https://aura3d.auraone.ai/apps/showcase-number-surge/): Drag to steer. Pick the better gate. Grow your number and smash the wall! A neon-arcade number runner built with Aura3D.
 - [Splat Turf — paint the road | Aura3D](https://aura3d.auraone.ai/apps/showcase-splat-turf/): A finite 1200 m paint-the-road arcade runner. Drag to steer, paint the road, dodge solvent strips and eraser bots, and watch your tank.
@@ -114,7 +117,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Beat Hopper — Aura3D](https://aura3d.auraone.ai/apps/showcase-beat-hopper/): Swipe between three lanes, tap to hop, hold to duck. Dodge walls, grab beat orbs and ride the 132 BPM beat — PERFECT timing builds combos! A neon…
 - [Ramayan — Aura3D](https://aura3d.auraone.ai/apps/showcase-ramayan/): Ramayan — third-person mythic bow-action and golden eagle sky-flight adventure across four acts, built natively on Aura3D.
 - [Vault Breakers](https://aura3d.auraone.ai/apps/showcase-vault-breakers/): Aura3D Vault Breakers showcase: heist pinball with motorised flipper joints, five target banks, tilt, and a vault multiball.
-- [Bank Shot](https://aura3d.auraone.ai/apps/showcase-bank-shot/): Aura3D Bank Shot: arcade 8-ball with 16 dynamic physics spheres, pocket sensors, fouls, and three clocked racks.
+- [Bank Shot](https://aura3d.auraone.ai/apps/showcase-bank-shot/): Aura3D Bank Shot: arcade 8-ball with 16 dynamic physics spheres, pocket sensors, fouls, and three clocked racks. Free sports game, built with Aura3D.
 - [Patrol Wing](https://aura3d.auraone.ai/apps/showcase-patrol-wing/): Aura3D Patrol Wing showcase: authored arcade flight over an island arena, ordered ring gates, drone dogfights, and a non-scoring ghost replay.
 - [Blockfall Reactor](https://aura3d.auraone.ai/apps/showcase-blockfall-reactor/): Aura3D Blockfall Reactor showcase, a deterministic falling-block puzzle game with hold, line clears, and runtime-node visuals.
 

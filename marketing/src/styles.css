@@ -74,7 +74,7 @@
   --ink:          #1a1e26;
   --ink-1:        #30353f;
   --ink-2:        #565d69;
-  --ink-3:        #6d737d;
+  --ink-3:        #5f6570; /* AA for small print: 5.31:1 on --bg-1, 4.54:1 on --bg-3 */
   --ink-4:        #878d96;
 
   /* Restrained accent (deep teal) + support colors */

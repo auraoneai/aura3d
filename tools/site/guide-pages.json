@@ -1,0 +1,251 @@
+{
+  "$comment": "Long-form docs guides rendered by tools/site/gen-guide-pages.mjs into marketing/docs/<slug>.html. Every capability claim follows docs/agents/claims-and-boundaries.md; every external source was fetched and read on 2026-11-28. Tokens: {{VERSION}}, {{GAME_COUNT}}.",
+  "pages": [
+    {
+      "slug": "webgpu-vs-webgl2",
+      "title": "WebGPU vs WebGL2 for browser 3D games in 2026",
+      "h1": "WebGPU vs WebGL2 for browser games",
+      "description": "WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback.",
+      "lede": "WebGPU is the newer, lower-level GPU API; WebGL2 reaches almost every browser. Aura3D renders the same scene code on both and falls back on its own.",
+      "published": "2026-11-28",
+      "updated": "2026-11-28",
+      "updatedLabel": "November 28, 2026",
+      "command": "npx create-aura3d@{{VERSION}} my-scene --template product-viewer\ncd my-scene\nnpm install\nnpm run dev",
+      "answer": "Use WebGPU where the browser offers it and keep WebGL2 as the fallback. WebGPU adds compute shaders and cheaper draw submission, but caniuse puts its global support near 87% against about 97% for WebGL2. Aura3D takes one option, <code>renderer: { backend: \"auto\" }</code>, and draws the same scene on WebGPU first and WebGL2 otherwise.",
+      "asideText": "One scene, two backends. Start from a template and switch the backend with one option.",
+      "sections": [
+        {
+          "id": "what-is-the-difference",
+          "heading": "What is the difference between WebGPU and WebGL2?",
+          "blocks": [
+            { "html": "WebGL2 is a JavaScript binding of OpenGL ES 3.0: you get a rendering context on a <code>&lt;canvas&gt;</code>, compile GLSL shaders and issue draw calls against global state. MDN marks it Baseline, widely available across browsers since September 2021." },
+            { "html": "WebGPU is the successor. MDN describes it as providing better compatibility with modern GPUs, general-purpose GPU computation and access to more advanced GPU features. Shaders are written in WGSL, work is recorded into command buffers and submitted to a queue, and compute pipelines sit next to render pipelines." },
+            { "type": "table", "caption": "WebGPU compared with WebGL2", "head": ["", "WebGL2", "WebGPU"], "rows": [
+              ["Based on", "OpenGL ES 3.0", "Direct3D 12, Metal and Vulkan era APIs"],
+              ["Shader language", "GLSL ES 3.00", "WGSL"],
+              ["Compute shaders", "No", "Yes, compute pipelines"],
+              ["Error model", "Synchronous <code>getError()</code>", "Asynchronous error scopes"],
+              ["Global support (caniuse, Oct 2026)", "About 97%", "About 87%, plus about 2% partial"],
+              ["Secure context required", "No", "Yes (HTTPS)"]
+            ] }
+          ]
+        },
+        {
+          "id": "which-browsers-support-webgpu",
+          "heading": "Which browsers support WebGPU today?",
+          "blocks": [
+            { "html": "Per caniuse (usage data for October 2026): Chrome and Edge from version 113, Opera from 99, Samsung Internet from 24 and Safari on iOS from 26 support WebGPU. Desktop Safari 26 and later has partial support. Firefox still ships it disabled by default, including Firefox for Android. WebGL2 runs on every one of those browsers." },
+            { "html": "That gap is why a browser game should not require WebGPU. A visitor on Firefox, an older iPhone or a locked-down machine still needs a frame." }
+          ]
+        },
+        {
+          "id": "should-a-browser-game-use-webgpu",
+          "heading": "Should a browser game use WebGPU or WebGL2?",
+          "blocks": [
+            { "html": "Pick by what the game needs, not by which API is newer:" },
+            { "type": "list", "items": [
+              "<strong>Reach first:</strong> WebGL2 alone reaches the most players. It is the right floor for every browser game.",
+              "<strong>GPU compute:</strong> particle simulation, culling or skinning on the GPU need WebGPU compute pipelines.",
+              "<strong>Many draws:</strong> WebGPU records work into command buffers, which MDN notes makes rendering individual objects cheaper on the CPU side.",
+              "<strong>Both:</strong> run WebGPU where available and fall back to WebGL2. This is what most engines aim for, and what Aura3D does by default in its live games."
+            ] },
+            { "type": "cta", "text": "See both backends on one scene: every live game accepts <code>?backend=webgl2</code> to force the fallback.", "href": "/apps/showcase-index/", "cta": "webgpu-mid-games", "label": "Open the games" }
+          ]
+        },
+        {
+          "id": "how-aura3d-handles-both",
+          "heading": "How does Aura3D run one scene on both backends?",
+          "blocks": [
+            { "html": "Aura3D has its own renderer with a WebGPU and a WebGL2 backend. You write the scene once against <code>@aura3d/engine</code>; the backend is a renderer option." },
+            { "type": "code", "code": "import { createAuraApp, looks, model, scene } from \"@aura3d/engine\";\nimport { assets } from \"./aura-assets\";\n\ncreateAuraApp(\"#app\", {\n  scene: scene().add(looks.preset(\"product-studio\")).add(model(assets.product)),\n  renderer: { backend: \"auto\" },\n  ...looks.appOptions(\"product-studio\")\n});" },
+            { "type": "flow", "caption": "Illustrative method: what backend \"auto\" does at start-up.", "steps": [["Scene code", "one createAuraApp"], ["Request adapter", "navigator.gpu"], ["WebGPU", "when available"], ["WebGL2", "same canvas fallback"]] },
+            { "html": "Without a <code>renderer</code> option the engine uses WebGL2. On the live site, a game switched its default to <code>auto</code> only after it rendered correctly on a real GPU and ran at 0.9x of its WebGL2 frame rate or better; games that missed that bar stay on WebGL2 (method and table: <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/upgrade-5.0.0/README.md\">upgrade-5.0.0 notes</a>). Those measurements were headless Chrome on one Apple silicon machine and are not a performance claim for other GPUs." }
+          ]
+        },
+        {
+          "id": "how-to-test",
+          "heading": "How do I test the WebGL2 fallback?",
+          "blocks": [
+            { "type": "list", "ordered": true, "items": [
+              "Open a live game, for example <a href=\"/apps/showcase-top-tennis/\">Aura Slam 3D</a>, and append <code>?backend=webgl2</code> to the URL.",
+              "Compare it with the default URL in a browser that has WebGPU.",
+              "In your own project, read <code>app.diagnostics()</code> to see which backend and render path ran.",
+              "Before you publish, run <code>npx @aura3d/cli@{{VERSION}} check-deploy --dist dist</code>."
+            ] }
+          ]
+        }
+      ],
+      "faq": [
+        ["Is WebGPU faster than WebGL2?", "Not automatically. WebGPU lowers CPU cost per draw and adds compute, so scenes with many objects or GPU simulation can gain. A simple scene may run the same or slower. Measure your own scene on the devices you target."],
+        ["Does Safari support WebGPU?", "Safari on iOS 26 and later supports WebGPU according to caniuse, and desktop Safari 26 and later has partial support. Earlier Safari versions need the WebGL2 path."],
+        ["Does Firefox support WebGPU?", "Caniuse lists WebGPU as disabled by default in current Firefox releases, on desktop and Android. Firefox players get WebGL2."],
+        ["Do I have to write my shaders twice?", "With raw APIs, yes: GLSL for WebGL2 and WGSL for WebGPU. Aura3D's built-in materials, looks and effects cover both backends; a custom shader for the lower-level rendering package is authored as a paired GLSL and WGSL material."],
+        ["Can Aura3D force one backend?", "Yes. Set renderer: { backend: \"webgpu\" } or { backend: \"webgl2\" }. Leaving the option out uses WebGL2; \"auto\" tries WebGPU first and falls back to WebGL2 on the same canvas."],
+        ["Is WebGL2 going away?", "There is no sign of that. MDN notes no further OpenGL, and so no WebGL, feature updates are planned, but WebGL2 remains Baseline across browsers and is the fallback every WebGPU engine keeps."]
+      ],
+      "sources": [
+        ["MDN: WebGPU API", "https://developer.mozilla.org/en-US/docs/Web/API/WebGPU_API"],
+        ["MDN: WebGL2RenderingContext", "https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext"],
+        ["Can I use: WebGPU", "https://caniuse.com/webgpu"],
+        ["Can I use: WebGL 2.0", "https://caniuse.com/webgl2"],
+        ["Aura3D upgrade notes: WebGPU defaults and method", "https://github.com/auraoneai/aura3d/blob/main/docs/upgrade-5.0.0/README.md"]
+      ],
+      "related": [["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"], ["/docs/aura3d-vs-threejs", "Aura3D vs three.js"], ["/docs/deployment", "Deploy a browser 3D app"], ["/docs/agent-quickstart", "Quickstart"]]
+    },
+    {
+      "slug": "choose-a-browser-game-engine",
+      "title": "How to choose a browser 3D game engine in 2026",
+      "h1": "How to choose a browser 3D game engine",
+      "description": "How to choose a browser 3D game engine: compare three.js, Babylon.js, PlayCanvas and Aura3D on scope, WebGPU support, editor, licence and workflow.",
+      "lede": "Most browser 3D projects pick between a rendering library and a full engine. Here is what each option ships, and the questions that decide it.",
+      "published": "2026-11-28",
+      "updated": "2026-11-28",
+      "updatedLabel": "November 28, 2026",
+      "command": "npx create-aura3d@{{VERSION}} my-game --template mini-game\ncd my-game\nnpm install\nnpm run dev",
+      "answer": "Choose by how much you want to assemble yourself. three.js is a rendering library you build an engine around. Babylon.js and PlayCanvas are full engines with editors and large feature sets. Aura3D is a code-first TypeScript engine with a game kit, typed assets and docs written for AI coding agents. All four are open source; try the one whose workflow matches your team.",
+      "asideText": "Code-first, TypeScript, MIT. Scaffold a playable game and read every line.",
+      "sections": [
+        {
+          "id": "library-or-engine",
+          "heading": "Do I need a rendering library or a game engine?",
+          "blocks": [
+            { "html": "A rendering library draws the scene: meshes, materials, lights, cameras. A game engine adds the parts a game needs around it: a loop, input, physics, audio, UI, asset handling and a way to ship. With a library you pick and wire those parts yourself; with an engine they arrive together and follow one set of conventions." },
+            { "html": "three.js is the best-known rendering library; its home page calls it a JavaScript 3D library. Babylon.js, PlayCanvas and Aura3D describe themselves as engines." }
+          ]
+        },
+        {
+          "id": "how-do-they-compare",
+          "heading": "How do three.js, Babylon.js, PlayCanvas and Aura3D compare?",
+          "blocks": [
+            { "html": "The table states what each project says about itself on its own site, read on November 28, 2026. It is a scope comparison, not a benchmark." },
+            { "type": "table", "caption": "Browser 3D engines compared by scope", "head": ["", "Kind", "Authoring", "WebGPU", "Licence"], "rows": [
+              ["three.js", "Rendering library", "Code; separate web editor", "Yes, as a separate renderer you choose", "MIT"],
+              ["Babylon.js", "Engine", "Code, Playground and node editors", "Yes", "Apache 2.0"],
+              ["PlayCanvas", "Engine and hosted editor", "Visual editor or code via npm", "Yes, with WebGL2 compatibility", "MIT"],
+              ["Aura3D", "Engine", "Code-first TypeScript and CLI", "Yes, <code>backend: \"auto\"</code> with WebGL2 fallback", "MIT"]
+            ] },
+            { "html": "Babylon.js lists features such as clustered lighting, Gaussian splats, a node particle editor and an inspector. PlayCanvas highlights its collaborative visual editor, Gaussian splat tooling and free hosting. three.js has the largest showcase and ecosystem of addons." }
+          ]
+        },
+        {
+          "id": "what-to-ask",
+          "heading": "What questions decide the choice?",
+          "blocks": [
+            { "type": "list", "ordered": true, "items": [
+              "<strong>Editor or code?</strong> If designers lay out scenes visually, an editor-first engine such as PlayCanvas fits. If everything lives in a Git repo and code review, a code-first engine fits.",
+              "<strong>How much do you want to assemble?</strong> A library leaves physics, input, UI and asset policy to you. An engine decides them for you.",
+              "<strong>Who writes the code?</strong> If AI coding agents write much of it, check for agent docs (an <code>llms.txt</code>, skills, typed APIs that fail at compile time) and a way for the agent to check its own output.",
+              "<strong>Which browsers must work?</strong> Require a WebGL2 fallback unless every player is on a WebGPU browser.",
+              "<strong>How are assets licensed?</strong> For third-party or AI-generated models, you need source, licence and hash recorded per asset."
+            ] },
+            { "type": "cta", "text": "Want to see a code-first engine's output first? {{GAME_COUNT}} games run on Aura3D in the browser.", "href": "/apps/showcase-index/", "cta": "choose-mid-games", "label": "Play the games" }
+          ]
+        },
+        {
+          "id": "where-aura3d-fits",
+          "heading": "Where does Aura3D fit?",
+          "blocks": [
+            { "html": "Aura3D is for teams that want an engine in code. One <code>@aura3d/engine</code> install gives a WebGPU and WebGL2 renderer, look presets, typed GLB assets (<code>model(assets.robot)</code>, so a missing asset is a compile error), a game kit with HUD, touch, audio, a fixed-step loop and seeded replay, Rapier physics and a CLI that resolves, converts, validates and admits assets." },
+            { "type": "flow", "caption": "Illustrative method: the code-first path from scaffold to deploy check.", "steps": [["Scaffold", "create-aura3d"], ["Assets", "assets resolve / add"], ["Scene + game kit", "TypeScript"], ["Check", "check-deploy"]] },
+            { "html": "Against three.js, the repository's benchmark counts fewer scene lines in 4 of 5 benchmark scenes (viewer 24 vs 49, forest 49 vs 71, character 45 vs 62, game loop 61 vs 82) and fewer distinct APIs in every scene (<a href=\"https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md\">RESULTS.md</a>). The same report shows three.js ahead on bundle size and frame cost on software WebGL2, so Aura3D does not claim to be faster or lighter. The full comparison is on <a href=\"/docs/aura3d-vs-threejs\">Aura3D vs three.js</a>." },
+            { "html": "Aura3D has no visual editor. If your team needs one, that is a reason to look at PlayCanvas or Babylon.js." }
+          ]
+        }
+      ],
+      "faq": [
+        ["What is the best browser 3D game engine?", "There is no single best one. Pick three.js for the largest ecosystem when you are happy to assemble an engine, Babylon.js or PlayCanvas for a full engine with visual tools, and Aura3D for a code-first TypeScript engine with a game kit and agent docs."],
+        ["Is three.js a game engine?", "No. three.js describes itself as a JavaScript 3D library. It renders scenes; game systems such as physics, input and UI come from other libraries or your own code."],
+        ["Which browser engines support WebGPU?", "three.js, Babylon.js, PlayCanvas and Aura3D all support WebGPU in some form. Check that each keeps a WebGL2 path, since some browsers still lack WebGPU."],
+        ["Are these engines free?", "Yes. three.js, PlayCanvas's engine and Aura3D are MIT licensed and Babylon.js is Apache 2.0. PlayCanvas also sells paid editor plans."],
+        ["Which engine works best with AI coding agents?", "Look for agent-facing docs and typed APIs. Aura3D ships llms.txt, agent skills and recipes into every new project, and its typed assets turn a guessed path into a compile error. PlayCanvas also publishes skills for coding agents."],
+        ["Can I move a three.js project to Aura3D?", "Partly, with tooling. aura3d migrate three rewrites what maps and lists the rest as a worklist; it is a porting tool, not a drop-in replacement."]
+      ],
+      "sources": [
+        ["three.js home page", "https://threejs.org/"],
+        ["Babylon.js home page", "https://www.babylonjs.com/"],
+        ["PlayCanvas home page", "https://playcanvas.com/"],
+        ["Aura3D vs three.js benchmark results", "https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md"],
+        ["Aura3D positioning against three.js", "https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-positioning.md"]
+      ],
+      "related": [["/docs/aura3d-vs-threejs", "Aura3D vs three.js"], ["/docs/webgpu-vs-webgl2", "WebGPU vs WebGL2"], ["/docs/build-a-browser-game-with-ai", "Build a browser game with an AI agent"], ["/docs/templates", "Starter templates"]]
+    },
+    {
+      "slug": "build-a-browser-game-with-ai",
+      "title": "How to build a browser 3D game with an AI coding agent",
+      "h1": "Build a browser 3D game with an AI agent",
+      "description": "Build a browser 3D game with an AI coding agent: start from a playable template, give the agent Aura3D's docs, add typed assets and check each build.",
+      "lede": "An agent writes better game code when the engine is typed, the docs are in the project and every change can be checked. Here is the loop.",
+      "published": "2026-11-28",
+      "updated": "2026-11-28",
+      "updatedLabel": "November 28, 2026",
+      "command": "npx create-aura3d@{{VERSION}} my-game --template mini-game\ncd my-game\nnpm install\nnpm run dev",
+      "answer": "Start from a playable template, not an empty file. <code>npx create-aura3d my-game --template mini-game</code> writes a working game plus <code>llms.txt</code> and the Aura3D agent skills into the project. Ask your agent for one change at a time, add models through the asset CLI so they are typed, and run <code>aura3d verify</code> and <code>check-deploy</code> after each change.",
+      "asideText": "The starter writes llms.txt and the agent skills into your project, so the agent reads the right API first.",
+      "sections": [
+        {
+          "id": "why-agents-struggle",
+          "heading": "Why do AI agents struggle with browser 3D games?",
+          "blocks": [
+            { "html": "Most failures come from guessing: an invented model path, an API from an older version, a camera that points at nothing, a game loop tied to frame rate. A rendering library leaves many of those decisions to the agent, so each one is another chance to guess wrong." },
+            { "html": "Aura3D removes several of them. Assets are typed keys, so a missing model fails the TypeScript build. <code>createAuraApp</code> owns the renderer, resize and loop. Options the engine does not apply raise an <code>OPTION_IGNORED</code> diagnostic instead of failing silently." }
+          ]
+        },
+        {
+          "id": "the-loop",
+          "heading": "What is the build loop with an agent?",
+          "blocks": [
+            { "type": "flow", "caption": "Illustrative method: one change per pass, checked before the next.", "steps": [["Scaffold", "mini-game template"], ["Brief the agent", "llms.txt + skills"], ["One change", "edit TypeScript"], ["Verify", "aura3d verify"], ["Ship", "check-deploy"]] },
+            { "type": "list", "ordered": true, "items": [
+              "<strong>Scaffold.</strong> <code>npx create-aura3d@latest my-game --template mini-game</code> gives a playable game with keyboard controls and a scoring loop.",
+              "<strong>Brief the agent.</strong> Point it at the project's <code>llms.txt</code> and skills. For Claude Code and Cursor there are setup pages: <a href=\"/docs/claude\">Claude</a>, <a href=\"/docs/cursor\">Cursor</a>.",
+              "<strong>Ask for one visible change.</strong> \"Make the coin spin and add a 60-second timer\" works better than \"make it a full game\".",
+              "<strong>Add real models through the CLI.</strong> <code>npx @aura3d/cli@latest assets resolve \"robot\" --name robot</code>, then <code>model(assets.robot)</code>.",
+              "<strong>Verify.</strong> <code>aura3d verify</code> typechecks, checks assets, lints, builds, renders the project in Chrome and writes one JSON report the agent can read and fix from.",
+              "<strong>Check before deploy.</strong> <code>npm run build && npx @aura3d/cli@latest check-deploy --dist dist</code>."
+            ] },
+            { "type": "cta", "text": "Set the agent up first: the project rules page lists what to paste into Claude, Cursor or any agent.", "href": "/docs/agent-rules", "cta": "ai-mid-agent-rules", "label": "Agent setup" }
+          ]
+        },
+        {
+          "id": "what-the-game-kit-gives",
+          "heading": "What does the agent not have to write?",
+          "blocks": [
+            { "html": "The game kit (<code>@aura3d/engine/game</code>) supplies the parts agents most often hand-roll badly. The repository's build guide says to use them instead of custom code:" },
+            { "type": "table", "caption": "What the Aura3D game kit supplies", "head": ["Need", "Kit API"], "rows": [
+              ["Lifecycle, HUD, touch, sound, pause", "<code>createGame</code>"],
+              ["Frame-rate independent simulation", "<code>createFixedStepLoop</code>"],
+              ["Reproducible randomness", "<code>createCountedRng</code>"],
+              ["Hands-free demo and test hooks", "<code>installQaHooks</code>, <code>?autoplay=1</code>"],
+              ["Black-frame recovery", "<code>installSafetyNet</code>"]
+            ] },
+            { "html": "Every one of the {{GAME_COUNT}} live games on this site runs on Aura3D and ships <code>?autoplay=1</code>, a hands-free mode that plays the game and doubles as its QA mode." }
+          ]
+        },
+        {
+          "id": "what-to-check",
+          "heading": "How do I know the agent's game actually works?",
+          "blocks": [
+            { "html": "A compile is not a game. Before you call it done, check that input changes the state, there is an objective with a score or a fail, reset works, and the subject is readable on a phone screen. The repository's <a href=\"https://github.com/auraoneai/aura3d/blob/main/docs/agents/new-game-checklist.md\">new-game checklist</a> lists each check." },
+            { "html": "<code>aura3d verify</code> catches black, flat, texture-poor or frozen frames. It does not judge whether the game is fun or well art-directed; that is still your call." }
+          ]
+        }
+      ],
+      "faq": [
+        ["Which AI coding agents work with Aura3D?", "Any agent that can read files and run commands. The docs have setup pages for Claude and Cursor, and the starter writes llms.txt and agent skills that other agents can read too."],
+        ["Can an AI agent make 3D models for my game?", "Yes, through the CLI. aura3d assets generate creates rigged or static GLB models on fal.ai and admits them as typed assets with provenance, and aura3d animation generate makes motion clips. Use --dry-run to see the cost first."],
+        ["Do I need to know three.js?", "No. Aura3D does not use three.js. If you or the agent know three.js, docs/agents/threejs-to-aura3d.md maps each idiom to its Aura3D call."],
+        ["What does aura3d verify check?", "It runs the typecheck, asset check, lint and build, serves the project, renders it in Chrome and reads the engine's diagnostics, then writes one JSON report. It finds black, flat, frozen or texture-poor frames; it does not score gameplay."],
+        ["Is this free?", "Yes. Aura3D and its CLI are MIT licensed on npm. Generating models with fal.ai is paid by you through your own fal.ai account."],
+        ["How do I publish the game?", "Run npm run build, then check-deploy, and upload the dist folder to any static host. The deployment guide covers base paths and hosting."]
+      ],
+      "sources": [
+        ["Aura3D: build a game with the kits", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/build-a-game.md"],
+        ["Aura3D: the verify loop", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/verify-loop.md"],
+        ["Aura3D: new-game checklist", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/new-game-checklist.md"],
+        ["Aura3D: claims and boundaries", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"],
+        ["Aura3D llms.txt", "https://aura3d.auraone.ai/llms.txt"]
+      ],
+      "related": [["/docs/agent-quickstart", "Quickstart"], ["/docs/agent-rules", "Agent setup"], ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"], ["/docs/templates", "Starter templates"]]
+    }
+  ]
+}

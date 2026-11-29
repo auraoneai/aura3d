@@ -3428,7 +3428,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-iron-crown/index.html",
-          "sha256": "1de52dd8403b86b05394ef53982deacc82545afe1ebef9dea670041a259c46f2"
+          "sha256": "ef6ead3cb7c293cce3888b6e0b7bd73d36b598204c9e678fce7a4970ce7e1f29"
         },
         {
           "path": "apps/showcase-iron-crown/src/styles.css",
@@ -3788,7 +3788,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-heatsink-port/index.html",
-          "sha256": "a3696cd4c8bba5aa6c7f315fa73f64a0076dab0081897117af415869409c9631"
+          "sha256": "26e85005259790d0b7882455f4e85154a4e243a3451ff0e70cf5867dc1493122"
         },
         {
           "path": "examples/heatsink-port/main.ts",
@@ -3984,7 +3984,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-drift-and-deliver-port/index.html",
-          "sha256": "a2b3375b7265e3eb1d78b4c938a06cf29f310fd092970119dbffe35be3eba4c4"
+          "sha256": "f514f755e5b6c12d9eabf39213ab74eb8c9f1076bf44121a43501e2e6f3db25d"
         },
         {
           "path": "examples/drift-and-deliver-port/main.ts",
@@ -4176,7 +4176,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-last-train-port/index.html",
-          "sha256": "bbc041464cb9662472da89da4a1e736fd95cca1f6da25c7703b590e6a3e2097b"
+          "sha256": "c6c97662b443f0faaf4fa018700ec4123bf7eebc7bda2411ae072e514eb33c80"
         },
         {
           "path": "examples/last-train-port/main.ts",
@@ -4389,7 +4389,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-cloud-runner-port/index.html",
-          "sha256": "adcc1f1f97a6f45ff5c6e94f7308a68445165e8d7fb877dfdae0f282df2a1cd4"
+          "sha256": "c11ddb27de16422948b21e59079ed45e79da639dd44eeb13c21dc06952de12f4"
         },
         {
           "path": "examples/kid-goku-beyond-the-clouds-port/main.ts",
@@ -4621,7 +4621,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-ninja-runner-port/index.html",
-          "sha256": "2cdc54ad3f0c754b42e82229453889d217b99f4fbdfec26ebf763935414c4050"
+          "sha256": "d51563d8fe2046a989ca5266d7f060655de235ed196f52230ec5524c0ab9ebe2"
         },
         {
           "path": "examples/ninja-runner-port/main.ts",
@@ -5072,7 +5072,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-silt-and-signal-port/index.html",
-          "sha256": "26f87c4eeb636fe0f29ac2e1fe5180670e7fc7df3aaf422fc16a670fcbcb36be"
+          "sha256": "e612181d6083c596282f2331f1f150e82d4e7f12497c65527643e04fa6ffda5f"
         },
         {
           "path": "examples/silt-and-signal-port/main.ts",
@@ -5177,7 +5177,7 @@
       "sourceDependencies": [
         {
           "path": "apps/showcase-serpentine-sky-run-port/index.html",
-          "sha256": "a319d6f956a43abaaf8148b3801c555fbdd66cb1dd8fb3bd028bfaaf03d8a131"
+          "sha256": "69ce8370bbce010dd97671c92067d7f50af2508a46b7896875d8aa9cd26b218b"
         },
         {
           "path": "apps/showcase-port-shared/diag.ts",
@@ -5399,7 +5399,7 @@
         },
         {
           "path": "apps/showcase-splat-rush-port/index.html",
-          "sha256": "87b7196f0b87200295268d50b3fc1aed3e0cad496326c9bf16e90338bd7f2c37"
+          "sha256": "38f7e2ed600e3412545fc4de50987f2d20e726030a2cc2d2fc53ce64c294c85c"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -5581,7 +5581,7 @@
         },
         {
           "path": "apps/showcase-strange-orbit-port/index.html",
-          "sha256": "2c39d978f88bd5ab297d9797e3a42ef99484c3e65425e94cbdcc6c645b9d89f5"
+          "sha256": "2dfc3fc2f611f1244968a7f75286b0cc5e0ce91f0dc6f3cf912e14767663ac53"
         },
         {
           "path": "packages/engine/src/agent-api/sceneMath.ts",
@@ -5761,7 +5761,7 @@
         },
         {
           "path": "apps/showcase-where-the-wind-wanders-port/index.html",
-          "sha256": "279cfd56e621af6bb0112b47ac73cea8746ac86c5f75b3e330f90eeebc85fcc3"
+          "sha256": "377513ba02d1608e8d5cd97358e145a01046b524d441ca540ed2811b90c74edc"
         }
       ],
       "regions": [

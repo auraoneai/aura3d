@@ -16,3 +16,10 @@
 
 /previews/source/*
   X-Robots-Tag: noindex
+
+# Only https://aura3d.auraone.ai is indexed; the Pages project and preview hosts stay out of search.
+https://aura3d.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.aura3d.pages.dev/*
+  X-Robots-Tag: noindex
