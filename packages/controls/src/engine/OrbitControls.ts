@@ -341,6 +341,20 @@ export class OrbitControls {
   }
 
   /**
+   * The view that `reset()` returns to: the state at construction or at the last `saveState()`.
+   *
+   * @example
+   * const { target, position, zoom } = controls.getSavedState();
+   */
+  getSavedState(): { readonly target: Vec3Like; readonly position: Vec3Like; readonly zoom: number } {
+    const { target, azimuth, polar, distance, zoom } = this.initial;
+    const offset = this.rotate(this.fromOrbit, {
+      x: distance * Math.sin(polar) * Math.sin(azimuth), y: distance * Math.cos(polar), z: distance * Math.sin(polar) * Math.cos(azimuth)
+    });
+    return { target: { ...target }, position: { x: target.x + offset.x, y: target.y + offset.y, z: target.z + offset.z }, zoom };
+  }
+
+  /**
    * Rotates as a drag of `deltaX`, `deltaY` pixels would, whatever the mouse-button map says.
    *
    * @example

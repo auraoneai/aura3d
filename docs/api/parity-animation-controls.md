@@ -130,6 +130,8 @@ lean.blendMode = "additive";
 lean.setWeight(0.5).play();
 ```
 
+An action created for a clip from `makeClipAdditive` is additive already, so the `blendMode` line
+above is only needed for clips you built as offsets yourself.
 `mixer.clipAction(clip, root, "additive")` sets the blend mode when the action is created.
 
 ### Flat starts and ends for smooth tracks
@@ -382,6 +384,7 @@ controls.maxTargetRadius = 10;
 
 controls.saveState();
 controls.reset();                        // back to the saved view
+controls.target0;                        // the saved target; also position0 and zoom0
 ```
 
 ### Map controls

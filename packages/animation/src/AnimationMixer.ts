@@ -7,6 +7,7 @@ import { DEFAULT_INERTIALIZATION_HALF_LIFE, inertializedTransitionWeight } from 
 import { applyRootMotion, extractRootMotion, type RootMotionSample, type RootMotionTarget } from "./RootMotion.js";
 import { additiveContributionValue, blendBaseValue } from "./pose/blendKernels.js";
 import { poseMixerBlendEnabled } from "./pose/poseMixerFlags.js";
+import { isClipAdditive } from "./pose/makeClipAdditive.js";
 import { actionOwnership, type AnimationActionRoot } from "./actionOwnership.js";
 import { PropertyBinding, type AnimationObjectGroupLike, type PropertyBindingLike, type PropertyBindingNode } from "./PropertyBinding.js";
 import type { AnimationBlendMode } from "./AnimationAction.js";
@@ -161,7 +162,8 @@ export class AnimationMixer {
    * Returns the action that plays `clip` on `root` (default: the mixer's root or target), creating
    * and registering it on first use. The same clip and root always give the same action, so state
    * such as weight and loop mode persists. A clip name is looked up in `root.animations`.
-   * The action starts stopped: call `play()`.
+   * The action starts stopped: call `play()`. A clip made with `makeClipAdditive` gets an
+   * additive action unless `blendMode` says otherwise.
    *
    * @example
    * const wave = mixer.clipAction(waveClip, armNode); // animates only the arm sub-tree
@@ -176,7 +178,7 @@ export class AnimationMixer {
     const cached = byRoot?.get(key);
     if (cached) return cached;
     const action = new AnimationAction(resolved);
-    if (blendMode !== undefined) action.blendMode = blendMode;
+    action.blendMode = blendMode ?? (isClipAdditive(resolved) ? "additive" : "normal");
     if (!byRoot) {
       byRoot = new Map();
       this.actionCache.set(resolved, byRoot);
