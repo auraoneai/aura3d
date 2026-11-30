@@ -60,13 +60,17 @@ export interface TslCompileResult {
    * vertex work (the material then keeps the default vertex stage).
    *
    * @example
+   * import { tsl } from "@aura3d/engine";
+   *
    * const { wgsl } = tsl.compile({ colorNode: tsl.vec3(tsl.uv(), 0) });
    * console.log(wgsl.fragment); // "@fragment fn fs_main(input: TslVaryings) -> @location(0) vec4<f32> { ... }"
    */
   readonly wgsl: { readonly vertex: string; readonly fragment: string };
 }
 
-const GLSL_TYPE: Readonly<Record<TslType, string>> = { float: "float", int: "int", bool: "bool", vec2: "vec2", vec3: "vec3", vec4: "vec4", sampler2D: "sampler2D" };
+const GLSL_TYPE: Readonly<Record<TslType, string>> = {
+  float: "float", int: "int", bool: "bool", vec2: "vec2", vec3: "vec3", vec4: "vec4", sampler2D: "sampler2D", mat2: "mat2", mat3: "mat3", mat4: "mat4"
+};
 const GLSL_NAME: Partial<Record<TslOpName, string>> = {
   atan2: "atan",
   // `round` is ties-to-even so it agrees with WGSL `round` (GLSL `round` leaves ties to the implementation).
@@ -78,13 +82,22 @@ const INFIX: Partial<Record<TslOpName, string>> = {
   add: "+", sub: "-", mul: "*", div: "/",
   lessThan: "<", greaterThan: ">", lessThanEqual: "<=", greaterThanEqual: ">=", equal: "==", notEqual: "!=", and: "&&", or: "||"
 };
-const VARYING: Readonly<Record<"positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv", { readonly name: string; readonly type: TslType }>> = {
+const VARYING: Readonly<Record<"positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "vertexColor", { readonly name: string; readonly type: TslType }>> = {
   positionLocal: { name: "vTslPositionLocal", type: "vec3" },
   positionWorld: { name: "vTslPositionWorld", type: "vec3" },
   normalLocal: { name: "vTslNormalLocal", type: "vec3" },
   normalWorld: { name: "vTslNormalWorld", type: "vec3" },
-  uv: { name: "vTslUv", type: "vec2" }
+  uv: { name: "vTslUv", type: "vec2" },
+  uv1: { name: "vTslUv1", type: "vec2" },
+  vertexColor: { name: "vTslColor", type: "vec4" }
 };
+/** Built-ins that read the same uniform in either stage. */
+const GLSL_FRAME_BUILTIN: Partial<Record<TslBuiltinName, string>> = {
+  time: "uTime", cameraPosition: "cameraPosition", modelWorldMatrix: "modelMatrix", modelNormalMatrix: "normalMatrix",
+  cameraViewMatrix: "viewMatrix", cameraProjectionMatrix: "projectionMatrix", screenSize: "uResolution"
+};
+/** Engine vertex attributes a node material can read beyond position, normal and the first UV set. */
+export const TSL_EXTRA_ATTRIBUTES = { uv1: { name: "a_uv1", type: "vec2" }, vertexColor: { name: "a_color", type: "vec4" } } as const;
 
 export function formatFloat(value: number): string {
   if (!Number.isFinite(value)) tslError("invalid-tsl-graph", "non-finite number in shader literal");
@@ -108,6 +121,10 @@ class Program {
   readonly uniforms = new Map<TslNode, UniformRecord>();
   readonly names = new Map<string, TslNode>();
   readonly fragmentVaryings = new Set<keyof typeof VARYING>();
+  /** `varying(node)` nodes the fragment stage reads, in first-use order, with the name each is carried under. */
+  readonly customVaryings = new Map<TslNode, string>();
+  /** Extra engine attributes the vertex stage reads (`a_uv1`, `a_color`). */
+  readonly extraAttributes = new Set<keyof typeof TSL_EXTRA_ATTRIBUTES>();
   private autoUniform = 0;
   private autoSampler = 0;
 
@@ -186,6 +203,20 @@ class StageEmitter {
         const parts = d.args.map((arg) => (arg.type === "int" ? `float(${this.expr(arg)})` : this.expr(arg)));
         return this.materialize(node, `${GLSL_TYPE[node.type]}(${parts.join(", ")})`);
       }
+      case "matrix": {
+        // GLSL builds a matrix from a diagonal value, from columns, from scalars and from a larger matrix alike.
+        const parts = d.args.map((arg) => (arg.type === "int" ? `float(${this.expr(arg)})` : this.expr(arg)));
+        return this.materialize(node, `${GLSL_TYPE[node.type]}(${parts.join(", ")})`);
+      }
+      case "varying": {
+        if (this.stage === "vertex") return this.expr(d.src);
+        let name = this.program.customVaryings.get(node);
+        if (!name) {
+          name = `vTslVarying${this.program.customVaryings.size}`;
+          this.program.customVaryings.set(node, name);
+        }
+        return name;
+      }
       case "texture": return this.materialize(node, `texture(${this.expr(d.sampler)}, ${this.expr(d.uv)})`);
       case "element": {
         const index = this.expr(d.index);
@@ -212,8 +243,22 @@ class StageEmitter {
   }
 
   private builtin(node: TslNode, name: TslBuiltinName): string {
-    if (name === "time") return "uTime";
-    if (name === "cameraPosition") return "cameraPosition";
+    const frame = GLSL_FRAME_BUILTIN[name];
+    if (frame) return frame;
+    if (name === "screenCoordinate" || name === "frontFacing") {
+      if (this.stage === "vertex") tslError("invalid-tsl-graph", `${name} exists per fragment only: it cannot be used in positionNode or inside varying()`);
+      if (name === "frontFacing") return "gl_FrontFacing";
+      // Pixels from the top-left corner, y down, on both back ends (GLSL window coordinates have y up).
+      return this.materialize(node, "vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y)");
+    }
+    if (name === "uv1" || name === "vertexColor") {
+      if (this.stage === "vertex") {
+        this.program.extraAttributes.add(name);
+        return TSL_EXTRA_ATTRIBUTES[name].name;
+      }
+      this.program.fragmentVaryings.add(name);
+      return VARYING[name].name;
+    }
     if (this.stage === "vertex") {
       if (name === "positionLocal") return "position";
       if (name === "normalLocal") return "normal";
@@ -243,6 +288,7 @@ class StageEmitter {
     if (bit) return `(${this.expr(args[0]!)} ${bit} ${this.expr(args[1]!)})`;
     if (DERIVATIVES.has(name)) this.assertDerivativeAllowed(name);
     switch (name) {
+      case "transpose": case "determinant": case "inverse": return `${name}(${this.expr(args[0]!)})`;
       case "bitNot": return `(~${atom(this.expr(args[0]!))})`;
       case "hash":
         this.helpers.add("hash");
@@ -393,12 +439,30 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
     else if (key === "positionWorld") ve.line(`${target} = (modelMatrix * vec4(tslPosition, 1.0)).xyz;`);
     else if (key === "normalLocal") ve.line(`${target} = normal;`);
     else if (key === "normalWorld") ve.line(`${target} = normalize(normalMatrix * normal);`);
+    else if (key === "uv1" || key === "vertexColor") {
+      program.extraAttributes.add(key);
+      ve.line(`${target} = ${TSL_EXTRA_ATTRIBUTES[key].name};`);
+    }
     else ve.line(`${target} = uv;`);
+  }
+  for (const [node, name] of program.customVaryings) {
+    const source = (node.data as { src: TslNode }).src;
+    ve.line(`${name} = ${ve.expr(source)};`);
   }
   ve.line("gl_Position = modelViewProjectionMatrix * vec4(tslPosition, 1.0);");
 
-  const needsVertex = position !== undefined || varyings.length > 0;
-  const varyingDecls = (qualifier: "in" | "out"): string[] => varyings.map((key) => `${qualifier} ${GLSL_TYPE[VARYING[key].type]} ${VARYING[key].name};`);
+  const needsVertex = position !== undefined || varyings.length > 0 || program.customVaryings.size > 0;
+  const varyingDecls = (qualifier: "in" | "out"): string[] => [
+    ...varyings.map((key) => `${qualifier} ${GLSL_TYPE[VARYING[key].type]} ${VARYING[key].name};`),
+    ...[...program.customVaryings].map(([node, name]) => `${qualifier} ${GLSL_TYPE[node.type]} ${name};`)
+  ];
+  // The marker names the engine attributes this stage reads, so a geometry without them fails with a named error on
+  // both back ends (WebGL2 would read zeros; WebGPU would reject the pipeline).
+  const extra = [...program.extraAttributes].sort();
+  const attributeDecls = extra.length === 0 ? [] : [
+    `// @aura3d-tsl-attributes:${extra.map((key) => TSL_EXTRA_ATTRIBUTES[key].name).join(",")}`,
+    ...extra.map((key) => `in ${TSL_EXTRA_ATTRIBUTES[key].type} ${TSL_EXTRA_ATTRIBUTES[key].name};`)
+  ];
 
   const fragment = [
     "out vec4 outColor;",
@@ -408,7 +472,7 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
     ...fe.body,
     "}"
   ].join("\n");
-  const vertex = needsVertex ? [...varyingDecls("out"), ...tslHelperDeclarations(ve.helpers, "glsl"), "void main() {", ...ve.body, "}"].join("\n") : "";
+  const vertex = needsVertex ? [...attributeDecls, ...varyingDecls("out"), ...tslHelperDeclarations(ve.helpers, "glsl"), "void main() {", ...ve.body, "}"].join("\n") : "";
 
   const uniforms: Record<string, AuraCustomUniformSpec> = {};
   const compiled: TslCompiledUniform[] = [];

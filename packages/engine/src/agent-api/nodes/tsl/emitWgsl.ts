@@ -19,6 +19,7 @@
 import {
   TslNode,
   isVec,
+  matDim,
   tslError,
   type TslBlock,
   type TslBuiltinName,
@@ -29,7 +30,7 @@ import {
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 
 /** The varyings a fragment stage can read, in the order both emitters assign them. */
-export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv";
+export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "uv1" | "vertexColor";
 
 /** Uniform registry shared with the GLSL emitter, so both languages name a uniform node identically. */
 export interface TslWgslUniformRegistry {
@@ -95,8 +96,18 @@ const SCENE_FOG_WGSL = [
 ].join("\n");
 
 const WGSL_TYPE: Readonly<Record<TslType, string>> = {
-  float: "f32", int: "i32", bool: "bool", vec2: "vec2<f32>", vec3: "vec3<f32>", vec4: "vec4<f32>", sampler2D: "texture_2d<f32>"
+  float: "f32", int: "i32", bool: "bool", vec2: "vec2<f32>", vec3: "vec3<f32>", vec4: "vec4<f32>", sampler2D: "texture_2d<f32>",
+  mat2: "mat2x2<f32>", mat3: "mat3x3<f32>", mat4: "mat4x4<f32>"
 };
+/** Built-ins that read the same uniform in either stage. */
+const FRAME_BUILTIN: Partial<Record<TslBuiltinName, string>> = {
+  time: "aura.u_time", cameraPosition: "aura.u_cameraPosition", modelWorldMatrix: "aura.u_modelMatrix",
+  // The renderer stores the 3 x 3 normal matrix in a 4 x 4 slot.
+  modelNormalMatrix: "mat3x3<f32>(aura.u_normalMatrix[0].xyz, aura.u_normalMatrix[1].xyz, aura.u_normalMatrix[2].xyz)",
+  cameraViewMatrix: "aura.u_viewMatrix", cameraProjectionMatrix: "aura.u_projectionMatrix", screenSize: "aura.u_resolution"
+};
+/** The first `n` components of a column, as a swizzle. */
+const COLUMN_SWIZZLE = ["", "", "xy", "xyz", "xyzw"] as const;
 const INFIX: Partial<Record<TslOpName, string>> = {
   add: "+", sub: "-", mul: "*", div: "/",
   lessThan: "<", greaterThan: ">", lessThanEqual: "<=", greaterThanEqual: ">=", equal: "==", notEqual: "!=", and: "&&", or: "||"
@@ -106,7 +117,9 @@ const VARYING: Readonly<Record<TslVaryingKey, { readonly name: string; readonly 
   positionWorld: { name: "vTslPositionWorld", type: "vec3" },
   normalLocal: { name: "vTslNormalLocal", type: "vec3" },
   normalWorld: { name: "vTslNormalWorld", type: "vec3" },
-  uv: { name: "vTslUv", type: "vec2" }
+  uv: { name: "vTslUv", type: "vec2" },
+  uv1: { name: "vTslUv1", type: "vec2" },
+  vertexColor: { name: "vTslColor", type: "vec4" }
 };
 const BINDINGS_MARKER = "/* @aura3d-bindings */";
 const BIT_INFIX: Partial<Record<TslOpName, string>> = { bitAnd: "&", bitOr: "|", bitXor: "^" };
@@ -131,6 +144,9 @@ function literal(type: TslType, value: readonly number[]): string {
 }
 
 const SIMPLE = /^[A-Za-z_]\w*(?:\.\w+)*$|^\(?-?[\d.e+-]+\)?$/;
+
+/** Custom varyings shared by the two stages: `varying(node)` nodes in first-use order with their carried names. */
+type CustomVaryings = Map<TslNode, string>;
 const atom = (expr: string): string => (SIMPLE.test(expr) ? expr : `(${expr})`);
 
 class WgslStage {
@@ -143,11 +159,14 @@ class WgslStage {
   /** Fragment stage: the varyings it reads. Vertex stage: unused. */
   readonly varyings = new Set<TslVaryingKey>();
   /** Vertex stage: the attributes its expressions read. */
-  readonly attributes = new Set<"normal" | "uv">();
+  readonly attributes = new Set<"normal" | "uv" | "uv1" | "color">();
+  /** Fragment stage: reads the window position or the facing flag, which arrive as entry-point parameters. */
+  usesFragCoord = false;
+  usesFrontFacing = false;
   /** Shader functions this stage calls (declared at module scope). */
   readonly helpers = new Set<TslHelperName>();
 
-  constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment") {}
+  constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment", private readonly customVaryings: CustomVaryings) {}
 
   get body(): readonly string[] { return this.lines; }
   line(text: string): void { this.lines.push(`${"  ".repeat(this.depth)}${text}`); }
@@ -196,6 +215,31 @@ class WgslStage {
         // A bool uniform is a u32 in the generated uniform block (bool is not host-shareable in WGSL).
         return node.type === "bool" ? `(aura.${name} != 0u)` : `aura.${name}`;
       }
+      case "matrix": {
+        const n = matDim(node.type);
+        const parts = d.args.map((arg) => (arg.type === "int" ? `f32(${this.expr(arg)})` : this.expr(arg)));
+        if (d.form === "diagonal") {
+          // WGSL has no one-value matrix constructor: the diagonal is written out.
+          const value = this.name(parts[0]!, "float");
+          const cells = Array.from({ length: n * n }, (_, index) => (index % (n + 1) === 0 ? value : "0.0"));
+          return this.materialize(node, `${WGSL_TYPE[node.type]}(${cells.join(", ")})`);
+        }
+        if (d.form === "shrink") {
+          const source = this.name(parts[0]!, d.args[0]!.type);
+          const columns = Array.from({ length: n }, (_, column) => `${source}[${column}].${COLUMN_SWIZZLE[n]}`);
+          return this.materialize(node, `${WGSL_TYPE[node.type]}(${columns.join(", ")})`);
+        }
+        return this.materialize(node, `${WGSL_TYPE[node.type]}(${parts.join(", ")})`);
+      }
+      case "varying": {
+        if (this.stage === "vertex") return this.expr(d.src);
+        let name = this.customVaryings.get(node);
+        if (!name) {
+          name = `vTslVarying${this.customVaryings.size}`;
+          this.customVaryings.set(node, name);
+        }
+        return `input.${name}`;
+      }
       case "swizzle": return `${atom(this.expr(d.src))}.${d.comps}`;
       case "op": return this.materialize(node, this.opExpr(node, d.op, d.args));
       case "construct": {
@@ -232,9 +276,32 @@ class WgslStage {
     }
   }
 
+  /** An expression that is safe to repeat: a plain name is returned as is, anything else is bound to a `let` first. */
+  private name(expr: string, type: TslType): string {
+    if (/^[A-Za-z_][\w.]*$/.test(expr)) return expr;
+    const name = `t${this.temp++}`;
+    this.line(`let ${name}: ${WGSL_TYPE[type]} = ${expr};`);
+    return name;
+  }
+
   private builtin(node: TslNode, name: TslBuiltinName): string {
-    if (name === "time") return "aura.u_time";
-    if (name === "cameraPosition") return "aura.u_cameraPosition";
+    const frame = FRAME_BUILTIN[name];
+    if (frame) return frame;
+    if (name === "screenCoordinate" || name === "frontFacing") {
+      if (this.stage === "vertex") tslError("invalid-tsl-graph", `${name} exists per fragment only: it cannot be used in positionNode or inside varying()`);
+      if (name === "frontFacing") { this.usesFrontFacing = true; return "tslFrontFacing"; }
+      this.usesFragCoord = true;
+      // Pixels from the top-left corner, y down: the WebGPU framebuffer's own convention.
+      return "tslFragCoord.xy";
+    }
+    if (name === "uv1" || name === "vertexColor") {
+      if (this.stage === "vertex") {
+        this.attributes.add(name === "uv1" ? "uv1" : "color");
+        return name === "uv1" ? "uv1" : "color";
+      }
+      this.varyings.add(name);
+      return `input.${VARYING[name].name}`;
+    }
     if (this.stage === "vertex") {
       if (name === "positionLocal") return "position";
       if (name === "uv") { this.attributes.add("uv"); return "uv"; }
@@ -274,6 +341,12 @@ class WgslStage {
       if (this.depth > 1) tslError("invalid-tsl-graph", `${name}() cannot be evaluated inside an If or Loop body (WGSL requires derivatives in uniform control flow)`);
     }
     switch (name) {
+      case "transpose": case "determinant": return `${name}(${this.expr(args[0]!)})`;
+      case "inverse": {
+        const size = matDim(args[0]!.type);
+        this.helpers.add(`inverse${size}` as TslHelperName);
+        return `tslInverse${size}(${this.expr(args[0]!)})`;
+      }
       // A shift count is unsigned in WGSL.
       case "shiftLeft": return `(${this.expr(args[0]!)} << u32(${this.expr(args[1]!)}))`;
       case "shiftRight": return `(${this.expr(args[0]!)} >> u32(${this.expr(args[1]!)}))`;
@@ -384,7 +457,8 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   const { color, emissive, opacity, position, alphaTest, fog } = input;
 
   // Fragment first: it decides which varyings the vertex stage writes (the GLSL emitter does the same).
-  const fe = new WgslStage(input.registry, "fragment");
+  const customVaryings: CustomVaryings = new Map();
+  const fe = new WgslStage(input.registry, "fragment", customVaryings);
   const colorExpr = fe.expr(color);
   fe.line(`let tslColor: ${WGSL_TYPE[color.type]} = ${colorExpr};`);
   fe.line("var tslRgb: vec3<f32> = tslColor.rgb;");
@@ -393,7 +467,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   if (opacity) fe.line(`tslAlpha *= ${fe.expr(opacity)};`);
   if (alphaTest !== undefined && alphaTest > 0) fe.line(`if (tslAlpha < ${wgslFloat(alphaTest)}) { discard; }`);
   // The graph's own needs decide whether it writes a vertex stage (the GLSL emitter makes the same decision).
-  const ownVertex = position !== undefined || fe.varyings.size > 0;
+  const ownVertex = position !== undefined || fe.varyings.size > 0 || customVaryings.size > 0;
   if (fog) {
     fe.varyings.add("positionWorld");
     // GLSL window coordinates have y up; the dither reads the same pixel coordinate on both back ends.
@@ -402,12 +476,18 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   fe.line("return vec4<f32>(tslRgb, tslAlpha);");
 
   const varyings = [...fe.varyings].sort();
-  const needsVertex = varyings.length > 0 || position !== undefined;
+  const needsVertex = varyings.length > 0 || customVaryings.size > 0 || position !== undefined;
   const varyingStruct = [
     "struct TslVaryings {",
     "  @builtin(position) position: vec4<f32>,",
     ...varyings.map((key, index) => `  @location(${index}) ${VARYING[key].name}: ${WGSL_TYPE[VARYING[key].type]},`),
+    ...[...customVaryings].map(([node, name], index) => `  @location(${varyings.length + index}) ${name}: ${WGSL_TYPE[node.type]},`),
     "};"
+  ];
+  // The window position comes from the varyings struct when there is one, else from its own parameter.
+  const fragmentParameters = [
+    ...(needsVertex ? ["input: TslVaryings"] : fe.usesFragCoord ? ["@builtin(position) tslFragCoord: vec4<f32>"] : []),
+    ...(fe.usesFrontFacing ? ["@builtin(front_facing) tslFrontFacing: bool"] : [])
   ];
 
   const fragment = [
@@ -415,7 +495,8 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     ...(needsVertex ? varyingStruct : []),
     ...tslHelperDeclarations(fe.helpers, "wgsl"),
     ...(fog ? [SCENE_FOG_WGSL] : []),
-    `@fragment fn fs_main(${needsVertex ? "input: TslVaryings" : ""}) -> @location(0) vec4<f32> {`,
+    `@fragment fn fs_main(${fragmentParameters.join(", ")}) -> @location(0) vec4<f32> {`,
+    ...(needsVertex && fe.usesFragCoord ? ["  let tslFragCoord: vec4<f32> = input.position;"] : []),
     ...fe.body,
     "}"
   ].join("\n");
@@ -423,7 +504,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   // Fog alone needs only the world position, which a default stage supplies at location 0 (the only varying here).
   if (!ownVertex) return { vertex: "", fragment, vertexNeed: "world" };
 
-  const ve = new WgslStage(input.registry, "vertex");
+  const ve = new WgslStage(input.registry, "vertex", customVaryings);
   const positionExpr = position ? ve.expr(position) : "position";
   ve.line(`let tslPosition: vec3<f32> = ${positionExpr};`);
   ve.line("var output: TslVaryings;");
@@ -433,7 +514,13 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     else if (key === "positionWorld") ve.line(`${target} = (aura.u_modelMatrix * vec4<f32>(tslPosition, 1.0)).xyz;`);
     else if (key === "normalLocal") { ve.attributes.add("normal"); ve.line(`${target} = normal;`); }
     else if (key === "normalWorld") { ve.attributes.add("normal"); ve.line(`${target} = normalize((aura.u_normalMatrix * vec4<f32>(normal, 0.0)).xyz);`); }
+    else if (key === "uv1") { ve.attributes.add("uv1"); ve.line(`${target} = uv1;`); }
+    else if (key === "vertexColor") { ve.attributes.add("color"); ve.line(`${target} = color;`); }
     else { ve.attributes.add("uv"); ve.line(`${target} = uv;`); }
+  }
+  for (const [node, name] of customVaryings) {
+    const source = (node.data as { src: TslNode }).src;
+    ve.line(`output.${name} = ${ve.expr(source)};`);
   }
   // The renderer hands programs a minus-one-to-one clip z unless the frame is a zero-to-one reversed one.
   ve.line("let tslClip: vec4<f32> = aura.u_modelViewProjection * vec4<f32>(tslPosition, 1.0);");
@@ -443,7 +530,10 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   const parameters = [
     "@location(0) position: vec3<f32>",
     ...(ve.attributes.has("normal") ? ["@location(1) normal: vec3<f32>"] : []),
-    ...(ve.attributes.has("uv") ? ["@location(2) uv: vec2<f32>"] : [])
+    ...(ve.attributes.has("uv") ? ["@location(2) uv: vec2<f32>"] : []),
+    // The geometry's fixed stream locations: vertex colour is 4, the second UV set is 7.
+    ...(ve.attributes.has("color") ? ["@location(4) color: vec4<f32>"] : []),
+    ...(ve.attributes.has("uv1") ? ["@location(7) uv1: vec2<f32>"] : [])
   ];
   const vertex = [
     BINDINGS_MARKER,

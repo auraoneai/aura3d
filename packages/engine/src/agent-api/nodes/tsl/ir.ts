@@ -9,9 +9,13 @@
 
 import { AuraRuntimeError } from "../../../contracts/runtimeError.js";
 import { parseAuraColorSrgb } from "../../color.js";
+import { matrixDeterminant, matrixInverse, matrixMultiply, matrixTimesVector, matrixTranspose, vectorTimesMatrix } from "./matrix.js";
 
-export type TslType = "float" | "int" | "bool" | "vec2" | "vec3" | "vec4" | "sampler2D";
-export type TslBuiltinName = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "time" | "cameraPosition";
+export type TslType = "float" | "int" | "bool" | "vec2" | "vec3" | "vec4" | "sampler2D" | "mat2" | "mat3" | "mat4";
+export type TslBuiltinName = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv" | "time" | "cameraPosition"
+  // r187 parity (s12)
+  | "modelWorldMatrix" | "modelNormalMatrix" | "cameraViewMatrix" | "cameraProjectionMatrix"
+  | "uv1" | "vertexColor" | "screenCoordinate" | "screenSize" | "frontFacing";
 
 export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   positionLocal: "vec3",
@@ -20,15 +24,28 @@ export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   normalWorld: "vec3",
   uv: "vec2",
   time: "float",
-  cameraPosition: "vec3"
+  cameraPosition: "vec3",
+  modelWorldMatrix: "mat4",
+  modelNormalMatrix: "mat3",
+  cameraViewMatrix: "mat4",
+  cameraProjectionMatrix: "mat4",
+  uv1: "vec2",
+  vertexColor: "vec4",
+  screenCoordinate: "vec2",
+  screenSize: "vec2",
+  frontFacing: "bool"
 };
+
+/** Built-ins that exist per fragment only (window position, facing). */
+export const TSL_FRAGMENT_ONLY_BUILTINS: ReadonlySet<TslBuiltinName> = new Set(["screenCoordinate", "frontFacing"]);
 
 export type TslUnaryOp =
   | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil"
   | "normalize" | "saturate" | "oneMinus" | "negate" | "length" | "not" | "toFloat" | "toInt"
   // r187 parity (s12): native in GLSL ES 3.00 and in WGSL.
   | "asin" | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "asinh" | "acosh" | "atanh" | "exp2" | "log2" | "inverseSqrt"
-  | "trunc" | "round" | "degrees" | "radians" | "dFdx" | "dFdy" | "fwidth" | "hash" | "bitNot";
+  | "trunc" | "round" | "degrees" | "radians" | "dFdx" | "dFdy" | "fwidth" | "hash" | "bitNot"
+  | "transpose" | "determinant" | "inverse";
 export type TslBinaryOp =
   | "add" | "sub" | "mul" | "div" | "mod" | "pow" | "min" | "max" | "step" | "dot" | "cross" | "distance" | "atan2"
   | "lessThan" | "greaterThan" | "lessThanEqual" | "greaterThanEqual" | "equal" | "notEqual" | "and" | "or"
@@ -50,6 +67,10 @@ export type TslNodeData =
   | { readonly k: "op"; readonly op: TslOpName; readonly args: readonly TslNode[] }
   | { readonly k: "swizzle"; readonly src: TslNode; readonly comps: string }
   | { readonly k: "construct"; readonly args: readonly TslNode[] }
+  /** A matrix built from a diagonal value, column vectors, scalars in column-major order, or the upper-left of a larger matrix. */
+  | { readonly k: "matrix"; readonly form: "diagonal" | "columns" | "scalars" | "shrink"; readonly args: readonly TslNode[] }
+  /** A value computed in the vertex stage and interpolated across the triangle for the fragment stage. */
+  | { readonly k: "varying"; readonly src: TslNode }
   | { readonly k: "texture"; readonly sampler: TslNode; readonly uv: TslNode }
   | { readonly k: "element"; readonly array: TslUniformArray; readonly index: TslNode }
   | { readonly k: "var"; readonly init: TslNode }
@@ -63,6 +84,11 @@ export function tslError(code: "invalid-tsl-graph" | "tsl-type-mismatch" | "tsl-
 }
 
 export const dimOf = (type: TslType): number => (type === "vec2" ? 2 : type === "vec3" ? 3 : type === "vec4" ? 4 : 1);
+/** Side length of a square matrix type, 0 for every other type. */
+export const matDim = (type: TslType): number => (type === "mat2" ? 2 : type === "mat3" ? 3 : type === "mat4" ? 4 : 0);
+export const isMat = (type: TslType): boolean => matDim(type) > 0;
+/** Number of scalar components a value of the type holds. */
+export const componentCount = (type: TslType): number => (isMat(type) ? matDim(type) ** 2 : dimOf(type));
 export const isVec = (type: TslType): boolean => dimOf(type) > 1;
 export const isNumericScalar = (type: TslType): boolean => type === "float" || type === "int";
 const vecOf = (n: number): TslType => (n === 2 ? "vec2" : n === 3 ? "vec3" : n === 4 ? "vec4" : "float");
@@ -136,6 +162,11 @@ export class TslNode {
   fwidth(): TslNode { return op("fwidth", this); }
   reflect(normal: TslInput): TslNode { return op("reflect", this, normal); }
   refract(normal: TslInput, eta: TslInput): TslNode { return op("refract", this, normal, eta); }
+  transpose(): TslNode { return op("transpose", this); }
+  determinant(): TslNode { return op("determinant", this); }
+  inverse(): TslNode { return op("inverse", this); }
+  /** Evaluate this node per vertex and interpolate it for the fragment stage. */
+  toVarying(): TslNode { return varyingNode(this); }
   /** Local variable declaration (valid only inside `Fn`). */
   toVar(): TslNode {
     if (this.type === "sampler2D") tslError("tsl-type-mismatch", "a texture sampler cannot be stored in a variable");
@@ -267,7 +298,7 @@ function toIntNode(value: TslInput, what: string): TslNode {
 /* ------------------------------------------------------------------------- */
 
 export function constNode(type: TslType, value: readonly number[]): TslNode {
-  if (value.length !== dimOf(type)) tslError("invalid-tsl-graph", `${type} constant needs ${dimOf(type)} component(s), got ${value.length}`);
+  if (value.length !== componentCount(type)) tslError("invalid-tsl-graph", `${type} constant needs ${componentCount(type)} component(s), got ${value.length}`);
   for (const component of value) {
     if (!Number.isFinite(component)) tslError("invalid-tsl-graph", `${type} constant has a non-finite component`);
   }
@@ -299,7 +330,7 @@ function promoteGen(op: string, types: readonly TslType[], allowInt: boolean): T
   let dim = 1;
   let sawFloat = false;
   for (const type of types) {
-    if (type === "bool" || type === "sampler2D") tslError("tsl-type-mismatch", `${op}() cannot take a ${type} operand`);
+    if (type === "bool" || type === "sampler2D" || isMat(type)) tslError("tsl-type-mismatch", `${op}() cannot take a ${type} operand`);
     const d = dimOf(type);
     if (d > 1) {
       if (dim > 1 && d !== dim) tslError("tsl-type-mismatch", `${op}() cannot combine ${vecOf(dim)} with ${type}`);
@@ -314,9 +345,35 @@ function promoteGen(op: string, types: readonly TslType[], allowInt: boolean): T
 const COMPARISONS: ReadonlySet<TslOpName> = new Set(["lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual"]);
 
 /** Result type (and validation) for an op over already-converted argument nodes. */
+/** Result type of an arithmetic op with at least one matrix operand. */
+function matrixOpType(name: TslOpName, types: readonly TslType[]): TslType {
+  const [a, b] = types as [TslType, TslType];
+  if (name === "add" || name === "sub") {
+    if (a !== b) tslError("tsl-type-mismatch", `${name}() needs two matrices of one size (got ${a} and ${b})`);
+    return a;
+  }
+  if (name !== "mul") return tslError("tsl-type-mismatch", `${name}() cannot take a matrix operand`);
+  if (isMat(a) && isMat(b)) {
+    if (a !== b) tslError("tsl-type-mismatch", `cannot multiply ${a} by ${b}`);
+    return a;
+  }
+  const matrix = isMat(a) ? a : b;
+  const other = isMat(a) ? b : a;
+  if (isNumericScalar(other)) return matrix;
+  if (isVec(other) && dimOf(other) === matDim(matrix)) return other;
+  return tslError("tsl-type-mismatch", `cannot multiply ${a} by ${b}: a ${matrix} multiplies a vec${matDim(matrix)}, a number or another ${matrix}`);
+}
+
 export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType {
   const types = args.map((arg) => arg.type);
+  if ((name === "add" || name === "sub" || name === "mul") && types.some(isMat)) return matrixOpType(name, types);
   switch (name) {
+    case "transpose": case "inverse":
+      if (!isMat(types[0]!)) tslError("tsl-type-mismatch", `${name}() needs a matrix (got ${types[0]})`);
+      return types[0]!;
+    case "determinant":
+      if (!isMat(types[0]!)) tslError("tsl-type-mismatch", `determinant() needs a matrix (got ${types[0]})`);
+      return "float";
     case "add": case "sub": case "mul":
       return promoteGen(name, types, true);
     case "div": case "mod": case "pow": case "min": case "max": case "atan2": case "step":
@@ -379,6 +436,7 @@ export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType
     default:
       if (COMPARISONS.has(name)) {
         for (const type of types) if (!isNumericScalar(type) && !(name === "equal" || name === "notEqual")) tslError("tsl-type-mismatch", `${name}() compares float or int scalars`);
+        if (types.some(isMat)) tslError("tsl-type-mismatch", `${name}() cannot compare matrices`);
         if (name !== "equal" && name !== "notEqual" && types.length !== 2) tslError("invalid-tsl-graph", `${name}() takes two operands`);
         return "bool";
       }
@@ -394,6 +452,7 @@ const ARITY: Readonly<Record<TslOpName, number>> = {
   mix: 3, smoothstep: 3, clamp: 3, select: 3,
   asin: 1, acos: 1, atan: 1, sinh: 1, cosh: 1, tanh: 1, asinh: 1, acosh: 1, atanh: 1, exp2: 1, log2: 1, inverseSqrt: 1,
   trunc: 1, round: 1, degrees: 1, radians: 1, dFdx: 1, dFdy: 1, fwidth: 1, hash: 1, bitNot: 1,
+  transpose: 1, determinant: 1, inverse: 1,
   reflect: 2, bitAnd: 2, bitOr: 2, bitXor: 2, shiftLeft: 2, shiftRight: 2,
   refract: 3, faceForward: 3
 };
@@ -455,7 +514,25 @@ export function tslHashValue(seed: number): number {
 
 const dotOf = (a: readonly number[], b: readonly number[]): number => a.reduce((sum, value, index) => sum + value * b[index]!, 0);
 
+/** Arithmetic with a matrix operand: product, sum, difference, transpose, determinant, inverse. */
+function evalMatrixOp(name: TslOpName, args: readonly TslValue[]): number[] {
+  const [a, b] = args as [TslValue, TslValue | undefined];
+  if (name === "transpose") return matrixTranspose(a.value, matDim(a.type));
+  if (name === "determinant") return [matrixDeterminant(a.value, matDim(a.type))];
+  if (name === "inverse") return matrixInverse(a.value, matDim(a.type));
+  const other = b!;
+  if (name === "add") return a.value.map((component, index) => component + other.value[index]!);
+  if (name === "sub") return a.value.map((component, index) => component - other.value[index]!);
+  if (isMat(a.type) && isMat(other.type)) return matrixMultiply(a.value, other.value, matDim(a.type));
+  if (isMat(a.type) && isVec(other.type)) return matrixTimesVector(a.value, other.value, matDim(a.type));
+  if (isVec(a.type)) return vectorTimesMatrix(a.value, other.value, matDim(other.type));
+  const matrix = isMat(a.type) ? a : other;
+  const scalar = (isMat(a.type) ? other : a).value[0]!;
+  return matrix.value.map((component) => component * scalar);
+}
+
 export function evalOp(name: TslOpName, args: readonly TslValue[], resultType: TslType): number[] {
+  if (args.some((arg) => isMat(arg.type))) return evalMatrixOp(name, args);
   const n = dimOf(resultType);
   const values = args.map((arg) => arg.value);
   const cw = (fn: (...xs: number[]) => number): number[] => Array.from({ length: n }, (_, i) => fn(...values.map((v) => at(v, i))));
@@ -598,7 +675,7 @@ export function construct(type: "vec2" | "vec3" | "vec4", inputs: readonly TslIn
   const args = inputs.map((input) => toNode(input));
   const need = dimOf(type);
   const total = args.reduce((sum, arg) => sum + dimOf(arg.type), 0);
-  for (const arg of args) if (arg.type === "bool" || arg.type === "sampler2D") tslError("tsl-type-mismatch", `${type}() cannot take a ${arg.type}`);
+  for (const arg of args) if (arg.type === "bool" || arg.type === "sampler2D" || isMat(arg.type)) tslError("tsl-type-mismatch", `${type}() cannot take a ${arg.type}`);
   const broadcast = args.length === 1 && dimOf(args[0]!.type) === 1;
   if (!broadcast && total !== need) tslError("tsl-type-mismatch", `${type}() needs ${need} component(s) in total, got ${total}`);
   if (args.every((arg) => arg.data.k === "const")) {
@@ -606,6 +683,53 @@ export function construct(type: "vec2" | "vec3" | "vec4", inputs: readonly TslIn
     return constNode(type, broadcast ? Array.from({ length: need }, () => flat[0]!) : flat);
   }
   return new TslNode(type, { k: "construct", args });
+}
+
+/** Values of a matrix node's components from the values of its arguments (shared by constant folding and the interpreter). */
+export function matrixComponents(type: TslType, form: "diagonal" | "columns" | "scalars" | "shrink", args: readonly TslValue[]): number[] {
+  const n = matDim(type);
+  if (form === "diagonal") {
+    const out = new Array<number>(n * n).fill(0);
+    for (let i = 0; i < n; i += 1) out[i * n + i] = args[0]!.value[0]!;
+    return out;
+  }
+  if (form === "shrink") {
+    const source = args[0]!;
+    const from = matDim(source.type);
+    const out: number[] = [];
+    for (let c = 0; c < n; c += 1) for (let r = 0; r < n; r += 1) out.push(source.value[c * from + r]!);
+    return out;
+  }
+  return args.flatMap((arg) => [...arg.value]);
+}
+
+/**
+ * `mat2 / mat3 / mat4` constructor: one number (that value on the diagonal), one larger matrix (its upper-left part),
+ * one column vector per column, or every component as a number in column-major order.
+ */
+export function constructMatrix(type: "mat2" | "mat3" | "mat4", inputs: readonly TslInput[]): TslNode {
+  const n = matDim(type);
+  const args = inputs.map((input) => toNode(input));
+  let form: "diagonal" | "columns" | "scalars" | "shrink";
+  if (args.length === 1 && isNumericScalar(args[0]!.type)) form = "diagonal";
+  else if (args.length === 1 && matDim(args[0]!.type) > n) form = "shrink";
+  else if (args.length === n && args.every((arg) => dimOf(arg.type) === n)) form = "columns";
+  else if (args.length === n * n && args.every((arg) => isNumericScalar(arg.type))) form = "scalars";
+  else {
+    return tslError("tsl-type-mismatch", `${type}() takes one number, one larger matrix, ${n} vec${n} columns or ${n * n} numbers in column-major order (got ${args.map((arg) => arg.type).join(", ") || "nothing"})`);
+  }
+  if (args.every((arg) => arg.data.k === "const")) {
+    return constNode(type, matrixComponents(type, form, args.map((arg) => ({ type: arg.type, value: (arg.data as { value: readonly number[] }).value }))));
+  }
+  return new TslNode(type, { k: "matrix", form, args });
+}
+
+/** `varying(node)`: evaluate `node` once per vertex and interpolate it across the triangle. */
+export function varyingNode(input: TslInput): TslNode {
+  const src = toNode(input);
+  if (src.type !== "float" && !isVec(src.type)) tslError("tsl-type-mismatch", `varying() carries a float or a vector (got ${src.type})`);
+  if (src.data.k === "const") return src;
+  return new TslNode(src.type, { k: "varying", src });
 }
 
 /* Swizzle accessors (x, y, z, w, xy, xyz, rgb, ...) defined once on the prototype. */
