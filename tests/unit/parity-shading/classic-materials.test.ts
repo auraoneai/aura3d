@@ -142,6 +142,19 @@ describe("parity: classic shading models", () => {
     expect(uniformNames(basic)).toEqual(["clColor", "clOpacity"]);
   });
 
+  it("a bump map tilts the shading normal by the height gradient on the lit models", () => {
+    const spec = custom(material.lambert({ bumpMap: handle("height"), bumpScale: 0.5 }));
+    expect(uniformNames(spec)).toEqual(["clBumpMap", "clBumpScale", "clColor", "clOpacity"]);
+    expect(value(spec, "clBumpScale")).toBe(0.5);
+    expect(spec.glsl.fragment).toContain("float clBumpDx = dFdx(clBumpTexel.r) * u_clBumpScale;");
+    expect(spec.glsl.fragment).toContain("N = normalize(N - (clBumpX * clBumpDx + clBumpY * clBumpDy) / clBumpDet);");
+    expect(spec.wgsl!.fragment).toContain("let clBumpDx = dpdx(clBumpTexel.r) * aura.u_clBumpScale;");
+    expect(value(custom(material.phong({ bumpMap: handle("height") })), "clBumpScale")).toBe(1);
+    expect(custom(material.lambert({ color: "#ffffff" })).glsl.fragment).not.toContain("clBump");
+    expect(uniformNames(custom(material.basic({ bumpMap: handle("height") } as never)))).toEqual(["clColor", "clOpacity"]);
+    expect(custom(material.toon({ bumpMap: handle("height") })).glsl.fragment).toContain("clBumpDet");
+  });
+
   it("public option names are aliases of the built-in uniforms, for handle.setUniform", () => {
     const spec = custom(material.phong({ aoMap: tex("ao") }));
     expect(spec.uniformAliases).toMatchObject({ color: "clColor", opacity: "clOpacity", shininess: "clShininess", specular: "clSpecular", aoMapIntensity: "clAoMapIntensity" });
@@ -236,7 +249,8 @@ describe("parity: classic programs compile and their WGSL twins match the GLSL r
     ["basic-every-slot", custom(material.basic(everySlot))],
     ["basic-uv-sets", custom(material.basic({ map: tex("m"), lightMap: tex("l"), aoMap: tex("ao"), texCoords: { aoMap: 1 } }))],
     ["lambert-plain", custom(material.lambert({ color: "#ff0000" }))],
-    ["lambert-every-slot", custom(material.lambert({ ...everySlot, emissiveMap: tex("em"), normalMap: tex("n") }))],
+    ["lambert-every-slot", custom(material.lambert({ ...everySlot, emissiveMap: tex("em"), normalMap: tex("n"), bumpMap: tex("b") }))],
+    ["phong-bump", custom(material.phong({ bumpMap: tex("b"), bumpScale: 2, texCoords: { bumpMap: 1 } }))],
     ["phong-plain", custom(material.phong({ shininess: 80 }))],
     ["phong-every-slot", custom(material.phong({ ...everySlot, emissive: "#110000", normalMap: tex("n"), combine: "mix", envMapMode: "refraction" }))],
     ["toon-gradient", custom(material.toon({ gradientMap: tex("g") }))],
