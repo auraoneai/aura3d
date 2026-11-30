@@ -252,6 +252,31 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       grazingFixed: await grazing({})
     };
   }
+  ,
+  /**
+   * Per-light shadow cameras under `lighting.maxShadowedLights`: a spot light straight above two posts, one under the
+   * centre of the cone and one near its rim, plus a point light. `far` ends the spot's shadow camera above the posts
+   * and `focus` narrows it to the centre of the cone.
+   */
+  async localShadowCameras(backend) {
+    const run = async (spotShadow: unknown, pointShadow: boolean): Promise<Shot> => {
+      const session = await mount(backend, [
+        lights.spot({ name: "spot", position: [0, 8, 0], target: [0, 0, 0], angle: 0.5, penumbra: 0.1, distance: 30, intensity: 200, shadow: spotShadow as never }),
+        lights.point({ name: "lamp", position: [-5, 2, 4], intensity: 20, distance: 20, shadow: pointShadow }),
+        floor(),
+        primitives.box({ name: "centre", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(0.9, 1.6, 0),
+        primitives.box({ name: "rim", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(-2.6, 1.6, 0)
+      ], { lighting: { maxShadowedLights: 4 }, camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 5 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      none: await run(false, false),
+      spot: await run(true, false),
+      spotAndPoint: await run(true, true),
+      far: await run({ camera: { far: 4 } }, false),
+      focus: await run({ camera: { focus: 0.5 } }, false)
+    };
+  }
 };
 
 window.__S09_LIGHTS__ = {

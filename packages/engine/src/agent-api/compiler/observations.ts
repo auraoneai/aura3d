@@ -318,8 +318,8 @@ export function resolveMaxLocalShadowLights(value: unknown): number | undefined 
 }
 
 /** The per-light shadow settings of a spot / point descriptor, validated (`SHADOW_CAMERA_INVALID`). */
-export function resolveLocalShadowSettings(options: { readonly mapSize?: unknown; readonly camera?: unknown } | undefined): { readonly mapSize?: number; readonly near?: number; readonly far?: number } {
-  const camera = options?.camera as { readonly near?: unknown; readonly far?: unknown } | undefined;
+export function resolveLocalShadowSettings(options: { readonly mapSize?: unknown; readonly camera?: unknown } | undefined): { readonly mapSize?: number; readonly near?: number; readonly far?: number; readonly focus?: number } {
+  const camera = options?.camera as { readonly near?: unknown; readonly far?: unknown; readonly focus?: unknown } | undefined;
   const positive = (value: unknown, name: string): number | undefined => {
     if (value === undefined) return undefined;
     if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
@@ -335,8 +335,10 @@ export function resolveLocalShadowSettings(options: { readonly mapSize?: unknown
   if (near !== undefined && far !== undefined && near >= far) {
     throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.near (${near}) must be less than far (${far})`);
   }
+  const focus = positive(camera?.focus, "focus");
+  if (focus !== undefined && focus > 1) throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.focus must be in (0, 1], got ${focus}`);
   const mapSize = typeof options?.mapSize === "number" && Number.isFinite(options.mapSize) && options.mapSize > 0 ? options.mapSize : undefined;
-  return { ...(mapSize !== undefined ? { mapSize } : {}), ...(near !== undefined ? { near } : {}), ...(far !== undefined ? { far } : {}) };
+  return { ...(mapSize !== undefined ? { mapSize } : {}), ...(near !== undefined ? { near } : {}), ...(far !== undefined ? { far } : {}), ...(focus !== undefined ? { focus } : {}) };
 }
 
 /** The tier `createPrd02ShadowOptions` resolves when none is given (compiler/shadows.ts `prd02ResolveTier`). */

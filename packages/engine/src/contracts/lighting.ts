@@ -152,15 +152,17 @@ export interface AuraLocalShadowOptions extends AuraShadowOptions {
   /**
    * The light's shadow camera planes in world units, the counterpart of three.js `light.shadow.camera.near` and
    * `.far`. Default: `far` is the light's `distance` (500 when it is 0, an unbounded light) and `near` is
-   * `clamp(far * 0.005, 0.01, 0.5)`. Casters beyond `far` are not drawn into this light's map. Read only on an app
+   * `clamp(far * 0.005, 0.01, 0.5)`. Casters beyond `far` are not drawn into this light's map. `focus` (spot lights,
+   * three.js `light.shadow.focus`, 0 to 1, default 1) is the shadow camera's field of view as a fraction of the light
+   * cone: a smaller value spends the map on the centre of the cone and leaves its rim unshadowed. Read only on an app
    * created with `lighting: { maxShadowedLights }`.
    *
    * @example
    * import { lights } from "@aura3d/engine";
    *
-   * const lamp = lights.spot({ position: [0, 6, 0], target: [0, 0, 0], shadow: { camera: { near: 0.5, far: 12 } } });
+   * const lamp = lights.spot({ position: [0, 6, 0], target: [0, 0, 0], shadow: { camera: { near: 0.5, far: 12, focus: 0.8 } } });
    */
-  readonly camera?: { readonly near?: number; readonly far?: number };
+  readonly camera?: { readonly near?: number; readonly far?: number; readonly focus?: number };
 }
 export interface AuraLightsApiAdditions {
   hemisphere(o?: { name?: string; skyColor?: AuraColor; groundColor?: AuraColor; intensity?: number; position?: AuraVec3 }): AuraNodeBuilder<AuraLightNode>;
