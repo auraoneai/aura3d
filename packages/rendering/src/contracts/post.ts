@@ -31,9 +31,6 @@ export interface PostPassDescriptor extends RegistryEntry {
    * App-supplied textures, keyed by the sampler uniform that reads each one (`uniform sampler2D u_noise;` or
    * `sampler3D`). Sampled with linear filtering and clamp-to-edge on both back ends. A disposed texture skips the
    * pass for the frame with `POSTPROCESS_INPUT_UNAVAILABLE:<id>:texture:<name>`.
-   *
-   * @example
-   * const pass: PostPassDescriptor = { ...base, fragment: { glsl: "uniform sampler2D u_noise; void main() { outColor = texture(u_color, v_uv) * texture(u_noise, v_uv).r; }" }, textures: () => ({ u_noise: noiseTexture }) };
    */
   readonly textures?: (frame: FrameContributorContext) => Readonly<Record<string, import("../Texture").Texture | null | undefined>>;
 }

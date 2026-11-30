@@ -1033,13 +1033,6 @@ const translations = new Map<string, PostWgslTranslation | PostGlslTranslationEr
  *
  * The result is cached per source. Throws {@link PostGlslTranslationError} when the source uses a construct the
  * translator does not cover.
- *
- * @example
- * const { wgsl, uniforms } = translatePostFragmentToWgsl(`
- *   uniform float u_gain;
- *   void main() { outColor = vec4(texture(u_color, v_uv).rgb * u_gain, 1.0); }
- * `);
- * // uniforms: [{ name: "u_gain", type: "float", slot: 1 }]
  */
 export function translatePostFragmentToWgsl(glsl: string): PostWgslTranslation {
   const cached = translations.get(glsl);
@@ -1066,10 +1059,6 @@ export function translatePostFragmentToWgsl(glsl: string): PostWgslTranslation {
  *
  * `flipMask` has bit `i` set when the texture with {@link PostWgslTexture.index} `i` is a render target, whose rows
  * WebGPU stores top first.
- *
- * @example
- * const translation = translatePostFragmentToWgsl("uniform vec2 u_dir; void main() { outColor = vec4(u_dir, 0.0, 1.0); }");
- * const data = packPostWgslUniforms(translation, { u_dir: [1, 0] }, { texelSize: [1 / 640, 1 / 360], timeSeconds: 0, flipMask: 0 });
  */
 export function packPostWgslUniforms(
   translation: PostWgslTranslation,

@@ -29,10 +29,6 @@ export const customPassTextureSkipReason = (passId: string, name: string): strin
  * The live textures a custom pass supplies for this frame, or `null` when one of them cannot be sampled (disposed,
  * not a 2D or 3D texture, or more than {@link MAX_CUSTOM_PASS_TEXTURES}); the pass is then skipped for the frame and
  * the reason is recorded on the frame's post diagnostics.
- *
- * @example
- * const textures = collectCustomPassTextures(pass, frame, token);
- * if (textures === null) return null; // pass skipped this frame, input passes through
  */
 export function collectCustomPassTextures(
   pass: Pick<PostPassDescriptor, "id" | "textures">,
@@ -86,9 +82,6 @@ function customPassSampler(gl: WebGL2RenderingContext, owner: object): WebGLSamp
 /**
  * Bind a custom pass's textures to the units from `firstUnit` and point each named sampler uniform at its unit.
  * Call inside the pass's uniform callback (the program is in use); pair with {@link releaseCustomPassGlTextures}.
- *
- * @example
- * bindCustomPassGlTextures(gl, program, state, textures, 3);
  */
 export function bindCustomPassGlTextures(
   gl: WebGL2RenderingContext,
@@ -111,9 +104,6 @@ export function bindCustomPassGlTextures(
 
 /**
  * Undo {@link bindCustomPassGlTextures}: the units go back to no texture and the texture's own sampler state.
- *
- * @example
- * try { drawPass(); } finally { releaseCustomPassGlTextures(gl, textures, 3); }
  */
 export function releaseCustomPassGlTextures(gl: WebGL2RenderingContext, textures: readonly CustomPassGlTexture[], firstUnit: number): void {
   for (let i = 0; i < textures.length; i += 1) {
@@ -144,9 +134,6 @@ function activeUniformTypes(gl: WebGL2RenderingContext, program: WebGLProgram): 
  * Set one declared uniform of a custom pass. Float uniforms are set as before; `int`, `uint`, `bool` and integer
  * vector uniforms use the integer entry points (a float call on them is a GL error that leaves the uniform at 0),
  * so a pass with an integer uniform behaves the same on WebGL2 as through its generated WGSL on WebGPU.
- *
- * @example
- * setCustomPassGlUniform(gl, program, "u_mode", 2);
  */
 export function setCustomPassGlUniform(gl: WebGL2RenderingContext, program: WebGLProgram, name: string, value: number | readonly number[]): void {
   const location = gl.getUniformLocation(program, name);

@@ -72,8 +72,11 @@ export interface AuraCustomPostPass { readonly name: string; readonly insertAt: 
    * on both back ends. Replace one at runtime with `app.post.setPassTexture(passName, key, texture)`.
    *
    * @example
+   * import { createAuraApp, effects, scene, texture } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
    * const noise = texture.data({ width: 2, height: 2, data: new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]) });
-   * app.post.addPostPass(effects.shaderPass({
+   * app.post?.addPostPass(effects.shaderPass({
    *   name: "tint",
    *   glsl: "uniform sampler2D u_noise; void main() { outColor = vec4(texture(u_color, v_uv).rgb * texture(u_noise, v_uv).rgb, 1.0); }",
    *   textures: { u_noise: noise }
@@ -89,7 +92,10 @@ export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => voi
    * on the next frame with no re-registration or shader rebuild. Optional on surfaces without a GPU post chain.
    *
    * @example
-   * app.post.setPassTexture?.("tint", "u_noise", texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) }));
+   * import { createAuraApp, scene, texture } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+   * app.post?.setPassTexture?.("tint", "u_noise", texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) }));
    */
   setPassTexture?(passName: string, key: string, texture: AuraTextureRef | null): void;
   /**
