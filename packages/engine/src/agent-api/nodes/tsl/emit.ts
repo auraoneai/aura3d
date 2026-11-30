@@ -3,8 +3,8 @@
  * `AuraCustomMaterialSpec` consumed by the existing `material.custom` path
  * (`compiler/customMaterial.ts`); that path is not modified.
  *
- * GLSL only. WGSL is NOT emitted: `backend: "wgsl"` fails with
- * `tsl-requires-glsl-backend` rather than producing a spec that cannot draw.
+ * r187 parity (s12): the same tree is also lowered to WGSL (`emitWgsl.ts`) and
+ * attached as the spec's `wgsl` twin, so the material draws on WebGPU as well.
  */
 
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec } from "../types.js";
@@ -21,6 +21,8 @@ import {
   type TslType,
   type TslStatement
 } from "./ir.js";
+import { emitTslWgsl } from "./emitWgsl.js";
+import { DEPTH_REMAPPED_WGSL_VERTEX } from "../../compiler/customMaterial.js";
 
 export interface TslMaterialNodeOptions {
   readonly colorNode?: TslInput;
@@ -35,7 +37,7 @@ export interface TslMaterialNodeOptions {
   readonly metalnessNode?: TslInput;
   /** Discard fragments whose final alpha is below this value (three `alphaTest`). */
   readonly alphaTest?: number;
-  /** `"wgsl"` fails with `tsl-requires-glsl-backend`; GLSL is the only emitted language. */
+  /** Both languages are always emitted; `"wgsl"` only states that the material is meant for the WebGPU back end. */
   readonly backend?: "glsl" | "wgsl";
   readonly transparent?: boolean;
   readonly depthWrite?: boolean;
@@ -52,6 +54,15 @@ export interface TslCompileResult {
   readonly vertex: string;
   readonly fragment: string;
   readonly uniforms: readonly TslCompiledUniform[];
+  /**
+   * The WGSL twin of `vertex` and `fragment`, as attached to `spec.wgsl`. `vertex` is empty when the graph needs no
+   * vertex work (the material then keeps the default vertex stage).
+   *
+   * @example
+   * const { wgsl } = tsl.compile({ colorNode: tsl.vec3(tsl.uv(), 0) });
+   * console.log(wgsl.fragment); // "@fragment fn fs_main(input: TslVaryings) -> @location(0) vec4<f32> { ... }"
+   */
+  readonly wgsl: { readonly vertex: string; readonly fragment: string };
 }
 
 const GLSL_TYPE: Readonly<Record<TslType, string>> = { float: "float", int: "int", bool: "bool", vec2: "vec2", vec3: "vec3", vec4: "vec4", sampler2D: "sampler2D" };
@@ -314,11 +325,8 @@ function need(node: TslInput | undefined, label: string, allowed: readonly TslTy
   return converted;
 }
 
-/** Compile a node-material description into a GLSL `material.custom` spec (and the generated sources). */
+/** Compile a node-material description into a `material.custom` spec with paired GLSL and WGSL stages (and the generated sources). */
 export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileResult {
-  if (options.backend === "wgsl") {
-    tslError("tsl-requires-glsl-backend", "material.node emits GLSL only; WGSL is not generated. createAuraApp mounts WebGL2, so use the default backend (\"glsl\") or hand-author `material.custom({ wgsl })`");
-  }
   for (const key of ["normalNode", "roughnessNode", "metalnessNode"] as const) {
     if (options[key] !== undefined) {
       tslError("tsl-unsupported-output", `material.node does not support ${key}: custom materials have no scene-light access, so a shading normal / roughness / metalness would have no effect. Supported outputs: colorNode, emissiveNode, opacityNode, positionNode, alphaTest`);
@@ -381,8 +389,13 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
     compiled.push({ name: record.name, type: record.type, specType: record.specType });
   }
 
+  // The WGSL twin reuses the registry, so a uniform node has one name in both languages (all are registered by now).
+  const wgsl = emitTslWgsl({ registry: program, color, emissive, opacity, position, alphaTest: options.alphaTest });
+
   const spec: AuraCustomMaterialSpec = {
     glsl: needsVertex ? { vertex, fragment } : { fragment },
+    // A graph with no vertex work still names a vertex stage: the depth-correct default (see its declaration).
+    wgsl: { vertex: needsVertex ? wgsl.vertex : DEPTH_REMAPPED_WGSL_VERTEX, fragment: wgsl.fragment },
     ...(Object.keys(uniforms).length > 0 ? { uniforms } : {}),
     ...(options.defines ? { defines: options.defines } : {}),
     ...(options.transparent !== undefined ? { transparent: options.transparent } : {}),
@@ -392,5 +405,5 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
     ...(options.blending !== undefined ? { blending: options.blending } : {}),
     ...(options.fog !== undefined ? { fog: options.fog } : {})
   };
-  return { spec, vertex, fragment, uniforms: compiled };
+  return { spec, vertex, fragment, uniforms: compiled, wgsl };
 }

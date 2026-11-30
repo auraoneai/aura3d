@@ -1,0 +1,310 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+import type { TslCaseResult } from "./parity-tsl-webgpu-harness";
+
+/**
+ * three.js r187 parity, step 12: one TSL source, two back ends. Every case renders the same `material.node(...)` on
+ * WebGL2 (the GLSL the TSL emitter writes) and on WebGPU (the WGSL it writes), then
+ *   1. compares the two frames with each other (RMSE over the whole frame, in 0..255 units), and
+ *   2. compares both with the CPU value of the same node (`tsl.evaluate`) at fixed sample points. A node material
+ *      writes linear colour and the renderer encodes it to sRGB, so the CPU value is sRGB-encoded before comparing.
+ * Frames are 128 x 128 with tone mapping off; the quad covers x and y 14..114; the background is #102040.
+ *
+ * Both back ends run on software here: WebGL2 on SwiftShader through ANGLE, WebGPU on the SwiftShader Vulkan adapter.
+ * A run without a WebGPU adapter fails; it is never skipped into a pass.
+ *
+ * Launch flags: headless Chrome on a machine without a GPU hands out a software WebGPU adapter, but presenting a WebGPU
+ * canvas destroys the device unless the compositor also runs on software Vulkan. The two Vulkan flags below are the
+ * only addition to the project's default launch flags.
+ */
+test.use({
+  launchOptions: {
+    args: [
+      "--enable-unsafe-webgpu",
+      "--ignore-gpu-blocklist",
+      "--enable-unsafe-swiftshader",
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-features=Vulkan",
+      "--use-vulkan=swiftshader"
+    ]
+  }
+});
+
+type Backend = "webgl2" | "webgpu";
+type Rgb = readonly [number, number, number];
+interface Decoded { readonly frames: Readonly<Record<string, Buffer>>; readonly samples: TslCaseResult["samples"] }
+
+const SIZE = 128;
+const SHOTS = process.env.S12_SHOT_DIR ?? join(tmpdir(), "parity-s12-webgpu", "shots");
+const REPORT = process.env.S12_REPORT ?? join(tmpdir(), "parity-s12-webgpu", "tsl-rmse.json");
+const report: Record<string, { rmse: number; maxDiff: number; pixels: number; frameRmse: number; referenceMaxError?: number }> = {};
+
+const px = (frame: Buffer, x: number, y: number): Rgb => {
+  const offset = (y * SIZE + x) * 4;
+  return [frame[offset]!, frame[offset + 1]!, frame[offset + 2]!];
+};
+/** Mean of a 5 x 5 block, so one pixel of edge filtering cannot decide an assertion. */
+const mean = (frame: Buffer, cx: number, cy: number): Rgb => {
+  const out = [0, 0, 0];
+  for (let y = cy - 2; y <= cy + 2; y += 1) for (let x = cx - 2; x <= cx + 2; x += 1) {
+    const value = px(frame, x, y);
+    for (let c = 0; c < 3; c += 1) out[c]! += value[c]!;
+  }
+  return [out[0]! / 25, out[1]! / 25, out[2]! / 25];
+};
+
+/** The sRGB transfer function (IEC 61966-2-1) the renderer applies to a material's linear output, as an 8-bit value. */
+const srgb8 = (linear: number): number => {
+  const value = Math.min(1, Math.max(0, linear));
+  return (value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055) * 255;
+};
+
+interface Delta {
+  /** RMSE of the RGB channels over the whole frame, 0..255 units. */
+  readonly frameRmse: number;
+  /** RMSE over the material's interior pixels only. */
+  readonly rmse: number;
+  /** Largest single-channel difference on an interior pixel. */
+  readonly maxDiff: number;
+  /** Interior pixels compared. */
+  readonly pixels: number;
+}
+
+/**
+ * Compares two frames of the same material. The headline number is the RMSE over the material's interior: the pixels
+ * that differ from the frame's own background on both back ends, less a one-pixel rim. Two things outside the
+ * material are left out of it, and both are still reported through `frameRmse`:
+ *   - the scene background itself differs between the back ends by up to 2 / 255 (#102040 reads 34,50,75 on WebGL2
+ *     and 36,49,76 on WebGPU here), which is a renderer difference and not a shader one;
+ *   - silhouette pixels are antialiased with different coverage by the two software rasterizers.
+ */
+function compare(a: Buffer, b: Buffer): Delta {
+  const material = (frame: Buffer): Uint8Array => {
+    const background = px(frame, 1, 1);
+    const mask = new Uint8Array(SIZE * SIZE);
+    for (let i = 0; i < SIZE * SIZE; i += 1) {
+      for (let c = 0; c < 3; c += 1) if (Math.abs(frame[i * 4 + c]! - background[c]!) > 4) mask[i] = 1;
+    }
+    return mask;
+  };
+  const inA = material(a);
+  const inB = material(b);
+  let frameSum = 0;
+  let sum = 0;
+  let maxDiff = 0;
+  let pixels = 0;
+  for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+    const i = y * SIZE + x;
+    let interior = x > 0 && y > 0 && x < SIZE - 1 && y < SIZE - 1;
+    for (let dy = -1; interior && dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
+      const n = (y + dy) * SIZE + x + dx;
+      if (!inA[n] || !inB[n]) interior = false;
+    }
+    if (interior) pixels += 1;
+    for (let c = 0; c < 3; c += 1) {
+      const diff = Math.abs(a[i * 4 + c]! - b[i * 4 + c]!);
+      frameSum += diff * diff;
+      if (!interior) continue;
+      sum += diff * diff;
+      if (diff > maxDiff) maxDiff = diff;
+    }
+  }
+  return { frameRmse: Math.sqrt(frameSum / (SIZE * SIZE * 3)), rmse: pixels ? Math.sqrt(sum / (pixels * 3)) : Number.POSITIVE_INFINITY, maxDiff, pixels };
+}
+
+async function run(page: Page, origin: string, id: string, backend: Backend): Promise<Decoded> {
+  const errors: string[] = [];
+  const onPageError = (error: Error): void => { errors.push(error.message); };
+  page.on("pageerror", onPageError);
+  // A scene without lights gets the cold-start look (floor, lights, grade); these frames must render as authored.
+  await page.goto(`${origin}/tests/browser/parity-tsl-webgpu-harness.html?a3d-cold-start-look=0`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__S12_TSL__ !== undefined, undefined, { timeout: 120_000 });
+  const result = await page.evaluate(async ([caseId, requested]) => {
+    try {
+      return await window.__S12_TSL__!.run(caseId!, requested as "webgl2" | "webgpu");
+    } catch (error) {
+      return { backend: "none", frames: {}, samples: {}, errors: [error instanceof Error ? error.stack ?? error.message : String(error)] };
+    }
+  }, [id, backend] as const) as TslCaseResult;
+  page.off("pageerror", onPageError);
+  mkdirSync(SHOTS, { recursive: true });
+  const frames: Record<string, Buffer> = {};
+  for (const [name, frame] of Object.entries(result.frames)) {
+    frames[name] = Buffer.from(frame.rgba, "base64");
+    writeFileSync(join(SHOTS, `${backend}-${id}-${name}.png`), Buffer.from(frame.png.split(",")[1]!, "base64"));
+  }
+  expect([...result.errors, ...errors], `${backend} ${id}`).toEqual([]);
+  expect(result.backend).toBe(backend);
+  return { frames, samples: result.samples };
+}
+
+/**
+ * Renders a case on both back ends. Every frame must match between them (interior RMSE at most `rmse`, 1 by default;
+ * whole-frame RMSE at most `frameRmse`), and every frame that carries CPU reference samples must match those on both
+ * back ends within `tolerance` (3 of 255 by default).
+ */
+async function both(page: Page, origin: string, id: string, limits: { readonly rmse?: number; readonly frameRmse?: number; readonly tolerance?: number } = {}): Promise<Record<Backend, Decoded>> {
+  const webgl2 = await run(page, origin, id, "webgl2");
+  const webgpu = await run(page, origin, id, "webgpu");
+  expect(Object.keys(webgpu.frames).sort()).toEqual(Object.keys(webgl2.frames).sort());
+  for (const name of Object.keys(webgl2.frames)) {
+    const delta = compare(webgl2.frames[name]!, webgpu.frames[name]!);
+    let referenceMaxError: number | undefined;
+    const samples = webgl2.samples[name.replace(/After$/, "")];
+    if (samples && !name.endsWith("After")) {
+      referenceMaxError = 0;
+      for (const sample of samples) {
+        const expected = sample.rgb.map(srgb8);
+        for (const backend of ["webgl2", "webgpu"] as const) {
+          const actual = mean((backend === "webgl2" ? webgl2 : webgpu).frames[name]!, sample.x, sample.y);
+          for (let c = 0; c < 3; c += 1) {
+            const error = Math.abs(actual[c]! - expected[c]!);
+            referenceMaxError = Math.max(referenceMaxError, error);
+            expect(error, `${id}/${name} ${backend} ${sample.label} channel ${c}: drew ${actual[c]!.toFixed(1)}, CPU reference ${expected[c]!.toFixed(1)}`).toBeLessThanOrEqual(limits.tolerance ?? 3);
+          }
+        }
+      }
+    }
+    report[`${id}/${name}`] = {
+      rmse: Number(delta.rmse.toFixed(4)), maxDiff: delta.maxDiff, pixels: delta.pixels, frameRmse: Number(delta.frameRmse.toFixed(4)),
+      ...(referenceMaxError !== undefined ? { referenceMaxError: Number(referenceMaxError.toFixed(3)) } : {})
+    };
+    // A mask that covers almost nothing would pass on no evidence.
+    expect(delta.pixels, `${id}/${name}: material interior pixels compared`).toBeGreaterThan(1500);
+    expect(delta.rmse, `${id}/${name}: WebGL2 and WebGPU differ inside the material (RMSE ${delta.rmse.toFixed(3)}, largest difference ${delta.maxDiff})`).toBeLessThanOrEqual(limits.rmse ?? 1);
+    expect(delta.frameRmse, `${id}/${name}: WebGL2 and WebGPU frames differ (whole-frame RMSE ${delta.frameRmse.toFixed(3)})`).toBeLessThanOrEqual(limits.frameRmse ?? 2);
+  }
+  return { webgl2, webgpu };
+}
+
+test.describe("parity: TSL node materials draw the same picture on WebGL2 and WebGPU", () => {
+  test.setTimeout(300_000);
+  let server: ExampleDevServer;
+  test.beforeAll(async () => { server = await startExampleDevServer(); });
+  test.afterAll(async () => {
+    await server.close();
+    mkdirSync(join(REPORT, ".."), { recursive: true });
+    writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);
+  });
+
+  test("a uv gradient lands the same way up on both back ends and matches the CPU value", async ({ page }) => {
+    const { webgl2, webgpu } = await both(page, server.origin, "uvGradient");
+    for (const frames of [webgl2.frames, webgpu.frames]) {
+      const frame = frames.gradient!;
+      // Red grows to the right, green grows upward (smaller y), blue is constant.
+      expect(mean(frame, 100, 64)[0] - mean(frame, 28, 64)[0]).toBeGreaterThan(120);
+      expect(mean(frame, 64, 28)[1] - mean(frame, 64, 100)[1]).toBeGreaterThan(120);
+      expect(Math.abs(mean(frame, 64, 64)[2] - srgb8(0.25))).toBeLessThan(3);
+      // Outside the quad the background is untouched: one flat colour, corner to corner.
+      expect(px(frame, 4, 4)).toEqual(px(frame, 123, 123));
+      expect(px(frame, 4, 4)).toEqual(px(frame, 64, 6));
+    }
+  });
+
+  test("arithmetic, common and transcendental functions match the CPU value on both back ends", async ({ page }) => {
+    await both(page, server.origin, "subsetMath");
+  });
+
+  test("position, normal and camera accessors match on both back ends", async ({ page }) => {
+    // The sphere's silhouette is antialiased differently by the two rasterizers, which shows in the whole-frame number.
+    const { webgl2, webgpu } = await both(page, server.origin, "subsetAccessors", { frameRmse: 4 });
+    for (const frames of [webgl2.frames, webgpu.frames]) {
+      // The sphere shows its world normal: +x is red on the right, +y is green on top, +z is blue in the centre.
+      const sphere = frames.sphere!;
+      expect(mean(sphere, 100, 64)[0]).toBeGreaterThan(mean(sphere, 28, 64)[0] + 100);
+      expect(mean(sphere, 64, 28)[1]).toBeGreaterThan(mean(sphere, 64, 100)[1] + 100);
+      expect(mean(sphere, 64, 64)[2]).toBeGreaterThan(245);
+    }
+  });
+
+  test("Fn, If, Loop and local variables run the same on both back ends", async ({ page }) => {
+    await both(page, server.origin, "controlFlow");
+  });
+
+  test("uniforms, a node-indexed uniform array and a runtime write reach both back ends", async ({ page }) => {
+    const { webgl2, webgpu } = await both(page, server.origin, "uniforms");
+    for (const frames of [webgl2.frames, webgpu.frames]) {
+      // After `setUniform("uFlag", false)` the select takes its white branch, so the frame saturates.
+      const before = mean(frames.uniforms!, 64, 64);
+      const after = mean(frames.uniformsAfter!, 64, 64);
+      // Before: tint * gain = (0.1, 0.3, 0.5) plus 0.4 of the green palette entry at the centre.
+      expect(Math.abs(before[0] - srgb8(0.1))).toBeLessThan(3);
+      expect(Math.abs(before[1] - srgb8(0.7))).toBeLessThan(3);
+      expect(after[0]).toBeGreaterThan(250);
+      expect(after[2]).toBeGreaterThan(250);
+    }
+  });
+
+  test("a texture node samples the same texels on both back ends", async ({ page }) => {
+    const { webgl2, webgpu } = await both(page, server.origin, "textures");
+    const near = (value: Rgb, target: Rgb): boolean => value.every((channel, index) => Math.abs(channel - target[index]!) < 6);
+    for (const frames of [webgl2.frames, webgpu.frames]) {
+      // The texture's first row is the bottom of the quad: red bottom left, green bottom right, blue top left, white top right.
+      const frame = frames.sampled!;
+      expect(near(mean(frame, 38, 90), [255, 0, 0]), `bottom left ${mean(frame, 38, 90)}`).toBe(true);
+      expect(near(mean(frame, 90, 90), [0, 255, 0]), `bottom right ${mean(frame, 90, 90)}`).toBe(true);
+      expect(near(mean(frame, 38, 38), [0, 0, 255]), `top left ${mean(frame, 38, 38)}`).toBe(true);
+      expect(near(mean(frame, 90, 38), [255, 255, 255]), `top right ${mean(frame, 90, 38)}`).toBe(true);
+      // uv * 0.5 keeps every fragment inside the first (red) texel.
+      expect(near(mean(frames.scaled!, 64, 64), [255, 0, 0]), `scaled ${mean(frames.scaled!, 64, 64)}`).toBe(true);
+    }
+  });
+
+  test("positionNode, emissiveNode, opacityNode and alphaTest behave the same on both back ends", async ({ page }) => {
+    // The sheared quad has slanted edges, antialiased differently by the two rasterizers (whole-frame number only).
+    const { webgl2, webgpu } = await both(page, server.origin, "outputs", { frameRmse: 4 });
+    for (const frames of [webgl2.frames, webgpu.frames]) {
+      // Displacement shears the quad: the top edge moves right, the bottom edge moves left.
+      const displaced = frames.displaced!;
+      expect(px(displaced, 122, 24)[0]).toBeGreaterThan(200);
+      expect(px(displaced, 20, 24)).toEqual(px(displaced, 1, 1));
+      expect(px(displaced, 6, 104)[0]).toBeGreaterThan(200);
+      expect(px(displaced, 108, 104)).toEqual(px(displaced, 1, 1));
+      // Emissive adds to the colour: red stays 0.2, green follows v.
+      const emissive = frames.emissive!;
+      expect(Math.abs(mean(emissive, 64, 64)[0] - srgb8(0.2))).toBeLessThan(3);
+      expect(mean(emissive, 64, 28)[1] - mean(emissive, 64, 100)[1]).toBeGreaterThan(120);
+      // The alpha test discards the left half (alpha = u < 0.5), leaving the blue background.
+      const cutout = frames.cutout!;
+      expect(px(cutout, 38, 64)[2]).toBeGreaterThan(245);
+      expect(px(cutout, 38, 64)[0]).toBeLessThan(10);
+      expect(px(cutout, 90, 64)[0]).toBeGreaterThan(245);
+      // Half-opaque red: more red than the background, less than opaque red, and the two back ends agree (RMSE above).
+      const blended = mean(frames.blended!, 64, 64);
+      expect(blended[0]).toBeGreaterThan(150);
+      expect(blended[0]).toBeLessThan(230);
+    }
+  });
+
+  test("a node material sorts against other geometry by depth on both back ends", async ({ page }) => {
+    // The green quad's edges fall between pixel centres and the two back ends antialias them differently (268 edge
+    // pixels here, up to 137 / 255 apart), so the frame comparison is loose and the pixel assertions below decide.
+    const { webgl2, webgpu } = await both(page, server.origin, "depth", { rmse: 12, frameRmse: 12 });
+    const red = (value: Rgb): boolean => value[0] > 245 && value[1] < 10 && value[2] < 10;
+    const green = (value: Rgb): boolean => value[0] < 10 && value[1] > 245 && value[2] < 10;
+    for (const [backend, frames] of [["webgl2", webgl2.frames], ["webgpu", webgpu.frames]] as const) {
+      for (const kind of ["fragmentOnly", "ownVertex"] as const) {
+        // In front of the probe the green quad covers its centre; behind it, the probe hides it completely.
+        expect(green(px(frames[`${kind}Front`]!, 64, 64)), `${backend} ${kind} front centre ${px(frames[`${kind}Front`]!, 64, 64)}`).toBe(true);
+        expect(red(px(frames[`${kind}Front`]!, 22, 64)), `${backend} ${kind} front edge ${px(frames[`${kind}Front`]!, 22, 64)}`).toBe(true);
+        expect(red(px(frames[`${kind}Behind`]!, 64, 64)), `${backend} ${kind} behind centre ${px(frames[`${kind}Behind`]!, 64, 64)}`).toBe(true);
+      }
+    }
+  });
+
+  test("time advances on both back ends", async ({ page }) => {
+    // `time` is each renderer's own wall clock, so a frame is compared with a later frame of the same back end.
+    for (const backend of ["webgl2", "webgpu"] as const) {
+      const { frames } = await run(page, server.origin, "time", backend);
+      const first = mean(frames.clock!, 64, 64);
+      const later = mean(frames.clockAfter!, 64, 64);
+      expect(Math.abs(first[2] - srgb8(0.5)), `${backend} constant channel`).toBeLessThan(3);
+      expect(Math.abs(later[2] - srgb8(0.5)), `${backend} constant channel`).toBeLessThan(3);
+      expect(Math.abs(first[0] - later[0]) + Math.abs(first[1] - later[1]), `${backend}: ${first} then ${later}`).toBeGreaterThan(8);
+    }
+  });
+});

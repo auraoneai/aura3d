@@ -931,7 +931,18 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     // Keep the established GLSL path for its imperative Fn/If/Loop surface.
     // New output channels and WGSL use the typed graph adapter.
     if (options.backend === "wgsl" || options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined) {
-      const migrated = migrateTslShaderGraph(options);
+      // r187 parity (s12): the TSL emitter writes WGSL too, so a `backend: "wgsl"` tree the graph adapter cannot
+      // express (Fn / If / Loop blocks, operations without a graph equivalent) takes the direct path, which used to
+      // be GLSL only. Trees the adapter accepts keep their established graph program.
+      const lit = options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined;
+      let migrated: ReturnType<typeof migrateTslShaderGraph>;
+      try {
+        migrated = migrateTslShaderGraph(options);
+      } catch (error) {
+        const outsideGraph = !lit && error instanceof Error && error.name === "ShaderGraphError" && /\blegacy-unsupported\b/.test(error.message);
+        if (!outsideGraph) throw error;
+        return materialNode(options);
+      }
       return shaderGraphMaterial({
         graph: migrated.graph,
         uniforms: migrated.uniforms,

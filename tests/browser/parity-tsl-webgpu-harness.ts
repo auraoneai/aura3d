@@ -1,0 +1,312 @@
+import { camera, createAuraApp, geometry, material, primitives, scene, texture, tsl } from "@aura3d/engine";
+
+/**
+ * three.js r187 parity, step 12: renders TSL node materials on a requested backend and returns the frames as raw RGBA,
+ * together with the CPU reference (`tsl.evaluate`) of the same node at a list of sample points. The spec compares the
+ * WebGL2 frame with the WebGPU frame and both with the reference. Every frame is 128 x 128, tone mapping and dither off.
+ */
+type Backend = "webgl2" | "webgpu";
+type Node = ReturnType<typeof tsl.vec3>;
+type NodeOptions = Parameters<typeof material.node>[0];
+interface Frame { readonly rgba: string; readonly png: string }
+interface Sample { readonly x: number; readonly y: number; readonly rgb: readonly number[]; readonly label: string }
+export interface TslCaseResult {
+  readonly backend: string;
+  readonly frames: Readonly<Record<string, Frame>>;
+  readonly samples: Readonly<Record<string, readonly Sample[]>>;
+  readonly errors: readonly string[];
+}
+
+declare global {
+  interface Window { __S12_TSL__?: { readonly cases: readonly string[]; run(id: string, backend: Backend): Promise<TslCaseResult> } }
+}
+
+const SIZE = 128;
+/**
+ * Not black: a black scene background clears to 0 on WebGL2 and to 6 / 255 on WebGPU (a background difference between
+ * the back ends that has nothing to do with the material), which would be counted against every frame.
+ */
+const BACKGROUND = "#102040";
+/** The quad spans x and y -1.2..1.2 in front of a 42 degree camera at z = 4: 13.98..114.02 px on a 128 px frame. */
+const QUAD_MIN = 64 - (1.2 / (4 * Math.tan((21 * Math.PI) / 180))) * 64;
+const QUAD_SPAN = SIZE - 2 * QUAD_MIN;
+
+interface Shot {
+  readonly options: NodeOptions;
+  readonly shape?: "quad" | "sphere";
+  readonly background?: string;
+  /** The node whose CPU value is the expected colour, and where to sample it (uv on the quad). */
+  readonly reference?: { readonly node: Node; readonly uvs: readonly (readonly [number, number, string?])[] };
+  /** Uniform writes applied after the first capture; the frame after them is returned as `<name>After`. */
+  readonly writes?: Readonly<Record<string, unknown>>;
+  /** Milliseconds to wait before the second capture. */
+  readonly pause?: number;
+  /** Adds an unlit green quad of half the size at this z (the probe is at z = 0, the camera at z = 4). */
+  readonly occluderZ?: number;
+}
+
+function quad(half = 1.2, z = 0) {
+  return geometry.dynamic({
+    positions: new Float32Array([-half, -half, z, half, -half, z, half, half, z, -half, half, z]),
+    normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
+    indices: [0, 1, 2, 0, 2, 3]
+  });
+}
+
+function data(width: number, height: number, bytes: readonly number[]) {
+  const handle = texture.data({ width, height, data: new Uint8Array(bytes), colorSpace: "linear" });
+  handle.minFilter = "nearest";
+  handle.magFilter = "nearest";
+  handle.generateMipmaps = false;
+  handle.wrapS = "clamp";
+  handle.wrapT = "clamp";
+  return handle;
+}
+
+async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; second?: Frame; errors: string[]; backend: string }> {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  document.body.append(canvas);
+  const surface = material.node(shot.options);
+  const node = shot.shape === "sphere"
+    ? primitives.sphere({ name: "probe", material: surface, size: 2 })
+    : geometry.custom(quad(), { name: "probe", material: surface });
+  let builder = scene().background(shot.background ?? BACKGROUND)
+    .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }) as never)
+    .add((node as { runtime(options: { id: string }): unknown }).runtime({ id: "probe" }) as never);
+  if (shot.occluderZ !== undefined) {
+    builder = builder.add(geometry.custom(quad(0.6, shot.occluderZ), { name: "occluder", material: material.basic({ color: "#00ff00" }) }) as never);
+  }
+  const app = createAuraApp(canvas, {
+    autoStart: false, resize: false, pixelRatio: 1, strict: true,
+    renderer: { qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw" },
+    output: { toneMapping: "none", dither: false },
+    scene: builder
+  } as never);
+  try {
+    await app.ready();
+    if (app.backend !== backend) throw new Error(`BACKEND_MISMATCH:${backend}:${String(app.backend)}`);
+    const capture = async (): Promise<Frame> => {
+      for (let i = 0; i < 3; i += 1) await app.stepAsync!(1 / 60);
+      const blob = await app.capture?.({ type: "png-blob" });
+      if (!(blob instanceof Blob)) throw new Error("CAPTURE_MISSING");
+      const bitmap = await createImageBitmap(blob);
+      const target = new OffscreenCanvas(SIZE, SIZE);
+      const context = target.getContext("2d");
+      if (!context) throw new Error("CAPTURE_2D_MISSING");
+      context.drawImage(bitmap, 0, 0, SIZE, SIZE);
+      bitmap.close();
+      const pixels = context.getImageData(0, 0, SIZE, SIZE).data;
+      let binary = "";
+      for (let i = 0; i < pixels.length; i += 1) binary += String.fromCharCode(pixels[i]!);
+      const reader = new FileReader();
+      const png = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      return { rgba: btoa(binary), png };
+    };
+    const frame = await capture();
+    let second: Frame | undefined;
+    if (shot.writes) {
+      const handle = (app as unknown as { nodes: { require(id: string): { setUniform?(name: string, value: unknown): void } } }).nodes.require("probe");
+      if (!handle.setUniform) throw new Error("SET_UNIFORM_MISSING");
+      for (const [name, value] of Object.entries(shot.writes)) handle.setUniform(name, value);
+      if (shot.pause) await new Promise((resolve) => setTimeout(resolve, shot.pause));
+      second = await capture();
+    }
+    const errors = (app.diagnostics().errors ?? []).map(String);
+    return { frame, ...(second ? { second } : {}), errors, backend: String(app.backend) };
+  } finally {
+    app.dispose();
+    canvas.remove();
+  }
+}
+
+/**
+ * CPU reference of `node` near each requested uv of the quad. The uv is snapped to the centre of the pixel it lands
+ * on, and the node is evaluated there: the spec reads the mean of a 5 x 5 block around that pixel, which equals the
+ * centre value for anything linear across the block.
+ */
+function referenceSamples(reference: NonNullable<Shot["reference"]>): Sample[] {
+  return reference.uvs.map(([requestedU, requestedV, label]) => {
+    const x = Math.floor(QUAD_MIN + requestedU * QUAD_SPAN);
+    const y = Math.floor(SIZE - QUAD_MIN - requestedV * QUAD_SPAN);
+    const u = (x + 0.5 - QUAD_MIN) / QUAD_SPAN;
+    const v = (SIZE - QUAD_MIN - (y + 0.5)) / QUAD_SPAN;
+    const value = tsl.evaluate(reference.node, {
+      uv: [u, v],
+      positionLocal: [-1.2 + 2.4 * u, -1.2 + 2.4 * v, 0],
+      positionWorld: [-1.2 + 2.4 * u, -1.2 + 2.4 * v, 0],
+      normalLocal: [0, 0, 1],
+      normalWorld: [0, 0, 1],
+      cameraPosition: [0, 0, 4],
+      time: 0
+    }).value;
+    return { x, y, rgb: [value[0]!, value[1]!, value[2]!], label: label ?? `uv(${requestedU},${requestedV})` };
+  });
+}
+
+/**
+ * A 5 x 5 grid of uv points away from the quad's edges and away from 0.25, 0.5 and 0.75, where the cases below place
+ * their discontinuities: a sample is the mean of a 5 x 5 pixel block, which must not straddle a step.
+ */
+const AXIS = [0.12, 0.3, 0.45, 0.7, 0.88] as const;
+const GRID: readonly (readonly [number, number])[] = AXIS.flatMap((x) => AXIS.map((y) => [x, y] as const));
+
+/**
+ * Packs several vec3 expressions into one material: the quad is cut into vertical bands, band `i` shows `nodes[i]`.
+ * Each band is sampled at its centre at three heights (0.2, 0.45 and 0.8, clear of the steps at 0.25, 0.5 and 0.75), so
+ * every expression is checked against its CPU value.
+ */
+function bands(nodes: readonly (readonly [string, Node])[]): Shot {
+  const count = nodes.length;
+  const band = tsl.floor(tsl.uv().x.mul(count));
+  let colorNode = nodes[count - 1]![1];
+  for (let i = count - 2; i >= 0; i -= 1) colorNode = tsl.select(tsl.lessThan(band, i + 0.5), nodes[i]![1], colorNode);
+  return {
+    options: { colorNode },
+    reference: {
+      node: colorNode,
+      uvs: nodes.flatMap(([label], i) => [0.2, 0.45, 0.8].map((v) => [(i + 0.5) / count, v, `${label} at v=${v}`] as const))
+    }
+  };
+}
+
+const uv = () => tsl.uv();
+const u = () => tsl.uv().x;
+const v = () => tsl.uv().y;
+
+const CASES: Record<string, () => Record<string, Shot>> = {
+  /** The uv gradient: red grows to the right, green grows upward. Fixes the orientation every other case relies on. */
+  uvGradient: () => {
+    const node = tsl.vec3(uv(), 0.25);
+    return { gradient: { options: { colorNode: node }, reference: { node, uvs: GRID } } };
+  },
+  /** The arithmetic and common functions of the subset that existed before this step, one band each. */
+  subsetMath: () => ({
+    arithmetic: bands([
+      ["add", tsl.vec3(u().add(0.25), v().sub(0.25), tsl.mul(u(), v()))],
+      ["div/mod", tsl.vec3(tsl.div(v(), 2), tsl.mod(v().mul(3), 1), tsl.mod(v().mul(-3), 1))],
+      ["pow/sqrt", tsl.vec3(tsl.pow(v(), 2), tsl.sqrt(v()), tsl.pow(v(), 0.5))],
+      ["min/max", tsl.vec3(tsl.min(v(), 0.5), tsl.max(v(), 0.5), tsl.clamp(v(), 0.25, 0.75))],
+      ["mix/step", tsl.vec3(tsl.mix(0.2, 0.9, v()), tsl.step(0.5, v()), tsl.smoothstep(0.2, 0.8, v()))],
+      ["abs/sign", tsl.vec3(tsl.abs(v().sub(0.5)), tsl.sign(v().sub(0.5)).mul(0.5).add(0.5), tsl.negate(v()).add(1))],
+      ["floor/ceil", tsl.vec3(tsl.floor(v().mul(4)).div(4), tsl.ceil(v().mul(4)).div(4), tsl.fract(v().mul(4)))],
+      ["sat/oneMinus", tsl.vec3(tsl.saturate(v().mul(2).sub(0.5)), tsl.oneMinus(v()), tsl.clamp(v()))]
+    ]),
+    transcendental: bands([
+      ["sin/cos", tsl.vec3(tsl.sin(v().mul(3)).mul(0.5).add(0.5), tsl.cos(v().mul(3)).mul(0.5).add(0.5), tsl.tan(v()).mul(0.5))],
+      ["exp/log", tsl.vec3(tsl.exp(v()).div(3), tsl.log(v().add(1)), tsl.atan2(v(), 0.5).div(2))],
+      ["dot/len", tsl.vec3(tsl.dot(tsl.vec3(v(), 0.5, 0.25), tsl.vec3(0.5, 0.5, 0.5)), tsl.length(tsl.vec2(v(), 0.3)), tsl.distance(tsl.vec2(v(), 0), tsl.vec2(0, 0.4)))],
+      ["cross/norm", tsl.cross(tsl.vec3(v(), 0.2, 0.1), tsl.vec3(0.1, 0.9, 0.3)).mul(0.5).add(0.5).mul(tsl.normalize(tsl.vec3(v().add(0.2), 0.5, 0.5)))],
+      ["compare", tsl.vec3(
+        tsl.select(tsl.and(tsl.greaterThan(v(), 0.3), tsl.lessThan(v(), 0.7)), 1, 0.1),
+        tsl.select(tsl.or(tsl.lessThanEqual(v(), 0.3), tsl.greaterThanEqual(v(), 0.7)), 0.8, 0.2),
+        tsl.select(tsl.not(tsl.greaterThan(v(), 0.5)), 0.6, 0.3))],
+      ["int", tsl.vec3(tsl.float(tsl.int(v().mul(4))).div(4), tsl.float(tsl.int(v().mul(4)).mul(2)).div(8), tsl.float(tsl.add(tsl.int(v().mul(3)), 1)).div(4))]
+    ])
+  }),
+  /** Position, normal and camera accessors that existed before this step. */
+  subsetAccessors: () => {
+    const node = tsl.vec3(
+      tsl.positionLocal.x.mul(0.4).add(0.5),
+      tsl.positionWorld.y.mul(0.4).add(0.5),
+      tsl.normalWorld.z.mul(tsl.normalLocal.z).mul(tsl.cameraPosition.z).div(8));
+    return {
+      quad: { options: { colorNode: node }, reference: { node, uvs: GRID } },
+      // No CPU reference for the sphere: the two back ends are compared with each other.
+      sphere: { options: { colorNode: tsl.normalWorld.mul(0.5).add(0.5) }, shape: "sphere" }
+    };
+  },
+  /** `Fn`, `If`, `Loop`, local variables and compound assignment. */
+  controlFlow: () => {
+    const node = tsl.Fn(() => {
+      const acc = tsl.vec3(0, 0, 0).toVar();
+      tsl.Loop(4, ({ i }) => {
+        tsl.If(tsl.float(i).lessThan(u().mul(4)), () => { acc.addAssign(tsl.vec3(0.25, 0.1, 0)); })
+          .ElseIf(tsl.greaterThan(v(), 0.5), () => { acc.addAssign(tsl.vec3(0, 0, 0.2)); })
+          .Else(() => { acc.mulAssign(0.5); });
+      });
+      return acc;
+    })();
+    return { loop: { options: { colorNode: node }, reference: { node, uvs: GRID } } };
+  },
+  /** A named uniform, a uniform array indexed by a node, and a runtime write. */
+  uniforms: () => {
+    const tint = tsl.uniform([0.2, 0.6, 1], { name: "uTint" });
+    const gain = tsl.uniform(0.5, { name: "uGain" });
+    const flag = tsl.uniform(true, { name: "uFlag" });
+    const steps = tsl.uniform(3, { name: "uSteps", type: "int" });
+    const palette = tsl.uniformArray([[1, 0, 0], [0, 1, 0], [0, 0, 1]], "vec3", { name: "uPalette" });
+    const node = tsl.select(flag, tint.mul(gain), tsl.vec3(1, 1, 1)).add(palette.element(tsl.int(u().mul(steps))).mul(0.4));
+    return {
+      uniforms: {
+        options: { colorNode: node },
+        reference: { node, uvs: GRID },
+        writes: { uGain: 1, uFlag: false }
+      }
+    };
+  },
+  /** A texture sampled with a node uv: a 2 x 2 texture, red / green on the bottom row and blue / white on the top. */
+  textures: () => {
+    const map = data(2, 2, [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]);
+    return {
+      sampled: { options: { colorNode: tsl.texture(map, uv(), { name: "uMap" }).rgb } },
+      scaled: { options: { colorNode: tsl.texture(map, uv().mul(0.5), { name: "uMap" }).rgb.mul(tsl.vec3(1, 0.5, 0.5)) } }
+    };
+  },
+  /** Vertex displacement through `positionNode`, emissive, opacity and the alpha test. */
+  outputs: () => ({
+    displaced: { options: { positionNode: tsl.positionLocal.add(tsl.vec3(tsl.positionLocal.y.mul(0.4), 0, 0)), colorNode: tsl.vec3(1, 1, 1) } },
+    emissive: { options: { colorNode: tsl.vec3(0.2, 0, 0), emissiveNode: tsl.vec3(0, v(), 0.5) } },
+    cutout: { options: { colorNode: tsl.vec4(1, 0, 0, u()), alphaTest: 0.5 }, background: "#0000ff" },
+    blended: { options: { colorNode: tsl.vec3(1, 0, 0), opacityNode: tsl.float(0.5), transparent: true } }
+  }),
+  /**
+   * Depth: a node material must sort against other geometry by distance, not by draw order. The probe is red; a
+   * smaller green quad sits in front of it (visible) or behind it (hidden). `fragmentOnly` keeps the default vertex
+   * stage, `displaced` supplies its own through `positionNode`.
+   */
+  depth: () => {
+    const red = tsl.vec3(1, 0, 0);
+    const own = tsl.positionLocal.add(tsl.vec3(0, 0, 0));
+    return {
+      fragmentOnlyFront: { options: { colorNode: red }, occluderZ: 1 },
+      fragmentOnlyBehind: { options: { colorNode: red }, occluderZ: -1 },
+      ownVertexFront: { options: { colorNode: red, positionNode: own.mul(tsl.uniform(1, { name: "uScale" })) }, occluderZ: 1 },
+      ownVertexBehind: { options: { colorNode: red, positionNode: own.mul(tsl.uniform(1, { name: "uScale" })) }, occluderZ: -1 }
+    };
+  },
+  /**
+   * `time` is the renderer's frame clock (wall-clock seconds), so its value is not fixed: the case captures twice, with
+   * an empty write in between, and the spec checks that the two frames differ. Two periods, so both cannot repeat.
+   */
+  time: () => ({
+    clock: { options: { colorNode: tsl.vec3(tsl.fract(tsl.time.mul(4)), tsl.fract(tsl.time.mul(1.7)), 0.5) }, writes: {}, pause: 120 }
+  })
+};
+
+window.__S12_TSL__ = {
+  cases: Object.keys(CASES),
+  async run(id, backend) {
+    if (backend === "webgpu") {
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      if (!await gpu?.requestAdapter()) throw new Error("WEBGPU_ADAPTER_MISSING");
+    }
+    const frames: Record<string, Frame> = {};
+    const samples: Record<string, readonly Sample[]> = {};
+    const errors: string[] = [];
+    for (const [name, shot] of Object.entries(CASES[id]!())) {
+      const result = await render(backend, shot);
+      frames[name] = result.frame;
+      if (result.second) frames[`${name}After`] = result.second;
+      if (shot.reference) samples[name] = referenceSamples(shot.reference);
+      errors.push(...result.errors.map((error) => `${name}: ${error}`));
+      if (result.backend !== backend) errors.push(`${name}: drew on ${result.backend}`);
+    }
+    return { backend, frames, samples, errors };
+  }
+};
