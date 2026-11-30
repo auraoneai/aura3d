@@ -52,7 +52,7 @@ function rowsOf(parts) {
         scene, arm,
         frameMs: run.totalMs.median, frameP95Ms: run.totalMs.p95, cpuMs: run.cpuMs.median, firstFrameMs: run.ttffMs?.median ?? null,
         draws: run.perFrame.draws, triangles: run.perFrame.tris,
-        heapMbAfterGc: run.memory?.heapMbAfterGc ?? null, garbageKbPerFrame: run.memory?.garbageKbPerFrame ?? null,
+        heapMbAfterGc: run.memory?.heapMbAfterGc ?? null, garbageKbPerFrame: run.memory?.garbageKbPerFrame ?? null, windowKbPerFrame: run.memory?.windowKbPerFrame ?? null,
         firstLoadJsGzipBytes: run.firstLoadJs?.gzipBytes ?? null, firstLoadJsFiles: run.firstLoadJs?.files ?? null,
         rmseVsThreeMsaa: image ? [image.rmseA, image.rmseB] : null,
         meanLuma: image ? image.meanLuma : arm === REF && refLuma ? refLuma : null,
@@ -122,9 +122,9 @@ out.push(failed.length ? `- **Apps that failed: ${failed.map((r) => `${r.scene}/
 out.push("");
 
 out.push("## Timing, draw work and memory", "");
-out.push("`three-msaa` is the equal-work arm for both Aura3D arms (Aura3D renders into 4x multisampled targets). Heap is the used JS heap after a forced collection; garbage is the median heap growth per frame over the frames in which V8 did not collect.", "");
-table(["Scene", "Arm", "Frame ms (median)", "CPU ms", "First frame ms", "Draw calls", "Triangles", "Heap MB after GC", "Garbage KB / frame"],
-  rows.filter((r) => !r.failed).map((r) => [TITLES[r.scene], `\`${r.arm}\``, num(r.frameMs), num(r.cpuMs), num(r.firstFrameMs), num(r.draws, 0), num(r.triangles, 0), num(r.heapMbAfterGc, 2), num(r.garbageKbPerFrame)]));
+out.push("`three-msaa` is the equal-work arm for both Aura3D arms (Aura3D renders into 4x multisampled targets). Heap is the used JS heap after a forced collection. Garbage is the median heap growth per frame over the frames in which V8 did not collect. The window column is (heap after the frames minus heap before) / frames, the older method: V8 collects inside the window, so it under-reports heavy allocators and is shown only to compare with older results.", "");
+table(["Scene", "Arm", "Frame ms (median)", "CPU ms", "First frame ms", "Draw calls", "Triangles", "Heap MB after GC", "Garbage KB / frame", "Window KB / frame"],
+  rows.filter((r) => !r.failed).map((r) => [TITLES[r.scene], `\`${r.arm}\``, num(r.frameMs), num(r.cpuMs), num(r.firstFrameMs), num(r.draws, 0), num(r.triangles, 0), num(r.heapMbAfterGc, 2), num(r.garbageKbPerFrame), num(r.windowKbPerFrame)]));
 
 out.push("## Image comparison against `three-msaa`", "");
 out.push("RMSE over the RGB bytes of the two frames on a 0 to 1 scale, at the same frame index (capture A / capture B: frames 25 and 85 after load; forest 10 and 21; skinned character 25 and 280). The `three` row is the noise floor: the same three.js scene without MSAA. Mean luma is on a 0 to 255 scale.", "");
