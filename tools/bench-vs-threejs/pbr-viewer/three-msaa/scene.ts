@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -21,7 +21,7 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
   const camera = new THREE.PerspectiveCamera(40, 640 / 360, 0.1, 100);
   camera.position.set(4.5, 2.2, 5.5);
 
-  const hdr = await new RGBELoader().loadAsync("env.hdr");
+  const hdr = await new HDRLoader().loadAsync("env.hdr");
   scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(hdr).texture;
   hdr.dispose();
   scene.environmentIntensity = 0.7;
