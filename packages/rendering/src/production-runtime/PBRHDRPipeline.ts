@@ -18,6 +18,7 @@ import {
   type CubemapPMREMShaderContract
 } from "./environment/PMREMGenerator";
 import { rendererQrFlags } from "../renderer/FrameGraph";
+import { orientRadiancePixels, parseRadianceResolution } from "./RadianceResolution";
 
 // PRD-02 §phase-3: under A3D_QR_LIGHTING the C-09 probe supplies the IBL — the
 // legacy 0.08 fill-lighting fudge is disabled (ambient intensity 0) and the
@@ -123,24 +124,24 @@ const CUBE_TEXTURE_FACES: readonly TextureCubeFace[] = ["px", "nx", "py", "ny", 
 export function parseProductionRadianceHDR(buffer: ArrayBuffer | Uint8Array): ProductionRadianceHDR {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const headerProbe = new TextDecoder("ascii").decode(bytes.slice(0, Math.min(bytes.length, 4096)));
-  const resolutionMatch = /(^|\n)-Y\s+(\d+)\s+\+X\s+(\d+)\s*\n/.exec(headerProbe);
+  // Every pixel order a Radiance resolution line can declare; the pixels are returned top row first, left to right.
+  const resolution = parseRadianceResolution(headerProbe);
   if (!/^#\?RADIANCE/m.test(headerProbe) && !/^#\?RGBE/m.test(headerProbe)) {
     throw new Error("Production HDR parser requires a Radiance/RGBE header.");
   }
   if (!/FORMAT=32-bit_rle_rgbe/.test(headerProbe)) {
     throw new Error("Production HDR parser requires FORMAT=32-bit_rle_rgbe.");
   }
-  if (!resolutionMatch || resolutionMatch.index === undefined) {
+  if (!resolution) {
     throw new Error("Production HDR parser could not find -Y +X resolution.");
   }
-  const height = Number(resolutionMatch[2]);
-  const width = Number(resolutionMatch[3]);
+  const { width, height } = resolution;
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0 ||
       width * height > 16_777_216) {
     throw new Error("Production HDR parser found invalid or over-limit dimensions.");
   }
-  const dataOffset = resolutionMatch.index + resolutionMatch[0].length;
-  const rgbe = decodeRadianceRle(bytes.subarray(dataOffset), width, height);
+  const dataOffset = resolution.dataOffset;
+  const rgbe = orientRadiancePixels(decodeRadianceRle(bytes.subarray(dataOffset), resolution.scanlineLength, resolution.scanlineCount), resolution);
   return {
     width,
     height,
