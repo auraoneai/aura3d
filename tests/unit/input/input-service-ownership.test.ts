@@ -75,19 +75,50 @@ function walk(directory: string, out: string[] = []): string[] {
  */
 const ATTACH_PATTERN = /addEventListener\(\s*["'`]key(?:down|up)["'`]|\[\s*["'`]key(?:down|up)["'`]\s*,/;
 
+/**
+ * The source with its comment lines removed: lines that start with `*`, `/*` or `//`. A JSDoc `@example` that
+ * shows an app calling `window.addEventListener("keydown", ...)` attaches nothing, and six such examples made
+ * this test name files that own no listener. Only whole comment lines are dropped, so code is never hidden:
+ * a listener attached on a line that also carries a trailing comment is still seen.
+ */
+function withoutCommentLines(source: string): string {
+  return source.split("\n").filter((line) => !/^\s*(?:\*|\/\*|\/\/)/.test(line)).join("\n");
+}
+
+function attachesKeyboardListener(source: string): boolean {
+  return ATTACH_PATTERN.test(withoutCommentLines(source));
+}
+
 describe("input service ownership (WS-3.1)", () => {
   it("only enumerated owners attach a keyboard listener inside packages/", () => {
     const offenders: string[] = [];
     for (const file of walk(join(ROOT, "packages"))) {
       const relative = file.slice(ROOT.length + 1);
       const source = readFileSync(file, "utf8");
-      if (!ATTACH_PATTERN.test(source)) continue;
+      if (!attachesKeyboardListener(source)) continue;
       if (LEGITIMATE_KEYBOARD_OWNERS[relative] === undefined) offenders.push(relative);
     }
     expect(
       offenders,
       "a new keyboard listener must be justified in LEGITIMATE_KEYBOARD_OWNERS, or routed through the runtime input service"
     ).toEqual([]);
+  });
+
+  it("sees a listener in code and ignores one that appears only in a documentation comment", () => {
+    const example = [
+      "/**",
+      " * @example",
+      ' * window.addEventListener("keydown", (ev) => shell.keydown(ev));',
+      " */",
+      "export function mount(): void {}"
+    ].join("\n");
+    expect(attachesKeyboardListener(example)).toBe(false);
+    expect(attachesKeyboardListener('// window.addEventListener("keyup", stop);')).toBe(false);
+    // Code is still seen: a plain call, a call with a trailing comment, and the table-driven spelling.
+    expect(attachesKeyboardListener('window.addEventListener("keydown", onKey);')).toBe(true);
+    expect(attachesKeyboardListener('  target.addEventListener("keyup", onKey); // released')).toBe(true);
+    expect(attachesKeyboardListener('const table = [\n  ["keydown", onKey],\n];')).toBe(true);
+    expect(attachesKeyboardListener(`${example}\nwindow.addEventListener("keydown", onKey);`)).toBe(true);
   });
 
   it("every enumerated owner still exists and still attaches, so the list cannot rot", () => {
@@ -98,7 +129,7 @@ describe("input service ownership (WS-3.1)", () => {
      */
     for (const [relative, justification] of Object.entries(LEGITIMATE_KEYBOARD_OWNERS)) {
       const source = readFileSync(join(ROOT, relative), "utf8");
-      expect(ATTACH_PATTERN.test(source), `${relative} no longer attaches a keyboard listener; remove its entry`).toBe(true);
+      expect(attachesKeyboardListener(source), `${relative} no longer attaches a keyboard listener; remove its entry`).toBe(true);
       expect(justification.length, `${relative} needs a real justification`).toBeGreaterThan(40);
     }
   });
