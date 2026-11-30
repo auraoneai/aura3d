@@ -61,7 +61,19 @@ const optIn = (win: EvidenceGlobal): boolean => {
   return false;
 };
 
-/** rAF ring buffer of frame durations feeding the built-in `perf` section. */
+/**
+ * rAF ring buffer of frame durations feeding the built-in `perf` section.
+ * `capacity` is how many recent samples are kept (default 240). `summary()` sorts the kept samples, so call it
+ * when the numbers are read, not every frame.
+ * @example
+ * ```ts
+ * import { createPerfRing } from "@aura3d/engine/game";
+ *
+ * const perf = createPerfRing();
+ * for (const frameMs of [16, 16, 17, 33, 16]) perf.record(frameMs);
+ * console.log(perf.summary()); // { frames: 5, p50: 16, p95: 33 }
+ * ```
+ */
 export function createPerfRing(capacity = 240): { record(ms: number): void; summary(): { frames: number; p50: number | null; p95: number | null } } {
   const ring = new Float32Array(capacity);
   let head = 0;
@@ -130,6 +142,26 @@ function installEvidenceProperty(
   };
 }
 
+/**
+ * Publishes `window.__AURA3D_GAME_EVIDENCE__[id]` for test tools: an object with `id`, `collectedAt`, `optIn` and
+ * `sections`. A section's collector runs only when that section is read, and only when the page opted in with
+ * `?evidence=1` or `window.__AURA3D_EVIDENCE_OPT_IN__ = true`; otherwise `sections` is empty, so it costs nothing
+ * in normal play. Reads within 250 ms share one snapshot. `legacyGlobals` adds window aliases for the same object
+ * (the beacon and evidence names are reserved and throw). `dispose()` removes this game's entry and aliases. Outside a browser it
+ * does nothing. `createGame` installs one for you.
+ * @example
+ * ```ts
+ * import { installEvidenceChannel } from "@aura3d/engine/game";
+ *
+ * const run = { score: 0, wave: 1 };
+ * const channel = installEvidenceChannel({
+ *   id: "arena",
+ *   builtins: { run: () => ({ score: run.score, wave: run.wave }) } // read lazily, only on an opted-in page
+ * });
+ * // A test page opened with ?evidence=1 reads: window.__AURA3D_GAME_EVIDENCE__.arena.sections.run
+ * window.addEventListener("pagehide", () => channel.dispose());
+ * ```
+ */
 export function installEvidenceChannel(options: EvidenceChannelInstall): { dispose(): void } {
   const win = (options.win ??
     (typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : undefined)) as

@@ -5,21 +5,48 @@
 import type { HudDocument } from "../../hud/dom.js";
 import { createMenu, type MenuHandle } from "./menu.js";
 
+/** One row of the results screen: which value to show, its label, and how to format it (default: rounded to two decimals). */
 export interface ResultsFieldSpec {
   readonly id: string;
   readonly label: string;
   readonly format?: (v: number) => string;
 }
 
+/** What the results screen shows: its rows, an optional best-score rule and its buttons. */
 export interface ResultsSpec {
   readonly fields: readonly ResultsFieldSpec[];
+  /**
+   * Track a personal best: `key` is the field id to compare and `compare` says whether higher (`"max"`) or lower
+   * (`"min"`) is better. Needs storage.
+   */
   readonly best?: { readonly key: string; readonly compare: "max" | "min" };
+  /** Buttons to offer, in order. Default `["retry", "title"]`. */
   readonly actions?: readonly ("retry" | "title" | "next")[];
+  /** Heading of the screen. Default "Results". */
   readonly title?: string;
 }
 
 const ACTION_LABEL: Record<string, string> = { retry: "Retry", title: "Title", next: "Next" };
 
+/**
+ * An end-of-run screen: one row per field, then the action buttons. `setResults(values)` fills the rows (fields
+ * with no value are skipped), saves a new best when `spec.best` and `storage` are set, and returns true when this
+ * run is a new best. Created hidden and unattached, like every menu.
+ * @example
+ * ```ts
+ * import { createResultsMenu, type HudDocument } from "@aura3d/engine/game";
+ *
+ * const results = createResultsMenu(document as unknown as HudDocument, {
+ *   spec: { fields: [{ id: "score", label: "Score" }, { id: "time", label: "Time", format: (v) => `${v.toFixed(1)} s` }], best: { key: "score", compare: "max" } },
+ *   storage: localStorage, bestKey: "a3g:arena:best:v1",
+ *   onAction: (action) => console.log(action) // "retry" or "title"
+ * });
+ * document.body.appendChild(results.el as unknown as HTMLElement);
+ * const newBest = results.setResults({ score: 1200, time: 42.25 });
+ * results.show();
+ * console.log(newBest);
+ * ```
+ */
 export function createResultsMenu(
   doc: HudDocument,
   opts: {

@@ -27,6 +27,11 @@ export type HudThemePreset =
   | "ink-scroll"
   | "sky-expedition";
 
+/**
+ * A HUD theme as CSS custom properties: `--a3g-font`, `--a3g-fg`, `--a3g-accent`, `--a3g-bg` and so on, each a CSS
+ * value. Pass one as `theme` to use your own colours; a custom record replaces the preset entirely, so spread a
+ * preset from `HUD_THEMES` first to keep the keys you do not change.
+ */
 export type HudThemeVars = Readonly<Record<`--a3g-${string}`, string>>;
 
 /** One licensed WOFF2 web cut the theme system ships in `packages/game/src/fonts/`. */
@@ -64,6 +69,11 @@ const FONT_DOMAINE_DISPLAY = '"A3G Domaine Display", "Domaine Display", Georgia,
 // Open, soft geometric sans with a real Bold; tabular figures (sky-expedition).
 const FONT_ROOBERT = '"A3G Roobert", "Roobert", Arial, sans-serif';
 
+/**
+ * The built-in HUD themes, each a full set of `--a3g-*` CSS custom properties (font stacks, text, accent,
+ * warning and danger colours, panel background, edge, glow and corner radius). Frozen. Name one as
+ * `hud.theme`, or spread one and override keys for a custom theme.
+ */
 export const HUD_THEMES: Readonly<Record<HudThemePreset, HudThemeVars>> = Object.freeze({
   "arcade-neon": {
     "--a3g-font": FONT_AEONIK_FONO,
@@ -248,6 +258,13 @@ function leadFamily(stack: string): string {
  * The faces one theme needs (its `--a3g-font` and `--a3g-font-display`
  * families), in `HUD_FONT_FACES` order: the files a game copies into its app
  * folder and passes to `registerGameFonts`.
+ * @example
+ * ```ts
+ * import { hudThemeFontFaces } from "@aura3d/engine/game";
+ *
+ * const faces = hudThemeFontFaces("motorsport");
+ * console.log(faces.map((face) => face.file)); // ["national-2-narrow-400.woff2", "national-2-narrow-700.woff2"]
+ * ```
  */
 export function hudThemeFontFaces(theme: HudThemePreset): readonly HudFontFace[] {
   const vars = HUD_THEMES[theme];

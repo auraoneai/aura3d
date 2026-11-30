@@ -6,17 +6,26 @@
 import type { HudDocument, HudElement } from "../../hud/dom.js";
 import { createMenu, type MenuHandle } from "./menu.js";
 
+/** The audio buses the settings menu shows a volume slider for, in display order. */
 export const AUDIO_BUSES = ["master", "music", "sfx", "ui", "ambience", "voice"] as const;
+/** The name of one audio bus with a volume setting. */
 export type AudioBus = (typeof AUDIO_BUSES)[number];
 
+/** A player's saved preferences for one game, as stored by {@link saveSettings}. */
 export interface GameSettings {
+  /** Volume per bus, 0 to 1. A bus that is absent has never been changed (treat it as 1). */
   volume: Partial<Record<AudioBus, number>>;
   reducedMotion?: boolean;
   reducedFlash?: boolean;
   highContrast?: boolean;
+  /** Name of the chosen quality tier, one of the `qualityTiers` given to the menu. */
   quality?: string;
 }
 
+/**
+ * Callbacks the settings menu calls when the player changes something, so the game can apply it at once. Each is
+ * optional; the menu saves the value either way.
+ */
 export interface SettingsActions {
   setBusVolume?(bus: AudioBus, v: number): void;
   setReducedMotion?(on: boolean): void;
@@ -25,15 +34,38 @@ export interface SettingsActions {
   setQuality?(tier: string): void;
 }
 
+/** The two `Storage` methods settings use. `localStorage` fits; so does an in-memory object in tests. */
 export interface SettingsStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 
+/**
+ * The storage key a game's settings are saved under: `a3g:<gameId>:settings:v1`.
+ * @example
+ * ```ts
+ * import { settingsKey } from "@aura3d/engine/game";
+ *
+ * const key = settingsKey("arena"); // "a3g:arena:settings:v1"
+ * localStorage.removeItem(key); // reset this game's saved settings
+ * ```
+ */
 export function settingsKey(gameId: string): string {
   return `a3g:${gameId}:settings:v1`;
 }
 
+/**
+ * Reads a game's saved settings. Returns `{ volume: {} }` when there is no storage, nothing saved, or the saved
+ * text does not parse; it never throws.
+ * @example
+ * ```ts
+ * import { loadSettings } from "@aura3d/engine/game";
+ *
+ * const settings = loadSettings(localStorage, "arena");
+ * const musicVolume = settings.volume.music ?? 1;
+ * console.log(musicVolume, settings.reducedMotion === true);
+ * ```
+ */
 export function loadSettings(storage: SettingsStorage | undefined, gameId: string): GameSettings {
   if (!storage) return { volume: {} };
   try {
@@ -46,6 +78,17 @@ export function loadSettings(storage: SettingsStorage | undefined, gameId: strin
   }
 }
 
+/**
+ * Writes a game's settings as JSON under {@link settingsKey}, replacing what was there. A storage failure (private
+ * mode, quota) is swallowed, and with no storage it does nothing.
+ * @example
+ * ```ts
+ * import { loadSettings, saveSettings } from "@aura3d/engine/game";
+ *
+ * const settings = loadSettings(localStorage, "arena");
+ * saveSettings(localStorage, "arena", { ...settings, volume: { ...settings.volume, music: 0.4 } });
+ * ```
+ */
 export function saveSettings(storage: SettingsStorage | undefined, gameId: string, s: GameSettings): void {
   try {
     storage?.setItem(settingsKey(gameId), JSON.stringify(s));
@@ -65,6 +108,24 @@ function row(doc: HudDocument, label: string): { li: HudElement; ctl: HudElement
   return { li, ctl };
 }
 
+/**
+ * A settings menu with a volume slider per audio bus, reduced-motion, reduced-flash and high-contrast switches,
+ * and a quality selector when `qualityTiers` is given. Each change calls the matching action and saves at once;
+ * `settings()` returns the current values. The saved settings are read once, when the menu is created.
+ * @example
+ * ```ts
+ * import { createSettingsMenu, type HudDocument } from "@aura3d/engine/game";
+ *
+ * const menu = createSettingsMenu(document as unknown as HudDocument, {
+ *   gameId: "arena", storage: localStorage, qualityTiers: ["low", "medium", "high"],
+ *   actions: { setBusVolume: (bus, volume) => console.log(bus, volume), setQuality: (tier) => console.log(tier) },
+ *   onClose: () => menu.hide()
+ * });
+ * document.body.appendChild(menu.el as unknown as HTMLElement);
+ * menu.show();
+ * console.log(menu.settings().volume);
+ * ```
+ */
 export function createSettingsMenu(
   doc: HudDocument,
   opts: {

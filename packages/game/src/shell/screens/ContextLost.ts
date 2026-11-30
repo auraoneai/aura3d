@@ -2,6 +2,23 @@
 import type { HudDocument } from "../../hud/dom.js";
 import { BaseScreen } from "./menu.js";
 
+/**
+ * A dark full-screen layer shown while the graphics device is gone. Each `show()` hides the Reload button and
+ * reveals it after `reloadAfterMs` (default 3000) unless `hide()` comes first; the button calls `onReload`.
+ * Append `el` over the canvas. `wireContextLoss` builds and drives one for you.
+ * @example
+ * ```ts
+ * import { createContextLostScreen, type HudDocument } from "@aura3d/engine/game";
+ *
+ * const screen = createContextLostScreen(document as unknown as HudDocument, {
+ *   onReload: () => location.reload(), reloadAfterMs: 5000
+ * });
+ * document.body.appendChild(screen.el as unknown as HTMLElement);
+ * const canvas = document.querySelector("canvas")!;
+ * canvas.addEventListener("webglcontextlost", () => screen.show());
+ * canvas.addEventListener("webglcontextrestored", () => screen.hide());
+ * ```
+ */
 export function createContextLostScreen(
   doc: HudDocument,
   opts: { onReload?: () => void; reloadAfterMs?: number; now?: () => number; setTimer?: (cb: () => void, ms: number) => { cancel(): void } }

@@ -2,6 +2,22 @@
 import type { HudDocument } from "../../hud/dom.js";
 import { BaseScreen } from "./menu.js";
 
+/**
+ * Builds a hidden loading layer with a progress bar, a label ("Loading…") and one tip line (the first entry of
+ * `tips`). It tracks nothing itself: call `setProgress(fraction, label)` with a 0..1 fraction. Append `el`, then
+ * `show()`; `dispose()` removes it.
+ * @example
+ * ```ts
+ * import { createLoadingScreen, type HudDocument } from "@aura3d/engine/game";
+ *
+ * const loading = createLoadingScreen(document as unknown as HudDocument, { tips: ["Hold shift to sprint"] });
+ * document.body.appendChild(loading.el as unknown as HTMLElement);
+ * loading.show();
+ * loading.setProgress(0.4, "Loading models"); // bar at 40%
+ * loading.setProgress(1, "Ready");
+ * loading.hide();
+ * ```
+ */
 export function createLoadingScreen(
   doc: HudDocument,
   opts: { tips?: readonly string[]; minMs?: number; art?: string } | false | undefined

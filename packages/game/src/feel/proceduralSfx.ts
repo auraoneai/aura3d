@@ -23,9 +23,15 @@ export interface ProceduralSfx {
  * `AudioContext`), or while the page is hidden, so it is safe to call from any frame.
  *
  * @example
+ * ```ts
+ * import { createProceduralSfx } from "@aura3d/engine/game";
+ *
  * const sfx = createProceduralSfx();
- * sfx.play("pickup");
- * sfx.play("impact", 1.4);
+ * document.addEventListener("pointerdown", () => sfx.play("pickup")); // browsers need a gesture before audio plays
+ * sfx.play("impact", 1.4); // louder
+ * sfx.setMuted(true);
+ * console.log(sfx.muted); // true
+ * ```
  */
 export function createProceduralSfx(): ProceduralSfx {
   let manager: AudioContextManager | null = null;
