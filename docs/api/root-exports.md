@@ -127,7 +127,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `distanceLod` | function |  |
 | `editor` | namespace | `undo` `redo` `gizmo` `playMode` `outliner` `capabilityLabel` |
 | `effects` | namespace | `godRays` `volumetricBeam` `contactShadows` `toon` `pixelation` `halftone` `dotScreen` `glitch` `transition` `lensDirt` `mask` `clearMask` `afterimage` `bloom` `neonBloom` `ambientOcclusion` `contactOcclusion` `colorGrade` `antiAlias` `vignette` `filmGrain` `chromaticAberration` `shaderPass` `fog` (+17) |
-| `environments` | namespace | `outdoor` `room` `space` `underwater` `preset` `neutral` `none` `capture` `hdri` `studio` `materialLab` `productHero` `nightCinematic` `metalStudio` `glassStudio` `presets` `forMaterial` |
+| `environments` | namespace | `pmrem` `prefiltered` `outdoor` `room` `space` `underwater` `preset` `neutral` `none` `capture` `hdri` `studio` `materialLab` `productHero` `nightCinematic` `metalStudio` `glassStudio` `presets` `forMaterial` |
 | `fat` | function |  |
 | `game` | namespace | `createRuntime` `rules` `loop` `frameLoop` `runtimeNode` `input` `inputReplay` `exportReplay` `importReplay` `inputReplayDriver` `inputReplayEventsAt` `simulation` `runSimulation` `inspector` `locomotion` `assetBoundPlatformerLevel` `platformerSurfaceQuery` `platformerSceneBinding` `platformerPresentationCamera` `platformerPresentationSurfaces` `publicPlatformerPresentation` `platformerGroundMesh` `platformerPlatformMesh` `platformerHazard` (+48) |
 | `gameFeel` | namespace | `create` `hitStopDefaults` |
@@ -137,7 +137,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `geometry` | namespace | `define` `custom` `dynamic` `computeBounds` `computeNormals` `applyMatrix4` `buildUVAtlas` `edges` `wireframe` `convex` `toNonIndexed` `merge` `splitGroups` `multiMaterial` `translate` `scale` `rotate` `center` `computeBoundingSphere` `computeTangents` `fromPoints` `addGroup` `clearGroups` `setDrawRange` |
 | `group` | function |  |
 | `groups` | namespace | `create` `lod` `flatten` |
-| `helpers` | namespace | `axes` `grid` `polarGrid` `box` `box3` `arrow` `camera` `directionalLight` `spotLight` `pointLight` `skeleton` `animationPath` `audioOrientation` `probe` `probeGrid` `octree` `collider` `areaLight` `texture` `vertexNormals` `tangents` `dynamic` |
+| `helpers` | namespace | `axes` `grid` `polarGrid` `box` `box3` `arrow` `camera` `directionalLight` `spotLight` `pointLight` `skeleton` `animationPath` `audioOrientation` `probe` `probeGrid` `octree` `collider` `areaLight` `texture` `vertexNormals` `tangents` `dynamic` `hemisphereLight` `plane` (+8) |
 | `instances` | namespace | `box` `sphere` `plane` `cylinder` `capsule` `torus` `cone` `circle` `ring` `tube` `lathe` `extrude` `shape` `torusKnot` `polyhedron` `roundedBox` `mesh` `custom` `model` |
 | `interactions` | namespace | `orbit` `pointer` `keyboard` `hover` `raycastHover` `highlight` `dragVector` `clickImpulse` |
 | `labels` | namespace | `billboard` `anchor` `axisTick` `callout` `hud` |
@@ -177,7 +177,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` `loadCube` |
 | `TextureHandle` | class |  |
 | `timeline` | namespace | `loop` `once` |
-| `tsl` | namespace | `compile` `evaluate` `supportedNames` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp2` `log2` `inverseSqrt` `trunc` `round` `degrees` `radians` `cbrt` `reciprocal` `pow2` `pow3` `pow4` (+89) |
+| `tsl` | namespace | `compile` `evaluate` `supportedNames` `modelWorldMatrix` `modelNormalMatrix` `modelViewMatrix` `modelViewProjection` `modelPosition` `modelScale` `cameraViewMatrix` `cameraProjectionMatrix` `cameraWorldMatrix` `cameraProjectionMatrixInverse` `cameraNormalMatrix` `positionView` `positionViewDirection` `positionWorldDirection` `positionGeometry` `normalView` `normalGeometry` `screenCoordinate` `screenSize` `screenUV` `viewportCoordinate` (+122) |
 | `ui` | namespace | `root` `text` `button` `html` `setText` `setPressed` `onClick` `range` `onInput` `scoreCounter` `powerMeter` `slider` `resetButton` `hoverReadout` `toggle` |
 | `water` | namespace | `surface` `buoyancy` |
 | `weather` | namespace | `precipitation` `wetGround` `lightning` |
