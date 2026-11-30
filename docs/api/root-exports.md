@@ -134,7 +134,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `games` | namespace | `miniGolf` `miniGolfHole` `miniGolfCourse` `createMiniGolfState` `miniGolfPointerShot` `fighting` `createFightingGameKit` `miniGolfScene` |
 | `gaussianSplat` | function |  |
 | `gaussianSplatBackendDiagnostic` | function |  |
-| `geometry` | namespace | `define` `custom` `dynamic` `computeBounds` `computeNormals` `applyMatrix4` `buildUVAtlas` `edges` `wireframe` `convex` `toNonIndexed` `merge` `splitGroups` `multiMaterial` |
+| `geometry` | namespace | `define` `custom` `dynamic` `computeBounds` `computeNormals` `applyMatrix4` `buildUVAtlas` `edges` `wireframe` `convex` `toNonIndexed` `merge` `splitGroups` `multiMaterial` `translate` `scale` `rotate` `center` `computeBoundingSphere` `computeTangents` `fromPoints` `addGroup` `clearGroups` `setDrawRange` |
 | `group` | function |  |
 | `groups` | namespace | `create` `lod` `flatten` |
 | `helpers` | namespace | `axes` `grid` `polarGrid` `box` `box3` `arrow` `camera` `directionalLight` `spotLight` `pointLight` `skeleton` `animationPath` `audioOrientation` `probe` `probeGrid` `octree` `collider` `areaLight` `texture` `vertexNormals` `tangents` `dynamic` |

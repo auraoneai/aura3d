@@ -390,6 +390,16 @@ void geometry.define({ positions: new Float32Array(9), indices: [0, 1, 2], bound
 | `geometry.merge(specs: readonly AuraCustomGeometrySpec[])` | `AuraCustomGeometrySpec` |  |
 | `geometry.splitGroups(source: AuraCustomGeometrySpec)` | `readonly { readonly materialIndex: number; readonly geometry: AuraCus…` | same as `geometry.edges` |
 | `geometry.multiMaterial(source: AuraCustomGeometrySpec, materials: readonly AuraMaterialSpec[], options?: {…})` | `AuraNodeBuilder<AuraGroupNode>` | same as `geometry.edges` |
+| `geometry.translate(source: AuraCustomGeometrySpec, offset: AuraRootVec3)` | `AuraCustomGeometrySpec` | same as `geometry.edges` |
+| `geometry.scale(source: AuraCustomGeometrySpec, factor: number \| AuraRootVec3)` | `AuraCustomGeometrySpec` | same as `geometry.edges` |
+| `geometry.rotate(source: AuraCustomGeometrySpec, axis: "x" \| "y" \| "z", angle: number)` | `AuraCustomGeometrySpec` | same as `geometry.edges` |
+| `geometry.center(source: AuraCustomGeometrySpec)` | `AuraCustomGeometrySpec` | same as `geometry.edges` |
+| `geometry.computeBoundingSphere(spec: {…})` | `{ readonly center: AuraRootVec3; readonly radius: number; }` | same as `geometry.computeBounds` |
+| `geometry.computeTangents(source: AuraCustomGeometrySpec)` | `Float32Array<ArrayBufferLike>` | same as `geometry.edges` |
+| `geometry.fromPoints(points: readonly (readonly number[])[], options?: {…})` | `AuraCustomGeometrySpec` | options: topology?: "triangles" \| "lines" \| "… |
+| `geometry.addGroup(source: AuraCustomGeometrySpec, start: number, count: number, materialIndex?: number)` | `AuraCustomGeometrySpec` | same as `geometry.edges` |
+| `geometry.clearGroups(source: AuraCustomGeometrySpec)` | `AuraCustomGeometrySpec` | same as `geometry.edges` |
+| `geometry.setDrawRange(source: AuraCustomGeometrySpec, start: number, count: number)` | `AuraCustomGeometrySpec` | same as `geometry.edges` |
 
 ## `interactions`
 
