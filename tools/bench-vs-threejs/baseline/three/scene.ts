@@ -6,6 +6,8 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
   renderer.setPixelRatio(1);
   renderer.setSize(640, 360, false);
   const scene = new THREE.Scene();
+  // Explicit black on both sides (the Aura3D arm sets the same); tone mapping stays at each library's default.
+  scene.background = new THREE.Color("#000000");
   const camera = new THREE.PerspectiveCamera(50, 640 / 360, 0.1, 100);
   camera.position.set(2, 2, 4);
   camera.lookAt(0, 0.5, 0);

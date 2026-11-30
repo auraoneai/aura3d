@@ -62,7 +62,9 @@ if (CANDIDATE) {
 const installed = {
   vite: readPkg(join(work, "node_modules/vite/package.json")),
   aura: CANDIDATE ? `workspace ${readPkg(join(REPO_ROOT, "packages/engine/package.json"))} (sources, vite alias build)` : readPkg(join(work, "node_modules/@aura3d/engine/package.json")),
-  three: readPkg(join(work, "node_modules/three/package.json"))
+  three: readPkg(join(work, "node_modules/three/package.json")),
+  // The commit the marker was written at (run-candidate.sh, run-local.sh), so a candidate result names the sources it measured.
+  ...(typeof MARKER?.gitSha === "string" ? { gitSha: MARKER.gitSha } : {})
 };
 
 cpSync(join(benchRoot, "shared"), join(work, "apps", "shared"), { recursive: true });
