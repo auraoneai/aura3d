@@ -20,6 +20,7 @@ import { isTextureBinding, TextureBinding } from "../TextureBinding.js";
 import { Sampler } from "../Sampler.js";
 import { capturedTransmissionTarget } from "../forward/transmissionTargetStore.js";
 import { makeShaderFeatureReplayGuard, stockFeatureVerifier } from "../program/FeatureSelect.js";
+import { STANDARD_SLOT_FEATURES, registerStandardSlotChunks } from "./standardSlots.js";
 
 /**
  * KHR_texture_transform matrix per PRD-04 §8.9: `T · R · S` with
@@ -305,7 +306,7 @@ export const rimFeature: ShaderFeature = {
 };
 
 /** Stable built-in identities, used when a draw must be safe to replay. */
-export const PRD04_SHADER_FEATURES: readonly ShaderFeature[] = [uvTransformFeature, tangentFrameFeature, debugViewFeature, transmissionTargetFeature, alphaToCoverageFeature, rimFeature];
+export const PRD04_SHADER_FEATURES: readonly ShaderFeature[] = [uvTransformFeature, tangentFrameFeature, debugViewFeature, transmissionTargetFeature, alphaToCoverageFeature, rimFeature, ...STANDARD_SLOT_FEATURES];
 export const isPrd04ReplaySafeFeature = makeShaderFeatureReplayGuard(PRD04_SHADER_FEATURES);
 
 /** Used only to decline unauthenticated producers during selective preflight. */
@@ -316,6 +317,7 @@ let registered = false;
 /** Registers the PRD-04 ShaderFeatures; idempotent. */
 export function registerPrd04ShaderFeatures(): void {
   if (registered) return;
+  registerStandardSlotChunks(); // r187 parity (s08): displacementMap, alphaMap, lightMap
   for (const feature of PRD04_SHADER_FEATURES) registerShaderFeature(feature);
   registered = true;
 }
