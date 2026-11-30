@@ -413,6 +413,9 @@ export interface AuraShaderPassOptions {
    * Textures the fragment samples, keyed by the sampler uniform name it declares (`uniform sampler2D u_noise;`).
    *
    * @example
+   * import { effects, texture } from "@aura3d/engine";
+   *
+   * const dirtTexture = texture.data({ width: 1, height: 1, data: new Uint8Array(4) });
    * effects.shaderPass({ name: "dirt", glsl: "uniform sampler2D u_dirt; void main() { outColor = texture(u_color, v_uv) + texture(u_dirt, v_uv); }", textures: { u_dirt: dirtTexture } });
    */
   readonly textures?: Readonly<Record<string, AuraTextureRef>>;

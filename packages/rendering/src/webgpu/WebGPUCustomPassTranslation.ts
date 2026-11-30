@@ -38,10 +38,6 @@ export type TranslatedCustomPass =
  *
  * `owner` scopes the cache (one entry per GLSL source per device object). A device without `getCompilationInfo`
  * (a test double) is treated as accepting the module.
- *
- * @example
- * const program = resolveTranslatedCustomPass(nativeDevice, nativeDevice, pass.fragment.glsl, pass.id);
- * if (program.status === "ready") draw(program.translation.wgsl);
  */
 export function resolveTranslatedCustomPass(owner: object, device: ShaderDeviceLike, glsl: string, passId: string): TranslatedCustomPass {
   // Translate first: the result is cached per source, and a source that cannot be translated needs no device.
@@ -83,9 +79,6 @@ const textureViews = new WeakMap<object, unknown>();
 /**
  * The sampled view of a native texture for a custom pass, created once per native texture so the pass's bind group
  * stays cached from frame to frame.
- *
- * @example
- * const view = customPassTextureView(nativeTexture, texture.dimension);
  */
 export function customPassTextureView(native: { createView(descriptor?: { readonly dimension?: string }): unknown }, dimension: string): unknown {
   let view = textureViews.get(native);
@@ -124,10 +117,6 @@ export interface TranslatedCustomPassDraw {
 /**
  * Resolve the texture views (binding 2 onward, in the translation's order) and pack the uniform buffer of a
  * translated custom pass. Returns `null` after recording the reason when an input or texture cannot be bound.
- *
- * @example
- * const draw = planTranslatedCustomPassDraw({ translation, pass, frame, token, width, height, timeSeconds,
- *   colorView, depthView: () => linearDepthView, textureView: (texture) => nativeView(texture) });
  */
 export function planTranslatedCustomPassDraw(args: {
   readonly translation: PostWgslTranslation;
