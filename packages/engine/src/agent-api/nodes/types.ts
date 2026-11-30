@@ -410,6 +410,8 @@ export interface AuraMaterialSpec {
    * ```
    */
   readonly flatShading?: boolean;
+  /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
+  readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
 }
 
 /**
@@ -3100,6 +3102,8 @@ export interface AuraCustomMaterialSpec {
   readonly stencil?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["stencil"];
   /** Blend equation and factors for `blending: "custom"` (three.js `CustomBlending`). Setting it alone also selects custom blending. */
   readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
+  /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
+  readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
 }
 
 // ── SG-05 dynamic geometry (L2) ────────────────────────────────────────────

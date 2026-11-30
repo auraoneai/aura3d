@@ -76,6 +76,12 @@ export interface RenderState {
    * `OES_draw_buffers_indexed` and refuses them without it.
    */
   readonly colorAttachments?: readonly (RenderColorAttachmentState | undefined)[];
+  /**
+   * Faces culled when this material is drawn into a shadow map (three.js `Material.shadowSide`): `"back"` casts with
+   * the front faces, `"front"` with the back faces, `"none"` with both. Unset: the shadow pass uses `cullMode`, as
+   * before. Read only by depth passes that render shadow casters (`DepthPassOptions.shadowCasterSide`).
+   */
+  readonly shadowCullMode?: CullMode;
 }
 
 /** True when a state uses command-state fields beyond the base material set. */

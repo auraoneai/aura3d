@@ -182,5 +182,29 @@ export function defineLightsShadowsTests(backend: Backend): void {
       expect(Math.abs(band("lampFrozen") - band("lampLive"))).toBeLessThan(0.05 * band("lampLive"));
       expect(m.lampLive!.drawCalls! - m.lampFrozen!.drawCalls!).toBe(2);
     });
+
+    test(`shadowSide selects the faces of a material that cast its shadow`, async ({ page }) => {
+      const { frames, metrics } = await run(page, server.origin, "shadowSide", backend);
+      // Pixels each frame darkens against the empty scene: the sheet's shadow on the floor (the sheet itself is lit
+      // white when it faces the camera and culled when it faces away, so it never darkens the frame).
+      const cast = (name: string): number => darkened(frames.none!, frames[name]!, 40);
+      const full = cast("upDefault");
+      expect(full).toBeGreaterThan(800);
+      const same = (name: string): void => expect(Math.abs(cast(name) - full), name).toBeLessThan(0.05 * full);
+      // A sheet whose front faces the light. Unset and "front" cast with the front faces; "back" has no face to draw.
+      same("upFront");
+      same("upDouble");
+      expect(cast("upBack")).toBe(0);
+      // A sheet whose front faces away from the light casts nothing by default (its back face is culled, as before);
+      // "back" and "double" draw that back face into the shadow map.
+      expect(cast("downDefault")).toBe(0);
+      expect(cast("downFront")).toBe(0);
+      same("downBack");
+      same("downDouble");
+      // No extra draw: the option changes the cull mode of the caster's existing shadow draw.
+      for (const name of ["upFront", "upBack", "upDouble", "downFront", "downBack", "downDouble"]) {
+        expect(metrics[name]!.drawCalls, name).toBe(metrics.upDefault!.drawCalls);
+      }
+    });
   });
 }

@@ -522,6 +522,7 @@ export class Prd02ShadowSystem {
       checkedSubmission: this.device.kind === "webgpu",
       variantResolver: resolve,
       depthVariantFeatures: this.depthFeatures,
+      shadowCasterSide: true,
       ...(scissor ? { scissor } : {})
     };
   }

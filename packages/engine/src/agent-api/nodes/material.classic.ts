@@ -173,6 +173,8 @@ export interface AuraClassicMaterialOptions {
   readonly fog?: boolean;
   /** Extend or replace chunks of the built-in program. */
   readonly shader?: AuraShaderHook;
+  /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
+  readonly shadowSide?: "front" | "back" | "double";
 }
 
 /**
@@ -1048,6 +1050,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     uniformAliases: aliases,
     ...(blended ? { transparent: true } : {}),
     ...(options.side === undefined ? {} : { side: options.side }),
+    ...(options.shadowSide === undefined ? {} : { shadowSide: options.shadowSide }),
     ...(plan.fog ? { fog: true } : {}),
     castShadow: true
   };

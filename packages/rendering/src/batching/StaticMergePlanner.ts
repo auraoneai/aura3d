@@ -331,7 +331,8 @@ function programKey(material: RenderMaterial | undefined): string {
 
 function renderStateKeyOf(material: RenderMaterial | undefined): string {
   const state = materialBase(material)?.renderState;
-  return state ? renderStateSignature(state) : "";
+  // A material's shadow-pass faces are not part of the pipeline signature, so they partition merges here.
+  return state ? `${renderStateSignature(state)}${state.shadowCullMode === undefined ? "" : `|shadow:${state.shadowCullMode}`}` : "";
 }
 
 /**

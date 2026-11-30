@@ -78,6 +78,16 @@ export interface DepthPassOptions {
    * the same value to forward and depth passes; standalone passes default to 0.
    */
   readonly timeSeconds?: number;
+  /**
+   * This pass draws shadow casters: a material's `renderState.shadowCullMode` (three.js `shadowSide`) then replaces
+   * its cull mode. Depth prepasses and outline passes leave it unset and keep the material's own faces.
+   */
+  readonly shadowCasterSide?: boolean;
+}
+
+/** The cull mode `shadowSide` asks for, when `pass` renders shadow casters and the material sets one. */
+function shadowCasterCullMode(pass: Pick<DepthPassOptions, "shadowCasterSide">, base: Material | undefined): "none" | "back" | "front" | undefined {
+  return pass.shadowCasterSide === true ? base?.renderState.shadowCullMode : undefined;
 }
 
 const SHARED_IDENTITY_MAT4: Mat4 = Object.freeze([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) as unknown as Mat4;
@@ -1093,7 +1103,7 @@ export class DepthPass extends BaseRenderPass {
     }
     const instanceCount = depthInstanceCount(source);
     const base = source.material instanceof MaterialInstance ? source.material.baseMaterial : source.material;
-    if (source.instanceTransforms && base?.renderState.cullMode !== "none"
+    if (source.instanceTransforms && (shadowCasterCullMode(this.options, base) ?? base?.renderState.cullMode) !== "none"
       && instancedItemNeedsPerInstanceCullState(source, depthUsesGeometryMatrix(source))) {
       if (hasInstanceVertexStreams(source)) throw new RenderDeviceError("Per-instance vertex streams cannot be expanded for mixed culling", "INSTANCE_STREAM_EXPANSION_UNSUPPORTED", { label: source.label });
       const model = toMat4(source.modelMatrix ?? identityMat4(), source.label);
@@ -1343,7 +1353,7 @@ export class DepthPass extends BaseRenderPass {
         shader: clipping || logarithmic ? this.getConfiguredShader(device, clipping, logarithmic) : this.getShader(device),
         uniforms,
         renderState: {
-          ...depthRenderState(this.options.scissor, caster.geometry.topology !== "triangles" ? "none" : (base?.renderState.cullMode ?? "back"), this.options.depthConvention,
+          ...depthRenderState(this.options.scissor, caster.geometry.topology !== "triangles" ? "none" : (shadowCasterCullMode(this.options, base) ?? base?.renderState.cullMode ?? "back"), this.options.depthConvention,
             renderItemHasNegativeHandedness(caster, true) !== (base?.renderState.frontFace === "cw"))
         }
       };
@@ -1444,8 +1454,9 @@ export class DepthPass extends BaseRenderPass {
         shader,
         uniforms,
         renderState: {
-          ...depthRenderState(this.options.scissor, caster.geometry.topology !== "triangles" || variant.doubleSided ? "none" :
-            (caster.material instanceof MaterialInstance ? caster.material.baseMaterial : caster.material)?.renderState.cullMode === "front" ? "front" : "back",
+          ...depthRenderState(this.options.scissor, caster.geometry.topology !== "triangles" ? "none" :
+            shadowCasterCullMode(this.options, caster.material instanceof MaterialInstance ? caster.material.baseMaterial : caster.material) ?? (variant.doubleSided ? "none" :
+            (caster.material instanceof MaterialInstance ? caster.material.baseMaterial : caster.material)?.renderState.cullMode === "front" ? "front" : "back"),
             this.options.depthConvention, renderItemHasNegativeHandedness(caster, true)
               !== ((caster.material instanceof MaterialInstance ? caster.material.baseMaterial : caster.material)?.renderState.frontFace === "cw"))
         }
@@ -1629,7 +1640,7 @@ export class DepthPass extends BaseRenderPass {
     }
     set("u_time", this.options.timeSeconds ?? 0);
     set("u_resolution", [this.frameSize[0], this.frameSize[1]]);
-    const cullMode = base?.renderState.cullMode ?? "back";
+    const cullMode = shadowCasterCullMode(this.options, base) ?? base?.renderState.cullMode ?? "back";
     const usesGeometryMatrix = depthUsesGeometryMatrix(caster);
     const transforms = caster.instanceTransforms instanceof Float32Array ? caster.instanceTransforms : caster.instanceTransforms ? Float32Array.from(caster.instanceTransforms) : null;
     const instanceTotal = transforms ? Math.floor(transforms.length / 16) : 0;

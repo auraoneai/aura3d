@@ -162,4 +162,22 @@ export interface AuraMaterialRenderOptions {
   readonly stencil?: AuraStencilSpec;
   /** Custom blend equation and factors (three.js `CustomBlending`). */
   readonly blendEquation?: AuraBlendEquationSpec;
+  /** Faces that cast this material's shadow (three.js `shadowSide`). See `AuraShadowSide`. */
+  readonly shadowSide?: AuraShadowSide;
 }
+
+/**
+ * Which faces of a material are drawn into shadow maps (three.js `Material.shadowSide`): `"front"` the faces turned
+ * toward the light, `"back"` the faces turned away from it, `"double"` both. Unset, the shadow pass draws the same
+ * faces the material shows (`side`, `doubleSided`). `"back"` moves the stored depth to the far side of a closed mesh,
+ * which removes self-shadow acne on its lit side; a single-sided sheet facing the light then casts no shadow.
+ *
+ * @example
+ * ```ts
+ * import { material, primitives } from "@aura3d/engine";
+ *
+ * // A closed mesh that casts with its back faces, so its lit side needs no depth bias.
+ * const pillar = primitives.box({ size: [1, 4, 1], material: material.pbr({ color: "#c9c2b8", shadowSide: "back" }) });
+ * ```
+ */
+export type AuraShadowSide = "front" | "back" | "double";

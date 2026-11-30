@@ -36,6 +36,7 @@ export interface MaterialRenderStatePatch {
   stencil?: NonNullable<RenderState["stencil"]>;
   blendMode?: BlendMode;
   blendConstant?: readonly [number, number, number, number];
+  shadowCullMode?: "none" | "back" | "front";
 }
 
 function fail(owner: string, message: string): never {
@@ -147,6 +148,11 @@ export function lowerMaterialRenderOptions(
     const blend = lowerBlendEquation(owner, options.blendEquation);
     patch.blendMode = blend.blendMode;
     if (blend.blendConstant) patch.blendConstant = blend.blendConstant;
+  }
+  // r187 parity (s09): `shadowSide` names the faces drawn into shadow maps, so the pass culls the other ones.
+  if (options.shadowSide !== undefined) {
+    const side = oneOf(owner, "shadowSide", options.shadowSide, ["front", "back", "double"] as const);
+    patch.shadowCullMode = side === "double" ? "none" : side === "back" ? "front" : "back";
   }
   return patch;
 }
