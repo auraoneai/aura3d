@@ -23,6 +23,9 @@ interface FlyControlsDelegate {
   enabled: boolean;
   update(snapshot: InputSnapshot, deltaSeconds: number): void;
   dispose(): void;
+  rollSpeed?: number;
+  dragToLook?: boolean;
+  autoForward?: boolean;
 }
 
 /**
@@ -52,10 +55,43 @@ export class FlyControls {
     this.delegate = new InputFlyControls(this.controlledCamera, {
       baseSpeed: 1,
       fastMultiplier: options.fastMultiplier,
-      lookSpeed: options.lookSpeed
+      lookSpeed: options.lookSpeed,
+      rollSpeed: options.rollSpeed,
+      dragToLook: options.dragToLook,
+      autoForward: options.autoForward
     });
     this.syncState();
   }
+
+  /**
+   * Roll rate in radians per second while R (roll left) or F (roll right) is held. 0 turns the
+   * roll keys off. Fly controls only.
+   *
+   * @example
+   * const fly = new FlyControls(camera, { rollSpeed: 0.5 });
+   * fly.rollSpeed = 1;
+   */
+  get rollSpeed(): number { return this.delegate.rollSpeed ?? 0; }
+  set rollSpeed(value: number) { if ("rollSpeed" in this.delegate) this.delegate.rollSpeed = value; }
+
+  /**
+   * `true` (default): the view turns only while the middle or right button is held. `false`:
+   * every pointer movement turns the view. Fly controls only.
+   *
+   * @example
+   * fly.dragToLook = false;
+   */
+  get dragToLook(): boolean { return this.delegate.dragToLook ?? true; }
+  set dragToLook(value: boolean) { if ("dragToLook" in this.delegate) this.delegate.dragToLook = value; }
+
+  /**
+   * Move forward all the time, as if the forward key were held. Holding the back key stops it.
+   *
+   * @example
+   * fly.autoForward = true;
+   */
+  get autoForward(): boolean { return this.delegate.autoForward ?? false; }
+  set autoForward(value: boolean) { if ("autoForward" in this.delegate) this.delegate.autoForward = value; }
 
   /** True for every instance: even the no-camera form owns a delegated state camera. */
   get isDelegated(): true {
@@ -154,7 +190,7 @@ export class FlyControls {
     );
   }
 
-  private updateDelegate(snapshot: InputSnapshot, deltaSeconds: number): void {
+  protected updateDelegate(snapshot: InputSnapshot, deltaSeconds: number): void {
     assertFinite(deltaSeconds, "delta seconds");
     if (this.disposed || !this.state.enabled) return;
     this.delegate.enabled = true;

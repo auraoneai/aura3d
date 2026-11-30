@@ -156,3 +156,9 @@ the `onLockChange` option are unchanged.
 bind pose), `pose()` (return to the bind pose), `computeBoneTexture()` and `clone()`. Before,
 resetting a skeleton meant keeping a copy of every bone's rest transform.
 
+## First-person and fly options
+
+`FirstPersonControls` takes `autoForward`, `lookVertical`, `constrainVertical`, `verticalMin`,
+`verticalMax`, `heightSpeed`, `heightCoef`, `heightMin` and `heightMax`. `FlyControls` takes
+`rollSpeed`, `dragToLook` and `autoForward`. All default to the previous behaviour.
+

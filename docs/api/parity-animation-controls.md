@@ -465,6 +465,36 @@ if (walk.isLocked) walk.unlock();
 Each frame, feed input with `walk.applyInput(snapshot, deltaSeconds)` as before: mouse movement
 turns the view and W, A, S, D walk.
 
+## First-person and fly controls
+
+```ts
+import { FirstPersonControls, FlyControls } from "@aura3d/controls";
+
+const stroll = new FirstPersonControls(createSceneCameraControlAdapter(camera), {
+  moveSpeed: 2,
+  autoForward: false,       // true: walk ahead without holding a key
+  lookVertical: true,       // false: turn left and right only
+  constrainVertical: true,  // keep the tilt between verticalMin and verticalMax
+  verticalMin: Math.PI / 3,
+  verticalMax: Math.PI * 2 / 3,
+  heightSpeed: true,        // move faster the higher the camera is
+  heightCoef: 0.5,
+  heightMin: 0,
+  heightMax: 20
+});
+stroll.autoForward = true;  // every option is also a property
+
+const fly = new FlyControls(createSceneCameraControlAdapter(camera), {
+  movementSpeed: 4,
+  rollSpeed: 0.5,           // radians per second on R (roll left) and F (roll right)
+  dragToLook: false,        // turn on every pointer movement, not only while a button is held
+  autoForward: true
+});
+```
+
+Both are driven with `applyInput(snapshot, deltaSeconds)`. All of these options default to the
+behaviour the controls had before.
+
 ## Writing a control
 
 `Controls` is the base class: the controlled `object`, the `domElement`, an `enabled` switch,
