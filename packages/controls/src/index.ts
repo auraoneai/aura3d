@@ -1,5 +1,11 @@
 export { OrbitControls } from "./OrbitControls";
 export type { OrbitCameraLike, OrbitControlsOptions } from "./OrbitControls";
+export type {
+  OrbitControlsBindingOptions, OrbitControlsEventType, OrbitKeyModifiers, OrbitKeys, OrbitMouseButtons, OrbitPanMode,
+  OrbitPointerAction, OrbitTouches
+} from "./OrbitControls";
+export { Controls } from "./Controls";
+export type { ControlsElementLike, ControlsEvent } from "./Controls";
 export { ArcballControls } from "./ArcballControls";
 export type { ArcballCameraLike, ArcballControlsOptions, ArcballViewport, ArcballRay, ArcballPointer } from "./ArcballControls";
 export { TrackballControls } from "./TrackballControls";

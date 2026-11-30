@@ -1,0 +1,317 @@
+# Animation mixer, actions and camera controls
+
+This page covers the animation and camera-control capabilities added for parity with three.js r187.
+Animation lives in `@aura3d/animation`, controls in `@aura3d/controls`. Every default described as
+"unchanged" behaves exactly as it did before these additions.
+
+All of this is CPU-side and does not depend on the rendering backend.
+
+## Animation
+
+### Play a clip on an object
+
+Give the mixer a `root`. Track names are resolved against it (`"arm.rotation"`, `".opacity"`,
+`"hand.position[y]"`) and the sampled values are written straight to the object.
+
+```ts
+import { AnimationClip, AnimationMixer, NumberKeyframeTrack } from "@aura3d/animation";
+
+const door = { name: "door", angle: 0 };
+const open = new AnimationClip({ name: "open", tracks: [NumberKeyframeTrack(".angle", [0, 1], [0, 90])] });
+
+const mixer = new AnimationMixer(undefined, { root: door });
+const action = mixer.clipAction(open); // created once, starts stopped
+action.setLoop("once").play();
+action.clampWhenFinished = true;
+
+mixer.update(0.5); // door.angle === 45
+mixer.update(1);   // door.angle === 90 and stays there
+```
+
+`mixer.clipAction(clip)` returns the same action every time for the same clip and root, so its
+weight, loop mode and time persist. `mixer.existingAction(clip)` returns it without creating one.
+A clip can also be named: `mixer.clipAction("open")` looks the name up in `root.animations`.
+
+A mixer without a `root` still works as before: it reports values through `mixer.getValue(target)`
+and the `setAnimationValue` callback of its target.
+
+### Animate one part of a hierarchy
+
+Pass a second argument to bind an action to a sub-tree. Each root gets its own action.
+
+```ts
+const left = { name: "left", lift: 0 };
+const right = { name: "right", lift: 0 };
+const body = { name: "body", children: [left, right] };
+const raise = new AnimationClip({ name: "raise", tracks: [NumberKeyframeTrack(".lift", [0, 1], [0, 10])] });
+
+const mixer = new AnimationMixer(undefined, { root: body });
+mixer.clipAction(raise, left).play();
+mixer.update(0.5); // left.lift === 5, right.lift === 0
+```
+
+### Share one animation across several objects
+
+```ts
+import { AnimationObjectGroup } from "@aura3d/animation";
+
+const group = new AnimationObjectGroup(left, right);
+const mixer = new AnimationMixer(undefined, { root: group });
+mixer.clipAction(raise).play();
+mixer.update(0.5); // both lift values are 5
+```
+
+### Fade in, fade out, cross-fade
+
+A fade scales the action's effective weight and leaves `action.weight` alone.
+
+```ts
+const walk = mixer.clipAction(walkClip).play();
+const run = mixer.clipAction(runClip);
+
+walk.fadeIn(0.3);              // 0 -> weight over 0.3 s
+walk.fadeOut(0.3);             // weight -> 0, then the action is disabled
+walk.stopFading();             // cancel a running fade
+
+// Cross-fade: the two effective weights always sum to 1 and reach 0 and 1 at the duration.
+walk.crossFadeTo(run.reset().play(), 0.4);
+
+// With time warp the two playback rates are blended as well, so clips of different length
+// stay in step during the transition.
+run.crossFadeTo(walk.reset().play(), 0.4, true);
+```
+
+`run.crossFadeFrom(walk, 0.4)` is the same transition named from the incoming action. A faded-out
+action has `enabled === false`; call `reset()` (or `fadeIn`) before reusing it.
+
+### Weight and time scale
+
+| Call | Effect |
+|---|---|
+| `action.setWeight(w)` / `action.weight` | Nominal blend weight |
+| `action.getEffectiveWeight()` | Weight after fades, 0 when `enabled` is false |
+| `action.setEffectiveWeight(w)` | Set the weight, enable the action, cancel any fade |
+| `action.setTimeScale(s)` / `action.timeScale` | Playback rate, negative plays backwards |
+| `action.getEffectiveTimeScale()` | Rate right now: 0 when paused, interpolated during a warp |
+| `action.setEffectiveTimeScale(s)` | Set the rate and cancel any warp |
+| `action.setDuration(seconds)` | Choose the rate so one pass takes `seconds` |
+| `action.warp(from, to, seconds)` | Ramp the rate |
+| `action.halt(seconds)` | Decelerate to a standstill, then pause |
+| `action.stopWarping()` | Cancel a warp or halt |
+| `action.syncWith(other)` | Copy another action's playhead and rate |
+| `action.startAt(mixer.time + 0.5)` | Hold the first frame until that mixer time |
+| `action.enabled = false` | Mute the action without losing its playhead |
+| `action.isRunning()` / `action.isScheduled()` | Is the playhead advancing / has `play()` been called |
+| `action.getClip()` / `getMixer()` / `getRoot()` | What the action plays, its mixer, the object it writes to |
+
+### Loop modes and events
+
+```ts
+action.setLoop("once");          // one pass, then finished
+action.setLoop("repeat", 3);     // three passes
+action.setLoop("pingpong");      // forwards, backwards, forwards...
+action.clampWhenFinished = true; // keep the last frame applied after finishing
+
+mixer.addEventListener("loop", event => console.log(event.action.clip.name, event.loopDelta));
+mixer.addEventListener("finished", event => console.log(event.action.clip.name, event.direction));
+```
+
+### Additive actions and reference frames
+
+An additive action is added on top of the blended result, scaled by its weight. Make the clip
+relative to a reference frame first.
+
+```ts
+import { makeClipAdditive } from "@aura3d/animation";
+
+mixer.clipAction(walkClip).play();
+const lean = mixer.clipAction(makeClipAdditive(leanClip)); // offsets from the clip's first frame
+lean.blendMode = "additive";
+lean.setWeight(0.5).play();
+```
+
+`mixer.clipAction(clip, root, "additive")` sets the blend mode when the action is created.
+
+### Flat starts and ends for smooth tracks
+
+Tracks built with `"smooth"` interpolation normally leave and reach their end keys at the slope of
+the adjoining segment. Set either flag to shape the ends per loop: flat (`true`) or zero curvature
+(`false`) where the clip really starts or ends, continuous across a repeat seam, and flat at both
+ends in ping-pong.
+
+```ts
+const track = NumberKeyframeTrack("door.angle", [0, 1, 2], [0, 60, 90], "smooth");
+const clip = new AnimationClip({ name: "ease", tracks: [track] });
+const action = mixer.clipAction(clip).setLoop("once");
+action.zeroSlopeAtStart = true;
+action.zeroSlopeAtEnd = true;
+action.play();
+
+// The same endings are available when sampling a track directly.
+const eased = track.sample(0.1, { start: "zero-slope", end: "zero-curvature" });
+```
+
+Left unset, both flags leave sampling as it was.
+
+### Stop, jump and release
+
+```ts
+mixer.stopAllAction();        // stop every action; root-bound properties get their own value back
+mixer.setTime(1.5);           // rewind everything and advance to 1.5 s
+console.log(mixer.time);      // seconds advanced, scaled by mixer.timeScale
+
+mixer.uncacheAction(raise, left); // forget one action
+mixer.uncacheClip(raise);         // forget the clip's actions on every root
+mixer.uncacheRoot(left);          // forget a root's actions and its property bindings
+```
+
+When an action stops or is forgotten, each property it drove returns to the value the object held
+before the action started.
+
+## Orbit controls
+
+### Bind to a canvas
+
+Pass `element` and the controls add their own pointer, wheel, touch and context-menu listeners.
+Call `update(deltaSeconds)` once per frame when damping or auto-rotate is on.
+
+```ts
+import { OrbitControls, createSceneCameraControlAdapter } from "@aura3d/controls";
+import { PerspectiveCamera } from "@aura3d/scene";
+
+const camera = new PerspectiveCamera({ aspect: canvas.width / canvas.height });
+camera.transform.setPosition(0, 2, 8);
+
+const controls = new OrbitControls(createSceneCameraControlAdapter(camera), {
+  element: canvas,
+  enableDamping: true,
+  dampingFactor: 0.08
+});
+
+controls.addEventListener("change", () => draw()); // also "start" and "end"
+
+function frame(deltaSeconds: number): void {
+  controls.update(deltaSeconds);
+  draw();
+}
+```
+
+`controls.connect(element)` and `controls.disconnect()` attach and detach later;
+`controls.dispose()` removes everything. Without an element the controls are driven with
+`controls.applyInput(snapshot, deltaSeconds)` as before.
+
+### Options
+
+Every option can be passed to the constructor and changed later as a property.
+
+```ts
+controls.autoRotate = true;
+controls.autoRotateSpeed = 2;            // one orbit every 30 s; negative reverses
+
+controls.minAzimuthAngle = -Math.PI / 4; // horizontal limits
+controls.maxAzimuthAngle = Math.PI / 4;
+controls.minPolarAngle = Math.PI / 6;    // vertical limits, measured from straight above
+controls.maxPolarAngle = Math.PI / 2;
+
+controls.minDistance = 2;                // perspective cameras
+controls.maxDistance = 40;
+controls.minZoom = 0.5;                  // orthographic cameras
+controls.maxZoom = 8;
+
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+
+controls.panMode = "screen";             // "world-xy" (default), "ground" or "screen"
+controls.zoomToCursor = true;
+
+controls.enableRotate = true;
+controls.enableZoom = true;
+controls.enablePan = true;
+controls.enabled = true;
+
+controls.rotateSpeed = 0.005;            // radians per pixel
+controls.zoomSpeed = 1;
+controls.panSpeed = 0.002;
+
+controls.cursorStyle = "grab";           // grab / grabbing cursor over the element; default "auto"
+```
+
+The constructor option names for the polar limits are `minPolar` and `maxPolar`. The default
+upper polar limit stays at `0.37 * Math.PI`; pass `maxPolar: Math.PI` to orbit below the target.
+
+### Mouse buttons and touches
+
+```ts
+controls.mouseButtons.left = "pan";      // "rotate", "dolly", "pan" or null
+controls.mouseButtons.middle = "dolly";
+controls.mouseButtons.right = "rotate";
+
+controls.touches.one = "pan";            // "rotate", "pan" or null
+controls.touches.two = "dolly-rotate";   // "dolly-pan", "dolly-rotate" or null
+```
+
+A button mapped to `"rotate"` pans while Shift, Ctrl or Meta is held.
+
+### Keys
+
+```ts
+controls.listenToKeyEvents(window);      // arrow keys pan; with Shift, Ctrl or Meta they rotate
+controls.keyPanSpeed = 20;               // pixels per key press
+controls.keyRotateSpeed = 10;
+Object.assign(controls.keys, { left: "KeyA", up: "KeyW", right: "KeyD", bottom: "KeyS" });
+controls.stopListenToKeyEvents();
+
+controls.handleKeyDown("ArrowLeft");     // apply one key press yourself
+```
+
+Do not call `listenToKeyEvents` in an app whose own input service maps the same keys.
+
+### Target, cursor, save and reset
+
+```ts
+controls.target.y = 1.2;                 // the point the camera orbits
+controls.update();
+
+controls.cursor.x = 0;                   // keep the target within a sphere around the cursor
+controls.maxTargetRadius = 10;
+
+controls.saveState();
+controls.reset();                        // back to the saved view
+```
+
+### Map controls
+
+`MapControls` is the same class with map defaults: the left button pans on the ground plane, the
+right button rotates, the middle button and the wheel dolly, one finger pans.
+
+```ts
+import { MapControls } from "@aura3d/controls";
+
+const map = new MapControls(createSceneCameraControlAdapter(camera), { element: canvas });
+```
+
+## Writing a control
+
+`Controls` is the base class: the controlled `object`, the `domElement`, an `enabled` switch,
+`connect` / `disconnect` / `dispose` and typed events.
+
+```ts
+import { Controls, type ControlsElementLike } from "@aura3d/controls";
+
+class SpinControls extends Controls<{ rotationY: number }, "change"> {
+  private readonly onMove = (event: { movementX: number }): void => {
+    if (!this.enabled || !this.object) return;
+    this.object.rotationY += event.movementX * 0.01;
+    this.dispatchEvent("change");
+  };
+  protected onConnect(element: ControlsElementLike): void {
+    element.addEventListener("pointermove", this.onMove);
+  }
+  protected onDisconnect(element: ControlsElementLike): void {
+    element.removeEventListener("pointermove", this.onMove);
+  }
+}
+
+const spin = new SpinControls({ rotationY: 0 });
+spin.connect(canvas);
+```

@@ -9,7 +9,7 @@ export interface OrbitControlsOptions {
   readonly dampingFactor?: number;
   readonly zoomToCursor?: boolean;
   /** Pointer coordinates and this rectangle must use the same CSS-pixel space. */
-  readonly viewport?: () => { x: number; y: number; width: number; height: number };
+  readonly viewport?: () => { x: number; y: number; width: number; height: number } | undefined;
   readonly panBounds?: { readonly min: Vec3Like; readonly max: Vec3Like };
   readonly screenSpacePanning?: boolean;
   readonly oneFingerAction?: "rotate" | "pan";
@@ -28,7 +28,112 @@ export interface OrbitControlsOptions {
   readonly rotateSpeed?: number;
   readonly zoomSpeed?: number;
   readonly panSpeed?: number;
+  /** Orbit around the target while the user is not interacting. Needs `update(deltaSeconds)` every frame. */
+  readonly autoRotate?: boolean;
+  /** Auto-rotate rate. 2 (the default) is one full orbit every 30 seconds; a negative value reverses it. */
+  readonly autoRotateSpeed?: number;
+  /** Lower horizontal limit in radians, within [-2 PI, 2 PI]. Default: no limit. */
+  readonly minAzimuthAngle?: number;
+  /** Upper horizontal limit in radians, within [-2 PI, 2 PI]. Default: no limit. */
+  readonly maxAzimuthAngle?: number;
+  /** What each mouse button does. Default: left rotates, middle and right pan. `null` turns a button off. */
+  readonly mouseButtons?: Partial<OrbitMouseButtons>;
+  /** What one and two fingers do. Default: one finger follows `oneFingerAction`, two fingers dolly and pan. */
+  readonly touches?: Partial<OrbitTouches>;
+  /** Key codes that pan (or rotate with Ctrl, Meta or Shift held). Default: the four arrow keys. */
+  readonly keys?: Partial<OrbitKeys>;
+  /** Pixels of pan per key press. Default 7. */
+  readonly keyPanSpeed?: number;
+  /** Key-press rotation, as a multiple of a one-pixel drag. Default 1. */
+  readonly keyRotateSpeed?: number;
+  /**
+   * `"world-xy"` pans along world X and Y, `"ground"` along the XZ ground plane, `"screen"` along
+   * the camera's right and up axes. Default: `"ground"` when `screenSpacePanning` is `false`,
+   * otherwise `"world-xy"`.
+   */
+  readonly panMode?: OrbitPanMode;
+  /** Centre of the sphere the target is kept inside. Default: the origin. */
+  readonly cursor?: Vec3Like;
+  /** Smallest distance the target may be from `cursor`. Default 0. */
+  readonly minTargetRadius?: number;
+  /** Largest distance the target may be from `cursor`. Default: no limit. */
+  readonly maxTargetRadius?: number;
 }
+
+/**
+ * What a mouse button or a finger gesture does to an orbit camera.
+ *
+ * @example
+ * const action: OrbitPointerAction = "dolly";
+ */
+export type OrbitPointerAction = "rotate" | "dolly" | "pan";
+
+/**
+ * The action of each mouse button; `null` turns the button off.
+ *
+ * @example
+ * const cad: OrbitMouseButtons = { left: "pan", middle: "dolly", right: "rotate" };
+ */
+export interface OrbitMouseButtons {
+  left: OrbitPointerAction | null;
+  middle: OrbitPointerAction | null;
+  right: OrbitPointerAction | null;
+}
+
+/**
+ * The action of a one-finger and of a two-finger touch; `null` turns the gesture off.
+ *
+ * @example
+ * const map: OrbitTouches = { one: "pan", two: "dolly-rotate" };
+ */
+export interface OrbitTouches {
+  one: "rotate" | "pan" | null;
+  two: "dolly-pan" | "dolly-rotate" | null;
+}
+
+/**
+ * Key codes (`KeyboardEvent.code`) for the four pan directions.
+ *
+ * @example
+ * const wasd: OrbitKeys = { left: "KeyA", up: "KeyW", right: "KeyD", bottom: "KeyS" };
+ */
+export interface OrbitKeys {
+  left: string;
+  up: string;
+  right: string;
+  bottom: string;
+}
+
+/**
+ * The plane a pan moves the orbit target in.
+ *
+ * @example
+ * const mode: OrbitPanMode = "screen";
+ */
+export type OrbitPanMode = "world-xy" | "ground" | "screen";
+
+/**
+ * Events an orbit camera reports: `start` and `end` around a user gesture, `change` whenever the
+ * camera pose or zoom changed.
+ *
+ * @example
+ * const type: OrbitControlsEventType = "change";
+ */
+export type OrbitControlsEventType = "change" | "start" | "end";
+
+/**
+ * Modifier keys held during a key press.
+ *
+ * @example
+ * const held: OrbitKeyModifiers = { shift: true };
+ */
+export interface OrbitKeyModifiers {
+  readonly ctrl?: boolean;
+  readonly meta?: boolean;
+  readonly shift?: boolean;
+}
+
+const DEFAULT_PAN_SPEED = 0.002;
 
 /** Structural projection adapter; fov is vertical degrees, orthographic extents are world units. */
 export interface OrbitCameraTransformLike extends CameraTransformLike {
@@ -62,14 +167,54 @@ export class OrbitControls {
   private pendingPolar = 0;
   private pendingPan = { x: 0, y: 0, z: 0 };
   private previousTouches: InputSnapshot["pointer"]["touches"] = [];
-  private readonly minDistance: number;
-  private readonly maxDistance: number;
-  private readonly minPolar: number;
-  private readonly maxPolar: number;
-  private readonly rotateSpeed: number;
-  private readonly zoomSpeed: number;
-  private readonly panSpeed: number;
+  /** Closest the camera may come to the target (perspective cameras). */
+  minDistance: number;
+  /** Farthest the camera may be from the target (perspective cameras). */
+  maxDistance: number;
+  /** Smallest polar angle in radians, measured from straight above the target. */
+  minPolar: number;
+  /** Largest polar angle in radians. */
+  maxPolar: number;
+  /** Radians of rotation per pixel of drag. */
+  rotateSpeed: number;
+  /** Wheel and pinch sensitivity. */
+  zoomSpeed: number;
+  /** Pan distance per pixel of drag, as a fraction of the camera distance. */
+  panSpeed: number;
+  /** See {@link OrbitControlsOptions.autoRotate}. */
+  autoRotate: boolean;
+  /** See {@link OrbitControlsOptions.autoRotateSpeed}. */
+  autoRotateSpeed: number;
+  /** See {@link OrbitControlsOptions.minAzimuthAngle}. */
+  minAzimuthAngle: number;
+  /** See {@link OrbitControlsOptions.maxAzimuthAngle}. */
+  maxAzimuthAngle: number;
+  /** Smallest orthographic zoom. */
+  minZoom: number;
+  /** Largest orthographic zoom. */
+  maxZoom: number;
+  /** See {@link OrbitControlsOptions.mouseButtons}. Fields may be reassigned at any time. */
+  readonly mouseButtons: OrbitMouseButtons;
+  /** See {@link OrbitControlsOptions.touches}. Fields may be reassigned at any time. */
+  readonly touches: OrbitTouches;
+  /** See {@link OrbitControlsOptions.keys}. Fields may be reassigned at any time. */
+  readonly keys: OrbitKeys;
+  /** See {@link OrbitControlsOptions.keyPanSpeed}. */
+  keyPanSpeed: number;
+  /** See {@link OrbitControlsOptions.keyRotateSpeed}. */
+  keyRotateSpeed: number;
+  /** See {@link OrbitControlsOptions.panMode}. */
+  panMode: OrbitPanMode;
+  /** See {@link OrbitControlsOptions.cursor}. */
+  readonly cursor: Vec3Like;
+  /** See {@link OrbitControlsOptions.minTargetRadius}. */
+  minTargetRadius: number;
+  /** See {@link OrbitControlsOptions.maxTargetRadius}. */
+  maxTargetRadius: number;
   private readonly options: OrbitControlsOptions;
+  private readonly listeners = new Map<OrbitControlsEventType, Set<(event: { readonly type: OrbitControlsEventType }) => void>>();
+  private interacting = false;
+  private lastPose: readonly number[] = [];
 
   constructor(private readonly camera: CameraTransformLike, options: OrbitControlsOptions = {}) {
     this.options = options;
@@ -87,10 +232,25 @@ export class OrbitControls {
     this.maxPolar = options.maxPolar ?? DEFAULT_ORBIT_MAX_POLAR;
     this.rotateSpeed = options.rotateSpeed ?? 0.005;
     this.zoomSpeed = options.zoomSpeed ?? 1;
-    this.panSpeed = options.panSpeed ?? 0.002;
+    this.panSpeed = options.panSpeed ?? DEFAULT_PAN_SPEED;
+    this.autoRotate = options.autoRotate ?? false;
+    this.autoRotateSpeed = options.autoRotateSpeed ?? 2;
+    this.minAzimuthAngle = options.minAzimuthAngle ?? -Infinity;
+    this.maxAzimuthAngle = options.maxAzimuthAngle ?? Infinity;
+    this.minZoom = options.minZoom ?? 1e-6;
+    this.maxZoom = options.maxZoom ?? 1e6;
+    this.mouseButtons = { left: "rotate", middle: "pan", right: "pan", ...options.mouseButtons };
+    this.touches = { one: options.oneFingerAction ?? "rotate", two: "dolly-pan", ...options.touches };
+    this.keys = { left: "ArrowLeft", up: "ArrowUp", right: "ArrowRight", bottom: "ArrowDown", ...options.keys };
+    this.keyPanSpeed = options.keyPanSpeed ?? 7;
+    this.keyRotateSpeed = options.keyRotateSpeed ?? 1;
+    this.panMode = options.panMode ?? (options.screenSpacePanning === false ? "ground" : "world-xy");
+    this.cursor = { ...(options.cursor ?? { x: 0, y: 0, z: 0 }) };
+    this.minTargetRadius = options.minTargetRadius ?? 0;
+    this.maxTargetRadius = options.maxTargetRadius ?? Infinity;
     const current = orbitStateFromCamera(camera, this.target);
     this.distance = clamp(options.distance ?? current.distance, this.minDistance, this.maxDistance);
-    this.azimuth = current.azimuth;
+    this.azimuth = this.clampAzimuth(current.azimuth, 0);
     this.polar = clamp(current.polar, this.minPolar, this.maxPolar);
     this.initial = {
       target: { ...this.target },
@@ -100,9 +260,145 @@ export class OrbitControls {
       zoom: (camera as OrbitCameraTransformLike).zoom ?? 1
     };
     this.apply();
+    this.lastPose = this.pose();
   }
 
-  update(snapshot: InputSnapshot, deltaSeconds = 1 / 60): void {
+  /**
+   * Subscribes to `change` (the camera moved), `start` (a gesture began) or `end` (it finished).
+   * Returns a function that removes the listener.
+   *
+   * @example
+   * const off = controls.addEventListener("change", () => app.requestRender());
+   */
+  addEventListener(type: OrbitControlsEventType, listener: (event: { readonly type: OrbitControlsEventType }) => void): () => void {
+    let set = this.listeners.get(type);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(type, set);
+    }
+    set.add(listener);
+    return () => this.removeEventListener(type, listener);
+  }
+
+  /**
+   * Removes a listener added with `addEventListener`.
+   *
+   * @example
+   * controls.removeEventListener("change", onChange);
+   */
+  removeEventListener(type: OrbitControlsEventType, listener: (event: { readonly type: OrbitControlsEventType }) => void): void {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  /**
+   * Applies one key press: a pan of `keyPanSpeed` pixels, or with Ctrl, Meta or Shift held a
+   * rotation. Returns `true` when `code` is one of `keys` and the matching action is enabled.
+   *
+   * @example
+   * controls.keyDown("ArrowLeft");                 // pan
+   * controls.keyDown("ArrowUp", { shift: true });  // rotate up
+   */
+  keyDown(code: string, modifiers: OrbitKeyModifiers = {}): boolean {
+    if (!this.enabled || this.disposed) return false;
+    const direction = code === this.keys.up ? [0, 1] : code === this.keys.bottom ? [0, -1]
+      : code === this.keys.left ? [1, 0] : code === this.keys.right ? [-1, 0] : undefined;
+    if (!direction) return false;
+    const rotate = Boolean(modifiers.ctrl || modifiers.meta || modifiers.shift);
+    if (rotate && this.enableRotate) {
+      const angle = this.rotateSpeed * this.keyRotateSpeed;
+      this.pendingAzimuth -= direction[0]! * angle;
+      this.pendingPolar -= direction[1]! * angle;
+    } else if (this.enablePan) {
+      this.pan(direction[0]! * this.keyPanSpeed, direction[1]! * this.keyPanSpeed);
+    } else {
+      return false;
+    }
+    this.integrate(1 / 60, false);
+    return true;
+  }
+
+  /**
+   * Rotates as a drag of `deltaX`, `deltaY` pixels would, whatever the mouse-button map says.
+   *
+   * @example
+   * controls.rotateBy(40, 0);
+   */
+  rotateBy(deltaX: number, deltaY: number, deltaSeconds = 1 / 60): void {
+    if (!this.enabled || this.disposed || !this.enableRotate) return;
+    this.pendingAzimuth -= finite(deltaX) * this.rotateSpeed;
+    this.pendingPolar -= finite(deltaY) * this.rotateSpeed;
+    this.integrate(deltaSeconds, false);
+  }
+
+  /**
+   * Pans as a drag of `deltaX`, `deltaY` pixels would, in the current `panMode`.
+   *
+   * @example
+   * controls.panBy(0, 25);
+   */
+  panBy(deltaX: number, deltaY: number, deltaSeconds = 1 / 60): void {
+    if (!this.enabled || this.disposed || !this.enablePan) return;
+    this.pan(finite(deltaX), finite(deltaY));
+    this.integrate(deltaSeconds, false);
+  }
+
+  /**
+   * Dollies as a mouse wheel turn of `wheelDeltaY` would (negative moves in), about the view centre.
+   *
+   * @example
+   * controls.dollyBy(-100);
+   */
+  dollyBy(wheelDeltaY: number, deltaSeconds = 1 / 60): void {
+    if (!this.enabled || this.disposed || !this.enableZoom || !Number.isFinite(wheelDeltaY) || wheelDeltaY === 0) return;
+    this.dollyFromWheel(wheelDeltaY);
+    this.integrate(deltaSeconds, false);
+  }
+
+  private emit(type: OrbitControlsEventType): void {
+    const set = this.listeners.get(type);
+    if (!set) return;
+    const event = { type };
+    for (const listener of Array.from(set)) listener(event);
+  }
+
+  private pose(): readonly number[] {
+    const camera = this.camera as OrbitCameraTransformLike;
+    return [camera.position.x, camera.position.y, camera.position.z, this.target.x, this.target.y, this.target.z, camera.zoom ?? 1];
+  }
+
+  private emitChange(): void {
+    const next = this.pose();
+    if (next.some((value, index) => value !== this.lastPose[index])) {
+      this.lastPose = next;
+      this.emit("change");
+    }
+  }
+
+  /** Adds `delta` to `azimuth` and keeps the result inside the horizontal limits. */
+  private clampAzimuth(azimuth: number, delta: number): number {
+    let min = this.minAzimuthAngle;
+    let max = this.maxAzimuthAngle;
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return azimuth + delta;
+    const turn = 2 * Math.PI;
+    const wrap = (angle: number): number => {
+      const wrapped = angle % turn;
+      return wrapped > Math.PI ? wrapped - turn : wrapped <= -Math.PI ? wrapped + turn : wrapped;
+    };
+    if (min < -Math.PI) min += turn; else if (min > Math.PI) min -= turn;
+    if (max < -Math.PI) max += turn; else if (max > Math.PI) max -= turn;
+    // The stored angle is brought into (-PI, PI] first, so a long drag stops at the limit it
+    // reaches and does not wrap round to the other one.
+    if (min <= max) return Math.max(min, Math.min(max, wrap(azimuth) + delta));
+    // The allowed arc crosses the +-PI seam.
+    const angle = wrap(azimuth + delta);
+    return angle > (min + max) / 2 ? Math.max(min, angle) : Math.min(max, angle);
+  }
+
+  /**
+   * Applies one frame of input and advances damping. `advanceTime: false` applies the input
+   * without auto-rotating, for input delivered between frames.
+   */
+  update(snapshot: InputSnapshot, deltaSeconds = 1 / 60, advanceTime = true): void {
     if (!this.enabled || this.disposed || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
       return;
     }
@@ -117,20 +413,44 @@ export class OrbitControls {
     const touching = snapshot.pointer.touches.length > 0;
     if (!this.enableRotate) this.pendingAzimuth = this.pendingPolar = 0;
     if (!this.enablePan) this.pendingPan = { x: 0, y: 0, z: 0 };
-    if (this.enableRotate && leftButton.down && !panModifier && !touching) {
+    let rotating = false, panning = false, dollying = false;
+    for (const [button, mapped] of [[leftButton, this.mouseButtons.left], [middleButton, this.mouseButtons.middle], [rightButton, this.mouseButtons.right]] as const) {
+      if (!button.down || mapped === null) continue;
+      // A rotate button pans while Shift, Ctrl or Meta is held.
+      const action = mapped === "rotate" && panModifier ? "pan" : mapped;
+      if (action === "rotate") rotating = true;
+      else if (action === "pan") panning = true;
+      else dollying = true;
+    }
+    const wheeling = snapshot.pointer.wheelY !== 0;
+    const active = rotating || panning || dollying || touching;
+    if ((active || wheeling) && !this.interacting) this.emit("start");
+    if (this.enableRotate && rotating && !touching) {
       this.pendingAzimuth -= dx * this.rotateSpeed;
       this.pendingPolar -= dy * this.rotateSpeed;
     }
 
-    if (this.enablePan && !touching && (rightButton.down || middleButton.down || (leftButton.down && panModifier))) {
+    if (this.enablePan && !touching && panning) {
       this.pan(dx, dy);
+    }
+    if (this.enableZoom && !touching && dollying && dy !== 0) {
+      this.dollyFromWheel(dy, snapshot.pointer.x, snapshot.pointer.y);
     }
 
     this.touch(snapshot);
+    if (this.autoRotate && advanceTime && !active && !wheeling) {
+      this.azimuth -= 2 * Math.PI / 60 * finite(this.autoRotateSpeed) * deltaSeconds;
+    }
+    this.integrate(deltaSeconds, this.enableZoom && wheeling, snapshot);
+    if (!active && (this.interacting || wheeling)) this.emit("end");
+    this.interacting = active;
+  }
+
+  private integrate(deltaSeconds: number, wheel: boolean, snapshot?: InputSnapshot): void {
     const factor = this.enableDamping
       ? 1 - Math.pow(1 - clamp(finite(this.dampingFactor), 0.000001, 1), deltaSeconds * 60)
       : 1;
-    this.azimuth += this.pendingAzimuth * factor;
+    this.azimuth = this.clampAzimuth(this.azimuth, this.pendingAzimuth * factor);
     this.polar = clamp(this.polar + this.pendingPolar * factor, this.minPolar, this.maxPolar);
     for (const axis of ["x", "y", "z"] as const) {
       this.target[axis] += this.pendingPan[axis] * factor;
@@ -139,11 +459,12 @@ export class OrbitControls {
     this.pendingAzimuth *= 1 - factor;
     this.pendingPolar *= 1 - factor;
 
-    if (this.enableZoom && snapshot.pointer.wheelY !== 0) {
+    if (wheel && snapshot) {
       this.dollyFromWheel(finite(snapshot.pointer.wheelY), snapshot.pointer.x, snapshot.pointer.y);
     }
 
     this.apply();
+    this.emitChange();
   }
 
   getPolarAngle(): number {
@@ -184,12 +505,14 @@ export class OrbitControls {
       camera.updateProjectionMatrix?.();
     }
     this.apply();
+    this.emitChange();
   }
 
   dispose(): void {
     this.disposed = true;
     this.enabled = false;
     this.clearPending();
+    this.listeners.clear();
   }
 
   private clearPending(): void {
@@ -200,7 +523,17 @@ export class OrbitControls {
 
   private pan(deltaX: number, deltaY: number): void {
     const scale = this.distance * this.panSpeed;
-    if (this.options.screenSpacePanning === false) {
+    if (this.panMode === "screen") {
+      // Move the target along the camera's right and up axes. With a viewport and a known
+      // projection one pixel of drag is one pixel of scene travel at the target's depth.
+      const perPixel = this.worldUnitsPerPixel();
+      const unit = perPixel === undefined ? scale : perPixel * (this.panSpeed / DEFAULT_PAN_SPEED);
+      const c = Math.cos(this.azimuth), s = Math.sin(this.azimuth);
+      const cp = Math.cos(this.polar), sp = Math.sin(this.polar);
+      this.pendingPan.x += (-deltaX * c - deltaY * cp * s) * unit;
+      this.pendingPan.y += deltaY * sp * unit;
+      this.pendingPan.z += (deltaX * s - deltaY * cp * c) * unit;
+    } else if (this.panMode === "ground") {
       this.pendingPan.x += (-deltaX * Math.cos(this.azimuth) + deltaY * Math.sin(this.azimuth)) * scale;
       this.pendingPan.z += (deltaX * Math.sin(this.azimuth) + deltaY * Math.cos(this.azimuth)) * scale;
     } else {
@@ -208,6 +541,19 @@ export class OrbitControls {
       this.pendingPan.x -= deltaX * scale;
       this.pendingPan.y += deltaY * scale;
     }
+  }
+
+  private worldUnitsPerPixel(): number | undefined {
+    const viewport = this.options.viewport?.();
+    if (!viewport || !Number.isFinite(viewport.height) || viewport.height <= 0) return undefined;
+    const cam = this.camera as OrbitCameraTransformLike;
+    const zoom = cam.zoom ?? 1;
+    if (cam.isOrthographicCamera) {
+      if (typeof cam.top !== "number" || typeof cam.bottom !== "number") return undefined;
+      return (cam.top - cam.bottom) / (zoom * viewport.height);
+    }
+    if (typeof cam.fov !== "number" || !Number.isFinite(cam.fov) || cam.fov <= 0 || cam.fov >= 180) return undefined;
+    return 2 * this.distance * Math.tan(cam.fov * Math.PI / 360) / (zoom * viewport.height);
   }
 
   private dollyFromWheel(deltaY: number, x = 0, y = 0): void {
@@ -224,7 +570,7 @@ export class OrbitControls {
     let ratio = this.distance / oldDistance;
     if (camera.isOrthographicCamera) {
       const requestedRatio = deltaY < 0 ? zoomScale : 1 / zoomScale;
-      camera.zoom = clamp(oldZoom / requestedRatio, this.options.minZoom ?? 1e-6, this.options.maxZoom ?? 1e6);
+      camera.zoom = clamp(oldZoom / requestedRatio, this.minZoom, this.maxZoom);
       ratio = oldZoom / camera.zoom;
       this.distance = oldDistance;
       camera.updateProjectionMatrix?.();
@@ -263,12 +609,15 @@ export class OrbitControls {
     if (touches.length !== previous.length || !touches.every((t, i) => t.id === previous[i]?.id)) return;
     if (touches.length === 1) {
       const dx = touches[0]!.x - previous[0]!.x, dy = touches[0]!.y - previous[0]!.y;
-      if (this.options.oneFingerAction === "pan") { if (this.enablePan) this.pan(dx, dy); }
-      else if (this.enableRotate) { this.pendingAzimuth -= dx * this.rotateSpeed; this.pendingPolar -= dy * this.rotateSpeed; }
-    } else if (touches.length === 2) {
+      if (this.touches.one === "pan") { if (this.enablePan) this.pan(dx, dy); }
+      else if (this.touches.one === "rotate" && this.enableRotate) { this.pendingAzimuth -= dx * this.rotateSpeed; this.pendingPolar -= dy * this.rotateSpeed; }
+    } else if (touches.length === 2 && this.touches.two !== null) {
       const a = touches[0]!, b = touches[1]!, pa = previous[0]!, pb = previous[1]!;
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-      if (this.enablePan) this.pan(x - (pa.x + pb.x) / 2, y - (pa.y + pb.y) / 2);
+      const moveX = x - (pa.x + pb.x) / 2, moveY = y - (pa.y + pb.y) / 2;
+      if (this.touches.two === "dolly-rotate") {
+        if (this.enableRotate) { this.pendingAzimuth -= moveX * this.rotateSpeed; this.pendingPolar -= moveY * this.rotateSpeed; }
+      } else if (this.enablePan) this.pan(moveX, moveY);
       const before = Math.hypot(pa.x - pb.x, pa.y - pb.y), after = Math.hypot(a.x - b.x, a.y - b.y);
       if (this.enableZoom && before > 0 && after > 0) this.dollyFromWheel(Math.log(after / before) / Math.log(0.95) * 100, x, y);
     }
@@ -284,6 +633,20 @@ export class OrbitControls {
         this.target[axis] = next;
       }
     }
+    if (this.minTargetRadius > 0 || this.maxTargetRadius < Infinity) {
+      const ox = this.target.x - this.cursor.x, oy = this.target.y - this.cursor.y, oz = this.target.z - this.cursor.z;
+      const radius = Math.hypot(ox, oy, oz);
+      const limited = clamp(radius, this.minTargetRadius, this.maxTargetRadius);
+      if (limited !== radius && radius > 0) {
+        const k = limited / radius;
+        this.target.x = this.cursor.x + ox * k;
+        this.target.y = this.cursor.y + oy * k;
+        this.target.z = this.cursor.z + oz * k;
+        this.pendingPan = { x: 0, y: 0, z: 0 };
+      }
+    }
+    this.distance = clamp(this.distance, this.minDistance, this.maxDistance);
+    this.polar = clamp(this.polar, this.minPolar, this.maxPolar);
     const sinPolar = Math.sin(this.polar);
     this.camera.position.x = this.target.x + this.distance * sinPolar * Math.sin(this.azimuth);
     this.camera.position.y = this.target.y + this.distance * Math.cos(this.polar);

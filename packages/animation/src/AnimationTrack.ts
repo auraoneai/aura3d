@@ -1,4 +1,4 @@
-import { AnimationValidationError, cloneAnimationValue, deserializeKeyframe, lerpNumber, lerpVec3, normalizeQuat, serializeKeyframe, slerpQuat, smoothKeyframeTangent, validateKeyframes, type AnimationValue, type InterpolationMode, type Keyframe, type NumberArray, type Quat, type SerializedKeyframe, type Vec3 } from "./Keyframe.js";
+import { AnimationValidationError, cloneAnimationValue, deserializeKeyframe, lerpNumber, lerpVec3, normalizeQuat, serializeKeyframe, slerpQuat, smoothKeyframeTangent, validateKeyframes, type AnimationCurveEndings, type AnimationValue, type InterpolationMode, type Keyframe, type NumberArray, type Quat, type SerializedKeyframe, type Vec3 } from "./Keyframe.js";
 
 /**
  * SM-03: `color` is a first-class track channel (three's `ColorKeyframeTrack`),
@@ -44,7 +44,16 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
     this.duration = this.keyframes[this.keyframes.length - 1]!.time;
   }
 
-  sample(time: number): T {
+  /**
+   * Samples the track at `time` seconds. `endings` shapes `smooth` segments at the first and last
+   * keyframe (zero slope, zero curvature or wrap-around); without it the endpoints keep their
+   * one-sided slope.
+   *
+   * @example
+   * const track = NumberKeyframeTrack("door.angle", [0, 1, 2], [0, 1, 0], "smooth");
+   * const eased = track.sample(0.1, { start: "zero-slope", end: "zero-slope" });
+   */
+  sample(time: number, endings?: AnimationCurveEndings): T {
     if (!Number.isFinite(time)) {
       throw new Error("AnimationTrack sample time must be finite.");
     }
@@ -70,7 +79,7 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
           return interpolateCubicSpline(this.valueType, a.value, b.value, a.outTangent, b.inTangent, t, b.time - a.time) as T;
         }
         if (a.interpolation === "smooth") {
-          return interpolateCubicSpline(this.valueType, a.value, b.value, smoothKeyframeTangent(this.keyframes, index, "out"), smoothKeyframeTangent(this.keyframes, index + 1, "in"), t, b.time - a.time) as T;
+          return interpolateCubicSpline(this.valueType, a.value, b.value, smoothKeyframeTangent(this.keyframes, index, "out", endings), smoothKeyframeTangent(this.keyframes, index + 1, "in", endings), t, b.time - a.time) as T;
         }
         if (a.interpolation === "bezier") {
           return interpolateBezier(this.valueType, a.value, b.value, a.outTangent!, b.inTangent!, t) as T;
