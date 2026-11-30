@@ -245,6 +245,76 @@ export function defineHelperTests(backend: Backend): void {
       expect(m.removedFromDocument).toBe(true);
     });
 
+    test("directional, hemisphere and rect light helpers draw in the light's colour and follow the light", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "lights", backend);
+      const first = frames.first!, second = frames.second!;
+      const LEFT: Region = [0, 0, 53, SIZE - 1], MID: Region = [54, 0, 105, SIZE - 1], RIGHT: Region = [106, 0, SIZE - 1, SIZE - 1];
+      // 4 square edges + the aim line; 12 octahedron edges; 4 edges + 2 diagonals + the direction tick.
+      expect(m.sunSegments).toBe(5);
+      expect(m.skySegments).toBe(12);
+      expect(m.panelSegments).toBe(7);
+      // Directional: blue, on the left only, its aim line reaching down to the target 3 units below.
+      const sun = extent(first, blue)!;
+      expect(count(first, FULL, blue)).toBe(count(first, LEFT, blue));
+      expect(sun.y1 - sun.y0).toBeGreaterThan(70);
+      // Hemisphere: white sky half above the magenta ground half, in the middle.
+      const sky = extent(first, white, MID)!, ground = extent(first, magenta, MID)!;
+      expect(sky.y0).toBeLessThan(ground.y0);
+      expect(sky.y1).toBeLessThan(ground.y1);
+      expect(m.sky).toEqual({ min: [-0.7, -0.7, -0.7], max: [0.7, 0.7, 0.7] });
+      // Rect: a green rectangle facing the camera, 1.5 x 1 units (about 41 x 27 px).
+      const panel = extent(first, green, RIGHT)!;
+      expect(panel.x1 - panel.x0).toBeGreaterThan(36);
+      expect(panel.x1 - panel.x0).toBeLessThan(47);
+      expect(panel.y1 - panel.y0).toBeGreaterThan(22);
+      expect(panel.y1 - panel.y0).toBeLessThan(33);
+      // The sun moved up 0.7 units (about 19 px) and still aims at its target; the hidden panel draws nothing.
+      const sunAfter = extent(second, blue)!;
+      expect(sun.y0 - sunAfter.y0).toBeGreaterThanOrEqual(15);
+      expect(sun.y0 - sunAfter.y0).toBeLessThanOrEqual(24);
+      expect(Math.abs(sunAfter.y1 - sun.y1)).toBeLessThanOrEqual(2);
+      expect(m.sunAfter.max[1]).toBeCloseTo(2.2, 3);
+      expect(m.sunAfter.min[1]).toBeCloseTo(-1.5, 3);
+      expect(count(second, RIGHT, green)).toBe(0);
+      expect(m.panelSegmentsHidden).toBe(0);
+      expect(m.moved).toBe(m.mounted);
+    });
+
+    test("procedural presets render: box line loops, a swept knot, a Mobius strip and a colour-mapped height field", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "presets", backend);
+      const frame = frames.frame!;
+      const TOP_LEFT: Region = [0, 0, 79, 79], TOP_RIGHT: Region = [80, 0, 159, 79], BOTTOM_LEFT: Region = [0, 80, 79, 159], BOTTOM_RIGHT: Region = [80, 80, 159, 159];
+      // 5 loops per axis, 4 segments each, 2 vertices per segment.
+      expect(m.roomVertices).toBe(120);
+      // Box lines: a cyan grid whose interior is mostly background (lines, not faces). The 1.6 unit box spans
+      // 53 px here: its near-left corner projects to x = -73 and its far-right corner to x = -20 from the centre.
+      const room = extent(frame, cyan, TOP_LEFT)!;
+      expect(room.x1 - room.x0).toBeGreaterThan(48);
+      expect(room.x1 - room.x0).toBeLessThan(58);
+      const roomArea = (room.x1 - room.x0 + 1) * (room.y1 - room.y0 + 1);
+      expect(count(frame, TOP_LEFT, cyan)).toBeGreaterThan(200);
+      expect(count(frame, TOP_LEFT, cyan)).toBeLessThan(roomArea * 0.6);
+      // Trefoil knot tube: red, with a hole in the middle (the knot goes around the axis).
+      const knot = extent(frame, red, TOP_RIGHT)!;
+      expect(knot.x1 - knot.x0).toBeGreaterThan(36);
+      const kx = Math.round((knot.x0 + knot.x1) / 2), ky = Math.round((knot.y0 + knot.y1) / 2);
+      expect(count(frame, [kx - 2, ky - 2, kx + 2, ky + 2], red)).toBe(0);
+      // Mobius strip: a green band around an open centre.
+      const strip = extent(frame, green, BOTTOM_LEFT)!;
+      expect(strip.x1 - strip.x0).toBeGreaterThan(40);
+      const sx = Math.round((strip.x0 + strip.x1) / 2), sy = Math.round((strip.y0 + strip.y1) / 2);
+      expect(count(frame, [sx - 3, sy - 3, sx + 3, sy + 3], green)).toBe(0);
+      // Height field tinted by a blue-to-red colour map along x: its left edge is blue, its right edge red.
+      const bluish = ([r, _g, b]: Rgb) => b > r + 60, reddish = ([r, _g, b]: Rgb) => r > b + 60;
+      const field = extent(frame, (rgb) => bluish(rgb) || reddish(rgb), BOTTOM_RIGHT)!;
+      expect(field.x1 - field.x0).toBeGreaterThan(40);
+      const third = Math.floor((field.x1 - field.x0) / 3);
+      expect(count(frame, [field.x0, field.y0, field.x0 + third, field.y1], bluish)).toBeGreaterThan(100);
+      expect(count(frame, [field.x0, field.y0, field.x0 + third, field.y1], reddish)).toBe(0);
+      expect(count(frame, [field.x1 - third, field.y0, field.x1, field.y1], reddish)).toBeGreaterThan(100);
+      expect(count(frame, [field.x1 - third, field.y0, field.x1, field.y1], bluish)).toBe(0);
+    });
+
     test("extruded typeface text draws its glyph outlines, keeps holes open and shows its sides when turned", async ({ page }) => {
       const { frames, m } = await run(page, server.origin, "text", backend);
       expect(m.shapeCount).toBe(2);

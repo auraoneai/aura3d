@@ -79,7 +79,7 @@ describe("curvePresets (CurveExtras)", () => {
       if (curve.closed) expect(distance(start, end), name).toBeLessThan(1e-9);
       else expect(distance(start, end), name).toBeGreaterThan(1);
     }
-    expect(Object.keys(curvePresets)).toHaveLength(13);
+    expect(Object.keys(curvePresets)).toHaveLength(14);
   });
 
   it("each preset satisfies the equation of its curve", () => {
@@ -95,6 +95,13 @@ describe("curvePresets (CurveExtras)", () => {
       const [x, y, z] = curvePresets.viviani().point(i / 50);
       expect(x * x + y * y + z * z).toBeCloseTo(4, 9);
       expect((x - 1) ** 2 + y * y).toBeCloseTo(1, 9);
+    }
+    // The limacon knot: its distance from the X axis is |0.2 + cos a| and x = sin a.
+    for (let i = 0; i < 50; i += 1) {
+      const angle = (i / 50) * Math.PI * 2;
+      const [x, y, z] = curvePresets.knot().point(i / 50);
+      expect(x).toBeCloseTo(Math.sin(angle), 12);
+      expect(Math.hypot(y, z)).toBeCloseTo(Math.abs(0.2 + Math.cos(angle)), 12);
     }
     // Helix: constant radius, height linear in t, the requested number of turns.
     const helix = curvePresets.helix({ radius: 2, height: 6, turns: 3 });

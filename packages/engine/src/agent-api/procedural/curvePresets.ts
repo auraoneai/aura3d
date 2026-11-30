@@ -70,6 +70,14 @@ export const curvePresets = {
     const a = t * Math.PI * 4;
     return [1 + Math.cos(a), Math.sin(a), 2 * Math.sin(a / 2)];
   }),
+  /**
+   * A loop that winds once around the X axis while its radius swings through zero (a limacon swept about
+   * the axis): x = sin a, (y, z) = (0.2 + cos a)(cos a, sin a). Closed, 2 wide at scale 1.
+   */
+  knot: (scale = 1): ProceduralCurve3 => curve(true, scale, (t) => {
+    const a = t * TAU, r = 0.2 + Math.cos(a);
+    return [Math.sin(a), Math.cos(a) * r, Math.sin(a) * r];
+  }),
   /** A helix about +Z: `radius`, total `height` and `turns`. Open. */
   helix: (options: { readonly radius?: number; readonly height?: number; readonly turns?: number; readonly scale?: number } = {}): ProceduralCurve3 => {
     const radius = options.radius ?? 1, height = options.height ?? 5, turns = options.turns ?? 5;
