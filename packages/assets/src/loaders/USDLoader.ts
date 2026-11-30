@@ -530,6 +530,15 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
     }
   }
 
+  // The scene path looks a node's geometry up by mesh name. Prim names are unique only among siblings,
+  // so two Mesh prims under different parents (every "Primitive_0" of an Aura3D USDZ export) need distinct names.
+  const meshNames = new Set<string>();
+  const uniqueMeshName = (name: string): string => {
+    let unique = name;
+    for (let suffix = 1; meshNames.has(unique); suffix += 1) unique = `${name}_${suffix}`;
+    meshNames.add(unique);
+    return unique;
+  };
   const addPrim = (prim: Prim, inheritedMaterial?: string): number | undefined => {
     if (prim.type === "Material" || prim.type === "Shader" || prim.type === "GeomSubset") return undefined;
     if (stringValue(prim.properties.get("visibility")) === "invisible") return undefined;
@@ -543,7 +552,7 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
       const geometry = buildMesh(prim, currentMaterial, materialIndices, materials, doubleSidedMaterials, buffer, limits, diagnostics);
       vertexBudget += geometry.vertices; indexBudget += geometry.indices;
       checkSize(vertexBudget, limits.maxVertices, "USD_VERTEX_LIMIT"); checkSize(indexBudget, limits.maxFaceIndices * 3, "USD_INDEX_LIMIT");
-      node.mesh = meshes.length; meshes.push(geometry.mesh);
+      node.mesh = meshes.length; meshes.push({ ...geometry.mesh, name: uniqueMeshName(geometry.mesh.name) });
     } else if (prim.type === "Camera") {
       const projection = stringValue(prim.properties.get("projection")) ?? "perspective";
       const horizontal = numberValue(prim.properties.get("horizontalAperture"), 20.955), vertical = numberValue(prim.properties.get("verticalAperture"), 20.955);

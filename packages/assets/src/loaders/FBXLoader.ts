@@ -619,6 +619,14 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
     else diagnostics.push({ code: "FBX_UNSUPPORTED_TEXTURE_SLOT", message: `Texture slot ${link.property} is not represented.`, severity: "warning" });
   }
   const meshes: Record<string, unknown>[] = [], skins: Record<string, unknown>[] = [], geometricNodes: Record<string, unknown>[] = [];
+  // The scene path looks a node's geometry up by mesh name, so two models with the same name must not share one.
+  const meshNames = new Set<string>();
+  const uniqueMeshName = (name: string): string => {
+    let unique = name;
+    for (let suffix = 1; meshNames.has(unique); suffix += 1) unique = `${name}_${suffix}`;
+    meshNames.add(unique);
+    return unique;
+  };
   for (const [id, model] of models) {
     const meshLinks = (incoming.get(id) ?? []).filter((link) => objectMap.get(link.child)?.name === "Geometry" && text(objectMap.get(link.child)?.values[2]) === "Mesh");
     if (!meshLinks.length) continue;
@@ -639,7 +647,7 @@ function compile(nodes: readonly Node[], version: number, limit: Limits): FBXImp
       target = { name: `${cleanName(text(model.values[1]))}-geometry`, translation: geoTranslation, rotation: quaternion(geoRotation), scale: geoScale };
       (modelNode.children as number[]).push(1 + models.length + geometricNodes.length); geometricNodes.push(target);
     }
-    target.mesh = meshes.length; meshes.push({ name: cleanName(text(model.values[1])), primitives });
+    target.mesh = meshes.length; meshes.push({ name: uniqueMeshName(cleanName(text(model.values[1]))), primitives });
     if (modelSkin) {
       const joints = modelSkin.jointModels.map((joint) => { const index = modelIndex.get(joint); if (index === undefined) throw new Error("FBX_INVALID_SKIN: missing joint model"); return index; });
       target.skin = skins.length; skins.push({ name: `${cleanName(text(model.values[1]))}-skin`, joints, inverseBindMatrices: builder.add(modelSkin.inverseBind, 16) });
