@@ -32,8 +32,8 @@ mixer.update(1);   // door.angle === 90 and stays there
 weight, loop mode and time persist. `mixer.existingAction(clip)` returns it without creating one.
 A clip can also be named: `mixer.clipAction("open")` looks the name up in `root.animations`.
 
-The root can be a scene node from `@aura3d/scene`, and clips loaded from glTF play on it as they
-are: `translation`, `rotation` and `weights` tracks drive the node's `position`, `quaternion` and
+The root can be an `Object3D`, `Group` or `Mesh` from `@aura3d/scene` (the node types that expose
+`position`, `quaternion` and `scale`), and clips loaded from glTF play on it as they are: `translation`, `rotation` and `weights` tracks drive the node's `position`, `quaternion` and
 `morphTargetInfluences`, and node names that contain `:` or `/` (`mixamorig:Hips`) are found by
 their full name. Tracks that match nothing under the root are listed in
 `mixer.snapshot().applyErrors`.
@@ -224,7 +224,8 @@ const flash = AnimationClipCreator.createMaterialColorAnimation(2, [[1, 0, 0], [
 ```
 
 Each clip animates the object it is played on, so pass that object as the root:
-`mixer.clipAction(spin, propellerNode).play()`. A scene node from `@aura3d/scene` works as a root.
+`mixer.clipAction(spin, propellerNode).play()`. An `Object3D`, `Group` or `Mesh` from
+`@aura3d/scene` works as a root.
 
 ### Keyframes from plain data
 
