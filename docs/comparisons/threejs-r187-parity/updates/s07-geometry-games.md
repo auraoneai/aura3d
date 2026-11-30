@@ -238,3 +238,23 @@ Two things to know if a game already reads a batch's internals:
   that assumed ids only ever grow should use the returned id.
 - `batch.state.geometries` can now hold `undefined` at a deleted id. Use `batch.geometryCount` for the
   number of geometries instead of `batch.state.geometries.length`.
+
+## New: `ShapePath` and the interpolation helpers
+
+Nothing changes for existing apps. Two additions to `@aura3d/engine/math`:
+
+```ts
+import { CatmullRom, CubicBezier, QuadraticBezier, ShapePath } from "@aura3d/engine/math";
+
+// A logo or glyph made of several outlines and holes, without sorting them by hand:
+const path = new ShapePath();
+path.moveTo(0, 0).lineTo(0, 4).lineTo(3, 4).lineTo(3, 0).lineTo(0, 0);   // outline, clockwise
+path.moveTo(1, 1).lineTo(2, 1).lineTo(2, 3).lineTo(1, 3).lineTo(1, 1);   // hole, the other way
+const [shape] = path.toShapes();
+primitives.extrude({ params: { shape, depth: 0.5, bevelEnabled: false } });
+```
+
+`CatmullRom`, `QuadraticBezier` and `CubicBezier` are new top-level names in `@aura3d/engine/math`
+(and `@aura3d/math`). A file that does `import * as M from "@aura3d/engine/math"` and also defines
+its own function with one of those names is unaffected; a file that star-re-exports the module next
+to its own same-named export would now get a duplicate-export error. No file in this repository does.

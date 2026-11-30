@@ -27,7 +27,7 @@ export type BufferUsage = "vertex" | "index" | "uniform" | "storage" | "readback
  *
  * @example
  * ```ts
- * import { Geometry } from "@aura3d/rendering";
+ * import { Geometry } from "@aura3d/engine/renderer";
  *
  * const geometry = Geometry.triangle();
  * geometry.getAttribute("position")!.setUsage("stream"); // rewritten every frame
@@ -40,7 +40,7 @@ export type BufferUsageHint = "static" | "dynamic" | "stream";
  *
  * @example
  * ```ts
- * import { Geometry, MockRenderDevice } from "@aura3d/rendering";
+ * import { Geometry, MockRenderDevice } from "@aura3d/engine/renderer";
  *
  * const device = new MockRenderDevice();
  * const geometry = Geometry.triangle();
@@ -70,7 +70,7 @@ export interface BufferUploadStats {
  *
  * @example
  * ```ts
- * import { BufferUploadCounter } from "@aura3d/rendering";
+ * import { BufferUploadCounter } from "@aura3d/engine/renderer";
  *
  * const counter = new BufferUploadCounter();
  * counter.record("vertex", 12);

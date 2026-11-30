@@ -862,7 +862,12 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   // three.js r187 parity (s09): `shadowSide` lowers to the cull mode of the shadow pass (compiler/materialRenderState.ts).
   pbr("material.pbr", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
   metal("material.metal", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
-  customMaterial("material.custom", "shadowSide", "front", "back", "custom.shadowSide")
+  customMaterial("material.custom", "shadowSide", "front", "back", "custom.shadowSide"),
+  // docs/api/parity-geometry-scene-graph.md (curves and shapes): a shape outline reaches the compiled flat and extruded meshes.
+  { builder: "primitives.shape", field: "name", probeValueA: "shape-a", probeValueB: "shape-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
+  { builder: "primitives.shape", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]] }, probeValueB: { shape: [[0, 0], [4, 0], [4, 1], [0, 1]] }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" },
+  { builder: "primitives.extrude", field: "name", probeValueA: "extrude-a", probeValueB: "extrude-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
+  { builder: "primitives.extrude", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 0.5, bevelEnabled: false }, probeValueB: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 2, bevelEnabled: false }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" }
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);

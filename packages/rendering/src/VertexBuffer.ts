@@ -198,7 +198,7 @@ export class VertexBuffer {
    *
    * @example
    * ```ts
-   * import { VertexBuffer, VertexFormat } from "@aura3d/rendering";
+   * import { VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
    *
    * const vertices = new VertexBuffer(VertexFormat.P3, 1000);
    * vertices.floats[0] = 1;       // first vertex, x

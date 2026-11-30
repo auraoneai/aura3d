@@ -37,7 +37,7 @@ export type GeometryAttributeData =
  *
  * @example
  * ```ts
- * import { Geometry } from "@aura3d/rendering";
+ * import { Geometry } from "@aura3d/engine/renderer";
  *
  * const geometry = Geometry.triangle();
  * // Three RGBA colours stored as bytes and read by the shader as 0..1.
@@ -392,7 +392,7 @@ export function createGeometryStreamBuffers(layout: GeometryAttributeLayout): Ve
  *
  * @example
  * ```ts
- * import { Geometry } from "@aura3d/rendering";
+ * import { Geometry } from "@aura3d/engine/renderer";
  *
  * const geometry = Geometry.triangle();
  * const position = geometry.getAttribute("position")!;

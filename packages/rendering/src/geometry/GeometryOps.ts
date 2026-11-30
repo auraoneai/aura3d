@@ -25,7 +25,7 @@ import {
  *
  * @example
  * ```ts
- * import { Geometry } from "@aura3d/rendering";
+ * import { Geometry } from "@aura3d/engine/renderer";
  *
  * const sphere = Geometry.triangle().computeBoundingSphere();
  * console.log(sphere.center, sphere.radius);
@@ -573,7 +573,7 @@ export function mergeGeometries(geometries: readonly Geometry[], internals: Geom
  *
  * @example
  * ```ts
- * import { Geometry, type GeometryJSON } from "@aura3d/rendering";
+ * import { Geometry, type GeometryJSON } from "@aura3d/engine/renderer";
  *
  * const json: GeometryJSON = Geometry.box().toJSON();
  * const copy = Geometry.fromJSON(JSON.parse(JSON.stringify(json)));
