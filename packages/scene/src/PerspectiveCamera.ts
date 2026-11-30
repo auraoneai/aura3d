@@ -37,6 +37,25 @@ export interface PerspectiveViewBounds {
   readonly max: readonly [number, number];
 }
 
+/**
+ * A camera with perspective projection that looks down its local -Z axis. Defaults: vertical field of
+ * view PI / 3 radians, aspect 1, near 0.1, far 1000, film gauge 35 mm. A `focalLength` in millimetres
+ * overrides the field of view. After assigning a field call `updateCameraMatrices()`; the renderer
+ * calls `resize` with the viewport size and then updates the matrices each time it draws with the
+ * camera. `setFocalLength`, `setFieldOfView` and `resize` apply at once and throw a `ValidationError`
+ * (restoring the old value) when the result is not a valid projection.
+ *
+ * @example
+ * ```ts
+ * import { PerspectiveCamera } from "@aura3d/engine/renderer";
+ *
+ * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 4, aspect: 16 / 9, near: 0.1, far: 200 });
+ * camera.transform.setPosition(0, 2, 6);
+ * camera.lookAt([0, 1, 0]);
+ * camera.updateCameraMatrices();
+ * console.log(camera.viewProjectionMatrix.length); // 16, column-major
+ * ```
+ */
 export class PerspectiveCamera extends Camera {
   private authoredFovYRadians: number;
   aspect: number;
