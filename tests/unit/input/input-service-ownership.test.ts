@@ -42,6 +42,8 @@ const LEGITIMATE_KEYBOARD_OWNERS: Readonly<Record<string, string>> = {
     "Game session pause/resume keys (`pauseKeys`). Lifecycle control of the session itself, outside any action map; it only pauses or releases the session and never interprets gameplay actions.",
   "packages/input/src/InputSystem.ts":
     "Standalone device layer for consumers that are NOT a mounted app. `packages/controls` (Orbit/Map/Drag/FirstPerson/Fly/PointerLock) and the camera-control apps consume `InputSnapshot` as a DATA TYPE rather than as a competing service. Verified by measurement: no file in packages/, apps/ or examples/ imports both this and game.input().",
+  "packages/controls/src/OrbitControls.ts":
+    "Opt-in `listenToKeyEvents(element)` of the standalone orbit camera control (three.js r187 OrbitControls parity, step s06). Nothing is attached unless the developer calls it. It applies only the four `keys` codes as discrete pan or rotate steps of this one camera, never feeds an action map, and is removed by `stopListenToKeyEvents()` and `dispose()`. An app whose runtime input service maps the same keys must not call it.",
   "packages/editor-runtime/src/TimelineUI.ts":
     "Editor timeline scrubbing shortcuts. Editor chrome, not the hosted scene: the two must not share an action map or a spacebar would both play the timeline and jump the character.",
   "packages/create-aura3d/templates/character-controller/src/main.ts":

@@ -389,6 +389,19 @@ describe("AnimationAction zero-slope endings", () => {
     expect(bouncing.getCurveEndings()).toEqual({ start: "zero-slope", end: "zero-slope" });
   });
 
+  it("shapes every component of a vector track", () => {
+    const track = VectorKeyframeTrack("x.p", [0, 1, 2], [0, 0, 0, 1, 2, 3, 4, 8, 12], "smooth");
+    const plain = track.sample(0.01) as readonly number[];
+    const flat = track.sample(0.01, { start: "zero-slope" }) as readonly number[];
+    const slopes = [1, 2, 3]; // the plain curve leaves the first key along the first segment
+    for (let axis = 0; axis < 3; axis++) {
+      expect(plain[axis]!).toBeGreaterThan(0.009 * slopes[axis]!);
+      expect(Math.abs(flat[axis]!)).toBeLessThan(0.001 * slopes[axis]!);
+    }
+    // The other end was not named, so it is unchanged.
+    expect(track.sample(1.99, { start: "zero-slope" })).toEqual(track.sample(1.99));
+  });
+
   it("wrap-around gives the first and last key the same slope", () => {
     const track = new AnimationTrack<number>({ target: "x.v", valueType: "scalar", keyframes: [
       { time: 0, value: 0, interpolation: "smooth" }, { time: 1, value: 2, interpolation: "smooth" },
