@@ -18,6 +18,21 @@ export interface PerspectiveCameraOptions {
   filmOffset?: number;
   depth?: ProjectionOptions;
   viewOffset?: CameraViewOffset;
+  /** Magnification of the picture: 2 shows half the width and height. Defaults to 1. */
+  zoom?: number;
+}
+
+/**
+ * The visible rectangle of a perspective camera at some distance, in the camera's own space
+ * (x to the right, y up). Filled by {@link PerspectiveCamera.getViewBounds}.
+ *
+ * @example
+ * const bounds: PerspectiveViewBounds = camera.getViewBounds(10);
+ * const width = bounds.max[0] - bounds.min[0];
+ */
+export interface PerspectiveViewBounds {
+  readonly min: readonly [number, number];
+  readonly max: readonly [number, number];
 }
 
 export class PerspectiveCamera extends Camera {
@@ -28,6 +43,16 @@ export class PerspectiveCamera extends Camera {
   focalLength?: number;
   filmGauge: number;
   filmOffset: number;
+  /**
+   * Magnification of the picture. 2 shows half the width and height of the scene, so objects
+   * look twice as large; the field of view you set is not changed. Call `updateCameraMatrices()`
+   * after assigning it.
+   *
+   * @example
+   * camera.zoom = 2;
+   * camera.updateCameraMatrices();
+   */
+  zoom: number;
 
   constructor(options: PerspectiveCameraOptions = {}) {
     super(options.name ?? "PerspectiveCamera", options.id, options.depth, options.viewOffset);
@@ -38,6 +63,7 @@ export class PerspectiveCamera extends Camera {
     this.focalLength = options.focalLength;
     this.filmGauge = options.filmGauge ?? 35;
     this.filmOffset = options.filmOffset ?? 0;
+    this.zoom = options.zoom ?? 1;
     this.updateCameraMatrices();
   }
 
@@ -78,7 +104,8 @@ export class PerspectiveCamera extends Camera {
     const aspect = this.projectionAspect();
     const fovYRadians = this.fovYRadians;
     validatePerspectiveProjection(fovYRadians, aspect, this.near, this.far, this.depth.mode);
-    const top = this.near * Math.tan(fovYRadians / 2);
+    if (!Number.isFinite(this.zoom) || !(this.zoom > 0)) throw new ValidationError("CAMERA_ZOOM", "Perspective zoom must be finite and positive.");
+    const top = this.near * Math.tan(fovYRadians / 2) / this.zoom;
     const halfWidth = top * aspect;
     // Lens shift is a fraction of the physical film width, scaled to the
     // width of the near-plane window (equivalently near * offset / focal).
@@ -106,6 +133,47 @@ export class PerspectiveCamera extends Camera {
     const previous = this.focalLength;
     this.focalLength = focalLength;
     try { this.updateCameraMatrices(); } catch (error) { this.focalLength = previous; throw error; }
+  }
+
+  /**
+   * The vertical field of view the picture really has, in radians: `fovYRadians` narrowed by `zoom`.
+   *
+   * @example
+   * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, zoom: 2 });
+   * camera.getEffectiveFOV(); // 2 * atan(0.5), about 0.927 rad
+   */
+  getEffectiveFOV(): number {
+    return 2 * Math.atan(Math.tan(this.fovYRadians / 2) / this.zoom);
+  }
+
+  /**
+   * The rectangle of the scene visible at `distance` in front of the camera, in the camera's own
+   * space. It follows zoom, lens shift (`filmOffset`) and a view offset, so it is the rectangle
+   * the current projection matrix really shows.
+   *
+   * @example
+   * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, aspect: 2 });
+   * camera.getViewBounds(5); // { min: [-10, -5], max: [10, 5] }
+   */
+  getViewBounds(distance: number): PerspectiveViewBounds {
+    if (!Number.isFinite(distance)) throw new ValidationError("CAMERA_VIEW_DISTANCE", "View distance must be finite.");
+    const aspect = this.projectionAspect();
+    const top = Math.tan(this.fovYRadians / 2) / this.zoom;
+    const halfWidth = top * aspect;
+    const shift = 2 * halfWidth * this.filmOffset / this.getFilmWidth();
+    const [left, right, bottom, croppedTop] = applyCameraViewOffset(-halfWidth + shift, halfWidth + shift, -top, top, this.viewOffset);
+    return { min: [left * distance, bottom * distance], max: [right * distance, croppedTop * distance] };
+  }
+
+  /**
+   * Width and height of the rectangle visible at `distance` in front of the camera.
+   *
+   * @example
+   * const [width, height] = camera.getViewSize(5);
+   */
+  getViewSize(distance: number): [number, number] {
+    const { min, max } = this.getViewBounds(distance);
+    return [max[0] - min[0], max[1] - min[1]];
   }
 
   /** Switch back to explicit vertical FOV, disabling the focal-length override. */

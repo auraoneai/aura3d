@@ -361,6 +361,12 @@ export class AnimationMixer {
           // each time the property goes from idle to driven, so edits made in between are kept.
           const current = entry.binding.getValue();
           entry.original = current === undefined ? undefined : cloneAnimationValue(current);
+          if (current === undefined && !("isAnimationObjectGroup" in root)) {
+            // No such node or property under this root. Reported every update through
+            // snapshot().applyErrors, so a track that animates nothing is visible.
+            this.applyErrors.push({ target: path, message: `No property "${path}" under the animation root; the track is not applied.` });
+            continue;
+          }
         }
         try {
           entry.binding.setValue(finalizeRootBlend(accumulator, entry.original));

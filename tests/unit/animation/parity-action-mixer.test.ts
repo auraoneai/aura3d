@@ -469,6 +469,23 @@ describe("AnimationMixer clipAction and caching", () => {
     expect(arm.position).toEqual([1, 2, 1]);
   });
 
+  it("reports a track that matches no node or property under the root", () => {
+    const hips = { name: "Hips", rotation: [0, 0, 0, 1] };
+    const rig = { name: "rig", children: [hips] };
+    const mixer = new AnimationMixer(undefined, { root: rig });
+    const turn: [number, number, number, number] = [0, 1, 0, 0];
+    mixer.clipAction(new AnimationClip({ name: "turn", tracks: [
+      new AnimationTrack({ target: "Hips.rotation", valueType: "quaternion", keyframes: [{ time: 0, value: turn }, { time: 1, value: turn }] }),
+      NumberKeyframeTrack("Spine.bend", [0, 1], [0, 1]),
+      // ":" starts a hierarchy prefix in a track name, so this addresses a node named "Hips".
+      NumberKeyframeTrack("rig:Hips.twist", [0, 1], [0, 1])
+    ] })).play();
+    mixer.update(0.5);
+    expect(hips.rotation).toEqual([0, 1, 0, 0]);
+    expect(mixer.snapshot().applyErrors.map(error => error.target).sort()).toEqual(["Spine.bend", "rig:Hips.twist"]);
+    expect(mixer.snapshot().applyErrors[0]!.message).toMatch(/under the animation root/);
+  });
+
   it("looks a clip up by name in the root's animations", () => {
     const clip = hold("idle", ".v", 2);
     const node = { name: "n", v: 0, animations: [clip] };

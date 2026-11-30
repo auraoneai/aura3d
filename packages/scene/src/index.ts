@@ -7,6 +7,7 @@ export * from "./Hierarchy.js";
 export * from "./Camera.js";
 export * from "./PerspectiveCamera.js";
 export * from "./OrthographicCamera.js";
+export { CameraUtils, createCornerFramedCamera, frameCorners } from "./CameraUtils.js";
 export * from "./Light.js";
 export * from "./DirectionalLight.js";
 export * from "./PointLight.js";
