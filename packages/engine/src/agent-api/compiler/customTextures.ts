@@ -250,7 +250,7 @@ async function bindResource(
           continue;
         }
         if (!planCurrent()) throw new Error("Custom texture asset changed after preparation");
-        texture = new Texture({ width: bitmap.image.width, height: bitmap.image.height, source: bitmap.image, colorSpace: "linear", label: `${resource.name}-${publicName}` });
+        texture = new Texture({ width: bitmap.image.width, height: bitmap.image.height, source: bitmap.image, colorSpace: (uniform as { readonly colorSpace?: unknown }).colorSpace === "srgb" ? "srgb" : "linear", label: `${resource.name}-${publicName}` });
         if (!active()) {
           const staleTexture = texture, staleBitmap = bitmap; texture = undefined; bitmap = undefined;
           discard(staleTexture, staleBitmap, false);

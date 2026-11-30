@@ -848,3 +848,60 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);
+
+/**
+ * docs/api/parity-shading-models.md (three.js r187 parity): the classic shading models lower to a compiled
+ * `material.custom` program. Each row names what the option changes on that compiled material: a uniform
+ * (`classicMaterial.uniform.<name>`), the texture bound after the asset loads (`classicMaterial.texture.<name>`), the
+ * generated GLSL (`classicMaterial.fragment`) or render state (`classicMaterial.cullMode`, `classicMaterial.blend`).
+ * tests/unit/parity-shading/option-probes.test.ts exercises every row against that consumer.
+ */
+export const CLASSIC_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
+  { builder: "material.basic", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clColor" },
+  { builder: "material.basic", field: "map", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clMap" },
+  { builder: "material.basic", field: "transparent", probeValueA: false, probeValueB: true, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.blend" },
+  { builder: "material.basic", field: "texCoords", probeValueA: { map: 0 }, probeValueB: { map: 1 }, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.basic", field: "side", probeValueA: "front", probeValueB: "double", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.cullMode" },
+  { builder: "material.basic", field: "refractionRatio", probeValueA: 0.9, probeValueB: 0.5, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clRefractionRatio" },
+  { builder: "material.basic", field: "reflectivity", probeValueA: 0.2, probeValueB: 0.8, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clReflectivity" },
+  { builder: "material.basic", field: "lightMapIntensity", probeValueA: 0.5, probeValueB: 2, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clLightMapIntensity" },
+  { builder: "material.basic", field: "lightMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clLightMap" },
+  { builder: "material.basic", field: "envMapMode", probeValueA: "reflection", probeValueB: "refraction", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.basic", field: "envMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clEnvMap" },
+  { builder: "material.basic", field: "combine", probeValueA: "mix", probeValueB: "add", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.basic", field: "aoMapIntensity", probeValueA: 0.25, probeValueB: 0.75, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clAoMapIntensity" },
+  { builder: "material.basic", field: "aoMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clAoMap" },
+  { builder: "material.basic", field: "alphaTest", probeValueA: 0.25, probeValueB: 0.5, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clAlphaTest" },
+  { builder: "material.basic", field: "alphaMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clAlphaMap" },
+  { builder: "material.lambert", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clColor" },
+  { builder: "material.lambert", field: "side", probeValueA: "front", probeValueB: "double", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.cullMode" },
+  { builder: "material.lambert", field: "shader", probeValueA: { glsl: { fragment: { color: "diffuseColor.rgb *= 0.25;" } }, wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * 0.25, diffuseColor.a);" } } }, probeValueB: { glsl: { fragment: { color: "diffuseColor.rgb *= 0.75;" } }, wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * 0.75, diffuseColor.a);" } } }, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.lambert", field: "normalMapType", probeValueA: "tangent", probeValueB: "object", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.lambert", field: "normalMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clNormalMap" },
+  { builder: "material.lambert", field: "emissiveMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clEmissiveMap" },
+  { builder: "material.lambert", field: "emissiveIntensity", probeValueA: 0.5, probeValueB: 2, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clEmissiveIntensity" },
+  { builder: "material.lambert", field: "emissive", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clEmissive" },
+  { builder: "material.lambert", field: "displacementScale", probeValueA: 0.25, probeValueB: 0.75, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clDisplacementScale" },
+  { builder: "material.lambert", field: "displacementMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clDisplacementMap" },
+  { builder: "material.lambert", field: "displacementBias", probeValueA: -0.25, probeValueB: 0.25, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clDisplacementBias" },
+  { builder: "material.lambert", field: "bumpScale", probeValueA: 0.25, probeValueB: 0.75, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clBumpScale" },
+  { builder: "material.lambert", field: "bumpMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clBumpMap" },
+  { builder: "material.phong", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clColor" },
+  { builder: "material.phong", field: "specular", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clSpecular" },
+  { builder: "material.phong", field: "shininess", probeValueA: 12, probeValueB: 80, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clShininess" },
+  { builder: "material.phong", field: "shader", probeValueA: { glsl: { fragment: { color: "diffuseColor.rgb *= 0.25;" } }, wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * 0.25, diffuseColor.a);" } } }, probeValueB: { glsl: { fragment: { color: "diffuseColor.rgb *= 0.75;" } }, wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * 0.75, diffuseColor.a);" } } }, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.phong", field: "reflectivity", probeValueA: 0.2, probeValueB: 0.8, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clReflectivity" },
+  { builder: "material.phong", field: "normalScale", probeValueA: 0.5, probeValueB: 1.5, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clNormalScale" },
+  { builder: "material.phong", field: "normalMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clNormalMap" },
+  { builder: "material.phong", field: "envMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clEnvMap" },
+  { builder: "material.phong", field: "combine", probeValueA: "mix", probeValueB: "add", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.toon", field: "steps", probeValueA: 2, probeValueB: 5, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_toonSteps" },
+  { builder: "material.toon", field: "shadowColor", probeValueA: "#200000", probeValueB: "#002000", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_toonShadowColor" },
+  { builder: "material.toon", field: "rim", probeValueA: { color: "#ff0000" }, probeValueB: { color: "#00ff00" }, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_toonRimColor" },
+  { builder: "material.toon", field: "map", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clMap" },
+  { builder: "material.toon", field: "gradientMapFilter", probeValueA: "nearest", probeValueB: "linear", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.toon", field: "gradientMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clGradientMap" },
+  { builder: "material.toon", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_toonColor" }
+];
+
+registerOptionCoverage(CLASSIC_MATERIAL_OPTION_ROWS);

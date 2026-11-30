@@ -86,11 +86,22 @@ describe("parity: classic shading models", () => {
     expect(() => material.basic({ map: tex("map"), texCoords: { map: 2 as never } })).toThrow(/texCoords.map must be 0 or 1/);
   });
 
-  it("typed assets decode sRGB in the shader, live handles do not (the device decodes them)", () => {
-    expect(custom(material.basic({ map: tex("map") })).glsl.fragment).toContain("clMapTexel.rgb = clSrgbToLinear(clMapTexel.rgb);");
-    expect(custom(material.basic({ map: handle("map") })).glsl.fragment).not.toContain("clSrgbToLinear");
-    // Data slots are never decoded.
-    expect(custom(material.basic({ aoMap: tex("ao"), alphaMap: tex("a") })).glsl.fragment).not.toContain("clSrgbToLinear");
+  it("colour assets upload as sRGB so the sampler decodes before filtering; data slots and handles are left alone", () => {
+    const spec = custom(material.lambert({ map: tex("map"), emissiveMap: tex("em"), lightMap: tex("l"), envMap: tex("env"), aoMap: tex("ao"), alphaMap: tex("a"), normalMap: tex("n"), displacementMap: tex("d") }));
+    const colorSpace = (name: string): unknown => (spec.uniforms![name] as { readonly colorSpace?: string }).colorSpace;
+    expect(["clMap", "clEmissiveMap", "clLightMap", "clEnvMap"].map(colorSpace)).toEqual(["srgb", "srgb", "srgb", "srgb"]);
+    expect(["clAoMap", "clAlphaMap", "clNormalMap", "clDisplacementMap"].map(colorSpace)).toEqual([undefined, undefined, undefined, undefined]);
+    // A handle carries its own colour space.
+    expect((custom(material.basic({ map: handle("map") })).uniforms!.clMap as { readonly colorSpace?: string }).colorSpace).toBeUndefined();
+    // No decode in the shader: decoding after the sampler has filtered would blend texels in gamma space.
+    expect(spec.glsl.fragment).not.toContain("pow((");
+    expect(spec.wgsl!.fragment).not.toContain("0.04045");
+  });
+
+  it("material.custom accepts colorSpace on a texture uniform and rejects other values", () => {
+    expect(() => material.custom({ glsl: { fragment: "out vec4 o; void main() { o = texture(albedo, vec2(0.5)); }" }, uniforms: { albedo: { type: "texture2d", value: tex("a"), colorSpace: "srgb" } } })).not.toThrow();
+    expect(() => material.custom({ glsl: { fragment: "out vec4 o; void main() { o = texture(albedo, vec2(0.5)); }" }, uniforms: { albedo: { type: "texture2d", value: tex("a"), colorSpace: "p3" as never } } }))
+      .toThrow(/colorSpace must be "srgb" or "linear"/);
   });
 
   it("environment map: combine mode, reflectivity and refraction ratio", () => {

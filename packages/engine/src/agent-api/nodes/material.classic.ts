@@ -227,8 +227,6 @@ interface Slot {
   /** Public uniform key; the program reads `u_<key>`. */
   readonly key: string;
   readonly uvSet: 0 | 1;
-  /** Decode sRGB in the shader (typed assets upload as stored bytes; handles decode on the device). */
-  readonly srgb: boolean;
 }
 
 interface Plan {
@@ -317,12 +315,6 @@ function assertHook(hook: AuraShaderHook | undefined, owner: string): void {
 /* ------------------------------------------------------------------------- */
 /* GLSL                                                                       */
 /* ------------------------------------------------------------------------- */
-
-const GLSL_SRGB = `vec3 clSrgbToLinear(vec3 value) {
-  vec3 lo = value / 12.92;
-  vec3 hi = pow((value + 0.055) / 1.055, vec3(2.4));
-  return mix(hi, lo, lessThanEqual(value, vec3(0.04045)));
-}`;
 
 const GLSL_EQUIRECT = `vec2 clEquirectUv(vec3 direction) {
   vec3 d = direction / max(length(direction), 1e-4);
@@ -419,7 +411,6 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.needUv1) lines.push("in vec2 vClUv1;");
   if (plan.vertexColors) lines.push("in vec4 vClColor;");
   lines.push("out vec4 outColor;");
-  if (plan.map?.srgb || plan.emissiveMap?.srgb || plan.lightMap?.srgb || plan.envMap?.srgb) lines.push(GLSL_SRGB);
   if (plan.envMap) lines.push(GLSL_EQUIRECT);
   if (plan.model === "toon" && !plan.gradientMap) lines.push(GLSL_TOON_BAND);
   if (hook?.fragment?.declarations) lines.push(hook.fragment.declarations);
@@ -429,7 +420,6 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   // Every implicit-derivative read happens here, ahead of any discard or branch.
   const texel = (name: string, slot: Slot): void => {
     lines.push(`  vec4 ${name} = texture(u_${slot.key}, ${uv(slot)});`);
-    if (slot.srgb) lines.push(`  ${name}.rgb = clSrgbToLinear(${name}.rgb);`);
   };
   if (plan.map) texel("clMapTexel", plan.map);
   if (plan.alphaMap) texel("clAlphaTexel", plan.alphaMap);
@@ -529,7 +519,6 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
     lighting.push(
       `  vec3 clEnvDir = ${plan.refraction ? "refract(-V, N, u_clRefractionRatio)" : "reflect(-V, N)"};`,
       `  vec3 clEnv = textureLod(u_${plan.envMap.key}, clEquirectUv(clEnvDir), 0.0).rgb;`,
-      ...(plan.envMap.srgb ? ["  clEnv = clSrgbToLinear(clEnv);"] : []),
       `  float clEnvWeight = clamp(u_clReflectivity * ${strength}, 0.0, 1.0);`,
       plan.combine === "mix" ? "  outgoingLight = mix(outgoingLight, clEnv, clEnvWeight);"
         : plan.combine === "add" ? "  outgoingLight += clEnv * clEnvWeight;"
@@ -558,12 +547,6 @@ fn clRasterPosition(clip: vec4<f32>) -> vec4<f32> {
 }
 fn clMat3Mul(m: mat4x4<f32>, v: vec3<f32>) -> vec3<f32> {
   return (m * vec4<f32>(v, 0.0)).xyz;
-}`;
-
-const WGSL_SRGB = `fn clSrgbToLinear(value: vec3<f32>) -> vec3<f32> {
-  let lo = value / 12.92;
-  let hi = pow((value + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4));
-  return select(hi, lo, value <= vec3<f32>(0.04045));
 }`;
 
 const WGSL_EQUIRECT = `fn clEquirectUv(direction: vec3<f32>) -> vec2<f32> {
@@ -793,7 +776,6 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.lit && plan.model !== "toon") lines.push(WGSL_ENV_DIFFUSE);
   if (plan.rim) lines.push(WGSL_RIM);
   if (plan.fog) lines.push(WGSL_FOG);
-  if (plan.map?.srgb || plan.emissiveMap?.srgb || plan.lightMap?.srgb || plan.envMap?.srgb) lines.push(WGSL_SRGB);
   if (plan.envMap) lines.push(WGSL_EQUIRECT);
   if (plan.model === "toon" && !plan.gradientMap) lines.push(WGSL_TOON_BAND);
   if (hook?.fragment?.declarations) lines.push(hook.fragment.declarations);
@@ -804,8 +786,7 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.needUv0) lines.push("  let uv0 = vClUv;");
   if (plan.needUv1) lines.push("  let uv1 = vClUv1;");
   const texel = (name: string, slot: Slot): void => {
-    lines.push(`  var ${name} = textureSample(u_${slot.key}Texture, u_${slot.key}Sampler, ${uv(slot)});`);
-    if (slot.srgb) lines.push(`  ${name} = vec4<f32>(clSrgbToLinear(${name}.rgb), ${name}.a);`);
+    lines.push(`  let ${name} = textureSample(u_${slot.key}Texture, u_${slot.key}Sampler, ${uv(slot)});`);
   };
   if (plan.map) texel("clMapTexel", plan.map);
   if (plan.alphaMap) texel("clAlphaTexel", plan.alphaMap);
@@ -905,8 +886,7 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.envMap) {
     lighting.push(
       `  let clEnvDir = ${plan.refraction ? "refract(-V, N, aura.u_clRefractionRatio)" : "reflect(-V, N)"};`,
-      `  var clEnv = textureSampleLevel(u_${plan.envMap.key}Texture, u_${plan.envMap.key}Sampler, clEquirectUv(clEnvDir), 0.0).rgb;`,
-      ...(plan.envMap.srgb ? ["  clEnv = clSrgbToLinear(clEnv);"] : []),
+      `  let clEnv = textureSampleLevel(u_${plan.envMap.key}Texture, u_${plan.envMap.key}Sampler, clEquirectUv(clEnvDir), 0.0).rgb;`,
       `  let clEnvWeight = clamp(aura.u_clReflectivity * ${strength}, 0.0, 1.0);`,
       plan.combine === "mix" ? "  outgoingLight = mix(outgoingLight, clEnv, clEnvWeight);"
         : plan.combine === "add" ? "  outgoingLight = outgoingLight + clEnv * clEnvWeight;"
@@ -948,8 +928,10 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     if (!isTexture(value)) throw new TypeError(`${owner}: ${field} must be a texture handle or a typed texture asset`);
     const requested = field === "envMap" || field === "gradientMap" ? undefined : options.texCoords?.[field];
     if (requested !== undefined && requested !== 0 && requested !== 1) throw new RangeError(`${owner}: texCoords.${field} must be 0 or 1`);
-    uniforms[key] = { type: "texture2d", value };
-    return { key, uvSet: requested ?? defaultUv, srgb: srgb && value.kind === "aura-asset-ref" };
+    // A colour asset uploads as sRGB, so the sampler decodes before it filters (and before mip selection), the way
+    // `material.pbr` reads its base-colour map. A handle already carries its own colour space.
+    uniforms[key] = srgb && value.kind === "aura-asset-ref" ? { type: "texture2d", value, colorSpace: "srgb" } : { type: "texture2d", value };
+    return { key, uvSet: requested ?? defaultUv };
   };
 
   const opacity = finite(options.opacity, 1, 0, 1, owner, "opacity");

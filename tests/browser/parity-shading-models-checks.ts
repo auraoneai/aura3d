@@ -152,6 +152,23 @@ export function defineShadingModelTests(backend: Backend): void {
       expect(vertexRight[1]).toBeGreaterThan(vertexRight[0] + 100);
     });
 
+    test(`a colour-map asset is decoded before it is filtered, like the PBR base-colour map`, async ({ page }) => {
+      const f = await run(page, server.origin, "assetMap", backend);
+      // Every pixel of the magnified texture, texel centres and texel edges alike. Decoding after the sampler has
+      // filtered is off by up to 30 levels where neighbouring texels differ strongly.
+      let worst = 0;
+      const seen = new Set<number>();
+      for (let y = 8; y < SIZE - 8; y += 1) for (let x = 8; x < SIZE - 8; x += 1) {
+        const mine = px(f.basic!, x, y);
+        const reference = px(f.reference!, x, y);
+        for (let channel = 0; channel < 3; channel += 1) worst = Math.max(worst, Math.abs(mine[channel]! - reference[channel]!));
+        seen.add((mine[0] << 16) | (mine[1] << 8) | mine[2]);
+      }
+      // The texture really is on screen (many colours), and it matches the reference path.
+      expect(seen.size).toBeGreaterThan(500);
+      expect(worst).toBeLessThanOrEqual(3);
+    });
+
     test(`displacement map moves the silhouette by scale and bias`, async ({ page }) => {
       const f = await run(page, server.origin, "displacement", backend);
       const lit = (frame: Buffer, x: number, y: number): boolean => luma(mean(frame, x, y)) > 200;
@@ -346,6 +363,29 @@ export function defineShadingModelTests(backend: Backend): void {
       const edge = [14, 100] as const;
       expect(Math.abs(luma(mean(f.shadowed!, ...edge)) - luma(mean(f.unshadowed!, ...edge)))).toBeLessThan(6);
       expect(luma(mean(f.unshadowed!, ...edge))).toBeGreaterThan(60);
+    });
+
+    test(`a displaced mesh casts its shadow from the displaced shape`, async ({ page }) => {
+      const f = await run(page, server.origin, "displacedShadow", backend);
+      /** Centroid and size of the pixels the shadow darkens. */
+      const shadow = (name: string): { x: number; y: number; count: number } => {
+        let sumX = 0; let sumY = 0; let count = 0;
+        for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+          if (luma(px(f[`${name}Unshadowed`]!, x, y)) - luma(px(f[name]!, x, y)) > 40) { sumX += x; sumY += y; count += 1; }
+        }
+        return { x: count ? sumX / count : -1, y: count ? sumY / count : -1, count };
+      };
+      const base = shadow("base");
+      const displaced = shadow("displaced");
+      const moved = shadow("moved");
+      expect(base.count).toBeGreaterThan(40);
+      expect(displaced.count).toBeGreaterThan(40);
+      // The shadow moved with the displacement...
+      expect(displaced.x).toBeGreaterThan(base.x + 3);
+      // ...to where the same mesh casts it when it is placed there without displacement.
+      expect(Math.abs(displaced.x - moved.x)).toBeLessThan(2);
+      expect(Math.abs(displaced.y - moved.y)).toBeLessThan(2);
+      expect(Math.abs(displaced.count - moved.count)).toBeLessThan(moved.count * 0.15);
     });
 
     test(`shader hook changes the output colour, follows a runtime uniform, and moves vertices`, async ({ page }) => {

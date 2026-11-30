@@ -1,11 +1,11 @@
-import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene, texture } from "@aura3d/engine";
+import { camera, createAuraApp, defineAuraAssets, effects, geometry, lights, material, primitives, scene, texture } from "@aura3d/engine";
 
 /**
  * three.js r187 parity, step 8: renders each classic shading model and texture slot on a requested backend and returns
  * the frames as raw RGBA, so the spec asserts on pixels. Every frame is 128 x 128, tone mapping and dither off.
  */
 type Backend = "webgl2" | "webgpu";
-interface Frame { readonly rgba: string; readonly png: string }
+interface Frame { readonly rgba: string; readonly png: string; readonly textured?: boolean }
 interface CaseResult { readonly backend: string; readonly frames: Readonly<Record<string, Frame>>; readonly errors: readonly string[] }
 
 declare global {
@@ -13,6 +13,11 @@ declare global {
 }
 
 const SIZE = 128;
+
+/** A 32 x 32 RGBA fixture with a different colour in every texel (registered by tools/root-textured-fixtures). */
+const assets = defineAuraAssets({
+  rgba: { type: "texture", format: "png", url: "/tests/browser/fixtures/c1-extension/generated/rgba.3b557885.png", hash: "sha256-3b5578856890800a6fd83bbfc80d73c850a23f48e3595d71adb7427a3f17cd33" }
+});
 
 function data(width: number, height: number, bytes: readonly number[], filter: "nearest" | "linear" = "nearest") {
   const handle = texture.data({ width, height, data: new Uint8Array(bytes), colorSpace: "linear" });
@@ -44,7 +49,7 @@ type Node = ReturnType<typeof primitives.sphere>;
 async function render(
   backend: Backend,
   nodes: readonly Node[],
-  options: { readonly background?: string; readonly lights?: readonly unknown[]; readonly camera?: unknown; readonly after?: (app: ReturnType<typeof createAuraApp>) => void | Promise<void> } = {}
+  options: { readonly background?: string; readonly lights?: readonly unknown[]; readonly camera?: unknown; readonly awaitTextures?: boolean; readonly after?: (app: ReturnType<typeof createAuraApp>) => void | Promise<void> } = {}
 ): Promise<{ frame: Frame; second?: Frame; errors: string[]; backend: string }> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
@@ -81,9 +86,18 @@ async function render(
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(blob);
       });
-      return { rgba: btoa(binary), png };
+      // A frame that is not flat means the asset textures have arrived.
+      let textured = false;
+      for (let i = 4; i < pixels.length && !textured; i += 4) textured = pixels[i] !== pixels[0] || pixels[i + 1] !== pixels[1] || pixels[i + 2] !== pixels[2];
+      return { rgba: btoa(binary), png, textured };
     };
-    const frame = await capture();
+    let frame = await capture();
+    // Asset textures load after mount; until then the slot reads the white fallback.
+    for (let attempt = 0; options.awaitTextures && !frame.textured && attempt < 100; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      frame = await capture();
+    }
+    if (options.awaitTextures && !frame.textured) throw new Error("ASSET_TEXTURE_TIMEOUT");
     let second: Frame | undefined;
     if (options.after) {
       await options.after(app);
@@ -152,6 +166,17 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited
     return {
       map: await render(backend, [quadNode("q", material.basic({ map: data(2, 1, [255, 255, 0, 255, 0, 255, 255, 255]) }))]),
       vertex: await render(backend, [quadNode("q", material.basic({ vertexColors: true }), { colors: colours })])
+    };
+  },
+  /**
+   * A typed texture asset as the colour map, magnified four times with the texture's default linear filter, against the
+   * same asset on the existing `material.pbr({ unlit: true })` base-colour slot. The quad fills the frame.
+   */
+  async assetMap(backend) {
+    const fill = { camera: camera.perspective({ position: [0, 0, 1.6], target: [0, 0, 0], fov: 42 }), awaitTextures: true };
+    return {
+      basic: await render(backend, [quadNode("q", material.basic({ map: assets.rgba }))], fill),
+      reference: await render(backend, [quadNode("q", material.pbr({ color: "#ffffff", texture: assets.rgba, unlit: true }) as Material)], fill)
     };
   },
   /**
@@ -297,6 +322,32 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited
     return {
       shadowed: await render(backend, [floor(), blocker()], { lights: [sun(true)], ...view }),
       unshadowed: await render(backend, [floor(), blocker()], { lights: [sun(false)], ...view })
+    };
+  },
+  /**
+   * A displaced mesh casts its shadow from the displaced shape. The blocker is a small horizontal quad (0.72 world
+   * units wide) whose normals point along +x; a mid-grey height map (128 / 255) at scale 2 moves it 1.0039 object
+   * units, 0.3012 world units at the node's 0.3 scale. `moved` is the same quad without displacement, placed 0.3012
+   * units along +x. Each is rendered with and without shadows, so the difference isolates the shadow.
+   * The displacement stays inside the mesh's own extent on purpose: the shadow map is fitted to the undisplaced bounds.
+   */
+  async displacedShadow(backend) {
+    const normals = [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0];
+    const sun = (shadow: boolean) => lights.directional({ name: "sun", position: [0, 6, 0.01], target: [0, 0, 0], intensity: 2, shadow });
+    const floor = () => primitives.plane({ name: "floor", size: [8, 1, 8], material: material.lambert({ color: "#ffffff" }), receiveShadow: true, castShadow: false }).position(0, -1, 0) as Node;
+    const blocker = (surface: Material, x: number) => (geometry.custom(quad({ normals }), { name: "blocker", material: surface, castShadow: true }) as Node)
+      .rotate(-Math.PI / 2, 0, 0).scale(0.3).position(x, 0.6, 0) as Node;
+    const plain = () => material.lambert({ color: "#ffffff", side: "double" });
+    const displaced = () => material.lambert({ color: "#ffffff", side: "double", displacementMap: data(1, 1, [128, 128, 128, 255]), displacementScale: 2 });
+    const view = { camera: camera.perspective({ position: [0, 7, 5], target: [0.6, -1, 0], fov: 42 }) };
+    const pair = async (name: string, make: () => Node) => ({
+      [name]: await render(backend, [floor(), make()], { lights: [sun(true)], ...view }),
+      [`${name}Unshadowed`]: await render(backend, [floor(), make()], { lights: [sun(false)], ...view })
+    });
+    return {
+      ...await pair("base", () => blocker(plain(), 0)),
+      ...await pair("displaced", () => blocker(displaced(), 0)),
+      ...await pair("moved", () => blocker(plain(), 0.3012))
     };
   },
   /** Shader hook: an app uniform tints the colour chunk, a runtime write changes it, and a vertex chunk moves the mesh. */
