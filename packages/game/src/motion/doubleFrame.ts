@@ -1,20 +1,42 @@
+/**
+ * One skinned or static mesh drawn this frame, for {@link detectSharedSkeleton}. Leave `skeletonId` out for
+ * meshes without a skeleton.
+ */
 export interface DrawEntry {
   readonly meshId: string;
   readonly skeletonId?: string;
 }
 
+/** One suspected cause of a doubled or ghosted character. */
 export interface DoubleFrameFinding {
   readonly kind: "shared-skeleton" | "coincident-model" | "double-blend";
+  /** Readable sentence naming what was found, suitable for a log or a test failure message. */
   readonly detail: string;
+  /** The mesh ids, instance ids or layer names involved. */
   readonly ids: readonly string[];
 }
 
+/** Combined result of {@link checkDoubleFrame}. `ok` is true when there are no findings. */
 export interface DoubleFrameReport {
   readonly ok: boolean;
   readonly findings: readonly DoubleFrameFinding[];
 }
 
-/** Two skinned meshes bound to one skeleton in the same frame draw the pose twice. */
+/**
+ * Two skinned meshes bound to one skeleton in the same frame draw the pose twice.
+ * Returns one finding per skeleton that drives more than one distinct mesh id; entries without a `skeletonId` are ignored.
+ * @example
+ * ```ts
+ * import { detectSharedSkeleton } from "@aura3d/engine/game";
+ *
+ * const findings = detectSharedSkeleton([
+ *   { meshId: "hero-body", skeletonId: "hero-rig" },
+ *   { meshId: "hero-body-lod1", skeletonId: "hero-rig" },
+ *   { meshId: "crate" }
+ * ]);
+ * console.log(findings[0]?.detail); // "skeleton hero-rig drives 2 meshes"
+ * ```
+ */
 export function detectSharedSkeleton(draws: readonly DrawEntry[]): DoubleFrameFinding[] {
   const bySkeleton = new Map<string, string[]>();
   for (const d of draws) {
@@ -30,13 +52,31 @@ export function detectSharedSkeleton(draws: readonly DrawEntry[]): DoubleFrameFi
   return out;
 }
 
+/**
+ * One placed copy of a model, for {@link detectCoincidentModels}. `modelId` identifies the source model and
+ * `position` is in world metres.
+ */
 export interface ModelInstance {
   readonly id: string;
   readonly modelId: string;
   readonly position: readonly [number, number, number];
 }
 
-/** Two instances of the same model at nearly the same place read as a ghost or doubled player. */
+/**
+ * Two instances of the same model at nearly the same place read as a ghost or doubled player.
+ * Compares every pair, so cost grows with the square of the instance count. `epsilon` is the distance in metres
+ * at or below which two instances count as overlapping (default 0.08).
+ * @example
+ * ```ts
+ * import { detectCoincidentModels } from "@aura3d/engine/game";
+ *
+ * const findings = detectCoincidentModels([
+ *   { id: "player", modelId: "runner", position: [0, 0, 0] },
+ *   { id: "player-ghost", modelId: "runner", position: [0.02, 0, 0] }
+ * ]);
+ * console.log(findings[0]?.ids); // ["player", "player-ghost"]
+ * ```
+ */
 export function detectCoincidentModels(instances: readonly ModelInstance[], epsilon = 0.08): DoubleFrameFinding[] {
   const out: DoubleFrameFinding[] = [];
   for (let i = 0; i < instances.length; i += 1) {
@@ -51,6 +91,10 @@ export function detectCoincidentModels(instances: readonly ModelInstance[], epsi
   return out;
 }
 
+/**
+ * One animation layer as currently applied to a character, for {@link detectDoubleBlend}. `blendMode` defaults
+ * to `"override"`.
+ */
 export interface AnimLayer {
   readonly name: string;
   readonly clip: string;
@@ -58,7 +102,21 @@ export interface AnimLayer {
   readonly blendMode?: "override" | "additive";
 }
 
-/** Override layers summing past 1, or one clip applied on two layers, give the doubled look. */
+/**
+ * Override layers summing past 1, or one clip applied on two layers, give the doubled look.
+ * Layers with a weight of 0.001 or less are ignored. Additive layers are left out of the weight sum but still count
+ * toward the same-clip check.
+ * @example
+ * ```ts
+ * import { detectDoubleBlend } from "@aura3d/engine/game";
+ *
+ * const findings = detectDoubleBlend([
+ *   { name: "base", clip: "run", weight: 1 },
+ *   { name: "upper", clip: "aim", weight: 0.5 }
+ * ]);
+ * console.log(findings[0]?.detail); // "override layers sum to 1.500"
+ * ```
+ */
 export function detectDoubleBlend(layers: readonly AnimLayer[]): DoubleFrameFinding[] {
   const out: DoubleFrameFinding[] = [];
   const active = layers.filter((l) => l.weight > 1e-3);
@@ -72,6 +130,22 @@ export function detectDoubleBlend(layers: readonly AnimLayer[]): DoubleFrameFind
   return out;
 }
 
+/**
+ * Runs the three double-draw detectors ({@link detectSharedSkeleton}, {@link detectCoincidentModels},
+ * {@link detectDoubleBlend}) over whichever inputs you supply and merges their findings. Pure; use it in a test or
+ * a debug overlay when a character looks ghosted or doubled.
+ * @example
+ * ```ts
+ * import { checkDoubleFrame } from "@aura3d/engine/game";
+ *
+ * const report = checkDoubleFrame({
+ *   draws: [{ meshId: "hero-body", skeletonId: "hero-rig" }],
+ *   instances: [{ id: "player", modelId: "runner", position: [0, 0, 0] }],
+ *   layers: [{ name: "base", clip: "run", weight: 1 }, { name: "aim", clip: "aim", weight: 0.4, blendMode: "additive" }]
+ * });
+ * if (!report.ok) console.warn(report.findings.map((finding) => finding.detail).join("; "));
+ * ```
+ */
 export function checkDoubleFrame(input: { readonly draws?: readonly DrawEntry[]; readonly instances?: readonly ModelInstance[]; readonly layers?: readonly AnimLayer[]; readonly epsilon?: number }): DoubleFrameReport {
   const findings = [
     ...detectSharedSkeleton(input.draws ?? []),

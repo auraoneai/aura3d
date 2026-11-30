@@ -1,5 +1,6 @@
 import { createFixedStepLoop } from "@aura3d/engine/v5/internal";
 
+/** Options for {@link runMotionGate}: the display to simulate, the simulation to drive, what is drawn, and the limits. */
 export interface MotionGateOptions {
   /** Display refresh rate to simulate. */
   displayHz: number;
@@ -27,19 +28,40 @@ export interface MotionGateOptions {
   maxClipFlipsPer10s?: number;
 }
 
+/** Smoothness measurements from {@link runMotionGate}, taken over the frames after the warm-up. */
 export interface MotionGateReport {
+  /** Number of frames measured (frames after the warm-up, less the first two). */
   readonly frames: number;
+  /** Frames in which every drawn value was unchanged from the frame before. */
   readonly stillFrames: number;
   readonly stillFraction: number;
+  /** Coefficient of variation (standard deviation divided by mean) of the per-frame displacement. 0 is perfectly even. */
   readonly cv: number;
   readonly clipFlipsPer10s: number;
   readonly passed: boolean;
+  /** One readable line per limit exceeded; empty when `passed`. */
   readonly failures: readonly string[];
 }
 
 /**
  * Drives the real fixed-step loop at a simulated display rate and reports whether the drawn entities advance
  * smoothly: no frames where they stand still, no uneven jumps, no clip flapping. Pure, no DOM.
+ * Synchronous: it calls `step` for every simulated step, so it advances the real simulation state you give it.
+ * Frame-time jitter uses a fixed seed, so the same inputs give the same report.
+ * @example
+ * ```ts
+ * import { createFixedStepPresenter, runMotionGate } from "@aura3d/engine/game";
+ *
+ * const car = { x: 0 };
+ * const presenter = createFixedStepPresenter({ snapshot: () => car.x, blend: (a, b, t) => a + (b - a) * t });
+ * const report = runMotionGate({
+ *   displayHz: 120,
+ *   step: (dt) => { car.x += 20 * dt; },
+ *   afterStep: () => presenter.afterStep(),
+ *   drawn: (alpha) => [presenter.present({ alpha })]
+ * });
+ * if (!report.passed) console.warn(report.failures.join(", "));
+ * ```
  */
 export function runMotionGate(options: MotionGateOptions): MotionGateReport {
   const seconds = options.seconds ?? 8;
