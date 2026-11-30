@@ -178,11 +178,139 @@ export interface AuraInstancesModelBuilder {
 }
 
 export const instances = /* @__PURE__ */ lazyNamespace(() => ({
+  /**
+   * Many boxes as one node and one instanced draw. `transforms` is required: one `{ position, rotation, scale }`
+   * per copy, each sized by the node `size`. The node's own `position`, `rotation` and `scale` then move, turn and
+   * scale the whole set about the node origin. `colors`, when given, needs one entry per transform or it throws.
+   * An empty `transforms` list is allowed and draws nothing.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * const crates = instances.box({
+   *   name: "crates",
+   *   size: [1, 1, 1],
+   *   transforms: [
+   *     { position: [0, 0.5, 0] },
+   *     { position: [1.2, 0.5, 0] },
+   *     { position: [0.6, 1.5, 0], rotation: [0, 0.4, 0] }
+   *   ],
+   *   colors: ["#b08050", "#9a6b3f", "#c4925c"],
+   *   material: material.pbr({ roughness: 0.8 })
+   * });
+   * const world = scene().add(crates);
+   * ```
+   */
   box: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("box", options),
+  /**
+   * Many spheres in one instanced draw; `size` is the diameter and a transform `scale` multiplies it. When more
+   * than 64 copies would exceed 262,144 triangles at the default tessellation (from 67 spheres), the default segment
+   * counts are halved or quartered; `params.widthSegments` and `params.heightSegments` you set are kept as written.
+   * Other options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * const beads = instances.sphere({
+   *   name: "beads",
+   *   size: 0.2,
+   *   transforms: Array.from({ length: 200 }, (_, index) => ({
+   *     position: [Math.cos(index * 0.3) * 3, 0.1 + index * 0.02, Math.sin(index * 0.3) * 3] as const
+   *   })),
+   *   material: material.pbr({ color: "#f59e0b", metalness: 1, roughness: 0.3 })
+   * });
+   * const world = scene().add(beads);
+   * ```
+   */
   sphere: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("sphere", options),
+  /**
+   * Many flat quads in one instanced draw. Each lies on the XZ plane facing up; `size` is `[width, 1, depth]` or
+   * the short form `[width, depth]`. Rotate a transform to stand a copy upright. Other options as for
+   * `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // A 4 x 4 checker of floor tiles, every other one darker.
+   * const cells = Array.from({ length: 16 }, (_, index) => ({ column: index % 4, row: Math.floor(index / 4) }));
+   * const tiles = instances.plane({
+   *   name: "tiles",
+   *   size: [1, 1, 1],
+   *   transforms: cells.map(({ column, row }) => ({ position: [column - 1.5, 0, row - 1.5] as const })),
+   *   colors: cells.map(({ column, row }) => ((column + row) % 2 === 0 ? "#e5e7eb" : "#374151")),
+   *   material: material.pbr({ roughness: 0.6 })
+   * });
+   * const world = scene().add(tiles);
+   * ```
+   */
   plane: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("plane", options),
+  /**
+   * Many cylinders in one instanced draw, each along its own Y axis with diameter 1 and height 1 before `size` and
+   * the transform `scale`. `params.radiusTop` and `params.radiusBottom` taper all copies alike. Other options as for
+   * `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * const columns = instances.cylinder({
+   *   name: "columns",
+   *   size: [0.6, 4, 0.6],
+   *   transforms: [-6, -2, 2, 6].map((x) => ({ position: [x, 2, -3] as const })),
+   *   material: material.pbr({ color: "#e7e5e4", roughness: 0.7 })
+   * });
+   * const world = scene().add(columns);
+   * ```
+   */
   cylinder: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("cylinder", options),
+  /**
+   * Many capsules in one instanced draw. The capsule mesh is built once for the node `size`
+   * (`[diameter, total height, diameter]`), so the caps are round at that size and under a uniform transform `scale`;
+   * a non-uniform `scale` distorts the caps of that copy. Other options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * const crowd = instances.capsule({
+   *   name: "crowd",
+   *   size: [0.5, 1.7, 0.5],
+   *   transforms: [
+   *     { position: [-1, 0.85, 0] },
+   *     { position: [0, 0.85, 0.4] },
+   *     { position: [1, 0.85, -0.2], scale: 1.1 }
+   *   ],
+   *   material: material.pbr({ color: "#60a5fa" })
+   * });
+   * const world = scene().add(crowd);
+   * ```
+   */
   capsule: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("capsule", options),
+  /**
+   * Many thin rings in one instanced draw. Each stands in its own XY plane with the hole facing +Z and is 0.95
+   * across at `size: 1`; `params.tube` sets the tube radius for all copies. Other options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // Five hoops lying flat, stacked into a spring shape.
+   * const hoops = instances.torus({
+   *   name: "hoops",
+   *   size: 1.5,
+   *   params: { tube: 0.06 },
+   *   transforms: [0, 1, 2, 3, 4].map((step) => ({
+   *     position: [0, 0.2 + step * 0.3, 0] as const,
+   *     rotation: [Math.PI / 2, 0, 0] as const
+   *   })),
+   *   material: material.pbr({ color: "#94a3b8", metalness: 1, roughness: 0.35 })
+   * });
+   * const world = scene().add(hoops);
+   * ```
+   */
   torus: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("torus", options),
   // ── threejs-parity L2-01 (SG-03): instanced widened kinds share the params
   // block with their `primitives.*` siblings.
@@ -206,14 +334,199 @@ export const instances = /* @__PURE__ */ lazyNamespace(() => ({
    * ```
    */
   cone: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("cone", options),
+  /**
+   * Many flat discs in one instanced draw, each in its own XY plane facing +Z. `params.radius` (default 1) is the
+   * radius of every copy before `size` and the transform `scale`. Other options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // Lily pads lying on the water.
+   * const pads = instances.circle({
+   *   name: "pads",
+   *   params: { radius: 0.4 },
+   *   transforms: [[0, 0], [1.2, 0.6], [-0.8, 1.1]].map(([x, z]) => ({
+   *     position: [x!, 0.01, z!] as const,
+   *     rotation: [-Math.PI / 2, 0, 0] as const
+   *   })),
+   *   material: material.pbr({ color: "#3f8f4f", roughness: 0.8 })
+   * });
+   * const world = scene().add(pads);
+   * ```
+   */
   circle: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("circle", options),
+  /**
+   * Many flat rings (discs with a hole) in one instanced draw, each in its own XY plane facing +Z.
+   * `params.innerRadius` (default 0.5) and `params.outerRadius` (default 1) apply to every copy. Other options as
+   * for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // Ground markers under three pickups.
+   * const markers = instances.ring({
+   *   name: "markers",
+   *   params: { innerRadius: 0.35, outerRadius: 0.45 },
+   *   transforms: [-2, 0, 2].map((x) => ({ position: [x, 0.02, 0] as const, rotation: [-Math.PI / 2, 0, 0] as const })),
+   *   material: material.pbr({ color: "#22d3ee", emissive: "#22d3ee" })
+   * });
+   * const world = scene().add(markers);
+   * ```
+   */
   ring: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("ring", options),
+  /**
+   * Many copies of one pipe swept along `params.path` (required: at least two `[x, y, z]` points or a curve
+   * object; building the mesh throws without it). The path is in the copy's local space, so each transform moves
+   * and turns the whole pipe. Other options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // The same handrail section repeated along a walkway.
+   * const rails = instances.tube({
+   *   name: "rails",
+   *   params: { path: [[0, 0, 0], [0, 1, 0], [2, 1, 0], [2, 0, 0]], radius: 0.04 },
+   *   transforms: [0, 2, 4, 6].map((x) => ({ position: [x, 0, 0] as const })),
+   *   material: material.pbr({ color: "#d4d4d8", metalness: 1, roughness: 0.4 })
+   * });
+   * const world = scene().add(rails);
+   * ```
+   */
   tube: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("tube", options),
+  /**
+   * Many copies of one surface of revolution: the profile in `params.points` (`[radius, height, 0]` each, at
+   * least two, otherwise building the mesh throws) is spun around each copy's Y axis. Other options as for
+   * `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // A row of identical goblets.
+   * const goblets = instances.lathe({
+   *   name: "goblets",
+   *   params: { points: [[0.15, 0, 0], [0.03, 0.05, 0], [0.03, 0.3, 0], [0.18, 0.5, 0]], radialSegments: 24 },
+   *   transforms: [-0.6, 0, 0.6].map((x) => ({ position: [x, 0, 0] as const })),
+   *   material: material.pbr({ color: "#fbbf24", metalness: 1, roughness: 0.25 })
+   * });
+   * const world = scene().add(goblets);
+   * ```
+   */
   lathe: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("lathe", options),
+  /**
+   * Many copies of one outline pushed out along +Z. `params.shape` is required (a list of `[x, y]` points or a
+   * shape object) and `params.depth` is the thickness; pass `bevelEnabled: false` for exact dimensions. Other
+   * options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // Identical L-shaped brackets along a wall.
+   * const brackets = instances.extrude({
+   *   name: "brackets",
+   *   params: {
+   *     shape: [[0, 0], [0.4, 0], [0.4, 0.1], [0.1, 0.1], [0.1, 0.4], [0, 0.4]],
+   *     depth: 0.05,
+   *     bevelEnabled: false
+   *   },
+   *   transforms: [0, 1, 2].map((x) => ({ position: [x, 1, 0] as const })),
+   *   material: material.pbr({ color: "#525252", metalness: 1, roughness: 0.5 })
+   * });
+   * const world = scene().add(brackets);
+   * ```
+   */
   extrude: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("extrude", options),
+  /**
+   * Many copies of one flat polygon in the XY plane facing +Z, triangulated from `params.shape` (required: a
+   * list of `[x, y]` points or a shape object, at most 8192 points). Other options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // Arrow markers painted along a lane.
+   * const arrows = instances.shape({
+   *   name: "arrows",
+   *   params: { shape: [[-0.2, 0], [0.2, 0], [0.2, 0.6], [0.4, 0.6], [0, 1], [-0.4, 0.6], [-0.2, 0.6]] },
+   *   transforms: [0, -3, -6].map((z) => ({
+   *     position: [0, 0.02, z] as const,
+   *     rotation: [-Math.PI / 2, 0, 0] as const
+   *   })),
+   *   material: material.pbr({ color: "#fef08a" })
+   * });
+   * const world = scene().add(arrows);
+   * ```
+   */
   shape: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("shape", options),
+  /**
+   * Many knotted tubes in one instanced draw. With the default `params` (`radius` 1, `tubeRadius` 0.4, `p` 2,
+   * `q` 3) each copy is about 3.6 across at `size: 1`, so scale it down for small ornaments. Other options as for
+   * `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * const charms = instances.torusKnot({
+   *   name: "charms",
+   *   size: 0.15,
+   *   transforms: [-1, 0, 1].map((x) => ({ position: [x, 1, 0] as const })),
+   *   colors: ["#f472b6", "#a78bfa", "#34d399"],
+   *   material: material.pbr({ metalness: 0.8, roughness: 0.3 })
+   * });
+   * const world = scene().add(charms);
+   * ```
+   */
   torusKnot: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("torusKnot", options),
+  /**
+   * Many regular solids in one instanced draw. `params.variant` picks the solid for every copy
+   * (`"icosahedron"` by default), `params.radius` (default 1) its size and `params.detail` its subdivision. Other
+   * options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // A field of low-poly rocks of different sizes.
+   * const rocks = instances.polyhedron({
+   *   name: "rocks",
+   *   params: { variant: "icosahedron", radius: 0.5 },
+   *   transforms: [
+   *     { position: [-2, 0.3, 0], scale: 0.6 },
+   *     { position: [0, 0.5, 1], scale: 1, rotation: [0.3, 1.1, 0] },
+   *     { position: [2.5, 0.4, -1], scale: [0.8, 0.5, 1.2] }
+   *   ],
+   *   material: material.pbr({ color: "#78716c", roughness: 0.95 })
+   * });
+   * const world = scene().add(rocks);
+   * ```
+   */
   polyhedron: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("polyhedron", options),
+  /**
+   * Many boxes with rounded edges in one instanced draw. `params.radius` (default 0.1, in unit-cube terms) rounds
+   * every copy alike and `params.widthSegments` sets the segments per corner. Other options as for `instances.box`.
+   *
+   * @example
+   * ```ts
+   * import { instances, material, scene } from "@aura3d/engine";
+   *
+   * // A 3 x 3 pad of keys.
+   * const keys = instances.roundedBox({
+   *   name: "keys",
+   *   size: [0.9, 0.3, 0.9],
+   *   params: { radius: 0.15 },
+   *   transforms: Array.from({ length: 9 }, (_, index) => ({
+   *     position: [(index % 3) - 1, 0.15, Math.floor(index / 3) - 1] as const
+   *   })),
+   *   material: material.pbr({ color: "#f8fafc", roughness: 0.5 })
+   * });
+   * const world = scene().add(keys);
+   * ```
+   */
   roundedBox: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("roundedBox", options),
   /**
    * SG-01 (parity-L5): `instances.mesh(geometry, material, count)` — three.js
@@ -227,6 +540,30 @@ export const instances = /* @__PURE__ */ lazyNamespace(() => ({
     material: AuraMaterialSpec | undefined,
     count: number
   ) => instancedMeshFactory()(geometry, material, count),
+  /**
+   * Many copies of your own mesh in one instanced draw. `spec` is a custom geometry, most easily made with
+   * `geometry.define({ positions, indices })` (optional `normals`, `uvs`, `colors`); it is validated at once and
+   * throws on an index that points outside `positions`. The second argument takes the options of `instances.box`
+   * except `geometry`.
+   *
+   * @example
+   * ```ts
+   * import { geometry, instances, material, scene } from "@aura3d/engine";
+   *
+   * // One triangle, drawn as three pennants.
+   * const pennant = geometry.define({ positions: [[0, 0, 0], [0.6, 0.15, 0], [0, 0.3, 0]], indices: [0, 1, 2] });
+   * const pennants = instances.custom(
+   *   pennant,
+   *   {
+   *     name: "pennants",
+   *     transforms: [0, 1, 2].map((x) => ({ position: [x, 2, 0] as const })),
+   *     colors: ["#ef4444", "#facc15", "#3b82f6"],
+   *     material: material.pbr({ doubleSided: true })
+   *   }
+   * );
+   * const world = scene().add(pennants);
+   * ```
+   */
   custom: (
     spec: AuraCustomGeometrySpec,
     options: Omit<AuraInstancedPrimitiveOptions, "geometry">
