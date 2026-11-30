@@ -11,6 +11,7 @@ import type { EffectNodeLike } from "../../production-runtime/effects/EffectNode
 import { ownedRootRenderSourceOverlay } from "../RootRuntimeSupport";
 import { attachAppVfxBridge, bindOwnedVfxBridge, detachOwnedVfxBridge, ownedVfxBridgeOverlay, type Prd07MountAuthority } from "./bridge";
 import { parseAuraColorSrgb } from "../color.js";
+import { leaveDirectPath } from "../app/renderPath.js";
 
 // Capture the engine implementations before an app can shadow public methods
 // on the diagnostics-visible ProductionEffectSystem instance.
@@ -622,11 +623,14 @@ export function createAppEffects(app: AuraApp, system: ProductionEffectSystem): 
       system.setRuntimeEffects(mode);
     },
     burst(kind: AuraVfxKind | AuraVfxGenreVariant | (string & {}), position: AuraVec3, options?: AuraBurstOptions) {
+      // Plain look on the direct path: effect passes blend in linear light on the HDR target, so the app mounts there.
+      leaveDirectPath(app, "app.effects.burst()");
       return spawnEmitter(kind, position, options ?? {});
     },
     spawn(effect: AuraVfxEffectSpec | AuraVfxKind | AuraVfxGenreVariant | (string & {}), at: AuraVec3 | { node: string; socket?: string }, options) {
       // GU47 E-F: `{ node, socket }` (or the spec's own attachTo) makes the effect follow that node; the old
       // code spawned it at the world origin.
+      leaveDirectPath(app, "app.effects.spawn()");
       const onNode = !Array.isArray(at) && typeof (at as { node?: unknown }).node === "string";
       const position: AuraVec3 = Array.isArray(at) ? (at as unknown as AuraVec3) : [0, 0, 0];
       const attachTo = onNode ? at : typeof effect === "string" ? undefined : effect.attachTo;
@@ -636,6 +640,7 @@ export function createAppEffects(app: AuraApp, system: ProductionEffectSystem): 
       return typeof effect === "string" ? spawnEmitter(effect, position, spawnOptions) : spawnSpec(effect, position, spawnOptions);
     },
     trail(target, options): AuraTrailHandle {
+      leaveDirectPath(app, "app.effects.trail()");
       // GU47 E-F: a real ribbon on the RibbonBatch that follows `target` (node id, handle or { node, socket }).
       // Runtime effects "off" drops trails like every other runtime-spawned effect.
       const id = `fx-${nextInstanceId++}`;
@@ -669,6 +674,7 @@ export function createAppEffects(app: AuraApp, system: ProductionEffectSystem): 
       };
     },
     decal(at, options) {
+      leaveDirectPath(app, "app.effects.decal()");
       return spawnDecal(at, options);
     },
     get presets() {
