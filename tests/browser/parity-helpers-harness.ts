@@ -133,7 +133,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       .add(helpers.plane({ normal: [0, 0, 1], constant: 0, size: 1, color: "#00ffff", position: [-2, -2, 0] }))
       .add(helpers.hemisphereLight({ size: 0.5, skyColor: "#ffffff", groundColor: "#ff00ff", position: [0, -2, 0] }))
       .add(helpers.positionalAudio({ origin: [2, -2, 0], direction: [0, 1, 0], up: [0, 0, 1], innerAngle: 60, outerAngle: 120, range: 0.8 }))
-      .add(helpers.arrowMesh({ origin: [0, 1.4, 0], dir: [0, 1, 0], length: 1.2, headLength: 0.5, headWidth: 0.5, color: "#ff8800" })));
+      .add(helpers.arrowMesh({ origin: [0, 1.4, 0], dir: [0, 1, 0], length: 1.2, headLength: 0.5, headWidth: 0.5, color: "#ff8800" }).runtime({ id: "arrow" })));
     try {
       const lamp = helpers.lightOf(app, "lamp");
       const bulb = helpers.lightOf(app, "bulb", { size: 0.5 });
@@ -146,6 +146,8 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       const lampBefore = box(lamp);
       app.nodes.require("lamp").setPosition(-2, 2.6, 0);
       app.nodes.require("bulb").setVisible(false);
+      // Re-aim the arrow through its group handle: a quarter turn about Z takes +Y to +X.
+      app.nodes.require("arrow").setRotation(0, 0, -Math.PI / 2);
       angle = Math.PI / 2;
       const second = await capture(app);
       const result = {

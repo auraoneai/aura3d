@@ -182,6 +182,16 @@ export function defineHelperTests(backend: Backend): void {
       const frustumBefore = extent(first, yellow, CENTRE)!, frustumAfter = extent(second, yellow, [54, 50, 130, 108])!;
       expect(frustumAfter.x1 - frustumBefore.x1).toBeGreaterThanOrEqual(10);
       expect(m.frustum.max[0]).toBeGreaterThan(0.9);
+      // The arrow was re-aimed from +Y to +X through its group handle: shaft and solid head now lie along x,
+      // from 1.4 to 2.6 units right of centre (about x = 118..151) at mid height.
+      // The 1 px shaft line is antialiased, so it is a dimmer orange than the filled head.
+      const orangeish = ([r, g, b]: Rgb) => r > 140 && g > 50 && g < 190 && b < 70 && r > g + 40;
+      expect(count(second, [54, 0, 105, 40], orangeish)).toBe(0);
+      const aimed = extent(second, orangeish, [106, 60, 159, 100])!;
+      expect(aimed).not.toBeNull();
+      expect(aimed.x1 - aimed.x0).toBeGreaterThan(26);
+      expect(aimed.y1 - aimed.y0).toBeLessThan(18);
+      expect(aimed.x1).toBeGreaterThan(146);
       // Following the sources created no GPU buffer; disposing the three helpers released theirs.
       expect(m.moved).toBe(m.mounted);
       expect(m.after).toBeLessThan(m.mounted);
