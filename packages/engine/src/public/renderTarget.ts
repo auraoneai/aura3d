@@ -107,7 +107,9 @@ export function readRenderTargetPixels(
  *   try {
  *     renderer.render({ source: scene, target: hdr });
  *     const pixels = readRenderTargetPixelsSync(renderer, hdr); // Float32Array, values above 1 kept
- *     return pixels.reduce((max, value) => Math.max(max, value), 0);
+ *     let brightest = 0;
+ *     for (const value of pixels) brightest = Math.max(brightest, value);
+ *     return brightest;
  *   } finally {
  *     hdr.dispose();
  *   }
