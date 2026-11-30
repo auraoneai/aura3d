@@ -327,5 +327,43 @@ export function defineLightsShadowsTests(backend: Backend): void {
       expect(metrics.spot!.drawCalls! - metrics.none!.drawCalls!).toBe(2);
       expect(metrics.focus!.drawCalls! - metrics.none!.drawCalls!).toBe(1);
     });
+
+    /** Linear light of the centre row at `units` world units from the point under the light (frames are sRGB). */
+    const falloffAt = (frame: Buffer, units: number): number => {
+      const value = luma(frame, 128 + Math.round(units * 32), 128) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+
+    test(`a point light falls off with the inverse square, is cut off at its distance, and power sets its intensity`, async ({ page }) => {
+      const { frames } = await run(page, server.origin, "pointFalloff", backend);
+      const base = [0, 1, 2, 3].map((units) => falloffAt(frames.base!, units));
+      // The light is 1 unit above the floor: at x units along the floor the irradiance is cos / d^2 = (1 + x^2)^-1.5
+      // of the value under the light, 0.354, 0.089 and 0.032 at 1, 2 and 3 units.
+      expect(base[0]!).toBeGreaterThan(0.3);
+      expect(base[1]! / base[0]!).toBeGreaterThan(0.28);
+      expect(base[1]! / base[0]!).toBeLessThan(0.42);
+      expect(base[2]! / base[0]!).toBeGreaterThan(0.06);
+      expect(base[2]! / base[0]!).toBeLessThan(0.11);
+      expect(base[3]! / base[0]!).toBeGreaterThan(0.018);
+      expect(base[3]! / base[0]!).toBeLessThan(0.04);
+      // `distance: 2` is the cutoff: nothing reaches the floor 2 units along it (2.24 from the light) or beyond, and
+      // the window already dims the light inside the cutoff.
+      expect(falloffAt(frames.distance!, 2)).toBe(0);
+      expect(falloffAt(frames.distance!, 3)).toBe(0);
+      expect(falloffAt(frames.distance!, 1)).toBeLessThan(base[1]!);
+      expect(falloffAt(frames.distance!, 1)).toBeGreaterThan(0.3 * base[1]!);
+      // `power` in lumens wins over `intensity`: 8 pi lm is 2 cd, the same frame as `intensity: 2`.
+      for (const units of [0, 1, 2, 3]) expect(Math.abs(falloffAt(frames.power!, units) - base[units]!)).toBeLessThan(0.004);
+    });
+
+    test(`a point light's decay exponent changes its falloff`, async ({ page }) => {
+      // Known gap, measured on both back ends: `decay` is collected (CollectedLight.decay) and never reaches the
+      // forward shaders, which use the exponent 2, so `decay: 1` renders exactly like the default. This check is
+      // marked as an expected failure so it reports as soon as the option is honoured; remove the mark then.
+      test.fail(true, "lights.point({ decay }) is not read by the forward shaders on WebGL2 or WebGPU");
+      const { frames } = await run(page, server.origin, "pointFalloff", backend);
+      // With decay 1 the light at 3 units along the floor (3.16 from the light) is 3.16 times the inverse-square value.
+      expect(falloffAt(frames.decay1!, 3)).toBeGreaterThan(2 * falloffAt(frames.base!, 3));
+    });
   });
 }

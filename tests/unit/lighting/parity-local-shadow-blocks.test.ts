@@ -17,6 +17,7 @@ import type { CollectedLight } from "../../../packages/rendering/src/LightCollec
 import type { RenderItem } from "../../../packages/rendering/src/contracts/renderItem";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { executePrd02BridgedShadowMap, LOCAL_SHADOW_BLOCK_PLAN_MARKER } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
+import { collectShadowSystemLights } from "../../../packages/rendering/src/shadows/Prd02ShadowsContributor";
 import { cubeFaceOf, cubeFaceView, localShadowClipPlanes, planLocalShadowBlocks, type LocalShadowBlockLight } from "../../../packages/rendering/src/shadows/LocalShadowBlocks";
 import { buildCascadeCasterCullEntries, cullCastersPerLocalTile } from "../../../packages/rendering/src/shadows/ShadowSystem";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
@@ -180,6 +181,16 @@ describe("the bridge plans blocks for lights with per-light shadow settings", ()
     expect(local.slots.has(b)).toBe(false);
     expect(local.texelScale[LOCAL_SHADOW_BLOCK_PLAN_MARKER]).toBe(0);
     expect(local.atlasSize).toBe(1024);
+  });
+});
+
+describe("the lookup-chunk pass keeps the tile plan", () => {
+  it("strips the block plan from lights with per-light settings, because its shader reads one tile per face", () => {
+    const lamp = { kind: "point", color: [1, 1, 1], intensity: 40, position: [0, 3, 0], direction: [0, -1, 0], range: 20, spotAngle: 0, penumbra: 0, castsShadow: true, layerMask: 1, source: { id: "lamp", name: "lamp", visible: true }, localShadow: { mapSize: 1024 } } as unknown as CollectedLight;
+    const { localLights } = collectShadowSystemLights({ source: { collectedLights: [lamp] } } as never);
+    expect(localLights).toHaveLength(1);
+    expect(localLights[0]!.cubeBlock).toBe(false);
+    expect(localLights[0]!.size).toBe(1024);
   });
 });
 

@@ -270,3 +270,18 @@ rasteriser; measure on your target hardware.
 
 Limits: directional lights only. `material.pbr` and its presets are the receivers; classic materials,
 `material.custom` and the `material.shadow` catcher keep the fixed kernel.
+
+## Point-light falloff: what was checked, and one known gap
+
+This step added no falloff option, but it rendered the existing ones on both back ends:
+
+| Option of `lights.point` | Result |
+|---|---|
+| default falloff | Inverse square. At 1, 2 and 3 world units along a floor 1 unit below the light, the floor receives 0.35, 0.09 and 0.03 of the value under the light |
+| `distance` | The cutoff: with `distance: 2` the floor 2 units along is black |
+| `power` (lumens) | Sets the intensity and wins over `intensity`: `power: 8 * Math.PI` renders the same frame as `intensity: 2` |
+| `decay` | Not read. `decay: 1` renders exactly like the default on WebGL2 and on WebGPU |
+
+`decay` is accepted by `lights.point` and `lights.spot` and has no effect. It was left that way here because 14
+lights in this repository's games and examples set a `decay` other than 2 and would change brightness. Use
+`distance` and `intensity` to shape a light's reach.

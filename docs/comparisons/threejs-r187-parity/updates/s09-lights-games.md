@@ -121,3 +121,11 @@ const leaf = material.pbr({ color: "#3f7d3a", shadowSide: "double" });
 ```
 
 It cannot be set on the materials of a loaded model.
+
+## Not changed: `decay` on point and spot lights is still ignored
+
+A rendered check in this step found that `lights.point({ decay })` and `lights.spot({ decay })` have no effect on
+either back end: every light falls off with the inverse square, whatever `decay` says. `distance` and `power` work.
+This step did not fix it, on purpose: 14 point and spot lights in the games and examples of this repository set a
+`decay` other than 2, and each of them would change brightness if the option were honoured. Treat `decay` as unread
+until a release says otherwise, and set a light's reach with `distance` and `intensity`.

@@ -315,6 +315,27 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       focus: await run({ camera: { focus: 0.5 } }, false)
     };
   }
+  ,
+  /**
+   * Point-light falloff: a light one unit above the floor, seen from straight above (32 px per world unit), so the
+   * centre row shows the light at 0, 1, 2 and 3 world units from the point under it.
+   */
+  async pointFalloff(backend) {
+    const run = async (light: Record<string, unknown>): Promise<Shot> => {
+      const session = await mount(backend, [
+        lights.point({ name: "lamp", position: [0, 1, 0], intensity: 2, ...light } as never),
+        floor()
+      ], { camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      base: await run({}),
+      distance: await run({ distance: 2 }),
+      // 8 pi lumens is 2 candela for a point light; the authored intensity must lose to it.
+      power: await run({ power: 8 * Math.PI, intensity: 99 }),
+      decay1: await run({ decay: 1 })
+    };
+  }
 };
 
 window.__S09_LIGHTS__ = {
