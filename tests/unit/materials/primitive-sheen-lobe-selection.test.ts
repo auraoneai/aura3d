@@ -2,8 +2,9 @@
 //
 // The renderer selects the sheen lobe for any material that is given a sheen colour factor, whatever its value, and the
 // compiler used to pass a black colour and the 0.3 roughness default for every `material.pbr`. A plain cube therefore
-// compiled about 5.5 KB of sheen shader (a 256-entry albedo table included) that adds exactly nothing: both sheen
-// blocks are guarded by `max3(sheenColor) > 0.0`. These cases pin the cut and what it must leave alone.
+// compiled 10.6 KB of shader (the sheen lobe with its 256-entry albedo table, and the shared lobe state only it needed)
+// that adds exactly nothing: both sheen blocks are guarded by `max3(sheenColor) > 0.0`. These cases pin the cut and
+// what it must leave alone.
 import { describe, expect, it } from "vitest";
 import "../../../packages/rendering/src/lanes/prd01";
 import "../../../packages/rendering/src/lanes/prd02";

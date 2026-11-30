@@ -119,3 +119,55 @@ the two routes cannot drift apart. WebGL2 only: the WebGPU direct encode keeps i
   that frame waits on the GPU process.
 
 Counters compare between machines. Milliseconds on a shared software rasteriser do not.
+
+## What a plain scene costs before its first frame
+
+Two things a plain scene does not need are no longer built for it (second pass of step 3).
+
+**No sheen lobe without sheen.** A PBR material is given sheen factors, and so compiles the sheen lobe, only when it
+authors sheen:
+
+```ts
+import { material } from "@aura3d/engine";
+
+material.pbr({ color: "#d86a3a" });                      // no sheen lobe in the program
+material.pbr({ color: "#d86a3a", sheen: 0.6 });          // sheen lobe, white tint scaled by 0.6
+material.pbr({ color: "#d86a3a", sheenRoughness: 0.7 }); // sheen lobe kept: the authored roughness reaches the shader
+```
+
+The rule is in `packages/engine/src/agent-api/compiler/sheenOptions.ts`: sheen factors are passed when the resolved
+sheen colour is not black or `sheenRoughness` is authored. For one cube the fragment shader goes from 46,620 to
+36,000 bytes with a byte-identical frame.
+
+**A small placeholder environment.** Until the baked environment arrives after the first frame, reflections read a
+constant cube. It is built at 64x64 per face on every quality tier (it was the tier's environment size, 512x512 at
+`high`: 12.6 MB uploaded before the first frame, 0.2 MB now). The baked environment keeps its own size.
+
+## What a steady frame allocates
+
+`@aura3d/scene` tuple helpers allocate their result only:
+
+```ts
+import { Bounds3, invertMat4, multiplyMat4, transformPoint, type Mat4 } from "@aura3d/scene";
+
+const model: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1];
+const viewModel = multiplyMat4(model, model);       // one 16-number array
+const inverse = invertMat4(model);                  // one 16-number array; throws RangeError("Matrix4 is singular.")
+const moved = transformPoint(model, [1, 0, 0]);     // one 3-number array: [3, 3, 4]
+const box = new Bounds3([-1, -1, -1], [1, 1, 1]).transform(model); // one Bounds3
+```
+
+For plain arrays, `Float32Array` and `Float64Array` they compute by index
+(`packages/scene/src/mat4Direct.ts`); any other input goes through `Matrix4` as before. The numbers are the same bit
+for bit.
+
+Measured with alternating loads of the build before and after this pass (software WebGL2, median and range):
+
+| Scene | Bytes allocated per steady frame, before | After |
+|---|---|---|
+| cube | 163,510 (163,347 to 164,033) | 121,085 (120,964 to 121,225) |
+| lit | 270,568 (270,117 to 271,796) | 208,899 (208,603 to 209,376) |
+| studio with shadows (two loads each) | 649,305 and 651,894 | 477,973 and 479,806 |
+
+The cube's CPU time inside `frame()` is still above the 0.5 ms target of `frame-cost.spec.ts` (measured 1.1 ms on a
+busy shared machine, 1.4 ms for the build before this pass in the same run).
