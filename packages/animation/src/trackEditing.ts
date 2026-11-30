@@ -21,6 +21,9 @@ const scaleTangent = <T extends AnimationValue>(tangent: T | undefined, factor: 
  * Moves every keyframe of a track by `offset` seconds and returns the new track.
  *
  * @example
+ * import { AnimationTrack, shiftTrack } from "@aura3d/engine/animation";
+ *
+ * declare const track: AnimationTrack<number>;
  * const later = shiftTrack(track, 0.5); // keys at 0 and 1 are now at 0.5 and 1.5
  */
 export function shiftTrack<T extends AnimationValue>(track: AnimationTrack<T>, offset: number): AnimationTrack<T> {
@@ -36,6 +39,9 @@ export function shiftTrack<T extends AnimationValue>(track: AnimationTrack<T>, o
  * divided by `factor` and the curve keeps its shape.
  *
  * @example
+ * import { AnimationTrack, scaleTrack } from "@aura3d/engine/animation";
+ *
+ * declare const track: AnimationTrack<number>;
  * const slower = scaleTrack(track, 2);
  */
 export function scaleTrack<T extends AnimationValue>(track: AnimationTrack<T>, factor: number): AnimationTrack<T> {
@@ -61,6 +67,9 @@ export function scaleTrack<T extends AnimationValue>(track: AnimationTrack<T>, f
  * first one when the range lies before the track), so the track never becomes empty.
  *
  * @example
+ * import { AnimationTrack, trimTrack } from "@aura3d/engine/animation";
+ *
+ * declare const track: AnimationTrack<number>;
  * const middle = trimTrack(track, 1, 2);
  */
 export function trimTrack<T extends AnimationValue>(track: AnimationTrack<T>, startTime: number, endTime: number): AnimationTrack<T> {
@@ -87,6 +96,9 @@ export function trimTrack<T extends AnimationValue>(track: AnimationTrack<T>, st
  * them. Returns `false` instead of throwing.
  *
  * @example
+ * import { AnimationTrack, validateTrack } from "@aura3d/engine/animation";
+ *
+ * declare const track: AnimationTrack<number>;
  * if (!validateTrack(track)) console.warn(`track ${track.target} is invalid`);
  */
 export function validateTrack(track: AnimationTrack): boolean {
@@ -107,6 +119,9 @@ const sameValue = (a: AnimationValue | undefined, b: AnimationValue | undefined)
  * are returned unchanged, because removing a key there changes the neighbouring segments.
  *
  * @example
+ * import { AnimationTrack, optimizeTrack } from "@aura3d/engine/animation";
+ *
+ * declare const track: AnimationTrack<number>;
  * const lean = optimizeTrack(track);
  */
 export function optimizeTrack<T extends AnimationValue>(track: AnimationTrack<T>): AnimationTrack<T> {
@@ -124,6 +139,9 @@ export function optimizeTrack<T extends AnimationValue>(track: AnimationTrack<T>
  * with `withInterpolant` is dropped, because the chosen mode takes its place.
  *
  * @example
+ * import { AnimationTrack, setTrackInterpolation } from "@aura3d/engine/animation";
+ *
+ * declare const track: AnimationTrack<number>;
  * const stepped = setTrackInterpolation(track, "step");
  */
 export function setTrackInterpolation<T extends AnimationValue>(track: AnimationTrack<T>, interpolation: InterpolationMode): AnimationTrack<T> {
@@ -141,6 +159,8 @@ export function setTrackInterpolation<T extends AnimationValue>(track: Animation
  * Keyframes with no mode count as `"linear"`.
  *
  * @example
+ * import { getTrackInterpolation, NumberKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * getTrackInterpolation(NumberKeyframeTrack("a.b", [0, 1], [0, 1], "step")); // "step"
  */
 export function getTrackInterpolation(track: AnimationTrack): InterpolationMode | "mixed" {
@@ -152,6 +172,9 @@ export function getTrackInterpolation(track: AnimationTrack): InterpolationMode 
  * A copy of a track that shares no keyframe data with the original.
  *
  * @example
+ * import { AnimationTrack, cloneTrack } from "@aura3d/engine/animation";
+ *
+ * declare const track: AnimationTrack<number>;
  * const copy = cloneTrack(track);
  */
 export function cloneTrack<T extends AnimationValue>(track: AnimationTrack<T>): AnimationTrack<T> {
@@ -167,6 +190,8 @@ export function cloneTrack<T extends AnimationValue>(track: AnimationTrack<T>): 
  * The keyframe times of a track, in seconds.
  *
  * @example
+ * import { getTrackTimes, NumberKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * getTrackTimes(NumberKeyframeTrack("a.b", [0, 0.5, 1], [0, 1, 0])); // [0, 0.5, 1]
  */
 export function getTrackTimes(track: AnimationTrack): number[] {
@@ -178,6 +203,8 @@ export function getTrackTimes(track: AnimationTrack): number[] {
  * (one entry per keyframe for boolean and string tracks).
  *
  * @example
+ * import { getTrackValues, VectorKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * getTrackValues(VectorKeyframeTrack("a.p", [0, 1], [0, 0, 0, 1, 2, 3])); // [0, 0, 0, 1, 2, 3]
  */
 export function getTrackValues(track: AnimationTrack): (number | boolean | string)[] {

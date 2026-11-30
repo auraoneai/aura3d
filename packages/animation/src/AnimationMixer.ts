@@ -36,6 +36,9 @@ export type AnimationMixerOptions = {
    * its own value back.
    *
    * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const openClip: AnimationClip;
    * const door = { name: "door", angle: 0 };
    * const mixer = new AnimationMixer(undefined, { root: door });
    * mixer.clipAction(openClip).play();
@@ -158,6 +161,9 @@ export class AnimationMixer {
    * against it.
    *
    * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
    * mixer.update(0.25);
    * console.log(mixer.time); // 0.25
    */
@@ -178,6 +184,11 @@ export class AnimationMixer {
    * additive action unless `blendMode` says otherwise.
    *
    * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * declare const armNode: { name: string };
    * const wave = mixer.clipAction(waveClip, armNode); // animates only the arm sub-tree
    * wave.setLoop("once").play();
    */
@@ -206,6 +217,11 @@ export class AnimationMixer {
    * The action `clipAction(clip, root)` would return, or `undefined` when it was never created.
    *
    * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * declare const armNode: { name: string };
    * mixer.existingAction(waveClip, armNode)?.stop();
    */
   existingAction(clip: AnimationClip | string, root?: AnimationActionRoot): AnimationAction | undefined {
@@ -217,6 +233,9 @@ export class AnimationMixer {
    * The root object passed as `options.root`, if any.
    *
    * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
    * const root = mixer.getRoot();
    */
   getRoot(): AnimationActionRoot | undefined {
@@ -227,6 +246,9 @@ export class AnimationMixer {
    * Stops every action and gives each root-bound property its own value back.
    *
    * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
    * mixer.stopAllAction();
    */
   stopAllAction(): this {
@@ -241,6 +263,9 @@ export class AnimationMixer {
    * `timeScale`, like `update`). Use it to jump to an absolute time, for example when scrubbing.
    *
    * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
    * mixer.setTime(1.5);
    */
   setTime(seconds: number): this {
@@ -256,6 +281,10 @@ export class AnimationMixer {
    * Stops and forgets every action created for `clip`, on every root.
    *
    * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
    * mixer.uncacheClip(waveClip);
    */
   uncacheClip(clip: AnimationClip): void {
@@ -272,6 +301,10 @@ export class AnimationMixer {
    * the property bindings held for that root. Call it before discarding an animated object.
    *
    * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const armNode: { name: string };
    * mixer.uncacheRoot(armNode);
    */
   uncacheRoot(root: AnimationActionRoot): void {
@@ -298,6 +331,11 @@ export class AnimationMixer {
    * Stops and forgets the one action for `clip` on `root`.
    *
    * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * declare const armNode: { name: string };
    * mixer.uncacheAction(waveClip, armNode);
    */
   uncacheAction(clip: AnimationClip, root?: AnimationActionRoot): void {

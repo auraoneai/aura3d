@@ -23,6 +23,8 @@ export type AnimationTrackDescriptor<T extends AnimationValue = AnimationValue> 
    * own interpolation mode. See `AnimationTrack.withInterpolant`.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
    * const track = new AnimationTrack<number>({
    *   target: "door.angle", valueType: "scalar",
    *   keyframes: [{ time: 0, value: 0 }, { time: 1, value: 90 }],
@@ -72,6 +74,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * a clip that holds such a track refuses `serialize()`.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * if (track.interpolant) console.log(`${track.target} uses a custom curve`);
    */
   get interpolant(): TrackInterpolant<T> | undefined {
@@ -84,6 +89,8 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * one-sided slope.
    *
    * @example
+   * import { NumberKeyframeTrack } from "@aura3d/engine/animation";
+   *
    * const track = NumberKeyframeTrack("door.angle", [0, 1, 2], [0, 1, 0], "smooth");
    * const eased = track.sample(0.1, { start: "zero-slope", end: "zero-slope" });
    */
@@ -145,6 +152,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * A new track with every keyframe moved by `offset` seconds.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * const later = track.shift(0.5);
    */
   shift(offset: number): AnimationTrack<T> { return shiftTrack(this, offset); }
@@ -153,6 +163,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * A new track with every keyframe time multiplied by `factor` (2 is half speed).
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * const slower = track.scale(2);
    */
   scale(factor: number): AnimationTrack<T> { return scaleTrack(this, factor); }
@@ -161,6 +174,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * A new track holding only the keyframes from `startTime` to `endTime`.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * const middle = track.trim(1, 2);
    */
   trim(startTime: number, endTime: number): AnimationTrack<T> { return trimTrack(this, startTime, endTime); }
@@ -169,6 +185,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * True when the keyframe data can be sampled.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * if (!track.validate()) console.warn(track.target);
    */
   validate(): boolean { return validateTrack(this); }
@@ -177,6 +196,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * A new track without the keyframes that do not change the sampled curve.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * const lean = track.optimize();
    */
   optimize(): AnimationTrack<T> { return optimizeTrack(this); }
@@ -185,6 +207,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * A new track with every segment set to `interpolation`.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * const stepped = track.setInterpolation("step");
    */
   setInterpolation(interpolation: InterpolationMode): AnimationTrack<T> { return setTrackInterpolation(this, interpolation); }
@@ -193,6 +218,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * The interpolation the segments share, or `"mixed"`.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * track.getInterpolation(); // "linear"
    */
   getInterpolation(): InterpolationMode | "mixed" { return getTrackInterpolation(this); }
@@ -201,6 +229,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * A copy that shares no keyframe data with this track.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * const copy = track.clone();
    */
   clone(): AnimationTrack<T> { return cloneTrack(this); }
@@ -211,6 +242,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * Editing calls (`shift`, `scale`, `trim`, `optimize`, `clone`) keep the interpolant.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * const bouncy = track.withInterpolant(({ from, to, t }) => {
    *   const k = 1 - Math.abs(Math.cos(t * Math.PI * 2.5)) * (1 - t);
    *   return (from.value as number) + ((to.value as number) - (from.value as number)) * k;
@@ -230,6 +264,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * The keyframe times in seconds.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * track.times; // [0, 0.5, 1]
    */
   get times(): number[] { return getTrackTimes(this); }
@@ -238,6 +275,9 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
    * The keyframe values as one flat array, `valueSize` numbers per keyframe.
    *
    * @example
+   * import { AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
    * track.values; // [0, 0, 0, 1, 2, 3]
    */
   get values(): (number | boolean | string)[] { return getTrackValues(this); }

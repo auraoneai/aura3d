@@ -7,6 +7,8 @@ import type { PerspectiveCamera } from "./PerspectiveCamera.js";
  * Options of {@link createStereoCamera}.
  *
  * @example
+ * import { type StereoCameraOptions } from "@aura3d/engine/scene";
+ *
  * const options: StereoCameraOptions = { eyeSeparation: 0.064, focus: 10 };
  */
 export interface StereoCameraOptions {
@@ -22,6 +24,8 @@ export interface StereoCameraOptions {
  * A left and a right eye camera that follow one main camera. See {@link createStereoCamera}.
  *
  * @example
+ * import { createStereoCamera, type StereoCamera } from "@aura3d/engine/scene";
+ *
  * const stereo: StereoCamera = createStereoCamera();
  */
 export interface StereoCamera {
@@ -49,6 +53,9 @@ export interface StereoCamera {
  * one direction and farther objects in the other, which is what gives depth.
  *
  * @example
+ * import { createStereoCamera, PerspectiveCamera } from "@aura3d/engine/scene";
+ *
+ * declare const mainCamera: PerspectiveCamera;
  * const stereo = createStereoCamera({ eyeSeparation: 0.064, focus: 10, aspect: 0.5 });
  * stereo.update(mainCamera);
  * // Draw the scene once with stereo.left into the left half of the canvas

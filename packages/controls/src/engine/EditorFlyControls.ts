@@ -9,6 +9,9 @@ export interface EditorFlyControlsOptions {
    * Roll rate in radians per second for the roll keys (R rolls left, F rolls right). Default 0: the keys do nothing.
    *
    * @example
+   * import { type CameraTransformLike, EditorFlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new EditorFlyControls(camera, { rollSpeed: 0.5 });
    */
   readonly rollSpeed?: number;
@@ -17,6 +20,9 @@ export interface EditorFlyControlsOptions {
    * `false`: every pointer movement turns the view.
    *
    * @example
+   * import { type CameraTransformLike, EditorFlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new EditorFlyControls(camera, { dragToLook: false });
    */
   readonly dragToLook?: boolean;
@@ -24,6 +30,9 @@ export interface EditorFlyControlsOptions {
    * Fly forward all the time, as if the forward key were held. Default `false`.
    *
    * @example
+   * import { type CameraTransformLike, EditorFlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new EditorFlyControls(camera, { autoForward: true });
    */
   readonly autoForward?: boolean;
@@ -41,6 +50,9 @@ export class EditorFlyControls {
    * See {@link EditorFlyControlsOptions.rollSpeed}.
    *
    * @example
+   * import { EditorFlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: EditorFlyControls;
    * controls.rollSpeed = 0.5;
    */
   rollSpeed: number;
@@ -48,6 +60,9 @@ export class EditorFlyControls {
    * See {@link EditorFlyControlsOptions.dragToLook}.
    *
    * @example
+   * import { EditorFlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: EditorFlyControls;
    * controls.dragToLook = false;
    */
   dragToLook: boolean;
@@ -55,6 +70,9 @@ export class EditorFlyControls {
    * See {@link EditorFlyControlsOptions.autoForward}.
    *
    * @example
+   * import { EditorFlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: EditorFlyControls;
    * controls.autoForward = true;
    */
   autoForward: boolean;

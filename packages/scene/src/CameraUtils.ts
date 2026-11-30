@@ -32,6 +32,8 @@ export class CornerFramedPerspectiveCamera extends PerspectiveCamera {
  * Creates a perspective camera that {@link frameCorners} can aim through a rectangle.
  *
  * @example
+ * import { createCornerFramedCamera } from "@aura3d/engine/scene";
+ *
  * const portalCamera = createCornerFramedCamera({ near: 0.05, far: 100 });
  */
 export function createCornerFramedCamera(options: { readonly near?: number; readonly far?: number; readonly name?: string } = {}): PerspectiveCamera {
@@ -48,6 +50,8 @@ export function createCornerFramedCamera(options: { readonly near?: number; read
  * plane is moved onto the rectangle, so nothing between the camera and the rectangle is drawn.
  *
  * @example
+ * import { createCornerFramedCamera, frameCorners } from "@aura3d/engine/scene";
+ *
  * const portalCamera = createCornerFramedCamera({ near: 0.05, far: 100 });
  * portalCamera.transform.setPosition(0, 1.6, 3);
  * frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
@@ -114,6 +118,9 @@ export function frameCorners(
  * Camera helpers gathered in one object.
  *
  * @example
+ * import { CameraUtils, PerspectiveCamera } from "@aura3d/engine/scene";
+ *
+ * declare const portalCamera: PerspectiveCamera;
  * CameraUtils.frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
  */
 export const CameraUtils = { frameCorners, createCornerFramedCamera } as const;

@@ -51,6 +51,9 @@ export class PointerLockControls extends FirstPersonControls {
    * Multiplier on pointer movement: 2 turns twice as far for the same mouse travel.
    *
    * @example
+   * import { PointerLockControlsEngine as PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
    * controls.pointerSpeed = 0.5;
    */
   pointerSpeed = 1;

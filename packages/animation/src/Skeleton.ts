@@ -195,6 +195,9 @@ export class Skeleton {
    * The bone with this name, or `undefined`.
    *
    * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
    * const hand = skeleton.getBoneByName("hand.L");
    */
   getBoneByName(name: string): Bone | undefined {
@@ -205,6 +208,9 @@ export class Skeleton {
    * Index of the bone with this name, or -1. The index is the joint number used by skin weights.
    *
    * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
    * const joint = skeleton.getBoneIndex("hand.L");
    */
   getBoneIndex(name: string): number {
@@ -216,6 +222,9 @@ export class Skeleton {
    * the bind pose: a mesh skinned to this skeleton is then drawn undeformed in this pose.
    *
    * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
    * skeleton.calculateInverses(); // "this is the rest pose"
    */
   calculateInverses(): void {
@@ -232,6 +241,9 @@ export class Skeleton {
    * inverse bind matrices describe. Use it to reset a skeleton after animating it.
    *
    * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
    * skeleton.pose();
    */
   pose(): void {
@@ -260,6 +272,9 @@ export class Skeleton {
    * RGBA32F texture of `size` x `size` to skin on the GPU from a texture.
    *
    * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
    * const { data, size } = skeleton.computeBoneTexture(); // 49 bones -> a 16 x 16 texture
    */
   computeBoneTexture(): { readonly data: Float32Array; readonly size: number } {
@@ -275,6 +290,9 @@ export class Skeleton {
    * this skeleton, so it can be animated independently.
    *
    * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
    * const second = skeleton.clone();
    */
   clone(): Skeleton {

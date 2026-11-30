@@ -5,6 +5,8 @@ import type { PointerCaptureTargetLike, TouchActionTargetLike } from "@aura3d/in
  * for `touch-action`, a bounding rectangle and the owning window. Any `HTMLElement` fits.
  *
  * @example
+ * import { type ControlsElementLike } from "@aura3d/engine/controls";
+ *
  * const element: ControlsElementLike = document.querySelector("canvas")!;
  */
 export interface ControlsElementLike extends PointerCaptureTargetLike, TouchActionTargetLike {
@@ -20,6 +22,9 @@ export interface ControlsElementLike extends PointerCaptureTargetLike, TouchActi
  * An event a control dispatches. `target` is the control.
  *
  * @example
+ * import { type ControlsEvent, OrbitControls } from "@aura3d/engine/controls";
+ *
+ * declare const controls: OrbitControls;
  * controls.addEventListener("change", (event: ControlsEvent) => console.log(event.type));
  */
 export interface ControlsEvent<TType extends string = string> {
@@ -34,6 +39,8 @@ export interface ControlsEvent<TType extends string = string> {
  * `onDisconnect` to add and remove their listeners.
  *
  * @example
+ * import { Controls, type ControlsElementLike } from "@aura3d/engine/controls";
+ *
  * class SpinControls extends Controls<{ rotationY: number }, "change"> {
  *   private readonly onMove = (event: { movementX: number }) => {
  *     if (!this.enabled || !this.object) return;
@@ -51,6 +58,9 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * The object this control changes.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * const camera = controls.object;
    */
   object: TObject | undefined;
@@ -58,6 +68,10 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * The element this control listens on, or `null` while disconnected.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
+   * const canvas = document.querySelector("canvas")!;
    * if (controls.domElement === null) controls.connect(canvas);
    */
   domElement: ControlsElementLike | null = null;
@@ -73,6 +87,9 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * When `false` the control ignores input. Listeners stay attached.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.enabled = false;
    */
   get enabled(): boolean {
@@ -87,6 +104,10 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * Starts listening on `element`. Connecting to another element first disconnects the old one.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
+   * const canvas = document.querySelector("canvas")!;
    * controls.connect(canvas);
    */
   connect(element: ControlsElementLike): void {
@@ -100,6 +121,9 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * Stops listening. The control can be connected again.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.disconnect();
    */
   disconnect(): void {
@@ -113,6 +137,9 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * Disconnects and drops every listener added with `addEventListener`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.dispose();
    */
   dispose(): void {
@@ -124,6 +151,9 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * Advances time-based behaviour such as damping. The base implementation does nothing.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.update(1 / 60);
    */
   update(_deltaSeconds?: number): boolean | void {
@@ -134,6 +164,10 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * Subscribes to an event. Returns a function that removes the listener.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
+   * declare function render(): void;
    * const off = controls.addEventListener("change", () => render());
    */
   addEventListener(type: TEvent, listener: (event: ControlsEvent<TEvent>) => void): () => void {
@@ -150,6 +184,10 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * Removes a listener added with `addEventListener`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
+   * declare const onChange: () => void;
    * controls.removeEventListener("change", onChange);
    */
   removeEventListener(type: TEvent, listener: (event: ControlsEvent<TEvent>) => void): void {
@@ -160,6 +198,10 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * True when `listener` is subscribed to `type`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
+   * declare const onChange: () => void;
    * controls.hasEventListener("change", onChange);
    */
   hasEventListener(type: TEvent, listener: (event: ControlsEvent<TEvent>) => void): boolean {
@@ -170,7 +212,14 @@ export abstract class Controls<TObject = unknown, TEvent extends string = string
    * Calls every listener of `type` with `{ type, target: this }`.
    *
    * @example
-   * this.dispatchEvent("change");
+   * import { Controls, type ControlsElementLike } from "@aura3d/engine/controls";
+   *
+   * class TapControls extends Controls<object, "change"> {
+   *   private readonly onTap = () => this.dispatchEvent("change");
+   *   protected onConnect(element: ControlsElementLike): void { element.addEventListener("pointerdown", this.onTap); }
+   *   protected onDisconnect(element: ControlsElementLike): void { element.removeEventListener("pointerdown", this.onTap); }
+   * }
+   * new TapControls().connect(document.body);
    */
   dispatchEvent(type: TEvent): void {
     const listeners = this.eventListeners.get(type);

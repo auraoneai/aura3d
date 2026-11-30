@@ -39,6 +39,8 @@ export type Keyframe<T extends AnimationValue = AnimationValue> = {
    * component or one per component. Without it the control sits at one third.
    *
    * @example
+   * import { type Keyframe } from "@aura3d/engine/animation";
+   *
    * const key: Keyframe<number> = { time: 0, value: 0, interpolation: "bezier", outTangent: 0, outTangentTime: 0.8 };
    */
   readonly outTangentTime?: number | readonly number[];
@@ -48,6 +50,8 @@ export type Keyframe<T extends AnimationValue = AnimationValue> = {
    * control sits at two thirds.
    *
    * @example
+   * import { type Keyframe } from "@aura3d/engine/animation";
+   *
    * const key: Keyframe<number> = { time: 1, value: 10, inTangent: 10, inTangentTime: 0.2 };
    */
   readonly inTangentTime?: number | readonly number[];
@@ -90,6 +94,8 @@ export function validateKeyframes<T extends AnimationValue>(keyframes: readonly 
  *   last keys hold the same value.
  *
  * @example
+ * import { type AnimationCurveEnding } from "@aura3d/engine/animation";
+ *
  * const ending: AnimationCurveEnding = "zero-slope";
  */
 export type AnimationCurveEnding = "zero-curvature" | "zero-slope" | "wrap-around";
@@ -99,6 +105,8 @@ export type AnimationCurveEnding = "zero-curvature" | "zero-slope" | "wrap-aroun
  * that `AnimationTrack.sample(time)` uses without this argument.
  *
  * @example
+ * import { type AnimationCurveEndings } from "@aura3d/engine/animation";
+ *
  * const endings: AnimationCurveEndings = { start: "zero-slope", end: "wrap-around" };
  */
 export interface AnimationCurveEndings {

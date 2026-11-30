@@ -29,6 +29,9 @@ export interface PerspectiveCameraOptions {
  * (x to the right, y up). Filled by {@link PerspectiveCamera.getViewBounds}.
  *
  * @example
+ * import { PerspectiveCamera, type PerspectiveViewBounds } from "@aura3d/engine/scene";
+ *
+ * declare const camera: PerspectiveCamera;
  * const bounds: PerspectiveViewBounds = camera.getViewBounds(10);
  * const width = bounds.max[0] - bounds.min[0];
  */
@@ -51,6 +54,9 @@ export class PerspectiveCamera extends Camera {
    * after assigning it.
    *
    * @example
+   * import { PerspectiveCamera } from "@aura3d/engine/scene";
+   *
+   * declare const camera: PerspectiveCamera;
    * camera.zoom = 2;
    * camera.updateCameraMatrices();
    */
@@ -60,6 +66,10 @@ export class PerspectiveCamera extends Camera {
    * uses it as the distance where both eyes line up, and depth of field as the sharp distance.
    *
    * @example
+   * import { PerspectiveCamera, type StereoCamera } from "@aura3d/engine/scene";
+   *
+   * declare const camera: PerspectiveCamera;
+   * declare const stereo: StereoCamera;
    * camera.focus = 4;
    * stereo.update(camera); // the two eyes now converge 4 units ahead
    */
@@ -151,6 +161,8 @@ export class PerspectiveCamera extends Camera {
    * The vertical field of view the picture really has, in radians: `fovYRadians` narrowed by `zoom`.
    *
    * @example
+   * import { PerspectiveCamera } from "@aura3d/engine/scene";
+   *
    * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, zoom: 2 });
    * camera.getEffectiveFOV(); // 2 * atan(0.5), about 0.927 rad
    */
@@ -164,6 +176,8 @@ export class PerspectiveCamera extends Camera {
    * the current projection matrix really shows.
    *
    * @example
+   * import { PerspectiveCamera } from "@aura3d/engine/scene";
+   *
    * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, aspect: 2 });
    * camera.getViewBounds(5); // { min: [-10, -5], max: [10, 5] }
    */
@@ -181,6 +195,9 @@ export class PerspectiveCamera extends Camera {
    * Width and height of the rectangle visible at `distance` in front of the camera.
    *
    * @example
+   * import { PerspectiveCamera } from "@aura3d/engine/scene";
+   *
+   * declare const camera: PerspectiveCamera;
    * const [width, height] = camera.getViewSize(5);
    */
   getViewSize(distance: number): [number, number] {

@@ -60,6 +60,9 @@ export class AnimationClip {
    * A copy that shares no track data with this clip.
    *
    * @example
+   * import { AnimationClip } from "@aura3d/engine/animation";
+   *
+   * declare const clip: AnimationClip;
    * const copy = clip.clone();
    */
   clone(): AnimationClip { return cloneClip(this); }
@@ -68,6 +71,9 @@ export class AnimationClip {
    * A clip without the keyframes that do not change its curves.
    *
    * @example
+   * import { AnimationClip } from "@aura3d/engine/animation";
+   *
+   * declare const clip: AnimationClip;
    * const lean = clip.optimize();
    */
   optimize(): AnimationClip { return optimizeClip(this); }
@@ -76,6 +82,9 @@ export class AnimationClip {
    * True when every track can be sampled.
    *
    * @example
+   * import { AnimationClip } from "@aura3d/engine/animation";
+   *
+   * declare const clip: AnimationClip;
    * if (!clip.validate()) console.warn(clip.name);
    */
   validate(): boolean { return validateClip(this); }
@@ -84,6 +93,9 @@ export class AnimationClip {
    * A clip whose tracks keep only the keyframes inside its duration.
    *
    * @example
+   * import { AnimationClip } from "@aura3d/engine/animation";
+   *
+   * declare const clip: AnimationClip;
    * const trimmed = clip.trim();
    */
   trim(): AnimationClip { return trimClipTracks(this); }
@@ -92,6 +104,9 @@ export class AnimationClip {
    * A clip whose duration is exactly the end of its last keyframe.
    *
    * @example
+   * import { AnimationClip } from "@aura3d/engine/animation";
+   *
+   * declare const clip: AnimationClip;
    * const tight = clip.resetDuration();
    */
   resetDuration(): AnimationClip { return resetClipDuration(this); }
@@ -100,6 +115,9 @@ export class AnimationClip {
    * Finds a clip by name in a list of clips or in an object's `animations`.
    *
    * @example
+   * import { AnimationClip } from "@aura3d/engine/animation";
+   *
+   * declare const model: { animations: AnimationClip[] };
    * const walk = AnimationClip.findByName(model.animations, "Walk");
    */
   static findByName(source: readonly AnimationClip[] | { readonly animations?: readonly AnimationClip[] }, name: string): AnimationClip | undefined {
@@ -110,6 +128,9 @@ export class AnimationClip {
    * Builds a clip from serialized clip data. Same as `fromJSON`.
    *
    * @example
+   * import { AnimationClip } from "@aura3d/engine/animation";
+   *
+   * declare const text: string;
    * const clip = AnimationClip.parse(JSON.parse(text));
    */
   static parse(serialized: SerializedAnimationClip): AnimationClip { return AnimationClip.fromJSON(serialized); }
@@ -118,6 +139,8 @@ export class AnimationClip {
    * Builds a clip that plays morph targets one after another. See `createClipFromMorphTargetSequence`.
    *
    * @example
+   * import { AnimationClip } from "@aura3d/engine/animation";
+   *
    * const blink = AnimationClip.createFromMorphTargetSequence("blink", [{ name: "open" }, { name: "shut" }], 12);
    */
   static createFromMorphTargetSequence(name: string, sequence: readonly MorphTargetSequenceEntry[], fps: number, noLoop = false): AnimationClip {
@@ -128,6 +151,9 @@ export class AnimationClip {
    * Builds one clip per numbered group of morph targets. See `createClipsFromMorphTargetSequences`.
    *
    * @example
+   * import { AnimationClip, type MorphTargetSequenceEntry } from "@aura3d/engine/animation";
+   *
+   * declare const mesh: { morphTargets: MorphTargetSequenceEntry[] };
    * const clips = AnimationClip.createClipsFromMorphTargetSequences(mesh.morphTargets, 24);
    */
   static createClipsFromMorphTargetSequences(morphTargets: readonly MorphTargetSequenceEntry[], fps: number, noLoop = false): AnimationClip[] {
