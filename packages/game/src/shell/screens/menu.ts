@@ -4,6 +4,7 @@
  */
 import type { HudDocument, HudElement } from "../../hud/dom.js";
 
+/** The part of a `KeyboardEvent` that menus read. A real `KeyboardEvent` fits. */
 export interface MenuKeyEvent {
   readonly key: string;
   readonly shiftKey?: boolean;
@@ -11,13 +12,22 @@ export interface MenuKeyEvent {
   stopPropagation(): void;
 }
 
+/** One button of a menu. */
 export interface MenuItemSpec {
+  /** Stable name of the item, set as `data-item-id` on its button. */
   readonly id: string;
+  /** Text on the button. */
   readonly label: string;
+  /** Short note shown beside the label, such as the shortcut key. */
   readonly hint?: string;
+  /** Called when the item is clicked or activated with Enter or Space while the menu is visible. */
   readonly run?: () => void | Promise<void>;
 }
 
+/**
+ * A full-screen layer of the shell (loading, title, a menu). It is created hidden and not attached: append `el`
+ * to the page, then `show` and `hide` it.
+ */
 export interface ShellScreen {
   readonly el: HudElement;
   show(): void;
@@ -55,11 +65,15 @@ export abstract class BaseScreen implements ShellScreen {
   }
 }
 
+/** A modal menu made by {@link createMenu}: a screen with buttons and keyboard handling. */
 export interface MenuHandle extends ShellScreen {
   /** Roving-tabindex items; arrow keys move focus, Enter activates, Escape closes. */
   readonly items: readonly HudElement[];
+  /** Index of the item that currently has the roving focus. */
   focusIndex(): number;
+  /** Handle a key while the menu is visible; returns true when the key was used. The menu adds no key listener itself. */
   keydown(ev: MenuKeyEvent): boolean;
+  /** Set this to be told when the player presses Escape. The menu does not hide itself. */
   onClose?: () => void;
 }
 
@@ -67,6 +81,21 @@ export interface MenuHandle extends ShellScreen {
  * Build a modal menu panel. `items` render as buttons with roving tabindex
  * (first item tabindex=0, others -1). Focus bookkeeping is DOM-light so the
  * fake-DOM tests can assert the same behavior the browser gets.
+ * The element is created hidden and unattached: append `menu.el` yourself. Arrow keys, Home, End and Tab move the
+ * focus and wrap; Enter and Space run the focused item.
+ * @example
+ * ```ts
+ * import { createMenu, type HudDocument } from "@aura3d/engine/game";
+ *
+ * const menu = createMenu(document as unknown as HudDocument, {
+ *   id: "main", title: "Main menu",
+ *   items: [{ id: "play", label: "Play", run: () => console.log("play") }, { id: "quit", label: "Quit", hint: "Q" }]
+ * });
+ * document.body.appendChild(menu.el as unknown as HTMLElement);
+ * menu.onClose = () => menu.hide();
+ * window.addEventListener("keydown", (ev) => menu.keydown(ev));
+ * menu.show();
+ * ```
  */
 export function createMenu(
   doc: HudDocument,

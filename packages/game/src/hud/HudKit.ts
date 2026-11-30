@@ -17,6 +17,7 @@ import {
   type HudValue
 } from "./widgets/index.js";
 
+/** A world-space point for HUD calls such as damage numbers, as an `[x, y, z]` tuple or an `{ x, y, z }` object. */
 export type Vec3Like =
   | readonly [number, number, number]
   | {
@@ -33,14 +34,35 @@ function readVec3(v: Vec3Like): { readonly x: number; readonly y: number; readon
   return { x: obj.x, y: obj.y, z: obj.z };
 }
 
+/**
+ * What the HUD shows: its widgets, its colour and font theme, and an optional screen-area budget. Written by
+ * hand and passed to {@link mountHud}.
+ * @example
+ * ```ts
+ * import { mountHud, type GameHudMountOptions, type HudKitDeps } from "@aura3d/engine/game";
+ *
+ * const options: GameHudMountOptions = {
+ *   theme: "arcade-neon",
+ *   maxScreenFraction: 0.2,
+ *   widgets: [
+ *     { id: "score", kind: "score", anchor: "top-left", label: "Score" },
+ *     { id: "time", kind: "timer", anchor: "top", mode: "countdown", warnAt: 10 },
+ *     { id: "health", kind: "meter", anchor: "bottom-left", max: 100, ghost: true, mobileAnchor: "top-right" }
+ *   ]
+ * };
+ * export const mount = (deps: HudKitDeps) => mountHud(deps, options);
+ * ```
+ */
 export interface HudMountOptions {
   /** Preset name or a custom `--a3g-*` var record (preset + overrides). */
   theme?: HudThemePreset | HudThemeVars;
+  /** The widgets to build, in order. Ids must be unique: a duplicate throws at mount. */
   readonly widgets: readonly HudWidgetSpec[];
   /** §17 budget cap; dev warns when the measured fraction exceeds it. */
   readonly maxScreenFraction?: number;
 }
 
+/** One widget as `Hud.snapshot` reports it: its id, the value last applied, and how much of the canvas it covers. */
 export interface HudWidgetSnapshot {
   readonly id: string;
   readonly value: HudValue | undefined;
@@ -48,44 +70,73 @@ export interface HudWidgetSnapshot {
   readonly screenFraction: number;
 }
 
+/** The HUD's current state for tests and evidence capture, from `Hud.snapshot`. */
 export interface HudSnapshot {
   /** C-24 contract surface. */
   readonly widgets: readonly HudWidgetSnapshot[];
+  /** The value last applied to each widget, keyed by widget id. `undefined` until the first `set` has been flushed. */
   readonly values: Readonly<Record<string, HudValue | undefined>>;
   /** Measured union widget rect / canvas area (§17). */
   readonly screenFraction: number;
+  /** The preset name in use, or `"custom"` when a variable record was passed. */
   readonly theme: HudThemePreset | "custom";
+  /** Number of widgets mounted. */
   readonly widgetCount: number;
+  /** False after `setVisible(false)`. */
   readonly visible: boolean;
 }
 
+/** Options for `Hud.banner`. */
 export interface HudBannerOptions {
+  /** How long the banner stays up, in milliseconds. Default 1600. */
   readonly holdMs?: number;
   /** e.g. "round" | "fight" | "ko" — maps to `.a3g-banner-<style>`. */
   readonly style?: string;
 }
 
+/** A mounted HUD, returned by {@link mountHud}. Values are written to the DOM once per animation frame, not on each call. */
 export interface Hud {
+  /**
+   * Queue a new value for the widget with this id; the latest value per widget wins when the frame is flushed.
+   * An unknown id is ignored.
+   */
   set(id: string, value: HudValue): void;
   /** Shows the banner; resolves when it hides (C-24: `Promise<void>`). */
   banner(text: string, options?: HudBannerOptions): Promise<void>;
+  /** Show a short message near the bottom of the screen for `ms` milliseconds (default 2600). Toasts stack. */
   toast(text: string, options?: { ms?: number }): void;
+  /**
+   * Float a rounded number up from a world position, fading over 0.9 s. It follows the point when the HUD was given
+   * a `project` function; without one, `world` x and y are used as pixel offsets. `crit` draws it larger in the
+   * danger colour.
+   */
   damageNumber(value: number, world: Vec3Like, options?: { color?: string; crit?: boolean }): void;
+  /** Show or hide the whole HUD layer. Hidden widgets keep their values. */
   setVisible(visible: boolean): void;
+  /**
+   * Read every widget's value and measure how much of the canvas the HUD covers. Forces a layout read, so call it
+   * from tests and evidence capture, not every frame.
+   */
   snapshot(): HudSnapshot;
+  /** Remove the HUD from the page, stop its frame loop and listeners, and resolve a pending banner. */
   dispose(): void;
 }
 
+/** Where and how {@link mountHud} mounts. Only `root` and `doc` are required; the rest are for tests and unusual hosts. */
 export interface HudKitDeps {
+  /** The element the HUD layer is appended to. It should be positioned (relative or absolute) and cover the canvas. */
   readonly root: HudElement;
+  /** The document used to create elements: `document` in a browser. */
   readonly doc: HudDocument;
   /** Canvas (or app container) rect for the §17 screen fraction. */
   readonly canvasRect?: () => HudRect;
   /** rAF-compatible frame scheduler; defaults to window.requestAnimationFrame. */
   readonly schedule?: HudScheduler;
+  /** Clock in milliseconds. Default `Date.now`. */
   readonly now?: () => number;
   /** Enable the dev `innerHTML` assertion + budget warning (default: on). */
   readonly devAssertions?: boolean;
+  /** Receives the screen-budget warning. Default `console.warn`. */
   readonly warn?: (message: string) => void;
   /** Optional world→screen projection for damage numbers; [x,y] in root units. */
   readonly project?: (world: Vec3Like) => readonly [number, number] | null;
@@ -178,6 +229,27 @@ const HUD_BASE_CSS = [
   "}"
 ].join("\n");
 
+/**
+ * Builds a DOM heads-up display over the game: a 3 by 3 grid of anchored slots holding one element per widget, plus
+ * banner, toast and damage-number layers. Elements are created once; `set` values are applied in one batch per
+ * animation frame, and the frame loop stops when nothing is animating. It adds one `<style>` element to the
+ * document head the first time. Throws on a duplicate widget id or an unsupported widget kind. `createGame({ hud })`
+ * calls this for you; call `dispose()` on the result when you mount it yourself.
+ * @example
+ * ```ts
+ * import { mountHud, type HudDocument, type HudElement } from "@aura3d/engine/game";
+ *
+ * // A positioned element that covers the canvas.
+ * const root = document.querySelector<HTMLElement>("#game")! as unknown as HudElement;
+ * const hud = mountHud({ root, doc: document as unknown as HudDocument }, {
+ *   theme: "arcade-neon",
+ *   widgets: [{ id: "score", kind: "score", anchor: "top-left", label: "Score" }, { id: "health", kind: "meter", anchor: "top", max: 100 }]
+ * });
+ * hud.set("score", 1200);
+ * hud.set("health", 64);
+ * void hud.banner("Round 1", { holdMs: 1200 }).then(() => hud.toast("Go!"));
+ * ```
+ */
 export function mountHud(deps: HudKitDeps, options: HudMountOptions): Hud {
   const { root, doc } = deps;
   const warn = deps.warn ?? ((m: string) => console.warn(m));
