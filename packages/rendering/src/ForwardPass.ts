@@ -341,7 +341,33 @@ function replayMaterialTexturesSafe(material: Material | MaterialInstance, memo?
 
 /** Callback-free proof of the providers that may run during a forward draw. */
 export function forwardDrawProvidersSafe(flags: QrFlags, allowCombinedProviders = false): boolean {
-  return forwardDrawProvidersUnsafeReason(flags, allowCombinedProviders) === undefined;
+  return forwardDrawProvidersVerified(flags, allowCombinedProviders);
+}
+
+/**
+ * The yes/no answer of `forwardDrawProvidersUnsafeReason`: the same conditions, joined by "and", asked cheapest first.
+ * Each condition reads identities and property descriptors only and runs no caller code, so the order cannot change the
+ * answer; it changes which condition answers "no" first. The built-in prototype inspection is the costly one (it reads
+ * every descriptor of 15 prototypes), so it is asked last: when a registered feature or lobe already vetoes the proof
+ * the answer is "no" whatever the prototypes hold, and they are not read. Whenever everything else passes they are read
+ * on that very call, so a changed prototype is seen exactly when it was before.
+ */
+function forwardDrawProvidersVerified(flags: QrFlags, allowCombinedProviders = false, skipFeature?: (feature: ShaderFeature) => boolean, prototypesVerified = false): boolean {
+  if (!isTrustedQrFlags(flags) || forwardDrawHooks.length > 0 || !isReplaySafeVelocityBinder()) return false;
+  const active = potentiallyActiveShaderFeatures(flags);
+  for (let index = 0; index < active.length; index += 1) {
+    const feature = active[index]!;
+    if (skipFeature?.(feature)) continue;
+    if (!isCoreReplaySafeFeature(feature) && !isPrd04ReplaySafeFeature(feature) && !isInstanceColorReplaySafeFeature(feature)
+      && !(allowCombinedProviders && (isOriginalBatchedDrawFeature(feature) || isOriginalPrd11DrawIdFeature(feature)
+        || isOriginalPrd11InstanceEmissiveFeature(feature)))) return false;
+  }
+  const lobes = potentiallyActiveMaterialLobes(flags);
+  for (let index = 0; index < lobes.length; index += 1) if (!isReplaySafePrd04Lobe(lobes[index]!)) return false;
+  for (const feature of allShaderFeatures()) {
+    if (isOriginalPrd07FeatureIdentity(feature) && originalPrd07FeatureFlag(feature) === undefined) return false;
+  }
+  return prototypesVerified || replayPrototypesUnchanged();
 }
 
 /** Why `forwardDrawProvidersSafe` is false (a short diagnostic token), or undefined when the providers are verified. */
@@ -378,8 +404,10 @@ function forwardContactProvidersUnsafeReason(flags: QrFlags): string | undefined
 }
 
 function forwardContactProvidersSafe(flags: QrFlags): boolean {
-  return forwardContactProvidersUnsafeReason(flags) === undefined;
+  return forwardDrawProvidersVerified(flags, false, skipEveryFeature);
 }
+
+const skipEveryFeature = (): boolean => true;
 
 /**
  * Renderer-level contact guard. Strict keeps the full replay proof. Otherwise the providers above must verify and no
@@ -465,8 +493,9 @@ const passLightsSkippedFeature = (feature: ShaderFeature): boolean => stockSelec
  * caller code and saw the shared prototypes unchanged, so they are not inspected a second time.
  */
 function forwardPassLightsProvidersSafe(flags: QrFlags, sharedPrototypesVerified = false): boolean {
-  return passLightsExtraPrototypesUnchanged()
-    && forwardDrawProvidersUnsafeReason(flags, true, passLightsSkippedFeature, sharedPrototypesVerified) === undefined;
+  // Providers first, then the three extra prototypes: both must hold and neither runs caller code, so the order is free.
+  return forwardDrawProvidersVerified(flags, true, passLightsSkippedFeature, sharedPrototypesVerified)
+    && passLightsExtraPrototypesUnchanged();
 }
 
 function passLightsParticipantSafe(item: RenderItem, memo: ReplayProofMemo): boolean {

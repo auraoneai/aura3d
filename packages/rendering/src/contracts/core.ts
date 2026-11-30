@@ -146,6 +146,7 @@ class RegistryImpl<E extends RegistryEntry> implements Registry<E> {
    * have a proven stable `on` method; custom flag objects are never cached.
    */
   private readonly activeMemo = new WeakMap<QrFlags, { readonly version: number; readonly result: readonly E[] }>();
+  private readonly potentiallyActiveMemo = new WeakMap<QrFlags, { readonly version: number; readonly result: readonly E[] }>();
   constructor(public readonly name: string) {}
 
   register(entry: E): () => void {
@@ -201,11 +202,17 @@ class RegistryImpl<E extends RegistryEntry> implements Registry<E> {
 
   potentiallyActiveEntries(flags: QrFlags): readonly E[] {
     if (!isTrustedQrFlags(flags)) return Object.freeze(this.all());
+    // Asked several times per pass by the draw-provider proof. A trusted flag identity is immutable and the captured
+    // flag of an entry never changes, so the frozen list only changes with a register or unregister (the version).
+    const hit = this.potentiallyActiveMemo.get(flags);
+    if (hit !== undefined && hit.version === this.version) return hit.result;
     const result: E[] = [];
     for (const { entry, flag } of this.entries.values()) {
       if (flag === null || flags.on(flag)) result.push(entry);
     }
-    return Object.freeze(result);
+    const frozen = Object.freeze(result);
+    this.potentiallyActiveMemo.set(flags, { version: this.version, result: frozen });
+    return frozen;
   }
 
   all(): readonly E[] {
