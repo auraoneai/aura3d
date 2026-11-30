@@ -19,6 +19,89 @@ export type RenderBackendKind = "mock" | "webgl2" | "webgpu";
 
 export type BufferUsage = "vertex" | "index" | "uniform" | "storage" | "readback";
 
+/**
+ * How often a buffer's contents are expected to change. A device may use it to pick an allocation
+ * strategy; it never changes what is drawn. WebGL2 maps it to STATIC_DRAW, DYNAMIC_DRAW or STREAM_DRAW.
+ * WebGPU has no equivalent and ignores it.
+ *
+ * @example
+ * ```ts
+ * import { Geometry } from "@aura3d/rendering";
+ *
+ * const geometry = Geometry.triangle();
+ * geometry.getAttribute("position")!.setUsage("stream"); // rewritten every frame
+ * ```
+ */
+export type BufferUsageHint = "static" | "dynamic" | "stream";
+
+/**
+ * Buffer writes a device has performed after allocation, counted since the device was created.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, MockRenderDevice } from "@aura3d/rendering";
+ *
+ * const device = new MockRenderDevice();
+ * const geometry = Geometry.triangle();
+ * geometry.uploadVertexBuffers(device);
+ * geometry.getAttribute("position")!.setXYZ(2, 0, 0.8, 0);
+ * geometry.uploadVertexBuffers(device);
+ * console.log(device.getBufferUploadStats().vertexBytes); // 12: one vec3 of float32
+ * ```
+ */
+export interface BufferUploadStats {
+  /** Number of `updateBuffer` calls, for every kind of buffer (a renderer also rewrites uniform buffers each frame). */
+  readonly updates: number;
+  /** Total bytes passed to `updateBuffer`. */
+  readonly bytes: number;
+  /** `updateBuffer` calls on vertex buffers. */
+  readonly vertexUpdates: number;
+  /** Bytes written to vertex buffers. */
+  readonly vertexBytes: number;
+  /** `updateBuffer` calls on index buffers. */
+  readonly indexUpdates: number;
+  /** Bytes written to index buffers. */
+  readonly indexBytes: number;
+}
+
+/**
+ * Running totals behind `getBufferUploadStats`, shared by the devices.
+ *
+ * @example
+ * ```ts
+ * import { BufferUploadCounter } from "@aura3d/rendering";
+ *
+ * const counter = new BufferUploadCounter();
+ * counter.record("vertex", 12);
+ * console.log(counter.stats().vertexBytes); // 12
+ * ```
+ */
+export class BufferUploadCounter {
+  private updates = 0;
+  private bytes = 0;
+  private vertexUpdates = 0;
+  private vertexBytes = 0;
+  private indexUpdates = 0;
+  private indexBytes = 0;
+
+  /** Count one buffer write of `byteLength` bytes. */
+  record(usage: BufferUsage, byteLength: number): void {
+    this.updates += 1;
+    this.bytes += byteLength;
+    if (usage === "vertex") { this.vertexUpdates += 1; this.vertexBytes += byteLength; }
+    else if (usage === "index") { this.indexUpdates += 1; this.indexBytes += byteLength; }
+  }
+
+  /** A copy of the totals. */
+  stats(): BufferUploadStats {
+    return {
+      updates: this.updates, bytes: this.bytes,
+      vertexUpdates: this.vertexUpdates, vertexBytes: this.vertexBytes,
+      indexUpdates: this.indexUpdates, indexBytes: this.indexBytes
+    };
+  }
+}
+
 export type IndexType = "uint16" | "uint32";
 
 export type PrimitiveTopology = "triangles" | "lines" | "points";
@@ -857,8 +940,10 @@ export interface RenderDevice {
   /** Reversed-Z precision the device can deliver (clip range and float depth support). */
   getDepthPrecisionSupport?(): import("./DepthConvention").DepthPrecisionSupport;
 
-  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView): RenderBuffer;
+  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, usageHint?: BufferUsageHint): RenderBuffer;
   updateBuffer(buffer: RenderBuffer, byteOffset: number, data: ArrayBufferView): void;
+  /** Writes performed through `updateBuffer` since the device was created (partial uploads of changed ranges). */
+  getBufferUploadStats?(): BufferUploadStats;
   /** C-08 (PRD 01): bind a `"uniform"` buffer to a UBO binding point (gl.bindBufferBase). */
   bindUniformBuffer?(buffer: RenderBuffer, binding: number): void;
   readBuffer(buffer: RenderBuffer, byteOffset?: number, byteLength?: number): Uint8Array;
@@ -1028,6 +1113,8 @@ export function shaderCompileFailureMessage(log: string, context: { readonly lab
 export class MockRenderBuffer implements RenderBuffer {
   public disposed = false;
   public readonly bytes: Uint8Array;
+  /** Allocation hint the buffer was created with, when one was given. */
+  public usageHint?: BufferUsageHint;
 
   constructor(
     public readonly id: number,
@@ -1227,12 +1314,13 @@ export class MockRenderDevice implements RenderDevice {
     return this.outputColorSpaceNegotiation;
   }
 
-  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView): RenderBuffer {
+  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, usageHint?: BufferUsageHint): RenderBuffer {
     this.assertAlive();
     if (byteLength <= 0 || !Number.isInteger(byteLength)) {
       throw new RenderDeviceError("Buffer byteLength must be a positive integer", "INVALID_BUFFER_SIZE", { byteLength });
     }
     const buffer = new MockRenderBuffer(this.nextId++, usage, byteLength, initialData);
+    if (usageHint !== undefined) buffer.usageHint = usageHint;
     this.buffers.add(buffer);
     this.frameCounters.bufferCreates += 1;
     return buffer;
@@ -1252,6 +1340,13 @@ export class MockRenderDevice implements RenderDevice {
       });
     }
     mockBuffer.bytes.set(viewBytes(data), byteOffset);
+    this.bufferUploads.record(mockBuffer.usage, data.byteLength);
+  }
+
+  private readonly bufferUploads = new BufferUploadCounter();
+
+  getBufferUploadStats(): BufferUploadStats {
+    return this.bufferUploads.stats();
   }
 
   readBuffer(buffer: RenderBuffer, byteOffset = 0, byteLength = buffer.byteLength - byteOffset): Uint8Array {

@@ -15,6 +15,9 @@ export { Scene, SceneNode, Object3D, Group, Mesh, SkinnedMesh, InstancedMesh, Pe
 export type { MeshOptions, Object3DOptions, RenderableDescriptor } from "@aura3d/scene";
 export { Geometry, Material, PBRMaterial, UnlitMaterial, TexturedPBRMaterial, TexturedUnlitMaterial, SkinnedLitMaterial, InstancedPBRMaterial, TextureBinding } from "@aura3d/rendering";
 export type { RenderMaterial } from "@aura3d/rendering";
+// Named vertex attributes on Geometry: the attribute view, its source description and the upload statistics.
+export { GeometryAttribute } from "@aura3d/rendering";
+export type { BoundingSphere3, BufferUploadStats, BufferUsageHint, GeometryAttributeData, GeometryAttributeSource, GeometryJSON } from "@aura3d/rendering";
 
 // threejs-parity SH-02/SH-10 (docs/workflows/threejs-parity-gaps.md §5.0, lane
 // L1): `material.custom(spec)` compiles to `PortableShaderMaterial`; the public

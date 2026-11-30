@@ -1,6 +1,9 @@
 import { WEBGPU_EXTENSION_ATLAS_WGSL, webgpuExtensionAtlasUniforms } from "./WebGPUExtensionAtlas";
 import {
   type BufferUsage,
+  type BufferUsageHint,
+  type BufferUploadStats,
+  BufferUploadCounter,
   type DrawCommand,
   type RecursiveUniformValue,
   type NativeShaderStorageLayout,
@@ -3160,7 +3163,7 @@ export class WebGPUDevice implements RenderDevice {
     this.observeDeviceLost();
   }
 
-  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView): RenderBuffer {
+  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, _usageHint?: BufferUsageHint): RenderBuffer {
     this.assertAlive();
     if (byteLength <= 0 || !Number.isInteger(byteLength)) {
       throw new RenderDeviceError("Buffer byteLength must be a positive integer", "INVALID_BUFFER_SIZE", { byteLength });
@@ -3270,12 +3273,20 @@ export class WebGPUDevice implements RenderDevice {
     } finally {
       this.vertexWritesActive.delete(webgpuBuffer);
     }
+    this.#bufferUploads.record(webgpuBuffer.usage, data.byteLength);
     if (webgpuBuffer.usage === "uniform" && webgpuBuffer.byteLength >= 304 && this.#pointFrameWriteEpochs.get(webgpuBuffer) === frameEpoch
       && (frameBefore || (start === 0 && end >= 304)) && !this.nativeExposedBuffers.has(webgpuBuffer)) {
       const bytes = frameBefore ? frameBefore.bytes.slice() : new Uint8Array(304);
       if (start < 304) bytes.set(written.subarray(0, Math.min(written.length, 304 - start)), start);
       this.#pointFrameWrites.set(webgpuBuffer, { bytes, epoch: frameEpoch });
     }
+  }
+
+  readonly #bufferUploads = new BufferUploadCounter();
+
+  /** Bytes are counted as requested; the native write is widened to 4-byte alignment. */
+  getBufferUploadStats(): BufferUploadStats {
+    return this.#bufferUploads.stats();
   }
 
   bindUniformBuffer(buffer: RenderBuffer, binding: number): void {
