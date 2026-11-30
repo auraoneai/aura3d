@@ -7,6 +7,7 @@ import { isCompressedTextureFormat, isFloatColorTextureFormat } from "../Texture
 import { TextureBinding } from "../TextureBinding";
 import type { WebGL2DeviceHost } from "./DeviceHost";
 import { addressMode, magFilter, minFilter } from "./TextureFormats";
+import { isIntegerTextureFormat } from "../textures/TextureFormatInfo";
 import { rendererQrFlags } from "../renderer/FrameGraph";
 
 /** Mip levels the upload path will leave resident on the GPU (C-12 §semantics).
@@ -130,8 +131,15 @@ export class WebGL2SamplerRegistry {
       });
     }
     const { integerSampler, declaredDimension, shadow, plain } = declaredSamplerType(uniformType);
-    if (integerSampler) {
-      throw new RenderDeviceError("Integer samplers require an integer texture format, which is not available", "UNSUPPORTED_TEXTURE_FORMAT", { name: binding.name, uniformType });
+    const integerTexture = binding.texture ? isIntegerTextureFormat(binding.texture.format) : false;
+    if (integerSampler && !integerTexture) {
+      throw new RenderDeviceError("Integer samplers require a texture with an integer format (for example r32ui or rgba8i)", "UNSUPPORTED_TEXTURE_FORMAT", { name: binding.name, uniformType });
+    }
+    if (integerTexture && !integerSampler && uniformType !== undefined) {
+      throw new RenderDeviceError("Integer textures require an isampler or usampler uniform", "UNSUPPORTED_TEXTURE_FORMAT", { name: binding.name, uniformType, format: binding.texture!.format });
+    }
+    if (integerTexture && (binding.sampler.magFilter !== "nearest" || (binding.sampler.minFilter !== "nearest" && binding.sampler.minFilter !== "nearest-mipmap-nearest"))) {
+      throw new RenderDeviceError("Integer textures cannot be filtered: use a sampler with nearest min and mag filters", "UNSUPPORTED_TEXTURE_FORMAT", { name: binding.name, format: binding.texture!.format });
     }
     const dimension = declaredDimension ?? binding.expectedDimension ?? binding.texture?.dimension
       ?? (binding.name.toLowerCase().includes("cube") ? "cube" : "2d");
@@ -149,7 +157,7 @@ export class WebGL2SamplerRegistry {
     } else if ((shadow || compare !== undefined) && (plain || dimension === "3d")) {
       throw new RenderDeviceError("Comparison samplers require a matching shadow sampler dimension", "INVALID_TEXTURE_BINDING", { name: binding.name, uniformType });
     }
-    if (binding.texture && (binding.texture.format === "r32f" || binding.texture.format === "rgba32f")
+    if (binding.texture && (binding.texture.format === "r32f" || binding.texture.format === "rgba32f" || binding.texture.format === "rg32f")
       && (binding.sampler.magFilter !== "nearest" || (binding.sampler.minFilter !== "nearest" && binding.sampler.minFilter !== "nearest-mipmap-nearest"))) {
       this.floatLinearSupported ??= Boolean(this.host.gl.getExtension("OES_texture_float_linear"));
       if (!this.floatLinearSupported) {

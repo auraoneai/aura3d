@@ -1,6 +1,7 @@
 import type { PrimitiveTopology, RenderCommandState } from "../RenderDevice";
 import { resolveBlendMode, validateRenderCommandState, type BlendComponent, type BlendFactor } from "../contracts/blend";
 import type { VertexAttribute, VertexFormat } from "../VertexFormat";
+import { webgpuColorFormatInfo, webgpuFormatResolvable } from "./ColorFormats";
 
 /** Errors are raised before pipeline creation or any render-pass mutation. */
 export class NativeRenderStateError extends Error {
@@ -244,7 +245,22 @@ export function resolveNativeRenderState(input: NativeRenderStateInput): NativeR
     const nativeBlend = blend === "opaque" ? undefined : { color: blendComponent(blend.color), alpha: blendComponent(blend.alpha) };
     const writeMask = (override?.colorWrite ?? state.colorWrite ?? [true, true, true, true]).reduce((mask, enabled, component) => enabled ? mask | (1 << component) : mask, 0);
     if (blend !== "opaque" && [blend.color, blend.alpha].some((component) => component.equation !== "min" && component.equation !== "max" && [component.src, component.dst].some((factor) => factor === "constant" || factor === "one-minus-constant"))) usesConstant = true;
-    if (!COLOR_FORMATS.has(format)) fail("WEBGPU_COLOR_FORMAT_UNSUPPORTED", `unsupported color attachment format ${String(format)}`);
+    // Formats from the shared colour table (single and two channel, integer, packed) are attachments too.
+    const tableFormat = COLOR_FORMATS.has(format) ? undefined : webgpuColorFormatInfo(format);
+    if (!COLOR_FORMATS.has(format) && !tableFormat) fail("WEBGPU_COLOR_FORMAT_UNSUPPORTED", `unsupported color attachment format ${String(format)}`);
+    if (tableFormat) {
+      const requirement = tableFormat.renderable.webgpu;
+      if (requirement === false || (requirement !== "core" && !input.features?.has(requirement))) {
+        fail("WEBGPU_COLOR_FORMAT_UNSUPPORTED", requirement === false ? `${format} is never a color attachment format` : `${format} attachments require the ${requirement} device feature`);
+      }
+      const integer = tableFormat.kind === "uint" || tableFormat.kind === "sint";
+      if (nativeBlend && (integer || (tableFormat.array === "float32" && !input.features?.has("float32-blendable")))) {
+        fail(integer ? "WEBGPU_INTEGER_BLEND_UNSUPPORTED" : "WEBGPU_FLOAT_BLEND_UNSUPPORTED", `${format} attachments cannot be blended on this device`);
+      }
+      if (input.sampleCount > 1 && !webgpuFormatResolvable(tableFormat)) fail("WEBGPU_MULTISAMPLE_FORMAT_UNSUPPORTED", `${format} does not support the requested multisampling`);
+      colorBytes = Math.ceil(colorBytes / tableFormat.webgpuAttachment.alignment) * tableFormat.webgpuAttachment.alignment + tableFormat.webgpuAttachment.bytes;
+      return { format, writeMask, ...(nativeBlend ? { blend: nativeBlend } : {}) };
+    }
     if (format === "bgra8unorm-srgb" && input.compatibilityMode) fail("WEBGPU_COLOR_FORMAT_UNSUPPORTED", "bgra8unorm-srgb requires core features and limits");
     if (input.sampleCount > 1 && (format === "rgba32float" || (format === "rgba16float" && input.compatibilityMode))) {
       fail("WEBGPU_MULTISAMPLE_FORMAT_UNSUPPORTED", `${format} does not support the requested multisampling`);

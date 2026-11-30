@@ -18,7 +18,10 @@
 import {
   Texture,
   isCompressedTextureFormat,
+  isTextureFormatData,
   srgbToLinearChannel,
+  textureFormatInfo,
+  type TextureFormatInfo,
   type TextureCompressedFormat,
   type TextureCubeFace,
   type TextureCubeFaceDescriptor,
@@ -55,7 +58,7 @@ export interface AuraTexture3DOptions {
   readonly width: number;
   readonly height: number;
   readonly depth: number;
-  readonly format?: "rgba8" | "rgba16f" | "rgba32f" | "r32f";
+  readonly format?: "rgba8" | "rgba16f" | "rgba32f" | "r32f" | import("@aura3d/rendering").ColorTextureFormat;
   readonly data?: TexturePixelData;
   readonly mipmaps?: readonly { readonly width: number; readonly height: number; readonly depth?: number; readonly data: TexturePixelData }[];
   readonly mipLevelCount?: number;
@@ -289,6 +292,14 @@ function normalizeDataTexture(options: AuraTextureDataOptions): { readonly width
       "texture.data does not carry depth24 pixel data — use texture.depth({width,height}) for depth attachments"
     );
   }
+  // A format of the engine's colour table is stored on the GPU as written. `r8` keeps its
+  // long-standing expansion to RGBA8 unless the caller passes `expand: false`.
+  const native = format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && (format !== "r8" || options.expand === false)
+    ? textureFormatInfo(format) : undefined;
+  if (native) {
+    requireFormatData("texture.data", native, options.data, options.width * options.height);
+    return { width: options.width, height: options.height, data: options.data as TexturePixelData, format: native.format };
+  }
   if (format === "rgb8" || format === "r8") {
     if (!(options.data instanceof Uint8Array) && !(options.data instanceof Uint8ClampedArray)) {
       throw new AuraRuntimeError("unsupported-texture", `texture.data ${format} requires 8-bit data`);
@@ -301,6 +312,10 @@ function normalizeDataTexture(options: AuraTextureDataOptions): { readonly width
     return { width: options.width, height: options.height, data: expandToRgba8(options.data, channels, options.width, options.height), format: "rgba8" };
   }
   let data: TexturePixelData;
+  if (!(options.data instanceof Uint32Array) && !(options.data instanceof Uint8Array) && !(options.data instanceof Uint8ClampedArray)
+    && !(options.data instanceof Uint16Array) && !(options.data instanceof Float32Array)) {
+    throw new AuraRuntimeError("unsupported-texture", `texture.data ${format} does not accept signed integer data`);
+  }
   if (options.data instanceof Uint32Array) {
     // Packed RGBA words — reinterpret the bytes (three accepts Uint32Array
     // for packed formats; RGBA8 keeps the byte content verbatim).
@@ -335,6 +350,20 @@ function normalizeDataTexture(options: AuraTextureDataOptions): { readonly width
     throw new AuraRuntimeError("unsupported-texture", `texture.data rgba8 requires ${requiredFormat[format]}`);
   }
   return { width: options.width, height: options.height, data, format: format as TextureFormat };
+}
+
+/** Typed array class and byte length a colour-table format requires for `texels` texels. */
+function requireFormatData(label: string, info: TextureFormatInfo, data: ArrayBufferView, texels: number): void {
+  if (!isTextureFormatData(info.format, data)) {
+    const wanted = info.array === "uint8" ? "Uint8Array/Uint8ClampedArray" : info.array === "uint16" ? (info.kind === "float" ? "Uint16Array half floats" : "Uint16Array")
+      : info.array === "uint32" ? (info.packed ? "Uint32Array packed words" : "Uint32Array") : info.array === "float32" ? "Float32Array"
+      : info.array === "int8" ? "Int8Array" : info.array === "int16" ? "Int16Array" : "Int32Array";
+    throw new AuraRuntimeError("unsupported-texture", `${label} ${info.format} requires ${wanted}`);
+  }
+  const expected = texels * info.bytesPerPixel;
+  if (data.byteLength !== expected) {
+    throw new AuraRuntimeError("unsupported-texture", `${label} ${info.format} requires exactly ${expected} bytes (got ${data.byteLength})`);
+  }
 }
 
 /** threejs-parity ST-03: mark the texture dirty when the video frame advances. */
@@ -921,8 +950,25 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
     requirePositiveInteger(options.height, "dataArray height");
     requirePositiveInteger(options.depth, "dataArray depth");
     const format = options.format ?? "rgba8";
+    // Every other colour-table format is stored as written, one layer after another.
+    const arrayFormat = format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && format !== "rgb8" && format !== "depth24" ? textureFormatInfo(format) : undefined;
+    if (arrayFormat) {
+      requireFormatData("texture.dataArray", arrayFormat, options.data, options.width * options.height * options.depth);
+      return new TextureHandle(new Texture({
+        width: options.width,
+        height: options.height,
+        dimension: "2d-array",
+        layers: options.depth,
+        data: options.data as TexturePixelData,
+        format: arrayFormat.format,
+        colorSpace: "linear",
+        flipY: false,
+        generateMipmaps: false,
+        label: "texture.dataArray"
+      }));
+    }
     if (format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f") {
-      throw new AuraRuntimeError("unsupported-texture", `texture.dataArray format "${format}" must be rgba8, rgba16f or rgba32f`);
+      throw new AuraRuntimeError("unsupported-texture", `texture.dataArray format "${format}" must be rgba8, rgba16f, rgba32f or a colour-table format such as rg16f or r32ui`);
     }
     const bytesPerLayerTexel = format === "rgba16f" ? 8 : format === "rgba32f" ? 16 : 4;
     const data = options.data;

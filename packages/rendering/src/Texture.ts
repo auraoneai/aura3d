@@ -1,8 +1,9 @@
+import { isTextureFormatData, textureFormatArrayName, textureFormatInfo, type ExtendedColorTextureFormat } from "./textures/TextureFormatInfo";
 /** BC1 RGB and RGBA have identical blocks but different alpha semantics. */
 export type TextureCompressedFormat = "bc1-rgb-unorm" | "bc1-rgba-unorm" | "bc3-rgba-unorm" | "etc2-rgba8unorm" | "astc-4x4-rgba-unorm" | "bc7-rgba-unorm" | "etc2-rgb8unorm";
-export type TextureFormat = "rgba8" | "rgba16f" | "rgba32f" | "r32f" | "depth24" | TextureCompressedFormat;
+export type TextureFormat = "rgba8" | "rgba16f" | "rgba32f" | "r32f" | "depth24" | TextureCompressedFormat | ExtendedColorTextureFormat;
 export type TextureColorSpace = "linear" | "srgb";
-export type TexturePixelData = Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array;
+export type TexturePixelData = Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array | Int8Array | Int16Array | Uint32Array | Int32Array;
 export type TextureDimension = "2d" | "cube" | "2d-array" | "3d";
 export type TextureCubeFace = "px" | "nx" | "py" | "ny" | "pz" | "nz";
 export type TextureUsage = "sampled" | "storage" | "render-attachment" | "copy-src" | "copy-dst";
@@ -187,9 +188,10 @@ export class Texture {
     this.colorSpace = descriptor.colorSpace ?? "linear";
     this.label = descriptor.label ?? "texture";
     if (!["2d", "cube", "2d-array", "3d"].includes(this.dimension)) throw new Error(`Unsupported texture dimension: ${this.dimension}`);
-    if (!["rgba8", "rgba16f", "rgba32f", "r32f", "depth24"].includes(this.format) && !isCompressedTextureFormat(this.format)) throw new Error(`Unsupported texture format: ${this.format}`);
+    if (!["rgba8", "rgba16f", "rgba32f", "r32f", "depth24"].includes(this.format) && !isCompressedTextureFormat(this.format) && !textureFormatInfo(this.format)) throw new Error(`Unsupported texture format: ${this.format}`);
     if (this.colorSpace !== "linear" && this.colorSpace !== "srgb") throw new Error(`Unsupported texture color space: ${this.colorSpace}`);
     if (this.format === "r32f" && this.colorSpace !== "linear") throw new Error("r32f textures require linear color space");
+    if (isExtendedColorTextureFormat(this.format) && this.format !== "rgba8-srgb" && this.colorSpace !== "linear") throw new Error(`${this.format} textures require linear color space`);
     if (this.dimension === "cube" && descriptor.width !== descriptor.height) {
       throw new Error("Cube textures require square width and height");
     }
@@ -862,6 +864,9 @@ function validateUpdatePixelData(data: TexturePixelData, expectedBytes: number, 
   if ((format === "rgba32f" || format === "r32f") && !(data instanceof Float32Array)) {
     throw new Error(`${label} for ${format} textures must be Float32Array data`);
   }
+  if (isExtendedColorTextureFormat(format) && !isTextureFormatData(format, data)) {
+    throw new Error(`${label} for ${format} textures must be ${textureFormatArrayName(format)} data`);
+  }
   if (data.byteLength !== expectedBytes) {
     throw new Error(`${label} for ${format} must contain exactly ${expectedBytes} bytes`);
   }
@@ -899,7 +904,14 @@ export function bytesPerPixel(format: TextureFormat): number {
     case "etc2-rgb8unorm":
     case "astc-4x4-rgba-unorm":
       return 0;
+    default:
+      return textureFormatInfo(format)?.bytesPerPixel ?? 0;
   }
+}
+
+/** Colour formats added by the shared format table; the four earlier colour formats keep their own code paths. */
+function isExtendedColorTextureFormat(format: TextureFormat): format is ExtendedColorTextureFormat {
+  return format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && format !== "r32f" && textureFormatInfo(format) !== undefined;
 }
 
 /**
@@ -909,7 +921,11 @@ export function bytesPerPixel(format: TextureFormat): number {
  * `OES_texture_float_linear`, so callers must not call `generateMipmap` on them.
  */
 export function isFloatColorTextureFormat(format: TextureFormat): boolean {
-  return format === "rgba16f" || format === "rgba32f" || format === "r32f";
+  if (format === "rgba16f" || format === "rgba32f" || format === "r32f") return true;
+  // Table formats that are data, not images: float, packed float and integer
+  // texels are uploaded as written, never mip-generated and never sRGB.
+  const kind = isExtendedColorTextureFormat(format) ? textureFormatInfo(format)?.kind : undefined;
+  return kind === "float" || kind === "uint" || kind === "sint";
 }
 
 export function isCompressedTextureFormat(format: TextureFormat): format is TextureCompressedFormat {
@@ -967,6 +983,10 @@ function cloneCubeFaces(faces: readonly TextureCubeFaceDescriptor[]): TextureCub
 }
 
 function clonePixelData(data: TexturePixelData): TexturePixelData {
+  if (data instanceof Int8Array) return new Int8Array(data);
+  if (data instanceof Int16Array) return new Int16Array(data);
+  if (data instanceof Uint32Array) return new Uint32Array(data);
+  if (data instanceof Int32Array) return new Int32Array(data);
   if (data instanceof Uint8ClampedArray) return new Uint8ClampedArray(data);
   if (data instanceof Uint16Array) return new Uint16Array(data);
   if (data instanceof Float32Array) return new Float32Array(data);
@@ -1041,6 +1061,8 @@ function validateTexturePixelData(data: TexturePixelData, width: number, height:
     }
   } else if (format === "depth24") {
     throw new Error(`${label} is not valid for depth24 textures`);
+  } else if (isExtendedColorTextureFormat(format) && !isTextureFormatData(format, data)) {
+    throw new Error(`${label} for ${format} textures must be ${textureFormatArrayName(format)} data`);
   }
   const expected = width * height * bytesPerPixel(format);
   if (data.byteLength !== expected) {
