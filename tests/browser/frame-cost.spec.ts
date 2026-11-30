@@ -390,6 +390,84 @@ test.describe("frame cost: GL call census (direct path)", () => {
   });
 });
 
+interface HeapNode { callFrame: { functionName: string; url: string; lineNumber: number }; selfSize: number; children?: HeapNode[] }
+
+/**
+ * Allocated bytes per function (self) of a V8 sampling heap profile, largest first. An allocation inside a native
+ * (`next`, `set`, `getOwnPropertyDescriptor`, typed array constructors) is charged to the nearest script caller, with the
+ * native's name appended, so the list names engine code and not built-ins.
+ */
+function topAllocations(head: HeapNode, limit = 30): { total: number; top: { fn: string; bytes: number }[] } {
+  const self = new Map<string, number>();
+  let total = 0;
+  const label = (node: HeapNode): string => `${node.callFrame.functionName || "(anonymous)"} @ ${node.callFrame.url.split("/").slice(-1)[0] ?? ""}:${node.callFrame.lineNumber + 1}`;
+  const walk = (node: HeapNode, scriptCaller: HeapNode | null): void => {
+    const isScript = node.callFrame.url !== "";
+    if (node.selfSize > 0) {
+      const key = isScript || !scriptCaller ? label(node) : `${label(scriptCaller)} [via ${node.callFrame.functionName}]`;
+      self.set(key, (self.get(key) ?? 0) + node.selfSize);
+      total += node.selfSize;
+    }
+    for (const child of node.children ?? []) walk(child, isScript ? node : scriptCaller);
+  };
+  walk(head, null);
+  return { total, top: [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([fn, bytes]) => ({ fn, bytes })) };
+}
+
+const ALLOCATION_FRAMES = Number(process.env.FRAME_COST_ALLOCATION_FRAMES ?? 1500);
+
+test.describe("frame cost: allocation per steady frame (sampling heap profile)", () => {
+  test.setTimeout(20 * 60_000);
+  let server: ExampleDevServer;
+  test.beforeAll(async () => { server = await startExampleDevServer(); });
+  test.afterAll(async () => { await server.close(); });
+
+  /**
+   * Bytes the engine allocates per steady frame, and where. V8's sampling heap profiler (CDP `HeapProfiler.startSampling`,
+   * 512-byte interval) counts objects that were already collected as well, so the total is what was allocated during the
+   * measured frames, not what is still alive. It is a statistical estimate: the counter to compare between builds is
+   * `bytesPerFrame`, and `top` names the functions to look at. Reported, not gated. Printed as FRAME_ALLOCATION lines.
+   */
+  for (const [sceneName, quality] of [["cube", "auto"], ["cube", "production"], ["lit", "auto"], ["pbr", "auto"]] as const) {
+    test(`${sceneName} (${quality}): allocated bytes per steady frame`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      await page.goto(`${server.origin}/tests/browser/frame-cost-harness.html?scene=${sceneName}&quality=${quality}`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Boolean((window as unknown as { __FRAME_COST__?: unknown }).__FRAME_COST__), undefined, { timeout: 120_000 });
+      // Settle past lazy first-use work and the JIT tier-up before sampling.
+      await page.evaluate(() => { const api = (window as unknown as { __FRAME_COST__: { stepOnce(): void } }).__FRAME_COST__; for (let i = 0; i < 200; i += 1) api.stepOnce(); });
+      await cdp.send("HeapProfiler.enable");
+      await cdp.send("HeapProfiler.startSampling", { samplingInterval: 512, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
+      const renderPath = await page.evaluate((frames) => {
+        const api = (window as unknown as { __FRAME_COST__: { stepOnce(): void; renderPath: unknown } }).__FRAME_COST__;
+        for (let i = 0; i < frames; i += 1) api.stepOnce();
+        return api.renderPath;
+      }, ALLOCATION_FRAMES);
+      const profile = (await cdp.send("HeapProfiler.stopSampling")).profile as unknown as { head: HeapNode };
+      const allocations = topAllocations(profile.head);
+      // The harness is served as one bundle, so a profile line number is a bundle line: print that line's text with it.
+      const bundle = (await page.evaluate(() => fetch("/tests/browser/frame-cost-harness.ts").then((response) => response.text()))).split("\n");
+      const sourceLine = (fn: string): string => {
+        const line = Number(/frame-cost-harness\.ts:(\d+)(?: \[via .*\])?$/.exec(fn)?.[1] ?? 0);
+        return line > 0 ? (bundle[line - 1] ?? "").trim().slice(0, 150) : "";
+      };
+      const summary = {
+        scene: sceneName,
+        quality,
+        renderPath: (renderPath as { path?: string } | null)?.path ?? null,
+        frames: ALLOCATION_FRAMES,
+        bytesPerFrame: Math.round(allocations.total / ALLOCATION_FRAMES),
+        top: allocations.top.map((entry) => ({ fn: entry.fn, bytesPerFrame: Math.round(entry.bytes / ALLOCATION_FRAMES), source: sourceLine(entry.fn) }))
+      };
+      results[`${sceneName}/${quality}/allocation`] = summary;
+      console.log(`FRAME_ALLOCATION ${JSON.stringify(summary)}`);
+      expect(summary.bytesPerFrame).toBeGreaterThan(0);
+      await context.close();
+    });
+  }
+});
+
 /** Mean absolute channel difference (0..255) between two RGBA frames over all pixels, and over "interior" pixels only. */
 function compareFrames(a: Buffer, b: Buffer, width: number, height: number): { mean: number; interior: number; max: number; edgePixels: number; differingPixels: number } {
   const edge = new Uint8Array(width * height);

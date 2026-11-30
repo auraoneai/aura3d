@@ -225,6 +225,13 @@ export interface WebGL2GpuTimingBackendOptions {
    * noticed only while `gl.isContextLost()` is still true.
    */
   readonly contextGeneration?: () => number | undefined;
+  /**
+   * Whether a query's availability is fixed for the rest of the current task. WebGL 2 requires that of a browser
+   * context (a result becomes available only after control returns to the event loop), so polling a query again in
+   * the same synchronous run can never succeed. When true the backend skips those polls. Default: true for a real
+   * `WebGL2RenderingContext`, false for any other object (a test double is polled on every call, as before).
+   */
+  readonly availabilityFixedWithinTask?: boolean;
 }
 
 /**
@@ -247,7 +254,9 @@ export function createWebGL2GpuTimingBackend(gl: WebGL2RenderingContext, options
   if (!extension) {
     return createCpuFallbackGpuTimingBackend("EXT_disjoint_timer_query_webgl2 unavailable; using CPU timing fallback.");
   }
-  return new WebGL2GpuTimingBackend(gl, extension, options.contextGeneration);
+  const realContext = typeof WebGL2RenderingContext !== "undefined" && gl instanceof WebGL2RenderingContext;
+  return new WebGL2GpuTimingBackend(gl, extension, options.contextGeneration,
+    (options.availabilityFixedWithinTask ?? realContext) && typeof queueMicrotask === "function");
 }
 
 interface EXTDisjointTimerQueryWebGL2 {
@@ -259,7 +268,12 @@ interface WebGL2GpuTimingToken extends RendererGpuTimingToken {
   readonly query: WebGLQuery | null;
   /** `poll`/`collectAvailable` generation at which the query was issued. */
   readonly issuedAt: number;
+  /** Synchronous run in which the query was issued or last found pending (see `availabilityFixedWithinTask`). */
+  pendingTurn?: number;
 }
+
+/** Shared "not settled yet" answer of the per-query readers, so a pending query costs no allocation per poll. */
+const QUERY_PENDING: { readonly done: boolean; readonly durationMs?: number } = Object.freeze({ done: false });
 
 interface EXTDisjointTimerQueryWebGL2Full extends EXTDisjointTimerQueryWebGL2 {
   readonly TIMESTAMP_EXT?: number;
@@ -274,6 +288,8 @@ interface WebGL2GpuScopeToken extends RendererGpuTimingToken {
   /** TIME_ELAPSED fallback query (outermost scope only) when timestamps are unsupported. */
   readonly elapsed: WebGLQuery | null;
   readonly issuedAt: number;
+  /** Synchronous run in which the scope was closed or last found pending (see `availabilityFixedWithinTask`). */
+  pendingTurn?: number;
 }
 
 /** `QUERY_COUNTER_BITS_EXT` per the EXT_disjoint_timer_query_webgl2 spec. */
@@ -313,9 +329,31 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
   constructor(
     private readonly gl: WebGL2RenderingContext,
     private extension: EXTDisjointTimerQueryWebGL2Full,
-    private readonly contextGeneration?: () => number | undefined
+    private readonly contextGeneration?: () => number | undefined,
+    private readonly availabilityFixedWithinTask = false
   ) {
     this.seenContextGeneration = this.readContextGeneration();
+  }
+
+  /**
+   * Identifies the current synchronous run. A browser makes a query result available only after control returns to the
+   * event loop, so a query found pending (or issued) in this run stays pending until the run ends; the microtask moves
+   * the counter on no later than that. Frames stepped in one task (a benchmark loop, `app.step()` in a `for`) would
+   * otherwise poll every in-flight query on every frame for an answer that cannot change.
+   */
+  private turn = 0;
+  private turnEndQueued = false;
+  private readonly endTurn = (): void => {
+    this.turnEndQueued = false;
+    this.turn += 1;
+  };
+
+  private currentTurn(): number {
+    if (!this.turnEndQueued) {
+      this.turnEndQueued = true;
+      queueMicrotask(this.endTurn);
+    }
+    return this.turn;
   }
 
   private readContextGeneration(): number | undefined {
@@ -414,6 +452,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
       this.rememberDiscarded(this.discardedFrames, token as WebGL2GpuTimingToken);
       return undefined;
     }
+    if (this.availabilityFixedWithinTask) (token as WebGL2GpuTimingToken).pendingTurn = this.currentTurn();
     this.pending.push(token as WebGL2GpuTimingToken);
     this.enforceCap(this.pending, (entry) => {
       this.deleteQueries([entry.query]);
@@ -457,9 +496,11 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
       this.gl.deleteQuery(query);
       return { done: true };
     }
+    if (this.availabilityFixedWithinTask && token.pendingTurn === this.currentTurn()) return QUERY_PENDING;
     const available = this.gl.getQueryParameter(query, this.gl.QUERY_RESULT_AVAILABLE) as boolean;
     if (!available) {
-      return { done: false };
+      if (this.availabilityFixedWithinTask) token.pendingTurn = this.currentTurn();
+      return QUERY_PENDING;
     }
     const elapsedNanoseconds = this.gl.getQueryParameter(query, this.gl.QUERY_RESULT) as number;
     this.gl.deleteQuery(query);
@@ -572,6 +613,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
       this.rememberDiscarded(this.discardedScopes, scope);
       return;
     }
+    if (this.availabilityFixedWithinTask) scope.pendingTurn = this.currentTurn();
     this.pendingScopes.push(scope);
     this.enforceCap(this.pendingScopes, (entry) => {
       this.deleteQueries([entry.queryStart, entry.queryEnd, entry.elapsed]);
@@ -593,7 +635,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
       return this.discardedScopes.splice(0).map((token) => ({ token, label: token.label, durationMs: null }));
     }
     const disjoint = this.contextUsable() && this.readDisjoint();
-    const results: RendererGpuScopedResult[] = this.discardedScopes.splice(0)
+    const results: RendererGpuScopedResult[] = this.discardedScopes.length === 0 ? [] : this.discardedScopes.splice(0)
       .map((token) => ({ token, label: token.label, durationMs: null }));
     let write = 0;
     for (let read = 0; read < this.pendingScopes.length; read += 1) {
@@ -642,9 +684,11 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
       this.deleteQueries([queryStart, queryEnd, elapsed]);
       return { done: true };
     }
+    if (this.availabilityFixedWithinTask && token.pendingTurn === this.currentTurn()) return QUERY_PENDING;
     if (elapsed) {
       if (!(this.gl.getQueryParameter(elapsed, this.gl.QUERY_RESULT_AVAILABLE) as boolean)) {
-        return { done: false };
+        if (this.availabilityFixedWithinTask) token.pendingTurn = this.currentTurn();
+        return QUERY_PENDING;
       }
       const elapsedNs = this.gl.getQueryParameter(elapsed, this.gl.QUERY_RESULT) as number;
       this.deleteQueries([elapsed]);
@@ -655,7 +699,8 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
     const startAvailable = this.gl.getQueryParameter(queryStart!, this.gl.QUERY_RESULT_AVAILABLE) as boolean;
     const endAvailable = this.gl.getQueryParameter(queryEnd!, this.gl.QUERY_RESULT_AVAILABLE) as boolean;
     if (!startAvailable || !endAvailable) {
-      return { done: false };
+      if (this.availabilityFixedWithinTask) token.pendingTurn = this.currentTurn();
+      return QUERY_PENDING;
     }
     const startNs = this.gl.getQueryParameter(queryStart!, this.gl.QUERY_RESULT) as number;
     const endNs = this.gl.getQueryParameter(queryEnd!, this.gl.QUERY_RESULT) as number;
