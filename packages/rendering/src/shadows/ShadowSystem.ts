@@ -100,6 +100,8 @@ export interface ShadowSystemLocalLight {
   readonly near?: number;
   /** Shadow camera far plane in world units (block plan only). */
   readonly far?: number;
+  /** Spot lights: shadow camera field of view as a fraction of the cone, 0..1 (block plan only). */
+  readonly focus?: number;
 }
 
 export interface ShadowSystemFrame {
@@ -266,7 +268,8 @@ export class Prd02ShadowSystem {
           range: light.range,
           outerAngleRadians: light.outerAngleRadians,
           near: light.near,
-          far: light.far
+          far: light.far,
+          focus: light.focus
         })), { atlasSize: ATLAS_SIZE, maxAtlasSize: MAX_LOCAL_BLOCK_ATLAS_SIZE, maxSlots: MAX_LOCAL_TILES })
       : null;
     const plannedTiles = blockPlan ? blockPlan.tiles : planLocalShadowAtlas(localRequests, ATLAS_SIZE).tiles;

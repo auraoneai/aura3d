@@ -59,6 +59,8 @@ export interface CollectedLocalShadow {
   readonly near?: number;
   /** Shadow camera far plane, world units. */
   readonly far?: number;
+  /** Spot lights: shadow camera field of view as a fraction of the cone, 0..1. */
+  readonly focus?: number;
 }
 
 export interface LightCollectorOptions {

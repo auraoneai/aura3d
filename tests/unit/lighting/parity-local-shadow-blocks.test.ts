@@ -93,6 +93,26 @@ describe("local shadow block plan", () => {
     expect(plan.slots[0]!.texelScale).toBeCloseTo((2 * Math.tan(0.5)) / 512, 8);
   });
 
+  it("focus narrows a spot's shadow camera to a fraction of its cone", () => {
+    const spot = (focus?: number): LocalShadowBlockLight => ({ lightIndex: 0, kind: "spot", size: 512, position: [0, 8, 0], direction: [0, -1, 0], range: 30, outerAngleRadians: 0.5, ...(focus === undefined ? {} : { focus }) });
+    const full = planLocalShadowBlocks([spot()]).slots[0]!;
+    const half = planLocalShadowBlocks([spot(0.5)]).slots[0]!;
+    expect(full.texelScale).toBeCloseTo((2 * Math.tan(0.5)) / 512, 8);
+    expect(half.texelScale).toBeCloseTo((2 * Math.tan(0.25)) / 512, 8);
+    // A point 0.4 rad off the axis is inside the full cone's map and outside the focused one.
+    const point: [number, number, number] = [7 * Math.tan(0.4), 1, 0];
+    const inside = (slot: typeof full): boolean => {
+      const clip = transform(slot.matrix, point);
+      const u = clip[0] / clip[3];
+      const v = clip[1] / clip[3];
+      return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+    };
+    expect(inside(full)).toBe(true);
+    expect(inside(half)).toBe(false);
+    // Values outside (0, 1] are ignored by the planner (the engine rejects them before they get here).
+    expect(planLocalShadowBlocks([spot(3)]).slots[0]!.texelScale).toBeCloseTo(full.texelScale, 8);
+  });
+
   it("shadow camera planes: authored near and far win, the range is the default far, 500 for an unbounded light", () => {
     expect(localShadowClipPlanes({ range: 20 })).toEqual({ near: 0.1, far: 20 });
     expect(localShadowClipPlanes({ range: 0 })).toEqual({ near: 0.5, far: 500 });
@@ -204,6 +224,8 @@ describe("lighting.maxShadowedLights", () => {
     for (const bad of [0, 7, 2.5, Number.NaN, "4"]) expect(() => resolveMaxLocalShadowLights(bad)).toThrow(/MAX_SHADOWED_LIGHTS_INVALID/);
     expect(() => resolveLocalShadowSettings({ camera: { near: 5, far: 2 } })).toThrow(/SHADOW_CAMERA_INVALID/);
     expect(() => resolveLocalShadowSettings({ camera: { far: -1 } })).toThrow(/SHADOW_CAMERA_INVALID/);
+    expect(resolveLocalShadowSettings({ camera: { focus: 0.5 } })).toEqual({ focus: 0.5 });
+    expect(() => resolveLocalShadowSettings({ camera: { focus: 1.5 } })).toThrow(/SHADOW_CAMERA_INVALID/);
   });
 });
 

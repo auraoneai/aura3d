@@ -75,6 +75,7 @@ export function frozenShadowKey(input: {
     readonly outerAngleRadians?: number;
     readonly near?: number;
     readonly far?: number;
+    readonly focus?: number;
   }[];
 }): string {
   const sun = !input.sunDirection
@@ -84,7 +85,7 @@ export function frozenShadowKey(input: {
       : `camera:${Array.from(input.cameraViewProjection).join(",")}`}`;
   const local = input.localLights.map((light) => [
     light.kind, light.size ?? 0, light.cubeBlock === true ? 1 : 0, light.position.join(","), light.direction.join(","),
-    light.range, light.outerAngleRadians ?? 0, light.near ?? 0, light.far ?? 0
+    light.range, light.outerAngleRadians ?? 0, light.near ?? 0, light.far ?? 0, light.focus ?? 1
   ].join(":")).join(";");
   return `${input.generation ?? 0}|${input.mapSize}|${input.cascades}|${input.maxDistance}|${sun}|${local}`;
 }

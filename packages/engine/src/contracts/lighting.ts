@@ -52,9 +52,16 @@ export interface AuraLightingOptions { readonly model?: AuraLightingModel; reado
    * `app.lighting.setShadowAutoUpdate`.
    *
    * @example
-   * const app = createAuraApp(canvas, { lighting: { shadowAutoUpdate: false }, scene: staticScene });
-   * door.setPosition(2, 0, 0);          // the door's shadow stays where it was
-   * app.lighting.requestShadowUpdate(); // the next frame redraws the shadow maps once
+   * import { createAuraApp, lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const canvas = document.querySelector("canvas")!;
+   * const level = scene()
+   *   .add(lights.directional({ position: [4, 8, 2], shadow: { fit: { center: [0, 0, 0], extent: 10 } } }))
+   *   .add(primitives.plane({ size: [20, 1, 20] }))
+   *   .add(primitives.box({ size: 1, castShadow: true }).position(0, 0.5, 0).runtime({ id: "door" }));
+   * const app = createAuraApp(canvas, { lighting: { shadowAutoUpdate: false }, scene: level });
+   * app.nodes.require("door").setPosition?.(2, 0.5, 0); // the door's shadow stays where it was
+   * app.lighting?.requestShadowUpdate();                // the next frame redraws the shadow maps once
    */
   readonly shadowAutoUpdate?: boolean;
 }
@@ -129,24 +136,33 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
  * option the quality tier caps the local casters and one point light fills the atlas, as before.
  *
  * @example
+ * import { createAuraApp, lights, primitives, scene } from "@aura3d/engine";
+ *
+ * const canvas = document.querySelector("canvas")!;
  * const app = createAuraApp(canvas, {
  *   lighting: { maxShadowedLights: 4 },
  *   scene: scene()
  *     .add(lights.point({ position: [-3, 3, 0], distance: 20, shadow: { mapSize: 1024, camera: { near: 0.1, far: 20 } } }))
  *     .add(lights.point({ position: [3, 3, 0], distance: 20, shadow: true }))
+ *     .add(primitives.plane({ size: [16, 1, 16] }))
+ *     .add(primitives.box({ size: [0.6, 2, 0.6], castShadow: true }).position(0, 1, 0))
  * });
  */
 export interface AuraLocalShadowOptions extends AuraShadowOptions {
   /**
    * The light's shadow camera planes in world units, the counterpart of three.js `light.shadow.camera.near` and
    * `.far`. Default: `far` is the light's `distance` (500 when it is 0, an unbounded light) and `near` is
-   * `clamp(far * 0.005, 0.01, 0.5)`. Casters beyond `far` are not drawn into this light's map. Read only on an app
+   * `clamp(far * 0.005, 0.01, 0.5)`. Casters beyond `far` are not drawn into this light's map. `focus` (spot lights,
+   * three.js `light.shadow.focus`, 0 to 1, default 1) is the shadow camera's field of view as a fraction of the light
+   * cone: a smaller value spends the map on the centre of the cone and leaves its rim unshadowed. Read only on an app
    * created with `lighting: { maxShadowedLights }`.
    *
    * @example
-   * lights.spot({ position: [0, 6, 0], target: [0, 0, 0], shadow: { camera: { near: 0.5, far: 12 } } });
+   * import { lights } from "@aura3d/engine";
+   *
+   * const lamp = lights.spot({ position: [0, 6, 0], target: [0, 0, 0], shadow: { camera: { near: 0.5, far: 12, focus: 0.8 } } });
    */
-  readonly camera?: { readonly near?: number; readonly far?: number };
+  readonly camera?: { readonly near?: number; readonly far?: number; readonly focus?: number };
 }
 export interface AuraLightsApiAdditions {
   hemisphere(o?: { name?: string; skyColor?: AuraColor; groundColor?: AuraColor; intensity?: number; position?: AuraVec3 }): AuraNodeBuilder<AuraLightNode>;
@@ -176,7 +192,11 @@ export interface AuraLightingDiagnostics {
    * earlier frame and drew no caster (`lighting.shadowAutoUpdate: false`). Absent before the first shadowed frame.
    *
    * @example
-   * const { renders, reuses } = app.lighting.diagnostics().shadowUpdates ?? { renders: 0, reuses: 0 };
+   * import { createAuraApp, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+   * const { renders, reuses } = app.lighting?.diagnostics().shadowUpdates ?? { renders: 0, reuses: 0 };
+   * console.log(`shadow maps drawn ${renders} times, reused ${reuses} times`);
    */
   readonly shadowUpdates?: { readonly autoUpdate: boolean; readonly renders: number; readonly reuses: number };
 }
@@ -272,7 +292,10 @@ export interface AuraLightingRuntime {
    * `false` the next frame draws the shadow maps and later frames keep them (see `lighting.shadowAutoUpdate`).
    *
    * @example
-   * app.lighting.setShadowAutoUpdate(false); // the level is built: stop redrawing its shadows
+   * import { createAuraApp, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+   * app.lighting?.setShadowAutoUpdate(false); // the level is built: stop redrawing its shadows
    */
   setShadowAutoUpdate(enabled: boolean): void;
   /**
@@ -280,8 +303,12 @@ export interface AuraLightingRuntime {
    * `renderer.shadowMap.needsUpdate = true`. Call it after moving a caster or a light while updates are off.
    *
    * @example
-   * crate.setPosition(4, 0, 2);
-   * app.lighting.requestShadowUpdate();
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const crate = primitives.box({ size: 1, castShadow: true }).runtime({ id: "crate" });
+   * const app = createAuraApp(document.querySelector("canvas")!, { lighting: { shadowAutoUpdate: false }, scene: scene().add(crate) });
+   * app.nodes.require("crate").setPosition?.(4, 0, 2);
+   * app.lighting?.requestShadowUpdate();
    */
   requestShadowUpdate(): void;
 }

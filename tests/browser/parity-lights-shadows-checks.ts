@@ -267,6 +267,42 @@ export function defineLightsShadowsTests(backend: Backend): void {
       // Cost: no extra draw and no extra shadow pass; the work is 48 shadow-map taps per shadowed pixel.
       expect(metrics.pcss!.drawCalls).toBe(metrics.fixed!.drawCalls);
       expect(metrics.pcss!.shadowRenders).toBe(metrics.fixed!.shadowRenders);
+      // Reported, not asserted: frame time on this machine's software rasteriser is noisy.
+      console.log(`[s09] ${backend} frame ms (256 x 256, median of 40): contact hardening ${metrics.pcss!.frameMsContactHardening!.toFixed(2)}, fixed 9-tap kernel ${metrics.pcss!.frameMsFixedKernel!.toFixed(2)}`);
+    });
+
+    test(`a spot light keeps its shadow under the per-light budget, and its shadow camera far plane and focus are read`, async ({ page }) => {
+      const { frames, metrics } = await run(page, server.origin, "localShadowCameras", backend);
+      // Mirrored top-down view: the post under the centre of the cone is left of the centre column, the post near the
+      // rim of the cone is right of it. Pixels each frame darkens against the frame without shadows, per half.
+      const halves = (name: string): { centre: number; rim: number } => {
+        let centre = 0; let rim = 0;
+        for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+          if (luma(frames.none!, x, y) - luma(frames[name]!, x, y) <= 12) continue;
+          if (x < 128) centre += 1; else rim += 1;
+        }
+        return { centre, rim };
+      };
+      const spot = halves("spot");
+      expect(spot.centre).toBeGreaterThan(200);
+      expect(spot.rim).toBeGreaterThan(200);
+      // A point light beside it adds its own shadow of each post; both lights hold a slot and nothing is dropped.
+      const both = halves("spotAndPoint");
+      expect(both.centre).toBeGreaterThan(spot.centre + 200);
+      expect(both.rim).toBeGreaterThan(spot.rim + 200);
+      expect(metrics.spotAndPoint!.localShadowLights).toBe(2);
+      expect(metrics.spotAndPoint!.dropped).toBe(0);
+      // `camera.far: 4` ends the shadow camera above the posts (5.8 units from the light): no shadow, and no caster
+      // is drawn into the spot's map.
+      expect(halves("far")).toEqual({ centre: 0, rim: 0 });
+      expect(metrics.far!.drawCalls).toBe(metrics.none!.drawCalls);
+      // `camera.focus: 0.5` halves the shadow camera's field of view: the post near the rim is outside it and casts
+      // nothing, the centre post's shadow is unchanged, and one caster fewer is drawn.
+      const focus = halves("focus");
+      expect(focus.rim).toBe(0);
+      expect(Math.abs(focus.centre - spot.centre)).toBeLessThan(0.1 * spot.centre);
+      expect(metrics.spot!.drawCalls! - metrics.none!.drawCalls!).toBe(2);
+      expect(metrics.focus!.drawCalls! - metrics.none!.drawCalls!).toBe(1);
     });
   });
 }

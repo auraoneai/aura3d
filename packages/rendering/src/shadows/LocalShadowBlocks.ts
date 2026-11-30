@@ -28,6 +28,11 @@ export interface LocalShadowBlockLight {
   readonly near?: number;
   /** Shadow camera far plane in world units. Default the light's range, or 500 for an unbounded light. */
   readonly far?: number;
+  /**
+   * Spot lights: the shadow camera's field of view as a fraction of the light cone (three.js `shadow.focus`). 1 (the
+   * default) covers the cone; a smaller value spends the map on the centre of the cone and leaves the rim unshadowed.
+   */
+  readonly focus?: number;
 }
 
 /** One sampling slot of the block plan: a spot tile, or the whole 3 x 2 block of a point light. */
@@ -221,7 +226,8 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
       }
       return;
     }
-    const fov = Math.min(Math.PI - 1e-3, Math.max(1e-3, (light.outerAngleRadians ?? Math.PI / 4) * 2));
+    const focus = light.focus !== undefined && Number.isFinite(light.focus) && light.focus > 0 ? Math.min(1, light.focus) : 1;
+    const fov = Math.min(Math.PI - 1e-3, Math.max(1e-3, (light.outerAngleRadians ?? Math.PI / 4) * 2 * focus));
     const direction = normalize(light.direction);
     const up: Vec3Tuple = Math.abs(direction[1]) > 0.999 ? [1, 0, 0] : [0, 1, 0];
     const clip = multiply(perspective(fov, near, far), lookAt(light.position, direction, up));

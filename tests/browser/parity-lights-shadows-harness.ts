@@ -244,12 +244,61 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       ], { camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
       try { return await session.shot(); } finally { session.dispose(); }
     };
+    // Frame time of the wall scene with and without contact hardening: the median of 40 rendered frames, in
+    // milliseconds, after 10 warm-up frames. A software rasteriser on a shared machine: a rough figure, not a limit.
+    const frameMs = async (shadow: Record<string, unknown>): Promise<number> => {
+      const session = await mount(backend, [
+        lights.directional({ name: "sun", position: [-6, 6, 0], target: [0, 0, 0], intensity: 2, shadow: { fit: { center: [0, 0, 0], extent: 8, depth: 40 }, mapSize: 1024, ...shadow } as never }),
+        floor(),
+        primitives.box({ name: "wall", size: [0.2, 6, 2.4], material: white(), castShadow: true, receiveShadow: false }).position(-3, 3, 0)
+      ], { camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
+      try {
+        for (let i = 0; i < 10; i += 1) await session.app.stepAsync!(1 / 60);
+        const samples: number[] = [];
+        for (let i = 0; i < 40; i += 1) {
+          const start = performance.now();
+          await session.app.stepAsync!(1 / 60);
+          await session.app.capture?.({ type: "png-blob" });
+          samples.push(performance.now() - start);
+        }
+        samples.sort((x, y) => x - y);
+        return samples[20]!;
+      } finally { session.dispose(); }
+    };
+    const timed = await run({ contactHardening: true, lightSize: 0.12 });
+    const pcssMs = await frameMs({ contactHardening: true, lightSize: 0.12 });
+    const fixedMs = await frameMs({});
     return {
-      pcss: await run({ contactHardening: true, lightSize: 0.12 }),
+      pcss: { frame: timed.frame, metrics: { ...timed.metrics, frameMsContactHardening: pcssMs, frameMsFixedKernel: fixedMs } },
       wide: await run({ contactHardening: true, lightSize: 0.24 }),
       fixed: await run({ filter: "pcss", lightSize: 0.12 }),
       grazing: await grazing({ contactHardening: true, lightSize: 0.12 }),
       grazingFixed: await grazing({})
+    };
+  }
+  ,
+  /**
+   * Per-light shadow cameras under `lighting.maxShadowedLights`: a spot light straight above two posts, one under the
+   * centre of the cone and one near its rim, plus a point light. `far` ends the spot's shadow camera above the posts
+   * and `focus` narrows it to the centre of the cone.
+   */
+  async localShadowCameras(backend) {
+    const run = async (spotShadow: unknown, pointShadow: boolean): Promise<Shot> => {
+      const session = await mount(backend, [
+        lights.spot({ name: "spot", position: [0, 8, 0], target: [0, 0, 0], angle: 0.5, penumbra: 0.1, distance: 30, intensity: 200, shadow: spotShadow as never }),
+        lights.point({ name: "lamp", position: [-5, 2, 4], intensity: 20, distance: 20, shadow: pointShadow }),
+        floor(),
+        primitives.box({ name: "centre", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(0.9, 1.6, 0),
+        primitives.box({ name: "rim", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(-2.6, 1.6, 0)
+      ], { lighting: { maxShadowedLights: 4 }, camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 5 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      none: await run(false, false),
+      spot: await run(true, false),
+      spotAndPoint: await run(true, true),
+      far: await run({ camera: { far: 4 } }, false),
+      focus: await run({ camera: { focus: 0.5 } }, false)
     };
   }
 };

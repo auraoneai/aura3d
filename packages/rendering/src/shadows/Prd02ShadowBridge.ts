@@ -184,7 +184,8 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
           cubeBlock: true,
           ...(light.localShadow.mapSize !== undefined ? { size: light.localShadow.mapSize } : {}),
           ...(light.localShadow.near !== undefined ? { near: light.localShadow.near } : {}),
-          ...(light.localShadow.far !== undefined ? { far: light.localShadow.far } : {})
+          ...(light.localShadow.far !== undefined ? { far: light.localShadow.far } : {}),
+          ...(light.localShadow.focus !== undefined ? { focus: light.localShadow.focus } : {})
         } : {})
       }
     });
