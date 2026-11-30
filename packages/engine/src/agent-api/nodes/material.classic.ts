@@ -100,6 +100,7 @@ export interface AuraClassicTexCoords {
   readonly emissiveMap?: 0 | 1;
   readonly normalMap?: 0 | 1;
   readonly displacementMap?: 0 | 1;
+  readonly bumpMap?: 0 | 1;
 }
 
 /**
@@ -177,6 +178,10 @@ export interface AuraLambertMaterialOptions extends AuraClassicMaterialOptions {
   readonly normalMap?: AuraClassicTexture;
   /** Strength of `normalMap`, default 1. */
   readonly normalScale?: number;
+  /** Height map (red channel) that tilts the shading normal without moving vertices. Applied after `normalMap`. */
+  readonly bumpMap?: AuraClassicTexture;
+  /** Height scale of `bumpMap` in world units, default 1. */
+  readonly bumpScale?: number;
 }
 
 /**
@@ -234,6 +239,7 @@ interface Plan {
   readonly specularMap?: Slot;
   readonly emissiveMap?: Slot;
   readonly normalMap?: Slot;
+  readonly bumpMap?: Slot;
   readonly envMap?: Slot;
   readonly displacementMap?: Slot;
   readonly gradientMap?: Slot;
@@ -436,6 +442,15 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
       `  vec2 clDuv2 = dFdy(${uv(plan.normalMap)});`
     );
   }
+  if (plan.bumpMap) {
+    texel("clBumpTexel", plan.bumpMap);
+    lines.push(
+      "  float clBumpDx = dFdx(clBumpTexel.r) * u_clBumpScale;",
+      "  float clBumpDy = dFdy(clBumpTexel.r) * u_clBumpScale;",
+      "  vec3 clBumpPx = dFdx(worldPosition);",
+      "  vec3 clBumpPy = dFdy(worldPosition);"
+    );
+  }
   lines.push(...chunk([
     "  vec4 diffuseColor = vec4(u_clColor, u_clOpacity);",
     ...(plan.map ? ["  diffuseColor *= clMapTexel;"] : []),
@@ -461,6 +476,13 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
       "    clMapN.xy *= u_clNormalScale;",
       "    N = normalize(mat3(clT * (clHand * inversesqrt(clFrame)), clB * (clHand * inversesqrt(clFrame)), N) * clMapN);",
       "  }"
+    ] : []),
+    ...(plan.bumpMap ? [
+      // Surface gradient of the height: the vector g on the tangent plane with g.dPdx = dh/dx and g.dPdy = dh/dy.
+      "  vec3 clBumpX = cross(clBumpPy, N);",
+      "  vec3 clBumpY = cross(N, clBumpPx);",
+      "  float clBumpDet = dot(clBumpPx, clBumpX);",
+      "  if (abs(clBumpDet) > 1e-10) N = normalize(N - (clBumpX * clBumpDx + clBumpY * clBumpDy) / clBumpDet);"
     ] : [])
   ] : [], hook?.fragment?.normal));
   const occlusion = plan.aoMap ? "mix(1.0, clAoTexel.r, u_clAoMapIntensity)" : "1.0";
@@ -792,6 +814,15 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
       `  let clDuv2 = dpdy(${uv(plan.normalMap)});`
     );
   }
+  if (plan.bumpMap) {
+    texel("clBumpTexel", plan.bumpMap);
+    lines.push(
+      "  let clBumpDx = dpdx(clBumpTexel.r) * aura.u_clBumpScale;",
+      "  let clBumpDy = dpdy(clBumpTexel.r) * aura.u_clBumpScale;",
+      "  let clBumpPx = dpdx(worldPosition);",
+      "  let clBumpPy = dpdy(worldPosition);"
+    );
+  }
   lines.push(...chunk([
     "  var diffuseColor = vec4<f32>(aura.u_clColor, aura.u_clOpacity);",
     ...(plan.map ? ["  diffuseColor = diffuseColor * clMapTexel;"] : []),
@@ -816,6 +847,12 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
       "    let clMapN = vec3<f32>((clNormalTexel.xy * 2.0 - vec2<f32>(1.0)) * aura.u_clNormalScale, clNormalTexel.z * 2.0 - 1.0);",
       "    N = normalize(mat3x3<f32>(clT * clHand, clB * clHand, N) * clMapN);",
       "  }"
+    ] : []),
+    ...(plan.bumpMap ? [
+      "  let clBumpX = cross(clBumpPy, N);",
+      "  let clBumpY = cross(N, clBumpPx);",
+      "  let clBumpDet = dot(clBumpPx, clBumpX);",
+      "  if (abs(clBumpDet) > 1e-10) { N = normalize(N - (clBumpX * clBumpDx + clBumpY * clBumpDy) / clBumpDet); }"
     ] : [])
   ] : [], hook?.fragment?.normal));
   const occlusion = plan.aoMap ? "mix(1.0, clAoTexel.r, aura.u_clAoMapIntensity)" : "1.0";
@@ -917,6 +954,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   const specularMap = slot("specularMap", "clSpecularMap", false);
   const emissiveMap = lit ? slot("emissiveMap", "clEmissiveMap", true) : undefined;
   const normalMap = lit ? slot("normalMap", "clNormalMap", false) : undefined;
+  const bumpMap = lit ? slot("bumpMap", "clBumpMap", false) : undefined;
   const displacementMap = slot("displacementMap", "clDisplacementMap", false);
   const envMap = slot("envMap", "clEnvMap", true);
   const gradientMap = model === "toon" ? slot("gradientMap", "clGradientMap", false) : undefined;
@@ -925,6 +963,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   if (aoMap) scalar("clAoMapIntensity", "aoMapIntensity", finite(options.aoMapIntensity, 1, 0, 1, owner, "aoMapIntensity"));
   if (lightMap) scalar("clLightMapIntensity", "lightMapIntensity", finite(options.lightMapIntensity, 1, 0, 1024, owner, "lightMapIntensity"));
   if (normalMap) scalar("clNormalScale", "normalScale", finite(options.normalScale, 1, -16, 16, owner, "normalScale"));
+  if (bumpMap) scalar("clBumpScale", "bumpScale", finite(options.bumpScale, 1, -100, 100, owner, "bumpScale"));
   if (displacementMap) {
     scalar("clDisplacementScale", "displacementScale", finite(options.displacementScale, 1, -1e6, 1e6, owner, "displacementScale"));
     scalar("clDisplacementBias", "displacementBias", finite(options.displacementBias, 0, -1e6, 1e6, owner, "displacementBias"));
@@ -966,10 +1005,10 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
     if (Object.hasOwn(uniforms, name) || Object.hasOwn(aliases, name)) throw new RangeError(`${owner}: shader.uniforms.${name} collides with a built-in uniform of this material`);
     uniforms[name] = uniform;
   }
-  const fragmentSlots = [map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap];
+  const fragmentSlots = [map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap];
   const allSlots = [...fragmentSlots, displacementMap];
   const plan: Plan = {
-    model, lit, owner, map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, envMap, displacementMap, gradientMap,
+    model, lit, owner, map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap, envMap, displacementMap, gradientMap,
     gradientNearest: gradientFilter === "nearest",
     combine,
     refraction: envMapMode === "refraction",
@@ -1040,7 +1079,7 @@ const CLASSIC_TOON_KEYS: readonly string[] = [
   "gradientMap", "gradientMapFilter", "map", "opacity", "transparent", "alphaMap", "alphaTest", "aoMap", "aoMapIntensity",
   "lightMap", "lightMapIntensity", "envMap", "combine", "reflectivity", "envMapMode", "refractionRatio", "specularMap",
   "displacementMap", "displacementScale", "displacementBias", "vertexColors", "texCoords", "side", "fog", "shader",
-  "emissive", "emissiveIntensity", "emissiveMap", "normalMap", "normalScale"
+  "emissive", "emissiveIntensity", "emissiveMap", "normalMap", "normalScale", "bumpMap", "bumpScale"
 ];
 
 /**

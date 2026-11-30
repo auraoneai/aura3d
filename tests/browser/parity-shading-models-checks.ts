@@ -209,6 +209,17 @@ export function defineShadingModelTests(backend: Backend): void {
       expect(Math.abs(zero - flat)).toBeLessThan(3);
     });
 
+    test(`bump map tilts the shading normal where the height changes, scaled by bumpScale`, async ({ page }) => {
+      const f = await run(page, server.origin, "bumpMap", backend);
+      const flat = luma(mean(f.flat!, 64, 64));
+      expect(flat).toBeGreaterThan(100);
+      // Middle of the ramp: the normal tilts away from the light.
+      expect(luma(mean(f.bumped!, 64, 64))).toBeLessThan(flat - 15);
+      // Left edge (u below 0.25): the height is constant, the shading is unchanged.
+      expect(Math.abs(luma(mean(f.bumped!, 20, 64)) - luma(mean(f.flat!, 20, 64)))).toBeLessThan(4);
+      expect(Math.abs(luma(mean(f.zero!, 64, 64)) - flat)).toBeLessThan(3);
+    });
+
     test(`toon shading is banded and follows the gradient map`, async ({ page }) => {
       const f = await run(page, server.origin, "toon", backend);
       // Four grey texels read with nearest filtering give at most four flat tones across the sphere.

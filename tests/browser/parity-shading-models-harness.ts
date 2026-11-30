@@ -187,6 +187,19 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited
       zero: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff", normalMap: tilted(), normalScale: 0 }))], lit)
     };
   },
+  /**
+   * Bump map: a two-texel height ramp read with linear filtering rises from u = 0.25 to u = 0.75 and is flat outside,
+   * so the middle of a quad lit from the camera tilts away and darkens while its left edge stays as bright as before.
+   */
+  async bumpMap(backend) {
+    const ramp = () => data(2, 1, [0, 0, 0, 255, 255, 255, 255, 255], "linear");
+    const lit = { lights: [front()] };
+    return {
+      flat: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff" }))], lit),
+      bumped: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff", bumpMap: ramp(), bumpScale: 1 }))], lit),
+      zero: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff", bumpMap: ramp(), bumpScale: 0 }))], lit)
+    };
+  },
   /** Toon: the gradient map decides the bands. Four grey texels give at most four tones; a red/blue map recolours them. */
   async toon(backend) {
     const lit = { lights: [side()] };
