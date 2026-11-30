@@ -1,7 +1,17 @@
 # Step s06-animation: what changes for existing games and apps
 
-Nothing changes for existing apps. Every addition is a new method, property or option, and every
-existing default is kept. The sections below list what is now possible without a workaround.
+Existing code keeps working without edits: every addition is a new method, property or option,
+and every existing default is kept. One thing an existing app will see is described in the first
+section. The other sections list what is now possible without a workaround.
+
+## Saved mixer state has one more field
+
+`AnimationMixer.serialize()` now stores the mixer clock as `state.time` once the mixer has
+advanced (it is left out while the clock is 0). `restore()` in this version reads states with and
+without the field. A state saved by this version cannot be restored by an older engine version,
+which refuses fields it does not know. Nothing needs to change in app code; do not feed states
+saved by a newer build to an older build. `AnimationAction.serialize()` gains a `state.blend`
+block only for actions that use the new fades, blend mode, start delay or curve endings.
 
 ## Cross-fade between two actions on the root mixer
 
