@@ -269,6 +269,15 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
     const pcssMs = await frameMs({ contactHardening: true, lightSize: 0.12 });
     const fixedMs = await frameMs({});
     return {
+      // The default sun: cascades fitted to the camera instead of a fixed box.
+      cameraFit: await (async () => {
+        const session = await mount(backend, [
+          lights.directional({ name: "sun", position: [-6, 6, 0], target: [0, 0, 0], intensity: 2, shadow: { contactHardening: true, lightSize: 0.12, mapSize: 1024 } as never }),
+          floor(),
+          primitives.box({ name: "wall", size: [0.2, 6, 2.4], material: white(), castShadow: true, receiveShadow: false }).position(-3, 3, 0)
+        ], { camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
+        try { return await session.shot(); } finally { session.dispose(); }
+      })(),
       pcss: { frame: timed.frame, metrics: { ...timed.metrics, frameMsContactHardening: pcssMs, frameMsFixedKernel: fixedMs } },
       wide: await run({ contactHardening: true, lightSize: 0.24 }),
       fixed: await run({ filter: "pcss", lightSize: 0.12 }),
@@ -283,21 +292,26 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
    * and `focus` narrows it to the centre of the cone.
    */
   async localShadowCameras(backend) {
-    const run = async (spotShadow: unknown, pointShadow: boolean): Promise<Shot> => {
+    const run = async (spotShadow: unknown, pointShadow: boolean, lighting: unknown = { maxShadowedLights: 4 }): Promise<Shot> => {
       const session = await mount(backend, [
         lights.spot({ name: "spot", position: [0, 8, 0], target: [0, 0, 0], angle: 0.5, penumbra: 0.1, distance: 30, intensity: 200, shadow: spotShadow as never }),
         lights.point({ name: "lamp", position: [-5, 2, 4], intensity: 20, distance: 20, shadow: pointShadow }),
         floor(),
         primitives.box({ name: "centre", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(0.9, 1.6, 0),
         primitives.box({ name: "rim", size: [0.6, 1.2, 0.6], material: white(), castShadow: true, receiveShadow: false }).position(-2.6, 1.6, 0)
-      ], { lighting: { maxShadowedLights: 4 }, camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 5 }) });
+      ], { ...(lighting ? { lighting } : {}), camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 5 }) });
       try { return await session.shot(); } finally { session.dispose(); }
     };
     return {
+      // Without the app option: a light that sets `shadow.camera` still gets its own shadow camera.
+      ownNone: await run(false, false, null),
+      ownFocus: await run({ camera: { focus: 0.5 } }, false, null),
+      ownDefault: await run(true, false, null),
       none: await run(false, false),
       spot: await run(true, false),
       spotAndPoint: await run(true, true),
       far: await run({ camera: { far: 4 } }, false),
+      near: await run({ camera: { near: 7.5 } }, false),
       focus: await run({ camera: { focus: 0.5 } }, false)
     };
   }

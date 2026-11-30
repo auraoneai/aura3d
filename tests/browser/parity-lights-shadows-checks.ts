@@ -264,6 +264,14 @@ export function defineLightsShadowsTests(backend: Backend): void {
       let postShadow = 0;
       for (let y = 200; y < 250; y += 1) for (let x = 0; x < SIZE; x += 1) if (luma(frames.grazing!, x, y) < 0.5 * high) postShadow += 1;
       expect(postShadow).toBeGreaterThan(300);
+      // The default sun (cascades fitted to the camera, no fixed box). This view is 8 world units wide in a 1024 map,
+      // so a texel is half the size of the box's and the 32-texel radius cap is reached sooner: the edge is soft
+      // everywhere, narrower next to the wall, and stops widening once the cap is reached.
+      const fitted = columns.map((column) => penumbra("cameraFit", column));
+      console.log(`[s09] ${backend} penumbra px at columns ${columns.join(", ")}: box ${pcss.join(", ")}; camera fit ${fitted.join(", ")}; fixed kernel ${fixed.join(", ")}`);
+      for (const width of fitted) expect(width).toBeGreaterThanOrEqual(3);
+      expect(fitted[3]!).toBeLessThan(fitted[0]!);
+      expect(fitted[0]!).toBeLessThan(pcss[0]!);
       // Cost: no extra draw and no extra shadow pass; the work is 48 shadow-map taps per shadowed pixel.
       expect(metrics.pcss!.drawCalls).toBe(metrics.fixed!.drawCalls);
       expect(metrics.pcss!.shadowRenders).toBe(metrics.fixed!.shadowRenders);
@@ -283,6 +291,18 @@ export function defineLightsShadowsTests(backend: Backend): void {
         }
         return { centre, rim };
       };
+      // Without `lighting.maxShadowedLights`: a light that sets `shadow.camera` has its focus read all the same.
+      const own = (name: string): { centre: number; rim: number } => {
+        let centre = 0; let rim = 0;
+        for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+          if (luma(frames.ownNone!, x, y) - luma(frames[name]!, x, y) <= 12) continue;
+          if (x < 128) centre += 1; else rim += 1;
+        }
+        return { centre, rim };
+      };
+      expect(own("ownDefault").rim).toBeGreaterThan(200);
+      expect(own("ownFocus").rim).toBe(0);
+      expect(own("ownFocus").centre).toBeGreaterThan(200);
       const spot = halves("spot");
       expect(spot.centre).toBeGreaterThan(200);
       expect(spot.rim).toBeGreaterThan(200);
@@ -296,6 +316,9 @@ export function defineLightsShadowsTests(backend: Backend): void {
       // is drawn into the spot's map.
       expect(halves("far")).toEqual({ centre: 0, rim: 0 });
       expect(metrics.far!.drawCalls).toBe(metrics.none!.drawCalls);
+      // `camera.near: 7.5` starts the shadow camera below the posts (their bottom is 7 units from the light): the
+      // near plane clips them out of the map, so they cast nothing.
+      expect(halves("near")).toEqual({ centre: 0, rim: 0 });
       // `camera.focus: 0.5` halves the shadow camera's field of view: the post near the rim is outside it and casts
       // nothing, the centre post's shadow is unchanged, and one caster fewer is drawn.
       const focus = halves("focus");

@@ -846,7 +846,14 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   // three.js r187 parity (s09): `shadowSide` lowers to the cull mode of the shadow pass (compiler/materialRenderState.ts).
   pbr("material.pbr", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
   metal("material.metal", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
-  customMaterial("material.custom", "shadowSide", "front", "back", "custom.shadowSide")
+  customMaterial("material.custom", "shadowSide", "front", "back", "custom.shadowSide"),
+  // docs/api/parity-lights-shadows.md: the spot light and the classic material the page's examples build.
+  { builder: "lights.spot", field: "position", probeValueA: [1, 2, 3], probeValueB: [3, 2, 1], ownerPrd: 19, disposition: "runtime", observation: "light.position" },
+  { builder: "lights.spot", field: "target", probeValueA: [0, 0, 0], probeValueB: [1, 0, 0], ownerPrd: 19, disposition: "runtime", observation: "light.direction" },
+  { builder: "lights.spot", field: "angle", probeValueA: 0.3, probeValueB: 0.6, ownerPrd: 19, disposition: "runtime", observation: "light.spotAngle" },
+  { builder: "lights.spot", field: "shadow", probeValueA: false, probeValueB: true, ownerPrd: 19, disposition: "runtime", observation: "light.shadow" },
+  { builder: "material.lambert", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classic.u_clColor" },
+  { builder: "material.lambert", field: "shadowSide", probeValueA: "front", probeValueB: "back", ownerPrd: 19, disposition: "runtime", observation: "classic.shadowCullMode" }
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);
