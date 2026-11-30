@@ -13,6 +13,8 @@ import { material } from "../../../packages/engine/src/agent-api/nodes/material"
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { instances } from "../../../packages/engine/src/agent-api/nodes/instances";
 import { geometry } from "../../../packages/engine/src/agent-api/nodes/geometry";
+import { texture, type TextureHandle } from "../../../packages/engine/src/agent-api/nodes/texture";
+import { tsl } from "../../../packages/engine/src/agent-api/nodes/tsl/index";
 import { materialIgnoredOptions } from "../../../packages/engine/src/agent-api/nodes/optionDiagnostics";
 import {
   applyMaterialRenderOptions, lowerMaterialRenderOptions, materialCullMode, materialQuerySide
@@ -372,6 +374,108 @@ describe("transparent materials over the background colour: the scene clear on W
     expect(postprocessSceneClearColor(device("webgpu"), { ...untoned, execution: "cpu-deterministic" } as RendererPostProcessOptions, preInvertedBlue)).toBe(preInvertedBlue);
     expect(postprocessSceneClearColor(device("webgpu", false), untoned, preInvertedBlue)).toBe(preInvertedBlue);
     expect(postprocessSceneClearColor(device("webgpu"), undefined, preInvertedBlue)).toBe(preInvertedBlue);
+  });
+});
+
+describe("render-state options on the builders with their own option types (s04b)", () => {
+  const matcapMap = (): TextureHandle => texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+  const options = { depthFunc: "always", polygonOffset: { factor: -1, units: -2 }, colorWrite: [true, false, true, true], stencil: { func: "equal", ref: 3 } } as const;
+  /** Every builder that lowers to a custom-shader program, called with `extra` on top of what it needs. */
+  const builders: Readonly<Record<string, (extra: Record<string, unknown>) => AuraMaterialSpec>> = {
+    toon: (extra) => material.toon({ color: "#ffb347", ...extra }),
+    "toon (gradient map)": (extra) => material.toon({ color: "#ffb347", gradientMap: matcapMap(), ...extra } as never),
+    matcap: (extra) => material.matcap({ map: matcapMap(), ...extra }),
+    normal: (extra) => material.normal(extra),
+    distance: (extra) => material.distance({ near: 0, far: 10, ...extra }),
+    shadow: (extra) => material.shadow({ opacity: 0.5, ...extra }),
+    strata: (extra) => material.strata({ bands: 4, ...extra }),
+    caustics: (extra) => material.caustics({ strength: 1, ...extra }),
+    lightBeam: (extra) => material.lightBeam({ intensity: 1, ...extra }),
+    node: (extra) => material.node({ colorNode: tsl.vec3(1, 0, 0), ...extra }),
+    basic: (extra) => material.basic({ color: "#ffffff", ...extra }),
+    lambert: (extra) => material.lambert({ color: "#ffffff", ...extra }),
+    phong: (extra) => material.phong({ color: "#ffffff", ...extra })
+  };
+  const built = (spec: AuraMaterialSpec): RenderState => {
+    const compiled = createProductionPrimitiveMaterial(boxNode(spec));
+    try { return compiled.renderState; } finally { compiled.dispose(); }
+  };
+
+  it.each(Object.keys(builders))("material.%s carries depthFunc, polygonOffset, colorWrite and stencil to the compiled material", (name) => {
+    const state = built(builders[name]!(options));
+    expect(state.depthCompareV2).toBe("always");
+    expect(state.polygonOffset).toEqual({ factor: -1, units: -2 });
+    expect(state.colorWrite).toEqual([true, false, true, true]);
+    expect(state.stencil).toMatchObject({ compare: "equal", reference: 3 });
+    expect(native(state).pipelineKey).not.toBe(native(built(builders[name]!({}))).pipelineKey);
+  });
+
+  it.each(Object.keys(builders))("material.%s without an option builds the spec and the render state it built before", (name) => {
+    const spec = builders[name]!({});
+    for (const key of ["depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation"]) expect(spec.custom, `${name} ${key}`).not.toHaveProperty(key);
+    const state = built(spec);
+    expect(state.depthCompareV2).toBeUndefined();
+    expect(state.polygonOffset ?? null).toBeNull();
+    expect(state.colorWrite).toEqual([true, true, true, true]);
+    expect(state.stencil ?? null).toBeNull();
+  });
+
+  it("carries depthTest, depthWrite and a custom blend equation", () => {
+    for (const name of ["toon", "matcap", "normal", "distance", "strata", "caustics", "basic", "lambert", "phong"]) {
+      expect(built(builders[name]!({ depthTest: false })).depthTest, `${name} depthTest`).toBe(false);
+      expect(built(builders[name]!({ depthWrite: false })).depthWrite, `${name} depthWrite`).toBe(false);
+      const blended = built(builders[name]!({ blendEquation: { src: "one", dst: "one" } }));
+      expect(blended.blendMode, `${name} blendEquation`).toEqual({ kind: "custom", color: { equation: "add", src: "one", dst: "one" }, alpha: { equation: "add", src: "one", dst: "one" } });
+      expect(blended.depthWrite, `${name} blended depth write`).toBe(false);
+    }
+  });
+
+  it("carries shadowSide with the other options, so a wrapped builder does not drop it", () => {
+    // The option itself is lowered by the shadow pass (s09); here only that the builders hand it on.
+    for (const name of Object.keys(builders)) expect(builders[name]!({ shadowSide: "back" }).custom, name).toMatchObject({ shadowSide: "back" });
+    expect(() => material.depth({ shadowSide: "back" } as never)).toThrow(/material\.depth: shadowSide is not supported on this material/);
+  });
+
+  it("gives material.toon a side, which its banded form did not have", () => {
+    expect(built(material.toon({ color: "#ffb347" })).cullMode).toBe("back");
+    expect(built(material.toon({ color: "#ffb347", side: "back" })).cullMode).toBe("front");
+    expect(built(material.toon({ color: "#ffb347", side: "double" })).cullMode).toBe("none");
+  });
+
+  it("validates the options at the builder and names it", () => {
+    expect(() => material.toon({ depthFunc: "sometimes" as never })).toThrow(/material\.toon.*depthFunc must be one of/);
+    expect(() => material.strata({ stencil: { ref: 300 } })).toThrow(/material\.strata.*stencil\.ref/);
+    expect(() => material.normal({ polygonOffset: { factor: Number.NaN } })).toThrow(/material\.normal.*polygonOffset/);
+    // A blended material cannot keep its depth write, as on material.custom.
+    expect(() => material.matcap({ map: matcapMap(), blendEquation: { src: "one", dst: "one" }, depthWrite: true })).toThrow(/material\.matcap.*depthWrite/);
+    // Options the builder never had are still refused.
+    expect(() => material.normal({ opacity: 0.5 } as never)).toThrow(/material\.normal.*unsupported option/i);
+  });
+
+  it("material.depth carries the options that leave its depth state alone and refuses the others with the reason", () => {
+    const spec = material.depth({ near: 1, far: 5, polygonOffset: { factor: -1, units: -2 }, colorWrite: [true, false, true, true], stencil: { func: "equal", ref: 3 } });
+    expect(spec).toMatchObject({ kind: "depth-preview", depthPreview: { near: 1, far: 5, side: "front" } });
+    expect(Object.isFrozen(spec)).toBe(true);
+    const state = built(spec);
+    expect(state.polygonOffset).toEqual({ factor: -1, units: -2 });
+    expect(state.colorWrite).toEqual([true, false, true, true]);
+    expect(state.stencil).toMatchObject({ compare: "equal", reference: 3 });
+    // The depth state the preview is drawn with is unchanged.
+    expect(state).toMatchObject({ blend: false, depthTest: true, depthWrite: true, cullMode: "back" });
+    expect(material.depth({ near: 1, far: 5 })).toEqual({ kind: "depth-preview", depthPreview: { near: 1, far: 5, side: "front" } });
+    expect(() => material.depth({ depthFunc: "always" } as never)).toThrow(/material\.depth: depthFunc is not supported on this material: a depth preview is drawn with the "less-equal" depth function/);
+    expect(() => material.depth({ depthTest: false } as never)).toThrow(/material\.depth: depthTest is not supported on this material/);
+    expect(() => material.depth({ blendEquation: { src: "one", dst: "one" } } as never)).toThrow(/material\.depth: blendEquation is not supported on this material: a depth preview is opaque/);
+    expect(() => material.depth({ stencil: { ref: 999 } })).toThrow(/material\.depth.*stencil\.ref/);
+  });
+
+  it("keeps a graph material certified: the options are not part of its program", () => {
+    const plain = material.node({ colorNode: tsl.vec3(1, 0, 0), backend: "wgsl" });
+    const offset = material.node({ colorNode: tsl.vec3(1, 0, 0), backend: "wgsl", polygonOffset: { factor: -1, units: -2 }, depthFunc: "always" });
+    expect(offset.custom?.wgsl).toEqual(plain.custom?.wgsl);
+    const state = built(offset);
+    expect(state.polygonOffset).toEqual({ factor: -1, units: -2 });
+    expect(state.depthCompareV2).toBe("always");
   });
 });
 

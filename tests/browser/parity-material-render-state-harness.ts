@@ -6,7 +6,7 @@
  * down -Z, and no post effects, so a pixel is the material colour or the background and the assertions in
  * `parity-material-render-state.spec.ts` can be exact about which surface won.
  */
-import { camera, createAuraApp, environments, lights, material, primitives, scene, type AuraMaterialSpec, type AuraSceneBuilder } from "@aura3d/engine";
+import { camera, createAuraApp, environments, lights, material, primitives, scene, texture, tsl, type AuraMaterialSpec, type AuraSceneBuilder } from "@aura3d/engine";
 
 const SIZE = 96;
 type Rgba = readonly [number, number, number, number];
@@ -37,7 +37,7 @@ interface CaseResult {
 
 declare global {
   interface Window {
-    __PARITY_S04__?: { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[] } | { readonly status: "error"; readonly error: string };
+    __PARITY_S04__?: { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[]; readonly builders: readonly string[] } | { readonly status: "error"; readonly error: string };
   }
 }
 
@@ -71,6 +71,33 @@ const CUSTOM_RED = {
     fragment: "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0, 0.0, 0.0, 1.0); }"
   }
 } as const;
+
+/**
+ * The builders with their own option types (s04b). Each draws a 1.6 quad; `extra` is spread into its options, so the
+ * same call proves an option on every one of them. `material.shadow` is left out: it draws nothing without a shadow.
+ */
+const whitePixel = () => texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+const BUILDERS: Readonly<Record<string, (extra: Record<string, unknown>) => AuraMaterialSpec>> = {
+  toon: (extra) => material.toon({ color: "#ffb347", ...extra }),
+  matcap: (extra) => material.matcap({ map: whitePixel(), ...extra }),
+  normal: (extra) => material.normal(extra),
+  depth: (extra) => material.depth({ near: 0.1, far: 10, ...extra }),
+  distance: (extra) => material.distance({ near: 0, far: 4, ...extra }),
+  strata: (extra) => material.strata({ bands: 4, ...extra }),
+  caustics: (extra) => material.caustics({ strength: 1, ...extra }),
+  node: (extra) => material.node({ colorNode: tsl.vec3(1, 0, 0), backend: "wgsl", ...extra }),
+  basic: (extra) => material.basic({ color: "#ffffff", ...extra }),
+  lambert: (extra) => material.lambert({ color: "#ffffff", ...extra }),
+  phong: (extra) => material.phong({ color: "#ffffff", ...extra })
+};
+/** A lit scene with the builder's quad, and (with `masked`) a stencil mask in the middle that the quad must avoid. */
+const builderScene = (name: string, masked: boolean): AuraSceneBuilder => {
+  const lit = base().add(lights.directional({ name: "key", color: "#ffffff", intensity: 3 }).position(1, 2, 4));
+  if (!masked) return lit.add(quad("surface", BUILDERS[name]!({}), 0, 1.6));
+  return lit
+    .add(quad("mask", flat(WHITE, { colorWrite: false, depthWrite: false, stencil: { ref: 1, zPass: "replace" } }), 1, 0.7, { renderOrder: 1 }))
+    .add(quad("surface", BUILDERS[name]!({ stencil: { func: "not-equal", ref: 1 } }), 0, 1.6, { renderOrder: 2 }));
+};
 
 /** The colours of the tone-curve cases, and the unlit box they are drawn on (its front face fills the middle). */
 const TONE_COLOURS: readonly (readonly [string, string])[] = [["red", RED], ["white", WHITE], ["grey", "#808080"]];
@@ -188,8 +215,24 @@ const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuil
   ...TONE_COLOURS.map(([name, colour]) => ({ id: `tone-plain-${name}`, output: "plain" as const, build: () => base().add(toneBox(colour)) })),
   { id: "tone-plain-background", output: "plain", build: () => base("#404080").add(quad("grey", flat("#808080"), 0, 0.4)) },
   // An authored `toneMapping: "neutral"` keeps the per-channel curve it always had (white near 196), on both back ends.
-  ...TONE_COLOURS.map(([name, colour]) => ({ id: `tone-neutral-${name}`, output: { toneMapping: "neutral", exposure: 1, dither: false } as const, build: () => base().add(toneBox(colour)) }))
+  ...TONE_COLOURS.map(([name, colour]) => ({ id: `tone-neutral-${name}`, output: { toneMapping: "neutral", exposure: 1, dither: false } as const, build: () => base().add(toneBox(colour)) })),
+  // The builders with their own option types carry the options too. Control: the builder's surface fills the middle.
+  // With `stencil: { func: "not-equal", ref: 1 }` the same surface leaves a hole where the mask wrote 1.
+  ...Object.keys(BUILDERS).flatMap((name) => [
+    { id: `builder-${name}-control`, build: () => builderScene(name, false) },
+    { id: `builder-${name}-stencil`, build: () => builderScene(name, true) }
+  ]),
+  // depthFunc on a cel-shaded surface: drawn last and far, it covers the nearer green quad.
+  { id: "builder-toon-depth-func-always", build: () => base()
+    .add(lights.directional({ name: "key", color: "#ffffff", intensity: 3 }).position(1, 2, 4))
+    .add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 }))
+    .add(quad("far-toon", material.toon({ color: "#ff0000", shadowColor: "#ff0000", depthFunc: "always" }), 0, 1.2, { renderOrder: 2 })) },
+  // colorWrite on the depth preview: the grey preview loses its red channel.
+  { id: "builder-depth-color-write-no-red", build: () => base().add(quad("preview", material.depth({ near: 0.1, far: 10, colorWrite: [false, true, true, true] }), 0, 1.6)) }
 ];
+
+/** The builder names of the `builder-*` cases, read by the spec through the result. */
+const BUILDER_NAMES = Object.keys(BUILDERS);
 
 async function readPresented(app: { screenshotAsync?(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }): Promise<{ data: Uint8ClampedArray; width: number; height: number; dataUrl: string }> {
   if (!app.screenshotAsync) throw new Error("app.screenshotAsync is required to read the presented frame");
@@ -344,7 +387,7 @@ async function main(): Promise<void> {
       });
     }
   }
-  window.__PARITY_S04__ = { status: "ready", backend: cases[0]?.backend ?? "none", requested, cases };
+  window.__PARITY_S04__ = { status: "ready", backend: cases[0]?.backend ?? "none", requested, cases, builders: BUILDER_NAMES };
 }
 
 void main().catch((error: unknown) => {

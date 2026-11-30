@@ -25,7 +25,7 @@ import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
 import { material } from "../nodes/material.js";
 import { resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
 import { runtimeMaterialRevision } from "../app/runtimeNodes.js";
-import { applyMaterialRenderOptions, materialCullMode, type MaterialRenderStateWithOptions } from "./materialRenderState.js";
+import { applyMaterialRenderOptions, lowerMaterialRenderOptions, materialCullMode, type MaterialRenderStateWithOptions } from "./materialRenderState.js";
 
 /** Internal mount-owned hooks; standalone primitive callers need no observer. */
 export interface PrimitiveMaterialObserver {
@@ -961,10 +961,13 @@ export function productionPrimitiveMaterialLabel(prefix: string, node: AuraPrimi
   return typeof authored === "string" && authored.length > 0 ? `${base}:${authored}` : base;
 }
 
+/** Spec fields `material.depth` carries besides its preview range. */
+const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = ["polygonOffset", "colorWrite", "stencil"];
+
 export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
   const materialSpec = node.material;
   if (materialSpec?.kind === "depth-preview") {
-    const extra = Object.keys(materialSpec).find((key) => key !== "kind" && key !== "depthPreview");
+    const extra = Object.keys(materialSpec).find((key) => key !== "kind" && key !== "depthPreview" && !DEPTH_PREVIEW_RENDER_OPTIONS.includes(key));
     if (extra) throw new Error(`DEPTH_PREVIEW_OPTION_UNSUPPORTED: material field '${extra}' is not supported`);
     if (!materialSpec.depthPreview) throw new Error("DEPTH_PREVIEW_OPTION_UNSUPPORTED: missing preview range");
     if (node.geometry?.topology && node.geometry.topology !== "triangles") {
@@ -972,7 +975,11 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     }
     if (node.text3D) throw new Error("DEPTH_PREVIEW_GEOMETRY_UNSUPPORTED: SDF text is not supported");
     if (node.instanceColors?.length) throw new Error("DEPTH_PREVIEW_OPTION_UNSUPPORTED: instance colors are not supported");
-    return new DepthPreviewMaterial(materialSpec.depthPreview);
+    // r187 parity (s04b): the render-state options that leave the preview's depth state alone.
+    const { polygonOffset, colorWrite, stencil } = lowerMaterialRenderOptions(materialSpec, "material.depth");
+    return new DepthPreviewMaterial(materialSpec.depthPreview, {
+      ...(polygonOffset ? { polygonOffset } : {}), ...(colorWrite ? { colorWrite } : {}), ...(stencil ? { stencil } : {})
+    });
   }
   // parity:L1 (SH-02): `material.custom(spec)` routes to the portable-shader
   // adapter — a validated `PortableShaderMaterial`, never a PBR downgrade.
