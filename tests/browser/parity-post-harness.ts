@@ -24,6 +24,9 @@ interface CaseResult {
   readonly stages: readonly string[];
   readonly skipped: readonly string[];
   readonly consoleWarnings: readonly string[];
+  /** `diagnostics().post.antiAlias` and the renderer's reported passes, for the anti-aliasing cases. */
+  readonly antiAlias?: string;
+  readonly actualPasses?: readonly string[];
   readonly failure?: string;
 }
 
@@ -368,6 +371,23 @@ const CHAIN_CASES: readonly Case[] = [
   { id: "pass-bloom", build: whiteSquare, setup: (app) => { addChain(app, { name: "p22", passes: [effects.pass.bloom({ threshold: 0.8, intensity: 2, radius: 6, levels: 2 })] }); } }
 ];
 
+/* ------------------------------------------------------------------------------------------------------------ */
+/* Anti-aliasing                                                                                                 */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+/** A white quad turned 20 degrees about the view axis on black: four slanted edges with stair steps. */
+const slantedQuad = (): AuraSceneBuilder => base().add(
+  primitives.plane({ name: "slanted", size: [1.1, 1, 1.1], material: flat("#ffffff") }).rotate(Math.PI / 2, 0, Math.PI / 9).position(0, 0, 0));
+
+const AA_CASES: readonly Case[] = [
+  { id: "aa-off", build: () => slantedQuad().add(effects.antiAlias({ mode: "off" })) },
+  { id: "aa-smaa", build: () => slantedQuad().add(effects.antiAlias({ mode: "smaa" })) },
+  // At the default quality tier an FXAA request is answered with 4x MSAA (reported as FXAA_OVERRIDDEN_BY_MSAA).
+  { id: "aa-fxaa-request", build: () => slantedQuad().add(effects.antiAlias({ mode: "fxaa" })) },
+  // A quad whose edges lie on pixel boundaries: there is nothing to smooth, so SMAA must leave it alone.
+  { id: "aa-smaa-axis-aligned", build: () => whiteSquare().add(effects.antiAlias({ mode: "smaa" })) }
+];
+
 const warnings: string[] = [];
 const originalWarn = console.warn;
 console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(" ").slice(0, 300)); originalWarn(...args); };
@@ -436,7 +456,9 @@ async function renderCase(entry: Case): Promise<CaseResult> {
       shaderFailures: (diagnostics.shaderFailures ?? []).map((failure) => JSON.stringify(failure).slice(0, 600)),
       stages: [...(post?.stagesRan ?? [])],
       skipped: [...(post?.skipped ?? [])],
-      consoleWarnings: warnings.filter((line) => line.includes("custom post pass")).slice(0, 6)
+      consoleWarnings: warnings.filter((line) => line.includes("custom post pass")).slice(0, 6),
+      antiAlias: JSON.stringify((diagnostics as unknown as { post?: { antiAlias?: unknown } }).post?.antiAlias ?? null),
+      actualPasses: [...((diagnostics as unknown as { renderer?: { postprocess?: { actualPasses?: readonly string[] } } }).renderer?.postprocess?.actualPasses ?? [])]
     };
   } finally {
     await app.disposeAsync();
@@ -496,7 +518,7 @@ async function main(): Promise<void> {
   const only = new URLSearchParams(location.search).get("case");
   const cases: CaseResult[] = [];
   const set = new URLSearchParams(location.search).get("set");
-  for (const entry of set === "chain" ? CHAIN_CASES : CASES) {
+  for (const entry of set === "chain" ? CHAIN_CASES : set === "aa" ? AA_CASES : CASES) {
     if (only && entry.id !== only) continue;
     try {
       cases.push(await renderCase(entry));

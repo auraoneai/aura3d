@@ -19,6 +19,8 @@ export interface CaseResult {
   readonly stages: readonly string[];
   readonly skipped: readonly string[];
   readonly consoleWarnings: readonly string[];
+  readonly antiAlias?: string;
+  readonly actualPasses?: readonly string[];
   readonly failure?: string;
 }
 type HarnessResult = { readonly status: "ready"; readonly requested: string; readonly cases: readonly CaseResult[] } | { readonly status: "error"; readonly error: string };
@@ -51,7 +53,7 @@ export class Frame {
 
 export const near = (actual: Rgb, expected: Rgb, tolerance: number): boolean => actual.every((value, index) => Math.abs(value - expected[index]!) <= tolerance);
 
-export async function runHarness(page: Page, origin: string, backend: "webgl2" | "webgpu", set: "custom" | "chain" = "custom"): Promise<ReadonlyMap<string, CaseResult>> {
+export async function runHarness(page: Page, origin: string, backend: "webgl2" | "webgpu", set: "custom" | "chain" | "aa" = "custom"): Promise<ReadonlyMap<string, CaseResult>> {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto(`${origin}/tests/browser/parity-post-harness.html?backend=${backend}&set=${set}`, { waitUntil: "domcontentloaded" });
@@ -540,4 +542,83 @@ export async function runPendingWindow(page: Page, origin: string, backend: "web
   expect(result.after.ran, `${backend}: the frame after whenReady() has the pass (reasons ${result.after.reasons.join(" ")})`).toBe(true);
   expect(result.after.reasons.filter((reason) => reason.includes("s10-pending")), `${backend}: no skip reason after whenReady()`).toEqual([]);
   return result;
+}
+
+/**
+ * Share of each pixel covered by the test quad: a square of half-size 0.55 world units turned 20 degrees about the
+ * view axis, in a view 2 units across (32 pixels per unit). Computed by 12x12 supersampling.
+ */
+function slantedQuadCoverage(size: number): Float64Array {
+  const samples = 12, angle = Math.PI / 9, cos = Math.cos(angle), sin = Math.sin(angle);
+  const coverage = new Float64Array(size * size);
+  for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
+    let inside = 0;
+    for (let j = 0; j < samples; j += 1) for (let i = 0; i < samples; i += 1) {
+      const wx = ((x + (i + 0.5) / samples) - size / 2) / (size / 2), wy = -((y + (j + 0.5) / samples) - size / 2) / (size / 2);
+      if (Math.abs(cos * wx + sin * wy) <= 0.55 && Math.abs(-sin * wx + cos * wy) <= 0.55) inside += 1;
+    }
+    coverage[y * size + x] = inside / (samples * samples);
+  }
+  return coverage;
+}
+const decode = (byte: number): number => { const c = byte / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+
+/** How a frame of the slanted quad compares with the quad's true coverage, in linear light. */
+function edgeQuality(frame: Frame, coverage: Float64Array, floor: number): { readonly error: number; readonly intermediate: number; readonly wrong: number } {
+  const black = decode(floor);
+  let error = 0, intermediate = 0, wrong = 0;
+  for (let y = 0; y < frame.height; y += 1) for (let x = 0; x < frame.width; x += 1) {
+    const value = frame.pixel(x, y)[0], truth = coverage[y * frame.width + x]!;
+    const difference = Math.abs((decode(value) - black) / (1 - black) - truth);
+    error += difference;
+    if (value > floor + 20 && value < 235) intermediate += 1;
+    // A pixel the shape covers fully or not at all must keep its colour.
+    if ((truth === 0 || truth === 1) && difference > 0.02) wrong += 1;
+  }
+  return { error: error / (frame.width * frame.height), intermediate, wrong };
+}
+
+/**
+ * Anti-aliasing on a white quad turned 20 degrees on black. The reference is the quad's true coverage per pixel.
+ *
+ * Before the repair, `smaa` blended both pixels of every edge pair by the same amount: it changed 100 pixels that
+ * the shape covers fully or not at all, and its mean error against true coverage (8.86e-3) was no better than
+ * with anti-aliasing off (8.65e-3). The repaired pass blends only the pixel the boundary crosses, by the area it
+ * cuts off (2.53e-3 on software WebGL2), and keeps the corners of a shape sharp.
+ */
+export function assertAntiAliasCases(cases: ReadonlyMap<string, CaseResult>, backend: string): void {
+  const coverage = slantedQuadCoverage(64);
+  const off = frameOf(cases, "aa-off", backend);
+  const floor = off.pixel(2, 2)[0];
+  const offQuality = edgeQuality(off, coverage, floor);
+  expect(offQuality.intermediate, `${backend}: without anti-aliasing the edge has no intermediate values`).toBe(0);
+  expect(offQuality.error, `${backend}: the aliased frame matches the coverage reference to within its stair steps`).toBeLessThan(0.012);
+
+  const smaa = frameOf(cases, "aa-smaa", backend);
+  expect(smaa.result.stages.some((stage) => stage === "S11:smaa"), `${backend}: effects.antiAlias({ mode: "smaa" }) runs the SMAA stage (${smaa.result.stages.join(" ")})`).toBe(true);
+  expect(JSON.parse(smaa.result.antiAlias ?? "null"), `${backend}: resolved anti-aliasing mode`).toMatchObject({ mode: "smaa", sampleCount: 1 });
+  const smaaQuality = edgeQuality(smaa, coverage, floor);
+  expect(smaaQuality.intermediate, `${backend} smaa: the edge gradient gets intermediate values`).toBeGreaterThan(80);
+  expect(smaaQuality.wrong, `${backend} smaa: pixels changed where the shape covers a pixel fully or not at all`).toBe(0);
+  expect(smaaQuality.error, `${backend} smaa: mean error against true coverage ${smaaQuality.error.toFixed(5)} vs ${offQuality.error.toFixed(5)} without`).toBeLessThan(offQuality.error * 0.55);
+  // The interior and the far background are untouched.
+  expect(smaa.pixel(32, 32)[0], `${backend} smaa: interior`).toBeGreaterThanOrEqual(253);
+  expect(smaa.pixel(3, 3)[0], `${backend} smaa: background`).toBeLessThanOrEqual(floor + 1);
+
+  // An FXAA request at the default tier is answered with 4x MSAA and says so; the edge still gains intermediates.
+  const requested = frameOf(cases, "aa-fxaa-request", backend);
+  expect(JSON.parse(requested.result.antiAlias ?? "null"), `${backend}: an FXAA request on an MSAA-capable tier`).toMatchObject({ mode: "msaa", sampleCount: 4, reason: "FXAA_OVERRIDDEN_BY_MSAA" });
+  const msaaQuality = edgeQuality(requested, coverage, floor);
+  expect(msaaQuality.intermediate, `${backend} msaa: intermediate values`).toBeGreaterThan(60);
+  expect(msaaQuality.wrong, `${backend} msaa: no pixel changed away from the edge`).toBe(0);
+  // On this one shape (four long straight edges) the repaired SMAA is at least as close to true coverage as 4x MSAA.
+  expect(smaaQuality.error, `${backend}: smaa error ${smaaQuality.error.toFixed(5)} against msaa ${msaaQuality.error.toFixed(5)}`).toBeLessThan(msaaQuality.error * 1.15);
+
+  // Edges that lie on pixel boundaries are left exactly as they are.
+  const aligned = frameOf(cases, "aa-smaa-axis-aligned", backend);
+  expect(aligned.result.stages.some((stage) => stage === "S11:smaa"), `${backend}: SMAA ran on the axis-aligned quad`).toBe(true);
+  let soft = 0;
+  for (let y = 0; y < aligned.height; y += 1) for (let x = 0; x < aligned.width; x += 1) { const value = aligned.pixel(x, y)[0]; if (value > floor + 20 && value < 235) soft += 1; }
+  // Straight edges on pixel boundaries and the square's four corners all stay sharp.
+  expect(soft, `${backend} smaa: intermediate pixels on an axis-aligned square`).toBe(0);
 }

@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
-import { assertChainCases, assertCustomPassCases, runHarness, runPendingWindow } from "./parity-post-cases";
+import { assertAntiAliasCases, assertChainCases, assertCustomPassCases, runHarness, runPendingWindow } from "./parity-post-cases";
 
 /**
  * three.js r187 parity (s10): the post-processing cases on the WebGPU back end, with the same pixel assertions as
@@ -60,5 +60,15 @@ test.describe("r187 parity s10: post-processing on WebGPU", () => {
     const without = window.before.filter((frame) => !frame.ran).length;
     test.info().annotations.push({ type: "frames-without-the-pass", description: `${without} of ${window.before.length} frames drawn without waiting` });
     console.log(`PENDING_WINDOW webgpu ${JSON.stringify(window)}`);
+  });
+  test("WebGPU: SMAA smooths a slanted edge towards its true coverage and leaves everything else alone", async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.goto(server.origin, { waitUntil: "domcontentloaded" });
+    const hasAdapter = await page.evaluate(async () => {
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      return gpu ? (await gpu.requestAdapter()) !== null : false;
+    });
+    test.skip(!hasAdapter, "this browser returns no WebGPU adapter");
+    assertAntiAliasCases(await runHarness(page, server.origin, "webgpu", "aa"), "webgpu");
   });
 });

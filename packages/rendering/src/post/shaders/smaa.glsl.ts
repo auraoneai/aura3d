@@ -1,13 +1,20 @@
 /**
  * Aura3D's three-stage morphological antialiaser for the `smaa` mode.
  *
- * It detects local colour edges, measures bounded runs on either side of each
- * edge, and uses an original triangle-coverage table to blend across short
- * runs. Long, unbroken horizontal and vertical lines are left unchanged.
- * The method is an independently authored approximation, not a numerical
- * implementation of the reference SMAA lookup tables. Each pass writes the
- * whole destination, including pixels without an edge, so pooled targets do
- * not leak pixels from an earlier frame.
+ * 1. Edges: where a pixel differs from its left and its lower neighbour.
+ * 2. Weights: for each edge, the length of the straight run it belongs to (up to eight pixels each way) and, at
+ *    the nearer end of the run, which way the stair step turns. A straight boundary that produces such a run
+ *    crosses it from half a pixel on one side to half a pixel on the other, so the part of a pixel it covers is
+ *    `0.5 * (1 - (2 * min(a, b) + 1) / (a + b + 1))` for distances `a` and `b` to the two ends: largest at the ends
+ *    of the run, zero in its middle. The lookup texture stores the fraction in that formula. The turn at the nearer
+ *    end says which of the two pixels across the edge is the covered one; only that pixel is blended.
+ * 3. Blend: each pixel is mixed with up to four neighbours by those coverages, in linear light with associated
+ *    alpha.
+ *
+ * Runs longer than eight pixels to both sides are left alone (an axis-aligned edge needs no smoothing), so slopes
+ * shallower than about one in seventeen are only smoothed near their steps. Exact diagonals get a fixed one-eighth
+ * blend per step. A corner of a shape, where the crossing edge continues for a second pixel, stays sharp. The method is independently written from that geometry; it does not use the reference SMAA
+ * lookup tables. Each pass writes the whole destination, so pooled targets do not leak an earlier frame.
  */
 
 export const SMAA_EDGES_GLSL = /* glsl */ `#version 300 es
@@ -61,10 +68,25 @@ float a3dEdge(vec2 uv, bool vertical) {
   return vertical ? edge.r : edge.g;
 }
 
-float a3dEdgeWeight(vec2 uv, bool vertical) {
+// The stair step at one end of a run: 1.0 when the crossing edge lies on this pixel's side of the run, 2.0 when it
+// lies on the side of the neighbour across the edge. 0.0 when there is none, one on both sides, or the crossing
+// edge goes on for a second pixel: that is a corner of a shape, which stays sharp, and not a step of a slanted
+// edge (a boundary less steep than 45 degrees never steps by more than one pixel; steeper ones are handled as runs
+// in the other direction).
+float a3dCrossing(vec2 endUv, vec2 towardNeighbour, bool vertical) {
+  float own = a3dEdge(endUv, !vertical);
+  float other = a3dEdge(endUv + towardNeighbour, !vertical);
+  if (own > 0.0 && other <= 0.0) return a3dEdge(endUv - towardNeighbour, !vertical) > 0.0 ? 0.0 : 1.0;
+  if (other > 0.0 && own <= 0.0) return a3dEdge(endUv + 2.0 * towardNeighbour, !vertical) > 0.0 ? 0.0 : 2.0;
+  return 0.0;
+}
+
+// x: how much this pixel takes from the neighbour across the edge. y: how much that neighbour takes from this pixel.
+vec2 a3dEdgeWeights(vec2 uv, bool vertical) {
   float strength = a3dEdge(uv, vertical);
-  if (strength <= 0.0) return 0.0;
+  if (strength <= 0.0) return vec2(0.0);
   vec2 tangent = vertical ? vec2(0.0, u_resolution.y) : vec2(u_resolution.x, 0.0);
+  vec2 towardNeighbour = vertical ? vec2(-u_resolution.x, 0.0) : vec2(0.0, -u_resolution.y);
   int negative = 0;
   int positive = 0;
   for (int i = 1; i <= A3D_MAX_EDGE_RUN; ++i) {
@@ -76,17 +98,34 @@ float a3dEdgeWeight(vec2 uv, bool vertical) {
     positive = i;
   }
   // Infinite-looking axis-aligned edges already coincide with pixel borders.
-  if (negative == A3D_MAX_EDGE_RUN && positive == A3D_MAX_EDGE_RUN) return 0.0;
+  if (negative == A3D_MAX_EDGE_RUN && positive == A3D_MAX_EDGE_RUN) return vec2(0.0);
   float index = float(negative + (A3D_MAX_EDGE_RUN + 1) * positive);
+  // (2 * min(negative, positive) + 1) / run length.
   float area = textureLod(u_area, vec2((index + 0.5) / 81.0, 0.5), 0.0).r;
   float response = textureLod(u_search, vec2((strength * 255.0 + 0.5) / 256.0, 0.5), 0.0).r;
-  return 0.25 * area * response;
+  // An end further than the search range is not seen, so its step is not known.
+  float negativeEnd = negative < A3D_MAX_EDGE_RUN ? a3dCrossing(uv - tangent * float(negative), towardNeighbour, vertical) : 0.0;
+  float positiveEnd = positive < A3D_MAX_EDGE_RUN ? a3dCrossing(uv + tangent * float(positive + 1), towardNeighbour, vertical) : 0.0;
+  vec2 weights = vec2(0.0);
+  if (negative == positive) {
+    // The middle pixel of a run: the boundary changes side inside it, leaving a small triangle per stepped end.
+    float corner = 0.125 / float(negative + positive + 1);
+    weights = corner * vec2(float(negativeEnd == 1.0) + float(positiveEnd == 1.0), float(negativeEnd == 2.0) + float(positiveEnd == 2.0));
+  } else {
+    float nearEnd = negative < positive ? negativeEnd : positiveEnd;
+    float coverage = 0.5 * (1.0 - area);
+    if (nearEnd == 1.0) weights.x = coverage;
+    else if (nearEnd == 2.0) weights.y = coverage;
+  }
+  return weights * response;
 }
 
 vec4 SMAABlendingWeightCalculationPS(vec2 uv) {
-  // Store each boundary once. Its neighbour fetches the same weight, so
-  // blending on the two sides is symmetric without repeating the run search.
-  return vec4(a3dEdgeWeight(uv, true), a3dEdgeWeight(uv, false), 0.0, 0.0);
+  // Each boundary is stored once, on the pixel that owns it (its left and its lower edge): red and green are what
+  // this pixel takes from its left and lower neighbour, blue and alpha what those neighbours take from this pixel.
+  vec2 leftEdge = a3dEdgeWeights(uv, true);
+  vec2 lowerEdge = a3dEdgeWeights(uv, false);
+  return vec4(leftEdge.x, lowerEdge.x, leftEdge.y, lowerEdge.y);
 }
 
 void main() {
@@ -109,26 +148,33 @@ vec3 a3dToDisplay(vec3 c) {
   c = max(c, vec3(0.0));
   return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
+// RGB is straight alpha on input/output. Mix associated linear light so hidden colours in transparent texels
+// cannot bleed into edges.
+vec4 a3dPremultipliedLinear(vec4 other) {
+  return vec4(a3dToLinear(other.rgb) * other.a, other.a);
+}
 
 vec4 SMAANeighborhoodBlendingPS(vec2 uv) {
   vec4 center = texture(u_color, uv);
-  vec2 here = texture(u_weights, uv).rg;
-  float right = texture(u_weights, uv + vec2(u_resolution.x, 0.0)).r;
-  float up = texture(u_weights, uv + vec2(0.0, u_resolution.y)).g;
-  float weight = here.r;
-  vec2 offset = vec2(-u_resolution.x, 0.0);
-  if (right > weight) { weight = right; offset = vec2(u_resolution.x, 0.0); }
-  if (here.g > weight) { weight = here.g; offset = vec2(0.0, -u_resolution.y); }
-  if (up > weight) { weight = up; offset = vec2(0.0, u_resolution.y); }
-  if (weight <= 0.0) return center;
-  vec4 other = texture(u_color, uv + offset);
-  float alpha = mix(center.a, other.a, weight);
-  if (alpha <= 1e-8) return vec4(0.0);
-  // RGB is straight alpha on input/output. Interpolate associated linear
-  // light so hidden colours in transparent texels cannot bleed into edges.
-  vec3 premultiplied = mix(a3dToLinear(center.rgb) * center.a,
-                           a3dToLinear(other.rgb) * other.a, weight);
-  return vec4(a3dToDisplay(premultiplied / alpha), alpha);
+  vec2 dx = vec2(u_resolution.x, 0.0);
+  vec2 dy = vec2(0.0, u_resolution.y);
+  vec4 here = texture(u_weights, uv);
+  float left = here.r;
+  float down = here.g;
+  // The right and upper neighbours own the edges on those sides; they store what this pixel takes from them.
+  float right = uv.x + dx.x < 1.0 ? texture(u_weights, uv + dx).b : 0.0;
+  float up = uv.y + dy.y < 1.0 ? texture(u_weights, uv + dy).a : 0.0;
+  float sum = left + right + down + up;
+  if (sum <= 0.0) return center;
+  float scale = 1.0 / max(sum, 1.0);
+  float total = min(sum, 1.0);
+  vec4 premultiplied = vec4(a3dToLinear(center.rgb) * center.a, center.a) * (1.0 - total);
+  premultiplied += a3dPremultipliedLinear(texture(u_color, uv - dx)) * (left * scale);
+  premultiplied += a3dPremultipliedLinear(texture(u_color, uv + dx)) * (right * scale);
+  premultiplied += a3dPremultipliedLinear(texture(u_color, uv - dy)) * (down * scale);
+  premultiplied += a3dPremultipliedLinear(texture(u_color, uv + dy)) * (up * scale);
+  if (premultiplied.a <= 1e-8) return vec4(0.0);
+  return vec4(a3dToDisplay(premultiplied.rgb / premultiplied.a), premultiplied.a);
 }
 
 void main() {
