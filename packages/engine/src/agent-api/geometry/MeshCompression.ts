@@ -16,6 +16,18 @@ import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
  * a GPU vertex format: `dequantizeAuraGeometry` restores float32 streams.
  */
 
+/**
+ * Bit depths and the vertex budget for `quantizeAuraGeometry`. Every field is optional.
+ *
+ * @example
+ * import { quantizeAuraGeometry, type AuraGeometryQuantizeOptions } from "@aura3d/engine/geometry-tools";
+ * import { latheGeometry } from "@aura3d/engine/procedural";
+ *
+ * // Coarser positions and normals for a small prop: 12 and 8 bits per component.
+ * const options: AuraGeometryQuantizeOptions = { positionBits: 12, normalBits: 8 };
+ * const packed = quantizeAuraGeometry(latheGeometry({ profile: [[0, 0], [0.4, 0], [0.3, 1], [0, 1]] }), options);
+ * console.log(packed.positions.maxError); // largest position error, in the geometry's units
+ */
 export interface AuraGeometryQuantizeOptions {
   /** Bits per position component, 8-16 (default 16). */
   readonly positionBits?: number;
@@ -27,33 +39,56 @@ export interface AuraGeometryQuantizeOptions {
   readonly maxVertices?: number;
 }
 
-/** `value = offset[c] + q * scale[c]` for unsigned ranges; `value = q * scale[c]` for signed normals. */
+/**
+ * `value = offset[c] + q * scale[c]` for unsigned ranges; `value = q * scale[c]` for signed normals.
+ * One quantized vertex stream of an `AuraQuantizedGeometry`, with what is needed to decode it.
+ */
 export interface AuraQuantizedStream {
+  /** Bits of precision used per component, 8 to 16. The data is stored in 16-bit integers whatever this is. */
   readonly bits: number;
+  /** Components per vertex: 3 for positions and normals, 2 for UVs. */
   readonly itemSize: 2 | 3;
+  /** `true` for normals, which are stored as signed integers; `false` for positions and UVs. */
   readonly signed: boolean;
+  /** The quantized integers, `itemSize` per vertex. */
   readonly data: Uint16Array | Int16Array;
+  /** Per-component value that integer 0 decodes to: the minimum of that component, or 0 for normals. */
   readonly offset: readonly number[];
+  /** Per-component size of one integer step. It is 0 for a component that has the same value at every vertex. */
   readonly scale: readonly number[];
   /** Largest absolute component error measured after decoding. */
   readonly maxError: number;
 }
 
+/** Name of a geometry field that `quantizeAuraGeometry` copies without quantizing. */
 export type AuraGeometryUncompressedField =
   "colors" | "attributes" | "morphTargets" | "groups" | "drawRange" | "topology" | "bounds" | "dynamic";
 
+/**
+ * A geometry whose positions, normals and UVs are stored as 16-bit integers, as produced by
+ * `quantizeAuraGeometry`. It is a compact form for storing or sending a mesh: it cannot be drawn directly, so
+ * decode it with `dequantizeAuraGeometry` first.
+ */
 export interface AuraQuantizedGeometry {
+  /** Marks the value as a quantized geometry. */
   readonly kind: "aura-quantized-geometry";
+  /** Format version. `dequantizeAuraGeometry` accepts only `1`. */
   readonly version: 1;
+  /** Number of vertices in every stream. */
   readonly vertexCount: number;
+  /** Positions, quantized over the range of each axis. */
   readonly positions: AuraQuantizedStream;
+  /** Normals, present when the source had them. */
   readonly normals?: AuraQuantizedStream;
+  /** First UV channel, present when the source had it. */
   readonly uvs?: AuraQuantizedStream;
+  /** Second UV channel, present when the source had it. */
   readonly uv1s?: AuraQuantizedStream;
   /** Absent for a sequential, non-indexed stream. */
   readonly indices?: Uint16Array | Uint32Array;
   /** Carried unchanged; see `uncompressedFields`. */
   readonly passthrough: Readonly<Pick<AuraCustomGeometrySpec, AuraGeometryUncompressedField>>;
+  /** Names of the fields held in `passthrough`, so a caller can see what was not made smaller. */
   readonly uncompressedFields: readonly AuraGeometryUncompressedField[];
   /** Logical bytes: float32 vertex streams and 32-bit indices before, typed storage after. */
   readonly bytes: { readonly before: number; readonly after: number };
@@ -139,7 +174,23 @@ function copyPassthrough(spec: AuraCustomGeometrySpec): { passthrough: AuraQuant
   return { passthrough: passthrough as AuraQuantizedGeometry["passthrough"], fields };
 }
 
-/** Quantize one custom geometry; the source is validated first and never modified. */
+/**
+ * Quantize one custom geometry; the source is validated first and never modified. Positions, normals and UVs
+ * become 16-bit integers, which halves those streams, and indices narrow to 16 bits when there are at most
+ * 65,536 vertices; each stream reports the largest error it introduced in `maxError`. Colours, custom
+ * attributes, morph targets, groups, draw range, topology and bounds are copied unchanged and listed in
+ * `uncompressedFields`. Throws a `RangeError` for a bit depth outside 8 to 16, more vertices than
+ * `maxVertices`, or a normal component outside -1 to 1.
+ *
+ * @example
+ * import { quantizeAuraGeometry } from "@aura3d/engine/geometry-tools";
+ * import { heightfieldGeometry } from "@aura3d/engine/procedural";
+ *
+ * const terrain = heightfieldGeometry({ heightAt: (x, z) => Math.sin(x) * Math.cos(z), size: 64, segments: 128 });
+ * const packed = quantizeAuraGeometry(terrain);
+ * console.log(`${packed.bytes.before} -> ${packed.bytes.after} bytes`); // 925728 -> 462864
+ * console.log(packed.positions.maxError); // under 0.001 for a 64-unit terrain at 16 bits
+ */
 export function quantizeAuraGeometry(spec: AuraCustomGeometrySpec, options: AuraGeometryQuantizeOptions = {}): AuraQuantizedGeometry {
   if (!spec || typeof spec !== "object" || spec.kind !== "aura-custom-geometry") fail("kind", "geometry kind must be aura-custom-geometry");
   if (!options || typeof options !== "object" || Array.isArray(options)) fail("options", "options must be an object");
@@ -172,7 +223,22 @@ export function quantizeAuraGeometry(spec: AuraCustomGeometrySpec, options: Aura
   };
 }
 
-/** Decode a quantized geometry back to float32 streams plus its carried fields. */
+/**
+ * Decode a quantized geometry back to float32 streams plus its carried fields.
+ * The result is a normal custom geometry with `Float32Array` positions, normals and UVs and a plain
+ * `number[]` of indices. Its values differ from the original by no more than each stream's `maxError`, plus
+ * float32 rounding. Throws a `RangeError` when the value is not a version 1 quantized geometry, a stream
+ * length does not match `vertexCount`, or an index is out of range.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { dequantizeAuraGeometry, quantizeAuraGeometry } from "@aura3d/engine/geometry-tools";
+ * import { latheGeometry } from "@aura3d/engine/procedural";
+ *
+ * const packed = quantizeAuraGeometry(latheGeometry({ profile: [[0, 0], [0.4, 0], [0.3, 1], [0, 1]] }));
+ * // Later, for example after loading the packed form: decode it and draw it.
+ * const vase = geometry.custom(dequantizeAuraGeometry(packed), { material: material.pbr({ color: "#b5651d" }) });
+ */
 export function dequantizeAuraGeometry(quantized: AuraQuantizedGeometry): AuraCustomGeometrySpec {
   if (!quantized || quantized.kind !== "aura-quantized-geometry" || quantized.version !== 1) fail("kind", "expected an aura-quantized-geometry version 1 value");
   const streams = [quantized.positions, quantized.normals, quantized.uvs, quantized.uv1s];
