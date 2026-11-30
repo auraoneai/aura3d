@@ -22,9 +22,18 @@ import { prd07ForwardFog } from "../atmosphere/fogUniformStore";
 import { hasPrd07ManagedFrameContext } from "./Prd07FrameState";
 
 /** "prd07.fog" — height fog model on analytic tiers, volumetric otherwise. */
-export function prd07FogSelect(input: Pick<ShaderFeatureSelectInput, "flags" | "tier">): "height" | "volumetric" | undefined {
+export function prd07FogSelect(input: Pick<ShaderFeatureSelectInput, "flags" | "tier"> & Partial<Pick<ShaderFeatureSelectInput, "item">>): "height" | "volumetric" | undefined {
   if (!input.flags.on("A3D_QR_VFX_FOG")) return undefined;
+  // three.js `material.fog = false`: a material that opts out of scene fog draws with the fog-free program.
+  if (prd07MaterialFogOptOut(input.item)) return undefined;
   return input.tier.volumetricFog === "analytic" ? "height" : "volumetric";
+}
+
+/** True when the item's material sets `fog: false` (its base material, for a material instance). */
+export function prd07MaterialFogOptOut(item: ShaderFeatureSelectInput["item"] | undefined): boolean {
+  const material = item?.material;
+  const base = material instanceof MaterialInstance ? material.baseMaterial : material;
+  return (base as { readonly fog?: boolean } | undefined)?.fog === false;
 }
 
 /** Lit shader keys — mirrors the C-02 `lighting: "lit"` rule in

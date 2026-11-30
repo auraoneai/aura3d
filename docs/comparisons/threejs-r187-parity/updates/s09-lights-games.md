@@ -122,6 +122,27 @@ const leaf = material.pbr({ color: "#3f7d3a", shadowSide: "double" });
 
 It cannot be set on the materials of a loaded model.
 
+## `fog: false` now works on `material.pbr`
+
+`fog: false` is the per-material opt-out of scene fog. It worked on the classic materials (`material.lambert`,
+`material.phong`, `material.toon`) and on `material.custom`, but a `material.pbr` surface (and its presets, such as
+`material.metal`) was fogged all the same when the scene used `effects.fog`. It is now left out of the fog on WebGL2
+and WebGPU.
+
+This changes pixels for a scene that already sets `fog: false` on a PBR material inside `effects.fog`: that surface
+loses the fog it was wrongly given. No game, app or example in this repository does so (the two uses of `fog: false`
+there are a custom-shader material, which already worked, and a look setting that is not a material option). If you
+relied on the fogged result, remove `fog: false`.
+
+```ts
+import { effects, material, primitives, scene } from "@aura3d/engine";
+
+const stage = scene()
+  .add(effects.fog({ density: 0.05, color: "#9fb4c8" }))
+  .add(primitives.box({ size: 2, material: material.pbr({ color: "#ffffff" }) }).position(-2, 1, 0))               // fogged
+  .add(primitives.box({ size: 2, material: material.pbr({ color: "#ffffff", fog: false }) }).position(2, 1, 0));   // not fogged
+```
+
 ## Not changed: `decay` on point and spot lights is still ignored
 
 A rendered check in this step found that `lights.point({ decay })` and `lights.spot({ decay })` have no effect on

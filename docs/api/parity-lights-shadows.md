@@ -271,6 +271,25 @@ rasteriser; measure on your target hardware.
 Limits: directional lights only. `material.pbr` and its presets are the receivers; classic materials,
 `material.custom` and the `material.shadow` catcher keep the fixed kernel.
 
+## Per-material fog opt-out: `fog: false`
+
+`fog: false` keeps a material out of the scene fog (three.js `material.fog = false`). It already worked on the
+classic materials and on `material.custom`; it now also works on `material.pbr` and its presets, where the scene fog
+of `effects.fog` used to be applied regardless.
+
+```ts
+import { effects, material, primitives, scene } from "@aura3d/engine";
+
+const stage = scene()
+  .add(effects.fog({ density: 0.05, color: "#9fb4c8" }))
+  .add(primitives.box({ size: 2, material: material.pbr({ color: "#ffffff" }) }).position(-2, 1, 0))
+  .add(primitives.box({ size: 2, material: material.pbr({ color: "#ffffff", fog: false }) }).position(2, 1, 0));
+```
+
+Measured on WebGL2 and WebGPU with dense red fog over two white boxes: the box that keeps fog reads rgb(253, 46, 46),
+and the box with `fog: false` reads rgb(209, 209, 209), the same as in the scene without fog. A material that opts
+out draws with the fog-free program, so the option adds no cost.
+
 ## Point-light falloff: what was checked, and one known gap
 
 This step added no falloff option, but it rendered the existing ones on both back ends:
