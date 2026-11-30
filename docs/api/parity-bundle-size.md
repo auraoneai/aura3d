@@ -126,8 +126,8 @@ What explains the total:
    cause: with `lanes/index.ts` emptied the one-cube bundle drops by 281,008 B minified (95,944 gzip).
    That was a size experiment only; the resulting bundle was not run. `createAuraAppCore.ts` on its own bundles to 5,569,374 B and
    `Renderer.ts` on its own to 2,779,681 B.
-2. Little of it runs. Chrome's precise coverage of the one-cube page, three seconds after
-   `app.ready()`: 3,194,122 of 10,813,605 unminified bytes of Aura3D source executed (29.5%). 185 modules
+2. Little of it runs. Chrome's precise coverage of the one-cube page (measured after the change), three
+   seconds after `app.ready()`: 3,194,122 of 10,813,605 unminified bytes of Aura3D source executed (29.5%). 185 modules
    (2,397,986 bytes) executed less than 5% of their code.
 3. `scene()` is not cheap. Importing only `scene` bundles to 3,092,142 B, 2.4 MB of it from
    `@aura3d/rendering`. Importing only `primitives` bundles to 6,023 B. `nodes/scene.ts` reaches the
