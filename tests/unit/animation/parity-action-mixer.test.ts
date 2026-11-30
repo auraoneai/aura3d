@@ -644,7 +644,9 @@ describe("AnimationAction additive blending", () => {
     // The source clip goes 20 -> 26; against its first frame that is an offset of 0 -> 6.
     const additive = makeClipAdditive(ramp("nod", ".v", 20, 26, 1));
     const nod = mixer.clipAction(additive).setLoop("once").play();
-    nod.blendMode = "additive";
+    // A clip made additive gets an additive action without being told.
+    expect(nod.blendMode).toBe("additive");
+    expect(mixer.clipAction(makeClipAdditive(ramp("nod2", ".v", 0, 1, 1)), undefined, "normal").blendMode).toBe("normal");
     nod.clampWhenFinished = true;
     mixer.update(0.5);
     expect(node.v).toBeCloseTo(103, 10);

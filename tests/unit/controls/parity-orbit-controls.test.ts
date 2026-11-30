@@ -323,8 +323,15 @@ describe("OrbitControls target and cursor", () => {
     const controls = new OrbitControls(cam, level);
     controls.rotate(100, 0);
     controls.pan(10, 0);
+    // Before saving, the stored view is the one the controls were created with.
+    expect(controls.target0).toEqual({ x: 0, y: 0, z: 0 });
+    expect(controls.position0.z).toBeCloseTo(R, 12);
+    expect(controls.zoom0).toBe(1);
     controls.saveState();
     const saved = { ...cam.position };
+    expect(controls.target0.x).toBeCloseTo(controls.state.target.x, 12);
+    expect(controls.position0.x).toBeCloseTo(saved.x, 12);
+    expect(controls.position0.z).toBeCloseTo(saved.z, 12);
     controls.rotate(300, 40);
     controls.applyInput(wheel(-400));
     controls.reset();

@@ -394,6 +394,31 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
   get cursor(): Vector3Like { return this.tuning.cursor; }
 
   /**
+   * The target `reset()` returns to: as constructed, or as of the last `saveState()`.
+   *
+   * @example
+   * controls.saveState();
+   * controls.target0; // a copy of the saved target
+   */
+  get target0(): Vector3Like { return this.engine?.getSavedState().target ?? { x: 0, y: 0, z: 0 }; }
+
+  /**
+   * The camera position `reset()` returns to.
+   *
+   * @example
+   * const home = controls.position0;
+   */
+  get position0(): Vector3Like { return this.engine?.getSavedState().position ?? { x: 0, y: 0, z: 5 }; }
+
+  /**
+   * The orthographic zoom `reset()` returns to.
+   *
+   * @example
+   * const zoom = controls.zoom0;
+   */
+  get zoom0(): number { return this.engine?.getSavedState().zoom ?? 1; }
+
+  /**
    * The direction that counts as up for the orbit, set with the `up` option (default +Y).
    *
    * @example

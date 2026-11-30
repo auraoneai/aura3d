@@ -208,4 +208,65 @@ test.describe("parity: orbit controls on a real canvas", () => {
     writeFileSync("/tmp/parity-s06-animation/orbit-frames.json", JSON.stringify(
       { initial, rotated, zoomed, panned, keyed, disabled, mapPanned, mapRotated }, null, 1));
   });
+
+  test.describe("touch", () => {
+    test.use({ hasTouch: true, viewport: { width: 640, height: 480 } });
+
+    test("one finger rotates and a two-finger pinch dollies, through the browser's touch input", async ({ page, context }) => {
+      await page.goto(server.origin, { waitUntil: "domcontentloaded" });
+      await page.evaluate(async (origin) => {
+        const { PerspectiveCamera } = await import(`${origin}/packages/scene/src/index.ts`);
+        const { OrbitControls, createSceneCameraControlAdapter } = await import(`${origin}/packages/controls/src/index.ts`);
+        document.body.style.margin = "0";
+        const surface = document.createElement("div");
+        surface.id = "orbit-touch";
+        surface.style.cssText = "position:absolute;left:0;top:0;width:400px;height:300px;background:#222";
+        document.body.append(surface);
+        const camera = new PerspectiveCamera({ aspect: 400 / 300 });
+        camera.transform.setPosition(0, 0, 8);
+        const controls = new OrbitControls(createSceneCameraControlAdapter(camera), { element: surface, maxPolar: Math.PI - 0.01 });
+        const pointerTypes: string[] = [];
+        surface.addEventListener("pointerdown", event => pointerTypes.push(event.pointerType));
+        (window as any).__touch = () => ({
+          azimuth: controls.getAzimuthalAngle(), polar: controls.getPolarAngle(), distance: controls.getDistance(),
+          target: [controls.target.x, controls.target.y, controls.target.z], pointerTypes: [...pointerTypes],
+          touchAction: getComputedStyle(surface).touchAction
+        });
+      }, server.origin);
+
+      const read = () => page.evaluate(() => (window as any).__touch());
+      const cdp = await context.newCDPSession(page);
+      const touch = (type: string, points: { x: number; y: number; id: number }[]) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points } as never);
+      expect((await read()).touchAction).toBe("none");
+
+      // One finger, 80 px to the right: 80 * 0.005 rad of orbit.
+      await touch("touchStart", [{ x: 150, y: 150, id: 1 }]);
+      for (const x of [170, 190, 210, 230]) await touch("touchMove", [{ x, y: 150, id: 1 }]);
+      await touch("touchEnd", []);
+      const rotated = await read();
+      expect(rotated.pointerTypes).toEqual(["touch"]);
+      expect(rotated.azimuth).toBeCloseTo(-0.4, 5);
+      expect(rotated.distance).toBeCloseTo(8, 5);
+
+      // Two fingers spread from 100 px apart to 200 px apart around a fixed midpoint: half the distance.
+      await touch("touchStart", [{ x: 150, y: 150, id: 1 }]);
+      await touch("touchStart", [{ x: 150, y: 150, id: 1 }, { x: 250, y: 150, id: 2 }]);
+      for (const spread of [60, 70, 80, 90, 100]) {
+        await touch("touchMove", [{ x: 200 - spread, y: 150, id: 1 }, { x: 200 + spread, y: 150, id: 2 }]);
+      }
+      await touch("touchEnd", []);
+      const pinched = await read();
+      expect(pinched.pointerTypes).toEqual(["touch", "touch", "touch"]);
+      expect(pinched.distance).toBeCloseTo(4, 3);
+      expect(pinched.azimuth).toBeCloseTo(-0.4, 5);
+      // The midpoint ends where it started. The browser reports one finger at a time, so within
+      // each step it moves 5 px one way and 5 px back at a slightly shorter camera distance. That
+      // leaves a small drift: at most 5 px * 0.002 * the 4 units of distance change = 0.04 units.
+      const drift = Math.hypot(pinched.target[0], pinched.target[1], pinched.target[2]);
+      expect(drift).toBeLessThan(0.04);
+      expect(pinched.target[1]).toBeCloseTo(0, 9); // nothing moved vertically
+      writeFileSync("/tmp/parity-s06-animation/orbit-touch.json", JSON.stringify({ rotated, pinched }, null, 1));
+    });
+  });
 });
