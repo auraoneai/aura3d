@@ -59,6 +59,7 @@ import { flattenTaggingMountedRoots } from "../compiler/mountedRoots.js";
 import { setPrd01ColorParsing } from "../compiler/color.js";
 import { lookupOwnedCanvasContext } from "../compiler/ownedCanvasContext.js";
 import { collectGeneratedCodeWarnings } from "../looks/generatedCodeWarnings.js";
+import { bindAppLoading, createAppLoading } from "../loading/appLoading.js";
 import { material } from "../nodes/material.js";
 import { assets } from "../AssetDecoders.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
@@ -940,6 +941,9 @@ export function createAuraAppWithPhysicsWorldAccess(
   // The initial mount starts before the public app object exists. Bind its
   // unique runtime owner now so model requests capture the right channel.
   bindAppAssetEventScope(runtimeOwner, assetEventScope);
+  // The loading manager counts and rewrites loads on this same channel; it stops when the scope closes.
+  const appLoading = createAppLoading(options.loading, assetEventScope.signal);
+  bindAppLoading(assetEventScope, appLoading);
   let animationHandle = 0;
   let productionController: WebGLRenderController | undefined;
   let activeRendererBackend: ReadyBackend | undefined;
@@ -2500,6 +2504,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         animationHandle = requestAnimationFrame(render);
       }
     },
+    loading: appLoading.api,
     ready() {
       // Resolves when the in-flight mount settles; immediate when there is none. See AuraApp.ready.
       // watchReadyStall only logs an AURA_READY_STALLED hint if this stays pending with no asset activity

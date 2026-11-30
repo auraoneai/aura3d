@@ -2,6 +2,7 @@
 export { AuraSceneBuilder, scene } from "./nodes/scene.js";
 export { model, unsafeModelUrl } from "./nodes/model.js";
 export type { AuraUnverifiedModelUrlOptions } from "./nodes/model.js";
+export type { AuraAppLoading, AuraLoadingHandlers, AuraLoadingItem, AuraLoadingOptions } from "./loading/appLoading.js";
 export { defineAuraAssets } from "./nodes/assets.js";
 export { defineModelAssets } from "./assets/productionModels.js";
 export { looks } from "./looks/looks.js";
