@@ -26,6 +26,32 @@ import type {
   RendererView
 } from "../Renderer";
 
+/**
+ * Everything a renderer draws in one frame, as a plain object: either render items (`renderItems`, or
+ * `collectRenderItems()` called each frame) or a `scene` with the `geometryLibrary` and `materialLibrary`
+ * its renderables name, plus frame-wide settings such as lights, environment, fog, shadows and
+ * post-processing. When no camera is passed and the scene holds none, `cameraPolicy` decides: `"auto-frame"`
+ * (the default for item sources without a render target and for scene-only sources) fits a camera to the
+ * content, `"identity"` draws in clip space and `"require"` throws `"CAMERA_REQUIRED"`.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, PBRMaterial, Scene } from "@aura3d/engine/renderer";
+ * import type { Renderer, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * function drawCrate(renderer: Renderer): void {
+ *   const scene = new Scene();
+ *   scene.root.addChild(scene.createMesh({ name: "crate", renderable: { geometry: "box", material: "wood" } }));
+ *   const source: RenderSource = {
+ *     scene,
+ *     geometryLibrary: { box: Geometry.litCube(1) },
+ *     materialLibrary: { wood: new PBRMaterial({ baseColor: [0.6, 0.4, 0.2, 1] }) },
+ *     cameraPolicy: "auto-frame"
+ *   };
+ *   renderer.render(source);
+ * }
+ * ```
+ */
 export interface RenderSource {
   collectRenderItems?(): Iterable<RenderItem>;
   readonly renderItems?: Iterable<RenderItem>;

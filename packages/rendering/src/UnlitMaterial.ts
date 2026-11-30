@@ -48,6 +48,22 @@ export interface UnlitMaterialOptions {
   readonly renderState?: Partial<RenderState>;
 }
 
+/**
+ * A material that outputs its colour with no lighting, for helpers, overlays, points and sprites. `color`
+ * is RGBA in 0..1 (white by default) and can be reassigned; a channel outside that range throws.
+ * `pointSize` (default 7, CSS pixels) applies to geometry with the `"points"` topology. It needs only the
+ * position attribute, so it works with any geometry.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, UnlitMaterial } from "@aura3d/engine/renderer";
+ *
+ * const material = new UnlitMaterial({ color: [1, 0.4, 0.1, 1] });
+ * const item = { geometry: Geometry.cube(1), material };
+ * material.color = [0.1, 0.6, 1, 1]; // takes effect on the next frame
+ * console.log(item.material.color); // [0.1, 0.6, 1, 1]
+ * ```
+ */
 export class UnlitMaterial extends Material {
   constructor(options: UnlitMaterialOptions = {}) {
     const color = options.color ?? [1, 1, 1, 1];

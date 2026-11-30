@@ -1092,7 +1092,24 @@ const assertChunkName = (name: string): void => {
   }
 };
 
-/** SH-10: register a `#include <name>` chunk for every ShaderLibrary. Duplicate and built-in names throw. */
+/**
+ * SH-10: register a `#include <name>` chunk for every ShaderLibrary. Duplicate and built-in names throw.
+ *
+ * The registry is global and has no removal: register each chunk once at start-up, before the first
+ * material that includes it is compiled. The name must be an identifier (letters, digits, `_`, `-`).
+ *
+ * @example
+ * ```ts
+ * import { registerShaderChunk } from "@aura3d/engine/renderer";
+ * import { createCustomShaderMaterial } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * registerShaderChunk("my_noise", "float myNoise(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }");
+ * const material = createCustomShaderMaterial({
+ *   glsl: { fragment: "#include <my_noise>\nout vec4 outColor;\nvoid main() { outColor = vec4(vec3(myNoise(gl_FragCoord.xy)), 1.0); }" }
+ * });
+ * console.log(material.sources.glsl.fragment.includes("myNoise")); // true
+ * ```
+ */
 export function registerShaderChunk(name: string, glsl: string, wgsl?: string): void {
   assertChunkName(name);
   if (typeof glsl !== "string" || !glsl.trim()) {

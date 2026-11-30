@@ -86,6 +86,15 @@ function clamp01(value: number): number {
  * With `bands = 4` the output can only be 0, 1/3, 2/3, or 1 — hard stepped shading.
  * This mirrors GLSL `floor(t * bands) / (bands - 1)` clamped so the brightest band
  * reaches full strength.
+ *
+ * @example
+ * ```ts
+ * import { quantizeToonBand } from "@aura3d/engine/renderer";
+ *
+ * console.log(quantizeToonBand(0.1, 4)); // 0
+ * console.log(quantizeToonBand(0.6, 4)); // 0.666..., the third of four bands
+ * console.log(quantizeToonBand(1, 4));   // 1
+ * ```
  */
 export function quantizeToonBand(t: number, bands: number): number {
   const steps = Math.max(ANIMATION_TOON_MIN_BANDS, Math.min(ANIMATION_TOON_MAX_BANDS, Math.floor(bands)));
@@ -276,6 +285,24 @@ function validateFiniteVec3(value: readonly number[], label: string): void {
   }
 }
 
+/**
+ * A cel-shaded material: one key light quantized into `bands` flat steps (2 to 16, default 4), a
+ * `shadowFloor` that keeps the darkest band from going black (default 0.35) and a rim light. The light
+ * is the material's own `lightDirection` and `lightColor`, not the lights of the scene. The geometry
+ * needs `position` and `normal` attributes. A value outside its range throws a `RangeError`.
+ *
+ * @example
+ * ```ts
+ * import { AnimationToonMaterial, Geometry } from "@aura3d/engine/renderer";
+ *
+ * const toon = new AnimationToonMaterial({
+ *   baseColor: [0.95, 0.45, 0.3, 1], bands: 3, shadowFloor: 0.4,
+ *   lightDirection: [0.4, 1, 0.6], rimColor: [1, 1, 1], rimIntensity: 0.3
+ * });
+ * const hero = { geometry: Geometry.uvSphere(0.5), material: toon, label: "hero" };
+ * console.log(hero.material.requiredAttributes); // ["a_position", "a_normal"]
+ * ```
+ */
 export class AnimationToonMaterial extends Material {
   constructor(options: AnimationToonMaterialOptions = {}) {
     const baseColor = options.baseColor ?? [0.92, 0.58, 0.16, 1];

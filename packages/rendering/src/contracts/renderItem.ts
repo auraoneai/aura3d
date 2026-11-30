@@ -14,6 +14,26 @@ import type { TextureBinding } from "../TextureBinding";
 import type { ClippingGroupInput } from "../ClippingPlanes";
 import type { TemporalIdentity } from "./velocity";
 
+/**
+ * One draw: a `geometry`, the `material` to shade it with and where it goes. `modelMatrix` is 16 numbers
+ * in column-major order and defaults to the identity; an item without a material is drawn with a default
+ * white `UnlitMaterial`. `instanceTransforms` (16 numbers per instance) draws the geometry many times.
+ * Items are plain data: build an array and pass it to `Renderer.render`.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, PBRMaterial } from "@aura3d/engine/renderer";
+ * import type { RenderItem } from "@aura3d/engine/renderer";
+ *
+ * const geometry = Geometry.litCube(1);
+ * const material = new PBRMaterial({ baseColor: [0.8, 0.2, 0.2, 1], roughness: 0.4 });
+ * const at = (x: number): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
+ * const items: RenderItem[] = [
+ *   { geometry, material, label: "left", modelMatrix: at(-1.5) },
+ *   { geometry, material, label: "right", modelMatrix: at(1.5), castShadow: false }
+ * ];
+ * ```
+ */
 export interface RenderItem {
   readonly geometry: Geometry;
   readonly material?: RenderMaterial;

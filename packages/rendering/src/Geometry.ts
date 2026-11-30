@@ -169,6 +169,24 @@ function disposeUnownedGeometryBuffer(buffer: GeometryBuffer): void {
   }
 }
 
+/**
+ * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
+ * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
+ * Static factories build common shapes: `cube` and `triangle` carry positions only, `litCube`, `litPlane`
+ * and `uvSphere` add normals, and `box` adds UVs and tangents. A geometry shares its buffers by
+ * reference count: `dispose()` releases its hold and frees a buffer when no other geometry uses it.
+ *
+ * @example
+ * ```ts
+ * import { Geometry } from "@aura3d/engine/renderer";
+ *
+ * const box = Geometry.box({ widthSegments: 2 });
+ * console.log(box.attributeNames);      // ["position", "normal", "tangent", "uv"]
+ * console.log(box.bounds.min, box.bounds.max); // [-0.5, -0.5, -0.5] [0.5, 0.5, 0.5]
+ * console.log(box.indexBuffer?.count);  // 60: ten quads of two triangles
+ * box.dispose();
+ * ```
+ */
 export class Geometry {
   public bounds: Bounds3;
   private primaryVertexBuffer: VertexBuffer | null;

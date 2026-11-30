@@ -40,6 +40,10 @@ export interface FrameVisualMetrics {
   readonly bounds?: FrameVisualBounds;
 }
 
+/**
+ * One rectangle of pixels that changed between two frames. `bounds` is in pixels with inclusive `minX`,
+ * `minY`, `maxX` and `maxY`; `changedRatio` is the changed pixel count divided by the frame's pixel count.
+ */
 export interface FrameMotionRegion {
   readonly id: string;
   readonly bounds: FrameVisualBounds;
@@ -47,6 +51,12 @@ export interface FrameMotionRegion {
   readonly changedRatio: number;
 }
 
+/**
+ * The result of `analyzeRgbaFrameMotionRegions`: how many pixels changed, their share of the frame and
+ * the changed region. `regions` holds at most one entry, the bounding box of all changed pixels, and is
+ * empty when fewer than the minimum changed. `characterVisible` and `characterMotionRegionCount` repeat
+ * whether, and how many, regions were found.
+ */
 export interface FrameMotionRegionMetrics {
   readonly width: number;
   readonly height: number;
@@ -215,6 +225,25 @@ export function evaluateFrameVisualQuality(
   return { ok: failures.length === 0, failures };
 }
 
+/**
+ * Compare two RGBA8 frames of the same size and report where they differ. A pixel counts as changed when
+ * its red, green and blue differences add up to more than `deltaThreshold` (default 18 of 765); alpha is
+ * ignored. A region is reported only when at least `minRegionPixels` changed (default 0.2% of the frame,
+ * at least 4). Synchronous and CPU-only; throws a `RangeError` when a buffer is not `width * height * 4`
+ * bytes.
+ *
+ * @example
+ * ```ts
+ * import { analyzeRgbaFrameMotionRegions } from "@aura3d/engine/renderer";
+ *
+ * const width = 4, height = 4;
+ * const before = new Uint8Array(width * height * 4);
+ * const after = new Uint8Array(before);
+ * for (const pixel of [5, 6, 9, 10]) after.set([255, 255, 255, 255], pixel * 4); // a 2 x 2 block moved in
+ * const motion = analyzeRgbaFrameMotionRegions(before, after, width, height);
+ * console.log(motion.changedPixels, motion.regions[0]?.bounds.width, motion.regions[0]?.bounds.height); // 4 2 2
+ * ```
+ */
 export function analyzeRgbaFrameMotionRegions(
   previous: Uint8Array | Uint8ClampedArray,
   next: Uint8Array | Uint8ClampedArray,
