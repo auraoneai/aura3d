@@ -11,6 +11,7 @@ import { clampNumber, normalizedDirection, productionRuntimeLightDirection, quat
 import { normalize3 } from "../sceneMath.js";
 import { runtimeNodeEffectiveVisibility, runtimeNodeHandleForSceneNode } from "../app/runtimeNodes.js";
 import { sourceSceneNodeOf } from "./sceneGraph.js";
+import { setLiveLightReader } from "./liveLines.js";
 import { groups } from "../nodes/groups.js";
 import type { CollectedLight } from "@aura3d/rendering";
 import { DirectionalLight, PointLight, RectAreaLight, SpotLight, type Light } from "@aura3d/scene";
@@ -887,6 +888,9 @@ function lightControlFor(handle: object): RuntimeLightControl {
   }
   return control;
 }
+
+// helpers.lightOf reads what the light showed on its last frame (compiler/liveLines.ts).
+setLiveLightReader((handle) => runtimeLightControls.get(handle)?.shown);
 
 function assertFiniteVec3(value: unknown, field: string): AuraVec3 {
   if (!Array.isArray(value) || value.length !== 3 || !value.every((v) => typeof v === "number" && Number.isFinite(v))) {

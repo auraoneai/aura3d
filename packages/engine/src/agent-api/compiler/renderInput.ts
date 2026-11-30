@@ -19,6 +19,7 @@ import { Renderer, resolveSdfTextFrameOpacity, resolveWrinkleMapStrength, warnOn
 import { identityMat4 } from "@aura3d/scene/math";
 import { applyProductionActorAnimation, applySpecRootMotionTransform } from "./animation.js";
 import { resolveActorBoneAttachments } from "../app/actorAnimationHandle.js";
+import { publishActorPose, publishFrameCollected } from "./liveLines.js";
 import { runtimeNodeEffectiveVisibility, runtimeNodeHandleForSceneNode, runtimeNodeLodAnchor, runtimeNodeParentedTransform, runtimeNodePivotMetadata, setRuntimeQueryRenderItems, withRuntimeWorldMatrixMemo } from "../app/runtimeNodes.js";
 import { createProductionRuntimeEnvironmentFog, prd07FogRuntimeState } from "./fog.js";
 import { lodLevelVisible, lodMarkerOf } from "../lodMarkers.js";
@@ -799,6 +800,8 @@ function createProductionRuntimeRendererInputOwned(
     // Bone attachments resolve against the just-applied pose: current-frame
     // bone world matrices, before this or any later entry collects render items.
     resolveActorBoneAttachments(entry.actor.id, modelMatrix, runtimeNodes, entry.actor);
+    // helpers.skeletonOf reads the same final pose (compiler/liveLines.ts); free when nothing listens.
+    publishActorPose(runtimeNodes, entry.actor, modelMatrix);
     applyProductionActorMorphTargets(entry, currentState.morphTargets, runtimeWarnings, degrade);
     // Wrinkle detail (E1 face-rig demo): resolve morph weights through the model's hook.
     // Absent hook (or empty weights) resolves to 0 = today's rendering exactly.
@@ -1118,6 +1121,8 @@ function createProductionRuntimeRendererInputOwned(
   }
   for (const [handle, submitted] of queryItems) setRuntimeQueryRenderItems(handle, submitted);
   ownerQueryHandles.set(owner, new Set(queryItems.keys()));
+  // helpers.boxOf / lightOf / cameraOf sample here, where the frame's transforms and items are final.
+  publishFrameCollected(runtimeNodes, (handle) => queryItems.get(handle as AuraRuntimeNodeHandle));
   const result: ProductionRendererInput = {
     source,
     ...(compatibility?.source.cameraPolicy === "auto-frame" ? {} : { camera: cameraLike }),

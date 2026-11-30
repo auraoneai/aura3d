@@ -1,0 +1,208 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+
+/**
+ * three.js r187 parity, helpers: rendered checks for the live helpers (`helpers.boxOf`, `lightOf`, `cameraOf`,
+ * `skeletonOf`) and the static additions (`plane`, `hemisphereLight`, `positionalAudio`, `arrowMesh`). Frames are
+ * 160 x 160 with tone mapping off. Each test asserts on pixels read back from the canvas and on the device's live
+ * GPU buffer count, which must stay flat while a helper follows its target and drop when the helper is disposed.
+ *
+ * `parity-helpers.spec.ts` runs these on WebGL2 and `parity-helpers-webgpu.spec.ts` on WebGPU. A WebGPU run without
+ * an adapter fails; it is never skipped into a pass.
+ */
+export type Backend = "webgl2" | "webgpu";
+interface Frame { readonly rgba: string; readonly png: string }
+interface CaseResult {
+  readonly backend: string;
+  readonly frames: Readonly<Record<string, Frame>>;
+  readonly measurements: Readonly<Record<string, unknown>>;
+  readonly errors: readonly string[];
+}
+type Rgb = readonly [number, number, number];
+type Region = readonly [x0: number, y0: number, x1: number, y1: number];
+
+const SIZE = 160;
+const SHOTS = process.env.S07B_SHOT_DIR ?? join(tmpdir(), "parity-s07b-addons", "shots");
+
+/** Pixels inside a region (inclusive bounds) that satisfy a colour test. */
+function count(frame: Buffer, region: Region, match: (rgb: Rgb) => boolean): number {
+  let total = 0;
+  for (let y = region[1]; y <= region[3]; y += 1) for (let x = region[0]; x <= region[2]; x += 1) {
+    const offset = (y * SIZE + x) * 4;
+    if (match([frame[offset]!, frame[offset + 1]!, frame[offset + 2]!])) total += 1;
+  }
+  return total;
+}
+/** Bounding box of the matching pixels, or null when there are none. */
+function extent(frame: Buffer, match: (rgb: Rgb) => boolean, region: Region = [0, 0, SIZE - 1, SIZE - 1]): { x0: number; y0: number; x1: number; y1: number } | null {
+  let x0 = SIZE, y0 = SIZE, x1 = -1, y1 = -1;
+  for (let y = region[1]; y <= region[3]; y += 1) for (let x = region[0]; x <= region[2]; x += 1) {
+    const offset = (y * SIZE + x) * 4;
+    if (!match([frame[offset]!, frame[offset + 1]!, frame[offset + 2]!])) continue;
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  return x1 < 0 ? null : { x0, y0, x1, y1 };
+}
+
+const FULL: Region = [0, 0, SIZE - 1, SIZE - 1];
+const hi = 150, lo = 90;
+const yellow = ([r, g, b]: Rgb) => r > hi && g > hi && b < lo;
+const red = ([r, g, b]: Rgb) => r > hi && g < lo && b < lo;
+const green = ([r, g, b]: Rgb) => r < lo && g > hi && b < lo;
+const blue = ([r, g, b]: Rgb) => r < lo && g < lo && b > hi;
+const cyan = ([r, g, b]: Rgb) => r < lo && g > hi && b > hi;
+const magenta = ([r, g, b]: Rgb) => r > hi && g < lo && b > hi;
+const white = ([r, g, b]: Rgb) => r > 200 && g > 200 && b > 200;
+const orange = ([r, g, b]: Rgb) => r > 200 && g > 90 && g < 190 && b < 70;
+
+interface Run { readonly frames: Readonly<Record<string, Buffer>>; readonly m: Readonly<Record<string, any>> }
+
+async function run(page: Page, origin: string, id: string, backend: Backend): Promise<Run> {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  // A scene without lights gets the cold-start look (floor, lights, grade); these frames must render as authored.
+  await page.goto(`${origin}/tests/browser/parity-helpers-harness.html?a3d-cold-start-look=0`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__S07B_HELPERS__ !== undefined, undefined, { timeout: 120_000 });
+  const result = await page.evaluate(async ([caseId, requested]) => {
+    try {
+      return await window.__S07B_HELPERS__!.run(caseId!, requested as "webgl2" | "webgpu");
+    } catch (error) {
+      return { backend: "none", frames: {}, measurements: {}, errors: [error instanceof Error ? error.stack ?? error.message : String(error)] };
+    }
+  }, [id, backend] as const) as CaseResult;
+  mkdirSync(SHOTS, { recursive: true });
+  const frames: Record<string, Buffer> = {};
+  for (const [name, frame] of Object.entries(result.frames)) {
+    frames[name] = Buffer.from(frame.rgba, "base64");
+    writeFileSync(join(SHOTS, `${backend}-${id}-${name}.png`), Buffer.from(frame.png.split(",")[1]!, "base64"));
+  }
+  writeFileSync(join(SHOTS, `${backend}-${id}.json`), `${JSON.stringify(result.measurements, null, 2)}\n`);
+  expect([...result.errors, ...errors], `${backend} ${id}`).toEqual([]);
+  expect(result.backend).toBe(backend);
+  return { frames, m: result.measurements as Record<string, any> };
+}
+
+declare global {
+  interface Window { __S07B_HELPERS__?: { readonly cases: readonly string[]; run(id: string, backend: "webgl2" | "webgpu"): Promise<CaseResult> } }
+}
+
+/** Registers every rendered check for one backend. */
+export function defineHelperTests(backend: Backend): void {
+  test.describe(`parity: live helpers (${backend})`, () => {
+    test.setTimeout(300_000);
+    let server: ExampleDevServer;
+    test.beforeAll(async () => { server = await startExampleDevServer(); });
+    test.afterAll(async () => { await server.close(); });
+
+    test("a bounding-box helper follows its object, reuses one GPU buffer and frees it on dispose", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "boxFollows", backend);
+      const LEFT: Region = [0, 0, 79, SIZE - 1], RIGHT: Region = [80, 0, SIZE - 1, SIZE - 1];
+      // The outline is where the box is: left at first, right after the box moved 3 units.
+      expect(count(frames.left!, LEFT, yellow)).toBeGreaterThan(40);
+      expect(count(frames.left!, RIGHT, yellow)).toBe(0);
+      expect(count(frames.right!, RIGHT, yellow)).toBeGreaterThan(40);
+      expect(count(frames.right!, LEFT, yellow)).toBe(0);
+      // It encloses the box on screen: the yellow extent contains the blue extent.
+      for (const name of ["left", "right"] as const) {
+        const outline = extent(frames[name]!, yellow)!, body = extent(frames[name]!, blue)!;
+        expect(body, `${name}: the box is drawn`).not.toBeNull();
+        expect(outline.x0).toBeLessThanOrEqual(body.x0);
+        expect(outline.x1).toBeGreaterThanOrEqual(body.x1);
+        expect(outline.y0).toBeLessThanOrEqual(body.y0);
+        expect(outline.y1).toBeGreaterThanOrEqual(body.y1);
+        expect(outline.x1 - outline.x0).toBeLessThan(40);
+      }
+      expect(m.leftBox).toEqual({ min: [-2, -0.5, -0.5], max: [-1, 0.5, 0.5] });
+      expect(m.rightBox).toEqual({ min: [1, -0.5, -0.5], max: [2, 0.5, 0.5] });
+      // 30 moves of the target create no GPU buffer; disposing the helper releases its buffer and its pixels.
+      expect(m.duringMin).toBe(m.mounted);
+      expect(m.duringMax).toBe(m.mounted);
+      expect(m.after).toBeLessThan(m.mounted);
+      expect(m.stillRegistered).toBe(false);
+      expect(count(frames.gone!, FULL, yellow)).toBe(0);
+      expect(count(frames.gone!, FULL, blue)).toBeGreaterThan(100);
+    });
+
+    test("light, camera and static glyphs draw where their source is and follow it", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "glyphs", backend);
+      const first = frames.first!, second = frames.second!;
+      const TOP_LEFT: Region = [0, 0, 53, 82], TOP_RIGHT: Region = [106, 0, 159, 60], CENTRE: Region = [54, 50, 105, 108];
+      const BOTTOM_LEFT: Region = [0, 110, 53, 159], BOTTOM_MID: Region = [54, 110, 105, 159], BOTTOM_RIGHT: Region = [106, 110, 159, 159];
+      // Spot light: a red cone in the light's own colour, only in its region.
+      expect(count(first, TOP_LEFT, red)).toBeGreaterThan(40);
+      expect(count(first, FULL, red)).toBe(count(first, TOP_LEFT, red));
+      // Point light: a green wire sphere of radius 0.5 (about 27 px across).
+      const bulb = extent(first, green, TOP_RIGHT)!;
+      expect(bulb).not.toBeNull();
+      expect(bulb.x1 - bulb.x0).toBeGreaterThan(22);
+      expect(bulb.x1 - bulb.x0).toBeLessThan(34);
+      // Camera frustum in the centre.
+      expect(count(first, CENTRE, yellow)).toBeGreaterThan(60);
+      // Static glyphs: plane (cyan), hemisphere (white above magenta), audio cones, arrow with a solid head.
+      expect(count(first, BOTTOM_LEFT, cyan)).toBeGreaterThan(60);
+      const sky = extent(first, white, BOTTOM_MID)!, ground = extent(first, magenta, BOTTOM_MID)!;
+      expect(sky).not.toBeNull();
+      expect(ground).not.toBeNull();
+      expect(sky.y0).toBeLessThan(ground.y0);
+      expect(sky.y1).toBeLessThan(ground.y1);
+      expect(count(first, BOTTOM_RIGHT, green)).toBeGreaterThan(15);
+      expect(count(first, BOTTOM_RIGHT, yellow)).toBeGreaterThan(10);
+      // The arrow head is a filled cone: far more orange pixels than a 1 px line of the same height.
+      const head = extent(first, orange, [54, 0, 105, 26])!;
+      expect(head).not.toBeNull();
+      expect(count(first, [54, 0, 105, 26], orange)).toBeGreaterThan(2.5 * (head.y1 - head.y0 + 1));
+      expect(head.x1 - head.x0).toBeGreaterThanOrEqual(8);
+
+      // Second frame: the lamp moved up 0.6 (about 16 px), the bulb is hidden, the camera moved right 0.6.
+      const lampBefore = extent(first, red)!, lampAfter = extent(second, red)!;
+      expect(lampBefore.y0 - lampAfter.y0).toBeGreaterThanOrEqual(12);
+      expect(lampBefore.y0 - lampAfter.y0).toBeLessThanOrEqual(21);
+      expect(m.lampBefore.max[1]).toBeCloseTo(2, 3);
+      expect(m.lampAfter.max[1]).toBeCloseTo(2.6, 3);
+      expect(count(second, TOP_RIGHT, green)).toBe(0);
+      expect(m.bulbSegments).toBe(0);
+      const frustumBefore = extent(first, yellow, CENTRE)!, frustumAfter = extent(second, yellow, [54, 50, 130, 108])!;
+      expect(frustumAfter.x1 - frustumBefore.x1).toBeGreaterThanOrEqual(10);
+      expect(m.frustum.max[0]).toBeGreaterThan(0.9);
+      // Following the sources created no GPU buffer; disposing the three helpers released theirs.
+      expect(m.moved).toBe(m.mounted);
+      expect(m.after).toBeLessThan(m.mounted);
+    });
+
+    test("a skeleton helper follows a skinned, animated glTF model", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "skeleton", backend);
+      // A bone line runs from blue at the joint to green at its parent: no red, and saturated green + blue.
+      // The soldier's own pixels are dark brown (red is their largest channel), so they never match.
+      const pure = (rgb: Rgb) => rgb[0] < 40 && rgb[1] + rgb[2] > 200 && (rgb[1] > 200 || rgb[2] > 200 || (rgb[1] > 80 && rgb[2] > 80));
+      // Empty until the model has loaded, then one segment per bone that has a parent bone.
+      expect(m.emptyBeforeLoad).toBe(0);
+      expect(m.segments).toBeGreaterThan(40);
+      // The bone lines pass through the hand the engine tracks from the same pose, on every animated frame.
+      expect(m.handSpread, "the Run clip moves the hand").toBeGreaterThan(0.15);
+      expect(m.handErrorMax).toBeLessThan(1e-4);
+      expect(m.handErrorAfterMove).toBeLessThan(1e-4);
+      // Moving the model moves the skeleton by the same amount.
+      // Moving the model 0.9 along x moves the skeleton with it (the pose advances one frame between the
+      // two captures, so the box edges differ by the move plus a limb swing); its height stays the model's.
+      expect(m.moved.min[0] - m.centred.min[0]).toBeGreaterThan(0.6);
+      expect(m.moved.min[0] - m.centred.min[0]).toBeLessThan(1.2);
+      expect(m.moved.max[1]).toBeGreaterThan(1.2);
+      expect(m.moved.max[1]).toBeLessThan(1.8);
+      // Drawn over the mesh, in three's blue-to-green bone gradient, over the body in both frames.
+      const running = extent(frames.running!, pure)!, shifted = extent(frames.shifted!, pure)!;
+      expect(count(frames.running!, FULL, pure)).toBeGreaterThan(150);
+      // Head to foot: the 1.8 unit model is about 95 px tall in this view and the bones span most of it.
+      expect(running.y1 - running.y0).toBeGreaterThan(55);
+      expect(shifted.x0 - running.x0).toBeGreaterThan(18);
+      expect(count(frames.hidden!, FULL, pure)).toBe(0);
+      // 30 animated frames reuse one GPU buffer; disposing the helper releases it.
+      expect(m.duringMin).toBe(m.mounted);
+      expect(m.duringMax).toBe(m.mounted);
+      expect(m.after).toBeLessThan(m.mounted);
+    });
+  });
+}
