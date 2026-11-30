@@ -184,6 +184,20 @@ function decodeAscii(bytes: Uint8Array): string {
   return text;
 }
 
+/**
+ * Radiance HDR (`.hdr`, RGBE) inspector, also exported as `HDRLoader`. `loadBytes(uri, bytes)` decodes the
+ * whole image and returns its size, exposure, brightest channel value and the number of pixels above 1.0,
+ * but not the pixels. It accepts the `#?RADIANCE` and `#?RGBE` signatures, flat and run-length-encoded
+ * scanlines, a `-Y`/`+Y` then `-X`/`+X` resolution line and sides up to 16384, and throws on anything else. `load(uri)` only
+ * checks that the file exists on disk (Node only).
+ *
+ * @example
+ * import { HDRLoader } from "@aura3d/engine/assets";
+ *
+ * const bytes = new Uint8Array(await (await fetch("/env/studio.hdr")).arrayBuffer());
+ * const report = new HDRLoader().loadBytes("/env/studio.hdr", bytes);
+ * console.log(report.width, report.height, report.maxChannel, report.overbrightPixelCount);
+ */
 export class HDRLoaderThreeCompat {
   load(uri: string) {
     return createThreeCompatFileLoaderDiagnostic("HDRLoaderThreeCompat", uri, { warnings: ["RGBE HDR decoded to linear float environment before PMREM."] });

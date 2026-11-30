@@ -1,12 +1,29 @@
+/**
+ * A directed graph of "owner depends on dependency" edges between asset ids, used to decide release order and
+ * to reject cycles. An edge added twice is counted twice and must be removed twice. A node with no edges left
+ * is forgotten.
+ *
+ * @example
+ * import { AssetDependencyGraph } from "@aura3d/engine/assets";
+ *
+ * const graph = new AssetDependencyGraph();
+ * graph.addDependency("scene", "mesh");
+ * graph.addDependency("mesh", "texture");
+ * console.log(graph.releaseOrder("scene"));   // ["texture", "mesh", "scene"]
+ * console.log(graph.dependentsOf("texture")); // ["mesh"]
+ * graph.addDependency("texture", "scene");    // throws: Asset dependency cycle detected
+ */
 export class AssetDependencyGraph {
   private readonly outgoing = new Map<string, Map<string, number>>();
   private readonly incoming = new Map<string, Map<string, number>>();
 
+  /** Register an id with no edges. Does nothing if the id is already known. */
   addNode(id: string): void {
     this.outgoing.get(id) ?? this.outgoing.set(id, new Map());
     this.incoming.get(id) ?? this.incoming.set(id, new Map());
   }
 
+  /** Record that `ownerId` depends on `dependencyId`. Throws if the two are the same id or the edge would close a cycle. */
   addDependency(ownerId: string, dependencyId: string): void {
     if (ownerId === dependencyId || this.dependsOn(dependencyId, ownerId)) {
       throw new Error(`Asset dependency cycle detected: ${ownerId} -> ${dependencyId}`);
@@ -41,14 +58,17 @@ export class AssetDependencyGraph {
     return true;
   }
 
+  /** Ids that `id` depends on directly. */
   dependenciesOf(id: string): readonly string[] {
     return [...(this.outgoing.get(id)?.keys() ?? [])];
   }
 
+  /** Ids that depend on `id` directly. */
   dependentsOf(id: string): readonly string[] {
     return [...(this.incoming.get(id)?.keys() ?? [])];
   }
 
+  /** Delete a node and every edge touching it, whatever their counts. */
   remove(id: string): void {
     for (const dependency of this.dependenciesOf(id)) {
       this.incoming.get(dependency)?.delete(id);
@@ -64,6 +84,7 @@ export class AssetDependencyGraph {
     this.incoming.delete(id);
   }
 
+  /** `rootId` and everything it depends on, transitively, ordered so each id comes after its own dependencies and `rootId` is last. */
   releaseOrder(rootId: string): readonly string[] {
     const visited = new Set<string>();
     const order: string[] = [];

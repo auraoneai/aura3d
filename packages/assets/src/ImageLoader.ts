@@ -3,6 +3,10 @@ import { MAX_BROWSER_IMAGE_BYTES, assertBrowserImageDimensions, inspectBrowserIm
 import type { LoadContext } from "./LoadContext";
 import { AssetIntegrityError, AssetPolicyError, AssetSizeError, fetchBytes } from "./LoaderFetch";
 
+/**
+ * A decoded image: its resolved `url`, pixel size, and the `ImageBitmap` (or `HTMLImageElement` where
+ * `createImageBitmap` is missing) that holds the pixels. The loader that produced it closes the source on dispose.
+ */
 export interface ImageAsset {
   readonly url: string;
   readonly width: number;
@@ -10,6 +14,20 @@ export interface ImageAsset {
   readonly source: ImageBitmap | HTMLImageElement;
 }
 
+/**
+ * Asset loader of type `"image"` for PNG, JPEG, WebP, GIF and AVIF URLs and `data:image/` URIs. It downloads
+ * the bytes under the request policy (64 MiB cap), then decodes them with `createImageBitmap`, or an
+ * `HTMLImageElement` as a fallback. Images over 32 megapixels are rejected. Browser only.
+ *
+ * @example
+ * import { AssetManager, ImageLoader, type ImageAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new ImageLoader({ requireInspectableDimensions: true }));
+ * const image = await manager.load<ImageAsset>("/textures/logo.png");
+ * console.log(image.value.width, image.value.height);
+ * await image.release(); // the last reference: closes the ImageBitmap
+ */
 export class ImageLoader implements AssetLoader<ImageAsset> {
   readonly type = "image";
   private readonly requireInspectableDimensions: boolean;

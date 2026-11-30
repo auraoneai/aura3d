@@ -15,6 +15,11 @@ import { AssetRegistry } from "./AssetRegistry";
 import { LoadContext } from "./LoadContext";
 import { isNonRetryableAssetError, type AssetTransportTracker } from "./LoaderFetch";
 
+/**
+ * Defaults for an {@link AssetManager}: a `baseUrl` that relative URLs resolve against, the transport policy
+ * applied to every root load, and the retry count and delay (both default to 0) used when a load fails for a
+ * reason that a retry could fix.
+ */
 export interface AssetManagerOptions extends AssetRequestOptions {
   readonly baseUrl?: string;
   readonly retries?: number;
@@ -23,6 +28,11 @@ export interface AssetManagerOptions extends AssetRequestOptions {
   readonly maxDependencyDepth?: number;
 }
 
+/**
+ * Per-load settings for {@link AssetManager.load}. They override the manager defaults field by field. `type`
+ * selects a loader directly, `format` names the representation of an extensionless URL, `signal` cancels
+ * this caller's wait, and `onProgress` receives byte counts.
+ */
 export interface AssetLoadOptions extends AssetRequestOptions {
   readonly type?: string;
   readonly format?: AssetLoadRequest["format"];
@@ -53,9 +63,28 @@ interface Flight {
   holdReleased: boolean;
 }
 
+/**
+ * Loads assets through registered loaders and hands back reference-counted {@link AssetHandle}s. Loads of the
+ * same URL with the same loader, format and request policy share one in-flight request and one cached handle,
+ * but only when sharing is safe: `credentials: "omit"` or an explicit `securityContext`. Every `load` returns
+ * a reference the caller must release. The last release disposes the asset and releases its dependencies.
+ *
+ * @example
+ * import { AssetManager, ImageLoader, TextureLoader, type TextureDescriptorAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ baseUrl: "/assets/", credentials: "omit", retries: 2, retryDelayMs: 250 });
+ * manager.register(new ImageLoader());
+ * manager.register(new TextureLoader());
+ * const texture = await manager.load<TextureDescriptorAsset>("textures/crate.png", { type: "texture" });
+ * console.log(texture.value.width, texture.value.height);
+ * await manager.release(texture); // the last reference: closes the bitmap
+ */
 export class AssetManager {
+  /** The loaders this manager can choose from. */
   readonly registry = new AssetRegistry();
+  /** Settled and in-flight handles, keyed by opaque request identities. */
   readonly cache = new AssetCache();
+  /** Which live handle ids depend on which, as recorded when each load finished. */
   readonly dependencies = new AssetDependencyGraph();
 
   private readonly baseUrl: string;
@@ -89,10 +118,16 @@ export class AssetManager {
     this.maxDependencyDepth = maxDependencyDepth;
   }
 
+  /** Register a loader. Throws if its `type` is already registered. */
   register(loader: AssetLoader): void {
     this.registry.register(loader);
   }
 
+  /**
+   * Load `url` and return a retained handle. Rejects with {@link AssetLoadError} when no loader matches, the
+   * load is aborted, a dependency cycle or the depth limit is hit, or the loader fails after its retries.
+   * Aborting cancels the underlying request only when no other caller is waiting on it.
+   */
   async load<T = unknown>(url: string, options: AssetLoadOptions = {}): Promise<AssetHandle<T>> {
     const tracker = options.transportTracker;
     const releaseRoot = tracker?.begin();

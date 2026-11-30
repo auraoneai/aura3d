@@ -3,6 +3,10 @@ import { MAX_BROWSER_IMAGE_BYTES, assertBrowserImageDimensions, inspectBrowserIm
 import { AssetPolicyError, fetchBytes, type AuraLoaderProgress } from "./LoaderFetch";
 import { LoadContext } from "./LoadContext";
 
+/**
+ * Decode settings passed to `createImageBitmap` by {@link ImageBitmapLoader}. All default to the browser's
+ * own defaults, with `imageOrientation` `"from-image"` unless `flipY` is true.
+ */
 export interface ImageBitmapLoaderOptions {
   /** Used only when imageOrientation was not explicitly supplied. */
   readonly flipY?: boolean;
@@ -14,10 +18,25 @@ export interface ImageBitmapLoaderOptions {
   readonly requireInspectableDimensions?: boolean;
 }
 
+/** Request policy for one {@link ImageBitmapLoader} load: every {@link AssetRequestOptions} field plus a `signal` that cancels it. */
 export interface ImageBitmapLoadRequest extends AssetRequestOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * Fetches an image under the asset request policy and decodes it straight to an `ImageBitmap`, with
+ * three.js-style `load` callbacks or a promise from `loadAsync`. The caller owns the bitmap and must
+ * `close()` it. Requires `createImageBitmap`, caps downloads at 64 MiB and rejects images over 32 megapixels.
+ *
+ * @example
+ * import { ImageBitmapLoader } from "@aura3d/engine/assets";
+ *
+ * const loader = new ImageBitmapLoader({ flipY: true, premultiplyAlpha: "none" }).setPath("/textures/");
+ * const bitmap = await loader.loadAsync("crate.png");
+ * const canvas = document.querySelector("canvas")!;
+ * canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+ * bitmap.close();
+ */
 export class ImageBitmapLoader {
   path = "";
   withCredentials = false;

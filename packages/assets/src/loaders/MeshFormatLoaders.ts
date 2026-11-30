@@ -42,12 +42,21 @@ export interface NativeMeshData {
   readonly groups?: readonly { readonly name: string; readonly start: number; readonly count: number }[];
   readonly diagnostics: readonly string[];
 }
+/**
+ * A parsed PLY file. The render arrays come from the `vertex` element (`x y z`, optional `nx ny nz`, `u v` or
+ * `s t` or `texture_u texture_v`, `red green blue` and `alpha`) and from the `face` element's index list.
+ * `elements` keeps every declared property of every element, including ones the render arrays do not use.
+ */
 export interface PlyMeshData extends NativeMeshData {
   readonly format: "ascii" | "binary_little_endian" | "binary_big_endian";
   readonly version: "1.0";
   /** All declared scalar and list properties, including unknown elements. */
   readonly elements: Readonly<Record<string, PlyElementData>>;
 }
+/**
+ * A parsed STL file. Each facet becomes three unshared vertices that carry the facet normal. `groups` has one
+ * entry per ASCII `solid` (or one named `"binary"`), and `attributes` holds the 16-bit attribute word of each binary facet.
+ */
 export interface StlMeshData extends NativeMeshData {
   readonly format: "ascii" | "binary";
   readonly attributes: Uint16Array;
@@ -170,6 +179,21 @@ function readBinary(view: DataView, offset: number, type: ScalarType, little: bo
   }
 }
 
+/**
+ * Parses PLY 1.0 in ASCII, binary little-endian or binary big-endian form. Polygons are triangulated, as a fan
+ * when that is valid and by ear clipping otherwise, and a file with no faces becomes a point list. Colours are
+ * normalised to 0 to 1. Unknown elements and properties are kept in `elements` and named in `diagnostics`.
+ * A malformed header, a value out of range for its type, trailing data or a breached limit throws an `Error`
+ * whose message starts with a `PLY_` or `MESH_` code. Synchronous.
+ *
+ * @example
+ * import { parsePLY } from "@aura3d/engine/assets";
+ *
+ * const mesh = parsePLY(await (await fetch("/scans/statue.ply")).arrayBuffer(), { maxElements: 500_000 });
+ * console.log(mesh.format, mesh.topology, mesh.positions.length / 3, mesh.indices.length / 3);
+ * if (mesh.colors) console.log("first vertex colour", mesh.colors.subarray(0, 4));
+ * for (const note of mesh.diagnostics) console.warn(note);
+ */
 export function parsePLY(input: ArrayBuffer | Uint8Array | string, options: MeshImportLimits = {}): PlyMeshData {
   const limits = limitsWithDefaults(options);
   const bytes = bytesOf(input, limits.maxFileBytes);
@@ -409,6 +433,20 @@ function normalizeNormal(normal: readonly number[], vertices: readonly (readonly
   const length = Math.hypot(...normal);
   return length > 0 && Number.isFinite(length) ? [normal[0]! / length, normal[1]! / length, normal[2]! / length] : triangleNormal(vertices[0]!, vertices[1]!, vertices[2]!);
 }
+/**
+ * Parses binary STL, recognised when the file is exactly 84 bytes plus 50 per declared facet, and otherwise
+ * ASCII STL with one or more `solid` blocks. A zero facet normal is recomputed from the vertices and noted in
+ * `diagnostics`. Binary attribute words are returned but not interpreted as colour. Bad syntax, a non-finite
+ * number, a file with no facets or a breached limit throws an `Error` whose message starts with an `STL_` or
+ * `MESH_` code. Synchronous. Coordinates keep the file's units.
+ *
+ * @example
+ * import { parseSTL } from "@aura3d/engine/assets";
+ *
+ * const text = "solid tri\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid tri\n";
+ * const mesh = parseSTL(text);
+ * console.log(mesh.format, mesh.positions.length / 3, mesh.groups); // "ascii" 3 [{ name: "tri", start: 0, count: 3 }]
+ */
 export function parseSTL(input: ArrayBuffer | Uint8Array | string, options: MeshImportLimits = {}): StlMeshData {
   const limits = limitsWithDefaults(options);
   const bytes = bytesOf(input, limits.maxFileBytes);
@@ -628,10 +666,40 @@ abstract class NativeMeshLoader implements AssetLoader<GLTFAsset> {
     if (this.owned.has(asset)) { this.owned.delete(asset); this.gltfLoader.dispose(asset); }
   }
 }
+/**
+ * Asset loader of type `"ply"` for URLs ending in `.ply`. It downloads the file (64 MiB by default), runs
+ * {@link parsePLY} and wraps the mesh as a {@link GLTFAsset} with one default material. PLY data the render
+ * asset does not carry is listed in `loaderDiagnostics.unsupportedFeatures`. A mesh whose render buffers
+ * exceed 32 MiB rejects with `MESH_ADAPTER_LIMIT`. `parse` exposes the parser with this loader's limits.
+ *
+ * @example
+ * import { AssetManager, PLYLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager();
+ * manager.register(new PLYLoader());
+ * const scan = await manager.load<GLTFAsset>("/scans/statue.ply");
+ * console.log(scan.value.meshes.length, scan.value.loaderDiagnostics.unsupportedFeatures);
+ * await scan.release();
+ */
 export class PLYLoader extends NativeMeshLoader {
   readonly type = "ply";
   parse(bytes: ArrayBuffer | Uint8Array | string): PlyMeshData { return parsePLY(bytes, this.limits); }
 }
+/**
+ * Asset loader of type `"stl"` for URLs ending in `.stl`. It downloads the file (64 MiB by default), runs
+ * {@link parseSTL} and wraps the mesh as a {@link GLTFAsset} with one default material, one mesh per non-empty
+ * solid. A mesh whose render buffers exceed 32 MiB rejects with `MESH_ADAPTER_LIMIT`. `parse` exposes the
+ * parser with this loader's limits.
+ *
+ * @example
+ * import { AssetManager, STLLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager();
+ * manager.register(new STLLoader(undefined, { maxFileBytes: 16 * 1024 * 1024 }));
+ * const part = await manager.load<GLTFAsset>("/parts/bracket.stl");
+ * console.log(part.value.meshes.length, part.value.loaderDiagnostics.features);
+ * await part.release();
+ */
 export class STLLoader extends NativeMeshLoader {
   readonly type = "stl";
   parse(bytes: ArrayBuffer | Uint8Array | string): StlMeshData { return parseSTL(bytes, this.limits); }

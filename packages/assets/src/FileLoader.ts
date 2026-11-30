@@ -8,11 +8,28 @@ import { fetchBytes, type AuraLoaderProgress } from "./LoaderFetch.js";
 import { mergeAssetRequestOptions, type AssetRequestOptions } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
 
+/**
+ * How {@link FileLoader} decodes a response: `"arraybuffer"` or `""` give the raw bytes, `"text"` a UTF-8
+ * string, `"json"` the parsed JSON, `"blob"` a `Blob`, and `"document"` a parsed XML or HTML `Document` (browser only).
+ */
 export type FileLoaderResponseType = "" | "arraybuffer" | "blob" | "document" | "json" | "text";
+/** Request policy for {@link FileLoader} and {@link DataTextureLoader}: every {@link AssetRequestOptions} field plus a `signal` that cancels the request. */
 export interface FileLoaderOptions extends AssetRequestOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * Fetches one URL and decodes it according to `responseType` (default `"arraybuffer"`), using the same
+ * origin, size and integrity policy as the other loaders. `load` takes three.js-style callbacks and also
+ * returns the promise. `loadAsync` takes only a progress callback. Nothing is cached: each call is a new request.
+ *
+ * @example
+ * import { FileLoader } from "@aura3d/engine/assets";
+ *
+ * const loader = new FileLoader<{ levels: string[] }>().setResponseType("json").setPath("/data/");
+ * const manifest = await loader.loadAsync("levels.json", (progress) => console.log(progress.loaded, progress.total));
+ * console.log(manifest.levels.length);
+ */
 export class FileLoader<T = unknown> {
   /** three's `loader.responseType` — default `""` mirrors three's ArrayBuffer. */
   responseType: FileLoaderResponseType = "arraybuffer";
@@ -77,6 +94,7 @@ export class FileLoader<T = unknown> {
     return pending;
   }
 
+  /** Fetch `path + url` and resolve with the decoded response. `options` override `requestOptions` field by field, and header sets are merged by name. */
   loadAsync(url: string, onProgress?: (progress: AuraLoaderProgress) => void, options: FileLoaderOptions = {}): Promise<T> {
     return this.loadUrl(url, onProgress, options);
   }

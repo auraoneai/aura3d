@@ -18,6 +18,10 @@ export function ktx2TargetToTextureFormat(format: KTX2BasisTargetFormat): Textur
   return format;
 }
 
+/**
+ * Settings for {@link transcodeKTX2BasisTexture}: the GPU format to produce, where the Basis transcoder files
+ * are served from, and how the work is scheduled and cancelled.
+ */
 export interface KTX2BasisTextureTranscoderOptions {
   /**
    * GPU target chosen by `selectKTX2TargetFormat` (or `"rgba8"` for the
@@ -326,6 +330,17 @@ async function loadBasisModuleNode(signal: AbortSignal, cleanup: BasisModuleClea
  * same-origin worker pool; elsewhere it runs on the calling thread via the vendored
  * module — either way the bytes come from `transcoderUrl`/`vendor/basis`, never
  * a CDN. `maxDimension` skips too-large mip levels during transcode.
+ *
+ * The input must start with the KTX2 identifier and be at most 64 MiB, or the call rejects. For a target
+ * other than `"rgba8"` the result also carries an RGBA8 copy in `fallbackData` unless `includeFallback` is `false`.
+ *
+ * @example
+ * import { selectKTX2TargetFormat, transcodeKTX2BasisTexture } from "@aura3d/engine/assets";
+ *
+ * const bytes = new Uint8Array(await (await fetch("/textures/rock.ktx2")).arrayBuffer());
+ * const targetFormat = selectKTX2TargetFormat({ astc: false, bptc: true, etc2: false, s3tc: true, s3tcSrgb: true }, "uastc", true, "srgb");
+ * const texture = await transcodeKTX2BasisTexture(bytes, { targetFormat, colorSpace: "srgb", maxDimension: 4096, transcoderUrl: "/aura-decoders/basis/" });
+ * console.log(texture.width, texture.height, texture.format, texture.mipLevels?.length);
  */
 export async function transcodeKTX2BasisTexture(
   bytes: Uint8Array,
@@ -412,6 +427,10 @@ export interface CompressedTextureDecoderProbes {
   readonly gpuCompressedFormats?: readonly string[];
 }
 
+/**
+ * Which decoders {@link ensureCompressedTextureSupport} should check. Meshopt and KTX2 default to on and Draco
+ * to off. `targetFormat` (default `"etc2-rgba8unorm"`) is reported back when no GPU capability list is given.
+ */
 export interface CompressedTextureSupportRequest {
   readonly draco?: boolean;
   readonly meshopt?: boolean;
@@ -421,12 +440,17 @@ export interface CompressedTextureSupportRequest {
   readonly basePath?: string;
 }
 
+/** The result for one decoder: whether it was asked for, whether its probe found it, and a sentence explaining the outcome. */
 export interface CompressedTextureDecoderStatus {
   readonly requested: boolean;
   readonly available: boolean;
   readonly detail: string;
 }
 
+/**
+ * The report from {@link ensureCompressedTextureSupport}: one status per decoder, the GPU capability tokens
+ * that were supplied, and the KTX2 target a UASTC sRGB texture would be transcoded to (`"rgba8"` when KTX2 is off or not found).
+ */
 export interface CompressedTextureSupportDiagnostics {
   readonly schema: "a3d-compressed-texture-support";
   readonly draco: CompressedTextureDecoderStatus;
@@ -443,6 +467,16 @@ export interface CompressedTextureSupportDiagnostics {
  * `chosenKtx2Target` goes through `selectKTX2TargetFormat` whenever real GPU
  * capability tokens are provided; with no GPU info it reports the requested
  * target unchanged.
+ *
+ * @example
+ * import { ensureCompressedTextureSupport } from "@aura3d/engine/assets";
+ *
+ * const report = await ensureCompressedTextureSupport(
+ *   { draco: true, basePath: "/aura-decoders/" },
+ *   { gpuCompressedFormats: ["bptc", "s3tc"] }
+ * );
+ * if (!report.draco.available) console.warn(report.draco.detail);
+ * console.log(report.chosenKtx2Target); // "bc7-rgba-unorm" when the Basis transcoder is found
  */
 export async function ensureCompressedTextureSupport(
   request: CompressedTextureSupportRequest = {},

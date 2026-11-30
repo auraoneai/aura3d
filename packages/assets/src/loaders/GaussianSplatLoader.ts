@@ -12,10 +12,17 @@ import { decodeCompressedPly, decodeKSplat } from "./SplatCodecs";
  * The arrays below are owned by the returned object and are never views into the input.
  */
 export type GaussianSplatFormat = "ply" | "splat" | "ksplat" | "spz" | "gltf" | "glb";
+/** Spherical-harmonic degree of a splat cloud. Degree 0 is flat colour, and each higher degree adds view-dependent coefficients, up to 4. */
 export type GaussianSplatDegree = 0 | 1 | 2 | 3 | 4;
+/** Colour space of the splat colours: display-referred sRGB or linear, both with Rec. 709 primaries. */
 export type GaussianSplatColorSpace = "srgb_rec709_display" | "lin_rec709_display";
 type SplatMatrix = readonly [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
 type SplatBounds = { readonly min: readonly [number, number, number]; readonly max: readonly [number, number, number] };
+/**
+ * A decoded Gaussian splat cloud as flat `Float32Array`s the caller owns: positions, linear scales, unit
+ * quaternions, base colours and opacities from 0 to 1, with `count` entries each. glTF sources can add
+ * per-node `instances` and further clouds in `additionalClouds`.
+ */
 export interface GaussianSplatData {
   readonly count: number;
   readonly positions: Float32Array;
@@ -60,6 +67,10 @@ export interface GaussianSplatData {
 
 /** Codec callbacks return a single uninstanced cloud; the loader copies and validates its arrays. */
 export type GaussianSplatCodec = (bytes: Uint8Array, options: GaussianSplatParseOptions) => Promise<GaussianSplatData> | GaussianSplatData;
+/**
+ * Limits and hooks for {@link parseGaussianSplat}. By default a cloud may have 2,000,000 points and use 512 MiB
+ * of input and 512 MiB decoded. `resolveUri` supplies external glTF buffers, and `codecs` replaces a bundled decoder.
+ */
 export interface GaussianSplatParseOptions {
   readonly maxPoints?: number;
   readonly maxInputBytes?: number;
@@ -119,7 +130,20 @@ function allocate(count: number, degree: GaussianSplatDegree, format: GaussianSp
     metadata: { format, colorSpace }
   };
 }
-/** Validate all values, normalize rotations in place, and return conservative bounds. Built-in parsers own their arrays. */
+/**
+ * Validate all values, normalize rotations in place, and return conservative bounds. Built-in parsers own their arrays.
+ *
+ * @example
+ * import { validateGaussianSplat } from "@aura3d/engine/assets";
+ *
+ * const cloud = validateGaussianSplat({
+ *   count: 1, shDegree: 0,
+ *   positions: new Float32Array([0, 1, 0]), scales: new Float32Array([0.1, 0.1, 0.1]),
+ *   rotations: new Float32Array([0, 0, 0, 2]), colors: new Float32Array([1, 0.5, 0]), opacities: new Float32Array([1]),
+ *   metadata: { format: "splat", colorSpace: "srgb_rec709_display" }
+ * });
+ * console.log(cloud.rotations[3], cloud.bounds.min); // 1, about [-0.3, 0.7, -0.3]
+ */
 export function validateGaussianSplat(data: MutableSplat, options: GaussianSplatParseOptions = {}): GaussianSplatData {
   if (![0, 1, 2, 3, 4].includes(data.shDegree)) throw new RangeError("invalid spherical-harmonic degree");
   checkAllocation(data.count, data.shDegree, options);
@@ -824,7 +848,22 @@ async function decodeSplatWithCodec(bytes: Uint8Array, format: "spz" | "ksplat" 
   return validateGaussianSplat({ ...result, positions: new Float32Array(result.positions), scales: new Float32Array(result.scales), rotations: new Float32Array(result.rotations), colors: new Float32Array(result.colors), opacities: new Float32Array(result.opacities), ...(result.sphericalHarmonics ? { sphericalHarmonics: new Float32Array(result.sphericalHarmonics) } : {}) }, options);
 }
 
-/** Parse a supported splat payload, using explicitly supplied codecs where needed. */
+/**
+ * Parse a supported splat payload, using explicitly supplied codecs where needed.
+ *
+ * Formats: `"ply"` (the 3DGS property layout in ASCII or binary, and chunk-quantized PLY), `"splat"` (32-byte
+ * records), `"ksplat"`, `"spz"` (versions 1 to 4) and `"gltf"`/`"glb"` with `KHR_gaussian_splatting`
+ * primitives. Animated, skinned or meshopt-compressed splat data in glTF, and any malformed or over-limit
+ * input, reject with an error.
+ *
+ * @example
+ * import { parseGaussianSplat } from "@aura3d/engine/assets";
+ *
+ * const bytes = await (await fetch("/splats/garden.splat")).arrayBuffer();
+ * const cloud = await parseGaussianSplat(bytes, "splat", { maxPoints: 1_000_000 });
+ * console.log(cloud.count, cloud.shDegree, cloud.bounds.min, cloud.bounds.max);
+ * console.log(cloud.positions.length === cloud.count * 3, cloud.metadata.colorSpace);
+ */
 export async function parseGaussianSplat(input: ArrayBuffer | Uint8Array, format: GaussianSplatFormat, options: GaussianSplatParseOptions = {}): Promise<GaussianSplatData> {
   checkAbort(options.signal);
   const bytes = asBytes(input);
@@ -861,7 +900,20 @@ function splatFormat(url: string, explicit?: string): GaussianSplatFormat | unde
   return candidate && ["ply", "splat", "ksplat", "spz", "gltf", "glb"].includes(candidate) ? candidate as GaussianSplatFormat : undefined;
 }
 
-/** AssetManager-compatible loader. Document and dependent buffers use the shared integrity and transport policy. */
+/**
+ * AssetManager-compatible loader. Document and dependent buffers use the shared integrity and transport policy.
+ *
+ * Asset type `"gaussian-splat"`. Without an explicit type it only claims `.splat`, `.spz` and `.ksplat` URLs,
+ * so PLY and glTF files go to their mesh loaders unless the request names this type. `load(url)` also works
+ * on its own, without a manager.
+ *
+ * @example
+ * import { GaussianSplatLoader } from "@aura3d/engine/assets";
+ *
+ * const loader = new GaussianSplatLoader({ maxPoints: 1_500_000 });
+ * const cloud = await loader.load("/splats/garden.spz", { credentials: "omit" });
+ * console.log(cloud.count, cloud.metadata.format, cloud.metadata.version);
+ */
 export class GaussianSplatLoader implements AssetLoader<GaussianSplatData> {
   readonly type = "gaussian-splat";
   constructor(readonly options: GaussianSplatParseOptions = {}) {}
