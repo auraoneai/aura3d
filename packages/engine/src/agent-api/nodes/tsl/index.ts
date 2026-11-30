@@ -177,9 +177,6 @@ const tslCore = {
   Fn,
   If,
   Loop,
-  ...tslMath,
-  ...tslAccessors,
-  ...tslUtils,
   /** `tsl.compile(options)`: the generated GLSL and WGSL, uniform list and `material.custom` spec for a node material. */
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */
@@ -191,12 +188,26 @@ const PROBES: ReadonlySet<string> = new Set([
   "then", "toJSON", "constructor", "asymmetricMatch", "$$typeof", "nodeType", "inspect", "toString", "valueOf", "__esModule", "prototype", "length", "name", "tagName"
 ]);
 
+type TslCoreMembers = typeof tslCore;
+type TslMathMembers = typeof tslMath;
+type TslAccessorMembers = typeof tslAccessors;
+type TslUtilMembers = typeof tslUtils;
+
 /**
- * The `tsl` namespace. Reading a name that is not part of the supported subset
- * (for example `triplanarTexture`, `viewportUV`, `storage`) throws
+ * The type of the `tsl` namespace: the original subset plus the math, accessor and utility members. It is an
+ * interface that extends the four parts, and not one object built with spreads, so that each member keeps its
+ * description and example in the published declarations. It is local to this module: read it as `typeof tsl`.
+ */
+interface TslNamespace extends TslCoreMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers {}
+
+const tslAll: TslNamespace = { ...tslCore, ...tslMath, ...tslAccessors, ...tslUtils };
+
+/**
+ * The `tsl` namespace. Reading a name that is not part of the supported set
+ * (for example `triplanarTexture`, `pmremTexture`, `storage`) throws
  * `tsl-unsupported-node` so a ported graph fails loudly at authoring time.
  */
-export const tsl: typeof tslCore = new Proxy(tslCore, {
+export const tsl: TslNamespace = new Proxy(tslAll, {
   get(target, property, receiver) {
     if (typeof property === "symbol" || property in target || PROBES.has(property)) return Reflect.get(target, property, receiver);
     return tslError("tsl-unsupported-node", `tsl.${property} is not part of the supported TSL subset (supported: ${TSL_SUPPORTED_NAMES.join(", ")})`);
