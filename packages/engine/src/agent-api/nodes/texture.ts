@@ -31,6 +31,7 @@ import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAss
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { loadNativeTexture, type AuraNativeTextureLoadOptions, type NativeTextureConversionLimits } from "./loadNativeTexture.js";
+import { loadHdrTextureData } from "./loadHdrTexture.js";
 import type {
   AuraAssetRef,
   AuraTextureCanvasOptions,
@@ -1030,6 +1031,29 @@ export const texture = lazyNamespace(() => ({
       // AD-03/ST-07: EXR URLs decode through the real OpenEXR pipeline and
       // land as data textures — three's `EXRLoader` output shape (linear
       // HDR, flipY false, no mips).
+      // Radiance `.hdr` URLs decode to a linear half-float data texture, three's `HDRLoader` output shape.
+      if (/\.hdr(?:[?#].*)?$/i.test(url)) {
+        const decoded = await awaitOwnedTextureWork(loadHdrTextureData(url, signal, (event) => progress({
+          url, item: url, loaded: event.loaded, total: event.total ?? event.loaded
+        })), signal);
+        ensureTextureOwnerActive(signal);
+        const handle = new TextureHandle(new Texture({
+          width: decoded.width,
+          height: decoded.height,
+          data: decoded.data,
+          format: "rgba16f",
+          dynamic: false,
+          colorSpace: options.colorSpace ?? "linear",
+          flipY: false,
+          generateMipmaps: false,
+          label: `texture.load:${redactAssetUrl(url)}`
+        }), { anisotropy: options.anisotropy ?? 1, minFilter: "linear", magFilter: "linear" });
+        if (signal?.aborted) {
+          handle.dispose();
+          throw textureOwnerClosed();
+        }
+        return handle;
+      }
       if (/\.exr(?:[?#].*)?$/i.test(url)) {
         const decoded = await awaitOwnedTextureWork(new EXRLoader().load({
           url,

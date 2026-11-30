@@ -192,6 +192,7 @@ export type { AuraLineNode, AuraPointsNode, AuraSpriteNode } from "./nodes/types
 export { model, unsafeModelUrl, builtInCharacterAssets } from "./nodes/model.js";
 export type { AuraUnverifiedModelUrlOptions } from "./nodes/model.js";
 export type { AuraAppLoading, AuraLoadingHandlers, AuraLoadingItem, AuraLoadingOptions } from "./loading/appLoading.js";
+export type { AuraHdriBuilder, AuraHdriUrlOptions } from "./nodes/environments.js";
 export { physics, createRuntimeScenePhysics, eulerToQuat, resolveNodePhysicsShape } from "./nodes/physics.js";
 export { createGameRacingTopDownCamera } from "./nodes/prefabs/gamePresentation.js";
 export { prefabs } from "./nodes/prefabs/index.js";

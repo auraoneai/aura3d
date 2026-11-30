@@ -22,6 +22,8 @@ export type { AuraModelAssetEntry, AuraModelAssetRefs, AuraModelAssetSet, AuraMo
 export type { AuraUnverifiedModelUrlOptions } from "../agent-api/index.js";
 // Loading manager: `createAuraApp({ loading })` and `app.loading` (docs/api/parity-loading.md).
 export type { AuraAppLoading, AuraLoadingHandlers, AuraLoadingItem, AuraLoadingOptions } from "../agent-api/index.js";
+// `environments.hdri({ url })`: an HDR environment from a URL (docs/api/parity-loading.md).
+export type { AuraHdriBuilder, AuraHdriUrlOptions } from "../agent-api/index.js";
 // Opt-in spatial DOM capability and scene-driven debug helpers.
 export { loadFont } from "../agent-api/index.js";
 // Solver-independent runtime adapter; callers provide the physics world.
