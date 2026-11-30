@@ -1,0 +1,103 @@
+# Step s07-geometry: what changes for existing games and apps
+
+## The cone primitive is half as wide as before (the one visible change in this step)
+
+The unit cone now has a base radius of 0.5, the same as the unit cylinder and sphere. Before, it had a
+base radius of 1, so a cone was drawn twice as wide as its `size`, its `scale` or its neighbours. The
+height (1) and the apex direction (+Y) are unchanged. This applies to every way of building the builtin
+cone: `primitives.cone`, `instances.cone`, `batched.mesh().addGeometry("cone")` and
+`instances.mesh("cone", ...)`.
+
+What you see: a cone that does not pass `params.radius` is drawn at half its former width and depth.
+A cone that passes `params.radius` (or `params.radiusBottom`) is unchanged.
+
+Framing (`camera.frame`, `worldBoundsOfNodes`), ray queries and derived physics colliders already
+treated a cone as a 1 x 1 x 1 shape. They were too small for the old mesh and match the new one, so
+none of them moves.
+
+To keep the old look, add `radius: 1` to the cone's `params`. That is the whole change:
+
+```ts
+// before: drawn 3.6 wide, 2.2 tall
+instances.cone({ name: "canopies", size: [1.8, 2.2, 1.8], transforms, params: { radialSegments: 7 } });
+
+// after, same picture as before
+instances.cone({ name: "canopies", size: [1.8, 2.2, 1.8], transforms, params: { radius: 1, radialSegments: 7 } });
+
+// after, the corrected size: 1.8 wide, 2.2 tall
+instances.cone({ name: "canopies", size: [1.8, 2.2, 1.8], transforms, params: { radialSegments: 7 } });
+```
+
+```ts
+primitives.cone({ name: "roof", size: [2, 3, 2] });                        // now 2 wide (was 4)
+primitives.cone({ name: "roof", size: [2, 3, 2], params: { radius: 1 } }); // 4 wide, the old look
+```
+
+For a batched or `instances.mesh` cone, pass the primitive with params (new input form):
+
+```ts
+const wide = mesh.addGeometry({ primitive: "cone", params: { radius: 1 } }); // was: mesh.addGeometry("cone")
+```
+
+Code that compensated for the old size (for example `params: { radius: 0.5 }`, or a `size` halved by
+hand) can drop the compensation. `params: { radius: 0.5 }` is harmless: it is now the default.
+
+### Call sites under `apps/` and `examples/`
+
+Found with a read-only search; none of these files was edited. 17 call sites in 12 files reach the
+builtin cone: 15 direct `primitives.cone(` / `instances.cone(` calls, one use of `primitives.cone` as a
+factory value and one dynamic `instances[shape]` dispatch.
+
+Changed look (7 call sites in 5 apps). Each one has no `params.radius`, so its cones become half as
+wide. Add `radius: 1` to `params` to restore them:
+
+| Call site | Node | Note |
+|---|---|---|
+| `apps/showcase-patrol-wing/src/scene.ts:265` | `instances.cone` "grass-blades" | has `params: { radialSegments: 3 }` |
+| `apps/showcase-patrol-wing/src/world.ts:240` | `instances.cone` "pine-tiers-dark" | has `params: { radialSegments: 7 }` |
+| `apps/showcase-patrol-wing/src/world.ts:241` | `instances.cone` "pine-tiers-light" | has `params: { radialSegments: 7 }` |
+| `apps/showcase-number-surge/src/world.ts:467` | `instances.cone` "gate-good-caps" | `size: [0.55, 0.34, 0.22]`, no params |
+| `apps/showcase-shape-shift-sprint/src/world.ts:386` | `primitives.cone` "morph-preview-2" | `size: [0.34, 0.38, 0.34]`, no params |
+| `apps/showcase-iron-crown/src/game/backdrop.ts:54` | `primitives.cone` used as the factory of `layer(...)`; the cone layer is "bd-himalayan-monastery-caps" (`backdrop.ts:232`) | instanced snow caps, no params |
+| `apps/showcase-aura-links-3d/src/main.ts:602` | `instances[l.shape]` with `shape: "cone"` from the "tufts" layer (`src/game/groundCover.ts:66`) | grass tufts of five course themes when the Idol art set is off |
+
+Unchanged (10 call sites):
+
+| Call site | Why it does not change |
+|---|---|
+| `apps/showcase-aura-hoops-3d/src/art/proceduralModels.ts:1128` and `:1487` | explicit `params.radius` (2.15, 1.85) |
+| `examples/last-train-port/art/proceduralModels.ts:2169` and `:2178` | explicit `params.radius` 3.8 |
+| `examples/last-train-port/idolModels.ts:422` | explicit `params.radius` 3.8 |
+| `examples/saiyan-snake-way-port/world.ts:575` | explicit `params.radius` |
+| `examples/saiyan-snake-way-port/world.ts:697` | explicit `params.radius` 1 |
+| `apps/veer-wonder-world/src/scenes/worlds.ts:248` | `primitiveParams()` in `stand-ins.ts:184` already passes `radius: 0.5` for cones; that line is now redundant |
+| `apps/showcase-patrol-wing/src/structures.ts:454` (windsock) and `:497` (drone nose) | both go through the app's own `bakeStatic`, which replaces the engine cone with a mesh it builds itself at radius 1 (`src/bake.ts:258`). Read from the code, not run. |
+
+Stale comments those apps now carry (not edited): `apps/showcase-patrol-wing/src/bake.ts:9` and
+`apps/veer-wonder-world/src/scenes/stand-ins.ts:172` both say the engine cone has radius 1.
+
+Not cone primitives, despite the word: `apps/showcase-pips-big-leap/src/game/diorama.ts:878-879`
+(`primitive: "cone"` is a label, the mesh is `instances.custom`), `examples/ninja-runner-port`
+(`shape: "cone"` builds its own mesh), `apps/showcase-splat-turf/src/world.ts:499` (a particle emitter
+shape) and `apps/showcase-shape-shift-sprint/src/meshes.ts` (its own player mesh).
+
+### Engine code that draws a cone for you
+
+- `prefabs.objectiveMarker({ arrow: true })` keeps its arrow width: the prefab now passes
+  `params: { radius: 1 }` itself. No app under `apps/` or `examples/` turns the arrow on.
+- The volumetric light beam and the CLI's procedural "tree" recipe pass an explicit radius and are
+  unchanged.
+
+## New: a batched or instanced-mesh geometry can carry primitive params
+
+`batched.mesh().addGeometry(...)` and `instances.mesh(...)` took a builtin primitive only by name, so
+its shape could not be changed. They now also accept `{ primitive, params }`. Nothing changes for
+existing calls.
+
+```ts
+// before: default shape only
+const id = mesh.addGeometry("cone");
+
+// after: any generator parameter
+const id = mesh.addGeometry({ primitive: "cone", params: { radius: 0.3, height: 2, radialSegments: 6 } });
+```

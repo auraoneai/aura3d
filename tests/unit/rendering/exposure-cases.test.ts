@@ -542,11 +542,12 @@ describe("forest: hemisphere light + sun", () => {
     expect(within(modelled, measured, 0.06)).toBe(true);
   });
 
-  // Cause of the canopy residual: the cone mesh has radius 1 (the parity generator default), so a node `size` scales the radius,
-  // while box, sphere and cylinder meshes span 1 across. The Aura bench writes size [1.8, 2.2, 1.8] for a canopy of radius 0.9.
-  it("the forest's instanced shapes: cylinder and sphere span their size, the cone spans twice its size across (radius 1 mesh)", () => {
-    const span = (primitive: "cone" | "cylinder" | "sphere", size: readonly [number, number, number]): number[] => {
-      const node = { kind: "primitive", primitive, size, instances: new Array(8000).fill({ position: [0, 0, 0] }) };
+  // Cause of the canopy residual in the recorded rows: the cone mesh had radius 1 when they were measured, so a node `size` scaled the
+  // radius, while box, sphere and cylinder meshes span 1 across. The unit cone has radius 0.5 now and spans its size like the others;
+  // the harness passes `params: { radius: 1 }` to keep the recorded geometry (size [1.8, 2.2, 1.8] drawn 3.6 across).
+  it("the forest's instanced shapes: cylinder, sphere and cone span their size; the recorded rows' radius 1 cone spans twice its size", () => {
+    const span = (primitive: "cone" | "cylinder" | "sphere", size: readonly [number, number, number], params?: { readonly radius: number }): number[] => {
+      const node = { kind: "primitive", primitive, size, ...(params ? { params } : {}), instances: new Array(8000).fill({ position: [0, 0, 0] }) };
       const mesh = qrPrimitiveMeshFor(node as never, { core: true, primitiveSegments: "full" } as never)!;
       const lo = [Infinity, Infinity, Infinity];
       const hi = [-Infinity, -Infinity, -Infinity];
@@ -556,18 +557,22 @@ describe("forest: hemisphere light + sun", () => {
     const trunk = span("cylinder", [0.36, 1.2, 0.36]);
     const rock = span("sphere", [1, 1, 1]);
     const canopy = span("cone", [1.8, 2.2, 1.8]);
+    const recordedCanopy = span("cone", [1.8, 2.2, 1.8], { radius: 1 });
     expect(trunk[0]).toBeCloseTo(0.36, 5); // three: CylinderGeometry(0.18, 0.18, 1.2)
     expect(rock[0]).toBeCloseTo(1, 5); // three: SphereGeometry(0.5)
-    expect(canopy[0]).toBeCloseTo(3.6, 5); // three: ConeGeometry(0.9, 2.2, 7) spans 1.8
+    expect(canopy[0]).toBeCloseTo(1.8, 5); // three: ConeGeometry(0.9, 2.2, 7) spans 1.8
     expect(canopy[1]).toBeCloseTo(2.2, 5);
+    expect(recordedCanopy[0]).toBeCloseTo(3.6, 5); // the geometry the recorded forest rows were measured with
+    expect(recordedCanopy[1]).toBeCloseTo(2.2, 5);
   });
 
   // Cause of the canopy excess (characterisation of the engine as it is): the vertex shader takes the mesh normal as is (mat3(instanceMatrix) * a_normal,
   // see program/ProgramGenerator.ts) while `size` folds into u_geometryMatrix for positions only, so a cone stretched by a non-uniform size keeps the
-  // normals of the unit cone. When the normal path is fixed this test should flip: the engine normal then equals the true one.
-  it("a cone sized [0.9, 2.2, 0.9] keeps the unit cone's normals (y 0.707); the true slope normal has y 0.378, three's value", () => {
+  // normals of the unsized cone. When the normal path is fixed this test should flip: the engine normal then equals the true one.
+  // The recorded r09 rows used the radius 1 cone mesh (`params: { radius: 1 }` in the harness), whose side normals have y 0.707.
+  it("a radius 1 cone sized [0.9, 2.2, 0.9] keeps the unsized cone's normals (y 0.707); the true slope normal has y 0.378, three's value", () => {
     const size = [0.9, 2.2, 0.9] as const;
-    const node = { kind: "primitive", primitive: "cone", size, instances: new Array(8000).fill({ position: [0, 0, 0] }) };
+    const node = { kind: "primitive", primitive: "cone", size, params: { radius: 1 }, instances: new Array(8000).fill({ position: [0, 0, 0] }) };
     const mesh = qrPrimitiveMeshFor(node as never, { core: true, primitiveSegments: "full" } as never)!;
     const sideNormals: Vec3[] = [];
     for (let i = 0; i < mesh.normals.length; i += 3) {

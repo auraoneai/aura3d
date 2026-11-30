@@ -142,6 +142,21 @@ export const primitives = {
   // ── threejs-parity L2-01/02 (SG-03): the ten widened kinds. Params map onto
   // three's constructor args — `primitives.cone({ params: { radius, height,
   // radialSegments, heightSegments, openEnded, thetaStart, thetaLength } })`.
+  /**
+   * A cone with its apex on +Y. It is unit-sized like the cylinder and the sphere: base diameter 1 and height 1, so
+   * `size` reads as width, height and depth. `params.radius` sets the base radius of the mesh itself (default 0.5).
+   * The default was 1 before, which drew every cone twice as wide as its `size`; `params: { radius: 1 }` restores that.
+   *
+   * @example
+   * ```ts
+   * import { primitives } from "@aura3d/engine";
+   *
+   * // 2 wide, 3 tall, 2 deep: the same box a cylinder of this size fills.
+   * const roof = primitives.cone({ name: "roof", size: [2, 3, 2] });
+   * // The former double-width cone (base 4 across for the same size).
+   * const wideRoof = primitives.cone({ name: "wide roof", size: [2, 3, 2], params: { radius: 1 } });
+   * ```
+   */
   cone: (options?: AuraPrimitiveOptions) => primitive("cone", options),
   circle: (options?: AuraPrimitiveOptions) => primitive("circle", options),
   ring: (options?: AuraPrimitiveOptions) => primitive("ring", options),

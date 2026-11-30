@@ -74,6 +74,11 @@ export interface AuraParityPrimitiveParams extends AuraPrimitiveTessellation {
   readonly closed?: boolean;
 }
 
+// Base radius of the unit cone. It equals the unit cylinder and sphere radius,
+// so a cone fills the same 1 x 1 x 1 box and a node `size` reads as width,
+// height and depth. `params.radius` overrides it.
+const UNIT_CONE_RADIUS = 0.5;
+
 const halve = (segments: number | undefined, fallback: number, min: number): number =>
   Math.max(min, Math.floor((segments ?? fallback) / 2));
 const full = (segments: number | undefined, fallback: number, min: number): number =>
@@ -298,7 +303,9 @@ export function createPrimitiveGeometry(
     case "cone": {
       const radial = seg(params?.radialSegments, 32, 3);
       const heightSegs = Math.max(1, Math.floor(params?.heightSegments ?? 1));
-      const radius = params?.radius ?? params?.radiusBottom ?? 1;
+      // Unit-sized like the cylinder and the sphere: base diameter 1, height 1.
+      // `params.radius: 1` gives the former double-width cone.
+      const radius = params?.radius ?? params?.radiusBottom ?? UNIT_CONE_RADIUS;
       const height = params?.height ?? 1;
       const openEnded = params?.openEnded ?? false;
       const thetaStart = params?.thetaStart ?? 0;

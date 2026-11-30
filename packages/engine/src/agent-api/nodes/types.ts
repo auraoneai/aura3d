@@ -628,6 +628,7 @@ export type AuraBuiltinPrimitive =
  * fields). Frozen at B; lane L2 consumes them in `R/geometry/*` generators.
  */
 export interface AuraPrimitiveParams {
+  /** Mesh radius. Cone: base radius, default 0.5 (unit-sized like the cylinder; it was 1 before, pass 1 for that look). Circle, torusKnot, polyhedron and tube default to 1. */
   readonly radius?: number;
   readonly radiusTop?: number;
   readonly radiusBottom?: number;

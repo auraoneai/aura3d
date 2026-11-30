@@ -1,0 +1,2 @@
+area,group,capability,old_status,new_status,aura3d_reference,test,note
+geometry,geometry primitives,ConeGeometry,weaker,equivalent,packages/rendering/src/geometry/Primitives.ts:303,tests/unit/aura3d-cli/migrate-three-fidelity.test.ts; tests/unit/geometry/cone-unit-size.test.ts; tests/browser/parity-cone-unit-size.spec.ts; tests/browser/parity-cone-unit-size-webgpu.spec.ts,
