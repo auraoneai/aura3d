@@ -81,7 +81,9 @@ describe("unknown options are reported with a suggestion", () => {
     const wire = notes(primitives.box({ material: material.pbr({ wireframe: true, flatShading: true } as never) }));
     expect(wire.join("\n")).toContain('option "wireframe"');
     expect(wire.join("\n")).toContain("geometry.wireframe");
-    expect(wire.join("\n")).toContain('option "flatShading"');
+    // r187 parity (s04): flatShading is a real material option now, so it is no longer reported as ignored.
+    expect(wire.join("\n")).not.toContain('option "flatShading"');
+    expect(material.pbr({ flatShading: true }).flatShading).toBe(true);
   });
 
   it("material transparent is stripped from the spec and reported with what to use", () => {

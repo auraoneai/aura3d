@@ -122,7 +122,6 @@ export function materialIgnoredOptions(spec: AuraMaterialSpec | undefined): read
  */
 const THREE_MATERIAL_UNSUPPORTED: Readonly<Record<string, string>> = {
   wireframe: "no material wireframe; use geometry.wireframe(source) for a line mesh",
-  flatShading: "no flatShading flag; flatten the geometry instead: geometry.computeNormals(geometry.toNonIndexed(source)) gives one normal per face",
   map: "use texture: assets.<key> (a typed texture asset)",
   normalMap: "use normal: assets.<key>",
   aoMap: "use occlusionMap: assets.<key>",

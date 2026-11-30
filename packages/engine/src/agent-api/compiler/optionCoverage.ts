@@ -481,6 +481,8 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   metal("material.metal", "colorWrite", true, [true, false, true, true], "renderItem.material.renderState.colorWrite"),
   metal("material.metal", "stencil", { ref: 1, zPass: "replace" }, { func: "equal", ref: 2 }, "renderItem.material.renderState.stencil"),
   metal("material.metal", "blendEquation", { src: "one", dst: "one" }, { equation: "reverse-subtract", src: "one", dst: "one" }, "renderItem.material.renderState.blendMode"),
+  pbr("material.pbr", "flatShading", false, true, "renderItem.material.u_flatShading"),
+  metal("material.metal", "flatShading", false, true, "renderItem.material.u_flatShading"),
   customMaterial("material.custom", "depthFunc", "less-equal", "always", "custom.depthFunc"),
   customMaterial("material.custom", "polygonOffset", { factor: -1, units: -1 }, { factor: -2, units: -4 }, "custom.polygonOffset"),
   customMaterial("material.custom", "colorWrite", true, [true, false, true, true], "custom.colorWrite"),

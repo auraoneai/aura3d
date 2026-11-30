@@ -8,6 +8,7 @@ import type { RenderItem, RenderSource } from "@aura3d/rendering";
 import { InstancedPBRMaterial, InstancedUnlitMaterial, PBRMaterial, UnlitMaterial, packedLoopMemberFor } from "@aura3d/rendering";
 import { mountedRootOf } from "./mountedRoots.js";
 import { applyNodeMaterialExtras } from "../../production-runtime/ModelMaterialOverrides.js";
+import { applyMaterialShadingFlags } from "./materialShadingFlags.js";
 import { withAdvancedLightingOrigin } from "./advancedLightingBridge.js";
 import { createProductionPrimitiveMaterial } from "./primitives.js";
 import type { CompiledSceneImpl } from "./compileScene.js";
@@ -136,6 +137,7 @@ function getOrCreateAutoInstancedMaterial(
     return undefined;
   }
   applyNodeMaterialExtras(created, node.material, node.instanceColorTarget);
+  applyMaterialShadingFlags(created, node.material); // r187 parity (s04): flatShading
   state.materials.set(sourceMaterial, created);
   return created;
 }

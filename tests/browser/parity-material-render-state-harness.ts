@@ -6,7 +6,7 @@
  * down -Z, and no post effects, so a pixel is the material colour or the background and the assertions in
  * `parity-material-render-state.spec.ts` can be exact about which surface won.
  */
-import { camera, createAuraApp, material, primitives, scene, type AuraMaterialSpec, type AuraSceneBuilder } from "@aura3d/engine";
+import { camera, createAuraApp, lights, material, primitives, scene, type AuraMaterialSpec, type AuraSceneBuilder } from "@aura3d/engine";
 
 const SIZE = 96;
 type Rgba = readonly [number, number, number, number];
@@ -23,6 +23,11 @@ interface CaseResult {
   readonly probes: Readonly<Record<string, Rgba>>;
   /** Share of pixels in the central 60% whose red channel exceeds the green channel by more than 60. */
   readonly redShare: number;
+  /**
+   * Shading facets across the middle row: the number of distinct brightness plateaus (runs of at least 3 pixels
+   * whose red channel stays within 2) and the largest brightness step between neighbouring pixels on the surface.
+   */
+  readonly facets: { readonly plateaus: number; readonly largestStep: number; readonly surfacePixels: number };
   readonly width: number;
   readonly height: number;
   readonly dataUrl: string;
@@ -66,6 +71,12 @@ const CUSTOM_RED = {
     fragment: "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0, 0.0, 0.0, 1.0); }"
   }
 } as const;
+
+/** A low-polygon lit sphere (8 x 6 segments, smooth vertex normals), key light up and to the right. */
+const litSphere = (extra: AuraMaterialSpec): AuraSceneBuilder => base()
+  .add(lights.directional({ name: "key", color: "#ffffff", intensity: 3 }).position(3, 2, 4))
+  .add(primitives.sphere({ name: "ball", size: 1.6, params: { widthSegments: 8, heightSegments: 6 },
+    material: material.pbr({ color: "#ff0000", roughness: 1, metallic: 0, envMapIntensity: 0, ...extra }) }));
 
 const base = (): AuraSceneBuilder => scene()
   .background("#000000")
@@ -129,6 +140,10 @@ const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuil
   // side: a box seen from outside. "back" draws its inner faces: the far wall, lit differently from the near one.
   { id: "side-front-box", build: () => base().add(primitives.box({ name: "box", size: [1, 1, 1], material: flat(RED, { side: "front" }) })).add(quad("inner-green", flat(GREEN), 0, 0.5)) },
   { id: "side-back-box", build: () => base().add(primitives.box({ name: "box", size: [1, 1, 1], material: flat(RED, { side: "back" }) })).add(quad("inner-green", flat(GREEN), 0, 0.5)) },
+  // flatShading: a coarse sphere with smooth vertex normals, lit from the camera side. Smooth shading gives a
+  // continuous gradient; flat shading gives one brightness per triangle, so the middle row is a few plateaus.
+  { id: "shading-smooth", build: () => litSphere({}) },
+  { id: "shading-flat", build: () => litSphere({ flatShading: true }) },
   // material.custom carries the same options. Control: a custom shader that paints red, drawn far, loses the
   // depth test in the middle. With depthFunc "always" the same shader covers the nearer green quad.
   { id: "custom-depth-default", build: () => base()
@@ -179,6 +194,29 @@ function redShare(frame: { data: Uint8ClampedArray; width: number; height: numbe
   return red / total;
 }
 
+/** Brightness plateaus and steps along the middle row, over the pixels that belong to a surface (red above 12). */
+function facets(frame: { data: Uint8ClampedArray; width: number; height: number }): CaseResult["facets"] {
+  const y = Math.floor(frame.height / 2);
+  const row: number[] = [];
+  for (let x = 0; x < frame.width; x += 1) {
+    const red = frame.data[(y * frame.width + x) * 4]!;
+    if (red > 12) row.push(red);
+  }
+  let plateaus = 0;
+  let largestStep = 0;
+  let run = 1;
+  // Skip the two edge pixels on each side: they are partly background.
+  for (let index = 3; index < row.length - 2; index += 1) {
+    const step = Math.abs(row[index]! - row[index - 1]!);
+    largestStep = Math.max(largestStep, step);
+    if (step <= 2) { run += 1; continue; }
+    if (run >= 3) plateaus += 1;
+    run = 1;
+  }
+  if (run >= 3) plateaus += 1;
+  return { plateaus, largestStep, surfacePixels: row.length };
+}
+
 async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
   // An explicit square canvas: the app must not pick its own size, the probe points assume a 2x2 unit view.
   const stage = document.createElement("canvas");
@@ -217,6 +255,7 @@ async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
         corner: probe(frame, 0.04, 0.04)
       },
       redShare: redShare(frame),
+      facets: facets(frame),
       width: frame.width,
       height: frame.height,
       dataUrl: frame.dataUrl
@@ -239,7 +278,7 @@ async function main(): Promise<void> {
       const zero: Rgba = [0, 0, 0, 0];
       cases.push({
         id: entry.id, backend: requested, drawCalls: 0, errors: [], warnings: [], shaderFailures: [], probes: { center: zero, ring: zero, outer: zero, boxWall: zero, corner: zero },
-        redShare: 0, width: 0, height: 0, dataUrl: "", failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error)
+        redShare: 0, facets: { plateaus: 0, largestStep: 0, surfacePixels: 0 }, width: 0, height: 0, dataUrl: "", failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error)
       });
     }
   }

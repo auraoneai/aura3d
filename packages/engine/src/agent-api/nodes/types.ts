@@ -393,6 +393,18 @@ export interface AuraMaterialSpec {
   readonly stencil?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["stencil"];
   /** Custom blend equation and factors (three.js `CustomBlending`). Wins over `blend` and `alphaMode`. */
   readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
+  /**
+   * `true` lights each triangle with its own face normal, so facets show (three.js `flatShading`). Works on any
+   * geometry, including one with smooth vertex normals, without rebuilding it. No effect on an unlit material.
+   * Default `false`.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives } from "@aura3d/engine";
+   * const gem = primitives.sphere({ params: { widthSegments: 8, heightSegments: 6 }, material: material.pbr({ color: "#7dd3fc", flatShading: true }) });
+   * ```
+   */
+  readonly flatShading?: boolean;
 }
 
 /**
