@@ -281,6 +281,10 @@ export type { AuraCrowd, AuraCrowdAsset, AuraCrowdBakeActor, AuraCrowdBakeOption
 // declaration graph or from provider-neutral effect option leaves.
 export type { AuraBatchedGeometryInput, AuraBatchedMeshMode } from "./nodes/batchedState.js";
 export type { AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "./nodes/effects.post.js";
+export type { AuraPostChain, AuraPostChainEntry, AuraPostChainHandle, AuraPostChainOptions, AuraPostChainPosition } from "./post/postChain.js";
+export type { AuraBloomPassOptions, AuraBlurPassOptions, AuraColorCorrectionPassOptions, AuraEdgePassOptions, AuraFilterPassOptions, AuraPostPassCommonOptions } from "./nodes/effects.passes.js";
+export type { AuraShaderPassOptions } from "./nodes/effects.post.js";
+export type { AuraPostPassMask } from "../contracts/post.js";
 export type { AuraDepthOfFieldOptions, AuraDepthOfFieldTiltShift, AuraOutlineOptions, AuraScreenSpaceReflectionsOptions, AuraVolumetricFogOptions, AuraWeatherEffectOptions } from "./nodes/effects.js";
 export type { AuraInstancedBufferView, AuraInstancedGeometryInput, AuraInstancedMeshBoundingSphere, AuraInstancedMeshHandle } from "./nodes/instancedMesh.js";
 export type { AuraGrassBounds, AuraGrassInput, AuraGrassOptions, AuraHeightfieldSampler, AuraScatterAsset, AuraScatterLayer, AuraScatterOptions, AuraScatterResult } from "./world/scatter.js";

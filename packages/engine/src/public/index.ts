@@ -181,6 +181,10 @@ export type { AuraLightPatch, AuraLightTransitionOptions } from "../agent-api/no
 export type { AuraEnvironmentSwapOptions, AuraSetFogOptions, AuraSetFogSpec } from "../agent-api/index.js";
 // GU47 E-C (WP-3): colour-grade options (white balance, lift/gamma/gain, `.cube` LUT).
 export type { AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "../agent-api/nodes/effects.post.js";
+export type { AuraPostChain, AuraPostChainEntry, AuraPostChainHandle, AuraPostChainOptions, AuraPostChainPosition } from "../agent-api/post/postChain.js";
+export type { AuraBloomPassOptions, AuraBlurPassOptions, AuraColorCorrectionPassOptions, AuraEdgePassOptions, AuraFilterPassOptions, AuraPostPassCommonOptions } from "../agent-api/nodes/effects.passes.js";
+export type { AuraShaderPassOptions } from "../agent-api/nodes/effects.post.js";
+export type { AuraPostPassMask } from "../contracts/post.js";
 // GU47 E-D (WP-4): material rim, `material.toon`, `material.custom` and instance colour targets.
 export type { AuraCustomMaterialSpec, AuraInstanceColorTarget, AuraMaterialRimSpec, AuraToonMaterialOptions } from "../agent-api/nodes/types.js";
 // GU47 E-F (WP-6): runtime VFX (atlas sprites, trails, burst options, genre variants) and the

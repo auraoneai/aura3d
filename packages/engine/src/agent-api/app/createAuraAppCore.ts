@@ -2529,6 +2529,8 @@ export function createAuraAppWithPhysicsWorldAccess(
         await productionMountSettled;
         // On-demand physics only: also wait for a backend load in flight (its failure is reported in diagnostics).
         if (physicsLoad) await physicsLoad.catch(() => undefined);
+        // Custom post passes added so far: on WebGPU a GLSL-only pass draws only once its generated WGSL is checked.
+        await (app as { post?: { whenReady?: () => Promise<void> } }).post?.whenReady?.();
       })(), {
         subscribeActivity: (onActivity) => assetEventScope.subscribe({ onAssetProgress: onActivity, onAssetError: onActivity })
       });
@@ -3014,6 +3016,18 @@ export function createAuraAppWithPhysicsWorldAccess(
   // app on the same canvas off the direct path for a pass that no longer existed).
   if (postSurface?.addPostPass && canvas) {
     const addPostPass = postSurface.addPostPass.bind(postSurface);
+    // A pass added on a direct-path canvas remounts the scene (below), possibly after frames in flight. `whenReady`
+    // waits for that remount and the mount it starts before it waits for the passes' programs.
+    let directPathRemount: Promise<unknown> = Promise.resolve();
+    const readySurface = postSurface as { whenReady?: () => Promise<void> };
+    const surfaceWhenReady = readySurface.whenReady?.bind(postSurface);
+    if (surfaceWhenReady) {
+      readySurface.whenReady = async () => {
+        await directPathRemount.catch(() => undefined);
+        await productionMountSettled.catch(() => undefined);
+        await surfaceWhenReady();
+      };
+    }
     postSurface.addPostPass = (pass) => {
       const release = addPostPass(pass);
       const vetoRelease = vetoDirectPath(canvas, `custom post pass "${pass.name}"`);
@@ -3026,8 +3040,10 @@ export function createAuraAppWithPhysicsWorldAccess(
           // After setScene: the remount resets the warning list.
           diagnosticsState.warnings.push(`DIRECT_PATH_REMOUNT: custom post pass "${pass.name}" needs the HDR target; the scene was remounted so it runs.`);
         };
-        if (pendingAsyncSteps > 0 || productionController?.busy?.()) void asyncSteps.then(() => productionController?.whenIdle?.()).then(remount);
-        else remount();
+        if (pendingAsyncSteps > 0 || productionController?.busy?.()) {
+          directPathRemount = asyncSteps.then(() => productionController?.whenIdle?.()).then(remount);
+          void directPathRemount.catch(() => undefined);
+        } else remount();
       }
       return () => { releaseVeto(); release(); };
     };

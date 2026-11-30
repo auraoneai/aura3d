@@ -83,6 +83,83 @@ export interface AuraCustomPostPass { readonly name: string; readonly insertAt: 
    * }));
    */
   readonly textures?: Readonly<Record<string, AuraTextureRef>>;
+  /**
+   * Keep this pass's output under one or more names for later passes of the same anchor in this frame, which
+   * list the name in `reads` or `source`. With `swap: false` this is a save pass.
+   *
+   * @example
+   * import { effects } from "@aura3d/engine";
+   *
+   * effects.shaderPass({ name: "keep", glsl: "void main() { outColor = texture(u_color, v_uv); }", saveAs: "scene", swap: false });
+   */
+  readonly saveAs?: string | readonly string[];
+  /**
+   * Read this saved output as `u_color` instead of the previous pass's output (an explicit read buffer).
+   *
+   * @example
+   * import { effects } from "@aura3d/engine";
+   *
+   * effects.shaderPass({ name: "blur-side", source: "bright", saveAs: "glow", swap: false, glsl: "void main() { outColor = texture(u_color, v_uv) * 0.5; }" });
+   */
+  readonly source?: string;
+  /**
+   * Saved outputs this pass samples: sampler uniform name to the `saveAs` name of an earlier pass.
+   *
+   * @example
+   * import { effects } from "@aura3d/engine";
+   *
+   * effects.shaderPass({ name: "add", reads: { u_scene: "scene" }, glsl: "uniform sampler2D u_scene; void main() { outColor = texture(u_scene, v_uv) + texture(u_color, v_uv); }" });
+   */
+  readonly reads?: Readonly<Record<string, string>>;
+  /**
+   * `false`: the output does not become the next pass's input; the next pass reads what this pass read. Default
+   * `true`.
+   *
+   * @example
+   * import { effects } from "@aura3d/engine";
+   *
+   * effects.shaderPass({ name: "side", saveAs: "side", swap: false, glsl: "void main() { outColor = vec4(1.0); }" });
+   */
+  readonly swap?: boolean;
+  /**
+   * Size of this pass's target as a fraction of the frame, 0.0625 to 1 (default 1). The last pass of a chain must
+   * be full size.
+   *
+   * @example
+   * import { effects } from "@aura3d/engine";
+   *
+   * effects.shaderPass({ name: "half", scale: 0.5, glsl: "void main() { outColor = texture(u_color, v_uv); }" });
+   */
+  readonly scale?: number;
+  /**
+   * Limit the pass to a region: its output is blended over its input by the red channel of a texture or of a saved
+   * output (1 = pass output, 0 = input unchanged). Needs a pass without an authored `wgsl` fragment.
+   *
+   * @example
+   * import { effects, texture } from "@aura3d/engine";
+   *
+   * const maskTexture = texture.data({ width: 1, height: 1, data: new Uint8Array(4) });
+   * effects.shaderPass({ name: "invert-left", mask: { texture: maskTexture }, glsl: "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }" });
+   */
+  readonly mask?: AuraPostPassMask;
+}
+/**
+ * Region of a masked pass: the red channel of an app texture, or of an earlier pass's saved output.
+ *
+ * @example
+ * import type { AuraPostPassMask } from "@aura3d/engine";
+ *
+ * const mask: AuraPostPassMask = { buffer: "near-objects", invert: true, opacity: 0.8 };
+ */
+export interface AuraPostPassMask {
+  /** A live texture whose red channel is the mask. */
+  readonly texture?: AuraTextureRef;
+  /** The `saveAs` name of an earlier pass whose red channel is the mask. */
+  readonly buffer?: string;
+  /** Apply the pass where the mask is 0 instead of 1. Default `false`. */
+  readonly invert?: boolean;
+  /** Strength of the masked pass, 0 to 1. Default 1. */
+  readonly opacity?: number;
 }
 export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => void; setQualityTier(t: AuraQualityTier | "auto"): void;
   /** SH-03: mutate one numeric uniform of a registered custom pass by name; staged onto the live descriptor — no re-registration or shader rebuild. Optional on stub surfaces. */
@@ -98,6 +175,35 @@ export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => voi
    * app.post?.setPassTexture?.("tint", "u_noise", texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) }));
    */
   setPassTexture?(passName: string, key: string, texture: AuraTextureRef | null): void;
+  /**
+   * Add an ordered chain of passes built with `effects.chain(...)`. The returned handle enables, reorders, inserts
+   * and removes passes and changes their uniforms and textures while the app runs. Optional on surfaces without a
+   * GPU post chain.
+   *
+   * @example
+   * import { createAuraApp, effects, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+   * const chain = app.post?.addChain?.(effects.chain({ name: "fx", passes: [effects.pass.sepia(), effects.pass.sharpen()] }));
+   * chain?.setEnabled("sepia", false);
+   */
+  addChain?(chain: import("../agent-api/post/postChain.js").AuraPostChain): import("../agent-api/post/postChain.js").AuraPostChainHandle;
+  /**
+   * Resolves when every pass added so far can draw on this app's back end. On WebGPU a pass that supplies GLSL
+   * only is drawn through generated WGSL that is checked asynchronously, and is skipped until the check finishes;
+   * await this after adding passes or chains to be sure the next frame includes them. Resolves at once on WebGL2.
+   * `app.ready()` already waits for passes added before it is awaited. Optional on surfaces without a GPU post
+   * chain.
+   *
+   * @example
+   * import { createAuraApp, effects, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+   * await app.ready();
+   * app.post?.addPostPass(effects.shaderPass({ name: "invert", glsl: "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }" }));
+   * await app.post?.whenReady?.();
+   */
+  whenReady?(): Promise<void>;
   /**
    * GU47 E-C: patch one post effect at runtime — `bloom`, `colorGrade`, `depthOfField`, `motionBlur`,
    * `chromaticAberration`, `volumetricFog`, `vignette`, `ambientOcclusion`, `filmGrain` or `outline` (`{ targets: [nodeName] }`

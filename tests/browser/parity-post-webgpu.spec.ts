@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
-import { assertCustomPassCases, runHarness } from "./parity-post-cases";
+import { assertChainCases, assertCustomPassCases, runHarness, runPendingWindow } from "./parity-post-cases";
 
 /**
  * three.js r187 parity (s10): the post-processing cases on the WebGPU back end, with the same pixel assertions as
@@ -36,5 +36,29 @@ test.describe("r187 parity s10: post-processing on WebGPU", () => {
     test.skip(adapter === null, "this browser returns no WebGPU adapter; the WebGPU side is then covered by the translator unit tests only");
     test.info().annotations.push({ type: "webgpu-adapter", description: JSON.stringify(adapter) });
     assertCustomPassCases(await runHarness(page, server.origin, "webgpu"), "webgpu");
+  });
+
+  test("WebGPU: a composed chain runs its passes in order, and each ready-made pass produces its pixels", async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.goto(server.origin, { waitUntil: "domcontentloaded" });
+    const hasAdapter = await page.evaluate(async () => {
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      return gpu ? (await gpu.requestAdapter()) !== null : false;
+    });
+    test.skip(!hasAdapter, "this browser returns no WebGPU adapter");
+    assertChainCases(await runHarness(page, server.origin, "webgpu", "chain"), "webgpu");
+  });
+  test("WebGPU: frames drawn before a GLSL-only pass is ready say why, and the frame after whenReady() has the pass", async ({ page }) => {
+    test.setTimeout(300_000);
+    await page.goto(server.origin, { waitUntil: "domcontentloaded" });
+    const hasAdapter = await page.evaluate(async () => {
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      return gpu ? (await gpu.requestAdapter()) !== null : false;
+    });
+    test.skip(!hasAdapter, "this browser returns no WebGPU adapter");
+    const window = await runPendingWindow(page, server.origin, "webgpu");
+    const without = window.before.filter((frame) => !frame.ran).length;
+    test.info().annotations.push({ type: "frames-without-the-pass", description: `${without} of ${window.before.length} frames drawn without waiting` });
+    console.log(`PENDING_WINDOW webgpu ${JSON.stringify(window)}`);
   });
 });

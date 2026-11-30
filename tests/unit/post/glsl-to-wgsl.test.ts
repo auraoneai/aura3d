@@ -19,7 +19,7 @@ describe("GLSL to WGSL for custom post passes: module interface", () => {
     expect(result.wgsl).toContain("@group(0) @binding(2) var u_color: texture_2d<f32>;");
     expect(result.wgsl).toContain("fn fs_main(@builtin(position) a3d_position: vec4<f32>, @location(0) a3d_vertexUv: vec2<f32>) -> @location(0) vec4<f32>");
     expect(result.wgsl).toContain("return a3d_out0;");
-    expect(result.slots).toBe(1);
+    expect(result.slots).toBe(2);
     expect(result.textures).toEqual([{ name: "u_color", dimension: "2d", binding: 2, builtin: true, index: -1 }]);
   });
 
@@ -28,14 +28,14 @@ describe("GLSL to WGSL for custom post passes: module interface", () => {
       uniform float u_gain; uniform vec3 u_tint; uniform int u_mode; uniform bool u_on; uniform vec2 u_dir;
       void main() { outColor = vec4(u_tint * u_gain, u_on ? 1.0 : float(u_mode)) + vec4(u_dir, 0.0, 0.0); }`);
     expect(result.uniforms).toEqual([
-      { name: "u_gain", type: "float", slot: 1 }, { name: "u_tint", type: "vec3", slot: 2 }, { name: "u_mode", type: "int", slot: 3 },
-      { name: "u_on", type: "bool", slot: 4 }, { name: "u_dir", type: "vec2", slot: 5 }
+      { name: "u_gain", type: "float", slot: 2 }, { name: "u_tint", type: "vec3", slot: 3 }, { name: "u_mode", type: "int", slot: 4 },
+      { name: "u_on", type: "bool", slot: 5 }, { name: "u_dir", type: "vec2", slot: 6 }
     ]);
-    expect(result.slots).toBe(6);
-    expect(result.wgsl).toContain("struct A3dPassUniforms { values: array<vec4<f32>, 6>, };");
-    expect(result.wgsl).toContain("a3d_u.values[2].xyz");
-    expect(result.wgsl).toContain("i32(a3d_u.values[3].x)");
-    expect(result.wgsl).toContain("(a3d_u.values[4].x != 0.0)");
+    expect(result.slots).toBe(7);
+    expect(result.wgsl).toContain("struct A3dPassUniforms { values: array<vec4<f32>, 7>, };");
+    expect(result.wgsl).toContain("a3d_u.values[3].xyz");
+    expect(result.wgsl).toContain("i32(a3d_u.values[4].x)");
+    expect(result.wgsl).toContain("(a3d_u.values[5].x != 0.0)");
   });
 
   it("binds only the engine inputs the source reads, then app samplers in declaration order", () => {
@@ -59,7 +59,7 @@ describe("GLSL to WGSL for custom post passes: module interface", () => {
   it("keeps GLSL orientation: v_uv and gl_FragCoord are bottom-left, and render-target samples flip their rows", () => {
     const wgsl = body("uniform sampler2D u_tex; void main() { outColor = texture(u_color, v_uv) + texture(u_tex, v_uv) + vec4(gl_FragCoord.xy, 0.0, 0.0); }");
     expect(wgsl).toContain("a3d_uv = vec2<f32>(a3d_vertexUv.x, 1.0 - a3d_vertexUv.y);");
-    expect(wgsl).toContain("1.0 / a3d_u.values[0].y - a3d_position.y");
+    expect(wgsl).toContain("a3d_u.values[1].y - a3d_position.y");
     // The engine colour input is always a render target (flip 1.0); an app texture flips by its bit of the mask.
     expect(wgsl).toContain("textureSampleLevel(u_color, a3d_sampler, a3d_flipUv(a3d_uv, 1.0), 0.0)");
     expect(wgsl).toContain("textureSampleLevel(u_tex, a3d_sampler, a3d_flipUv(a3d_uv, a3d_flipBit(0u)), 0.0)");
@@ -187,12 +187,14 @@ describe("packPostWgslUniforms", () => {
   it("writes the header and each declared uniform into its slot, ignoring undeclared keys", () => {
     const translation = translatePostFragmentToWgsl("uniform float u_gain; uniform vec3 u_tint; uniform bool u_on; void main() { outColor = vec4(u_tint * u_gain, u_on ? 1.0 : 0.0); }");
     const data = packPostWgslUniforms(translation, { u_tint: [1, 0.5, 0.25], u_gain: 0.75, u_on: true, u_other: 9 }, { texelSize: [1 / 64, 1 / 32], timeSeconds: 2, flipMask: 5 });
-    expect(Array.from(data)).toEqual([1 / 64, 1 / 32, 2, 5, 0.75, 0, 0, 0, 1, 0.5, 0.25, 0, 1, 0, 0, 0]);
+    expect(Array.from(data)).toEqual([1 / 64, 1 / 32, 2, 5, 64, 32, 0, 0, 0.75, 0, 0, 0, 1, 0.5, 0.25, 0, 1, 0, 0, 0]);
+    const scaled = packPostWgslUniforms(translation, {}, { texelSize: [1 / 64, 1 / 32], timeSeconds: 0, flipMask: 0, outputSize: [32, 16] });
+    expect(Array.from(scaled.slice(4, 6))).toEqual([32, 16]);
   });
 
   it("leaves a missing or non-finite value at zero", () => {
     const translation = translatePostFragmentToWgsl("uniform float u_a; uniform float u_b; void main() { outColor = vec4(u_a + u_b); }");
     const data = packPostWgslUniforms(translation, { u_a: Number.NaN }, { texelSize: [1, 1], timeSeconds: 0, flipMask: 0 });
-    expect(Array.from(data.slice(4))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(Array.from(data.slice(8))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
   });
 });

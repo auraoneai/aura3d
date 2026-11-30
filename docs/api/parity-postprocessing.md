@@ -11,7 +11,8 @@ they are not evidence for a hardware GPU.
 ## Custom shader pass
 
 `effects.shaderPass(options)` builds a full-screen pass and `app.post.addPostPass(pass)` (or `app.addPostPass(pass)`)
-registers it. The call returns a function that removes the pass.
+registers it. The call returns a function that removes the pass. `app.post` is typed as optional because an app can
+be created without the post surface, hence the `?.` in the examples.
 
 The fragment is the body of a GLSL ES 3.00 fragment shader: your own uniforms and a `void main()`. The engine
 supplies these names, so do not declare `#version` or `precision`:
@@ -32,7 +33,7 @@ import { createAuraApp, effects, scene } from "@aura3d/engine";
 const app = createAuraApp("#app", { scene: scene() });
 await app.ready();
 
-const remove = app.post.addPostPass(effects.shaderPass({
+const remove = app.post?.addPostPass(effects.shaderPass({
   name: "invert",
   insertAt: "after-tonemap",
   glsl: `
@@ -44,8 +45,8 @@ const remove = app.post.addPostPass(effects.shaderPass({
   uniforms: { u_amount: 1 }
 }));
 
-app.post.setPassUniform?.("invert", "u_amount", 0.5); // change a uniform, no shader rebuild
-remove();                                             // take the pass out of the chain
+app.post?.setPassUniform?.("invert", "u_amount", 0.5); // change a uniform, no shader rebuild
+remove?.();                                            // take the pass out of the chain
 ```
 
 `insertAt` is one of `after-depth`, `before-taa`, `after-taa`, `before-tonemap` (linear HDR, `rgba16f` target) or
@@ -60,7 +61,9 @@ A pass can sample textures the app supplies. Declare a `sampler2D` (or `sampler3
 name the texture after it in `textures`:
 
 ```ts
-import { effects, texture } from "@aura3d/engine";
+import { createAuraApp, effects, scene, texture } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene() });
 
 // Row 0 of the data is the bottom row of the texture.
 const quadrants = texture.data({ width: 2, height: 2, data: new Uint8Array([
@@ -68,7 +71,7 @@ const quadrants = texture.data({ width: 2, height: 2, data: new Uint8Array([
   0, 0, 255, 255,   255, 255, 0, 255
 ]) });
 
-app.post.addPostPass(effects.shaderPass({
+app.post?.addPostPass(effects.shaderPass({
   name: "tint-by-texture",
   insertAt: "after-tonemap",
   glsl: `
@@ -80,7 +83,7 @@ app.post.addPostPass(effects.shaderPass({
 }));
 
 // Replace the texture later. Pass null to remove it.
-app.post.setPassTexture?.("tint-by-texture", "u_tex", texture.data({ width: 1, height: 1, data: new Uint8Array([255, 0, 255, 255]) }));
+app.post?.setPassTexture?.("tint-by-texture", "u_tex", texture.data({ width: 1, height: 1, data: new Uint8Array([255, 0, 255, 255]) }));
 ```
 
 Rules:
@@ -104,8 +107,12 @@ GLSL, so one source covers both back ends. Before this change such a pass was sk
 `WGSL_PROGRAM_MISSING`.
 
 ```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene() });
+
 // No wgsl field. The same source runs on WebGL2 and on WebGPU.
-app.post.addPostPass(effects.shaderPass({
+app.post?.addPostPass(effects.shaderPass({
   name: "weighted-blur",
   insertAt: "after-tonemap",
   glsl: `
@@ -133,8 +140,8 @@ names the construct. Supply `wgsl` for such a pass; an authored `wgsl` always wi
 
 How it behaves:
 
-- The generated module is compiled and checked once per source. Until the check finishes, the pass is skipped and
-  `post.skipped` lists `WGSL_TRANSLATION_PENDING:<pass id>`. In practice this is the first frame or two.
+- The generated module is compiled and checked once per source, asynchronously. Until the check finishes the pass
+  is skipped. See "When a pass starts drawing" below.
 - `v_uv` and `gl_FragCoord` keep their GLSL orientation (origin at the bottom left) on WebGPU.
 - Uniforms are matched by name, so the order of the `uniforms` record does not matter.
 - `int`, `uint`, `bool` and `ivec` uniforms work on both back ends. On WebGL2 they were previously set with a
@@ -143,6 +150,42 @@ How it behaves:
 For tools, `@aura3d/rendering` exports the generator's building blocks from
 `packages/rendering/src/post/PostGlslToWgsl.ts`: `translatePostFragmentToWgsl(glsl)` returns the WGSL, the uniform
 slots and the texture bindings, and `packPostWgslUniforms` fills the uniform buffer.
+
+### When a pass starts drawing
+
+On WebGL2 a pass draws in the first frame after it is added.
+
+On WebGPU a pass that supplies GLSL only draws once its generated WGSL has been checked. The check starts when the
+pass is added and finishes asynchronously, so frames drawn in between do not have the pass. Each such frame lists
+`WGSL_TRANSLATION_PENDING:<pass id>` in `app.diagnostics().post.skipped`, and the image is the frame without that
+pass (later passes still run). Measured on the software adapter, with an app that stepped 8 frames immediately
+after `addPostPass` and never yielded: all 8 frames lacked the pass.
+
+Two ways to never show a frame without the pass:
+
+- Add passes and chains before you await `app.ready()`. `app.ready()` waits for the checks of every pass added
+  before it is awaited.
+- For passes added later, await `app.post.whenReady()` before the frame that must include them.
+
+```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene(), autoStart: false });
+await app.ready();
+
+app.post?.addPostPass(effects.shaderPass({
+  name: "invert",
+  insertAt: "after-tonemap",
+  glsl: "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }"
+}));
+await app.post?.whenReady?.(); // resolves at once on WebGL2
+app.step(1 / 60);              // this frame has the pass on both back ends
+```
+
+`whenReady()` never rejects. A pass whose generated WGSL fails to compile is reported as
+`WGSL_PROGRAM_MISSING:<pass id>` afterwards. It waits at most 20 seconds for a check that never settles, and stops
+waiting for a device that is disposed or lost. An app that animates continuously and can accept the effect appearing
+a few frames late does not need to call it.
 
 ### Inputs available to a custom pass
 
@@ -155,3 +198,179 @@ slots and the texture bindings, and `packPostWgslUniforms` fills the uniform buf
 
 Rendered check for `depth`: a quad 2 units from the camera and one 5 units away, with the pass writing
 `depth / 10`, read 51 and 128 on both back ends.
+
+## Composable chain
+
+A chain is an ordered list of passes that the app builds and edits while it runs. Each pass reads the output of the
+pass before it. `effects.*` nodes on the scene stay the simple path and keep working beside a chain: the chain runs
+at one anchor of the built-in stage order, so built-in effects before that anchor feed it and built-in effects after
+it read its result.
+
+```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene() });
+
+const chain = app.post?.addChain?.(effects.chain({
+  name: "fx",
+  insertAt: "after-tonemap",
+  passes: [
+    effects.pass.colorCorrection({ contrast: 0.1, saturation: 1.1 }),
+    effects.shaderPass({ name: "swap", glsl: "void main() { outColor = texture(u_color, v_uv).bgra; }" }),
+    effects.pass.sharpen({ strength: 0.5 })
+  ]
+}));
+await app.ready(); // waits for the chain's passes on WebGPU
+
+chain?.setEnabled("swap", false);                                   // skip one pass
+chain?.insert(effects.pass.rgbShift({ amount: 0.004 }), { after: "color-correction" });
+chain?.setUniform("rgb-shift", "u_amount", 0.008);                  // no shader rebuild
+chain?.move("sharpen", { index: 0 });
+chain?.remove("swap");
+chain?.setChainEnabled(false);                                      // skip the whole chain
+chain?.dispose();                                                   // remove it from the app
+```
+
+| three.js EffectComposer | Aura3D |
+| --- | --- |
+| `composer.addPass(pass)`, `insertPass(pass, index)`, `removePass(pass)` | `effects.chain({ passes })`, `chain.insert(pass, { before, after, index })`, `chain.remove(name)`, `chain.move(name, position)` |
+| `pass.enabled` | `chain.setEnabled(name, enabled)`, `chain.setChainEnabled(enabled)`, `enabled: false` on a pass |
+| `pass.renderToScreen` | Not needed: the last enabled pass of the chain that hands its output on is what the stages after the chain (and the canvas) receive |
+| `pass.needsSwap = false` | `swap: false` on a pass |
+| `readBuffer`, `writeBuffer` | `source` (read a saved output as the colour input), `reads` (extra samplers), `saveAs` (keep the output under a name) |
+| `SavePass` | `effects.pass.save({ as })` |
+| `TexturePass` | `effects.pass.texture({ texture })` |
+| `MaskPass`, `ClearMaskPass` | `mask` on a pass: a texture or a saved output, with `invert` and `opacity` |
+| `composer.setSize`, `setPixelRatio` | Automatic: targets follow the frame size. `scale` on a pass renders it at a fraction of the frame |
+| `ShaderPass(shader)` | `effects.shaderPass({ glsl, uniforms, textures })` |
+
+A chain runs at `after-tonemap` by default, where colour is display-referred in 0 to 1 and targets are `rgba8`.
+Use `insertAt: "before-tonemap"` (or an earlier anchor) for linear HDR passes on `rgba16f` targets.
+
+### Saved buffers, side buffers and masks
+
+```ts
+import { effects, texture } from "@aura3d/engine";
+
+const maskTexture = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 0, 0, 255, 0, 0, 0, 255]) });
+
+const chain = effects.chain({ name: "glow", passes: [
+  // Keep the frame as it is now. The next pass still reads the frame.
+  effects.pass.save({ as: "scene" }),
+  // Write into a side buffer and leave the frame alone (swap: false).
+  effects.shaderPass({
+    name: "bright", saveAs: "bright", swap: false, scale: 0.5,
+    glsl: "void main() { vec3 c = texture(u_color, v_uv).rgb; outColor = vec4(c * step(0.8, max(c.r, max(c.g, c.b))), 1.0); }"
+  }),
+  // Read a saved output as the colour input, and another one as an extra sampler.
+  effects.shaderPass({
+    name: "add", source: "scene", reads: { u_bright: "bright" },
+    glsl: "uniform sampler2D u_bright; void main() { outColor = texture(u_color, v_uv) + texture(u_bright, v_uv); }"
+  }),
+  // Apply a pass only where a mask is set: here the left half of the frame.
+  effects.pass.greyscale({ mask: { texture: maskTexture } })
+] });
+```
+
+Rules:
+
+- A saved output lives for one frame and is visible only to later passes of the same chain. A pass that reads a
+  name nothing saved that frame is skipped, and `post.skipped` lists
+  `POSTPROCESS_INPUT_UNAVAILABLE:<pass id>:buffer:<name>`.
+- `mask` blends the pass output over the pass input by the mask's red channel. It needs a pass without an authored
+  `wgsl` fragment.
+- The last pass that hands its output on must be full size. `addChain` throws if it has a `scale`; end the chain
+  with `effects.pass.copy()` in that case.
+
+Cost of a chain: one full-screen draw per enabled pass, and one pooled render target per pass at the frame size
+times its `scale`. Targets of passes that do not save their output are reused within the frame. Saved outputs are
+held until the chain's last pass.
+
+Rendered checks (64x64 frames, both back ends): two passes that multiply by 0.5 and by (1, 0.5, 0.25) give
+128, 64, 32; with the first one disabled 255, 128, 64; a chain after the built-in `effects.pixelation` tints the
+pixelated frame; a frame saved before a 16-pixel box blur and read back afterwards has its hard edge again; a
+half-size pass followed by `copy` reaches the canvas at full size; the chain keeps working after the canvas is
+resized from 64x64 to 96x48.
+
+## Ready-made passes
+
+`effects.pass.*` are passes to list in a chain. Each is one GLSL source that runs on both back ends. A pass costs
+one full-screen draw and one render target unless the table says otherwise.
+
+| Pass | What it does | three.js counterpart |
+| --- | --- | --- |
+| `copy()` | Copies the frame | `CopyShader` |
+| `save({ as })` | Keeps the frame under a name | `SavePass` |
+| `texture({ texture, opacity })` | Draws a texture over the frame by its alpha | `TexturePass` |
+| `blend({ texture or buffer, mode, amount, opacity })` | Blends the frame with a second image: `mix`, `add`, `multiply`, `screen`, `difference`, `lighten`, `darken` | `BlendShader` |
+| `blur({ radius, kernel, scale })` | Separable blur, `gaussian`, `box` or `triangle`. 2 passes; 3 with `scale` | `GaussianBlurNode`, `boxBlur`, `TriangleBlurShader`, `HorizontalBlurShader`, `VerticalBlurShader` |
+| `hashBlur({ radius, samples })` | One-pass blur from random taps | `hashBlur` |
+| `radialBlur({ center, strength, samples, decay, exposure })` | Blur towards a point | `radialBlur` |
+| `bloom({ threshold, knee, intensity, radius, levels, tint })` | Bright extract, blurred levels at 1/2, 1/4, 1/8 size, composite. `2 + 2 * levels` passes | `BloomPass` |
+| `sobel({ overlay, color, strength, threshold })` | Sobel edge strength, or an edge colour over the image | `SobelOperatorShader` |
+| `freiChen({ ... })` | Frei-Chen edge measure (contrast independent) | `FreiChenShader` |
+| `rgbShift({ amount, angle })` | Shifts red and blue apart along a direction | `RGBShiftShader` |
+| `chromaticAberration({ strength, center, scale })` | Radial colour fringing | `ChromaticAberrationNode` |
+| `sharpen({ strength })` | Unsharp mask clamped to the local range (no halo) | `SharpenNode` |
+| `greyscale`, `sepia`, `technicolor`, `bleachBypass`, `colorify({ color })` | Colour filters, each with `amount` | `LuminosityShader`, `SepiaShader`, `TechnicolorShader`, `BleachBypassShader`, `ColorifyShader` |
+| `colorCorrection({ exposure, slope, offset, power, powRgb, mulRgb, addRgb, brightness, contrast, hue, saturation })` | Colour correction in one pass | `ColorCorrectionShader`, `BrightnessContrastShader`, `HueSaturationShader`, `ExposureShader` |
+| `film({ noise, scanlines, scanlineCount, grayscale, animate })` | Grain, scanlines, optional greyscale | `FilmPass` |
+| `mirror({ side })`, `kaleidoscope({ sides, angle })` | Mirror and kaleidoscope | `MirrorShader`, `KaleidoShader` |
+| `crt({ curvature, scanlines, scanlineCount, vignette, aberration })` | CRT monitor look | `CRT` |
+| `lut({ texture, layout, size, intensity })` | Colour lookup table: a 3D texture, or a 2D strip of tiles | `LUTPass`, `Lut3DNode` |
+| `toneMap({ glsl, uniforms })` | Your own tone-mapping operator, in linear HDR | `CustomToneMapping` |
+
+```ts
+import { createAuraApp, effects, scene, texture } from "@aura3d/engine";
+
+// A 2x2x2 3D LUT that inverts colour: texel (r, g, b) holds (1 - r, 1 - g, 1 - b).
+const data = new Uint8Array(32);
+for (let b = 0; b < 2; b += 1) for (let g = 0; g < 2; g += 1) for (let r = 0; r < 2; r += 1) {
+  data.set([(1 - r) * 255, (1 - g) * 255, (1 - b) * 255, 255], (b * 4 + g * 2 + r) * 4);
+}
+const lut = texture.data3d({ width: 2, height: 2, depth: 2, data });
+
+const app = createAuraApp("#app", { scene: scene() });
+app.post?.addChain?.(effects.chain({ name: "look", passes: [
+  effects.pass.bloom({ threshold: 0.8, intensity: 1.2, radius: 6, levels: 2 }),
+  effects.pass.lut({ texture: lut, intensity: 1 }),
+  effects.pass.film({ noise: 0.2, scanlines: 0.15, scanlineCount: 240 })
+] }));
+await app.ready();
+```
+
+A custom tone-mapping operator replaces the built-in one, so switch that off:
+
+```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene(), renderer: { output: { toneMapping: "none" } } });
+app.post?.addChain?.(effects.chain({ name: "tone", insertAt: "before-tonemap", passes: [
+  effects.pass.toneMap({ glsl: "vec3 toneMap(vec3 color) { return color / (1.0 + color); }" })
+] }));
+await app.ready();
+```
+
+Rendered checks (64x64 frames, software WebGL2 and software WebGPU, values from the WebGL2 run):
+
+| Pass | Input | Measured |
+| --- | --- | --- |
+| `blur` gaussian, radius 6 | white 16 px square on black | 49 at 3 px outside the square (0 without), total energy within 3% |
+| `blur` box, triangle, gaussian, radius 4 | step edge | 85, 61 and 56 two pixels past the edge: each kernel's own ramp |
+| `bloom` | white square | source stays 255; 99 at 4 px outside, 4 at 16 px outside |
+| `sobel` | white square | 255 on both sides of the edge, 0 inside and far outside |
+| `freiChen` | white square, and a square of one fifth the contrast | 180 and 128 on the two sides of the edge for both |
+| `rgbShift` 4 px | white square | red-only fringe on one side, blue-only on the other |
+| `sharpen` after a blur | step edge | steepest step 185 against 103 without; no value outside the flat levels; a hard edge is unchanged |
+| `greyscale` | red, green | 54 and 182 (luminance 0.2126 and 0.7152) |
+| `sepia` | grey 128 | 173, 154, 120 |
+| `colorCorrection` hue 120 degrees | red | 0, 255, 0 |
+| `colorCorrection` slope, offset, power | grey 128 | 192, 154, 16 |
+| `lut` (3D and strip) | red through an inverting LUT | 0, 255, 255 |
+| `crt` curvature 0.3 | white frame | picture ends between x = 58 and x = 59 on the middle row; corners black |
+| `film` 4 scanlines | white frame | 4 dark bands |
+| `toneMap` Reinhard | linear 1.0 | 188 (0.5 after sRGB encoding) |
+
+The software WebGPU adapter renders a `#000000` scene background as 6, 6, 6 before any post pass runs (measured on
+a frame with no chain). That is an existing difference in the base frame, not in these passes, and it is why the
+WebGPU values of the dark side of a test differ from the WebGL2 ones by a few units.

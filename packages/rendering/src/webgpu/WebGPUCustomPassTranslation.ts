@@ -10,6 +10,7 @@
 
 import type { FrameContributorContext } from "../contracts/frameGraph";
 import type { PostPassDescriptor } from "../contracts/post";
+import { trackCustomPassProgramCheck } from "../post/CustomPassReadiness";
 import { collectCustomPassTextures, customPassTextureSkipReason, type CustomPassTexture } from "../post/CustomPassTextures";
 import { packPostWgslUniforms, PostGlslTranslationError, translatePostFragmentToWgsl, type PostWgslTranslation } from "../post/PostGlslToWgsl";
 import type { PostDiagnosticToken } from "../renderer/PostDiagnosticsScope";
@@ -37,9 +38,10 @@ export type TranslatedCustomPass =
  * The checked WGSL translation of a GLSL-only custom pass for one native device.
  *
  * `owner` scopes the cache (one entry per GLSL source per device object). A device without `getCompilationInfo`
- * (a test double) is treated as accepting the module.
+ * (a test double) is treated as accepting the module. `alive` tells readiness waiters whether the device is still
+ * usable (see `trackCustomPassProgramCheck`).
  */
-export function resolveTranslatedCustomPass(owner: object, device: ShaderDeviceLike, glsl: string, passId: string): TranslatedCustomPass {
+export function resolveTranslatedCustomPass(owner: object, device: ShaderDeviceLike, glsl: string, passId: string, alive?: () => boolean): TranslatedCustomPass {
   // Translate first: the result is cached per source, and a source that cannot be translated needs no device.
   let translation: PostWgslTranslation;
   try {
@@ -66,12 +68,25 @@ export function resolveTranslatedCustomPass(owner: object, device: ShaderDeviceL
     return ready;
   }
   entries.set(glsl, { status: "pending" });
-  module.getCompilationInfo().then((info) => {
+  // Tracked so `customPostPassProgramsSettled()` (and `app.post.whenReady()`) can wait for this check.
+  trackCustomPassProgramCheck(module.getCompilationInfo().then((info) => {
     const errors = (info.messages ?? []).filter((message) => message.type === "error");
     entries.set(glsl, errors.length === 0 ? ready
       : { status: "failed", detail: errors.slice(0, 4).map((message) => `line ${message.lineNum ?? 0}: ${message.message ?? ""}`).join("; ") });
-  }, (error: unknown) => entries.set(glsl, { status: "failed", detail: error instanceof Error ? error.message : String(error) }));
+  }, (error: unknown) => { entries.set(glsl, { status: "failed", detail: error instanceof Error ? error.message : String(error) }); }), alive);
   return entries.get(glsl)!;
+}
+
+/**
+ * Start the program check of every pass in `passes` that has GLSL and no WGSL, on one native device. A device calls
+ * this from the function it registers with `registerCustomPassPreparer`.
+ */
+export function prepareTranslatedCustomPasses(device: ShaderDeviceLike & object, passes: readonly PostPassDescriptor[], alive?: () => boolean): void {
+  for (const pass of passes) {
+    const glsl = pass.fragment.glsl;
+    if (pass.fragment.wgsl?.trim() || typeof glsl !== "string" || !glsl.trim()) continue;
+    resolveTranslatedCustomPass(device, device, glsl, pass.id, alive);
+  }
 }
 
 const textureViews = new WeakMap<object, unknown>();
@@ -131,6 +146,10 @@ export function planTranslatedCustomPassDraw(args: {
   readonly depthView: () => unknown | null;
   /** Native sampled view of a texture; throws when the texture cannot be sampled on this device. */
   readonly textureView: (texture: Texture) => unknown;
+  /** Views of the saved outputs the pass reads, by sampler uniform name. */
+  readonly bufferViews?: ReadonlyMap<string, unknown>;
+  /** Size of the pass's target when it differs from its input. */
+  readonly outputSize?: readonly [number, number];
 }): TranslatedCustomPassDraw | null {
   const { translation, pass, token } = args;
   const supplied = collectCustomPassTextures(pass, args.frame, token);
@@ -148,6 +167,13 @@ export function planTranslatedCustomPassDraw(args: {
         return null;
       }
       views.push(view);
+      continue;
+    }
+    const bufferView = args.bufferViews?.get(texture.name);
+    if (bufferView !== undefined && texture.dimension === "2d") {
+      // A saved output is a render target: its rows are stored top first.
+      views.push(bufferView);
+      flipMask |= 1 << texture.index;
       continue;
     }
     const entry = byName.get(texture.name);
@@ -170,6 +196,6 @@ export function planTranslatedCustomPassDraw(args: {
   const declared = pass.uniforms?.(args.frame) ?? {};
   return {
     views,
-    uniforms: packPostWgslUniforms(translation, declared, { texelSize: [1 / args.width, 1 / args.height], timeSeconds: args.timeSeconds, flipMask })
+    uniforms: packPostWgslUniforms(translation, declared, { texelSize: [1 / args.width, 1 / args.height], timeSeconds: args.timeSeconds, flipMask, ...(args.outputSize ? { outputSize: args.outputSize } : {}) })
   };
 }

@@ -10,9 +10,10 @@
  * texture that is a render target is sampled with its rows flipped so it reads the same way up as on WebGL2.
  *
  * Bind convention of the generated module (the one `runWebGPUFullscreenPass` uses): binding 0 is a uniform buffer
- * holding `array<vec4<f32>, N>` (`values[0]` is `[1/width, 1/height, timeSeconds, flipMask]`, each declared uniform
- * takes one slot after it, in declaration order), binding 1 is a linear clamp sampler, and the textures the source
- * reads follow from binding 2 in the order reported by {@link PostWgslTranslation.textures}.
+ * holding `array<vec4<f32>, N>` (`values[0]` is `[1/inputWidth, 1/inputHeight, timeSeconds, flipMask]`, `values[1]`
+ * is `[outputWidth, outputHeight, 0, 0]`, each declared uniform takes one slot after them, in declaration order),
+ * binding 1 is a linear clamp sampler, and the textures the source reads follow from binding 2 in the order reported
+ * by {@link PostWgslTranslation.textures}.
  *
  * Supported: scalar, vector and matrix types, arrays, `const`, user functions (including overloads and
  * `out`/`inout` parameters), `if`/`for`/`while`/`do`, the ternary operator, swizzle assignment, object-like and
@@ -44,7 +45,7 @@ export interface PostWgslTranslation {
   readonly entryPoint: "fs_main";
   readonly uniforms: readonly PostWgslUniform[];
   readonly textures: readonly PostWgslTexture[];
-  /** Number of `vec4` slots in the uniform buffer, including the header slot. */
+  /** Number of `vec4` slots in the uniform buffer, including the two header slots. */
   readonly slots: number;
   /** Names of the extra colour outputs (`layout(location = N) out vec4 name;`), in location order from 1. */
   readonly outputs: readonly string[];
@@ -569,6 +570,9 @@ const COMPARE: Readonly<Record<string, string>> = { lessThan: "<", lessThanEqual
 const ENGINE_NAMES = new Set<string>([...BUILTIN_SAMPLERS, "outColor", "u_time", "u_texelSize"]);
 const UNIFORM_TYPES = new Set(["float", "int", "uint", "bool", "vec2", "vec3", "vec4", "ivec2", "ivec3", "ivec4"]);
 
+/** Uniform slots before the first declared uniform: `[1/inW, 1/inH, time, flipMask]` and `[outW, outH, 0, 0]`. */
+export const POST_WGSL_HEADER_SLOTS = 2;
+
 class Emitter {
   private readonly scopes: Map<string, Sym>[] = [new Map()];
   private readonly signatures = new Map<string, Signature[]>();
@@ -615,7 +619,7 @@ class Emitter {
           continue;
         }
         if (!UNIFORM_TYPES.has(type)) return fail(`uniform ${name} has type ${type}; only scalars, vectors and samplers can be uniforms`);
-        const slot = this.uniforms.length + 1;
+        const slot = this.uniforms.length + POST_WGSL_HEADER_SLOTS;
         this.uniforms.push({ name, type: type as PostWgslUniform["type"], slot });
         const lanes = "xyzw".slice(0, sizeOf(type));
         const raw = `a3d_u.values[${slot}].${lanes}`;
@@ -657,7 +661,7 @@ class Emitter {
       if (!this.usedTextures.has(name) && name !== "u_color") continue;
       textures.push({ name, dimension, binding: 2 + textures.length, builtin, index });
     }
-    const slots = this.uniforms.length + 1;
+    const slots = this.uniforms.length + POST_WGSL_HEADER_SLOTS;
     const outputCount = this.outputs.length + 1;
     const lines: string[] = [
       `struct A3dPassUniforms { values: array<vec4<f32>, ${slots}>, };`,
@@ -682,7 +686,7 @@ class Emitter {
       "  _ = a3d_sampler;",
       ...textures.map((texture) => `  _ = ${safeName(texture.name)};`),
       "  a3d_uv = vec2<f32>(a3d_vertexUv.x, 1.0 - a3d_vertexUv.y);",
-      "  a3d_fragCoord = vec4<f32>(a3d_position.x, 1.0 / a3d_u.values[0].y - a3d_position.y, a3d_position.z, a3d_position.w);",
+      "  a3d_fragCoord = vec4<f32>(a3d_position.x, a3d_u.values[1].y - a3d_position.y, a3d_position.z, a3d_position.w);",
       "  a3d_main();",
       outputCount > 1
         ? `  return A3dPassOutput(${Array.from({ length: outputCount }, (_unused, index) => `a3d_out${index}`).join(", ")});`
@@ -1063,13 +1067,16 @@ export function translatePostFragmentToWgsl(glsl: string): PostWgslTranslation {
 export function packPostWgslUniforms(
   translation: PostWgslTranslation,
   values: Readonly<Record<string, number | readonly number[] | boolean>>,
-  frame: { readonly texelSize: readonly [number, number]; readonly timeSeconds: number; readonly flipMask: number }
+  frame: { readonly texelSize: readonly [number, number]; readonly timeSeconds: number; readonly flipMask: number; readonly outputSize?: readonly [number, number] }
 ): Float32Array {
   const data = new Float32Array(translation.slots * 4);
   data[0] = frame.texelSize[0];
   data[1] = frame.texelSize[1];
   data[2] = frame.timeSeconds;
   data[3] = frame.flipMask;
+  // Output size (for gl_FragCoord): the input size unless the pass renders at its own scale.
+  data[4] = frame.outputSize?.[0] ?? Math.round(1 / frame.texelSize[0]);
+  data[5] = frame.outputSize?.[1] ?? Math.round(1 / frame.texelSize[1]);
   for (const uniform of translation.uniforms) {
     const value = values[uniform.name];
     if (value === undefined) continue;

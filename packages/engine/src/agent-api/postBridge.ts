@@ -20,6 +20,8 @@ import {
   postSkippedReasons,
   postStagesRan,
   postV2ModulesReady,
+  customPostPassProgramsSettled,
+  prepareCustomPostPassPrograms,
   postVelocityCoverage,
   runtimeQualityStateFor,
   volumetricLightDirection,
@@ -48,6 +50,7 @@ import { mergeLookColorGrade } from "./looks/lookGrade.js";
 import { lookOutputPreset } from "./looks/looks.js";
 import { colorToRgba } from "./colorUtils.js";
 import { auraTextureRefTexture } from "./nodes/texture.js";
+import { createPostChainHandle, lowerPostPassMask, type AuraPostChain, type AuraPostChainHandle } from "./post/postChain.js";
 import { resolveAppOutputColorPolicy } from "./app/colorManagement.js";
 
 // These stores only use canvas identity. DOM diagnostics overlays are mounted
@@ -544,7 +547,12 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
       return scopeId !== undefined && binding?.scopeId === scopeId && binding.owner === owner;
     } } : {}),
     ...(order !== undefined ? { order } : {}),
-    gpuOnly: true
+    gpuOnly: true,
+    ...(pass.saveAs !== undefined ? { saveAs: pass.saveAs } : {}),
+    ...(pass.source !== undefined ? { source: pass.source } : {}),
+    ...(pass.reads !== undefined ? { reads: pass.reads } : {}),
+    ...(pass.swap !== undefined ? { swap: pass.swap } : {}),
+    ...(pass.scale !== undefined ? { scale: pass.scale } : {})
   };
   if (canvas) scopedPassOwners.set(descriptor, { canvas, logicalId });
   return descriptor;
@@ -592,12 +600,31 @@ export class Prd03PostSurface implements AuraPostSurface {
     });
   }
 
-  addPostPass(pass: AuraCustomPostPass): () => void {
+  /**
+   * Resolves when every pass added so far can draw: the lazily loaded post stages are in and, on WebGPU, the
+   * generated WGSL of every GLSL-only pass has been checked.
+   */
+  async whenReady(): Promise<void> {
+    // An app with no custom pass has nothing to wait for: its readiness is unchanged.
+    if (!this.flags.on("A3D_QR_POST") || this.releases.size === 0) return;
+    await postV2ModulesReady().catch(() => undefined);
+    await customPostPassProgramsSettled();
+  }
+
+  /** Add an ordered chain of passes (`effects.chain`); the handle edits it while the app runs. */
+  addChain(chain: AuraPostChain): AuraPostChainHandle {
+    return createPostChainHandle(chain, (pass) => this.addPostPass(pass));
+  }
+
+  addPostPass(authored: AuraCustomPostPass): () => void {
     if (!this.flags.on("A3D_QR_POST")) return () => { /* stub chain: release is a no-op */ };
+    const pass = lowerPostPassMask(authored);
     const descriptor = customPassToDescriptor(pass, this.canvas, this.scopeOwner, this.scopedUniformOverrides, this.scopedTextureOverrides);
     const logicalId = scopedPassOwners.get(descriptor)?.logicalId ?? descriptor.id;
     if (this.canvas && this.scopedPassNames.has(logicalId)) throw new Error(`REGISTRY_DUPLICATE:${logicalId}`);
     const unregister = registerPostPass(descriptor);
+    // Start the pass's WebGPU program check now, so `whenReady()` and `app.ready()` can wait for it.
+    prepareCustomPostPassPrograms();
     if (this.canvas) this.scopedPassNames.add(logicalId);
     const release = () => {
       if (!this.releases.delete(release)) return;

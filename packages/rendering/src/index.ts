@@ -414,6 +414,7 @@ export type { ExternalParityColorGradePreset } from "./postprocess/ColorGradingP
 export { PostProcessComposer, createPostProcessCapabilityReport } from "./postprocess/EffectComposer";
 export type { PostGraphReport, PostInsertAt, PostPassDescriptor, PostPipelineOptions, PostSpace } from "./contracts/post";
 export type { NativePostEffect } from "./post/NativeEffectShaders";
+export { customPostPassProgramsSettled, prepareCustomPostPassPrograms } from "./post/CustomPassReadiness";
 export {
   bloomPyramidCompositeGain,
   normalizeBloomQualityPreset,

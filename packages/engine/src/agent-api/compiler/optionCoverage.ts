@@ -16,6 +16,9 @@ import type { postEffectBuilders } from "../nodes/effects.post.js";
 import type { material } from "../nodes/material.js";
 import type { AuraToonOptions } from "../nodes/effects.toon.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
+import type { AuraShaderPassOptions } from "../nodes/effects.post.js";
+import type { AuraPostChainOptions } from "../post/postChain.js";
+import type { AuraTextureRef } from "../nodes/types.js";
 
 type OptionProbe<T> = <K extends keyof T & string>(
   builder: string, field: K, a: T[K], b: T[K], observation: string
@@ -918,3 +921,40 @@ export const CLASSIC_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
 ];
 
 registerOptionCoverage(CLASSIC_MATERIAL_OPTION_ROWS);
+
+// three.js r187 parity (s10, docs/api/parity-postprocessing.md): every option of `effects.shaderPass` and
+// `effects.chain` reaches the post-pass descriptor the renderer runs. Probe values are plain data: a texture is
+// named by a handle-shaped literal, so nothing is allocated when this module loads.
+const shaderPass = forOptions<AuraShaderPassOptions>();
+const postChain = forOptions<AuraPostChainOptions>();
+const PROBE_PASS_GLSL_A = "void main() { outColor = texture(u_color, v_uv); }";
+const PROBE_PASS_GLSL_B = "void main() { outColor = texture(u_color, v_uv).bgra; }";
+const probePassTexture = (id: string): AuraTextureRef => ({ kind: "aura-texture-ref", id }) as unknown as AuraTextureRef;
+const S10_POST_ROWS: OptionCoverageRow[] = [
+  shaderPass("effects.shaderPass", "name", "probe-pass-a", "probe-pass-b", "shaderPass.descriptor.id"),
+  shaderPass("effects.shaderPass", "glsl", PROBE_PASS_GLSL_A, PROBE_PASS_GLSL_B, "shaderPass.descriptor.fragment.glsl"),
+  shaderPass("effects.shaderPass", "fragment", { glsl: PROBE_PASS_GLSL_A }, { glsl: PROBE_PASS_GLSL_B }, "shaderPass.descriptor.fragment.glsl"),
+  shaderPass("effects.shaderPass", "wgsl", "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }", "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(0.5); }", "shaderPass.descriptor.fragment.wgsl"),
+  shaderPass("effects.shaderPass", "uniforms", { u_amount: 0.25 }, { u_amount: 0.75 }, "shaderPass.descriptor.uniforms"),
+  shaderPass("effects.shaderPass", "textures", { u_noise: probePassTexture("probe-a") }, { u_dirt: probePassTexture("probe-b") }, "shaderPass.descriptor.textures"),
+  shaderPass("effects.shaderPass", "inputs", ["color"], ["color", "depth"], "shaderPass.descriptor.inputs"),
+  shaderPass("effects.shaderPass", "insertAt", "before-tonemap", "after-tonemap", "shaderPass.descriptor.insertAt"),
+  shaderPass("effects.shaderPass", "order", "before-bloom", "after-tonemap", "shaderPass.descriptor.order"),
+  shaderPass("effects.shaderPass", "enabled", true, false, "shaderPass.descriptor.enabled"),
+  shaderPass("effects.shaderPass", "saveAs", "probe-scene", ["probe-a", "probe-b"], "shaderPass.descriptor.saveAs"),
+  shaderPass("effects.shaderPass", "source", "probe-scene", "probe-glow", "shaderPass.descriptor.source"),
+  shaderPass("effects.shaderPass", "reads", { u_scene: "probe-scene" }, { u_scene: "probe-glow" }, "shaderPass.descriptor.reads"),
+  shaderPass("effects.shaderPass", "swap", true, false, "shaderPass.descriptor.swap"),
+  shaderPass("effects.shaderPass", "scale", 0.5, 0.25, "shaderPass.descriptor.scale"),
+  shaderPass("effects.shaderPass", "mask", { buffer: "probe-near" }, { buffer: "probe-far", invert: true, opacity: 0.5 }, "shaderPass.descriptor.mask"),
+  postChain("effects.chain", "name", "probe-chain-a", "probe-chain-b", "postChain.descriptors.id"),
+  postChain("effects.chain", "insertAt", "before-tonemap", "after-tonemap", "postChain.descriptors.insertAt"),
+  postChain("effects.chain", "passes",
+    [{ name: "probe-a", insertAt: "after-tonemap", fragment: { glsl: PROBE_PASS_GLSL_A } }],
+    [{ name: "probe-b", insertAt: "after-tonemap", fragment: { glsl: PROBE_PASS_GLSL_B } }, { name: "probe-c", insertAt: "after-tonemap", fragment: { glsl: PROBE_PASS_GLSL_A } }],
+    "postChain.descriptors.id"),
+  postChain("effects.chain", "order", 500, 900, "postChain.descriptors.order"),
+  postChain("effects.chain", "enabled", true, false, "postChain.descriptors.enabled")
+];
+OPTION_COVERAGE_ROWS.push(...S10_POST_ROWS);
+registerOptionCoverage(S10_POST_ROWS);
