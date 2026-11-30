@@ -32,6 +32,12 @@ mixer.update(1);   // door.angle === 90 and stays there
 weight, loop mode and time persist. `mixer.existingAction(clip)` returns it without creating one.
 A clip can also be named: `mixer.clipAction("open")` looks the name up in `root.animations`.
 
+The root can be a scene node from `@aura3d/scene`, and clips loaded from glTF play on it as they
+are: `translation`, `rotation` and `weights` tracks drive the node's `position`, `quaternion` and
+`morphTargetInfluences`, and node names that contain `:` or `/` (`mixamorig:Hips`) are found by
+their full name. Tracks that match nothing under the root are listed in
+`mixer.snapshot().applyErrors`.
+
 A mixer without a `root` still works as before: it reports values through `mixer.getValue(target)`
 and the `setAnimationValue` callback of its target.
 

@@ -182,3 +182,9 @@ surroundings into a cube texture on `update(items)` and exposes `texture`, `rend
 `environmentLighting`. Before, this needed `CubeCameraReflectionCapture` plus a hand-written
 per-face render callback. The declarative `cameras.cube(...)` node is unchanged.
 
+## glTF clips play on a scene node
+
+A mixer with `{ root: sceneNode }` plays clips loaded from glTF without renaming their tracks:
+`translation`, `rotation` and `weights` are applied to the node's position, rotation and morph
+weights, and bone names such as `mixamorig:Hips` are matched by their full name.
+
