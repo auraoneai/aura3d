@@ -484,3 +484,35 @@ Verification:
   - With the frame hook removed, the rendered test fails on both backends ("red added 0.000").
 - Not verified: a real GPU; the worker renderer; a light animated through `KHR_animation_pointer`; the nine committed models with the option on.
 
+## Physical material extensions
+
+`KHR_materials_clearcoat`, `sheen`, `specular`, `ior`, `transmission`, `volume`, `iridescence`, `anisotropy` and `dispersion` need no option: a model that uses them is loaded with them.
+
+```ts
+import { model, scene } from "@aura3d/engine";
+
+// A car paint material with KHR_materials_clearcoat draws its clear layer as loaded.
+scene().add(model(model.unverifiedUrl("/models/coupe.glb"), { name: "coupe" }));
+```
+
+What the loader does, for all nine: every property the extension defines is read, with the default the specification gives when a property is absent. Each texture keeps its own `KHR_texture_transform`, its texture-coordinate set and its colour space (sRGB for `sheenColorTexture` and `specularColorTexture`, linear for the rest).
+
+What was verified:
+
+- Loader side, unit: `tests/unit/loading/gltf-material-lobes.test.ts` (15 tests). Each extension is loaded from a synthetic material that sets every property, with a different transform on each texture, and the runtime material is read back. Changing a colour space, a factor or a texture rotation in the loader makes 7 of the 15 fail.
+- Rendered, software WebGL2 and software WebGPU (the "physical material extensions" case of the two glTF extension specs): one sphere per extension, lit by one light, next to the same material without the extension.
+
+| Extension | Measured effect | Renders as defined |
+|---|---|---|
+| `clearcoat` | A layer of roughness 0.05 over a rough black base adds a highlight: peak luma 255 against 56. The base is unchanged. | Yes |
+| `sheen` | A red sheen colour adds red at the rim: mean `86, 27, 27` against `32, 32, 32`. | Yes |
+| `specular` | `specularFactor: 0` removes the highlight (peak 28 against 255); a red specular colour tints it (`255, 28, 28`). | Yes |
+| `ior` | An index of 1 removes the highlight; 2.5 widens it (100 bright pixels against 31). | Yes |
+| `iridescence` | A 400 nm film tints a neutral metal: core mean `79, 80, 87` against `89, 89, 89`. | Yes |
+| `anisotropy` | Strength 1 stretches the highlight into a streak, 70 x 20 pixels at rotation 0 and 13 x 72 at 90 degrees. | Yes |
+| `transmission` | A white sphere with `transmissionFactor: 1` in front of a blue background reads `50, 50, 53` at its centre: a dark grey ball. The background does not show through. | No |
+| `volume` | A sphere with transmission and a red attenuation colour draws exactly like the opaque white sphere (`179, 179, 179`). | No |
+| `dispersion` | A dispersion of 5 draws the same pixels as no dispersion. | No |
+
+The three "No" rows are renderer gaps, reported with these pixel values and not changed in this step. The six "Yes" rows are checked for the direction and size of the effect, not against a three.js reference image. The textures of these extensions were not rendered. Nothing here is evidence for a real GPU.
+
