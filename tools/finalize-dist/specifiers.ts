@@ -31,3 +31,58 @@ export function isDirectorySpecifier(specifier: string): boolean {
 export function directoryIndexSpecifier(specifier: string): string {
   return `${specifier}/index.js`;
 }
+
+/**
+ * Character ranges `[start, end)` of the comments in a TypeScript declaration file. String and template literals
+ * are skipped, so a literal type such as `"assets/**"` does not open a comment.
+ *
+ * finalize-dist rewrites module specifiers in emitted files. A JSDoc `@example` in a declaration file is text for
+ * the developer who reads it in an editor: it must keep the public specifier (`from "@aura3d/engine"`), which is
+ * the only one a consumer can resolve. Rewriting it to a path inside the tarball made every shipped example
+ * import from a file the reader cannot name.
+ */
+export function declarationCommentRanges(source: string): [number, number][] {
+  const ranges: [number, number][] = [];
+  let index = 0;
+  while (index < source.length) {
+    const char = source[index]!;
+    const next = source[index + 1];
+    if (char === "/" && next === "*") {
+      const close = source.indexOf("*/", index + 2);
+      const end = close < 0 ? source.length : close + 2;
+      ranges.push([index, end]);
+      index = end;
+    } else if (char === "/" && next === "/") {
+      const newline = source.indexOf("\n", index + 2);
+      const end = newline < 0 ? source.length : newline;
+      ranges.push([index, end]);
+      index = end;
+    } else if (char === '"' || char === "'" || char === "`") {
+      index += 1;
+      while (index < source.length && source[index] !== char) {
+        // A backslash escapes the next character; an unterminated quote ends at the line break.
+        if (source[index] === "\\") index += 1;
+        else if (char !== "`" && source[index] === "\n") break;
+        index += 1;
+      }
+      index += 1;
+    } else {
+      index += 1;
+    }
+  }
+  return ranges;
+}
+
+/** True when `offset` lies inside one of the sorted, non-overlapping `ranges`. */
+export function offsetInRanges(offset: number, ranges: readonly (readonly [number, number])[]): boolean {
+  let low = 0;
+  let high = ranges.length - 1;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const [start, end] = ranges[middle]!;
+    if (offset < start) high = middle - 1;
+    else if (offset >= end) low = middle + 1;
+    else return true;
+  }
+  return false;
+}
