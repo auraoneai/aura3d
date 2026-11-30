@@ -54,6 +54,10 @@ export interface AnimationEpisodePackageManifest {
   readonly notTrue3D?: boolean | undefined;
 }
 
+/**
+ * The result of checking the files of a rendered episode package: which file roles are required, present, missing or
+ * empty, and the issues found. `status` is `"fail"` when any issue is an error.
+ */
 export interface AnimationEpisodePackageValidationReport {
   readonly artifact: "animation-episode-package-validation";
   readonly schemaVersion: typeof animationEpisodePackageSchemaVersion;
@@ -61,9 +65,14 @@ export interface AnimationEpisodePackageValidationReport {
   readonly episodeId: PromptAnimationId;
   readonly packageId: PromptAnimationId;
   readonly status: AnimationEpisodePackageStatus;
+  /**
+   * The 11 always-required roles plus one video role: `video-mp4` when only an MP4 is present, otherwise
+   * `video-webm`.
+   */
   readonly requiredRoles: readonly AnimationEpisodePackageFileRole[];
   readonly presentRoles: readonly AnimationEpisodePackageFileRole[];
   readonly missingRoles: readonly AnimationEpisodePackageFileRole[];
+  /** Required roles whose file is present with a byte length of 0 or none recorded. */
   readonly emptyRoles: readonly AnimationEpisodePackageFileRole[];
   readonly issues: readonly PromptAnimationValidationIssue[];
 }
