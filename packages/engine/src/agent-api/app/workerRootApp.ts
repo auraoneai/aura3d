@@ -1050,7 +1050,10 @@ export function createWorkerRootApp(
     },
     attachIndirect: () => workerOnly("attachIndirect"),
     attachLightmap: () => workerOnly("attachLightmap"),
-    diagnostics: () => lightingMirror.diagnostics()
+    diagnostics: () => lightingMirror.diagnostics(),
+    // The shadow update mode lives on the worker's renderer, which no app call reaches yet.
+    setShadowAutoUpdate: () => { throw new AuraWorkerError("app.lighting.setShadowAutoUpdate() is not forwarded to the render worker; create the app without a worker to use it.", "worker-unsupported"); },
+    requestShadowUpdate: () => { throw new AuraWorkerError("app.lighting.requestShadowUpdate() is not forwarded to the render worker; create the app without a worker to use it.", "worker-unsupported"); }
   } as AuraLightingRuntime;
   (app as unknown as Record<string, unknown>).lighting = lighting;
   // 5.4: `app.effects` (bursts, looping specs, trails, decals, presets) is replayed on the worker's effects.
