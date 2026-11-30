@@ -21,6 +21,11 @@ export type AdvancedLightingSource =
   | { readonly kind: "lightmap"; readonly data: NativeBakedLightmapRenderData; readonly intensity: number; readonly composition: "replace-diffuse" | "add-indirect";
       readonly assertCurrent: () => void };
 
+/**
+ * The shader inputs one render item needs to read a probe grid, a voxel volume or a baked lightmap:
+ * the kind of source and the uniform values to bind. A lightmap binding also carries the UV set it uses
+ * and how it combines with other diffuse light.
+ */
 export interface AdvancedLightingBinding {
   readonly kind: AdvancedLightingSource["kind"];
   readonly uniforms: Readonly<Record<string, UniformValue>>;
@@ -28,7 +33,19 @@ export interface AdvancedLightingBinding {
   readonly composition?: "replace-diffuse" | "add-indirect";
 }
 
-/** These axes are part of the generated-program cache key, not uniforms. */
+/**
+ * These axes are part of the generated-program cache key, not uniforms.
+ *
+ * @example
+ * ```ts
+ * import { advancedLightingFeatures } from "@aura3d/engine/lighting";
+ *
+ * console.log(advancedLightingFeatures({ kind: "probe-grid", uniforms: {} }));
+ * // { "a3d.nativeProbeGrid": true }
+ * console.log(advancedLightingFeatures({ kind: "lightmap", uniforms: {}, uvSet: 1, composition: "add-indirect" }));
+ * // { "a3d.nativeBakedLightmap": "add-indirect", "a3d.nativeLightmapUv": 1 }
+ * ```
+ */
 export function advancedLightingFeatures(binding: AdvancedLightingBinding): Record<string, string | number | boolean> {
   if (binding.kind === "probe-grid") return { [NATIVE_PROBE_GRID_FEATURE]: true };
   if (binding.kind === "voxel") return { [NATIVE_VOXEL_INDIRECT_FEATURE]: true };
@@ -162,7 +179,26 @@ function sourceUniforms(source: AdvancedLightingSource, deferLightmapContentChec
     uniforms: { u_a3dNativeLightmapTexture: textureBinding("u_a3dNativeLightmapTexture", data.texture), u_a3dNativeLightmapIntensity: intensity } };
 }
 
-/** Attach one source to an item for this frame; another source must never be silently overwritten. */
+/**
+ * Attach one source to an item for this frame; another source must never be silently overwritten.
+ *
+ * Returns a copy of the item; the original is unchanged. Throws a `RenderDeviceError` with code
+ * `"ADVANCED_LIGHTING_SOURCE_CONFLICT"` for an item that already has a source.
+ *
+ * @example
+ * ```ts
+ * import { stampAdvancedLightingBinding } from "@aura3d/engine/lighting";
+ * import type { AdvancedLightingFrame, NativeLightProbeGrid } from "@aura3d/engine/lighting";
+ * import type { RenderItem } from "@aura3d/engine/renderer";
+ *
+ * function lightWithProbes(items: readonly RenderItem[], frame: AdvancedLightingFrame, grid: NativeLightProbeGrid): RenderItem[] {
+ *   const revision = grid.revision;
+ *   const assertCurrent = () => { if (grid.revision !== revision) throw new Error("probe grid changed during the frame"); };
+ *   const source = { kind: "probe-grid" as const, data: grid.renderData(), intensity: 1, outside: "clamp" as const, assertCurrent };
+ *   return items.map((item) => stampAdvancedLightingBinding(item, frame, source));
+ * }
+ * ```
+ */
 export function stampAdvancedLightingBinding(item: RenderItem, frame: AdvancedLightingFrame, source: AdvancedLightingSource): RenderItem {
   const identity = frameIdentity(frame);
   if ((item as TaggedItem)[ADVANCED_LIGHTING_BINDING]) return fail("An item cannot receive multiple advanced diffuse sources", "ADVANCED_LIGHTING_SOURCE_CONFLICT");
@@ -177,7 +213,24 @@ export function stampAdvancedLightingBinding(item: RenderItem, frame: AdvancedLi
 }
 
 /** Revalidate identity and live data. A caller deferring the linear lightmap
- * content scan must perform the default full validation before submission. */
+ * content scan must perform the default full validation before submission.
+ *
+ * Returns `null` for an item without a source. Throws a `RenderDeviceError` with code
+ * `"ADVANCED_LIGHTING_FRAME_MISMATCH"` when the item was stamped for another device, view or frame.
+ *
+ * @example
+ * ```ts
+ * import { advancedLightingFeatures, advancedLightingItemBinding } from "@aura3d/engine/lighting";
+ * import type { AdvancedLightingFrame } from "@aura3d/engine/lighting";
+ * import type { RenderItem } from "@aura3d/engine/renderer";
+ *
+ * function describeLighting(item: RenderItem, frame: AdvancedLightingFrame): string {
+ *   const binding = advancedLightingItemBinding(item, frame);
+ *   if (!binding) return "no probe, voxel or lightmap source";
+ *   return `${binding.kind}: ${Object.keys(binding.uniforms).length} uniforms, features ${JSON.stringify(advancedLightingFeatures(binding))}`;
+ * }
+ * ```
+ */
 export function advancedLightingItemBinding(item: RenderItem, frame?: AdvancedLightingFrame,
   options: { readonly deferLightmapContentCheck?: boolean } = {}): AdvancedLightingBinding | null {
   const packet = (item as TaggedItem)[ADVANCED_LIGHTING_BINDING];
