@@ -63,6 +63,27 @@ uniform float u_shadowMapNormalBias;
 
 ${SHADOW_FORWARD_FACTOR_GLSL}
 
+// Legacy gate (ShaderLibraryCore light loop): spotShadowLayer.z marks the
+// shadow-casting light; directional (kind 0) and spot (kind 2) sample the
+// forward map, point (kind 1) and rect (> 2.5, packed z = 0) do not.
+float a3dForwardLightShadow(float kind, float castsShadow, vec3 worldPosition, vec3 normal, vec3 lightDirection) {
+  if (castsShadow < 0.5 || (kind > 0.5 && kind < 1.5) || kind > 2.5) return 1.0;
+#ifdef A3D_LEGACY_SPOT_SHADOW
+  // A separate spot packet identifies its own light; the shared map must not
+  // also shadow it (or apply the sun's map to other spots).
+  if (kind > 1.5) return 1.0;
+#endif
+  vec3 offsetPosition = worldPosition + normalize(normal) * u_shadowMapNormalBias;
+  return a3dForwardShadowFactor(offsetPosition, normal, lightDirection);
+}
+`;
+
+/**
+ * `shadow_contact_hardening` chunk: the contact-hardening (PCSS) sun shadow. Emitted after `shadow_forward` only for a
+ * draw whose shadow map asks for it (`SHADOW_CONTACT_HARDENING_FEATURE`, set from `ForwardShadowMapOptions.pcss`), so
+ * every other program keeps its text. The light loop of such a program calls `a3dForwardLightShadowPcss`.
+ */
+export const SHADOW_CONTACT_HARDENING_CHUNK_GLSL = /* glsl */ `
 // Contact-hardening sun shadow (PCSS, shadows/ContactHardening.ts). u_shadowPcss.x is the penumbra radius in texels
 // per unit of shadow-map depth between the occluder and the receiver (0 turns this path off); y and z are the smallest
 // and the largest radius in texels.
@@ -122,19 +143,12 @@ float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal) {
   return mix(1.0, 1.0 - shadowed / 32.0, clamp(u_shadowMapStrength, 0.0, 1.0));
 }
 
-// Legacy gate (ShaderLibraryCore light loop): spotShadowLayer.z marks the
-// shadow-casting light; directional (kind 0) and spot (kind 2) sample the
-// forward map, point (kind 1) and rect (> 2.5, packed z = 0) do not.
-float a3dForwardLightShadow(float kind, float castsShadow, vec3 worldPosition, vec3 normal, vec3 lightDirection) {
-  if (castsShadow < 0.5 || (kind > 0.5 && kind < 1.5) || kind > 2.5) return 1.0;
-#ifdef A3D_LEGACY_SPOT_SHADOW
-  // A separate spot packet identifies its own light; the shared map must not
-  // also shadow it (or apply the sun's map to other spots).
-  if (kind > 1.5) return 1.0;
-#endif
-  vec3 offsetPosition = worldPosition + normalize(normal) * u_shadowMapNormalBias;
-  if (u_shadowPcss.x > 0.0 && kind < 0.5) return a3dForwardShadowFactorPcss(offsetPosition, normal);
-  return a3dForwardShadowFactor(offsetPosition, normal, lightDirection);
+// The sun takes the blocker-search path; every other light keeps a3dForwardLightShadow.
+float a3dForwardLightShadowPcss(float kind, float castsShadow, vec3 worldPosition, vec3 normal, vec3 lightDirection) {
+  if (castsShadow >= 0.5 && kind < 0.5 && u_shadowPcss.x > 0.0) {
+    return a3dForwardShadowFactorPcss(worldPosition + normalize(normal) * u_shadowMapNormalBias, normal);
+  }
+  return a3dForwardLightShadow(kind, castsShadow, worldPosition, normal, lightDirection);
 }
 `;
 

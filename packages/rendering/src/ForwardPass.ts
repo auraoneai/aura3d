@@ -47,6 +47,7 @@ import { VertexFormat } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
+import { SHADOW_CONTACT_HARDENING_FEATURE } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
@@ -3174,6 +3175,8 @@ export class ForwardPass extends BaseRenderPass {
     if (this.options.weightedTransparency) selected[PROGRAM_TRANSPARENCY_FEATURE] = this.options.weightedTransparency.phase;
     if (this.options.nativeDepthCoverage) selected[DEPTH_COVERAGE_FEATURE] = true;
     if (photometric) selected[PHOTOMETRIC_PROFILE_FEATURE] = true;
+    // Contact-hardening sun shadow: only a lit draw that samples a map carrying `pcss` values gets the variant.
+    if (item && mf.lighting === "lit" && axes.shadows.cascades > 0 && selectedShadow?.pcss !== undefined) selected[SHADOW_CONTACT_HARDENING_FEATURE] = true;
     if (punctual.point) selected[LEGACY_POINT_SHADOW_FEATURE] = true;
     if (punctual.spot) selected[LEGACY_SPOT_SHADOW_FEATURE] = true;
     const advanced = item ? advancedLightingItemBinding(item, this.options.frameContext, { deferLightmapContentCheck: true }) : null;

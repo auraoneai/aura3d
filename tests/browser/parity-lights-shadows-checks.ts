@@ -267,6 +267,8 @@ export function defineLightsShadowsTests(backend: Backend): void {
       // Cost: no extra draw and no extra shadow pass; the work is 48 shadow-map taps per shadowed pixel.
       expect(metrics.pcss!.drawCalls).toBe(metrics.fixed!.drawCalls);
       expect(metrics.pcss!.shadowRenders).toBe(metrics.fixed!.shadowRenders);
+      // Reported, not asserted: frame time on this machine's software rasteriser is noisy.
+      console.log(`[s09] ${backend} frame ms (256 x 256, median of 40): contact hardening ${metrics.pcss!.frameMsContactHardening!.toFixed(2)}, fixed 9-tap kernel ${metrics.pcss!.frameMsFixedKernel!.toFixed(2)}`);
     });
 
     test(`a spot light keeps its shadow under the per-light budget, and its shadow camera far plane and focus are read`, async ({ page }) => {

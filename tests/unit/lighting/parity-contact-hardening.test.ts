@@ -21,8 +21,8 @@ import { executePrd02BridgedShadowMap, prd02ShadowConfig } from "../../../packag
 import { CONTACT_HARDENING_MAX_RADIUS_TEXELS, contactHardeningReceiver } from "../../../packages/rendering/src/shadows/ContactHardening";
 import { applyForwardShadowMapUniforms } from "../../../packages/rendering/src/forward/Lighting";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
-import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
-import { createGeneratedPbrProgram, GENERATED_PBR_MATERIAL_OFFSETS, packGeneratedPbrMaterialUniforms } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
+import { normalizeProgramFeatures, SHADOW_CONTACT_HARDENING_FEATURE } from "../../../packages/rendering/src/program/ProgramFeatures";
+import { createGeneratedPbrProgram, GENERATED_PBR_MATERIAL_LAYOUT, GENERATED_PBR_MATERIAL_OFFSETS, packGeneratedPbrMaterialUniforms } from "../../../packages/rendering/src/webgpu/GeneratedPbrProgram";
 import { DEFAULT_CONTACT_HARDENING_LIGHT_SIZE, resolveContactHardening, resolveShadowSystemConfig } from "../../../packages/engine/src/agent-api/compiler/shadows";
 import type { AuraSceneSnapshot } from "@aura3d/engine";
 
@@ -126,30 +126,67 @@ describe("contact hardening: the bridge hands the receiver values to the forward
   });
 });
 
-describe("contact hardening: the generated receivers", () => {
-  const features = normalizeProgramFeatures({
+describe("contact hardening: a program variant, not part of the default programs", () => {
+  const base = {
     lighting: "lit", maps: {}, extensions: [], environment: "none",
     lights: { dir: 1, point: 0, spot: 0, rect: 0, clustered: false, hemisphere: false },
     shadows: { cascades: 1, pcfTaps: 4, localShadows: 0, contact: false }
+  } as const;
+  const plain = normalizeProgramFeatures(base);
+  const variant = normalizeProgramFeatures({ ...base, features: { [SHADOW_CONTACT_HARDENING_FEATURE]: true } });
+  const glsl = (features: typeof plain) => generateProgramImpl(features, { flags: GEN_FLAGS });
+  const wgsl = (features: typeof plain) => createGeneratedPbrProgram(generateProgramImpl(features, { flags: GEN_FLAGS }).descriptor!);
+  /** Shader text without the lines that identify the variant: the program id comment and the feature's #define. */
+  const body = (source: string) => source.split("\n").filter((line) => !line.startsWith("// a3d-generated-program:") && line !== "#define A3D_SHADOW_CONTACT_HARDENING 1").join("\n");
+
+  it("GLSL: a shadowed program without the feature has no contact-hardening text at all", () => {
+    const fragment = glsl(plain).fragment;
+    for (const name of ["u_shadowPcss", "a3dForwardShadowFactorPcss", "a3dShadowDiskTap", "a3dForwardLightShadowPcss"]) expect(fragment).not.toContain(name);
+    expect(fragment).toContain("radiance *= a3dForwardLightShadow(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, v_worldPosition, N, L);");
   });
 
-  it("GLSL: a shadowed draw declares u_shadowPcss and takes the blocker-search path for the sun only", () => {
-    const fragment = generateProgramImpl(features, { flags: GEN_FLAGS }).fragment;
+  it("GLSL: the variant adds the blocker search and routes the light loop through it", () => {
+    const fragment = glsl(variant).fragment;
     expect(fragment).toContain("uniform vec4 u_shadowPcss;");
-    expect(fragment).toContain("if (u_shadowPcss.x > 0.0 && kind < 0.5) return a3dForwardShadowFactorPcss(offsetPosition, normal);");
-    const unshadowed = generateProgramImpl(normalizeProgramFeatures({ ...features, shadows: { cascades: 0, pcfTaps: 4, localShadows: 0, contact: false } }), { flags: GEN_FLAGS }).fragment;
-    expect(unshadowed).not.toContain("u_shadowPcss");
+    expect(fragment).toContain("float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal)");
+    expect(fragment).toContain("radiance *= a3dForwardLightShadowPcss(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, v_worldPosition, N, L);");
+    // The variant is the plain program plus the chunk and the one changed call; its vertex stage differs only in the
+    // lines that name the variant (the program id comment and the feature's #define).
+    expect(fragment.length).toBeGreaterThan(glsl(plain).fragment.length);
+    expect(body(glsl(variant).vertex)).toBe(body(glsl(plain).vertex));
   });
 
-  it("WGSL: the program calls the PCSS path, and the uniform packs into the material block (zero when unset)", () => {
-    const program = createGeneratedPbrProgram(generateProgramImpl(features, { flags: GEN_FLAGS }).descriptor!);
-    expect(program.fragment).toContain("if (shadowKind <= 0.5 && material.shadowPcss.x > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); }");
+  it("GLSL: the feature needs a shadow map; without one the program is the unshadowed program", () => {
+    const unshadowed = { ...base, shadows: { cascades: 0, pcfTaps: 4, localShadows: 0, contact: false } } as const;
+    const withFeature = glsl(normalizeProgramFeatures({ ...unshadowed, features: { [SHADOW_CONTACT_HARDENING_FEATURE]: true } })).fragment;
+    expect(body(withFeature)).toBe(body(glsl(normalizeProgramFeatures(unshadowed)).fragment));
+    expect(withFeature).not.toContain("A3D_SHADOW_CONTACT_HARDENING");
+    expect(withFeature).not.toContain("u_shadowPcss");
+  });
+
+  it("WGSL: without the feature the program has no contact-hardening text, and the material block keeps its size", () => {
+    const program = wgsl(plain);
+    for (const name of ["generatedForwardShadowPcss", "generatedShadowDiskTap", "shadowPcss"]) expect(program.fragment).not.toContain(name);
+    expect(program.fragment).toContain("light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);");
+    expect(GENERATED_PBR_MATERIAL_LAYOUT.size).toBe(8144);
+    expect(GENERATED_PBR_MATERIAL_OFFSETS.shadowPcss).toBeUndefined();
+    expect(wgsl(variant).materialBinding.byteLength).toBe(8144);
+  });
+
+  it("WGSL: the variant reads its values from the two free components of localShadowTexel", () => {
+    const program = wgsl(variant);
+    expect(program.fragment).toContain("if (shadowKind <= 0.5 && material.localShadowTexel.z > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); }");
+    expect(program.fragment).toContain("let limits = vec3f(material.localShadowTexel.z, material.localShadowTexel.w, 32.0);");
     const read = (bytes: Uint8Array) => {
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      return [0, 1, 2, 3].map((index) => view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.shadowPcss! + index * 4, true));
+      return [0, 1, 2, 3].map((index) => view.getFloat32(GENERATED_PBR_MATERIAL_OFFSETS.localShadowTexel! + index * 4, true));
     };
-    expect(read(packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>([["u_shadowPcss", [128, 1, 32, 0]]])))).toEqual([128, 1, 32, 0]);
-    expect(read(packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>()))).toEqual([0, 0, 0, 0]);
+    const packed = packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>([["u_shadowPcss", [128, 2, 32, 0]], ["u_localShadowAtlasTexel", [0.25, 0.5]]]));
+    expect(read(packed)).toEqual([0.25, 0.5, 128, 2]);
+    // No contact hardening: the same bytes as before the feature existed (z and w zero).
+    const unset = packGeneratedPbrMaterialUniforms(new Map<string, UniformValue>([["u_localShadowAtlasTexel", [0.25, 0.5]]]));
+    expect(read(unset)).toEqual([0.25, 0.5, 0, 0]);
+    expect(unset.byteLength).toBe(8144);
   });
 });
 

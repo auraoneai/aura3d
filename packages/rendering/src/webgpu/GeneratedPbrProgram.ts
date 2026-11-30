@@ -226,9 +226,7 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "windParams", type: vec4, wgsl: "vec4f" },
   // PRD-04 rim (`prd04.rim`): (u_prd04RimColor, u_prd04RimStrength) and (u_prd04RimPower, -, -, -).
   { name: "rim", type: vec4, wgsl: "vec4f" },
-  { name: "rimParams", type: vec4, wgsl: "vec4f" },
-  // Contact-hardening sun shadow (`u_shadowPcss`): (radius in texels per unit map depth, min radius, max radius, -).
-  { name: "shadowPcss", type: vec4, wgsl: "vec4f" }
+  { name: "rimParams", type: vec4, wgsl: "vec4f" }
 ];
 export const GENERATED_PBR_MATERIAL_LAYOUT = deriveShaderDataLayout({
   kind: "struct", fields: MATERIAL_FIELDS.map(({ name, type }) => ({ name, type }))
@@ -294,7 +292,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     if (!["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd04.tangentFrame", "prd04.transmissionTarget", "prd06.deform", "a3d.packedLoopColor", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE].includes(item.id)) unsupported("activeFeatures", `contributor ${item.id}`);
     active.set(item.id, item.value);
   }
-  const structural = new Set(["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.photometricProfile", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
+  const structural = new Set(["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
   for (const [name, value] of Object.entries(f.features)) {
     if (value !== false && !structural.has(name)) unsupported(`features.${name}`, `feature ${name}`);
     if ((name === "prd02.localProbe" || name === "prd02.irradianceVolume" || name === "prd04.geometryTangent" || name === "a3d.output.srgb" || name === "a3d.clipping" || name === "a3d.packedLoopColor" || name === "a3d.independentPhysicalPreview" || name === "a3d.photometricProfile" || name === PROGRAM_LOG_DEPTH_FEATURE) && typeof value !== "boolean") unsupported(`features.${name}`, `invalid ${name} feature`);
@@ -496,6 +494,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     A3D_LOG_DEPTH: f.features[PROGRAM_LOG_DEPTH_FEATURE] === true,
     A3D_PRD04_ALPHA_TO_COVERAGE: alphaToCoverage, ALPHA_TO_COVERAGE: alphaToCoverage,
     A3D_LEGACY_POINT_SHADOW: pointShadow, A3D_LEGACY_SPOT_SHADOW: spotShadow,
+    A3D_SHADOW_CONTACT_HARDENING: f.features["a3d.shadowContactHardening"] === true && f.shadows.cascades > 0 && f.lighting === "lit",
     ALPHA_MASK: f.alphaMode === "mask", ALPHA_BLEND: f.alphaMode === "blend",
     LIGHT_HEMISPHERE: procedural, LIGHTS_CLUSTERED: f.lights.clustered, A3D_ENV_SAMPLE: f.environment !== "none", ENVMAP_TYPE_CUBE_UV: f.environment === "pmrem-cube", ENVMAP_TYPE_EQUIRECT: f.environment === "equirect",
     A3D_PRD02_IBL: ibl, A3D_INDIRECT_FRACTION: fraction, A3D_LOCAL_PROBE: localProbe, A3D_IRRADIANCE_VOLUME: volume, A3D_PACKED_LOOP_COLOR: packedLoopColor,
@@ -684,7 +683,8 @@ const FORWARD_SHADOW_WGSL = `fn generatedForwardShadow(world: vec3f, normal: vec
 }`;
 
 // Contact-hardening sun shadow (PCSS), the WGSL form of `a3dForwardShadowFactorPcss` (shadow_forward.glsl.ts).
-// material.shadowPcss: x radius in texels per unit of map depth between occluder and receiver, y and z radius limits.
+// Emitted only for a program with the `a3d.shadowContactHardening` feature. material.localShadowTexel.z is the radius
+// in texels per unit of map depth between occluder and receiver, .w the smallest radius; the largest is 32 texels.
 const FORWARD_SHADOW_PCSS_WGSL = `fn generatedShadowDiskTap(index: i32, count: f32, rotation: f32) -> vec2f {
   let angle = f32(index) * 2.39996323 + rotation;
   return sqrt((f32(index) + 0.5) / count) * vec2f(cos(angle), sin(angle));
@@ -716,7 +716,7 @@ fn generatedForwardShadowPcss(world: vec3f, normal: vec3f, fragCoord: vec2f) -> 
   let texel = material.shadowTexel.xy;
   let bias = material.shadowParams.z + abs(gradient.x) * texel.x + abs(gradient.y) * texel.y;
   let rotation = 6.2831853 * fract(52.9829189 * fract(dot(fragCoord, vec2f(0.06711056, 0.00583715))));
-  let limits = material.shadowPcss;
+  let limits = vec3f(material.localShadowTexel.z, material.localShadowTexel.w, 32.0);
   let searchRadius = clamp(receiver * limits.x, limits.y, limits.z);
   var occluderDistance = 0.0; var occluders = 0.0;
   for (var i = 0; i < 16; i += 1) {
@@ -1040,6 +1040,8 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   const photometricProfile = f.features[PHOTOMETRIC_PROFILE_FEATURE] === true;
   const writesDepthCoverage = f.features[DEPTH_COVERAGE_FEATURE] === true;
   const logDepth = f.features[PROGRAM_LOG_DEPTH_FEATURE] === true;
+  // Contact-hardening sun shadow (PCSS): a program variant, so every other program keeps its text.
+  const contactHardening = f.features["a3d.shadowContactHardening"] === true && f.shadows.cascades > 0;
   const physicalDirect = packedLoopColor ? "a3dPackedPhysicalDirect" : "a3dPhysicalDirect";
   const physicalIndirect = packedLoopColor ? "a3dPackedPhysicalIndirect" : "a3dPhysicalIndirect";
   const packedArgument = packedLoopColor ? ", material.packedLoopColor.rgb" : "";
@@ -1252,7 +1254,7 @@ ${mode.wetness ? PRD07_WETNESS_WGSL : ""}
 ${mode.prd07Fog ? prd07FogWgsl() : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
 ${f.lights.rect ? RECT_LIGHT_WGSL : ""}
-${f.shadows.cascades && directEnabled ? `${FORWARD_SHADOW_WGSL}\n${FORWARD_SHADOW_PCSS_WGSL}` : ""}
+${f.shadows.cascades && directEnabled ? FORWARD_SHADOW_WGSL + (contactHardening ? `\n${FORWARD_SHADOW_PCSS_WGSL}` : "") : ""}
 ${pointShadow ? standaloneShadowWgsl("point") : ""}
 ${spotShadow ? standaloneShadowWgsl("spot") : ""}
 ${f.shadows.localShadows && directEnabled ? LOCAL_SHADOW_WGSL : ""}
@@ -1464,8 +1466,9 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let castsShadow = spot.z;` : ""}
     ${f.shadows.cascades ? `
     if (castsShadow >= 0.5 && (shadowKind <= 0.5${spotShadow ? "" : " || (shadowKind >= 1.5 && shadowKind <= 2.5)"})) {
-      if (shadowKind <= 0.5 && material.shadowPcss.x > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); }
-      else { light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction); }
+      ${contactHardening
+        ? "if (shadowKind <= 0.5 && material.localShadowTexel.z > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); } else { light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction); }"
+        : "light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);"}
     }` : ""}
     ${f.shadows.contact ? `if (castsShadow >= 0.5 && shadowKind <= 0.5 && material.contactShadow.x > 0.0 && f32(index) == material.contactShadow.w) {
       let contactUv = input.position.xy / material.contactShadow.yz;
@@ -1878,6 +1881,16 @@ export function patchGeneratedPbrMaterialUniform(bytes: Uint8Array, name: string
   return true;
 }
 
+/**
+ * `u_shadowPcss` (radius per unit map depth, smallest radius) for the two components of `localShadowTexel` no other
+ * program reads: the contact-hardening variant finds them there, so the material block keeps its size. Zero when unset.
+ */
+function contactHardeningPair(uniforms: ReadonlyMap<string, UniformValue>): readonly [number, number] {
+  const pcss = numbers(uniforms, "u_shadowPcss", 4, ZEROS_4);
+  return [pcss[0]!, pcss[1]!];
+}
+const ZEROS_4: readonly number[] = Object.freeze([0, 0, 0, 0]);
+
 /** Pack draw-owned scalar/matrix data; texture bindings are resolved by the device. */
 export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, UniformValue>, packedLoopColor = false, photometricProfile = false): Uint8Array {
   // The native wetness response has no puddle-noise binding (see wetness.wgsl).
@@ -1988,8 +2001,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     localShadowRects: rows(localRects, 6, 4),
     localShadowScales: rows(localScales, 2, 4),
     localShadowParams: numbers(uniforms, "u_localShadowParams", 4, [0, 0, 0, 0]),
-    shadowPcss: numbers(uniforms, "u_shadowPcss", 4, [0, 0, 0, 0]),
-    localShadowTexel: [...numbers(uniforms, "u_localShadowAtlasTexel", 2, [1, 1]), 0, 0],
+    localShadowTexel: [...numbers(uniforms, "u_localShadowAtlasTexel", 2, [1, 1]), ...contactHardeningPair(uniforms)],
     transmission: [scalar(uniforms, "u_transmissionFactor", 0), ...numbers(uniforms, "a3d_prd04_transmissionSamplerSize", 2, [1, 1]), 0],
     advancedMin: numbers(uniforms, `${advancedPrefix}Min`, 4, [0, 0, 0, 0]),
     advancedMax: numbers(uniforms, `${advancedPrefix}Max`, 4, [1, 1, 1, 0]),

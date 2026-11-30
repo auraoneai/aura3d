@@ -244,8 +244,32 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       ], { camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
       try { return await session.shot(); } finally { session.dispose(); }
     };
+    // Frame time of the wall scene with and without contact hardening: the median of 40 rendered frames, in
+    // milliseconds, after 10 warm-up frames. A software rasteriser on a shared machine: a rough figure, not a limit.
+    const frameMs = async (shadow: Record<string, unknown>): Promise<number> => {
+      const session = await mount(backend, [
+        lights.directional({ name: "sun", position: [-6, 6, 0], target: [0, 0, 0], intensity: 2, shadow: { fit: { center: [0, 0, 0], extent: 8, depth: 40 }, mapSize: 1024, ...shadow } as never }),
+        floor(),
+        primitives.box({ name: "wall", size: [0.2, 6, 2.4], material: white(), castShadow: true, receiveShadow: false }).position(-3, 3, 0)
+      ], { camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
+      try {
+        for (let i = 0; i < 10; i += 1) await session.app.stepAsync!(1 / 60);
+        const samples: number[] = [];
+        for (let i = 0; i < 40; i += 1) {
+          const start = performance.now();
+          await session.app.stepAsync!(1 / 60);
+          await session.app.capture?.({ type: "png-blob" });
+          samples.push(performance.now() - start);
+        }
+        samples.sort((x, y) => x - y);
+        return samples[20]!;
+      } finally { session.dispose(); }
+    };
+    const timed = await run({ contactHardening: true, lightSize: 0.12 });
+    const pcssMs = await frameMs({ contactHardening: true, lightSize: 0.12 });
+    const fixedMs = await frameMs({});
     return {
-      pcss: await run({ contactHardening: true, lightSize: 0.12 }),
+      pcss: { frame: timed.frame, metrics: { ...timed.metrics, frameMsContactHardening: pcssMs, frameMsFixedKernel: fixedMs } },
       wide: await run({ contactHardening: true, lightSize: 0.24 }),
       fixed: await run({ filter: "pcss", lightSize: 0.12 }),
       grazing: await grazing({ contactHardening: true, lightSize: 0.12 }),
