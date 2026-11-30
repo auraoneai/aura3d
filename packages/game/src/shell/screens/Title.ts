@@ -8,7 +8,8 @@ import { BaseScreen } from "./menu.js";
 /**
  * Builds a hidden title layer with a heading, optional subtitle and image, and a prompt (default "Press any key /
  * tap to start"). While visible, a click or pointer press on it calls `onStart`; for keys, call its `keydown()` from
- * your own listener. It does not hide itself after starting. Append `el`, then `show()`.
+ * your own listener. It does not hide itself, and one tap raises both a pointer press and a click, so hide it in
+ * `onStart` to be called once. Append `el`, then `show()`.
  * @example
  * ```ts
  * import { createTitleScreen, type HudDocument } from "@aura3d/engine/game";

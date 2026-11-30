@@ -11,6 +11,21 @@
 
 import type { CaptureContext } from "@aura3d/engine";
 
+/**
+ * Reads the capture parameters of a page URL: `?scenario=`, `?seed=`, `?freezeAt=` and `?cameraPose=`. With none of
+ * them (or no URL) it returns `{ mode: "play" }`; otherwise `mode` is `"scenario"` and each present parameter is
+ * filled in, `seed` and `freezeAt` converted with `Number` (so a non-numeric value becomes `NaN`). Pure: it never
+ * reads `location` itself. `createGame` calls it once and exposes the result as `game.capture`.
+ * @example
+ * ```ts
+ * import { captureFromUrl } from "@aura3d/engine/game/capture";
+ *
+ * const capture = captureFromUrl(new URL(location.href));
+ * if (capture.mode === "scenario") {
+ *   console.log(capture.scenario, capture.seed); // "?scenario=boss&seed=42" gives "boss", 42
+ * }
+ * ```
+ */
 export function captureFromUrl(url?: URL): CaptureContext {
   if (url === undefined || typeof URL === "undefined") return { mode: "play" };
   const params = url.searchParams;

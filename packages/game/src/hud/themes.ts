@@ -15,6 +15,10 @@
  * optional title face for game CSS (banners, cards, district names) and
  * equals `--a3g-font` unless the theme pairs a distinct display face.
  */
+/**
+ * The name of a built-in HUD theme. Each sets the HUD's fonts, colours, panel background and corner radius; the
+ * values are in `HUD_THEMES`.
+ */
 export type HudThemePreset =
   | "arcade-neon"
   | "motorsport"

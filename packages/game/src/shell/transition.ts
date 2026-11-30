@@ -119,13 +119,12 @@ const FIRST_PRESENTED_TIMEOUT_MS = 2000;
  * ```ts
  * import { runTransition, type TransitionDriver } from "@aura3d/engine/game";
  *
- * async function changeLevel(driver: TransitionDriver, loadLevel: () => Promise<string>): Promise<string> {
+ * export async function changeLevel(driver: TransitionDriver, loadLevel: () => Promise<string>): Promise<string> {
  *   // Fade to black over 250 ms, load, then fade back in once the new level has drawn.
  *   const levelName = await runTransition(driver, loadLevel, { kind: "fade", ms: 250, color: "#000000" });
  *   console.log("now showing", levelName);
  *   return levelName;
  * }
- * console.log(changeLevel);
  * ```
  */
 export async function runTransition<T>(

@@ -69,6 +69,7 @@ export interface ContractSlot<T> {
   readonly id: ContractId;
   readonly owner: PrdId;
   readonly flag: QrFlagName;
+  /** The fallback implementation that `get` returns while the flag is off or nothing has been provided. */
   readonly stub: T;
   /** True once the provider lane has called provide(). */
   readonly provided: boolean;
