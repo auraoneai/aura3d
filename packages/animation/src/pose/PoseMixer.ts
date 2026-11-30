@@ -2009,7 +2009,9 @@ function assertPosePlaybackData(playback: AnimationAction): void {
     "clip", "time", "weight", "timeScale", "loopMode", "repetitions", "clampWhenFinished", "playing", "paused",
     "maxEventCatchUp", "lastPlaybackDelta", "pingPongForward", "loopsCompleted", "signalLoopDelta",
     "signalFinishedDirection", "signalEventOverflow", "fadeDuration", "fadeElapsed", "fadeStartWeight",
-    "fadeTargetWeight", "warpState"
+    "fadeTargetWeight", "warpState",
+    // Captured by the `blend` block of AnimationAction.serialize(); fadeFactor is derived from weightFade.
+    "enabled", "blendMode", "zeroSlopeAtStart", "zeroSlopeAtEnd", "fadeFactor", "weightFade", "startDelay"
   ];
   const descriptors = Object.getOwnPropertyDescriptors(playback);
   if (Object.getPrototypeOf(playback) !== AnimationAction.prototype || Object.getOwnPropertySymbols(playback).length ||

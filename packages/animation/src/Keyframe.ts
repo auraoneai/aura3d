@@ -62,11 +62,68 @@ export function validateKeyframes<T extends AnimationValue>(keyframes: readonly 
   }
 }
 
+/**
+ * How a `smooth` track shapes its curve at the first or last keyframe.
+ * - `zero-curvature`: the second derivative is zero at the endpoint (a natural spline end).
+ * - `zero-slope`: the curve is flat at the endpoint, so a clamped or ping-pong clip eases in and out.
+ * - `wrap-around`: the endpoint slope continues across the loop seam, for a clip whose first and
+ *   last keys hold the same value.
+ *
+ * @example
+ * const ending: AnimationCurveEnding = "zero-slope";
+ */
+export type AnimationCurveEnding = "zero-curvature" | "zero-slope" | "wrap-around";
+
+/**
+ * Endpoint shapes for `smooth` interpolation. An omitted side keeps the one-sided difference
+ * that `AnimationTrack.sample(time)` uses without this argument.
+ *
+ * @example
+ * const endings: AnimationCurveEndings = { start: "zero-slope", end: "wrap-around" };
+ */
+export interface AnimationCurveEndings {
+  readonly start?: AnimationCurveEnding;
+  readonly end?: AnimationCurveEnding;
+}
+
+function endingTangent(keyframes: readonly Keyframe[], index: number, ending: AnimationCurveEnding): AnimationValue | undefined {
+  const count = keyframes.length;
+  const key = keyframes[index]!;
+  const numeric = typeof key.value === "number";
+  if (!numeric && !Array.isArray(key.value)) return undefined;
+  const component = (value: AnimationValue, at: number): number => numeric ? value as number : (value as readonly number[])[at]!;
+  const size = numeric ? 1 : (key.value as readonly number[]).length;
+  const build = (fn: (at: number) => number): AnimationValue => numeric ? fn(0) : Array.from({ length: size }, (_, at) => fn(at));
+  if (ending === "zero-slope") return build(() => 0);
+  if (ending === "wrap-around") {
+    // The key before the last one stands before the first key and the key after the first one
+    // stands after the last key, so the seam gets the same centred slope as an interior key.
+    const first = keyframes[0]!, second = keyframes[1]!, penultimate = keyframes[count - 2]!, last = keyframes[count - 1]!;
+    const span = (second.time - first.time) + (last.time - penultimate.time);
+    return build(at => span === 0 ? 0 : (component(second.value, at) - component(penultimate.value, at)) / span);
+  }
+  // Zero curvature: the endpoint slope that makes the second derivative of the Hermite segment
+  // vanish there, given the slope m at the neighbouring key: (3 (p1 - p0) / dt - m) / 2.
+  const atStart = index === 0;
+  const inner = atStart ? 1 : count - 2;
+  const neighbour = keyframes[inner]!;
+  const interval = Math.abs(neighbour.time - key.time);
+  const innerSlope = smoothKeyframeTangent(keyframes, inner, atStart ? "in" : "out");
+  const direction = atStart ? 1 : -1;
+  return build(at => interval === 0 ? 0
+    : (3 * direction * (component(neighbour.value, at) - component(key.value, at)) / interval - component(innerSlope, at)) / 2);
+}
+
 /** One-sided endpoint and time-weighted centered interior derivatives for smooth tracks. */
-export function smoothKeyframeTangent(keyframes: readonly Keyframe[], index: number, side: "in" | "out"): AnimationValue {
+export function smoothKeyframeTangent(keyframes: readonly Keyframe[], index: number, side: "in" | "out", endings?: AnimationCurveEndings): AnimationValue {
   const key = keyframes[index]!;
   const authored = side === "in" ? key.inTangent : key.outTangent;
   if (authored !== undefined) return cloneAnimationValue(authored);
+  if (endings !== undefined && keyframes.length > 1) {
+    const ending = index === 0 ? endings.start : index === keyframes.length - 1 ? endings.end : undefined;
+    const shaped = ending === undefined ? undefined : endingTangent(keyframes, index, ending);
+    if (shaped !== undefined) return shaped;
+  }
   const before = keyframes[Math.max(0, index - 1)]!;
   const after = keyframes[Math.min(keyframes.length - 1, index + 1)]!;
   const span = after.time - before.time;
