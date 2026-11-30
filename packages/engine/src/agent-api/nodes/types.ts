@@ -311,6 +311,12 @@ export interface AuraMaterialSpec {
     readonly specularColor?: 0 | 1;
     readonly transmission?: 0 | 1;
     readonly thickness?: 0 | 1;
+    /** UV set of `displacementMap`, default 0. */
+    readonly displacementMap?: 0 | 1;
+    /** UV set of `alphaMap`, default 0. */
+    readonly alphaMap?: 0 | 1;
+    /** UV set of `lightMap`, default 1 (the second set). */
+    readonly lightMap?: 0 | 1;
   };
   /** Per-slot UV transforms, passed through to the native per-slot transform uniforms. */
   readonly texTransforms?: {
@@ -412,6 +418,79 @@ export interface AuraMaterialSpec {
   readonly flatShading?: boolean;
   /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
   readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
+  /**
+   * Height map that moves each vertex along its normal by `red * displacementScale + displacementBias` (three.js
+   * `displacementMap`). The mesh needs enough vertices to show it, and the shadow it casts follows the moved shape.
+   * Takes a texture handle. Lit materials only.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, texture } from "@aura3d/engine";
+   * const height = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]) });
+   * const relief = primitives.plane({ params: { widthSegments: 64, heightSegments: 64 }, material: material.pbr({ displacementMap: height, displacementScale: 0.3 }) });
+   * ```
+   */
+  readonly displacementMap?: AuraTextureRef;
+  /**
+   * Distance in mesh units that a white `displacementMap` texel moves a vertex (three.js `displacementScale`). Default 1.
+   *
+   * @example
+   * ```ts
+   * import { material, texture } from "@aura3d/engine";
+   * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+   * const shallow = material.pbr({ displacementMap: height, displacementScale: 0.05 });
+   * ```
+   */
+  readonly displacementScale?: number;
+  /**
+   * Distance added to every displaced vertex, so a mid-grey map can leave the surface in place (three.js
+   * `displacementBias`). Default 0.
+   *
+   * @example
+   * ```ts
+   * import { material, texture } from "@aura3d/engine";
+   * const height = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+   * const centred = material.pbr({ displacementMap: height, displacementScale: 0.2, displacementBias: -0.1 });
+   * ```
+   */
+  readonly displacementBias?: number;
+  /**
+   * Opacity map: its green channel multiplies the material's alpha (three.js `alphaMap`). It shows with blending
+   * (`opacity` below 1 or `alphaMode: "blend"`) or with an alpha cutoff. Takes a texture handle. Lit materials only.
+   *
+   * @example
+   * ```ts
+   * import { material, texture } from "@aura3d/engine";
+   * const mask = texture.data({ width: 2, height: 1, data: new Uint8Array([0, 255, 0, 255, 0, 0, 0, 255]) });
+   * const decal = material.pbr({ color: "#ff5533", alphaMap: mask, alphaMode: "blend" });
+   * ```
+   */
+  readonly alphaMap?: AuraTextureRef;
+  /**
+   * Baked lighting added to the surface's diffuse light (three.js `lightMap`). It reads the second UV set unless
+   * `texCoords: { lightMap: 0 }` says otherwise, and the first set on a mesh that has only one. Takes a texture
+   * handle. Lit materials only.
+   *
+   * @example
+   * ```ts
+   * import { material, texture } from "@aura3d/engine";
+   * const bake = texture.data({ width: 2, height: 1, data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255]) });
+   * const wall = material.pbr({ color: "#cccccc", lightMap: bake, lightMapIntensity: 2 });
+   * ```
+   */
+  readonly lightMap?: AuraTextureRef;
+  /**
+   * Scale of `lightMap` (three.js `lightMapIntensity`). A white texel at intensity 1 adds `colour / pi` to a
+   * non-metal surface, as in three.js. Default 1.
+   *
+   * @example
+   * ```ts
+   * import { material, texture } from "@aura3d/engine";
+   * const bake = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+   * const dim = material.pbr({ lightMap: bake, lightMapIntensity: 0.5 });
+   * ```
+   */
+  readonly lightMapIntensity?: number;
 }
 
 /**

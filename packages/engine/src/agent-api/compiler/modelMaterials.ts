@@ -100,6 +100,8 @@ function modelMaterialTarget(target: unknown, index: number): ((name: string) =>
 function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly AuraModelMaterialOverride[] | undefined) {
   const material = node.material;
   for (const key of UNSUPPORTED_MODEL_TEXTURE_OPTIONS) {
+    // r187 parity (s08): the UV sets of displacementMap, alphaMap and lightMap are applied to imported materials.
+    if (key === "texCoords" && material?.texCoords !== undefined && Object.keys(material.texCoords).every((slot) => slot === "displacementMap" || slot === "alphaMap" || slot === "lightMap")) continue;
     if (material?.[key] !== undefined) {
       modelOptionError(`model.material.${key} cannot replace or configure imported texture slots`);
     }
@@ -164,6 +166,8 @@ function modelOpacityRenderStateOverrides(
     }
   }
   if (modelOpacityIsTranslucent(material?.opacity)) states.push({ materialName: EVERY_MATERIAL, renderState: TRANSLUCENT_MODEL_RENDER_STATE, reason });
+  // r187 parity (s08): an alpha map only shows on a blended surface, and render state is fixed when the materials load.
+  else if (material?.alphaMap !== undefined) states.push({ materialName: EVERY_MATERIAL, renderState: TRANSLUCENT_MODEL_RENDER_STATE, reason: "model alphaMap" });
   return states;
 }
 

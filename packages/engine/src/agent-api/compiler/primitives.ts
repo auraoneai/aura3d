@@ -20,6 +20,7 @@ import { applyCustomUniformWrites, createCustomShaderMaterial, customUniformWrit
 import { normalizeTextureBudgetBytes } from "../app/rendererOptions.js";
 import { AuraRuntimeError } from "./errors.js";
 import { blankProductionPrimitiveTextureState, createProductionPrimitiveTextureIntent, createSdfTextPrimitiveResource, retireSdfTextPrimitiveResource } from "./textures.js";
+import { hasMaterialStandardSlots } from "./materialStandardSlots.js";
 import { retireBuiltinGlyphResource, type BuiltinGlyphAtlasScope } from "./BuiltinGlyphAtlas.js";
 import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
 import { material } from "../nodes/material.js";
@@ -1963,6 +1964,8 @@ export function isPoolableStaticPrimitiveMaterialNode(node: AuraPrimitiveNode): 
   ) {
     return false;
   }
+  // r187 parity (s08): a material with a displacement, alpha or light map is written per node, so it is never shared.
+  if (hasMaterialStandardSlots(spec)) return false;
   const detail = spec as {
     readonly diffuseRoughnessTexture?: unknown;
     readonly bumpTexture?: unknown;

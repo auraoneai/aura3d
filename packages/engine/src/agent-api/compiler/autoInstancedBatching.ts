@@ -9,6 +9,7 @@ import { InstancedPBRMaterial, InstancedUnlitMaterial, PBRMaterial, UnlitMateria
 import { mountedRootOf } from "./mountedRoots.js";
 import { applyNodeMaterialExtras } from "../../production-runtime/ModelMaterialOverrides.js";
 import { applyMaterialShadingFlags } from "./materialShadingFlags.js";
+import { applyMaterialStandardSlots } from "./materialStandardSlots.js";
 import { withAdvancedLightingOrigin } from "./advancedLightingBridge.js";
 import { createProductionPrimitiveMaterial } from "./primitives.js";
 import type { CompiledSceneImpl } from "./compileScene.js";
@@ -138,6 +139,7 @@ function getOrCreateAutoInstancedMaterial(
   }
   applyNodeMaterialExtras(created, node.material, node.instanceColorTarget);
   applyMaterialShadingFlags(created, node.material); // r187 parity (s04): flatShading
+  applyMaterialStandardSlots(created, node.material); // r187 parity (s08): displacementMap, alphaMap, lightMap
   state.materials.set(sourceMaterial, created);
   return created;
 }

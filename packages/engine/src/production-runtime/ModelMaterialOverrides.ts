@@ -27,6 +27,7 @@ import type { AuraInstanceColorTarget, AuraMaterialRimSpec } from "../agent-api/
 import type { AuraModelMaterialOverride } from "../contracts/materials";
 import { parseAuraColor } from "../contracts/sceneGraph";
 import { resolveIridescenceThickness } from "../material-physical/PhysicalMaterialSpec";
+import { applyMaterialStandardSlots, hasMaterialStandardSlots } from "../agent-api/compiler/materialStandardSlots.js";
 
 /** GU47 E-D: a lowered `rim` (linear rgb). Same parameter names as `packages/rendering/src/shaders/chunks/rim.glsl.ts`. */
 export interface LoweredMaterialRim {
@@ -68,6 +69,8 @@ export interface TypedGLBActorMaterialOverride {
   readonly sheenColor?: readonly [number, number, number];
   /** GU47 pass 4: `u_sheenRoughnessFactor`, on materials that carry it. */
   readonly sheenRoughness?: number;
+  /** r187 parity (s08): the spec whose `displacementMap`, `alphaMap` and `lightMap` are written (removed again when no override carries one). */
+  readonly standardSlots?: AuraMaterialSpec;
 }
 
 const clampRange = (value: number | undefined, fallback: number, min: number, max: number): number =>
@@ -267,6 +270,7 @@ export function applyMaterialOverrides(
     // GU47 E-D: rim is the one field written outside the authored key set, so it is also cleared explicitly
     // (intensity 0: the rim feature stops selecting) when no override for this material carries it.
     setMaterialRimParameters(material, resolved?.rim);
+    applyMaterialStandardSlots(material, resolved?.standardSlots); // r187 parity (s08), written and cleared like the rim
     if (!resolved) continue;
 
     // P2-1: writes are filtered to the parameters the authored snapshot actually captured.
@@ -420,6 +424,8 @@ export function lowerModelMaterialOverrides(
   // GU47 E-D: `model(asset, { material: { rim } })`.
   const specRim = authored("rim") ? lowerMaterialRim(spec?.rim) : undefined;
   if (specRim) lowered.push({ rim: specRim });
+  // r187 parity (s08): `model(asset, { material: { displacementMap, alphaMap, lightMap } })`.
+  if (spec && hasMaterialStandardSlots(spec)) lowered.push({ standardSlots: spec });
   for (const override of overrides ?? []) {
     lowered.push({
       ...(override.target !== undefined ? { target: targetPredicate(override.target) } : {}),

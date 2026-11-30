@@ -20,6 +20,7 @@ import { solarPlanetMaterial } from "../nodes/solar.js";
 import { resolveDepthPreviewMaterialOptions } from "@aura3d/rendering";
 import { assertAuraColorOption } from "../color.js";
 import { basicMaterial, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
+import { assertMaterialStandardSlots } from "../compiler/materialStandardSlots.js";
 import { carryMaterialRenderOptions, type AuraCarriedMaterialOptions } from "./materialOptionCarrier.js";
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 
@@ -1001,6 +1002,7 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
         options.iridescenceThicknessMaximum !== undefined) {
       resolveIridescenceThickness(options);
     }
+    assertMaterialStandardSlots("material.pbr", options); // r187 parity (s08): displacementMap, alphaMap, lightMap
     return noteMaterialGuesses(noteUnrenderedOptions("material.pbr", options, resolveMaterialSpecDefaults({
       color: "#d7dee8",
       roughness: 0.55,

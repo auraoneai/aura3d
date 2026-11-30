@@ -958,3 +958,28 @@ const S10_POST_ROWS: OptionCoverageRow[] = [
 ];
 OPTION_COVERAGE_ROWS.push(...S10_POST_ROWS);
 registerOptionCoverage(S10_POST_ROWS);
+
+/**
+ * three.js r187 parity (s08): `displacementMap`, `alphaMap` and `lightMap` on the standard material. Each row names the
+ * parameter the option writes on the material a primitive is drawn with (`standardSlot.<parameter>`).
+ * tests/unit/parity-shading/standard-pbr-option-probes.test.ts exercises every row through the frame-input path. The
+ * map probe values are handle ids: that test creates one texture handle per id, because a handle needs a device
+ * texture and this module creates none.
+ */
+const probeSlotHandle = (id: string): AuraTextureRef => ({ kind: "aura-texture-ref", id }) as unknown as AuraTextureRef;
+export const STANDARD_SLOT_OPTION_ROWS: OptionCoverageRow[] = [
+  { builder: "material.pbr", field: "displacementMap", probeValueA: probeSlotHandle("slot-a"), probeValueB: probeSlotHandle("slot-b"), ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_displacementTexture" },
+  { builder: "material.pbr", field: "displacementScale", probeValueA: 0.25, probeValueB: 0.75, ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_displacementScale" },
+  { builder: "material.pbr", field: "displacementBias", probeValueA: -0.25, probeValueB: 0.5, ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_displacementBias" },
+  { builder: "material.pbr", field: "alphaMap", probeValueA: probeSlotHandle("slot-a"), probeValueB: probeSlotHandle("slot-b"), ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_alphaMapTexture" },
+  { builder: "material.pbr", field: "lightMap", probeValueA: probeSlotHandle("slot-a"), probeValueB: probeSlotHandle("slot-b"), ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_lightMapTexture" },
+  { builder: "material.pbr", field: "lightMapIntensity", probeValueA: 0.5, probeValueB: 2, ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_lightMapIntensity" },
+  { builder: "material.metal", field: "displacementMap", probeValueA: probeSlotHandle("slot-a"), probeValueB: probeSlotHandle("slot-b"), ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_displacementTexture" },
+  { builder: "material.metal", field: "displacementScale", probeValueA: 0.25, probeValueB: 0.75, ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_displacementScale" },
+  { builder: "material.metal", field: "displacementBias", probeValueA: -0.25, probeValueB: 0.5, ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_displacementBias" },
+  { builder: "material.metal", field: "alphaMap", probeValueA: probeSlotHandle("slot-a"), probeValueB: probeSlotHandle("slot-b"), ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_alphaMapTexture" },
+  { builder: "material.metal", field: "lightMap", probeValueA: probeSlotHandle("slot-a"), probeValueB: probeSlotHandle("slot-b"), ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_lightMapTexture" },
+  { builder: "material.metal", field: "lightMapIntensity", probeValueA: 0.5, probeValueB: 2, ownerPrd: 19, disposition: "runtime", observation: "standardSlot.u_lightMapIntensity" }
+];
+
+registerOptionCoverage(STANDARD_SLOT_OPTION_ROWS);
