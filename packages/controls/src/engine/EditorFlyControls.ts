@@ -5,14 +5,27 @@ export interface EditorFlyControlsOptions {
   readonly baseSpeed?: number;
   readonly fastMultiplier?: number;
   readonly lookSpeed?: number;
-  /** Roll rate in radians per second for the roll keys (R rolls left, F rolls right). Default 0: the keys do nothing. */
+  /**
+   * Roll rate in radians per second for the roll keys (R rolls left, F rolls right). Default 0: the keys do nothing.
+   *
+   * @example
+   * const controls = new EditorFlyControls(camera, { rollSpeed: 0.5 });
+   */
   readonly rollSpeed?: number;
   /**
    * `true` (default): the view turns only while the middle or right button is held.
    * `false`: every pointer movement turns the view.
+   *
+   * @example
+   * const controls = new EditorFlyControls(camera, { dragToLook: false });
    */
   readonly dragToLook?: boolean;
-  /** Fly forward all the time, as if the forward key were held. Default `false`. */
+  /**
+   * Fly forward all the time, as if the forward key were held. Default `false`.
+   *
+   * @example
+   * const controls = new EditorFlyControls(camera, { autoForward: true });
+   */
   readonly autoForward?: boolean;
 }
 
@@ -24,11 +37,26 @@ export class EditorFlyControls {
   private readonly fastMultiplier: number;
   private readonly lookSpeed: number;
   private roll = 0;
-  /** See {@link EditorFlyControlsOptions.rollSpeed}. */
+  /**
+   * See {@link EditorFlyControlsOptions.rollSpeed}.
+   *
+   * @example
+   * controls.rollSpeed = 0.5;
+   */
   rollSpeed: number;
-  /** See {@link EditorFlyControlsOptions.dragToLook}. */
+  /**
+   * See {@link EditorFlyControlsOptions.dragToLook}.
+   *
+   * @example
+   * controls.dragToLook = false;
+   */
   dragToLook: boolean;
-  /** See {@link EditorFlyControlsOptions.autoForward}. */
+  /**
+   * See {@link EditorFlyControlsOptions.autoForward}.
+   *
+   * @example
+   * controls.autoForward = true;
+   */
   autoForward: boolean;
 
   constructor(

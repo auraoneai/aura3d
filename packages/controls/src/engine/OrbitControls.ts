@@ -29,40 +29,106 @@ export interface OrbitControlsOptions {
   readonly rotateSpeed?: number;
   readonly zoomSpeed?: number;
   readonly panSpeed?: number;
-  /** Orbit around the target while the user is not interacting. Needs `update(deltaSeconds)` every frame. */
+  /**
+   * Orbit around the target while the user is not interacting. Needs `update(deltaSeconds)` every frame.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { autoRotate: true });
+   */
   readonly autoRotate?: boolean;
-  /** Auto-rotate rate. 2 (the default) is one full orbit every 30 seconds; a negative value reverses it. */
+  /**
+   * Auto-rotate rate. 2 (the default) is one full orbit every 30 seconds; a negative value reverses it.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { autoRotateSpeed: 4 });
+   */
   readonly autoRotateSpeed?: number;
-  /** Lower horizontal limit in radians, within [-2 PI, 2 PI]. Default: no limit. */
+  /**
+   * Lower horizontal limit in radians, within [-2 PI, 2 PI]. Default: no limit.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { minAzimuthAngle: -Math.PI / 4 });
+   */
   readonly minAzimuthAngle?: number;
-  /** Upper horizontal limit in radians, within [-2 PI, 2 PI]. Default: no limit. */
+  /**
+   * Upper horizontal limit in radians, within [-2 PI, 2 PI]. Default: no limit.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { maxAzimuthAngle: Math.PI / 4 });
+   */
   readonly maxAzimuthAngle?: number;
-  /** What each mouse button does. Default: left rotates, middle and right pan. `null` turns a button off. */
+  /**
+   * What each mouse button does. Default: left rotates, middle and right pan. `null` turns a button off.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { mouseButtons: { left: "pan", right: "rotate" } });
+   */
   readonly mouseButtons?: Partial<OrbitMouseButtons>;
-  /** What one and two fingers do. Default: one finger follows `oneFingerAction`, two fingers dolly and pan. */
+  /**
+   * What one and two fingers do. Default: one finger follows `oneFingerAction`, two fingers dolly and pan.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { touches: { one: "pan", two: "dolly-rotate" } });
+   */
   readonly touches?: Partial<OrbitTouches>;
-  /** Key codes that pan (or rotate with Ctrl, Meta or Shift held). Default: the four arrow keys. */
+  /**
+   * Key codes that pan (or rotate with Ctrl, Meta or Shift held). Default: the four arrow keys.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { keys: { left: "KeyA", right: "KeyD" } });
+   */
   readonly keys?: Partial<OrbitKeys>;
-  /** Pixels of pan per key press. Default 7. */
+  /**
+   * Pixels of pan per key press. Default 7.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { keyPanSpeed: 20 });
+   */
   readonly keyPanSpeed?: number;
-  /** Key-press rotation, as a multiple of a one-pixel drag. Default 1. */
+  /**
+   * Key-press rotation, as a multiple of a one-pixel drag. Default 1.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { keyRotateSpeed: 10 });
+   */
   readonly keyRotateSpeed?: number;
   /**
    * `"world-xy"` pans along world X and Y, `"ground"` along the XZ ground plane, `"screen"` along
    * the camera's right and up axes. Default: `"ground"` when `screenSpacePanning` is `false`,
    * otherwise `"world-xy"`.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { panMode: "screen" });
    */
   readonly panMode?: OrbitPanMode;
-  /** Centre of the sphere the target is kept inside. Default: the origin. */
+  /**
+   * Centre of the sphere the target is kept inside. Default: the origin.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { cursor: { x: 0, y: 1, z: 0 } });
+   */
   readonly cursor?: Vec3Like;
-  /** Smallest distance the target may be from `cursor`. Default 0. */
+  /**
+   * Smallest distance the target may be from `cursor`. Default 0.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { minTargetRadius: 1 });
+   */
   readonly minTargetRadius?: number;
-  /** Largest distance the target may be from `cursor`. Default: no limit. */
+  /**
+   * Largest distance the target may be from `cursor`. Default: no limit.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { maxTargetRadius: 10 });
+   */
   readonly maxTargetRadius?: number;
   /**
    * The direction that counts as "up" for the orbit: the polar angle is measured from it and the
    * camera turns around it. Default `{ x: 0, y: 1, z: 0 }`. Use `{ x: 0, y: 0, z: 1 }` for a
    * Z-up scene. Fixed for the life of the controls.
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { up: { x: 0, y: 0, z: 1 } });
    */
   readonly up?: Vec3Like;
 }
@@ -174,49 +240,159 @@ export class OrbitControls {
   private pendingPolar = 0;
   private pendingPan = { x: 0, y: 0, z: 0 };
   private previousTouches: InputSnapshot["pointer"]["touches"] = [];
-  /** Closest the camera may come to the target (perspective cameras). */
+  /**
+   * Closest the camera may come to the target (perspective cameras).
+   *
+   * @example
+   * controls.minDistance = 2;
+   */
   minDistance: number;
-  /** Farthest the camera may be from the target (perspective cameras). */
+  /**
+   * Farthest the camera may be from the target (perspective cameras).
+   *
+   * @example
+   * controls.maxDistance = 40;
+   */
   maxDistance: number;
-  /** Smallest polar angle in radians, measured from straight above the target. */
+  /**
+   * Smallest polar angle in radians, measured from straight above the target.
+   *
+   * @example
+   * controls.minPolar = Math.PI / 6;
+   */
   minPolar: number;
-  /** Largest polar angle in radians. */
+  /**
+   * Largest polar angle in radians.
+   *
+   * @example
+   * controls.maxPolar = Math.PI / 2;
+   */
   maxPolar: number;
-  /** Radians of rotation per pixel of drag. */
+  /**
+   * Radians of rotation per pixel of drag.
+   *
+   * @example
+   * controls.rotateSpeed = 0.01;
+   */
   rotateSpeed: number;
-  /** Wheel and pinch sensitivity. */
+  /**
+   * Wheel and pinch sensitivity.
+   *
+   * @example
+   * controls.zoomSpeed = 2;
+   */
   zoomSpeed: number;
-  /** Pan distance per pixel of drag, as a fraction of the camera distance. */
+  /**
+   * Pan distance per pixel of drag, as a fraction of the camera distance.
+   *
+   * @example
+   * controls.panSpeed = 0.004;
+   */
   panSpeed: number;
-  /** See {@link OrbitControlsOptions.autoRotate}. */
+  /**
+   * See {@link OrbitControlsOptions.autoRotate}.
+   *
+   * @example
+   * controls.autoRotate = true;
+   */
   autoRotate: boolean;
-  /** See {@link OrbitControlsOptions.autoRotateSpeed}. */
+  /**
+   * See {@link OrbitControlsOptions.autoRotateSpeed}.
+   *
+   * @example
+   * controls.autoRotateSpeed = 4;
+   */
   autoRotateSpeed: number;
-  /** See {@link OrbitControlsOptions.minAzimuthAngle}. */
+  /**
+   * See {@link OrbitControlsOptions.minAzimuthAngle}.
+   *
+   * @example
+   * controls.minAzimuthAngle = -Math.PI / 4;
+   */
   minAzimuthAngle: number;
-  /** See {@link OrbitControlsOptions.maxAzimuthAngle}. */
+  /**
+   * See {@link OrbitControlsOptions.maxAzimuthAngle}.
+   *
+   * @example
+   * controls.maxAzimuthAngle = Math.PI / 4;
+   */
   maxAzimuthAngle: number;
-  /** Smallest orthographic zoom. */
+  /**
+   * Smallest orthographic zoom.
+   *
+   * @example
+   * controls.minZoom = 0.5;
+   */
   minZoom: number;
-  /** Largest orthographic zoom. */
+  /**
+   * Largest orthographic zoom.
+   *
+   * @example
+   * controls.maxZoom = 8;
+   */
   maxZoom: number;
-  /** See {@link OrbitControlsOptions.mouseButtons}. Fields may be reassigned at any time. */
+  /**
+   * See {@link OrbitControlsOptions.mouseButtons}. Fields may be reassigned at any time.
+   *
+   * @example
+   * controls.mouseButtons.left = "pan";
+   */
   readonly mouseButtons: OrbitMouseButtons;
-  /** See {@link OrbitControlsOptions.touches}. Fields may be reassigned at any time. */
+  /**
+   * See {@link OrbitControlsOptions.touches}. Fields may be reassigned at any time.
+   *
+   * @example
+   * controls.touches.one = "pan";
+   */
   readonly touches: OrbitTouches;
-  /** See {@link OrbitControlsOptions.keys}. Fields may be reassigned at any time. */
+  /**
+   * See {@link OrbitControlsOptions.keys}. Fields may be reassigned at any time.
+   *
+   * @example
+   * controls.keys.left = "KeyA";
+   */
   readonly keys: OrbitKeys;
-  /** See {@link OrbitControlsOptions.keyPanSpeed}. */
+  /**
+   * See {@link OrbitControlsOptions.keyPanSpeed}.
+   *
+   * @example
+   * controls.keyPanSpeed = 20;
+   */
   keyPanSpeed: number;
-  /** See {@link OrbitControlsOptions.keyRotateSpeed}. */
+  /**
+   * See {@link OrbitControlsOptions.keyRotateSpeed}.
+   *
+   * @example
+   * controls.keyRotateSpeed = 10;
+   */
   keyRotateSpeed: number;
-  /** See {@link OrbitControlsOptions.panMode}. */
+  /**
+   * See {@link OrbitControlsOptions.panMode}.
+   *
+   * @example
+   * controls.panMode = "screen";
+   */
   panMode: OrbitPanMode;
-  /** See {@link OrbitControlsOptions.cursor}. */
+  /**
+   * See {@link OrbitControlsOptions.cursor}.
+   *
+   * @example
+   * controls.cursor.x = 2;
+   */
   readonly cursor: Vec3Like;
-  /** See {@link OrbitControlsOptions.minTargetRadius}. */
+  /**
+   * See {@link OrbitControlsOptions.minTargetRadius}.
+   *
+   * @example
+   * controls.minTargetRadius = 1;
+   */
   minTargetRadius: number;
-  /** See {@link OrbitControlsOptions.maxTargetRadius}. */
+  /**
+   * See {@link OrbitControlsOptions.maxTargetRadius}.
+   *
+   * @example
+   * controls.maxTargetRadius = 10;
+   */
   maxTargetRadius: number;
   private readonly options: OrbitControlsOptions;
   private readonly listeners = new Map<OrbitControlsEventType, Set<(event: { readonly type: OrbitControlsEventType }) => void>>();
@@ -225,7 +401,12 @@ export class OrbitControls {
   /** Rotation from the orbit's own Y-up frame to the world, and back. Undefined for a +Y up. */
   private readonly fromOrbit: Quaternion | undefined;
   private readonly toOrbit: Quaternion | undefined;
-  /** See {@link OrbitControlsOptions.up}. */
+  /**
+   * See {@link OrbitControlsOptions.up}.
+   *
+   * @example
+   * const up = controls.up; // { x: 0, y: 1, z: 0 } by default
+   */
   readonly up: Readonly<Vec3Like>;
 
   constructor(private readonly camera: CameraTransformLike, options: OrbitControlsOptions = {}) {

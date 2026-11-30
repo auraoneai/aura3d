@@ -23,6 +23,7 @@ export type { OrbitControlsEventType, OrbitKeyModifiers, OrbitKeys, OrbitMouseBu
  * const controls = new OrbitControls(camera, { element: canvas, enableDamping: true, autoRotate: true });
  */
 export interface OrbitControlsBindingOptions extends OrbitControlsOptions {
+  /** The element to listen on, usually the canvas. Same as calling `connect(element)` afterwards. */
   readonly element?: ControlsElementLike;
 }
 

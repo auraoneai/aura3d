@@ -47,7 +47,12 @@ export class PointerLockControls extends FirstPersonControls {
   private exitPending = false;
   private movementX = 0;
   private movementY = 0;
-  /** Multiplier on pointer movement: 2 turns twice as far for the same mouse travel. */
+  /**
+   * Multiplier on pointer movement: 2 turns twice as far for the same mouse travel.
+   *
+   * @example
+   * controls.pointerSpeed = 0.5;
+   */
   pointerSpeed = 1;
 
   constructor(camera: CameraTransformLike, options: PointerLockControlsOptions = {}) {
