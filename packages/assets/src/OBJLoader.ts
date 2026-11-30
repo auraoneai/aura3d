@@ -46,7 +46,8 @@ interface OBJPrimitive {
   readonly indices: readonly number[];
 }
 
-interface OBJMaterialDefinition {
+/** @internal One `newmtl` block mapped onto core PBR factors. */
+export interface OBJMaterialDefinition {
   readonly name: string;
   readonly baseColorFactor: readonly [number, number, number, number];
   readonly metallicFactor: number;
@@ -59,7 +60,8 @@ interface OBJMaterialDefinition {
   readonly unsupportedFeatures?: readonly string[];
 }
 
-interface OBJTexture {
+/** @internal A texture statement of an MTL material. */
+export interface OBJTexture {
   readonly uri: string;
   /** Unresolved MTL reference, retained for offline admission policy. */
   readonly reference: string;
@@ -454,7 +456,8 @@ function mergeMaterials(target: Map<string, OBJMaterialDefinition>, source: Read
   for (const [name, material] of source) target.set(name, material);
 }
 
-function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, OBJMaterialDefinition> {
+/** @internal Shared by the OBJ loader and the public MTL loader in loaders/MTLFormatLoader.ts. */
+export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, OBJMaterialDefinition> {
   if (source.length > OBJ_MAX_SOURCE_BYTES || new TextEncoder().encode(source).byteLength > OBJ_MAX_SOURCE_BYTES) throw new RangeError("MTL source exceeds the 64 MiB limit.");
   const materials = new Map<string, OBJMaterialDefinition>();
   let current: {
