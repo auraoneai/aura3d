@@ -113,6 +113,36 @@ describe("half-float and sRGB conversion", () => {
   });
 });
 
+describe("texture.srgbToLinear / linearToSrgb on an image or canvas", () => {
+  it("draws the image into a new canvas and converts its colour channels there", () => {
+    const stored: number[][] = [];
+    const drawn: unknown[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        width: 0, height: 0,
+        getContext: () => ({
+          drawImage: (...args: unknown[]) => { drawn.push(args); },
+          getImageData: (_x: number, _y: number, width: number, height: number) => ({ width, height, data: new Uint8ClampedArray([188, 128, 0, 200, 255, 0, 64, 7]) }),
+          putImageData: (image: { data: Uint8ClampedArray }) => { stored.push(Array.from(image.data)); }
+        })
+      })
+    });
+    const source = { naturalWidth: 2, naturalHeight: 1 } as unknown as HTMLImageElement;
+    const linear = texture.srgbToLinear(source);
+    expect([linear.width, linear.height]).toEqual([2, 1]);
+    expect(drawn).toEqual([[source, 0, 0, 2, 1]]);
+    // The same values the pixel-data form gives, alpha untouched.
+    expect(stored).toEqual([[128, 55, 0, 200, 255, 0, 13, 7]]);
+    texture.linearToSrgb(source);
+    expect(stored[1]!.slice(0, 3)).toEqual([223, 188, 0]);
+    expect(() => texture.srgbToLinear({ naturalWidth: 0, naturalHeight: 0 } as unknown as HTMLImageElement)).toThrow(/positive size/);
+  });
+
+  it("says a DOM is needed for the image form when there is none", () => {
+    expect(() => texture.srgbToLinear({ naturalWidth: 2, naturalHeight: 1 } as unknown as HTMLImageElement)).toThrow(/needs a DOM/);
+  });
+});
+
 describe("texture.toDataURL", () => {
   function stubDocument() {
     const drawn: unknown[] = [];

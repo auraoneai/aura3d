@@ -200,10 +200,7 @@ export const textureUtilBuilders = {
       context.putImageData(image, 0, 0);
       return canvas.toDataURL(type, quality);
     }
-    const sized = source as { readonly videoWidth?: number; readonly videoHeight?: number; readonly naturalWidth?: number; readonly naturalHeight?: number; readonly displayWidth?: number; readonly displayHeight?: number; readonly width?: number | { readonly baseVal?: { readonly value?: number } }; readonly height?: number | { readonly baseVal?: { readonly value?: number } } };
-    const width = sized.videoWidth || sized.naturalWidth || sized.displayWidth || (typeof sized.width === "number" ? sized.width : 0);
-    const height = sized.videoHeight || sized.naturalHeight || sized.displayHeight || (typeof sized.height === "number" ? sized.height : 0);
-    if (!(width > 0) || !(height > 0)) throw new AuraRuntimeError("unsupported-texture", "texture.toDataURL needs an image with a positive size (is it loaded?)");
+    const { width, height } = imageSize(source, "texture.toDataURL");
     const canvas = scratchCanvas(width, height);
     const context = canvas.getContext("2d");
     if (!context) throw new AuraRuntimeError("unsupported-texture", "texture.toDataURL could not get a 2D context");
@@ -213,9 +210,11 @@ export const textureUtilBuilders = {
 
   /**
    * Convert RGBA pixels from sRGB to linear (three's `ImageUtils.sRGBToLinear`).
-   * Returns a new object of the same shape and array type; the input is not
-   * changed and alpha is copied as is. 8-bit values are rounded to the nearest
-   * step; float values are converted exactly.
+   * Pixel data returns a new object of the same shape and array type; the
+   * input is not changed and alpha is copied as is. 8-bit values are rounded
+   * to the nearest step; float values are converted exactly. An image
+   * element, canvas, video frame or `ImageBitmap` returns a new canvas that
+   * holds the converted image (needs a DOM).
    *
    * @example
    * ```ts
@@ -223,15 +222,18 @@ export const textureUtilBuilders = {
    *
    * const srgb = { width: 1, height: 1, data: new Uint8Array([188, 128, 0, 255]) };
    * texture.srgbToLinear(srgb).data; // Uint8Array [128, 55, 0, 255]
+   *
+   * const linearCanvas = texture.srgbToLinear(document.querySelector("canvas")!); // a new HTMLCanvasElement
    * ```
    */
-  srgbToLinear<T extends Uint8Array | Uint8ClampedArray | Float32Array>(image: AuraPixelImage<T>): AuraPixelImage<T> {
-    return convertPixels(image, srgbToLinearChannel, "texture.srgbToLinear");
-  },
+  srgbToLinear: ((image: AuraPixelImage | CanvasImageSource): AuraPixelImage | HTMLCanvasElement =>
+    isPixelImage(image) ? convertPixels(image, srgbToLinearChannel, "texture.srgbToLinear") : convertImage(image, srgbToLinearChannel, "texture.srgbToLinear")
+  ) as AuraPixelConversion,
 
   /**
-   * Convert RGBA pixels from linear to sRGB, the inverse of `srgbToLinear`.
-   * Returns a new object of the same shape and array type.
+   * Convert RGBA pixels from linear to sRGB, the inverse of `srgbToLinear`,
+   * with the same two forms: pixel data in, pixel data out; an image or canvas
+   * in, a new canvas out.
    *
    * @example
    * ```ts
@@ -241,10 +243,54 @@ export const textureUtilBuilders = {
    * texture.linearToSrgb(linear).data; // about [0.735, 0.485, 0, 1]
    * ```
    */
-  linearToSrgb<T extends Uint8Array | Uint8ClampedArray | Float32Array>(image: AuraPixelImage<T>): AuraPixelImage<T> {
-    return convertPixels(image, linearToSrgbChannel, "texture.linearToSrgb");
-  }
+  linearToSrgb: ((image: AuraPixelImage | CanvasImageSource): AuraPixelImage | HTMLCanvasElement =>
+    isPixelImage(image) ? convertPixels(image, linearToSrgbChannel, "texture.linearToSrgb") : convertImage(image, linearToSrgbChannel, "texture.linearToSrgb")
+  ) as AuraPixelConversion
 } as const;
+
+/**
+ * The two forms of `texture.srgbToLinear` and `texture.linearToSrgb`: pixel
+ * data returns pixel data of the same array type, an image or canvas returns a
+ * new canvas.
+ *
+ * @example
+ * ```ts
+ * import { texture } from "@aura3d/engine";
+ *
+ * const pixels = texture.srgbToLinear({ width: 1, height: 1, data: new Uint8Array([188, 128, 0, 255]) });
+ * const canvas = texture.srgbToLinear(document.querySelector("canvas")!);
+ * console.log(pixels.data[0], canvas.width);
+ * ```
+ */
+export interface AuraPixelConversion {
+  <T extends Uint8Array | Uint8ClampedArray | Float32Array>(image: AuraPixelImage<T>): AuraPixelImage<T>;
+  (image: CanvasImageSource): HTMLCanvasElement;
+}
+
+/** Size of an image source in pixels, whichever properties its kind carries. */
+function imageSize(source: unknown, label: string): { readonly width: number; readonly height: number } {
+  const sized = source as { readonly videoWidth?: number; readonly videoHeight?: number; readonly naturalWidth?: number; readonly naturalHeight?: number; readonly displayWidth?: number; readonly displayHeight?: number; readonly width?: unknown; readonly height?: unknown };
+  const width = sized.videoWidth || sized.naturalWidth || sized.displayWidth || (typeof sized.width === "number" ? sized.width : 0);
+  const height = sized.videoHeight || sized.naturalHeight || sized.displayHeight || (typeof sized.height === "number" ? sized.height : 0);
+  if (!(width > 0) || !(height > 0)) throw new AuraRuntimeError("unsupported-texture", `${label} needs an image with a positive size (is it loaded?)`);
+  return { width, height };
+}
+
+/** Draw an image into a new canvas and convert its pixels there. */
+function convertImage(source: CanvasImageSource, transfer: (value: number) => number, label: string): HTMLCanvasElement {
+  const { width, height } = imageSize(source, label);
+  const canvas = scratchCanvas(width, height);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new AuraRuntimeError("unsupported-texture", `${label} could not get a 2D context`);
+  context.drawImage(source, 0, 0, width, height);
+  const image = context.getImageData(0, 0, width, height);
+  const data = image.data;
+  for (let index = 0; index < data.length; index += 4) {
+    for (let channel = 0; channel < 3; channel += 1) data[index + channel] = Math.round(transfer(data[index + channel]! / 255) * 255);
+  }
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
 
 function convertPixels<T extends Uint8Array | Uint8ClampedArray | Float32Array>(image: AuraPixelImage<T>, transfer: (value: number) => number, label: string): AuraPixelImage<T> {
   if (!isPixelImage(image) || image.data.length !== image.width * image.height * 4) {

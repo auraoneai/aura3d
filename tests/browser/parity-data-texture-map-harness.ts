@@ -151,7 +151,19 @@ async function main(): Promise<void> {
   const checkContext = check.getContext("2d")!;
   checkContext.drawImage(decoded, 0, 0);
   const dataUrl = { prefix: url.slice(0, 22), size: [decoded.width, decoded.height], pixels: Array.from(checkContext.getImageData(0, 0, 2, 1).data) };
-  window.__PARITY_S11_DATA_MAP__ = { status: "ready", requested, cases, fits, dataUrl };
+  // texture.srgbToLinear on a canvas: a new canvas with the converted pixels; the source canvas is left as it was.
+  const source = document.createElement("canvas");
+  source.width = 2;
+  source.height = 1;
+  const sourceContext = source.getContext("2d")!;
+  sourceContext.fillStyle = "rgb(188, 128, 0)";
+  sourceContext.fillRect(0, 0, 2, 1);
+  const converted = texture.srgbToLinear(source);
+  const srgbCanvas = {
+    isNewCanvas: converted !== source && converted instanceof HTMLCanvasElement, size: [converted.width, converted.height],
+    converted: Array.from(converted.getContext("2d")!.getImageData(0, 0, 1, 1).data), source: Array.from(sourceContext.getImageData(0, 0, 1, 1).data)
+  };
+  window.__PARITY_S11_DATA_MAP__ = { status: "ready", requested, cases, fits, dataUrl, srgbCanvas };
 }
 
 void main().catch((error: unknown) => {
