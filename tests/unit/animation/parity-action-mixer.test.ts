@@ -564,6 +564,39 @@ describe("AnimationMixer clipAction and caching", () => {
   });
 });
 
+describe("AnimationMixer object-group rest values", () => {
+  it("blends each member against its own value and gives each its own value back", () => {
+    const a = { name: "a", v: 10 };
+    const b = { name: "b", v: 50 };
+    const group = new AnimationObjectGroup(a, b);
+    const mixer = new AnimationMixer(undefined, { root: group });
+    const action = mixer.clipAction(hold("half", ".v", 0, 4)).play().setWeight(0.5);
+    mixer.update(0.1);
+    // Half the clip value 0 and half of each member's own value.
+    expect([a.v, b.v]).toEqual([5, 25]);
+    // A member added while playing joins with its own value.
+    const c = { name: "c", v: 200 };
+    group.add(c);
+    mixer.update(0.1);
+    expect([a.v, b.v, c.v]).toEqual([5, 25, 100]);
+    action.setWeight(1);
+    mixer.update(0.1);
+    expect([a.v, b.v, c.v]).toEqual([0, 0, 0]);
+    mixer.stopAllAction();
+    expect([a.v, b.v, c.v]).toEqual([10, 50, 200]);
+  });
+
+  it("adds an additive action onto each member's own value", () => {
+    const a = { name: "a", v: 1 };
+    const b = { name: "b", v: 7 };
+    const mixer = new AnimationMixer(undefined, { root: new AnimationObjectGroup(a, b) });
+    mixer.clipAction(hold("offset", ".v", 3), undefined, "additive").play();
+    mixer.update(0.1);
+    mixer.update(0.1);
+    expect([a.v, b.v]).toEqual([4, 10]);
+  });
+});
+
 describe("AnimationMixer stop and uncache", () => {
   it("stopAllAction stops every action and gives driven properties their own value back", () => {
     const node = { name: "n", v: 7, w: 9 };
@@ -657,6 +690,35 @@ describe("AnimationMixer time", () => {
     mixer.setTime(1);
     expect(action.time).toBe(1);
     expect(() => mixer.setTime(Number.NaN)).toThrow();
+  });
+});
+
+describe("AnimationMixer state capture", () => {
+  it("saves and restores the mixer clock, and leaves a fresh mixer's snapshot unchanged", () => {
+    const clip = ramp("a", "x.v", 0, 10, 10);
+    const make = (): AnimationMixer => {
+      const mixer = new AnimationMixer();
+      mixer.clipAction(clip).play();
+      return mixer;
+    };
+    expect(make().serialize().state).not.toHaveProperty("time");
+
+    const source = make();
+    source.update(0.75);
+    // A start scheduled against the clock must mean the same moment after a restore.
+    source.clipAction(clip).startAt(source.time + 0.5);
+    const data = JSON.parse(JSON.stringify(source.serialize()));
+    expect(data.state.time).toBe(0.75);
+    const restored = make().restore(data);
+    expect(restored.time).toBe(0.75);
+    source.update(0.25);
+    restored.update(0.25);
+    expect(restored.time).toBe(source.time);
+    expect(restored.snapshot()).toEqual(source.snapshot());
+    // A snapshot written before the clock was saved restores with the clock at 0.
+    const { time: _time, ...older } = data.state;
+    expect(make().restore({ ...data, state: older }).time).toBe(0);
+    expect(() => make().restore({ ...data, state: { ...data.state, time: "soon" } })).toThrow(/time/);
   });
 });
 

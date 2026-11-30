@@ -71,6 +71,8 @@ export type AnimationMixerSnapshot = {
     readonly layers: readonly { readonly actionIndices: readonly number[]; readonly baseWeights: readonly number[] }[];
     readonly inertialTransition: { readonly from: number; readonly to: number; readonly elapsed: number; readonly halfLife: number } | null;
     readonly warnedEmptyUpdate: boolean;
+    /** Mixer clock in seconds. Present only when it is not 0, so older snapshots are unchanged. */
+    readonly time?: number;
   };
 };
 
@@ -121,7 +123,17 @@ export interface AnimationMixerPlaybackEventMap {
 type MixerLayer = Pick<AnimationLayer, "name" | "weight" | "additive" | "mask" | "actions" | "capturesTarget" | "snapshot">;
 type WeightedAccumulator = { value: AnimationValue; weight: number; type: string };
 type TargetAccumulator = { type: string; base?: WeightedAccumulator; additive?: AnimationValue };
-type RootBinding = { readonly binding: PropertyBindingLike; original: AnimationValue | undefined; active: boolean };
+type RootBinding = {
+  readonly binding: PropertyBindingLike;
+  original: AnimationValue | undefined;
+  active: boolean;
+  /** For an object-group root: the group's live binding list and each member's own rest value. */
+  readonly members?: {
+    readonly group: AnimationObjectGroupLike;
+    readonly list: readonly PropertyBindingLike[];
+    readonly originals: Map<PropertyBindingLike, AnimationValue | undefined>;
+  };
+};
 const SHARED_ROOT = Symbol("shared-root");
 
 export class AnimationMixer {
@@ -341,6 +353,16 @@ export class AnimationMixer {
   private releaseBinding(entry: RootBinding): void {
     if (!entry.active) return;
     entry.active = false;
+    if (entry.members) {
+      // Every member gets its own value back, not the first member's.
+      const { group, list, originals } = entry.members;
+      for (const binding of list.slice(group.nCachedObjects_)) {
+        const original = binding ? originals.get(binding) : undefined;
+        if (original !== undefined) binding.setValue(cloneAnimationValue(original));
+      }
+      originals.clear();
+      return;
+    }
     if (entry.original !== undefined) entry.binding.setValue(cloneAnimationValue(entry.original));
   }
 
@@ -355,8 +377,31 @@ export class AnimationMixer {
       for (const [path, accumulator] of accumulators) {
         let entry = bindings.get(path);
         if (!entry) {
-          entry = { binding: resolveRootBinding(root as PropertyBindingNode | AnimationObjectGroupLike, path), original: undefined, active: false };
+          const group = "isAnimationObjectGroup" in root && root.isAnimationObjectGroup ? root as AnimationObjectGroupLike : undefined;
+          entry = {
+            binding: resolveRootBinding(root as PropertyBindingNode | AnimationObjectGroupLike, path), original: undefined, active: false,
+            ...(group ? { members: { group, list: group.subscribe_(path), originals: new Map() } } : {})
+          };
           bindings.set(path, entry);
+        }
+        if (entry.members) {
+          // One binding per member of the group: each blends against, and later returns to, its
+          // own rest value. Members added while playing join on the next update.
+          const { group, list, originals } = entry.members;
+          for (const binding of list.slice(group.nCachedObjects_)) {
+            if (!binding) continue;
+            if (!originals.has(binding)) {
+              const current = binding.getValue();
+              originals.set(binding, current === undefined ? undefined : cloneAnimationValue(current));
+            }
+            try {
+              binding.setValue(finalizeRootBlend(accumulator, originals.get(binding)));
+            } catch (error) {
+              this.applyErrors.push({ target: path, message: error instanceof Error ? error.message : String(error) });
+            }
+          }
+          entry.active = true;
+          continue;
         }
         if (!entry.active) {
           // The value the object holds while no action drives it: the rest value. It is read again
@@ -751,7 +796,8 @@ export class AnimationMixer {
         target: mixerTarget(this.target),
         layers,
         inertialTransition,
-        warnedEmptyUpdate: this.warnedEmptyUpdate
+        warnedEmptyUpdate: this.warnedEmptyUpdate,
+        ...(this.time !== 0 ? { time: this.time } : {})
       }
     };
     this.prepareRestore(serialized);
@@ -788,6 +834,7 @@ export class AnimationMixer {
       elapsed: plan.transition.elapsed, halfLife: plan.transition.halfLife
     } : undefined;
     this.warnedEmptyUpdate = plan.warnedEmptyUpdate;
+    this.time = plan.time;
     return this;
   }
 
@@ -814,8 +861,11 @@ export class AnimationMixer {
     let layerStates: unknown[] | undefined;
     let transition: MixerRestorePlan["transition"] = null;
     let warnedEmptyUpdate = false;
+    let time = 0;
     if (versioned) {
-      const state = mixerRecord(snapshot.state, "state", ["version", "options", "target", "layers", "inertialTransition", "warnedEmptyUpdate"]);
+      const stateKeys = ["version", "options", "target", "layers", "inertialTransition", "warnedEmptyUpdate"];
+      const state = mixerRecord(snapshot.state, "state", [...stateKeys, "time"], stateKeys);
+      if ("time" in state) time = mixerNumber(state.time, "time");
       if (state.version !== 1) throw new Error("AnimationMixer.restore: unsupported state version.");
       if (JSON.stringify(mixerReadOptions(state.options)) !== JSON.stringify(mixerOptions(this.options))) {
         throw new Error("AnimationMixer.restore: mixer options do not match.");
@@ -878,7 +928,7 @@ export class AnimationMixer {
       if (typeof record.target !== "string" || typeof record.message !== "string") throw new Error("AnimationMixer.restore: invalid apply error.");
       return { target: record.target, message: record.message };
     });
-    return { timeScale, actions, layers, values, applyErrors, transition, warnedEmptyUpdate };
+    return { timeScale, actions, layers, values, applyErrors, transition, warnedEmptyUpdate, time };
   }
 
   dispose(): void {
@@ -943,6 +993,7 @@ type MixerRestorePlan = {
   applyErrors: AnimationApplyError[];
   transition: { from: number; to: number; elapsed: number; halfLife: number } | null;
   warnedEmptyUpdate: boolean;
+  time: number;
 };
 
 function rejectMixerNegativeZero(value: unknown): void {
