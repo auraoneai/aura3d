@@ -126,7 +126,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `definePromptPlan` | function |  |
 | `distanceLod` | function |  |
 | `editor` | namespace | `undo` `redo` `gizmo` `playMode` `outliner` `capabilityLabel` |
-| `effects` | namespace | `godRays` `volumetricBeam` `contactShadows` `toon` `pixelation` `halftone` `dotScreen` `glitch` `transition` `lensDirt` `mask` `clearMask` `afterimage` `bloom` `neonBloom` `ambientOcclusion` `contactOcclusion` `colorGrade` `antiAlias` `vignette` `filmGrain` `chromaticAberration` `shaderPass` `fog` (+17) |
+| `effects` | namespace | `chain` `pass` `godRays` `volumetricBeam` `contactShadows` `toon` `pixelation` `halftone` `dotScreen` `glitch` `transition` `lensDirt` `mask` `clearMask` `afterimage` `bloom` `neonBloom` `ambientOcclusion` `contactOcclusion` `colorGrade` `antiAlias` `vignette` `filmGrain` `chromaticAberration` (+19) |
 | `environments` | namespace | `pmrem` `prefiltered` `outdoor` `room` `space` `underwater` `preset` `neutral` `none` `capture` `hdri` `studio` `materialLab` `productHero` `nightCinematic` `metalStudio` `glassStudio` `presets` `forMaterial` |
 | `fat` | function |  |
 | `game` | namespace | `createRuntime` `rules` `loop` `frameLoop` `runtimeNode` `input` `inputReplay` `exportReplay` `importReplay` `inputReplayDriver` `inputReplayEventsAt` `simulation` `runSimulation` `inspector` `locomotion` `assetBoundPlatformerLevel` `platformerSurfaceQuery` `platformerSceneBinding` `platformerPresentationCamera` `platformerPresentationSurfaces` `publicPlatformerPresentation` `platformerGroundMesh` `platformerPlatformMesh` `platformerHazard` (+48) |
@@ -177,7 +177,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` `loadCube` `contain` `cover` `fill` `byteLength` `toHalfFloat` `fromHalfFloat` `toDataURL` `srgbToLinear` `linearToSrgb` |
 | `TextureHandle` | class |  |
 | `timeline` | namespace | `loop` `once` |
-| `tsl` | namespace | `compile` `evaluate` `supportedNames` `remap` `remapClamp` `rotate` `rotateUV` `oscSine` `oscSquare` `oscTriangle` `oscSawtooth` `checker` `matcapUV` `spritesheetUV` `posterize` `array` `Switch` `luminance` `grayscale` `saturation` `vibrance` `hue` `sRGBTransferOETF` `sRGBTransferEOTF` (+160) |
+| `tsl` | namespace | `positionLocal` `positionWorld` `normalLocal` `normalWorld` `time` `cameraPosition` `uv` `uniform` `uniformArray` `texture` `color` `float` `int` `bool` `vec2` `vec3` `vec4` `add` `sub` `mul` `div` `mod` `pow` `min` (+160) |
 | `ui` | namespace | `root` `text` `button` `html` `setText` `setPressed` `onClick` `range` `onInput` `scoreCounter` `powerMeter` `slider` `resetButton` `hoverReadout` `toggle` |
 | `water` | namespace | `surface` `buoyancy` |
 | `weather` | namespace | `precipitation` `wetGround` `lightning` |
