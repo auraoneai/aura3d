@@ -351,7 +351,7 @@ describe("ST-07 texture.load (real async path)", () => {
   test("namespace members stay enumerable (lazyNamespace proxy)", () => {
     const expectedKeys = [
       "canvas", "compressed", "compressedCube", "cube", "data", "data3d", "dataArray",
-      "depth", "fromNativeImage", "load", "loadNativeAsset", "storage", "video"
+      "depth", "fromNativeImage", "load", "loadCube", "loadNativeAsset", "storage", "video"
     ].sort();
     expect(Object.keys(textureNamespace).sort()).toEqual(expectedKeys);
     expect(Object.keys(texture).sort()).toEqual(expectedKeys);
