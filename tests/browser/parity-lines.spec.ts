@@ -125,6 +125,17 @@ test.describe("parity-lines (L6)", () => {
     // SG-07: the far point shrinks under attenuation, not without it.
     expect(evidence.pointAttenuation?.farShrank, JSON.stringify(evidence.pointAttenuation)).toBe(true);
     expect(evidence.pointAttenuation?.fixedStayed).toBe(true);
+    // The size follows size · (0.5 · target height) ÷ view depth: 32px at depth 4 and 8px at depth 16, so the
+    // far point is a quarter as wide. A point w px wide with antialiased edges inks between w - 1 and w + 2
+    // pixel columns, depending on where its centre falls.
+    const attenuation = evidence.pointAttenuation!;
+    const inkedWidthMatches = (measured: number, expected: number): boolean => measured >= expected - 1 && measured <= expected + 2;
+    expect(inkedWidthMatches(attenuation.attenuatedNearWidthPx, attenuation.expectedNearWidthPx), JSON.stringify(attenuation)).toBe(true);
+    expect(inkedWidthMatches(attenuation.attenuatedFarWidthPx, attenuation.expectedFarWidthPx), JSON.stringify(attenuation)).toBe(true);
+    expect(attenuation.attenuatedNearWidthPx / attenuation.attenuatedFarWidthPx).toBeGreaterThan(3.3);
+    expect(attenuation.attenuatedNearWidthPx / attenuation.attenuatedFarWidthPx).toBeLessThan(4.8);
+    // A point that asks for 160px (more than 12% of the target height, 38.4px) is drawn at that cap.
+    expect(inkedWidthMatches(attenuation.cappedWidthPx, attenuation.capWidthPx), JSON.stringify(attenuation)).toBe(true);
 
     // SG-08: sprite renders and rotates.
     expect(evidence.sprite?.rendersPixels, JSON.stringify(evidence.sprite)).toBe(true);
