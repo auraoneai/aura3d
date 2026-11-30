@@ -1,4 +1,5 @@
 import type { InputSnapshot } from "@aura3d/input";
+import { Quaternion, Vector3 } from "@aura3d/math";
 import { clamp, type CameraTransformLike, type Vec3Like } from "./ControlTypes";
 
 export const DEFAULT_ORBIT_MAX_POLAR = Math.PI * 0.37;
@@ -58,6 +59,12 @@ export interface OrbitControlsOptions {
   readonly minTargetRadius?: number;
   /** Largest distance the target may be from `cursor`. Default: no limit. */
   readonly maxTargetRadius?: number;
+  /**
+   * The direction that counts as "up" for the orbit: the polar angle is measured from it and the
+   * camera turns around it. Default `{ x: 0, y: 1, z: 0 }`. Use `{ x: 0, y: 0, z: 1 }` for a
+   * Z-up scene. Fixed for the life of the controls.
+   */
+  readonly up?: Vec3Like;
 }
 
 /**
@@ -215,6 +222,11 @@ export class OrbitControls {
   private readonly listeners = new Map<OrbitControlsEventType, Set<(event: { readonly type: OrbitControlsEventType }) => void>>();
   private interacting = false;
   private lastPose: readonly number[] = [];
+  /** Rotation from the orbit's own Y-up frame to the world, and back. Undefined for a +Y up. */
+  private readonly fromOrbit: Quaternion | undefined;
+  private readonly toOrbit: Quaternion | undefined;
+  /** See {@link OrbitControlsOptions.up}. */
+  readonly up: Readonly<Vec3Like>;
 
   constructor(private readonly camera: CameraTransformLike, options: OrbitControlsOptions = {}) {
     this.options = options;
@@ -248,7 +260,18 @@ export class OrbitControls {
     this.cursor = { ...(options.cursor ?? { x: 0, y: 0, z: 0 }) };
     this.minTargetRadius = options.minTargetRadius ?? 0;
     this.maxTargetRadius = options.maxTargetRadius ?? Infinity;
-    const current = orbitStateFromCamera(camera, this.target);
+    const up = options.up ?? { x: 0, y: 1, z: 0 };
+    const upLength = Math.hypot(up.x, up.y, up.z);
+    if (!Number.isFinite(upLength) || upLength < 1e-9) throw new RangeError("OrbitControls up must be a finite, non-zero vector.");
+    this.up = Object.freeze({ x: up.x / upLength, y: up.y / upLength, z: up.z / upLength });
+    if (this.up.x !== 0 || this.up.y !== 1 || this.up.z !== 0) {
+      this.toOrbit = Quaternion.fromUnitVectors(new Vector3(this.up.x, this.up.y, this.up.z), Vector3.up);
+      this.fromOrbit = this.toOrbit.inverse();
+    }
+    const offset = this.rotate(this.toOrbit, {
+      x: camera.position.x - this.target.x, y: camera.position.y - this.target.y, z: camera.position.z - this.target.z
+    });
+    const current = orbitStateFromOffset(offset);
     this.distance = clamp(options.distance ?? current.distance, this.minDistance, this.maxDistance);
     this.azimuth = this.clampAzimuth(current.azimuth, 0);
     this.polar = clamp(current.polar, this.minPolar, this.maxPolar);
@@ -352,6 +375,20 @@ export class OrbitControls {
     if (!this.enabled || this.disposed || !this.enableZoom || !Number.isFinite(wheelDeltaY) || wheelDeltaY === 0) return;
     this.dollyFromWheel(wheelDeltaY);
     this.integrate(deltaSeconds, false);
+  }
+
+  private rotate(rotation: Quaternion | undefined, v: Vec3Like): Vec3Like {
+    if (!rotation) return v;
+    const rotated = rotation.rotateVector(new Vector3(v.x, v.y, v.z));
+    return { x: rotated.x, y: rotated.y, z: rotated.z };
+  }
+
+  /** Queues a target move given in the orbit's own Y-up frame. */
+  private queuePan(x: number, y: number, z: number): void {
+    const world = this.rotate(this.fromOrbit, { x, y, z });
+    this.pendingPan.x += world.x;
+    this.pendingPan.y += world.y;
+    this.pendingPan.z += world.z;
   }
 
   private emit(type: OrbitControlsEventType): void {
@@ -530,16 +567,14 @@ export class OrbitControls {
       const unit = perPixel === undefined ? scale : perPixel * (this.panSpeed / DEFAULT_PAN_SPEED);
       const c = Math.cos(this.azimuth), s = Math.sin(this.azimuth);
       const cp = Math.cos(this.polar), sp = Math.sin(this.polar);
-      this.pendingPan.x += (-deltaX * c - deltaY * cp * s) * unit;
-      this.pendingPan.y += deltaY * sp * unit;
-      this.pendingPan.z += (deltaX * s - deltaY * cp * c) * unit;
+      this.queuePan((-deltaX * c - deltaY * cp * s) * unit, deltaY * sp * unit, (deltaX * s - deltaY * cp * c) * unit);
     } else if (this.panMode === "ground") {
-      this.pendingPan.x += (-deltaX * Math.cos(this.azimuth) + deltaY * Math.sin(this.azimuth)) * scale;
-      this.pendingPan.z += (deltaX * Math.sin(this.azimuth) + deltaY * Math.cos(this.azimuth)) * scale;
+      this.queuePan(
+        (-deltaX * Math.cos(this.azimuth) + deltaY * Math.sin(this.azimuth)) * scale, 0,
+        (deltaX * Math.sin(this.azimuth) + deltaY * Math.cos(this.azimuth)) * scale);
     } else {
       // Preserve legacy world-XY pan unless ground-plane semantics are requested.
-      this.pendingPan.x -= deltaX * scale;
-      this.pendingPan.y += deltaY * scale;
+      this.queuePan(-deltaX * scale, deltaY * scale, 0);
     }
   }
 
@@ -599,7 +634,7 @@ export class OrbitControls {
     }
     const c = Math.cos(this.azimuth), s = Math.sin(this.azimuth);
     const cp = Math.cos(this.polar), sp = Math.sin(this.polar);
-    return { x: horizontal * c - vertical * cp * s, y: vertical * sp, z: -horizontal * s - vertical * cp * c };
+    return this.rotate(this.fromOrbit, { x: horizontal * c - vertical * cp * s, y: vertical * sp, z: -horizontal * s - vertical * cp * c });
   }
 
   private touch(snapshot: InputSnapshot): void {
@@ -648,19 +683,26 @@ export class OrbitControls {
     this.distance = clamp(this.distance, this.minDistance, this.maxDistance);
     this.polar = clamp(this.polar, this.minPolar, this.maxPolar);
     const sinPolar = Math.sin(this.polar);
-    this.camera.position.x = this.target.x + this.distance * sinPolar * Math.sin(this.azimuth);
-    this.camera.position.y = this.target.y + this.distance * Math.cos(this.polar);
-    this.camera.position.z = this.target.z + this.distance * sinPolar * Math.cos(this.azimuth);
-    this.camera.lookAt?.(this.target);
+    const offset = this.rotate(this.fromOrbit, {
+      x: this.distance * sinPolar * Math.sin(this.azimuth),
+      y: this.distance * Math.cos(this.polar),
+      z: this.distance * sinPolar * Math.cos(this.azimuth)
+    });
+    this.camera.position.x = this.target.x + offset.x;
+    this.camera.position.y = this.target.y + offset.y;
+    this.camera.position.z = this.target.z + offset.z;
+    // With a custom up the camera is told which way is up; the default call is unchanged.
+    if (this.fromOrbit) (this.camera.lookAt as ((target: Vec3Like, up?: Vec3Like) => void) | undefined)?.call(this.camera, this.target, this.up);
+    else this.camera.lookAt?.(this.target);
   }
 }
 
 function finite(value: number): number { return Number.isFinite(value) ? value : 0; }
 
-function orbitStateFromCamera(camera: CameraTransformLike, target: Vec3Like): { readonly azimuth: number; readonly polar: number; readonly distance: number } {
-  const dx = camera.position.x - target.x;
-  const dy = camera.position.y - target.y;
-  const dz = camera.position.z - target.z;
+function orbitStateFromOffset(offset: Vec3Like): { readonly azimuth: number; readonly polar: number; readonly distance: number } {
+  const dx = offset.x;
+  const dy = offset.y;
+  const dz = offset.z;
   const distance = Math.hypot(dx, dy, dz);
   if (!Number.isFinite(distance) || distance <= 1e-6) {
     return { azimuth: 0, polar: Math.PI / 2, distance: 5 };

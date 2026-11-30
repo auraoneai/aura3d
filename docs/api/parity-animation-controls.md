@@ -313,6 +313,13 @@ controls.panSpeed = 0.002;
 controls.cursorStyle = "grab";           // grab / grabbing cursor over the element; default "auto"
 ```
 
+For a scene whose up axis is not +Y, pass `up` when creating the controls. The polar angle is
+then measured from that axis and the camera turns around it.
+
+```ts
+const zUpControls = new OrbitControls(createSceneCameraControlAdapter(camera), { element: canvas, up: { x: 0, y: 0, z: 1 } });
+```
+
 The constructor option names for the polar limits are `minPolar` and `maxPolar`. The default
 upper polar limit stays at `0.37 * Math.PI`; pass `maxPolar: Math.PI` to orbit below the target.
 

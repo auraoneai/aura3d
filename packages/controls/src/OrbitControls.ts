@@ -394,6 +394,15 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
   get cursor(): Vector3Like { return this.tuning.cursor; }
 
   /**
+   * The direction that counts as up for the orbit, set with the `up` option (default +Y).
+   *
+   * @example
+   * const controls = new OrbitControls(camera, { up: { x: 0, y: 0, z: 1 } }); // a Z-up scene
+   * controls.up; // { x: 0, y: 0, z: 1 }
+   */
+  get up(): Readonly<Vector3Like> { return this.engine?.up ?? { x: 0, y: 1, z: 0 }; }
+
+  /**
    * Applies one key press: a pan, or a rotation with Ctrl, Meta or Shift held. Returns `true`
    * when the key is one of `keys` and was applied.
    *

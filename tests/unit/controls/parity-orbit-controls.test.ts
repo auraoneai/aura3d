@@ -1,6 +1,7 @@
 import { InputSnapshot } from "@aura3d/input";
 import { describe, expect, it } from "vitest";
-import { Controls, MapControls, OrbitControls, type ControlsElementLike } from "../../../packages/controls/src";
+import { PerspectiveCamera } from "@aura3d/scene";
+import { Controls, MapControls, OrbitControls, createSceneCameraControlAdapter, type ControlsElementLike } from "../../../packages/controls/src";
 
 const R = 10;
 const camera = () => ({ position: { x: 0, y: 0, z: R }, fov: 60, aspect: 2, lookAt() {} });
@@ -331,6 +332,93 @@ describe("OrbitControls target and cursor", () => {
     expect(cam.position.y).toBeCloseTo(saved.y, 12);
     expect(cam.position.z).toBeCloseTo(saved.z, 12);
     expect(controls.getAzimuthalAngle()).toBeCloseTo(-0.5, 12);
+  });
+});
+
+describe("OrbitControls up vector", () => {
+  const zUp = { up: { x: 0, y: 0, z: 1 }, maxPolar: Math.PI - 0.001 };
+  /** A camera on the +Y axis of a Z-up scene, level with the target. */
+  const zUpCamera = () => {
+    const calls: { target: unknown; up: unknown }[] = [];
+    return { position: { x: 0, y: R, z: 0 }, fov: 60, aspect: 2, calls, lookAt(target: unknown, up?: unknown) { calls.push({ target, up }); } };
+  };
+
+  it("defaults to +Y and keeps calling lookAt with the target only", () => {
+    const calls: unknown[][] = [];
+    const cam = { position: { x: 0, y: 0, z: R }, lookAt(...args: unknown[]) { calls.push(args); } };
+    const controls = new OrbitControls(cam, level);
+    expect(controls.up).toEqual({ x: 0, y: 1, z: 0 });
+    controls.rotate(40, 0);
+    expect(calls.every(args => args.length === 1)).toBe(true);
+  });
+
+  it("turns around the Z axis and measures the polar angle from it in a Z-up scene", () => {
+    const cam = zUpCamera();
+    const controls = new OrbitControls(cam, zUp);
+    expect(controls.up).toEqual({ x: 0, y: 0, z: 1 });
+    expect(controls.getPolarAngle()).toBeCloseTo(Math.PI / 2, 12);
+    expect(controls.getDistance()).toBeCloseTo(R, 12);
+    // The camera has not been moved by attaching the controls.
+    expect(cam.position.x).toBeCloseTo(0, 12);
+    expect(cam.position.y).toBeCloseTo(R, 12);
+    expect(cam.position.z).toBeCloseTo(0, 12);
+
+    controls.rotate(100, 0); // a horizontal drag: 0.5 rad around Z, height unchanged
+    expect(cam.position.z).toBeCloseTo(0, 12);
+    expect(Math.hypot(cam.position.x, cam.position.y)).toBeCloseTo(R, 12);
+    expect(Math.abs(Math.atan2(cam.position.x, cam.position.y))).toBeCloseTo(0.5, 12);
+
+    controls.rotate(0, 100); // a vertical drag: the camera rises along Z
+    expect(controls.getPolarAngle()).toBeCloseTo(Math.PI / 2 - 0.5, 12);
+    expect(cam.position.z).toBeCloseTo(R * Math.sin(0.5), 12);
+    expect(Math.hypot(cam.position.x, cam.position.y, cam.position.z)).toBeCloseTo(R, 12);
+    // The camera is told which way is up.
+    expect(cam.calls.at(-1)!.up).toEqual({ x: 0, y: 0, z: 1 });
+  });
+
+  it("clamps the polar angle against the Z axis and auto-rotates around it", () => {
+    const cam = zUpCamera();
+    const controls = new OrbitControls(cam, { ...zUp, maxPolar: Math.PI / 2, autoRotate: true });
+    controls.rotate(0, -10_000); // try to go below the ground plane
+    expect(cam.position.z).toBeCloseTo(0, 9);
+    for (let frame = 0; frame < 450; frame++) controls.update(1 / 60); // a quarter orbit
+    expect(cam.position.z).toBeCloseTo(0, 9);
+    expect(Math.abs(cam.position.x)).toBeCloseTo(R, 9);
+    expect(cam.position.y).toBeCloseTo(0, 9);
+  });
+
+  it("pans on the ground plane of a Z-up scene", () => {
+    const controls = new OrbitControls(zUpCamera(), { ...zUp, panMode: "ground" });
+    controls.pan(30, 40);
+    expect(controls.state.target.z).toBeCloseTo(0, 12);
+    expect(Math.hypot(controls.state.target.x, controls.state.target.y)).toBeCloseTo(50 * R * 0.002, 12);
+  });
+
+  it("keeps world Z pointing up the screen on a real scene camera", () => {
+    const camera = new PerspectiveCamera({ aspect: 1, fovYRadians: Math.PI / 3, near: 0.1, far: 100 });
+    camera.transform.setPosition(0, R, 0);
+    const controls = new OrbitControls(createSceneCameraControlAdapter(camera), zUp);
+    const ndc = (x: number, y: number, z: number): [number, number] => {
+      camera.updateCameraMatrices();
+      const m = camera.viewProjectionMatrix;
+      const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+      return [(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w, (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w];
+    };
+    for (const [dx, dy] of [[0, 0], [150, 0], [-90, 60], [300, -40]] as const) {
+      controls.rotate(dx, dy);
+      // The target is at the centre of the picture and a point above it on Z is straight up from it.
+      const centre = ndc(0, 0, 0);
+      expect(centre[0]).toBeCloseTo(0, 9);
+      expect(centre[1]).toBeCloseTo(0, 9);
+      const above = ndc(0, 0, 1);
+      expect(above[0]).toBeCloseTo(0, 9);
+      expect(above[1]).toBeGreaterThan(0.05);
+    }
+  });
+
+  it("normalizes the up vector and rejects a zero one", () => {
+    expect(new OrbitControls(zUpCamera(), { up: { x: 0, y: 0, z: 5 } }).up).toEqual({ x: 0, y: 0, z: 1 });
+    expect(() => new OrbitControls(zUpCamera(), { up: { x: 0, y: 0, z: 0 } })).toThrow(/up/);
   });
 });
 
