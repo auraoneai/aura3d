@@ -921,7 +921,8 @@ export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity:
     // (`u_alphaCutoff` > 0) on an MSAA tier and ignores it otherwise.
     ...(spec?.alphaToCoverage === true ? { alphaToCoverage: true as const } : {}),
     cullMode: productionPrimitiveCullMode(node, opacity)
-  }, spec, "material", node.geometry?.topology ?? "triangles");
+    // The topology only matters for polygon offset, so the node's geometry is read only when that option is set.
+  }, spec, "material", spec?.polygonOffset === undefined ? "triangles" : node.geometry?.topology ?? "triangles");
 }
 
 /**

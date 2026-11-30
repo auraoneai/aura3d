@@ -154,7 +154,8 @@ const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuil
     .add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) }
 ];
 
-async function readPresented(app: { screenshotAsync(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }): Promise<{ data: Uint8ClampedArray; width: number; height: number; dataUrl: string }> {
+async function readPresented(app: { screenshotAsync?(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }): Promise<{ data: Uint8ClampedArray; width: number; height: number; dataUrl: string }> {
+  if (!app.screenshotAsync) throw new Error("app.screenshotAsync is required to read the presented frame");
   const shot = await app.screenshotAsync();
   const image = new Image();
   image.src = shot.dataUrl;
