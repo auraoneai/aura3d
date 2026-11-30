@@ -216,12 +216,38 @@ export function createImmediateGpuTimingBackend(durationMs: number): RendererGpu
   };
 }
 
-export function createWebGL2GpuTimingBackend(gl: WebGL2RenderingContext): RendererGpuTimingBackend {
+/** Options for {@link createWebGL2GpuTimingBackend}. */
+export interface WebGL2GpuTimingBackendOptions {
+  /**
+   * Returns a number that changes whenever the WebGL context is lost (for
+   * example `() => device.generation`). The backend uses it to notice a loss
+   * and restore that happened between two of its calls. Without it, a loss is
+   * noticed only while `gl.isContextLost()` is still true.
+   */
+  readonly contextGeneration?: () => number | undefined;
+}
+
+/**
+ * Create the GPU timing backend for a WebGL2 context. It times work with
+ * `EXT_disjoint_timer_query_webgl2` and falls back to CPU timing when the
+ * extension is absent.
+ *
+ * A context loss invalidates every query and the extension object itself. The
+ * backend then drops its in-flight queries without touching GL and enables the
+ * extension again on the restored context before it issues a new query.
+ *
+ * @example
+ * const backend = createWebGL2GpuTimingBackend(gl, { contextGeneration: () => device.generation });
+ * const token = backend.begin("frame");
+ * // ... draw ...
+ * backend.end(token, cpuMs);
+ */
+export function createWebGL2GpuTimingBackend(gl: WebGL2RenderingContext, options: WebGL2GpuTimingBackendOptions = {}): RendererGpuTimingBackend {
   const extension = gl.getExtension("EXT_disjoint_timer_query_webgl2") as EXTDisjointTimerQueryWebGL2 | null;
   if (!extension) {
     return createCpuFallbackGpuTimingBackend("EXT_disjoint_timer_query_webgl2 unavailable; using CPU timing fallback.");
   }
-  return new WebGL2GpuTimingBackend(gl, extension);
+  return new WebGL2GpuTimingBackend(gl, extension, options.contextGeneration);
 }
 
 interface EXTDisjointTimerQueryWebGL2 {
@@ -280,11 +306,66 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
   /** True while a TIME_ELAPSED query is open (they cannot nest). */
   private elapsedActive = false;
   private generation = 0;
+  /** The extension object belongs to a lost context and must be enabled again. */
+  private extensionStale = false;
+  private seenContextGeneration: number | undefined;
 
   constructor(
     private readonly gl: WebGL2RenderingContext,
-    private readonly extension: EXTDisjointTimerQueryWebGL2Full
-  ) {}
+    private extension: EXTDisjointTimerQueryWebGL2Full,
+    private readonly contextGeneration?: () => number | undefined
+  ) {
+    this.seenContextGeneration = this.readContextGeneration();
+  }
+
+  private readContextGeneration(): number | undefined {
+    try { return this.contextGeneration?.(); } catch { return undefined; }
+  }
+
+  /**
+   * Query objects and the extension object die with their context. Using them
+   * on a restored context raises INVALID_ENUM / INVALID_OPERATION on every
+   * poll, so drop them without a GL call and settle their tokens as discarded.
+   */
+  private forgetContextObjects(): void {
+    for (const token of [...this.activeFrames, ...this.pending]) this.rememberDiscarded(this.discardedFrames, token);
+    for (const token of this.pendingScopes) this.rememberDiscarded(this.discardedScopes, token);
+    // Open scopes are still ended by their owner; mark them so endScope discards them.
+    for (const token of this.activeScopes) this.staleTokens.add(token);
+    this.activeFrames.clear();
+    this.pending.length = 0;
+    this.pendingScopes.length = 0;
+    this.elapsedActive = false;
+    this.timestampSupport = null;
+    this.extensionStale = true;
+  }
+
+  /** Open scopes whose queries belong to a lost context; no GL call may name them. */
+  private readonly staleTokens = new WeakSet<object>();
+
+  /**
+   * True when GL timer calls are valid right now. Notices a context loss,
+   * forgets the dead queries, and enables the extension again after a restore.
+   */
+  private contextUsable(): boolean {
+    const generation = this.readContextGeneration();
+    if (generation !== this.seenContextGeneration) {
+      this.seenContextGeneration = generation;
+      this.forgetContextObjects();
+    }
+    const isContextLost = (this.gl as { isContextLost?: () => boolean }).isContextLost;
+    if (typeof isContextLost === "function" && isContextLost.call(this.gl)) {
+      if (!this.extensionStale) this.forgetContextObjects();
+      return false;
+    }
+    if (this.extensionStale) {
+      const extension = this.gl.getExtension("EXT_disjoint_timer_query_webgl2") as EXTDisjointTimerQueryWebGL2Full | null;
+      if (!extension) return false;
+      this.extension = extension;
+      this.extensionStale = false;
+    }
+    return true;
+  }
 
   /** Test/diagnostic read: in-flight whole-frame and scope tokens. */
   pendingCounts(): { readonly frames: number; readonly scopes: number } {
@@ -294,7 +375,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
   begin(label: string): WebGL2GpuTimingToken {
     this.assertAlive();
     const name = requireTimingLabel(label);
-    if (this.elapsedActive) {
+    if (!this.contextUsable() || this.elapsedActive) {
       return { label: name, query: null, issuedAt: this.generation };
     }
     const query = this.gl.createQuery();
@@ -318,7 +399,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
       this.rememberDiscarded(this.discardedFrames, token as WebGL2GpuTimingToken);
       return undefined;
     }
-    if (this.disposed || !this.activeFrames.delete(token as WebGL2GpuTimingToken)) return undefined;
+    if (this.disposed || !this.contextUsable() || !this.activeFrames.delete(token as WebGL2GpuTimingToken)) return undefined;
     try {
       this.gl.endQuery(this.extension.TIME_ELAPSED_EXT);
     } catch {
@@ -344,6 +425,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
   collectAvailable(): readonly RendererGpuTimingResult[] {
     if (this.disposed) return [];
     this.generation += 1;
+    if (!this.contextUsable()) return [];
     const disjoint = this.readDisjoint();
     const results: RendererGpuTimingResult[] = [];
     let write = 0;
@@ -420,6 +502,12 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
   beginScope(name: string): WebGL2GpuScopeToken {
     this.assertAlive();
     const label = requireTimingLabel(name);
+    if (!this.contextUsable()) {
+      // No query can be issued; the scope settles with `durationMs: null`.
+      const token = { label, queryStart: null, queryEnd: null, elapsed: null, issuedAt: this.generation };
+      this.activeScopes.add(token);
+      return token;
+    }
     if (this.timestampsSupported()) {
       const queryStart = this.gl.createQuery();
       if (queryStart) {
@@ -454,7 +542,15 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
 
   endScope(token: RendererGpuTimingToken): void {
     const scope = token as WebGL2GpuScopeToken;
-    if (this.disposed || !this.activeScopes.delete(scope)) return;
+    if (this.disposed) return;
+    // Check the context first: a loss marks every scope that is still open as stale.
+    const usable = this.contextUsable();
+    if (!this.activeScopes.delete(scope)) return;
+    if (!usable || this.staleTokens.has(scope)) {
+      // Its queries belong to a lost context: settle it without naming them in GL.
+      this.rememberDiscarded(this.discardedScopes, scope);
+      return;
+    }
     try {
       if (scope.queryStart) {
         const queryEnd = this.gl.createQuery();
@@ -496,7 +592,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
     if (this.disposed) {
       return this.discardedScopes.splice(0).map((token) => ({ token, label: token.label, durationMs: null }));
     }
-    const disjoint = this.readDisjoint();
+    const disjoint = this.contextUsable() && this.readDisjoint();
     const results: RendererGpuScopedResult[] = this.discardedScopes.splice(0)
       .map((token) => ({ token, label: token.label, durationMs: null }));
     let write = 0;
@@ -515,6 +611,8 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
 
   dispose(): void {
     if (this.disposed) return;
+    // Forget queries of a lost context first, so none of them is named in GL below.
+    this.contextUsable();
     this.disposed = true;
     if (this.elapsedActive) {
       try { this.gl.endQuery(this.extension.TIME_ELAPSED_EXT); } catch { /* Context loss may already have ended the query. */ }
@@ -525,7 +623,7 @@ class WebGL2GpuTimingBackend implements RendererGpuScopedTimingBackend {
       this.rememberDiscarded(this.discardedFrames, token);
     }
     for (const token of [...this.activeScopes, ...this.pendingScopes]) {
-      this.deleteQueries([token.queryStart, token.queryEnd, token.elapsed]);
+      if (!this.staleTokens.has(token)) this.deleteQueries([token.queryStart, token.queryEnd, token.elapsed]);
       this.rememberDiscarded(this.discardedScopes, token);
     }
     this.activeFrames.clear();

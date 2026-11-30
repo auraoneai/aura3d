@@ -3394,6 +3394,11 @@ export class Renderer {
     const native = this.nativePostTransactions();
     if (isNewFrame && native) withRendererPostAccess(this.device, this.viewScopeId, this.#nativePostOwner, "begin", frame.id, undefined, undefined,
       () => native.beginNativePostAuthoredFrame(this.viewScopeId, frame.id));
+    // Name the cause when a frame starts on a lost context. The generic cancelled-frame error below
+    // hid it, and callers match on CONTEXT_LOST to pause until the device is restored.
+    if (this.device.contextLost && !this.disposed && !this.device.disposed) {
+      throw new RenderDeviceError("Render context is lost", "CONTEXT_LOST");
+    }
     this.assertAuthoredFrameCurrent(frame);
     if (!this.hasAuthoredFrame || frameId !== this.authoredFrameId) {
       let sample = typeof performance !== "undefined" ? performance.now() / 1000 : Date.now() / 1000;
