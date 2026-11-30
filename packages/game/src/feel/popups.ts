@@ -27,8 +27,18 @@ export const POPUP_LIMIT = 64;
  * sim's list is full; reading by `seq` keeps working across restarts.
  *
  * @example
+ * ```ts
+ * import { drainPopups, type ScorePopup } from "@aura3d/engine/game";
+ *
+ * const sim: { popups: ScorePopup[] } = { popups: [{ n: 100, seq: 0, text: "+100", color: "#ffffff", size: 1, at: 2.5 }] };
  * let nextSeq = 0;
- * const { fresh, nextSeq: after } = drainPopups(sim.popups, nextSeq); nextSeq = after;
+ * function frame(): void {
+ *   const drained = drainPopups(sim.popups, nextSeq);
+ *   nextSeq = drained.nextSeq;
+ *   for (const popup of drained.fresh) console.log(popup.text); // each popup is shown once
+ * }
+ * frame();
+ * ```
  */
 export function drainPopups<T extends { readonly seq: number }>(list: readonly T[], nextSeq: number): { fresh: T[]; nextSeq: number } {
   const fresh: T[] = [];
