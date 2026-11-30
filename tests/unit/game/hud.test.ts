@@ -142,7 +142,7 @@ describe("mountHud (PRD-09 1758/1759)", () => {
     }
     const doc = new CssStyleDoc();
     mountHud(
-      { root: doc.createElement("div"), doc, schedule: () => {}, now: () => 0, warn: () => {}, devAssertions: false },
+      { root: doc.createElement("div"), doc, schedule: () => ({ cancel() {} }), now: () => 0, warn: () => {}, devAssertions: false },
       { theme: "arcade-neon", widgets: [{ id: "hp", kind: "meter", anchor: "top", max: 100 }] }
     );
     for (const [name, value] of Object.entries(HUD_THEMES["arcade-neon"])) expect(set.get(name)).toBe(value);

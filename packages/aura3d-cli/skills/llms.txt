@@ -1,8 +1,8 @@
 # Aura3D
 
-> Aura3D 5.7.2: the complete TypeScript engine for browser games and 3D apps. You write a typed, declarative scene with `@aura3d/engine`; the `@aura3d/cli` toolchain handles typed assets, AI generation, checks and deploy gates. Built for AI coding agents. Site: https://aura3d.auraone.ai
+> Aura3D 5.8.0: the complete TypeScript engine for browser games and 3D apps. You write a typed, declarative scene with `@aura3d/engine`; the `@aura3d/cli` toolchain handles typed assets, AI generation, checks and deploy gates. Built for AI coding agents. Site: https://aura3d.auraone.ai
 
-Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@5.7.2` (MIT, free).
+Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@5.8.0` (MIT, free).
 
 ## Aura3D vs three.js
 

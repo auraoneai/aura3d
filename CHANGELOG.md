@@ -1,8 +1,76 @@
 # Changelog
 
-Version: 5.7.2
+Version: 5.8.0
 
 Public claims and release wording are governed by `docs/project/product-studio-claim-registry.md`.
+
+## 5.8.0 (2026-11-30)
+
+A minor release: the library work that brings `@aura3d/engine` toward three.js 0.187.0 (r187). Renderer lifecycle fixes, a cheaper path for plain scenes, per-material render state, built-in loading of non-glTF formats, a larger animation, controls and post-processing surface, several shadow-casting point lights, and WebGPU node materials. 14 steps of work, each one with a test and a note for existing apps (`docs/comparisons/threejs-r187-parity/updates/`).
+
+**Evidence scope.** Every rendered check behind this release ran on software: SwiftShader WebGL2 and software WebGPU (SwiftShader over Vulkan). Nothing in this work was measured on a real GPU, a phone or an XR headset. The parity matrix (`docs/comparisons/threejs-r187-parity/matrix.csv`) lists 798 three.js capabilities: 301 equivalent, 364 weaker, 86 missing, 47 not applicable. A row counts as equivalent only with a source reference and a test. Parity is not complete.
+
+### Behaviour changes and upgrade notes
+
+Full notes with before and after code: [`docs/migration/games-update-threejs-parity.md`](docs/migration/games-update-threejs-parity.md).
+
+- **Cones are half as wide.** The unit cone now has a base radius of 0.5, the same as the unit cylinder and sphere (it was 1, so a cone drew twice as wide as its `size`). Height and apex are unchanged. This covers `primitives.cone`, `instances.cone`, `batched.mesh().addGeometry("cone")` and `instances.mesh("cone", ...)`. A cone that passes `params.radius` or `params.radiusBottom` is unchanged. To keep the old width, pass `params: { radius: 1 }`. `circle` and `ring` still default to radius 1.
+- **Plain scenes draw on a direct path.** With no authored look, output or post effect, and `quality: "auto"`, the scene renders straight to the canvas instead of through an HDR multisampled target and a blit. Silhouette pixels differ slightly (mean difference 0.012 to 0.036 of 255 over five test scenes, edges only). An app that later calls `setOutput`, spawns effects or sets a transparent material remounts once on the HDR target and logs `DIRECT_PATH_REMOUNT:`. `quality: "production"` or `?aura3d-render=production` forces the HDR target; `quality: "safe-basic"` forces the direct path. `createGame` apps, looks, post effects and WebGPU apps do not change route.
+- **Non-glTF models load instead of throwing.** `model(assets.x)` with OBJ, FBX, USD, COLLADA, 3MF, AMF, 3DS, VRML, LDraw, KMZ, PLY, STL, VOX, PCD, PDB, VTK, XYZ, G-code, MD2 or SVG no longer needs a `formatRegistry`. Each parser loads on first use. Rhino 3DM still needs an app-supplied decoder.
+- **Repeated glTF mesh names are kept.** A glTF with two meshes of one name used to draw the last for both nodes. Both are kept now; `asset.meshes[i].name` of a repeated mesh gets a `#<index>` suffix and the authored name is in `authoredName`. Scene node names (`hiddenNodeNames`, `nodeTransforms`) are unchanged.
+- **GLSL-only custom post passes draw on WebGPU.** The engine generates WGSL from the GLSL, so a pass that was skipped (`WGSL_PROGRAM_MISSING:<id>`) now draws, including the engine's own screen-feel pass. A pass using `struct`, `switch`, `#if` or a matrix or array uniform is still skipped, with one warning naming the construct.
+- **SMAA edges are sharper.** Only the pixel the true boundary crosses is blended. This changes pixels for apps that ask for `mode: "smaa"`, render above 2.4 megapixels, or fall back from temporal anti-aliasing.
+- **`Renderer.render()` on a lost WebGL context throws `CONTEXT_LOST`** instead of `TEMPORAL_FRAME_CANCELLED`. Code that drives the low-level `Renderer` and matches the old code must change; `createAuraApp` apps skip frames while the context is lost, as before. `TEMPORAL_FRAME_CANCELLED` is still thrown for other cancelled frames.
+- **`app.disposeAsync()` waits for native texture deletion** on WebGL2, so a level reload that awaits it starts the next app with the old textures gone.
+- **Material options that were ignored now work.** `material.pbr` honours `side: "back"`, `depthTest` and `flatShading`. `fog: false` on `material.pbr` now leaves the surface out of scene fog.
+- **`lighting` options.** `lighting.maxShadowedLights` (capped at 6) now takes effect. Passing any `lighting` option still switches a plain-look scene to the ACES path; add `output: { toneMapping: "neutral", neutralCurve: "khronos", exposure: 1 }` to keep the colours.
+- **`material.toon` reads texture slots**; its program is unchanged for `color`, `steps`, `ramp`, `shadowColor` and `rim`.
+- **A node material's `shaderKey` string differs** because its sources now include WGSL. Nothing drawn depends on it; regenerate a snapshot test that stores one.
+
+### Rendering and frame cost (`@aura3d/rendering`, `@aura3d/engine`)
+
+- **Lifecycle and context loss.** `disposeAsync` waits for native texture retirements; GPU timing recovers after a context restore (the timer extension and queries are recreated); `WebGL2Device.whenDisposed()` joins `WebGPUDevice`. The lifecycle browser specs went from 11 of 16 to 16 of 16.
+- **Frame cost (software WebGL2).** One cube: 2 draws and 1 blit per frame become 1 draw, 210 GL calls per frame become 49, mount time 381 to 168 ms, allocation per frame 163 to 121 KB. A material that authors no sheen no longer compiles the sheen lobe, and the first frame's placeholder environment is smaller.
+- **Bundle.** The GLB actor module loads with the first model (Vite entry chunk 1,673,751 to 1,517,234 gzip bytes), and the `agent-api` builder namespaces are marked side-effect free so an unused namespace is dropped (starter bundles 1,779,157 to 1,747,924, 1,785,863 to 1,777,828 and 1,888,145 to 1,860,506 gzip bytes).
+- **Per-material render state:** `depthFunc`, `polygonOffset`, `colorWrite`, `stencil` and `blendEquation` on `material.pbr` (decals without z-fighting, x-ray overlays, portals and masks), plus `flatShading`, `side: "back"` and `shadowSide`.
+- **Classic shading models:** `material.basic`, `material.lambert` and `material.phong`, a shader hook in place of a full custom shader, and `colorSpace` on `material.custom` texture uniforms. Standard PBR gains light, alpha and displacement map slots on the shader side.
+- **Lights and shadows.** Several point lights cast shadows, each with its own shadow map size and shadow camera; spot and point lights have their own shadow settings; static scenes can stop redrawing shadows (`app.lighting?.setShadowAutoUpdate(false)`); contact-hardening sun shadows are a program variant, and default programs are byte-identical.
+- **Textures and WebGPU.** A PMREM generator, extra data-texture formats, forced context loss and restore, and TSL node materials lowered to WGSL with fog and math functions (`fog: true` on a node material is applied on WebGPU; `backend: "wgsl"` accepts `Fn`, `If`, `Loop` and newer functions; a displaced node material can cast its displaced shadow).
+- **Post-processing.** A composable pass chain with ready-made passes, multiple render targets, texture uniforms for custom passes, integer and boolean pass uniforms on WebGL2, `app.post.whenReady()` and an SMAA fix.
+
+### Loading, geometry and math
+
+- **Loading.** `model.unverifiedUrl(url)` is an explicit opt-in for a URL with no pre-computed SHA-256 (reported as `provenance.source: "unsafe-url"` with one warning; the typed path still verifies). Meshopt works with no decoder setup, there is an app loading manager, HDR textures and environments, cube textures, loader utilities, glTF UV sets 2 and 3, opt-in `embeddedLights`, XMP metadata, and built-in non-glTF loaders and exporters (a scene built in code can be exported). FBX models show vertex colours, and FBX and USD parts that share a name all render.
+- **Geometry.** Named vertex attributes with partial uploads, shapes and extrusion, addons and helpers.
+- **Math, audio, XR.** The missing math classes, sound filters, and an XR input rig.
+
+### Animation and controls (`@aura3d/animation`, `@aura3d/controls`)
+
+- Action fades and cross-fade, additive blending, curve endings, clip editing (edit tracks without rebuilding), custom interpolants, CCD IK, skeleton retargeting and morph target influences; ready-made clips and clips from morph targets; tracks that animate nothing are reported; mixer release; direct animation of plain objects.
+- A shared `Controls` base that binds to the canvas itself, new orbit options and an orbit up-axis, first-person and fly options, pointer-lock helpers, perspective zoom and view helpers, and stereo, array, cube and portal/mirror cameras.
+- Saved mixer state has one more field.
+
+### Documentation and tooling
+
+- Exports with a description went from 30.5% to 55.4%; with an example from 1.2% to 17.7%. 670 of 692 `@example` blocks type-check as stand-alone modules (`tools/parity/check-doc-examples.mjs`).
+- The dist finalizer no longer rewrites import specifiers inside shipped `@example` comments.
+- `tools/bench-vs-threejs` is repaired and pinned to three 0.187.0. In the interim after-run one cube went from 21.9 to 3.4 ms per frame on software WebGL2; the other five scenes were unchanged.
+- The parity matrix and per-step notes for existing games are in `docs/comparisons/threejs-r187-parity/`.
+
+### Known limits
+
+Found while doing this work and left unchanged, because fixing them changes existing pictures or needs a design decision:
+
+- **Frame cost gate.** The `frame-cost.spec.ts` "cube: auto quality" CPU gate reads 1.0 ms against a 0.5 ms target. It needs structural work: skipping the per-frame program warm-up and render-input rebuild when nothing changed.
+- **Dark banding on WebGL2** with `output.toneMapping: "none"` (8-bit scene target).
+- **WebGPU tone pass** ignores the Khronos neutral curve.
+- **NEAREST glTF samplers** are filtered linearly on WebGL2.
+- **`lights.point({ decay })`** is not read; `filter: "pcss"` and `lightSize` still draw the fixed kernel.
+- **Transmission** draws flat grey.
+- **Runtime node handles** go stale after a scene-replacing `add`.
+- **76 root builder members** lose their JSDoc in built declarations (cross-file spread).
+- **Rows not reached** in most areas: GTAO, SSAO, SSR and depth of field, SkinnedMesh bind modes, TransformControls rendering, most glTF material extension renderer work, and XR on a real session.
+- Four provenance digests changed by this work need a person's re-review (`ConvexHull.ts` and `MeshCompression.ts`, comment only; `mutable/Plane.ts` and `mutable/index.ts`, code).
 
 ## 5.7.2 (2026-11-20)
 

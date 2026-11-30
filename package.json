@@ -1,6 +1,6 @@
 {
   "name": "@aura3d/engine",
-  "version": "5.7.2",
+  "version": "5.8.0",
   "packageManager": "pnpm@11.1.3",
   "engines": {
     "node": ">=22.12.0"
@@ -333,7 +333,7 @@
     "@aura3d/ecs": "workspace:*",
     "@aura3d/editor-runtime": "workspace:*",
     "@aura3d/engine-runtime": "workspace:*",
-    "@aura3d/showcase-engine": "npm:@aura3d/engine@5.7.2",
+    "@aura3d/showcase-engine": "npm:@aura3d/engine@5.8.0",
     "@aura3d/game": "workspace:*",
     "@aura3d/input": "workspace:*",
     "@aura3d/math": "workspace:*",

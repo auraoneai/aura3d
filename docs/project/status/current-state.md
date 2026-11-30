@@ -1,7 +1,7 @@
 # Aura3D Current State
 
 Date: 2026-10-15
-Status: Aura3D 5.7.2 is the current release across the unified `@aura3d/engine` public surface and workspace packages.
+Status: Aura3D 5.8.0 is the current release across the unified `@aura3d/engine` public surface and workspace packages.
 
 Aura3D is a developer SDK, asset workflow, template system, diagnostics surface,
 and agent-readable documentation set for browser 3D apps. AI coding agents write
@@ -38,6 +38,14 @@ only `@aura3d/engine`, import generated typed assets, and pass browser evidence:
   the former `@aura3d/lean` package;
 - screenshots, diagnostics, deployment checks, and route-health style evidence
   when generated from current tests.
+- the three.js 0.187.0 (r187) parity work: per-material render state, classic
+  `material.basic`/`lambert`/`phong`, built-in loading of non-glTF formats,
+  several shadow-casting point lights, a composable post-processing pass chain,
+  a larger animation and controls surface, and WebGPU node materials. The
+  matrix in `docs/comparisons/threejs-r187-parity/` lists 798 three.js
+  capabilities: 301 equivalent, 364 weaker, 86 missing, 47 not applicable. All
+  rendered evidence behind it is software (SwiftShader WebGL2 and software
+  WebGPU); none was measured on a real GPU, a phone or a headset.
 
 ## Current Public Root API Gaps
 

@@ -9,7 +9,7 @@ README that touches one of these areas uses the scope stated here.
 
 ## Release limits
 
-Aura3D 5.7.2 is the current release: a complete engine for browser games and
+Aura3D 5.8.0 is the current release: a complete engine for browser games and
 interactive 3D apps, with 30 live games accepted on a real GPU. Each capability
 claim is tied to its public API, package, route, and retained evidence, and a
 route's visual approval covers that route.
@@ -18,6 +18,20 @@ Engine limits found in the 5.6.0 real-GPU QA of the 30 games (nested model handl
 coordinates until 5.7.0 made them parent-local, transient lights arriving mid-frame, static-group instance batches, one black frame on
 scene switch, runtime opacity blend changes, CPU mip builds, physics CCD cost) are tracked with their
 in-game workarounds in [future-engine-work.md](../future-engine-work.md#after-560-2026-11-19-from-the-30-game-real-gpu-idol-qa-pass).
+
+## three.js r187 parity limits
+
+The 5.8.0 library work (`docs/comparisons/threejs-r187-parity/`) is not full parity: of 798 three.js 0.187.0
+capabilities, 301 are equivalent, 364 weaker, 86 missing and 47 not applicable. Its rendered evidence is software
+only (SwiftShader WebGL2 and software WebGPU), so it supports no claim about a real GPU, a phone, WebGPU on hardware
+or an XR headset. Defects found and left unchanged: the `frame-cost.spec.ts` "cube: auto quality" CPU gate (1.0 ms
+against a 0.5 ms target); dark banding on WebGL2 with `output.toneMapping: "none"`; the WebGPU tone pass ignoring
+the Khronos neutral curve; NEAREST glTF samplers filtered linearly on WebGL2; `lights.point({ decay })` and
+`filter: "pcss"`/`lightSize` not read; transmission drawing flat grey; runtime node handles going stale after a
+scene-replacing `add`; 76 root builder members losing their JSDoc in built declarations. Not reached: GTAO, SSAO,
+SSR and depth of field, SkinnedMesh bind modes, TransformControls rendering, most glTF material extension renderer
+work, and XR on a real session. What existing apps see is in
+[games-update-threejs-parity.md](../../migration/games-update-threejs-parity.md).
 
 ## Evidence dating
 

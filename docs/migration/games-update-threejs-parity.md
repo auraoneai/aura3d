@@ -1,5 +1,7 @@
 # Updating games and apps for the three.js parity work
 
+Applies to Aura3D 5.8.0 and later; versions before it behave as described under "before".
+
 This page lists what an existing Aura3D game or app has to change, or will see change, because of the
 library work that brings `@aura3d/engine` to parity with three.js 0.187.0 (r187).
 
