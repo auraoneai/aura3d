@@ -54,6 +54,7 @@ function rowsOf(parts) {
         draws: run.perFrame.draws, triangles: run.perFrame.tris,
         heapMbAfterGc: run.memory?.heapMbAfterGc ?? null, garbageKbPerFrame: run.memory?.garbageKbPerFrame ?? null, windowKbPerFrame: run.memory?.windowKbPerFrame ?? null,
         firstLoadJsGzipBytes: run.firstLoadJs?.gzipBytes ?? null, firstLoadJsFiles: run.firstLoadJs?.files ?? null,
+        sessionJsGzipBytes: run.sessionJs?.gzipBytes ?? null, sessionJsFiles: run.sessionJs?.files ?? null,
         rmseVsThreeMsaa: image ? [image.rmseA, image.rmseB] : null,
         meanLuma: image ? image.meanLuma : arm === REF && refLuma ? refLuma : null,
         consoleMessages: consoleOf(run).length
@@ -132,14 +133,14 @@ table(["Scene", "Arm", "RMSE A / B", "Mean luma A / B", "three-msaa mean luma A 
   rows.filter((r) => !r.failed && r.arm !== REF).map((r) => [TITLES[r.scene], r.arm === "three" ? "`three` (noise floor)" : `\`${r.arm}\``, pair(r.rmseVsThreeMsaa, 4), pair(r.meanLuma), pair(byKey.get(`${r.scene}/${REF}`)?.meanLuma)]));
 
 out.push("## JS fetched on first load", "");
-out.push("Files the browser requested up to the first frame, gzip level 9 of each built file. The Aura3D arms are source builds through a Vite alias (candidate mode), so these are not published-package sizes.", "");
-table(["Scene", "Arm", "Gzip bytes", "Files"], rows.filter((r) => !r.failed).map((r) => [TITLES[r.scene], `\`${r.arm}\``, num(r.firstLoadJsGzipBytes, 0), num(r.firstLoadJsFiles, 0)]));
+out.push("JS files the browser requested on the first cold load, gzip level 9 of each built file. \"Whole load\" counts everything the page requested through its last measurement and is reproducible. \"Up to the first frame\" stops when the first frame is ready: a chunk the library imports lazily around that moment falls on either side of it from run to run, so that column can move by one file. The Aura3D arms are source builds through a Vite alias (candidate mode), so these are not published-package sizes.", "");
+table(["Scene", "Arm", "Gzip bytes, whole load", "Files, whole load", "Gzip bytes up to the first frame", "Files up to the first frame"], rows.filter((r) => !r.failed).map((r) => [TITLES[r.scene], `\`${r.arm}\``, num(r.sessionJsGzipBytes, 0), num(r.sessionJsFiles, 0), num(r.firstLoadJsGzipBytes, 0), num(r.firstLoadJsFiles, 0)]));
 
 out.push("## Ratios, `aura-auto` over `three-msaa`", "");
 table(["Scene", "Frame ms", "CPU ms", "First frame ms", "Draw calls", "Triangles", "Heap MB", "Garbage KB / frame", "JS gzip bytes"],
   SCENES.filter((s) => byKey.get(`${s}/aura-auto`)?.frameMs !== undefined && byKey.get(`${s}/${REF}`)?.frameMs !== undefined).map((s) => {
     const a = byKey.get(`${s}/aura-auto`), t = byKey.get(`${s}/${REF}`);
-    return [TITLES[s], ratio(a.frameMs, t.frameMs), a.cpuMs && t.cpuMs ? ratio(a.cpuMs, t.cpuMs) : `${num(a.cpuMs)} against ${num(t.cpuMs)}`, ratio(a.firstFrameMs, t.firstFrameMs), `${a.draws} / ${t.draws}`, ratio(a.triangles, t.triangles), ratio(a.heapMbAfterGc, t.heapMbAfterGc), ratio(a.garbageKbPerFrame, t.garbageKbPerFrame), ratio(a.firstLoadJsGzipBytes, t.firstLoadJsGzipBytes)];
+    return [TITLES[s], ratio(a.frameMs, t.frameMs), a.cpuMs && t.cpuMs ? ratio(a.cpuMs, t.cpuMs) : `${num(a.cpuMs)} against ${num(t.cpuMs)}`, ratio(a.firstFrameMs, t.firstFrameMs), `${a.draws} / ${t.draws}`, ratio(a.triangles, t.triangles), ratio(a.heapMbAfterGc, t.heapMbAfterGc), ratio(a.garbageKbPerFrame, t.garbageKbPerFrame), ratio(a.sessionJsGzipBytes ?? a.firstLoadJsGzipBytes, t.sessionJsGzipBytes ?? t.firstLoadJsGzipBytes)];
   }));
 
 const sheets = [];

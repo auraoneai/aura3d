@@ -130,7 +130,11 @@ const rgbRmse = (x: Buffer, y: Buffer): number => {
   return Math.sqrt(sum / x.length);
 };
 
-/** JS the browser fetched up to the first frame: file count, raw bytes and gzip (level 9) bytes of the built files. */
+/**
+ * JS the browser has fetched so far: file count, raw bytes and gzip (level 9) bytes of the built files. Read twice per app: when the
+ * first frame is ready (`firstLoadJs`) and after the app's last measurement (`sessionJs`). A chunk the library imports lazily around
+ * its first frame lands on either side of the first reading from run to run, so `sessionJs` is the reproducible one.
+ */
 function firstLoadJs(root: string, requests: readonly Req[]) {
   const paths = [...new Set(requests.filter((r) => r.status === 200 && /\.m?js$/.test(r.path)).map((r) => r.path))];
   let rawBytes = 0, gzipBytes = 0;
@@ -281,7 +285,8 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
               ? await page.evaluate(() => { const bench = (window as BenchWin).__BENCH__!; return { first: bench.replay(1800), second: bench.replay(1800), short: bench.replay(600) }; })
               : null;
             const state = await page.evaluate(() => (window as BenchWin).__BENCH__!.state());
-            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, replay, state, requests: app.requests, console: app.consoleMessages };
+            const sessionJs = firstLoadJs(root, app.requests);
+            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, sessionJs, replay, state, requests: app.requests, console: app.consoleMessages };
           } catch (error) {
             record = { failed: true, errors: [`measure failed: ${String(error).slice(0, 300)}`], console: app.consoleMessages, requests: app.requests };
             break;
