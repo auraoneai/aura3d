@@ -2,17 +2,23 @@ import type { ShaderFeature } from "../contracts/program";
 
 /** Capture original providers and all executable callback descriptors once. */
 export function makeShaderFeatureReplayGuard(features: readonly ShaderFeature[]): (feature: ShaderFeature) => boolean {
-  const snapshot = (value: object) => ({ parent: Object.getPrototypeOf(value) as object | null, descriptors: Object.getOwnPropertyDescriptors(value) });
+  // The key and descriptor lists are flattened once: the guard runs for every active feature on every pass.
+  const snapshot = (value: object) => {
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const keys = Reflect.ownKeys(descriptors);
+    return { parent: Object.getPrototypeOf(value) as object | null, keys, before: keys.map((key) => Reflect.get(descriptors, key) as PropertyDescriptor) };
+  };
   const unchanged = (value: object, saved: ReturnType<typeof snapshot>) => {
     if (Object.getPrototypeOf(value) !== saved.parent) return false;
-    const keys = Reflect.ownKeys(saved.descriptors);
+    const keys = saved.keys;
     if (Reflect.ownKeys(value).length !== keys.length) return false;
-    return keys.every((key) => {
-      const before = Reflect.get(saved.descriptors, key) as PropertyDescriptor;
-      const after = Object.getOwnPropertyDescriptor(value, key);
-      return after !== undefined && !after.get && !after.set && after.value === before.value
-        && after.writable === before.writable && after.enumerable === before.enumerable && after.configurable === before.configurable;
-    });
+    for (let index = 0; index < keys.length; index += 1) {
+      const before = saved.before[index]!;
+      const after = Object.getOwnPropertyDescriptor(value, keys[index]!);
+      if (after === undefined || after.get || after.set || after.value !== before.value
+        || after.writable !== before.writable || after.enumerable !== before.enumerable || after.configurable !== before.configurable) return false;
+    }
+    return true;
   };
   const snapshots = new Map(features.map((feature) => [feature, {
     feature: snapshot(feature), chunks: feature.chunks, chunkSnapshot: snapshot(feature.chunks),

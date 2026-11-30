@@ -165,24 +165,36 @@ const replayPrototypes = [
   InstancedPBRMaterial.prototype, InstancedUnlitMaterial.prototype, SkinnedLitMaterial.prototype, UnlitMaterial.prototype,
   Geometry.prototype, VertexBuffer.prototype, IndexBuffer.prototype, VertexFormat.prototype,
   TextureBinding.prototype, Texture.prototype, Sampler.prototype
-].map((prototype) => ({
-  prototype,
-  parent: Object.getPrototypeOf(prototype) as object | null,
-  descriptors: Object.getOwnPropertyDescriptors(prototype)
-}));
+].map(snapshotPrototype);
+
+/** A prototype's parent and own descriptors, captured once; the key and descriptor lists are kept flat for the per-pass check. */
+function snapshotPrototype(prototype: object): { readonly prototype: object; readonly parent: object | null; readonly keys: readonly (string | symbol)[]; readonly before: readonly PropertyDescriptor[] } {
+  const descriptors = Object.getOwnPropertyDescriptors(prototype);
+  const keys = Reflect.ownKeys(descriptors);
+  return { prototype, parent: Object.getPrototypeOf(prototype) as object | null, keys, before: keys.map((key) => Reflect.get(descriptors, key) as PropertyDescriptor) };
+}
+
+/** Same test as before (parent, own key count, every descriptor field), run every pass: plain loops, no closures or key lists per call. */
+function prototypesUnchanged(snapshots: readonly ReturnType<typeof snapshotPrototype>[]): boolean {
+  for (let index = 0; index < snapshots.length; index += 1) {
+    const snapshot = snapshots[index]!;
+    const prototype = snapshot.prototype;
+    if (Object.getPrototypeOf(prototype) !== snapshot.parent) return false;
+    const keys = snapshot.keys;
+    if (Reflect.ownKeys(prototype).length !== keys.length) return false;
+    const saved = snapshot.before;
+    for (let k = 0; k < keys.length; k += 1) {
+      const before = saved[k]!;
+      const after = Object.getOwnPropertyDescriptor(prototype, keys[k]!);
+      if (after === undefined || after.value !== before.value || after.get !== before.get || after.set !== before.set
+        || after.writable !== before.writable || after.enumerable !== before.enumerable || after.configurable !== before.configurable) return false;
+    }
+  }
+  return true;
+}
 
 function replayPrototypesUnchanged(): boolean {
-  return replayPrototypes.every(({ prototype, parent, descriptors }) => {
-    if (Object.getPrototypeOf(prototype) !== parent) return false;
-    const keys = Reflect.ownKeys(descriptors);
-    if (Reflect.ownKeys(prototype).length !== keys.length) return false;
-    return keys.every((key) => {
-      const before = Reflect.get(descriptors, key) as PropertyDescriptor;
-      const after = Object.getOwnPropertyDescriptor(prototype, key);
-      return after !== undefined && after.value === before.value && after.get === before.get && after.set === before.set
-        && after.writable === before.writable && after.enumerable === before.enumerable && after.configurable === before.configurable;
-    });
-  });
+  return prototypesUnchanged(replayPrototypes);
 }
 
 export interface ReplayProofMemo {
@@ -333,11 +345,11 @@ export function forwardDrawProvidersSafe(flags: QrFlags, allowCombinedProviders 
 }
 
 /** Why `forwardDrawProvidersSafe` is false (a short diagnostic token), or undefined when the providers are verified. */
-function forwardDrawProvidersUnsafeReason(flags: QrFlags, allowCombinedProviders = false, skipFeature?: (feature: ShaderFeature) => boolean): string | undefined {
+function forwardDrawProvidersUnsafeReason(flags: QrFlags, allowCombinedProviders = false, skipFeature?: (feature: ShaderFeature) => boolean, prototypesVerified = false): string | undefined {
   if (!isTrustedQrFlags(flags)) return "untrusted-flags";
   if (forwardDrawHooks.length) return "forward-draw-hooks";
   if (!isReplaySafeVelocityBinder()) return "velocity-binder";
-  if (!replayPrototypesUnchanged()) return "modified-prototypes";
+  if (!prototypesVerified && !replayPrototypesUnchanged()) return "modified-prototypes";
   for (const feature of allShaderFeatures()) {
     if (isOriginalPrd07FeatureIdentity(feature) && originalPrd07FeatureFlag(feature) === undefined) return `prd07-feature:${feature.id}`;
   }
@@ -440,29 +452,21 @@ const PASS_LIGHTS_MATERIAL_PROTOTYPES = new Set<object>([
   PhysicalMaterial.prototype, NormalMappedPBRMaterial.prototype, PortableShaderMaterial.prototype
 ]);
 
-const passLightsExtraPrototypes = [PhysicalMaterial.prototype, NormalMappedPBRMaterial.prototype, PortableShaderMaterial.prototype].map((prototype) => ({
-  prototype,
-  parent: Object.getPrototypeOf(prototype) as object | null,
-  descriptors: Object.getOwnPropertyDescriptors(prototype)
-}));
+const passLightsExtraPrototypes = [PhysicalMaterial.prototype, NormalMappedPBRMaterial.prototype, PortableShaderMaterial.prototype].map(snapshotPrototype);
 
 function passLightsExtraPrototypesUnchanged(): boolean {
-  return passLightsExtraPrototypes.every(({ prototype, parent, descriptors }) => {
-    if (Object.getPrototypeOf(prototype) !== parent) return false;
-    const keys = Reflect.ownKeys(descriptors);
-    if (Reflect.ownKeys(prototype).length !== keys.length) return false;
-    return keys.every((key) => {
-      const before = Reflect.get(descriptors, key) as PropertyDescriptor;
-      const after = Object.getOwnPropertyDescriptor(prototype, key);
-      return after !== undefined && after.value === before.value && after.get === before.get && after.set === before.set
-        && after.writable === before.writable && after.enumerable === before.enumerable && after.configurable === before.configurable;
-    });
-  });
+  return prototypesUnchanged(passLightsExtraPrototypes);
 }
 
-function forwardPassLightsProvidersSafe(flags: QrFlags): boolean {
+const passLightsSkippedFeature = (feature: ShaderFeature): boolean => stockSelectiveFeature(feature) || isOriginalPrd07FeatureIdentity(feature);
+
+/**
+ * `sharedPrototypesVerified`: the draw-provider proof just passed in the same synchronous step. A passing proof runs no
+ * caller code and saw the shared prototypes unchanged, so they are not inspected a second time.
+ */
+function forwardPassLightsProvidersSafe(flags: QrFlags, sharedPrototypesVerified = false): boolean {
   return passLightsExtraPrototypesUnchanged()
-    && forwardDrawProvidersUnsafeReason(flags, true, (feature) => stockSelectiveFeature(feature) || isOriginalPrd07FeatureIdentity(feature)) === undefined;
+    && forwardDrawProvidersUnsafeReason(flags, true, passLightsSkippedFeature, sharedPrototypesVerified) === undefined;
 }
 
 function passLightsParticipantSafe(item: RenderItem, memo: ReplayProofMemo): boolean {
@@ -1608,7 +1612,7 @@ export class ForwardPass extends BaseRenderPass {
     this.passReplayMemo = createReplayProofMemo();
     const passFlags = rendererQrFlags(context.device);
     this.allDrawsSoFarCallbackFree = forwardDrawProvidersSafe(passFlags);
-    this.passLightsStable = forwardPassLightsProvidersSafe(passFlags) && this.plainPassLightSources(this.passReplayMemo);
+    this.passLightsStable = forwardPassLightsProvidersSafe(passFlags, this.allDrawsSoFarCallbackFree) && this.plainPassLightSources(this.passReplayMemo);
     this.skinningPaletteUploads.beginFrame();
     this.frameWidth = context.width;
     this.frameHeight = context.height;
