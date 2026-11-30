@@ -351,7 +351,9 @@ describe("ST-07 texture.load (real async path)", () => {
   test("namespace members stay enumerable (lazyNamespace proxy)", () => {
     const expectedKeys = [
       "canvas", "compressed", "compressedCube", "cube", "data", "data3d", "dataArray",
-      "depth", "fromNativeImage", "load", "loadNativeAsset", "storage", "video"
+      "depth", "fromNativeImage", "load", "loadNativeAsset", "storage", "video",
+      // r187 parity (s11): three's TextureUtils, DataUtils and ImageUtils as members of `texture`.
+      "byteLength", "contain", "cover", "fill", "fromHalfFloat", "linearToSrgb", "srgbToLinear", "toDataURL", "toHalfFloat"
     ].sort();
     expect(Object.keys(textureNamespace).sort()).toEqual(expectedKeys);
     expect(Object.keys(texture).sort()).toEqual(expectedKeys);

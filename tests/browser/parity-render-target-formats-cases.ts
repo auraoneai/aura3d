@@ -32,6 +32,10 @@ export interface FormatsResult {
   readonly targetSampling: readonly { readonly id: string; readonly result: Attempt<{ readonly pixel: readonly number[]; readonly dimension: string }> }[];
   readonly edges: readonly { readonly sampleCount: number; readonly result: Attempt<{ readonly sampleCount: number; readonly partial: number; readonly full: number; readonly empty: number; readonly levels: readonly number[] }> }[];
   readonly mips: { readonly r8: Attempt<{ readonly levels: number }>; readonly r32ui: Attempt<{ readonly created: boolean }> };
+  readonly availability: {
+    readonly webgl2: boolean; readonly webgpu: boolean; readonly webgpuAdapter: boolean; readonly webgl2After20: boolean;
+    readonly messages: readonly { readonly tag: string; readonly id: string; readonly role: string | null; readonly text: string | null; readonly link: string | null }[];
+  };
 }
 
 export async function runFormatsHarness(page: Page, origin: string, backend: "webgl2" | "webgpu"): Promise<FormatsResult> {
@@ -229,6 +233,16 @@ export function assertFormats(result: FormatsResult, backend: "webgl2" | "webgpu
   expect(edge(4).partial, "4x edge: the 16 pixels on the diagonal are partly covered").toBe(16);
   expect(edge(4).levels.some((level) => level > 0 && level < 255), "4x edge: an intermediate coverage level exists").toBe(true);
   expect(edge(4).full, "4x edge: interior pixels are unchanged").toBe(edge(1).full);
+
+  // Stand-alone availability checks in a real browser, and the message elements a page shows when one is false.
+  expect([result.availability.webgl2, result.availability.webgl2After20], "isWebGL2Available, also after 20 calls").toEqual([true, true]);
+  if (backend === "webgpu") expect([result.availability.webgpu, result.availability.webgpuAdapter], "WebGPU is present and returns an adapter").toEqual([true, true]);
+  else expect(result.availability.webgpuAdapter, "an adapter implies the API").toBe(result.availability.webgpu && result.availability.webgpuAdapter);
+  const [webglMessage, webgpuMessage] = result.availability.messages;
+  expect([webglMessage!.tag, webglMessage!.id, webglMessage!.role, webglMessage!.link], "WebGL 2 message element").toEqual(["DIV", "aura3d-webgl2-message", "alert", "https://get.webgl.org/webgl2/"]);
+  expect(webglMessage!.text, "WebGL 2 message text").toContain("WebGL 2");
+  expect([webgpuMessage!.tag, webgpuMessage!.id, webgpuMessage!.role], "WebGPU message element").toEqual(["DIV", "aura3d-webgpu-message", "alert"]);
+  expect(webgpuMessage!.text, "WebGPU message text").toContain("WebGPU");
 
   // Mip chains: generated for a filterable single-channel format, refused for an integer format.
   expect(ok(result.mips.r8, `${backend} r8 mips`).levels, "r8 mip levels").toBe(4);

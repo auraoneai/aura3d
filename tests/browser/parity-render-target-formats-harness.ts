@@ -7,7 +7,8 @@
  * specs run the same cases.
  */
 import {
-  RenderTargetFormatError, Sampler, Texture, TextureBinding, VertexFormat, createRenderDevice, listColorTextureFormats, packR11G11B10F, packRGB10A2, packRGB9E5, toHalfFloat,
+  RenderTargetFormatError, Sampler, Texture, TextureBinding, VertexFormat, createRenderDevice, getWebGL2ErrorMessage, getWebGPUErrorMessage, isWebGL2Available,
+  isWebGPUAvailable, listColorTextureFormats, packR11G11B10F, requestWebGPUAvailability, packRGB10A2, packRGB9E5, toHalfFloat,
   type RenderDevice, type RenderShaderProgram, type RenderTarget, type RenderTargetDescriptor, type TextureFormatInfo
 } from "@aura3d/rendering";
 
@@ -376,9 +377,18 @@ async function run(): Promise<Record<string, unknown>> {
     r32ui: await attempt(() => { device.createRenderTarget({ width: SIZE, height: SIZE, format: "r32ui", depth: false, mipLevelCount: 4 }).dispose(); return { created: true }; })
   };
 
+  // 9. Stand-alone availability checks, with no renderer of their own, and the ready-made message elements.
+  const webglMessage = getWebGL2ErrorMessage(), webgpuMessage = getWebGPUErrorMessage();
+  const availability = {
+    webgl2: isWebGL2Available(), webgpu: isWebGPUAvailable(), webgpuAdapter: await requestWebGPUAvailability(),
+    // Asking repeatedly must not use up the page's WebGL contexts: the scratch context is released each time.
+    webgl2After20: Array.from({ length: 20 }, () => isWebGL2Available()).every(Boolean),
+    messages: [webglMessage, webgpuMessage].map((element) => ({ tag: element.tagName, id: element.id, role: element.getAttribute("role"), text: element.textContent, link: element.querySelector("a")?.href ?? null }))
+  };
+
   const diagnostics = device.getDiagnostics();
   device.dispose();
-  return { status: "ready", backend: device.kind, requested, renderer: device.info.renderer, vendor: device.info.vendor, formats, unknownFormat, mrt, msaa, depth, layered, data, dataLayered, targetSampling, edges, mips,
+  return { status: "ready", backend: device.kind, requested, renderer: device.info.renderer, vendor: device.info.vendor, formats, unknownFormat, mrt, msaa, depth, layered, data, dataLayered, targetSampling, edges, mips, availability,
     lastError: (diagnostics as { lastError?: unknown }).lastError ?? null };
 }
 
