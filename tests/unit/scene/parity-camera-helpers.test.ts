@@ -73,16 +73,19 @@ describe("PerspectiveCamera zoom", () => {
   it("is written to a serialized scene only when set, and restored", () => {
     const scene = new Scene();
     const plain = scene.createPerspectiveCamera({ id: "plain" });
-    const zoomed = scene.createPerspectiveCamera({ id: "zoomed", zoom: 2.5 });
+    const zoomed = scene.createPerspectiveCamera({ id: "zoomed", zoom: 2.5, focus: 4 });
     scene.root.addChild(plain);
     scene.root.addChild(zoomed);
     const serialized = JSON.parse(JSON.stringify(serializeScene(scene))) as SerializedScene;
     expect(serialized.root.children[0]!.camera).not.toHaveProperty("zoom");
-    expect(serialized.root.children[1]!.camera).toMatchObject({ zoom: 2.5 });
+    expect(serialized.root.children[0]!.camera).not.toHaveProperty("focus");
+    expect(serialized.root.children[1]!.camera).toMatchObject({ zoom: 2.5, focus: 4 });
     const restored = deserializeScene(serialized);
     expect((restored.getNodeById("plain") as PerspectiveCamera).zoom).toBe(1);
     const copy = restored.getNodeById("zoomed") as PerspectiveCamera;
     expect(copy.zoom).toBe(2.5);
+    expect(copy.focus).toBe(4);
+    expect((restored.getNodeById("plain") as PerspectiveCamera).focus).toBe(10);
     for (let i = 0; i < 16; i++) expect(copy.projectionMatrix[i]).toBeCloseTo(zoomed.projectionMatrix[i]!, 12);
     // A stored zoom that is not a positive number is refused.
     serialized.root.children[1]!.camera!.zoom = 0;

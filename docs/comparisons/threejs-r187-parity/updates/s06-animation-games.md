@@ -162,3 +162,10 @@ resetting a skeleton meant keeping a copy of every bone's rest transform.
 `verticalMax`, `heightSpeed`, `heightCoef`, `heightMin` and `heightMax`. `FlyControls` takes
 `rollSpeed`, `dragToLook` and `autoForward`. All default to the previous behaviour.
 
+## Stereo pair as cameras
+
+`createStereoCamera({ eyeSeparation, focus })` from `@aura3d/scene` returns `left` and `right` eye
+cameras with an `update(mainCamera)` call, for apps that drive the renderer themselves. The
+declarative `cameras.stereo(...)` node is unchanged. `PerspectiveCamera` has a `focus` distance
+(default 10), stored in a serialized scene only when it is not 10.
+

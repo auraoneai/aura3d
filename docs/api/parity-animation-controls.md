@@ -422,6 +422,40 @@ Film gauge, focal length, lens shift and view offsets are unchanged: `getFilmWid
 `getFilmHeight()`, `getFocalLength()`, `setFocalLength(mm)`, `setViewOffset(...)`,
 `clearViewOffset()`. The orthographic camera already had `zoom`.
 
+### Stereo pair
+
+`createStereoCamera` gives a left and a right eye camera that follow one main camera. Objects at
+the focus distance land on the same spot in both pictures; nearer and farther objects shift in
+opposite directions.
+
+```ts
+import { createStereoCamera } from "@aura3d/scene";
+import { Renderer, type RenderItem } from "@aura3d/rendering";
+
+declare const stereoRenderer: Renderer;
+declare const stereoItems: readonly RenderItem[];
+
+const stereo = createStereoCamera({ eyeSeparation: 0.064, focus: 10 });
+stereo.update(camera);           // call again whenever the main camera moves
+
+// One frame, each eye in its own half of a 960 x 540 canvas.
+stereoRenderer.render({
+  source: stereoItems,
+  views: [
+    { id: "left", camera: stereo.left, viewport: { x: 0, y: 0, width: 480, height: 540 } },
+    { id: "right", camera: stereo.right, viewport: { x: 480, y: 0, width: 480, height: 540 } }
+  ]
+});
+```
+
+`stereo.eyeSeparation`, `stereo.focus` and `stereo.aspect` can be changed between updates. Leave
+`focus` out to use the main camera's own `camera.focus` (default 10). Set the main camera's
+aspect to the aspect of one eye's viewport, or keep the full canvas aspect and pass
+`aspect: 0.5` for a side-by-side layout.
+
+In a declarative scene, `cameras.stereo({ eyeSeparation, focus, layout })` from `@aura3d/engine`
+does the same for the scene camera.
+
 ### Frame a rectangle (portals, mirrors, screens)
 
 `frameCorners` aims a camera so its picture is exactly a world-space rectangle seen from the
