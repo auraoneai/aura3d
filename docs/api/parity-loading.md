@@ -1,6 +1,6 @@
 # Loading: three.js r187 parity additions
 
-This page documents the loading capabilities added for parity with three.js 0.187.0. Each section names the three.js feature it matches, shows a working example, and states what was verified. Every rendered check quoted here ran on software WebGL2 (SwiftShader). None of it is evidence for a real GPU, a phone, or WebGPU on hardware.
+This page documents the loading capabilities added for parity with three.js 0.187.0. Each section names the three.js feature it matches, shows a working example, and states what was verified. Every rendered check quoted here ran on a software renderer (SwiftShader): software WebGL2, and software WebGPU where a section says so. None of it is evidence for a real GPU, a phone, or WebGPU on hardware.
 
 The typed asset path (`aura3d assets add`, `defineModelAssets`, `model(assets.x)`) is unchanged and remains the documented default. See [assets.md](assets.md) and [model-loader.md](model-loader.md).
 
@@ -78,7 +78,8 @@ A scene that mixes an opted-in model with a blocked one is rejected for the bloc
 
 - Unit: `tests/unit/loading/model-unverified-url.test.ts` (13 tests).
 - Rendered, software WebGL2: `tests/browser/parity-loading-model-url.spec.ts` (5 tests). A 96x96 canvas shows the red test triangle from a same-origin URL and from a second origin (centre pixel `240, 30, 30`; 1752 red pixels of 9216). A `.gltf` document loads its external `.bin` buffer through a URI relative to the document. The typed path with the right digest renders the same image; with a wrong digest it draws nothing. An inline model with no opt-in draws nothing and its file is never requested.
-- Not verified: WebGPU. The admission check is shared by both backends, but no WebGPU device exists on the test machine.
+- Rendered, software WebGPU: `tests/browser/parity-loading-model-url-webgpu.spec.ts` (5 tests, the same five cases with `renderer: { backend: "webgpu", allowFallback: false }`). The app reports the `webgpu` backend and the triangle covers the same area (1776 red pixels of 9216, same bounding box as WebGL2). The unlit red reads `197, 0, 0` there against `240, 30, 30` on WebGL2, so the two backends do not produce the same colour for this unlit material under default app options.
+- Not verified: a real GPU on either backend.
 
 ## Compressed glTF: decoders
 
@@ -158,7 +159,8 @@ A stock `vite build` of an app that imports `@aura3d/engine` succeeds against th
 - Unit: `tests/unit/loading/zero-config-decoders.test.ts` (13 tests): Meshopt loads from the bundled decoder on a main thread and in a module worker and decodes the repository fixture to the expected two spheres (323 and 115 vertices, radius 1.000); a deployed decoder file is preferred; a missing Draco decoder rejects with `AssetDecoderUnavailable`; the plugin's relative-base behaviour for serve, build and server-side build.
 - Rendered, software WebGL2: `tests/browser/parity-loading-decoders.spec.ts` (3 tests). With every request under `/aura-decoders/` answered 404, `meshopt-spheres.glb` renders an orange sphere (more than 400 subject pixels of 9216) and reports no error. Under the same condition `draco-spheres.glb` draws nothing and reports the named error. With the decoder directory served, `draco-spheres.glb` and `ktx2-spheres.glb` both render.
 - A stock Vite 7.3.2 production build of a one-file app (no plugin, no stubs, built against `dist`) rendered `meshopt-spheres.glb` on software WebGL2 (1707 subject pixels, no errors). This check was run by hand and is not a repository test.
-- Not verified: WebGPU; a real GPU; `KHR_meshopt_compression` (no fixture with that extension name is in the repository); a Basis-compressed KTX2 texture in a browser (`ktx2-spheres.glb` holds an uncompressed RGBA KTX2 image).
+- Rendered, software WebGPU: `tests/browser/parity-loading-decoders-webgpu.spec.ts` (3 tests, the same three cases with fallback refused). `meshopt-spheres.glb` renders with no decoder deployed (1701 orange pixels of 9216, same bounding box as WebGL2), `draco-spheres.glb` reports the same named error and draws nothing, and with the decoder directory served `draco-spheres.glb` and `ktx2-spheres.glb` both render.
+- Not verified: a real GPU; `KHR_meshopt_compression` (no fixture with that extension name is in the repository); a Basis-compressed KTX2 texture in a browser (`ktx2-spheres.glb` holds an uncompressed RGBA KTX2 image).
 
 ## Loading manager: `createAuraApp({ loading })` and `app.loading`
 
