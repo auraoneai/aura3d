@@ -853,7 +853,11 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   { builder: "primitives.cone", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "primitive.coneBaseWidth" },
   // instances.mesh(geometry, material, count): the documented `{ primitive, params }` geometry input selects and shapes the instanced mesh.
   { builder: "instances.mesh", field: "primitive", probeValueA: "cone", probeValueB: "box", ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" },
-  { builder: "instances.mesh", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" }
+  { builder: "instances.mesh", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" },
+  // three.js r187 parity (s09): `shadowSide` lowers to the cull mode of the shadow pass (compiler/materialRenderState.ts).
+  pbr("material.pbr", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
+  metal("material.metal", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
+  customMaterial("material.custom", "shadowSide", "front", "back", "custom.shadowSide")
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);

@@ -129,6 +129,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
         case "colorWrite": return output.renderState.colorWrite;
         case "stencil": return output.renderState.stencil;
         case "blendEquation": return output.renderState.blendMode;
+        case "shadowSide": return output.renderState.shadowCullMode;
         default: throw new Error(`No custom material consumer for ${row.field}`);
       }
     } finally { output.dispose(); }
