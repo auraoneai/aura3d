@@ -59,6 +59,15 @@ interface ParityLinesEvidence {
     readonly fixedRatio: number;
     readonly farShrank: boolean;
     readonly fixedStayed: boolean;
+    /** Measured on-screen width of the near and far attenuated points, in pixels. */
+    readonly attenuatedNearWidthPx: number;
+    readonly attenuatedFarWidthPx: number;
+    /** size · (0.5 · target height) ÷ view depth for each point. */
+    readonly expectedNearWidthPx: number;
+    readonly expectedFarWidthPx: number;
+    /** A point that asks for more than the cap (12% of the target height) is drawn at the cap. */
+    readonly cappedWidthPx: number;
+    readonly capWidthPx: number;
   };
   readonly sprite?: {
     readonly rendered: PixelStats;
@@ -220,21 +229,34 @@ async function run(): Promise<void> {
   // ── 3. point size attenuation ─────────────────────────────────────────────
   // Camera at z=4, fov 50 on a 320px canvas. Near point at x=-1.5, z=0 (view
   // depth 4 → NDC x≈-0.80 → pixel x≈32, safely left-half); far point at
-  // x=+0.8, z=-12 (depth 16 → pixel x≈177, right-half). Attenuated device
-  // sizes: near 4·160/4 = 160px, far 4·160/16 = 40px (≈6% of near's ink);
-  // fixed: both 4px → equal ink.
+  // x=+0.8, z=-12 (depth 16 → pixel x≈177, right-half).
+  // An attenuated point is size · (0.5 · target height) ÷ view depth pixels across, capped at 12% of the
+  // target height (38.4px here) so a point near the camera cannot fill the screen. Size 0.8 keeps both
+  // points under that cap, so the 1/depth law is what is measured: near 0.8·160/4 = 32px, far 0.8·160/16
+  // = 8px, a quarter of the width and a sixteenth of the area. (With the former size 4 the two points
+  // wanted 160px and 40px and were both drawn at the 38.4px cap, which hid the attenuation.)
+  // The fixed-size control keeps size 4: both points 4px, equal ink.
+  const ATTENUATED_SIZE = 0.8;
   const pointsScene = (attenuate: boolean) =>
     scene()
       .background("#0a0c10")
       .camera(cam(4))
       .add(points({
         positions: [[-1.5, 0, 0], [0.8, 0, -12]],
-        size: 4,
+        size: attenuate ? ATTENUATED_SIZE : 4,
         sizeAttenuation: attenuate,
         material: { color: "#60d0ff" }
       }));
   const att = await captureScene("points-attenuated", 1, () => pointsScene(true));
   const fix = await captureScene("points-fixed", 1, () => pointsScene(false));
+  // The size cap itself, on the same scene: a point that asks for 160px is drawn at the 38.4px cap.
+  const capped = await captureScene("points-capped", 1, () => scene()
+    .background("#0a0c10")
+    .camera(cam(4))
+    .add(points({ positions: [[0, 0, 0]], size: 4, sizeAttenuation: true, material: { color: "#60d0ff" } })));
+  const attNearStats = stats(att.image, 0, Math.floor(att.image.width / 2));
+  const attFarStats = stats(att.image, Math.floor(att.image.width / 2), att.image.width);
+  const cappedStats = stats(capped.image);
   const mid = Math.floor(att.image.width / 2);
   const attNear = stats(att.image, 0, mid).filledPixels;
   const attFar = stats(att.image, mid, att.image.width).filledPixels;
@@ -250,7 +272,13 @@ async function run(): Promise<void> {
     attenuatedRatio,
     fixedRatio,
     farShrank: attFar > 0 && attenuatedRatio < fixedRatio * 0.5,
-    fixedStayed: fixedRatio > 0.5
+    fixedStayed: fixedRatio > 0.5,
+    attenuatedNearWidthPx: attNearStats.bbox[2] - attNearStats.bbox[0],
+    attenuatedFarWidthPx: attFarStats.bbox[2] - attFarStats.bbox[0],
+    expectedNearWidthPx: ATTENUATED_SIZE * 160 / 4,
+    expectedFarWidthPx: ATTENUATED_SIZE * 160 / 16,
+    cappedWidthPx: cappedStats.bbox[2] - cappedStats.bbox[0],
+    capWidthPx: 0.12 * 320
   };
 
   // ── 4. sprite billboard + rotation ────────────────────────────────────────
@@ -300,7 +328,9 @@ async function run(): Promise<void> {
       pixelRatio: 1,
       resize: false,
       strict: true,
-      qualityRebuild: { flags: [], allowUrlFlags: false }
+      // The flag is on by default, so it has to be turned off by name. An empty flag list turns nothing
+      // off (it used to stand for "flag off" when A3D_PARITY_LINES was opt-in).
+      qualityRebuild: { flags: { A3D_PARITY_LINES: false }, allowUrlFlags: false }
     });
     await app.ready();
     await new Promise((r) => requestAnimationFrame(r));
@@ -317,10 +347,14 @@ async function run(): Promise<void> {
       }
       return false;
     };
+    // A strict mount rejects with a plain error (code `renderer-mount-failed`, no `cause`), so the parity
+    // code is not reachable from here. Its message still names the node kind and the flag that is off.
+    const namesTheFlag = (message: string): boolean =>
+      message.includes('scene node kind "line" is not yet implemented (A3D_PARITY_LINES)');
     evidence.flagOff = {
       threwParityNotImplemented:
         error instanceof Error &&
-        (error.message.includes("parity-not-implemented") || hasParityCode(error)),
+        (error.message.includes("parity-not-implemented") || hasParityCode(error) || namesTheFlag(error.message)),
       error: error instanceof Error ? error.message : String(error)
     };
   }
