@@ -189,6 +189,22 @@ export interface ShaderCompilationDiagnostic {
  */
 export type RenderTargetColorFormat = import("./textures/TextureFormatInfo").ColorTextureFormat;
 
+/**
+ * What to allocate for a render target. `width` and `height` are positive integers in pixels; `format`
+ * defaults to `"rgba8"`; `sampleCount` defaults to 1. `depth` defaults to a depth buffer that cannot be
+ * sampled: pass `"texture"` to get a sampleable `depthTexture`, or `false` for no depth at all.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget } from "@aura3d/engine/renderer";
+ * import type { Renderer, RenderTargetDescriptor } from "@aura3d/engine/renderer";
+ *
+ * function createSceneColor(renderer: Renderer) {
+ *   const descriptor: RenderTargetDescriptor = { width: 1024, height: 512, format: "rgba16f", depth: "texture", label: "scene-color" };
+ *   return createRenderTarget(renderer, descriptor);
+ * }
+ * ```
+ */
 export interface RenderTargetDescriptor {
   readonly width: number;
   readonly height: number;
@@ -248,6 +264,11 @@ export interface RenderTargetPixelReadOptions extends RenderResourceReadbackOpti
   readonly height?: number;
 }
 
+/**
+ * An offscreen surface a frame can be rendered into in place of the canvas. Sample `colorTexture` (and
+ * `depthTexture`, present only when the target was created with a sampleable depth) in a later draw. Its
+ * size is fixed. Whoever created it owns it and must call `dispose()` to free the GPU memory.
+ */
 export interface RenderTarget extends DisposableResource {
   readonly id: number;
   readonly width: number;
@@ -678,6 +699,12 @@ export interface RenderDeviceInfo {
   readonly limitations?: readonly string[];
 }
 
+/**
+ * Counters a render device reports, returned by `Renderer.render` and `getDiagnostics()`. `drawCalls` and
+ * the `triangles`, `lines` and `points` counts cover the frame just rendered; `buffers`, `shaders`,
+ * `textures` and `renderTargets` are the numbers of live GPU resources; the byte fields estimate their
+ * memory. Most other fields are set only by the back end or feature they describe.
+ */
 export interface RenderDeviceDiagnostics {
   readonly drawCalls: number;
   readonly drawingPath?: {
@@ -1301,6 +1328,24 @@ export interface RenderDeviceViewportOptions {
   readonly persistent?: boolean;
 }
 
+/**
+ * A render device that runs in memory, with no GPU and no canvas. It validates buffers, shaders, render
+ * targets and draw commands and records each draw in `drawCommands`, but it does not rasterize: pixels it
+ * returns are not a picture of the scene. Use it to test upload and draw logic in Node;
+ * `Renderer.create({ backend: "mock" })` builds a renderer on one.
+ *
+ * @example
+ * ```ts
+ * import { MockRenderDevice, VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
+ *
+ * const device = new MockRenderDevice();
+ * const vertices = new VertexBuffer(VertexFormat.P3N3, 3);
+ * const uploaded = vertices.upload(device);
+ * console.log(uploaded.byteLength, device.getDiagnostics().buffers); // 72 1
+ * vertices.dispose();
+ * device.dispose();
+ * ```
+ */
 export class MockRenderDevice implements RenderDevice {
   public readonly kind = "mock";
   public readonly info: RenderDeviceInfo = {
