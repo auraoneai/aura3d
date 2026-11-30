@@ -1092,6 +1092,11 @@ function animationClipIdentity(clip: AnimationClip): string {
         !hasOnlyDataFields(track, ["target", "valueType", "valueSize", "keyframes", "duration"])) {
       throw new Error("AnimationAction.serialize: custom track implementations cannot be serialized.");
     }
+    if (track.interpolant !== undefined) {
+      // A function has no JSON form, and leaving it out would give this clip the identity of the
+      // same keyframes played with their own interpolation modes.
+      throw new Error(`AnimationAction.serialize: track "${track.target}" has a custom interpolant, which cannot be serialized.`);
+    }
     return { target: track.target, valueType: track.valueType, valueSize: track.valueSize, duration: track.duration, keyframes: track.keyframes };
   });
   return canonicalAnimationJSON({ name: clip.name, duration: clip.duration, tracks, events: clip.events }, new Set(), 0);

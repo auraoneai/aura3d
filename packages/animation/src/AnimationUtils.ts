@@ -4,6 +4,7 @@ import type { AnimationEventMarker } from "./AnimationEvents.js";
 import { cloneAnimationValue, smoothKeyframeTangent, type AnimationValue, type Keyframe } from "./Keyframe.js";
 import { isClipAdditive, makeClipAdditive, type AdditiveReference } from "./pose/makeClipAdditive.js";
 import { flattenJSON } from "./clipHelpers.js";
+import { splitTimedBezier, type TrackInterpolant } from "./trackInterpolants.js";
 
 export { isClipAdditive, makeClipAdditive, type AdditiveReference };
 
@@ -72,7 +73,8 @@ export function subclip(sourceClip: AnimationClip, name: string, startFrame: num
       target: track.target,
       valueType: track.valueType,
       valueSize: track.valueSize,
-      keyframes
+      keyframes,
+      ...(track.interpolant !== undefined ? { interpolant: track.interpolant } : {})
     })];
   });
 
@@ -96,8 +98,18 @@ export function trimClip(sourceClip: AnimationClip, start: number, end: number, 
   if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > sourceClip.duration) {
     throw new Error("AnimationUtils.trimClip: expected 0 <= start < end <= clip duration.");
   }
-  type MutableKey = { time: number; value: AnimationValue; interpolation?: Keyframe["interpolation"]; inTangent?: AnimationValue; outTangent?: AnimationValue };
+  type MutableKey = { time: number; value: AnimationValue; interpolation?: Keyframe["interpolation"]; inTangent?: AnimationValue; outTangent?: AnimationValue; inTangentTime?: number | readonly number[]; outTangentTime?: number | readonly number[] };
   const tracks = sourceClip.tracks.map((track) => {
+    if (track.interpolant !== undefined) {
+      // A custom interpolant sees whole source segments, so the cut track asks the source track.
+      const kept = track.keyframes.filter((key) => key.time > start && key.time < end);
+      const held: TrackInterpolant = (segment) => track.sample(segment.time + start);
+      return new AnimationTrack({ target: track.target, valueType: track.valueType, valueSize: track.valueSize, interpolant: held, keyframes: [
+        { time: 0, value: track.sample(start) },
+        ...kept.map((key) => ({ time: key.time - start, value: cloneAnimationValue(key.value) })),
+        { time: end - start, value: track.sample(end) }
+      ] });
+    }
     const times = [start, ...track.keyframes.filter((key) => key.time > start && key.time < end).map((key) => key.time), end];
     const keys: MutableKey[] = times.map((time) => {
       const source = track.keyframes.find((key) => key.time === time);
@@ -119,6 +131,17 @@ export function trimClip(sourceClip: AnimationClip, start: number, end: number, 
       const mode = a.interpolation ?? "linear";
       output.interpolation = mode;
       if (mode !== "smooth" && mode !== "cubicspline" && mode !== "bezier") continue;
+      if (mode === "bezier" && (a.outTangentTime !== undefined || b.inTangentTime !== undefined)) {
+        const span = b.time - a.time;
+        const cut = splitTimedBezier(a, b, (from - a.time) / span, (to - a.time) / span);
+        output.value = cut.from.value;
+        next.value = cut.to.value;
+        output.outTangent = cut.from.outTangent!;
+        output.outTangentTime = cut.from.outTangentTime!;
+        next.inTangent = cut.to.inTangent!;
+        next.inTangentTime = cut.to.inTangentTime!;
+        continue;
+      }
 
       const array = (v: AnimationValue): number[] => typeof v === "number" ? [v] : [...v as readonly number[]];
       const value = (v: number[]): AnimationValue => track.valueType === "scalar" ? v[0]! : v;
@@ -174,7 +197,7 @@ export function optimize(clip: AnimationClip): AnimationClip {
     }
     const kept = keyframes.filter((key, i) => i === 0 || i === keyframes.length - 1 ||
       !valuesEqual(key.value, keyframes[i - 1]!.value) || !valuesEqual(key.value, keyframes[i + 1]!.value));
-    return new AnimationTrack({ target: track.target, valueType: track.valueType, valueSize: track.valueSize, keyframes: kept });
+    return new AnimationTrack({ target: track.target, valueType: track.valueType, valueSize: track.valueSize, keyframes: kept, ...(track.interpolant !== undefined ? { interpolant: track.interpolant } : {}) });
   });
   return new AnimationClip({
     name: clip.name,
@@ -230,7 +253,15 @@ export function merge(clips: readonly AnimationClip[], name = "merged"): Animati
       }
       keys.push(...segment);
     }
-    return new AnimationTrack({ target: channel.target, valueType: channel.valueType, valueSize: channel.valueSize, keyframes: keys });
+    const custom = channel.segments.some(({ track }) => track.interpolant !== undefined);
+    // With a custom interpolant on any part, every sample between keyframes is answered by the
+    // part that owns that time, so each source curve is kept as it was.
+    const dispatch: TrackInterpolant = (segment) => {
+      let owner = channel.segments[0]!;
+      for (const candidate of channel.segments) if (segment.time >= candidate.start) owner = candidate;
+      return owner.track.sample(segment.time - owner.start);
+    };
+    return new AnimationTrack({ target: channel.target, valueType: channel.valueType, valueSize: channel.valueSize, keyframes: keys, ...(custom ? { interpolant: dispatch } : {}) });
   });
   return new AnimationClip({ name, duration, tracks, events });
 }

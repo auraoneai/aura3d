@@ -172,7 +172,7 @@ track.times;                       // [0, 1, 2, 3]
 track.values;                      // [0, 0, 0, 90]
 track.shift(0.5);                  // every key 0.5 s later
 track.scale(2);                    // half speed; spline tangents are rescaled to keep the shape
-track.trim(1, 3);                  // keys from 1 s to 3 s
+track.trim(1, 3);                  // keys from 1 s to 3 s; a range with no key keeps the last key before it
 track.optimize();                  // drops keys that do not change the curve: keys at 0, 2, 3
 track.setInterpolation("step");    // "step", "linear", "smooth", "cubicspline" or "bezier"
 track.getInterpolation();          // "linear"
@@ -192,6 +192,89 @@ AnimationClip.parse(clip.toJSON());
 The same operations are exported as functions: `shiftTrack`, `scaleTrack`, `trimTrack`,
 `optimizeTrack`, `setTrackInterpolation`, `validateTrack`, `cloneTrack`, `findClipByName`,
 `optimizeClip`, `validateClip`, `resetClipDuration`, `trimClipTracks`, `cloneClip`.
+
+### Interpolation modes by name
+
+Every place that takes an interpolation mode takes the string or the named constant; they are the
+same value.
+
+```ts
+import { InterpolateDiscrete, InterpolateLinear, InterpolateSmooth, InterpolateBezier, InterpolationModes } from "@aura3d/animation";
+import { NumberKeyframeTrack, interpolationModeFromCode, interpolationModeToCode } from "@aura3d/animation";
+
+const held = NumberKeyframeTrack("lamp.on", [0, 1], [0, 1], InterpolateDiscrete);       // "step"
+const line = NumberKeyframeTrack("door.angle", [0, 1], [0, 90], InterpolateLinear);     // "linear"
+const curve = NumberKeyframeTrack("door.angle", [0, 1, 2], [0, 90, 0], InterpolateSmooth);
+InterpolateBezier;                 // "bezier"
+InterpolationModes.CubicSpline;    // "cubicspline", the glTF spline
+
+interpolationModeFromCode(2301);   // "linear": reads the numeric constants three.js clip JSON stores
+interpolationModeToCode("smooth"); // 2302
+```
+
+### A custom curve between keyframes
+
+`track.withInterpolant(fn)` returns a track whose values between keyframes come from `fn` and not
+from the keyframes' modes. `fn` receives the two keyframes around the sample time, the position
+`t` between them (0 to 1), the sample time, the segment index and the whole track. At keyframes and
+beyond the ends the keyframe value is returned unchanged.
+
+```ts
+import { NumberKeyframeTrack, averagedSlopeInterpolant, type TrackInterpolant } from "@aura3d/animation";
+
+const easeIn: TrackInterpolant<number> = ({ from, to, t }) => from.value + (to.value - from.value) * t * t;
+const door = NumberKeyframeTrack("door.angle", [0, 2], [0, 8]).withInterpolant(easeIn);
+door.sample(0.5);                  // 0.5: t is 0.25, squared is 0.0625, times 8
+door.interpolant === easeIn;       // true
+door.withInterpolant(undefined);   // back to the keyframes' modes
+
+// Ready-made: the cubic curve three.js draws for InterpolateSmooth, also on uneven keyframes.
+const lift = NumberKeyframeTrack("lift.height", [0, 1, 3], [0, 2, 3]).withInterpolant(averagedSlopeInterpolant());
+lift.sample(2);                    // 2.6875
+// End shapes use the same names as track.sample(time, endings).
+const flatEnds = lift.withInterpolant(averagedSlopeInterpolant({ start: "zero-slope", end: "zero-slope" }));
+```
+
+The built-in `"smooth"` mode and `averagedSlopeInterpolant()` give the same curve between evenly
+spaced keyframes. On unevenly spaced keyframes `"smooth"` weights the slopes on the two sides of a
+keyframe by their duration, and `averagedSlopeInterpolant()` weights them equally, which is the
+three.js curve. With no ending given, both leave an end keyframe at the slope of the straight line
+to its neighbour (three.js calls that default `ZeroCurvatureEnding`). `"zero-slope"` here is flat at
+both ends; three.js r187 is flat at the start only and reaches the last keyframe at half the slope
+of the last straight line.
+
+`shift`, `scale`, `trim`, `optimize`, `clone`, `subclip`, `trimClip`, `merge` and `makeClipAdditive`
+keep the interpolant; `setInterpolation` replaces it with the chosen mode. Both mixers (the
+`AnimationMixer` and the pose mixer behind `AnimationController`) sample through it. A function has
+no JSON form: `track.toJSON()` leaves it out, and `action.serialize()` / `mixer.serialize()` throw
+for a clip that holds such a track instead of saving a state that would restore a different curve.
+A compiled clip sent to the retarget worker is sampled there by its keyframe modes.
+
+### Bezier keyframes with control points in time and value
+
+Animation tools export Bezier curves whose control points have a time as well as a value. Give
+them as `time, value` pairs per keyframe and component; the value at a time is found by solving the
+curve for that time.
+
+```ts
+import { AnimationTrack, BezierKeyframeTrack } from "@aura3d/animation";
+
+// Keys (0 s, 0) and (1 s, 8). Control points: (0.5 s, 0) leaving the first key, (0.5 s, 0) arriving at the second.
+const eased = BezierKeyframeTrack("door.angle", [0, 1], [0, 8], {
+  inTangents: [0, 0, 0.5, 0],      // the first pair is not used
+  outTangents: [0.5, 0, 1, 8]      // the last pair is not used
+});
+eased.sample(0.5);                 // 1
+
+// The same data on keyframes: control times are fractions of their segment.
+const sameCurve = new AnimationTrack<number>({ target: "door.angle", valueType: "scalar", keyframes: [
+  { time: 0, value: 0, interpolation: "bezier", outTangent: 0, outTangentTime: 0.5 },
+  { time: 1, value: 8, inTangent: 0, inTangentTime: 0.5 }
+] });
+```
+
+A `bezier` keyframe without control times keeps its earlier meaning: the control values are blended
+at the plain fraction of the segment.
 
 ### Clips from morph targets
 

@@ -38,7 +38,7 @@ export function makeClipAdditive(clip: AnimationClip, reference?: AdditiveRefere
         ...(key.outTangent === undefined ? {} : { outTangent: changeBasis(track.valueType, key.outTangent, referenceValue, key.interpolation === "bezier") })
       };
     });
-    return new AnimationTrack({ target: track.target, valueType: track.valueType, valueSize: track.valueSize, keyframes: transformed });
+    return new AnimationTrack({ target: track.target, valueType: track.valueType, valueSize: track.valueSize, keyframes: transformed, ...(track.interpolant !== undefined ? { interpolant: track.interpolant } : {}) });
   });
   const result = new AnimationClip({ name: `${clip.name}.additive`, duration: clip.duration, tracks, events: clip.events });
   additiveClips.add(result);

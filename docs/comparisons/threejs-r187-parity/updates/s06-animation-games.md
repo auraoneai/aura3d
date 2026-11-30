@@ -198,3 +198,35 @@ A mixer with `{ root: sceneNode }` plays clips loaded from glTF without renaming
 `translation`, `rotation` and `weights` are applied to the node's position, rotation and morph
 weights, and bone names such as `mixamorig:Hips` are matched by their full name.
 
+## Second pass (s06b): `track.trim` with a range that holds no keyframe
+
+`track.trim(start, end)` and `trimTrack` were added by the first pass of this step. For a range
+that contains no keyframe they kept the next keyframe after the range; they now keep the last
+keyframe before it, which is what three.js r187 keeps. A range that contains keyframes is
+unchanged. `AnimationClip.trim()` calls it with the clip's own duration and is unchanged for a clip
+whose tracks have a keyframe inside the duration.
+
+```ts
+const track = NumberKeyframeTrack("door.angle", [0, 1, 2, 3], [0, 10, 20, 30]);
+track.trim(1.2, 1.8).times; // before: [2]   after: [1]
+```
+
+## Second pass (s06b): custom curves and Bezier control times on tracks
+
+Nothing changes for existing clips. New: `track.withInterpolant(fn)` computes the value between
+keyframes with your own function, `BezierKeyframeTrack` and the keyframe fields `outTangentTime` /
+`inTangentTime` read Bezier curves whose control points have a time as well as a value, and the
+interpolation modes have named constants (`InterpolateLinear` and the others).
+
+```ts
+// before: an ease between two keys needed extra baked keyframes
+const baked = NumberKeyframeTrack("door.angle", [0, 0.5, 1, 1.5, 2], [0, 0.5, 2, 4.5, 8]);
+
+// after
+const eased = NumberKeyframeTrack("door.angle", [0, 2], [0, 8])
+  .withInterpolant(({ from, to, t }) => from.value + (to.value - from.value) * t * t);
+```
+
+`action.serialize()` and `mixer.serialize()` throw for a clip that holds a track with a custom
+interpolant, because a function cannot be saved. Clips without one serialize as before.
+
