@@ -25,7 +25,7 @@ export function dataBarColor(value: number, colorScale?: readonly AuraColor[]): 
   return "#ef476f";
 }
 
-export const charts = lazyNamespace(() => ({
+export const charts = /* @__PURE__ */ lazyNamespace(() => ({
   barGrid3D: (options: AuraDataBars3DPrefabOptions = {}): readonly AuraSceneNode[] => prefabs.dataBars3D(options),
   dataBars3D: (options: AuraDataBars3DPrefabOptions = {}): readonly AuraSceneNode[] => prefabs.dataBars3D(options),
   configure: (options: AuraDataBars3DPrefabOptions = {}): AuraDataBars3DPrefabOptions => ({ ...options }),

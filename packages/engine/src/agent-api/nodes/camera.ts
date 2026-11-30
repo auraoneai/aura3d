@@ -80,7 +80,7 @@ function cameraViewOptions(options: Omit<AuraCameraSpec, "mode">): Pick<AuraCame
   };
 }
 
-export const camera = lazyNamespace(() => ({
+export const camera = /* @__PURE__ */ lazyNamespace(() => ({
   perspective: (options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpec => ({
     mode: "perspective",
     ...resolveCameraClipping({ ...options, mode: "perspective" }),

@@ -757,7 +757,7 @@ function textureLeaseRelease(manager: AssetManager, asset: AssetHandle<TextureDe
 // lazyNamespace because this module sits inside the nodes↔compiler import
 // graph (compiler/textures reads `auraTextureRefTexture` from here); deferring
 // the literal avoids an initialization-order read in the packed dist.
-export const texture = lazyNamespace(() => ({
+export const texture = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * `new THREE.DataTexture(data, width, height)` — raw pixel data. `format`
    * accepts the frozen option strings; `rgb8`/`r8` expand to RGBA8 (the

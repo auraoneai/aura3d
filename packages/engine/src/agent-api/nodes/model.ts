@@ -246,7 +246,7 @@ export function unsafeModelUrl(url: string, options: Omit<AuraAssetDefinition, "
   }).unsafe;
 }
 
-export const builtInCharacterAssets = lazyNamespace(() => defineAuraAssets({
+export const builtInCharacterAssets = /* @__PURE__ */ lazyNamespace(() => defineAuraAssets({
   humanoid: {
     type: "model",
     format: "glb",

@@ -27,7 +27,7 @@ export interface CameraPreset {
   readonly composition: readonly string[];
 }
 
-export const cameraPresetLibrary: readonly CameraPreset[] = lazyNamespace(() => ([
+export const cameraPresetLibrary: readonly CameraPreset[] = /* @__PURE__ */ lazyNamespace(() => ([
   {
     id: "establishing",
     label: "Establishing",

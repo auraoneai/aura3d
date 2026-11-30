@@ -455,7 +455,7 @@ export function distance3(a: AuraVec3, b: AuraVec3): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
-export const character = lazyNamespace(() => ({
+export const character = /* @__PURE__ */ lazyNamespace(() => ({
   builtInHumanoidAsset: (): AuraAssetRef<"model", "humanoid"> => builtInCharacterAssets.humanoid,
   skeleton: createPrimitiveHumanoidSkeleton,
   clips: (): readonly AuraCharacterClip[] => characterClips,

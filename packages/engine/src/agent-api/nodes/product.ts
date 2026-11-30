@@ -65,7 +65,7 @@ function productDiagnostics(asset: AuraAssetRef<"model">, nodes: readonly AuraSc
   };
 }
 
-export const product = lazyNamespace(() => ({
+export const product = /* @__PURE__ */ lazyNamespace(() => ({
   placement: productPlacement,
   stage: (options: { readonly style?: AuraProductStageStyle } = {}): readonly AuraSceneNode[] => prefabs.productStage(options),
   viewer: (asset: AuraAssetRef<"model">, options: AuraProductViewerOptions = {}): readonly AuraSceneNode[] => prefabs.productViewer(asset, options),

@@ -155,7 +155,7 @@ function fogVolumeSize(size: AuraFogVolumeOptions["size"]): AuraVec3 {
   throw new RangeError("effects.fogVolume size must be a positive finite scalar or three positive finite full dimensions.");
 }
 
-export const vfxEffectBuilders = lazyNamespace(() => ({
+export const vfxEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * §6.6/F-07-01 — the builder records ONLY authored fields; C-21 defaults are
    * applied at resolve time by compiler/fog.ts under A3D_QR_VFX_FOG (a bare

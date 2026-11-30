@@ -662,6 +662,6 @@ function batchedMesh(options: AuraBatchedMeshOptions): AuraBatchedMeshHandle {
 }
 
 /** `batched` namespace — parity-L5 multi-geometry instancing (SG-02). */
-export const batched = lazyNamespace(() => ({
+export const batched = /* @__PURE__ */ lazyNamespace(() => ({
   mesh: batchedMesh
 } as const));

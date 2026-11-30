@@ -6,7 +6,7 @@ import { worldEnvBuilders } from "./environments.world.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
-export const environments = lazyNamespace(() => ({
+export const environments = /* @__PURE__ */ lazyNamespace(() => ({
   ...envSourceBuilders,
   ...worldEnvBuilders
 } as const));
