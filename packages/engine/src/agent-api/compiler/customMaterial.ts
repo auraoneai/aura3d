@@ -805,6 +805,30 @@ fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
 }
 `;
 
+/**
+ * r187 parity (s12): `DEPTH_REMAPPED_WGSL_VERTEX` that also hands the fragment stage the world position at
+ * `@location(0)`, for a node material whose only vertex need is scene fog (`fog: true`). Positions are moved exactly as
+ * the default stage moves them, so it keeps the position-only query certificate as well.
+ *
+ * @example
+ * const spec = { glsl: { fragment }, wgsl: { vertex: DEPTH_REMAPPED_WORLD_WGSL_VERTEX, fragment: wgslFragment }, fog: true };
+ */
+export const DEPTH_REMAPPED_WORLD_WGSL_VERTEX = `${WGSL_MARKER}
+override a3dZeroToOneProjection: bool = false;
+struct A3dWorldVertexOutput {
+  @builtin(position) position: vec4f,
+  @location(0) world: vec3f,
+};
+@vertex
+fn vs_main(@location(0) position: vec3f) -> A3dWorldVertexOutput {
+  let clip = aura.u_modelViewProjection * vec4f(position, 1.0);
+  var output: A3dWorldVertexOutput;
+  output.position = vec4f(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+  output.world = (aura.u_modelMatrix * vec4f(position, 1.0)).xyz;
+  return output;
+}
+`;
+
 function wgslStage(source: string | undefined, fallback: string, patch: Readonly<Record<string, string>> | undefined): string {
   const expanded = source === undefined ? fallback : expandWgslIncludes(source, patch);
   return expanded.includes(WGSL_MARKER) ? expanded : `${WGSL_MARKER}\n${expanded}`;
@@ -1026,7 +1050,8 @@ function positionOnlyProgram(spec: AuraCustomMaterialSpec, vertexSource: string,
   if (!POSITION_ONLY_VERTEX.test(vertexSource) || Object.keys(spec.defines ?? {}).length || Object.keys(spec.patch ?? {}).length
     || graphDepthOf(spec) || graphSkinningOf(spec) || graphStorageOf(spec)
     || uniforms.some((uniform) => POSITION_PROGRAM_IDENTIFIERS.has(uniform.publicName))
-    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX && sources.wgsl.vertex !== DEPTH_REMAPPED_WGSL_VERTEX)) return false;
+    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX && sources.wgsl.vertex !== DEPTH_REMAPPED_WGSL_VERTEX
+      && sources.wgsl.vertex !== DEPTH_REMAPPED_WORLD_WGSL_VERTEX)) return false;
   // No authored directives/includes are admitted. Reconstruct the exact
   // preprocessor output and adapter-owned prelude; an injected define, patch,
   // or unexpected lowering cannot inherit the certificate.
