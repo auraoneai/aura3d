@@ -20,7 +20,7 @@ interface CaseResult {
   readonly redShare: number; readonly width: number; readonly height: number; readonly dataUrl: string; readonly failure?: string;
   readonly facets: { readonly plateaus: number; readonly largestStep: number; readonly surfacePixels: number };
 }
-type HarnessResult = { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[] } | { readonly status: "error"; readonly error: string };
+type HarnessResult = { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[]; readonly builders: readonly string[] } | { readonly status: "error"; readonly error: string };
 
 const RED = [255, 0, 0] as const;
 const GREEN = [0, 255, 0] as const;
@@ -47,7 +47,7 @@ export async function runHarness(page: Page, origin: string, backend: "webgl2" |
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   if (result.status !== "ready") throw new Error("harness did not finish");
-  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(prefix ? 1 : 42);
+  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(prefix ? 1 : 66);
 
   const out = process.env.PARITY_S04_OUT;
   if (out && !prefix) {
@@ -212,6 +212,43 @@ export function assertToneCases(cases: readonly CaseResult[], backend: string): 
   // The plain background is pre-inverted through the same curve, so it presents as authored.
   expectColor(at("tone-plain-background").probes.ring, [64, 64, 128], `${backend} tone-plain-background ring`, 3);
   expectColor(at("tone-plain-background").probes.corner, [64, 64, 128], `${backend} tone-plain-background corner`, 3);
+}
+
+/** The builders the option carrier wraps and the harness draws (`material.shadow` draws nothing without a shadow). */
+const CARRIED_BUILDERS = ["toon", "matcap", "normal", "depth", "distance", "strata", "caustics", "node", "basic", "lambert", "phong"] as const;
+
+/**
+ * The builders with their own option types (s04b). Control: the builder's surface is drawn in the middle and around
+ * it. With `stencil: { func: "not-equal", ref: 1 }` on the same builder the surface is still drawn around the mask
+ * and the middle, where the mask wrote 1, shows the black background.
+ */
+export function assertBuilderCases(cases: readonly CaseResult[], backend: string): void {
+  const byId = new Map(cases.map((entry) => [entry.id, entry]));
+  const at = (id: string): CaseResult => {
+    const entry = byId.get(id);
+    if (!entry) throw new Error(`harness did not report case ${id}`);
+    expect(entry.failure ?? "", `${backend} ${id}: the case must mount and draw`).toBe("");
+    expect(entry.errors, `${backend} ${id}: renderer errors`).toEqual([]);
+    expect(entry.shaderFailures, `${backend} ${id}: shader failures`).toEqual([]);
+    expect(entry.backend, `${backend} ${id}: back end`).toBe(backend);
+    return entry;
+  };
+  const brightness = (pixel: Rgba): number => pixel[0] + pixel[1] + pixel[2];
+  for (const name of CARRIED_BUILDERS) {
+    const control = at(`builder-${name}-control`).probes;
+    const masked = at(`builder-${name}-stencil`).probes;
+    const text = (pixel: Rgba) => `[${pixel.join(", ")}]`;
+    expect(brightness(control.center), `${backend} material.${name} control: the surface is drawn in the middle ${text(control.center)}`).toBeGreaterThan(40);
+    expect(brightness(masked.ring), `${backend} material.${name} with stencil: the surface is drawn around the mask ${text(masked.ring)}`).toBeGreaterThan(40);
+    expectColor(masked.ring, [control.ring[0], control.ring[1], control.ring[2]], `${backend} material.${name} with stencil: ring matches the control`, 6);
+    expectColor(masked.center, BLACK, `${backend} material.${name} with stencil: the masked middle is the background`, 4);
+  }
+  expectColor(at("builder-toon-depth-func-always").probes.center, RED, `${backend} material.toon depthFunc always: center`, 12);
+  expectColor(at("builder-toon-depth-func-always").probes.ring, RED, `${backend} material.toon depthFunc always: ring`, 12);
+  const preview = at("builder-depth-control").probes.center;
+  const noRed = at("builder-depth-color-write-no-red").probes.center;
+  expect(preview[0], `${backend} material.depth control is grey [${preview.join(", ")}]`).toBeGreaterThan(40);
+  expectColor(noRed, [0, preview[1], preview[2]], `${backend} material.depth colorWrite without red`, 4);
 }
 
 /**

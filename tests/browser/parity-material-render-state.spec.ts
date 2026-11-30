@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
-import { assertCases, assertToneCases, runHarness } from "./parity-material-render-state-cases";
+import { assertBuilderCases, assertCases, assertToneCases, runHarness } from "./parity-material-render-state-cases";
 
 /**
  * three.js r187 parity (s04): per-material render-state options, proven on pixels on the WebGL2 back end.
@@ -23,5 +23,6 @@ test.describe("r187 parity s04: material render-state options change the rendere
     const cases = await runHarness(page, server.origin, "webgl2");
     assertCases(cases, "webgl2");
     assertToneCases(cases, "webgl2");
+    assertBuilderCases(cases, "webgl2");
   });
 });

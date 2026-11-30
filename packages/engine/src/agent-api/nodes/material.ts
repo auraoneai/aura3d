@@ -20,6 +20,8 @@ import { solarPlanetMaterial } from "../nodes/solar.js";
 import { resolveDepthPreviewMaterialOptions } from "@aura3d/rendering";
 import { assertAuraColorOption } from "../color.js";
 import { basicMaterial, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
+import { carryMaterialRenderOptions, type AuraCarriedMaterialOptions } from "./materialOptionCarrier.js";
+import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 
 
 /**
@@ -895,6 +897,57 @@ export function shadowMaterial(options: AuraShadowMaterialOptions = {}): AuraMat
   }, "material.shadow");
 }
 
+/** `material.node`: a persistent graph or the TSL expression API (see the `material` namespace). */
+function nodeMaterial(options: TslMaterialNodeOptions | ShaderGraphMaterialOptions): AuraMaterialSpec {
+  if ("graph" in options) return shaderGraphMaterial(options);
+  // Keep the established GLSL path for its imperative Fn/If/Loop surface.
+  // New output channels and WGSL use the typed graph adapter.
+  if (options.backend === "wgsl" || options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined) {
+    // r187 parity (s12): the TSL emitter writes WGSL too, so a `backend: "wgsl"` tree the graph adapter cannot
+    // express (Fn / If / Loop blocks, operations without a graph equivalent) takes the direct path, which used to
+    // be GLSL only. Trees the adapter accepts keep their established graph program.
+    const lit = options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined;
+    let migrated: ReturnType<typeof migrateTslShaderGraph>;
+    try {
+      migrated = migrateTslShaderGraph(options);
+    } catch (error) {
+      const outsideGraph = !lit && error instanceof Error && error.name === "ShaderGraphError" && /\blegacy-unsupported\b/.test(error.message);
+      if (!outsideGraph) throw error;
+      return materialNode(options);
+    }
+    return shaderGraphMaterial({
+      graph: migrated.graph,
+      uniforms: migrated.uniforms,
+      backend: options.backend,
+      transparent: options.transparent,
+      depthWrite: options.depthWrite,
+      depthTest: options.depthTest,
+      side: options.side,
+      blending: options.blending,
+      fog: options.fog,
+      defines: options.defines
+    });
+  }
+  return materialNode(options);
+}
+
+/** Builders that did not read `depthWrite` themselves. */
+const CARRY_DEPTH_WRITE = { extra: ["depthWrite"] } as const;
+/** `material.toon`: its banded form has neither `depthWrite` nor `side`. */
+const CARRY_DEPTH_WRITE_AND_SIDE = { extra: ["depthWrite", "side"] } as const;
+/**
+ * `material.depth` draws a depth preview and needs the standard depth state it was built for; the three options that
+ * leave it alone are carried.
+ */
+const DEPTH_PREVIEW_CARRY = {
+  rejected: {
+    depthTest: "a depth preview is drawn with the depth test on",
+    depthFunc: "a depth preview is drawn with the \"less-equal\" depth function",
+    blendEquation: "a depth preview is opaque",
+    shadowSide: "a depth preview has no shadow pass of its own"
+  }
+} as const;
+
 export const material = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
@@ -911,53 +964,33 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    * GU47 E-D: cel-shaded material (`AuraToonMaterialOptions`): every scene light banded into `steps` between
    * `shadowColor` and `color` (or through a `ramp` texture), hemisphere fill, optional `rim`, scene fog, shadows.
    */
-  toon: (options: AuraToonMaterialOptions | AuraClassicToonOptions = {}): AuraMaterialSpec => toonMaterial(options),
+  toon: (options: (AuraToonMaterialOptions | AuraClassicToonOptions) & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.toon", options, toonMaterial, CARRY_DEPTH_WRITE_AND_SIDE),
   /** Lane 514: height-banded rock layers with slope-based cliff colouring (`AuraStrataMaterialOptions`). */
-  strata: strataMaterial,
+  strata: (options: Parameters<typeof strataMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.strata", options, strataMaterial, CARRY_DEPTH_WRITE),
   /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
-  caustics: causticsMaterial,
+  caustics: (options: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.caustics", options, causticsMaterial, CARRY_DEPTH_WRITE),
   /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-  lightBeam: lightBeamMaterial,
-  matcap: matcapMaterial,
+  lightBeam: (options: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.lightBeam", options, lightBeamMaterial),
+  matcap: (options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.matcap", options, matcapMaterial as (options?: AuraMatcapMaterialOptions) => AuraMaterialSpec, CARRY_DEPTH_WRITE),
   /** Linear view-depth grayscale; see AuraDepthPreviewMaterialOptions for supported paths and limits. */
-  depth: depthPreviewMaterial,
+  depth: (options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.depth", options, depthPreviewMaterial, DEPTH_PREVIEW_CARRY),
   /** View-space normal RGB preview; see AuraNormalMaterialOptions for supported paths and limits. */
-  normal: normalMaterial,
-  distance: distanceMaterial,
-  shadow: shadowMaterial,
+  normal: (options: AuraNormalMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.normal", options, normalMaterial, CARRY_DEPTH_WRITE),
+  distance: (options: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.distance", options, distanceMaterial, CARRY_DEPTH_WRITE),
+  shadow: (options: AuraShadowMaterialOptions & AuraMaterialRenderOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.shadow", options, shadowMaterial),
   /** Node material from a persistent graph or the existing TSL expression API. */
-  node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions): AuraMaterialSpec => {
-    if ("graph" in options) return shaderGraphMaterial(options);
-    // Keep the established GLSL path for its imperative Fn/If/Loop surface.
-    // New output channels and WGSL use the typed graph adapter.
-    if (options.backend === "wgsl" || options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined) {
-      // r187 parity (s12): the TSL emitter writes WGSL too, so a `backend: "wgsl"` tree the graph adapter cannot
-      // express (Fn / If / Loop blocks, operations without a graph equivalent) takes the direct path, which used to
-      // be GLSL only. Trees the adapter accepts keep their established graph program.
-      const lit = options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined;
-      let migrated: ReturnType<typeof migrateTslShaderGraph>;
-      try {
-        migrated = migrateTslShaderGraph(options);
-      } catch (error) {
-        const outsideGraph = !lit && error instanceof Error && error.name === "ShaderGraphError" && /\blegacy-unsupported\b/.test(error.message);
-        if (!outsideGraph) throw error;
-        return materialNode(options);
-      }
-      return shaderGraphMaterial({
-        graph: migrated.graph,
-        uniforms: migrated.uniforms,
-        backend: options.backend,
-        transparent: options.transparent,
-        depthWrite: options.depthWrite,
-        depthTest: options.depthTest,
-        side: options.side,
-        blending: options.blending,
-        fog: options.fog,
-        defines: options.defines
-      });
-    }
-    return materialNode(options);
-  },
+  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & AuraMaterialRenderOptions): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.node", options, nodeMaterial as (options?: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec),
+
   pbr: (rawOptions: AuraMaterialSpec = {}): AuraMaterialSpec => {
     // E3-06: three.js spellings (`transparent`, `side`) normalise to the canonical options; unsupported guesses are noted.
     const { options, notes: guessNotes } = normalizeThreeMaterialAliases("material.pbr", rawOptions);
@@ -1387,14 +1420,16 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    * @example
    * const sign = material.basic({ map: assets.sign, alphaMap: assets.signMask, alphaTest: 0.5 });
    */
-  basic: basicMaterial,
+  basic: (options: Parameters<typeof basicMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.basic", options, basicMaterial, CARRY_DEPTH_WRITE),
   /**
    * three.js r187 parity: diffuse-only lit surface (`MeshLambertMaterial`). See `AuraLambertMaterialOptions`.
    *
    * @example
    * const clay = material.lambert({ color: "#c96f4a" });
    */
-  lambert: lambertMaterial,
+  lambert: (options: Parameters<typeof lambertMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.lambert", options, lambertMaterial, CARRY_DEPTH_WRITE),
   /**
    * three.js r187 parity: Blinn-Phong lit surface (`MeshPhongMaterial`) with `specular` and `shininess`. See
    * `AuraPhongMaterialOptions`.
@@ -1402,5 +1437,6 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    * @example
    * const plastic = material.phong({ color: "#2255cc", specular: "#ffffff", shininess: 80 });
    */
-  phong: phongMaterial
+  phong: (options: Parameters<typeof phongMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
+    carryMaterialRenderOptions("material.phong", options, phongMaterial, CARRY_DEPTH_WRITE)
 } as const));
