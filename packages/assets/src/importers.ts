@@ -9,6 +9,8 @@ export * from "./loaders/MaterialDocumentLoader.js";
 export { AMFLoader, TDSLoader, VRMLLoader, LDrawLoader, KMZLoader, parseAMF, parse3DS, parseVRML, parseLDraw, parseKMZ } from "./loaders/LegacySceneLoaders.js";
 export type { LegacySceneOptions, LDrawImportOptions, LegacySceneImport, KMZImport, LoadedLegacySceneAsset } from "./loaders/LegacySceneLoaders.js";
 export * from "./loaders/MeshFormatLoaders.js";
+export { MTLLoader, parseMTL } from "./loaders/MTLFormatLoader.js";
+export type { MTLLibrary, MTLMaterial, MTLTexture } from "./loaders/MTLFormatLoader.js";
 export * from "./loaders/Model3MFLoader.js";
 export * from "./loaders/RhinoLoader.js";
 export * from "./loaders/ScalarVolumeLoader.js";

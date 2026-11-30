@@ -25,6 +25,7 @@ import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
 import { material } from "../nodes/material.js";
 import { resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
 import { runtimeMaterialRevision } from "../app/runtimeNodes.js";
+import { applyMaterialRenderOptions, lowerMaterialRenderOptions, materialCullMode, type MaterialRenderStateWithOptions } from "./materialRenderState.js";
 
 /** Internal mount-owned hooks; standalone primitive callers need no observer. */
 export interface PrimitiveMaterialObserver {
@@ -781,6 +782,7 @@ import type { GltfBounds } from "../nodes/types/runtime.js";
 import { createPlaneGeometry, createBoxGeometry, createSphereGeometry, createCylinderGeometry, createTorusGeometry, createCapsuleApproxGeometry, createQrPrimitiveMesh, instancedDefaultSegmentScale, instancedShadowSegmentScale, INSTANCED_SHADOW_PROXY_MIN_INSTANCES, QrPrimitiveGeometryPool, qrPrimitiveGeometryKey, qrPrimitiveParamsPoolable, type QrPrimitiveGeometryOptions } from "./geometry.js";
 import { clamp01 } from "../sceneMath.js";
 import { appendCompileEvidence } from "./compileEvidence.js";
+import { primitiveCarriesSheen } from "./sheenOptions.js";
 
 /**
  * Build the production `PBRMaterial` for a primitive node.
@@ -880,8 +882,9 @@ export function resolveProductionPrimitiveScalars(node: AuraPrimitiveNode): Prod
 }
 
 /** Shared culling contract for primitive rendering and CPU scene queries. */
-export function productionPrimitiveCullMode(node: AuraPrimitiveNode, opacity: number): "none" | "back" {
-  return node.primitive === "plane" || node.material?.doubleSided === true || opacity < 0.999 ? "none" : "back";
+export function productionPrimitiveCullMode(node: AuraPrimitiveNode, opacity: number): "none" | "back" | "front" {
+  // r187 parity (s04): `side: "back"` culls front faces; every other spec keeps the mode it had.
+  return materialCullMode(node.material, node.primitive === "plane" || node.material?.doubleSided === true || opacity < 0.999 ? "none" : "back");
 }
 
 const PRIMITIVE_BLEND_MODES: ReadonlySet<string> = new Set(["opaque", "alpha", "premultiplied", "additive", "multiply"]);
@@ -894,11 +897,11 @@ const PRIMITIVE_BLEND_MODES: ReadonlySet<string> = new Set(["opaque", "alpha", "
  * `depthWrite: true` on a blended material is an authored opt-in.
  * `alphaToCoverage: true` requests MSAA alpha-to-coverage for a masked material.
  */
-export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity: number): {
-  blend: boolean; depthWrite: boolean; cullMode: "none" | "back";
+export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity: number): MaterialRenderStateWithOptions<{
+  blend: boolean; depthWrite: boolean; cullMode: "none" | "back" | "front";
   blendMode?: NonNullable<NonNullable<AuraPrimitiveNode["material"]>["blend"]>; blendedDepthWrite?: "allow";
   alphaToCoverage?: true;
-} {
+}> {
   const spec = node.material;
   const blendMode = spec?.blend;
   if (blendMode !== undefined && !PRIMITIVE_BLEND_MODES.has(blendMode)) {
@@ -908,7 +911,8 @@ export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity:
     : spec?.alphaMode !== undefined ? spec.alphaMode === "blend"
       : opacity < 0.999;
   const depthWrite = spec?.depthWrite ?? !blended;
-  return {
+  // r187 parity (s04): depthTest, depthFunc, polygonOffset, colorWrite, stencil and blendEquation ride on top.
+  return applyMaterialRenderOptions({
     blend: blended,
     ...(blendMode === undefined ? {} : { blendMode }),
     depthWrite,
@@ -918,7 +922,8 @@ export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity:
     // (`u_alphaCutoff` > 0) on an MSAA tier and ignores it otherwise.
     ...(spec?.alphaToCoverage === true ? { alphaToCoverage: true as const } : {}),
     cullMode: productionPrimitiveCullMode(node, opacity)
-  };
+    // The topology only matters for polygon offset, so the node's geometry is read only when that option is set.
+  }, spec, "material", spec?.polygonOffset === undefined ? "triangles" : node.geometry?.topology ?? "triangles");
 }
 
 /**
@@ -957,10 +962,13 @@ export function productionPrimitiveMaterialLabel(prefix: string, node: AuraPrimi
   return typeof authored === "string" && authored.length > 0 ? `${base}:${authored}` : base;
 }
 
+/** Spec fields `material.depth` carries besides its preview range. */
+const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = ["polygonOffset", "colorWrite", "stencil"];
+
 export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
   const materialSpec = node.material;
   if (materialSpec?.kind === "depth-preview") {
-    const extra = Object.keys(materialSpec).find((key) => key !== "kind" && key !== "depthPreview");
+    const extra = Object.keys(materialSpec).find((key) => key !== "kind" && key !== "depthPreview" && !DEPTH_PREVIEW_RENDER_OPTIONS.includes(key));
     if (extra) throw new Error(`DEPTH_PREVIEW_OPTION_UNSUPPORTED: material field '${extra}' is not supported`);
     if (!materialSpec.depthPreview) throw new Error("DEPTH_PREVIEW_OPTION_UNSUPPORTED: missing preview range");
     if (node.geometry?.topology && node.geometry.topology !== "triangles") {
@@ -968,7 +976,11 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     }
     if (node.text3D) throw new Error("DEPTH_PREVIEW_GEOMETRY_UNSUPPORTED: SDF text is not supported");
     if (node.instanceColors?.length) throw new Error("DEPTH_PREVIEW_OPTION_UNSUPPORTED: instance colors are not supported");
-    return new DepthPreviewMaterial(materialSpec.depthPreview);
+    // r187 parity (s04b): the render-state options that leave the preview's depth state alone.
+    const { polygonOffset, colorWrite, stencil } = lowerMaterialRenderOptions(materialSpec, "material.depth");
+    return new DepthPreviewMaterial(materialSpec.depthPreview, {
+      ...(polygonOffset ? { polygonOffset } : {}), ...(colorWrite ? { colorWrite } : {}), ...(stencil ? { stencil } : {})
+    });
   }
   // parity:L1 (SH-02): `material.custom(spec)` routes to the portable-shader
   // adapter — a validated `PortableShaderMaterial`, never a PBR downgrade.
@@ -990,6 +1002,8 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     if (unlitCutoff > 0) unlit.setParameter("u_alphaCutoff", unlitCutoff);
     return unlit;
   }
+  // A material that authors no sheen is built without sheen factors, so its program carries no sheen lobe.
+  const carriesSheen = primitiveCarriesSheen(sheenColor, materialSpec?.sheenRoughness);
   /*
    * Native instance submission requires the renderer's instanced shader contract. The ordinary
    * PBR shader intentionally has no instance matrix inputs and ForwardPass therefore expands it.
@@ -1010,8 +1024,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
       emissiveStrength: Math.max(0, materialSpec?.emissiveIntensity ?? (materialSpec?.emissive ? 1.35 : 0)),
       clearcoatFactor: clearcoat,
       clearcoatRoughnessFactor: clamp01(materialSpec?.clearcoatRoughness ?? 0.34),
-      sheenColorFactor: sheenColor,
-      sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3),
+      ...(carriesSheen ? { sheenColorFactor: sheenColor, sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3) } : {}),
       anisotropyStrength: anisotropy,
       anisotropyRotation: materialSpec?.anisotropyRotation ?? 0,
       iridescenceFactor: iridescence,
@@ -1042,8 +1055,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     clearcoatFactor: clearcoat,
     clearcoatRoughnessFactor: clamp01(materialSpec?.clearcoatRoughness ?? 0.34),
     // WS-2.1a: everything below this line was previously dropped.
-    sheenColorFactor: sheenColor,
-    sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3),
+    ...(carriesSheen ? { sheenColorFactor: sheenColor, sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3) } : {}),
     anisotropyStrength: anisotropy,
     anisotropyRotation: materialSpec?.anisotropyRotation ?? 0,
     iridescenceFactor: iridescence,
@@ -2054,7 +2066,8 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     materialSpec?.fog ?? null,
     alphaCutoff,
     renderState,
-    materialSpec?.rim ?? null
+    materialSpec?.rim ?? null,
+    materialSpec?.flatShading === true
   ]);
 }
 

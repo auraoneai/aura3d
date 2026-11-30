@@ -38,7 +38,7 @@ export const FOG_VALID_OPTIONS: readonly string[] = [
 const TOP_LEVEL_MOUNT_WAITS: ReadonlySet<string> = new Set(["ready", "readyStrict", "readiness", "precompile"]);
 
 /** `instances.model` options the runtime accepts and does not apply (UNAPPLIED_INSTANCED_MODEL_OPTIONS in nodes/instances.ts; emitted as OPTION_IGNORED). */
-export const INSTANCES_MODEL_UNAPPLIED_OPTIONS: readonly string[] = ["lod", "maxInstancesPerDraw", "static", "chunkSize", "shadowLod", "impostor"];
+export const INSTANCES_MODEL_UNAPPLIED_OPTIONS: readonly string[] = ["lod", "maxInstancesPerDraw", "static", "chunkSize", "shadowLod", "impostor", "embeddedLights"];
 
 /**
  * Builder option tables for LINT_EFFECT_OPTION_IGNORED. `valid`: any other key is ignored. `ignored`: these keys are ignored.

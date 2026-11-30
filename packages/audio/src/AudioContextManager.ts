@@ -203,6 +203,37 @@ export class AudioContextManager {
     return AudioContextManager.sharedInstance;
   }
 
+  /**
+   * The context of the shared manager; creates the manager (and its context) on first use.
+   *
+   * @example
+   * import { AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.getContext();
+   * const gain = context.createGain();
+   */
+  static getContext(): AudioContextLike {
+    return AudioContextManager.shared().context;
+  }
+
+  /**
+   * Make the shared manager use a context you already own, for example one
+   * created by another audio library on the page, so both share one clock and
+   * one output. Returns the shared manager.
+   *
+   * @example
+   * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
+   *
+   * declare const existingContext: AudioContext; // created by other code on the page
+   * AudioContextManager.setContext(existingContext as unknown as AudioContextLike);
+   * AudioContextManager.getContext() === existingContext; // true
+   */
+  static setContext(context: AudioContextLike): AudioContextManager {
+    const manager = AudioContextManager.shared({ context });
+    manager.setContext(context);
+    return manager;
+  }
+
   private contextRef?: AudioContextLike;
   private attachedContext?: AudioContextLike;
   private unlocked = false;
@@ -337,6 +368,70 @@ export class AudioContextManager {
       this.bindContext(this.contextRef);
     }
     return this.contextRef;
+  }
+
+  /**
+   * Replace the managed context with one supplied by the caller. State
+   * tracking and the visibility handling move to the new context. The
+   * previous context is neither closed nor suspended: whoever created it
+   * still owns it. Nodes built on the previous context keep using it.
+   *
+   * @example
+   * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
+   *
+   * declare const myContext: AudioContextLike;
+   * const manager = new AudioContextManager();
+   * manager.setContext(myContext);
+   * manager.context === myContext; // true
+   */
+  setContext(context: AudioContextLike): void {
+    if (!context || typeof context.createGain !== "function") throw new TypeError("setContext needs an audio context");
+    if (context.state === "closed") throw new Error("Cannot adopt a closed audio context");
+    if (this.contextRef === context) return;
+    this.contextRef = context;
+    this.bindContext(context);
+    const running = context.state === "running";
+    this.unlocked = running;
+    this.everUnlocked = running;
+    this.interrupted = false;
+    this.intentionalSuspend = false;
+    this.visibilitySuspended = false;
+    const next = this.state;
+    for (const listener of [...this.stateListeners]) listener(next);
+  }
+
+  /**
+   * Unlock the context on the first user gesture. Browsers keep a context
+   * suspended until a gesture; this listens for one on `target` (default
+   * `globalThis`), calls `unlock()`, and removes its listeners once the
+   * context runs. Returns a function that removes the listeners early.
+   *
+   * @example
+   * import { AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const manager = AudioContextManager.shared();
+   * const stop = manager.unlockOnGesture();
+   * // later, if the page is torn down before any gesture:
+   * stop();
+   */
+  unlockOnGesture(
+    target: { addEventListener(type: string, listener: () => void): void; removeEventListener(type: string, listener: () => void): void } | undefined =
+      globalThis as unknown as { addEventListener(type: string, listener: () => void): void; removeEventListener(type: string, listener: () => void): void },
+    events: readonly string[] = ["pointerdown", "pointerup", "keydown", "touchstart", "touchend", "click"]
+  ): () => void {
+    if (!target || typeof target.addEventListener !== "function") return () => undefined;
+    let removed = false;
+    const remove = (): void => {
+      if (removed) return;
+      removed = true;
+      for (const type of events) target.removeEventListener(type, handler);
+    };
+    const handler = (): void => {
+      if (this.state === "closed") { remove(); return; }
+      void this.unlock().then(() => { if (this.state === "running") remove(); }, () => undefined);
+    };
+    for (const type of events) target.addEventListener(type, handler);
+    return remove;
   }
 
   get state(): AudioContextState {

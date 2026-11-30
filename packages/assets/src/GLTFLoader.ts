@@ -25,6 +25,7 @@ import {
   registerGLTFLightAnimationTrack,
   registerGLTFLightSceneInstance
 } from "./GLTFLightPointerIdentity";
+import { readGLTFXmpMetadata, type GLTFXmpMetadata, type GLTFXmpSource } from "./GLTFXmpMetadata";
 import { LoadContext } from "./LoadContext";
 
 type GLTFComponentType = 5120 | 5121 | 5122 | 5123 | 5125 | 5126;
@@ -392,6 +393,10 @@ export interface GLTFJson {
 }
 
 export interface GLTFMeshAsset {
+  /**
+   * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
+   * authored glTF mesh name, except for a mesh that repeats an earlier mesh's name, which is suffixed with `#<mesh index>`.
+   */
   readonly name: string;
   readonly sourceMeshIndex: number;
   readonly primitiveIndex: number;
@@ -421,6 +426,8 @@ export interface GLTFMeshAsset {
    * renderable nodes when binding an instantiated scene.
    */
   readonly skinIndex?: number;
+  /** The authored mesh primitive name, set only when `name` was suffixed because an earlier mesh used the same name. */
+  readonly authoredName?: string;
 }
 
 /** @internal Source identity carried by a skinned scene renderable's userData. */
@@ -616,6 +623,8 @@ export interface GLTFAsset {
   readonly loaderDiagnostics: GLTFLoaderDiagnostics;
   /** Source document `asset` provenance; absent for structural assets from other adapters. */
   readonly documentMetadata?: GLTFDocumentMetadata;
+  /** `KHR_xmp_json_ld` metadata packets of the document; absent when the file carries none. */
+  readonly xmpMetadata?: GLTFXmpMetadata;
   readonly images: readonly GLTFImageAsset[];
   readonly textures: readonly GLTFTextureAsset[];
   readonly materials: readonly GLTFMaterialAsset[];
@@ -852,6 +861,19 @@ export interface GLTFLightAsset {
     readonly innerConeAngle: number;
     readonly outerConeAngle: number;
   };
+  /**
+   * The `range` the file authored, for a point or spot light. Absent when the file omits it, which the specification
+   * defines as an unlimited range; `range` then holds the bounding value 10 that scene lights need.
+   *
+   * @example
+   * import { GLTFLoader, LoadContext } from "@aura3d/assets";
+   *
+   * const asset = await new GLTFLoader().load({ url: "/models/lamp.glb" }, new LoadContext());
+   * for (const light of asset.lights) {
+   *   console.log(light.name, light.authoredRange === undefined ? "unlimited range" : `range ${light.authoredRange}`);
+   * }
+   */
+  readonly authoredRange?: number;
 }
 
 export interface GLTFCameraAsset {
@@ -1046,6 +1068,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
     const materials = createMaterialAssets(json, textures);
     const materialVariants = createMaterialVariantAssets(json);
     const documentMetadata = createDocumentMetadata(json);
+    const xmpMetadata = readGLTFXmpMetadata(json as GLTFXmpSource);
     const scenes = createSceneAssets(json);
     const defaultScene = resolveDefaultSceneIndex(json);
     const cameras = createCameraAssets(json);
@@ -1053,6 +1076,8 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
     const skins = createSkinAssets(json, buffers, accessorCache);
     const nodeInstanceColors = new Map<number, Float32Array>();
     const nodeInstanceTransforms = createNodeInstanceTransforms(json, buffers, accessorCache, nodeInstanceColors);
+    // Mesh names key the geometry, morph-target and skin lookups, so two glTF meshes with one name must not share a key.
+    const meshPrimitiveNames = uniqueMeshPrimitiveNames(json.meshes ?? []);
     const meshes = await Promise.all((json.meshes ?? []).flatMap((mesh, meshIndex) => {
       validateMeshDescriptor(mesh, meshIndex);
       return mesh.primitives.map(async (primitive, primitiveIndex) => {
@@ -1119,8 +1144,11 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         const morphTargets = readMorphTargets(json, buffers, primitive, positions.length, meshIndex, primitiveIndex, accessorCache, readMorphTargetNames(mesh));
         const resolvedPrimitive = resolvePrimitiveMode(primitive, indices?.map((index) => index[0] ?? 0), positions.length, meshIndex, primitiveIndex);
         const geometry = createGeometryAsset(typedPositions, resolvedPrimitive.indices);
+        const authoredPrimitiveName = meshPrimitiveName(mesh, meshIndex, primitiveIndex);
+        const uniquePrimitiveName = meshPrimitiveNames[meshIndex]?.[primitiveIndex] ?? authoredPrimitiveName;
         return {
-          name: meshPrimitiveName(mesh, meshIndex, primitiveIndex),
+          name: uniquePrimitiveName,
+          ...(uniquePrimitiveName === authoredPrimitiveName ? {} : { authoredName: authoredPrimitiveName }),
           sourceMeshIndex: meshIndex,
           primitiveIndex,
           topology: resolvedPrimitive.topology,
@@ -1205,6 +1233,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         Number.isSafeInteger(nodeIndex) && nodeIndex >= 0 ? skinBindingsByNode[nodeIndex] : undefined,
       loaderDiagnostics,
       ...(documentMetadata ? { documentMetadata } : {}),
+      ...(xmpMetadata ? { xmpMetadata } : {}),
       images,
       textures,
       materials,
@@ -2505,8 +2534,9 @@ function createLightAssets(json: GLTFJson): readonly GLTFLightAsset[] {
     }
 
     const range = resolvePositive(light.range, 10, `light ${index} range`);
+    const authoredRange = light.range === undefined ? {} : { authoredRange: range };
     if (light.type === "point") {
-      return { name: light.name ?? `light-${index}`, type: "point", color, intensity, range };
+      return { name: light.name ?? `light-${index}`, type: "point", color, intensity, range, ...authoredRange };
     }
 
     const outerConeAngle = resolveConeAngle(light.spot?.outerConeAngle, Math.PI / 4, `light ${index} spot.outerConeAngle`, false);
@@ -2520,7 +2550,8 @@ function createLightAssets(json: GLTFJson): readonly GLTFLightAsset[] {
       color,
       intensity,
       range,
-      spot: { innerConeAngle, outerConeAngle }
+      spot: { innerConeAngle, outerConeAngle },
+      ...authoredRange
     };
   });
 }
@@ -4860,6 +4891,35 @@ function meshPrimitiveName(mesh: GLTFMesh, meshIndex: number, primitiveIndex: nu
   return mesh.primitives.length === 1 ? base : `${base}-primitive-${primitiveIndex}`;
 }
 
+/**
+ * One distinct name per mesh primitive, indexed `[meshIndex][primitiveIndex]`. A name that occurs once is kept. Among
+ * meshes that would produce the same name, the first keeps it and each later mesh is suffixed with `#<meshIndex>`,
+ * the rule `uniqueMaterialNames` applies to materials. A suffixed name never takes a name another mesh authored.
+ */
+function uniqueMeshPrimitiveNames(meshes: readonly GLTFMesh[]): readonly (readonly string[])[] {
+  const primitiveCount = (mesh: GLTFMesh): number => (Array.isArray(mesh?.primitives) ? mesh.primitives.length : 0);
+  const namesFor = (base: string, count: number): string[] =>
+    Array.from({ length: count }, (_, primitiveIndex) => (count === 1 ? base : `${base}-primitive-${primitiveIndex}`));
+  const authored = meshes.map((mesh, meshIndex) => namesFor(mesh?.name ?? `mesh-${meshIndex}`, primitiveCount(mesh)));
+  const occurrences = new Map<string, number>();
+  for (const names of authored) for (const name of names) occurrences.set(name, (occurrences.get(name) ?? 0) + 1);
+  const claimed = new Set<string>();
+  return authored.map((names, meshIndex) => {
+    const mesh = meshes[meshIndex]!;
+    // Free: not yet claimed by an earlier mesh, and either this mesh's own authored name or authored by nobody.
+    const free = (candidates: readonly string[], own: boolean): boolean =>
+      candidates.every((name) => !claimed.has(name) && (own ? true : !occurrences.has(name)));
+    let chosen = names;
+    if (!free(names, true)) {
+      const base = mesh?.name ?? `mesh-${meshIndex}`;
+      chosen = namesFor(`${base}#${meshIndex}`, names.length);
+      for (let attempt = 1; !free(chosen, false); attempt += 1) chosen = namesFor(`${base}#${meshIndex}-${attempt}`, names.length);
+    }
+    for (const name of chosen) claimed.add(name);
+    return chosen;
+  });
+}
+
 function resolveNodeTransform(
   node: GLTFNode,
   nodeIndex: number
@@ -5168,7 +5228,8 @@ function attachMeshPrimitives(
   }
   for (const mesh of primitives) {
     const skinning = skinningForMesh(mesh, skins, nodeSkinIndex, nodeWorldMatrix);
-    const primitiveNode = scene.createNode(mesh.name);
+    // The node keeps the authored name a developer addresses; only the geometry key below is made distinct.
+    const primitiveNode = scene.createNode(mesh.authoredName ?? mesh.name);
     primitiveNode.transform.setPosition(0, 0, 0);
     primitiveNode.transform.setRotation(0, 0, 0, 1);
     primitiveNode.transform.setScale(1, 1, 1);
@@ -5355,6 +5416,7 @@ function createSceneNodeForGLTFNode(
   registerGLTFLightSceneInstance(lightNode, lights, lightIndex, punctualLightPointerName(light.name, lightIndex));
   lightNode.color = [...light.color];
   lightNode.intensity = light.intensity;
+  if (light.authoredRange !== undefined) lightNode.userData.gltfLightRange = light.authoredRange;
   if (lightNode instanceof PointLight) {
     lightNode.range = light.range ?? 10;
   } else if (lightNode instanceof SpotLight) {

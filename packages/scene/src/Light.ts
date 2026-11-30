@@ -6,6 +6,11 @@ import { SceneNode } from "./SceneNode.js";
 export type LightKind = "directional" | "point" | "spot" | "rect-area";
 
 export abstract class Light extends SceneNode {
+  /** A light looks down its local -Z axis, so `lookAt` and `getWorldDirection` use that axis. */
+  protected override lookAtForward(): "+z" | "-z" {
+    return "-z";
+  }
+
   readonly kind: LightKind;
   color: Vec3 | Vector3 = [1, 1, 1];
   castsShadow = false;

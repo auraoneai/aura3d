@@ -805,13 +805,28 @@ fn a3d_smaa_edge(uv: vec2<f32>, vertical: bool) -> f32 {
   return select(edge.g, edge.r, vertical);
 }
 
-fn a3d_smaa_edge_weight(uv: vec2<f32>, vertical: bool) -> f32 {
+// The stair step at one end of a run: 1.0 when the crossing edge lies on this pixel's side of the run, 2.0 when it
+// lies on the side of the neighbour across the edge. 0.0 when there is none, one on both sides, or the crossing
+// edge goes on for a second pixel: that is a corner of a shape, which stays sharp, and not a step of a slanted edge.
+fn a3d_smaa_crossing(end_uv: vec2<f32>, toward_neighbour: vec2<f32>, vertical: bool) -> f32 {
+  let own = a3d_smaa_edge(end_uv, !vertical);
+  let other = a3d_smaa_edge(end_uv + toward_neighbour, !vertical);
+  if (own > 0.0 && other <= 0.0) { return select(1.0, 0.0, a3d_smaa_edge(end_uv - toward_neighbour, !vertical) > 0.0); }
+  if (other > 0.0 && own <= 0.0) { return select(2.0, 0.0, a3d_smaa_edge(end_uv + 2.0 * toward_neighbour, !vertical) > 0.0); }
+  return 0.0;
+}
+
+// x: how much this pixel takes from the neighbour across the edge. y: how much that neighbour takes from this pixel.
+fn a3d_smaa_edge_weights(uv: vec2<f32>, vertical: bool) -> vec2<f32> {
   let strength = a3d_smaa_edge(uv, vertical);
+  // Sampled before the early return so both lookup textures stay statically used in every path.
   let area_zero = textureSampleLevel(u_area_tex, u_linear_smp, vec2<f32>(0.5 / 81.0, 0.5), 0.0).r;
   let search_zero = textureSampleLevel(u_search_tex, u_linear_smp, vec2<f32>(0.5 / 256.0, 0.5), 0.0).r;
-  if (strength <= 0.0) { return 0.0 * (area_zero + search_zero); }
+  if (strength <= 0.0) { return vec2<f32>(0.0 * (area_zero + search_zero)); }
   let tangent = select(vec2<f32>(u_params.resolution.x, 0.0),
                        vec2<f32>(0.0, u_params.resolution.y), vertical);
+  let toward_neighbour = select(vec2<f32>(0.0, -u_params.resolution.y),
+                                vec2<f32>(-u_params.resolution.x, 0.0), vertical);
   var negative: i32 = 0;
   var positive: i32 = 0;
   for (var i: i32 = 1; i <= A3D_SMAA_MAX_EDGE_RUN; i = i + 1) {
@@ -822,16 +837,38 @@ fn a3d_smaa_edge_weight(uv: vec2<f32>, vertical: bool) -> f32 {
     if (a3d_smaa_edge(uv + tangent * f32(i), vertical) <= 0.0) { break; }
     positive = i;
   }
-  if (negative == A3D_SMAA_MAX_EDGE_RUN && positive == A3D_SMAA_MAX_EDGE_RUN) { return 0.0; }
+  if (negative == A3D_SMAA_MAX_EDGE_RUN && positive == A3D_SMAA_MAX_EDGE_RUN) { return vec2<f32>(0.0); }
   let index = f32(negative + (A3D_SMAA_MAX_EDGE_RUN + 1) * positive);
+  // (2 * min(negative, positive) + 1) / run length.
   let area = textureSampleLevel(u_area_tex, u_linear_smp, vec2<f32>((index + 0.5) / 81.0, 0.5), 0.0).r;
   let response = textureSampleLevel(u_search_tex, u_linear_smp, vec2<f32>((strength * 255.0 + 0.5) / 256.0, 0.5), 0.0).r;
-  return 0.25 * area * response;
+  // An end further than the search range is not seen, so its step is not known.
+  var negative_end: f32 = 0.0;
+  var positive_end: f32 = 0.0;
+  if (negative < A3D_SMAA_MAX_EDGE_RUN) { negative_end = a3d_smaa_crossing(uv - tangent * f32(negative), toward_neighbour, vertical); }
+  if (positive < A3D_SMAA_MAX_EDGE_RUN) { positive_end = a3d_smaa_crossing(uv + tangent * f32(positive + 1), toward_neighbour, vertical); }
+  var weights = vec2<f32>(0.0);
+  if (negative == positive) {
+    // The middle pixel of a run: the boundary changes side inside it, leaving a small triangle per stepped end.
+    let corner = 0.125 / f32(negative + positive + 1);
+    weights = corner * vec2<f32>(
+      select(0.0, 1.0, negative_end == 1.0) + select(0.0, 1.0, positive_end == 1.0),
+      select(0.0, 1.0, negative_end == 2.0) + select(0.0, 1.0, positive_end == 2.0));
+  } else {
+    let near_end = select(positive_end, negative_end, negative < positive);
+    let coverage = 0.5 * (1.0 - area);
+    if (near_end == 1.0) { weights.x = coverage; }
+    else if (near_end == 2.0) { weights.y = coverage; }
+  }
+  return weights * response;
 }
 
 @fragment
 fn fs_smaa_weights(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
-  return vec4<f32>(a3d_smaa_edge_weight(uv, true), a3d_smaa_edge_weight(uv, false), 0.0, 0.0);
+  // Red and green: what this pixel takes from its left and lower neighbour. Blue and alpha: what they take from it.
+  let left_edge = a3d_smaa_edge_weights(uv, true);
+  let lower_edge = a3d_smaa_edge_weights(uv, false);
+  return vec4<f32>(left_edge.x, lower_edge.x, left_edge.y, lower_edge.y);
 }
 `;
 
@@ -854,23 +891,33 @@ fn a3d_smaa_to_display(input: vec3<f32>) -> vec3<f32> {
              step(vec3<f32>(0.0031308), c));
 }
 
+fn a3d_smaa_premultiplied_linear(other: vec4<f32>) -> vec4<f32> {
+  return vec4<f32>(a3d_smaa_to_linear(other.rgb) * other.a, other.a);
+}
+
 @fragment
 fn fs_smaa_blend(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   let center = textureSampleLevel(u_color_tex, u_linear_smp, uv, 0.0);
-  let here = textureSampleLevel(u_weights_tex, u_linear_smp, uv, 0.0).rg;
-  let right = textureSampleLevel(u_weights_tex, u_linear_smp, uv + vec2<f32>(u_params.resolution.x, 0.0), 0.0).r;
-  let up = textureSampleLevel(u_weights_tex, u_linear_smp, uv + vec2<f32>(0.0, u_params.resolution.y), 0.0).g;
-  var weight = here.r;
-  var offset = vec2<f32>(-u_params.resolution.x, 0.0);
-  if (right > weight) { weight = right; offset = vec2<f32>(u_params.resolution.x, 0.0); }
-  if (here.g > weight) { weight = here.g; offset = vec2<f32>(0.0, -u_params.resolution.y); }
-  if (up > weight) { weight = up; offset = vec2<f32>(0.0, u_params.resolution.y); }
-  if (weight <= 0.0) { return center; }
-  let other = textureSampleLevel(u_color_tex, u_linear_smp, uv + offset, 0.0);
-  let alpha = mix(center.a, other.a, weight);
-  if (alpha <= 1e-8) { return vec4<f32>(0.0); }
-  let premultiplied = mix(a3d_smaa_to_linear(center.rgb) * center.a,
-                          a3d_smaa_to_linear(other.rgb) * other.a, weight);
-  return vec4<f32>(a3d_smaa_to_display(premultiplied / alpha), alpha);
+  let dx = vec2<f32>(u_params.resolution.x, 0.0);
+  let dy = vec2<f32>(0.0, u_params.resolution.y);
+  let here = textureSampleLevel(u_weights_tex, u_linear_smp, uv, 0.0);
+  let left = here.r;
+  let down = here.g;
+  // The right and upper neighbours own the edges on those sides; they store what this pixel takes from them.
+  let right = select(0.0, textureSampleLevel(u_weights_tex, u_linear_smp, uv + dx, 0.0).b, uv.x + dx.x < 1.0);
+  let up = select(0.0, textureSampleLevel(u_weights_tex, u_linear_smp, uv + dy, 0.0).a, uv.y + dy.y < 1.0);
+  let sum = left + right + down + up;
+  if (sum <= 0.0) { return center; }
+  let scale = 1.0 / max(sum, 1.0);
+  let total = min(sum, 1.0);
+  // RGB is straight alpha on input/output. Mix associated linear light so hidden colours in transparent texels
+  // cannot bleed into edges.
+  var premultiplied = vec4<f32>(a3d_smaa_to_linear(center.rgb) * center.a, center.a) * (1.0 - total);
+  premultiplied += a3d_smaa_premultiplied_linear(textureSampleLevel(u_color_tex, u_linear_smp, uv - dx, 0.0)) * (left * scale);
+  premultiplied += a3d_smaa_premultiplied_linear(textureSampleLevel(u_color_tex, u_linear_smp, uv + dx, 0.0)) * (right * scale);
+  premultiplied += a3d_smaa_premultiplied_linear(textureSampleLevel(u_color_tex, u_linear_smp, uv - dy, 0.0)) * (down * scale);
+  premultiplied += a3d_smaa_premultiplied_linear(textureSampleLevel(u_color_tex, u_linear_smp, uv + dy, 0.0)) * (up * scale);
+  if (premultiplied.a <= 1e-8) { return vec4<f32>(0.0); }
+  return vec4<f32>(a3d_smaa_to_display(premultiplied.rgb / premultiplied.a), premultiplied.a);
 }
 `;

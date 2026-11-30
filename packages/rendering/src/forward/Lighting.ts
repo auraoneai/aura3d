@@ -207,6 +207,7 @@ export function applyForwardShadowMapUniforms(
     uniforms.set("u_shadowPcfSampleCount", 1);
     uniforms.set("u_shadowPcfSamples", new Float32Array(MAX_FORWARD_SHADOW_PCF_SAMPLES * 4));
     if (shader.reflection.uniforms.has("u_shadowMapNormalBias")) uniforms.set("u_shadowMapNormalBias", 0);
+    if (shader.reflection.uniforms.has("u_shadowPcss")) uniforms.set("u_shadowPcss", [0, 0, 0, 0]);
     return;
   }
   const validation = shadowMap.texture.validate();
@@ -267,6 +268,11 @@ export function applyForwardShadowMapUniforms(
   uniforms.set("u_shadowMapTexelSize", texelSize);
   uniforms.set("u_shadowPcfSampleCount", filterKernel.samples.length);
   uniforms.set("u_shadowPcfSamples", pcfSamples);
+  // Contact hardening (PCSS): x = 0 keeps the fixed kernel above.
+  if (shader.reflection.uniforms.has("u_shadowPcss")) {
+    const pcss = shadowMap.pcss;
+    uniforms.set("u_shadowPcss", pcss && shadowed && filterKernel.mode !== "none" ? [pcss.radiusPerDepth, pcss.minRadius, pcss.maxRadius, 0] : [0, 0, 0, 0]);
+  }
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   loadProductionGLTFRenderPipeline,
   parseGLTFRuntimeMaterialKey,
   requestIdentityDetails,
+  resolveBuiltinModelFormat,
   type GLTFSceneAnimationApplyResult,
   type GLTFSceneAnimationRuntime,
   type GLTFSceneAnimationRuntimeSnapshot,
@@ -14,7 +15,6 @@ import { mergeAssetRequestOptions, type AssetRequestOptions, type GLTFImageDecod
 import { createBoneMask } from "@aura3d/animation/lanes";
 import type { AuraPlayLayerOptions } from "../contracts/animation";
 import type { AuraAssetDecodersOption, AuraModelLodOption } from "../contracts/assets";
-import { registerNodeHandleExtension } from "../contracts/runtimeNodes";
 import type { AuraQuat } from "../contracts/sceneGraph";
 import type { AuraRuntimeNodeHandle, AuraVec3 } from "../agent-api/index";
 import { boneMaskSkeletonFor, toPoseBoneMaskSpec } from "../agent-api/animationMask.js";
@@ -24,6 +24,7 @@ import type { ModelCustomMaterialTextureWork } from "../agent-api/compiler/custo
 import { syncCustomTextureRefs } from "../agent-api/compiler/customMaterial.js";
 import { sanitizeDiagnosticText } from "../agent-api/sanitizeDiagnostics.js";
 import { assetEventScopeForApp } from "../agent-api/assetEvents.js";
+import { applyAppLoadingToModel, beginAppLoadingItem } from "../agent-api/loading/appLoading.js";
 import type { AuraResolvedMaterialInfo } from "../contracts/materials";
 import {
   applyMaterialOverrides,
@@ -38,8 +39,12 @@ import { clearTypedGLBActorQrFlags, setTypedGLBActorQrFlags, typedGLBActorExtens
 import { actorAnimationContextFor, bindActorAnimationContext, isActorAnimationContextDisposed, type ActorAnimationContext } from "../agent-api/app/actorAnimationHandle.js";
 import type { LodCamera } from "./LodSelector.js";
 import { getTypedGLBActorLod } from "./actor/TypedGLBActorLod.js";
+import { markBuiltinModelFormatOwner } from "./actor/builtinModelFormats.js";
+import { provideTypedGLBActorModule, registerTypedGLBActorPartHandle, trackTypedGLBActorDisposal, typedGLBActorQrTransmissionMode } from "./actor/TypedGLBActorSeams";
 
 export { createGLBActorAnimationMaterialResolver, createTypedGLBActorEvidence } from "./actor/TypedGLBActorAnimation";
+// Declared in actor/TypedGLBActorSeams.ts, which loads with the engine entry; re-exported so this module's names are unchanged.
+export { awaitTypedGLBActorDisposals, setTypedGLBActorQrTransmissionMode, typedGLBActorQrTransmissionMode } from "./actor/TypedGLBActorSeams";
 
 import {
   consolidateStaticMeshes,
@@ -52,6 +57,10 @@ import {
 } from "@aura3d/rendering";
 import { decomposeMat4, eulerXYZFromQuat, identityMat4, multiplyMat4, quatFromEulerXYZ, type Mat4, type SceneNode } from "@aura3d/scene";
 
+/**
+ * The model file an actor is loaded from: its `url` and, optionally, its content hash, format, byte size
+ * and bounds. A ref from `defineModelAssets(...).refs` has this shape.
+ */
 export interface TypedGLBActorAsset {
   readonly id?: string;
   readonly url: string;
@@ -68,6 +77,12 @@ export interface TypedGLBActorAsset {
   readonly sizeBytes?: number;
 }
 
+/**
+ * Options of `createTypedGLBActor`. Required: the `asset`, an `id` unique among live actors, and the
+ * `width` and `height` in pixels the model's default camera is framed for. The rest tune loading:
+ * request policy and cancellation, a tint, hidden nodes and node transforms, material overrides and
+ * variants, decoders, texture limits and static-mesh consolidation.
+ */
 export interface TypedGLBActorOptions {
   readonly asset: TypedGLBActorAsset;
   readonly id: string;
@@ -144,6 +159,11 @@ export interface TypedGLBActorOptions {
   readonly shareTextures?: boolean;
 }
 
+/**
+ * A surface override applied to an actor's materials: an RGBA `baseColor` and, optionally, emission,
+ * roughness, metallic and clearcoat values. `replaceSurfaceTextures` also replaces the authored colour
+ * and surface textures.
+ */
 export interface TypedGLBActorTintOptions {
   readonly baseColor: readonly [number, number, number, number];
   readonly emissiveColor?: readonly [number, number, number];
@@ -156,6 +176,11 @@ export interface TypedGLBActorTintOptions {
   readonly replaceSurfaceTextures?: boolean;
 }
 
+/**
+ * Per-call options of `collectRenderItems`: `modelMatrix` (16 numbers, column-major) places the whole
+ * actor in the world, `lodCamera` drives level-of-detail selection for this frame, and
+ * `reuseLodSelection` keeps that selection when collecting again for another transform.
+ */
 export interface TypedGLBActorTransformOptions {
   readonly modelMatrix?: Mat4 | readonly number[];
   /** Active scene camera used for this frame's LOD selection. */
@@ -169,6 +194,11 @@ export interface TypedGLBActorTransformOptions {
   readonly wrinkleStrength?: number;
 }
 
+/**
+ * A report on an actor, read from `actor.evidence`: its clip names, counts of skinning bindings, morph
+ * targets and render items, what the last animation step applied, and `warnings` for a model without
+ * skins, clips or morph targets.
+ */
 export interface TypedGLBActorEvidence {
   readonly kind: "aura-typed-glb-actor-evidence";
   readonly id: string;
@@ -229,6 +259,12 @@ export interface TypedGLBActorMorphApplyResult {
   readonly appliedWeightCount: number;
 }
 
+/**
+ * A loaded model you animate and draw yourself, outside a scene graph. Pose it with `playClip(name,
+ * time)`, or start mixer playback with `crossFadeTo` and `playLayer` and call `advance(dt)` once per
+ * frame; then pass `collectRenderItems({ modelMatrix })` to a renderer. `part(name)` returns a handle on
+ * one node of the model. `dispose()` releases its resources and is safe to call twice.
+ */
 export interface TypedGLBActor {
   readonly kind: "aura-typed-glb-actor";
   readonly id: string;
@@ -315,24 +351,9 @@ export interface TypedGLBActor {
   dispose(): void;
 }
 
-type TypedGLBActorTransmissionMode = "auto" | "env" | "off";
-let qrTransmissionMode: TypedGLBActorTransmissionMode | undefined;
 const explicitTextureCacheContexts = new WeakMap<object, string>();
 const registryIds = new WeakMap<object, number>();
 let nextRegistryId = 1;
-
-interface ActorDisposalState {
-  readonly pending: Set<Promise<void>>;
-  readonly failures: unknown[];
-}
-
-// Registry-backed loaders may release resources asynchronously. Track their
-// completion per app owner without keeping the app or canvas alive globally.
-const actorDisposals = new WeakMap<object, ActorDisposalState>();
-// Actors created without `runtimeOwner` (direct `createTypedGLBActor` callers)
-// share one bucket that no app drain touches, so owned and ownerless teardown
-// never wait on each other.
-const unownedActorDisposals: ActorDisposalState = { pending: new Set(), failures: [] };
 
 function disposePipeline(pipeline: ProductionGLTFRenderPipeline, owner: object | undefined, track: boolean): void {
   const pending = pipeline.disposeAsync();
@@ -340,38 +361,21 @@ function disposePipeline(pipeline: ProductionGLTFRenderPipeline, owner: object |
     void pending.catch(() => {});
     return;
   }
-  let state = owner ? actorDisposals.get(owner) : unownedActorDisposals;
-  if (!state) {
-    state = { pending: new Set(), failures: [] };
-    actorDisposals.set(owner!, state);
-  }
-  const owned = state;
-  const observed = pending.catch((error: unknown) => { owned.failures.push(error); });
-  owned.pending.add(observed);
-  void observed.then(() => { owned.pending.delete(observed); });
+  trackTypedGLBActorDisposal(owner, pending);
 }
 
-/**
- * Wait until disposed typed GLB actors have released their registered-format
- * resources (asynchronous native teardown).
- *
- * - `awaitTypedGLBActorDisposals(owner)` drains actors created with that
- *   `runtimeOwner` (an app passes its own owner), without waiting on other apps.
- *   A cleanup failure rejects every later drain of that owner.
- * - `awaitTypedGLBActorDisposals()` drains actors created without a
- *   `runtimeOwner`, and never waits on owned actors. Their cleanup failures are
- *   reported once, by the drain that observes them, then cleared.
- *
- * Both reject with an `AggregateError` ("Native model cleanup failed") when a
- * teardown failed; call it after `actor.dispose()`.
- */
-export async function awaitTypedGLBActorDisposals(owner?: object): Promise<void> {
-  const state = owner === undefined ? unownedActorDisposals : actorDisposals.get(owner);
-  if (!state) return;
-  while (state.pending.size) await Promise.all([...state.pending]);
-  if (!state.failures.length) return;
-  const failures = owner === undefined ? state.failures.splice(0) : state.failures;
-  throw new AggregateError(failures, "Native model cleanup failed");
+// One registry of on-demand parsers for every actor that names no registry.
+// It is never handed to application code, so apps cannot affect each other.
+// The registry module itself is imported with the first non-glTF model.
+let builtinModelFormats: Promise<NonNullable<TypedGLBActorOptions["formatRegistry"]>> | undefined;
+
+function builtinModelFormatRegistry(): Promise<NonNullable<TypedGLBActorOptions["formatRegistry"]>> {
+  builtinModelFormats ??= import("../agent-api/lazy/builtinFormatsLazy.js").then(
+    ({ createBuiltinFormatRegistry }) => createBuiltinFormatRegistry(),
+    // A failed chunk request must not block later loads.
+    (error: unknown) => { builtinModelFormats = undefined; throw error; }
+  );
+  return builtinModelFormats;
 }
 
 function registryToken(registry: object | undefined): string {
@@ -425,20 +429,6 @@ function sameIntegrity(left: NonNullable<NonNullable<TypedGLBActorOptions["reque
   const rightDependencies = Object.entries(right.dependencies ?? {}).sort(([a], [b]) => a.localeCompare(b));
   return leftDependencies.length === rightDependencies.length && leftDependencies.every(([uri, hash], index) =>
     uri === rightDependencies[index]?.[0] && canonicalDigest(hash) === canonicalDigest(rightDependencies[index]![1]));
-}
-
-/**
- * Lane-04 seam mirroring `setTypedGLBActorQrFlags`: the mode `renderer.transmission`
- * resolves to once lane-15 forwards it into `createTypedGLBActor` (qr-request;
- * `AuraCreateAppRendererOptions.transmission` is declared C-15 but unwired).
- * Tests and lane harnesses set it directly until then.
- */
-export function setTypedGLBActorQrTransmissionMode(mode: TypedGLBActorTransmissionMode | undefined): void {
-  qrTransmissionMode = mode;
-}
-
-export function typedGLBActorQrTransmissionMode(): TypedGLBActorTransmissionMode | undefined {
-  return qrTransmissionMode;
 }
 
 // Stable draw identities are actor-local, so separate actors can safely share
@@ -731,16 +721,41 @@ function assertCustomInstanceColors(material: Material): void {
   }
 }
 
+/**
+ * Load a model file into an actor. Rejects when the file cannot be loaded or decoded, when the request
+ * is aborted, and when the asset's format has no adapter installed. The caller owns the actor and must
+ * call `dispose()`.
+ *
+ * @example
+ * ```ts
+ * import { defineModelAssets } from "@aura3d/engine";
+ * import { createTypedGLBActor } from "@aura3d/engine/renderer";
+ * import type { Renderer } from "@aura3d/engine/renderer";
+ *
+ * const assets = defineModelAssets({
+ *   robot: { url: "/models/robot.glb", sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }
+ * });
+ * async function drawRobot(renderer: Renderer): Promise<void> {
+ *   const robot = await createTypedGLBActor({ asset: assets.refs.robot, id: "robot", width: 1280, height: 720 });
+ *   const clip = robot.evidence.clips[0];
+ *   if (clip) robot.playClip(clip, 0.5);
+ *   renderer.render(robot.collectRenderItems({ modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1] }));
+ *   robot.dispose();
+ * }
+ * ```
+ */
 export async function createTypedGLBActor(options: TypedGLBActorOptions): Promise<TypedGLBActor> {
   // The renderer and compiler both pass their unique app owner here. Capture
   // that scope and mount signal per request, never a process-wide listener.
   const scope = options.runtimeOwner ? assetEventScopeForApp(options.runtimeOwner) : undefined;
   if (!scope) return createTypedGLBActorOwned(options);
+  options = applyAppLoadingToModel(scope, options);
   const signal = options.request?.signal;
   const onProgress = options.request?.onProgress;
   const assetId = options.asset.id ?? options.id;
   const url = options.asset.url;
   if (scope.signal.aborted) throw actorLoadCancelled();
+  const loadingItem = beginAppLoadingItem(scope, url, assetId);
   // The owning app's closure cancels this model and its dependencies even when
   // the caller's request carries no signal or a signal the app does not own.
   const owned = linkOwnerAbortSignal(signal, scope.signal);
@@ -765,11 +780,13 @@ export async function createTypedGLBActor(options: TypedGLBActorOptions): Promis
       }
     });
   } catch (error) {
+    loadingItem?.fail(error, Boolean(signal?.aborted || scope.signal.aborted));
     if (!signal?.aborted && !scope.signal.aborted) scope.emitError({ url, assetId, error });
     // A failure that settles after the owner closed belongs to no caller.
     if (scope.signal.aborted && !signal?.aborted) throw actorLoadCancelled();
     throw error;
   } finally {
+    loadingItem?.done();
     owned.dispose();
   }
 }
@@ -807,8 +824,18 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
     throw unsupportedCustomModelMaterial("per-slot replacements require distinct, unconsolidated imported materials");
   }
   const format = options.asset.format?.toLowerCase();
-  if (!options.formatRegistry && format && format !== "glb" && format !== "gltf") {
+  // Without an app registry, OBJ, FBX, STL and the other formats Aura3D parses
+  // itself load through the built-in registry; its parsers are imported on first use.
+  const builtinFormat = options.formatRegistry ? undefined : resolveBuiltinModelFormat({
+    url: options.asset.url, format, adapter: options.asset.formatMetadata?.adapter
+  });
+  if (!options.formatRegistry && !builtinFormat && format && format !== "glb" && format !== "gltf") {
     throw new Error(`No native model adapter is installed for format "${options.asset.format}"`);
+  }
+  if (builtinFormat) {
+    markBuiltinModelFormatOwner(options.runtimeOwner);
+    options = { ...options, formatRegistry: await builtinModelFormatRegistry() };
+    if (isActorAnimationContextDisposed(animationContext)) throw actorLoadCancelled();
   }
   const request = await actorRequest(options);
   if (request.signal?.aborted) throw request.signal.reason ?? new Error("Asset load aborted");
@@ -820,7 +847,7 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
   const requestKey = identity.key;
   const qrMaterials = initialFlags.on("A3D_QR_MATERIALS");
   const qrTransmission = qrMaterials && initialFlags.on("A3D_QR_MATERIALS_TRANSMISSION");
-  const transmission = options.transmission ?? (options.runtimeOwner === undefined ? qrTransmissionMode : undefined);
+  const transmission = options.transmission ?? (options.runtimeOwner === undefined ? typedGLBActorQrTransmissionMode() : undefined);
   const renderStateOverrides = (options.materialOverrides ?? []).filter(
     (override): override is GLTFMaterialRenderStateOverride => "renderState" in override
   );
@@ -1673,15 +1700,11 @@ declare module "../contracts/runtimeNodes" {
 }
 
 // C-37 handle member `part` on model nodes. Resolves the actor per call, so a
-// handle read before the GLB loaded starts answering once it has.
-registerNodeHandleExtension({
-  id: "gu47.glb-part",
-  owner: "prd05",
-  flag: "A3D_QR_COMPILER",
-  member: "part",
-  appliesTo: ["model"],
-  create: (handle, app) => (name: string) => liveTypedGLBActor(handle.id, app)?.part?.(name)
-});
+// handle read before the GLB loaded starts answering once it has. The member is
+// registered by actor/TypedGLBActorSeams.ts when the engine entry loads; this
+// module, fetched with the first model, gives it the actor lookup.
+provideTypedGLBActorModule({ liveActor: liveTypedGLBActor, collectRenderItems: collectTypedGLBActorRenderItems });
+registerTypedGLBActorPartHandle();
 
 /**
  * A runtime handle over one GLB scene node. Reuses the registry's handle factory over a
@@ -1777,6 +1800,25 @@ function normalizeImportedMorphDeltas(targets: NonNullable<RenderItem["morphTarg
   return normalized;
 }
 
+/**
+ * Build one render item per visible drawable of an actor, with each node's world matrix multiplied by
+ * `options.modelMatrix`. It refreshes the actor's world transforms first. `actor.collectRenderItems()`
+ * calls this and then applies the actor's level-of-detail selection and custom materials, so prefer the
+ * method unless you need the raw items.
+ *
+ * @example
+ * ```ts
+ * import { collectTypedGLBActorRenderItems } from "@aura3d/engine/renderer";
+ * import type { Renderer, TypedGLBActor } from "@aura3d/engine/renderer";
+ *
+ * function drawTwice(renderer: Renderer, actor: TypedGLBActor): void {
+ *   const at = (x: number): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
+ *   const left = collectTypedGLBActorRenderItems(actor, { modelMatrix: at(-2) });
+ *   const right = collectTypedGLBActorRenderItems(actor, { modelMatrix: at(2) });
+ *   renderer.render([...left, ...right]);
+ * }
+ * ```
+ */
 export function collectTypedGLBActorRenderItems(actor: TypedGLBActor, options: TypedGLBActorTransformOptions = {}): RenderItem[] {
   const wrinkle = options.wrinkleStrength === undefined ? {} : { wrinkleStrength: options.wrinkleStrength };
   if (actor.staticRenderItems) {

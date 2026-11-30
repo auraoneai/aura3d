@@ -53,7 +53,7 @@ export async function createProductionSceneRenderer(
   if (!eligibility.eligible) {
     throw new AuraRuntimeError(
       "backend-fallback",
-      `Aura3D production renderer rejected this scene: ${eligibility.reasons.join("; ")}. Suggested fix: import models through generated typed aura-assets.`
+      `Aura3D production renderer rejected this scene: ${eligibility.reasons.join("; ")}. Suggested fix: import models through generated typed aura-assets, or opt in per model with model.unverifiedUrl(url) (no SHA-256 check).`
     );
   }
 

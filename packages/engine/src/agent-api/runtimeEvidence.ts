@@ -95,6 +95,21 @@ export function cloneRuntimeAnimationPose(pose: AnimationPose): AnimationPose {
   };
 }
 
+/**
+ * Returns a copy of an imported-asset evidence record in which the skeleton, clips, skinning palette, morph target
+ * lists, bounds and diagnostics are new arrays and objects, so the copy can be stored or changed without affecting
+ * the original. Other fields are copied by reference.
+ *
+ * @example
+ * import { cloneRuntimeImportedAssetEvidence, createRuntimeNodeImportedAssetEvidence } from "@aura3d/engine/devtools";
+ *
+ * const live = createRuntimeNodeImportedAssetEvidence({
+ *   assetId: "hero", skeletonBones: ["Hips", "Spine"], clips: ["Idle", "Run"],
+ *   skinningPalette: { jointCount: 2 }, renderItemCount: 1
+ * });
+ * const stored = cloneRuntimeImportedAssetEvidence(live);
+ * console.log(stored.clips, stored.clips !== live.clips); // ["Idle", "Run"] true
+ */
 export function cloneRuntimeImportedAssetEvidence(evidence: AuraRuntimeNodeImportedAssetEvidence): AuraRuntimeNodeImportedAssetEvidence {
   return {
     ...evidence,

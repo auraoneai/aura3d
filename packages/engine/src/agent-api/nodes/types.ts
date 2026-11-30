@@ -106,6 +106,11 @@ export interface AuraAssetDefinition {
   readonly lods?: readonly import("../../contracts/assets").AuraAssetLodLevel[];
   readonly colliderUrl?: string;
   readonly budget?: import("../../contracts/assets").AuraAssetBudget;
+  /**
+   * Set by `model.unverifiedUrl(url)`: this model is fetched from its URL with no SHA-256 check. The typed path
+   * (`defineModelAssets`, `aura3d assets add`) leaves it unset and stays integrity-checked.
+   */
+  readonly unverifiedUrl?: true;
 }
 
 /** `model({ nodeTransforms })` entry: a named node's local position, Euler XYZ rotation (radians) and scale. */
@@ -220,8 +225,8 @@ export interface AuraMaterialSpec {
   readonly emissiveIntensity?: number;
   readonly opacity?: number;
   /**
-   * three.js `side`. `material.pbr` / `material.metal` map `"double"` to `doubleSided: true` and `"front"` to the default; `"back"` has
-   * no equivalent and is reported as OPTION_IGNORED. An explicit `doubleSided` wins.
+   * three.js `side`. `material.pbr` / `material.metal` map `"double"` to `doubleSided: true` and `"front"` to the default; `"back"`
+   * draws back faces only (front faces are culled) on every material builder. An explicit `doubleSided` wins.
    */
   readonly side?: "front" | "back" | "double";
   readonly transmission?: number;
@@ -380,6 +385,33 @@ export interface AuraMaterialSpec {
    * 2 doubles an emissive lamp's glow. Values outside 0..2 are clamped.
    */
   readonly bloom?: number;
+  // three.js r187 parity (s04): per-material render state. Types and defaults: `nodes/materialRenderOptions.ts`.
+  /** `false` draws without testing against the depth buffer (three.js `depthTest`). Default `true`. */
+  readonly depthTest?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthTest"];
+  /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
+  readonly depthFunc?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
+  /** Depth offset for coplanar surfaces such as decals (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`). */
+  readonly polygonOffset?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["polygonOffset"];
+  /** Colour channels the material writes: `false` for none, or `[red, green, blue, alpha]` (three.js `colorWrite`). */
+  readonly colorWrite?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["colorWrite"];
+  /** Stencil test and write state (three.js `stencilWrite`, `stencilFunc`, `stencilRef`, masks and operations). */
+  readonly stencil?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["stencil"];
+  /** Custom blend equation and factors (three.js `CustomBlending`). Wins over `blend` and `alphaMode`. */
+  readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
+  /**
+   * `true` lights each triangle with its own face normal, so facets show (three.js `flatShading`). Works on any
+   * geometry, including one with smooth vertex normals, without rebuilding it. No effect on an unlit material.
+   * Default `false`.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives } from "@aura3d/engine";
+   * const gem = primitives.sphere({ params: { widthSegments: 8, heightSegments: 6 }, material: material.pbr({ color: "#7dd3fc", flatShading: true }) });
+   * ```
+   */
+  readonly flatShading?: boolean;
+  /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces the material shows. */
+  readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
 }
 
 /**
@@ -564,6 +596,25 @@ export interface AuraModelOptions extends AuraTransformSpec {
    * exactly as without the hook. `textureUniform` is accepted but currently unused.
    */
   readonly wrinkle?: WrinkleMapHook;
+  /**
+   * Use the lights authored inside the model file (glTF `KHR_lights_punctual`).
+   *
+   * `false` (the default) drops them, as every release so far has: the scene is lit only by its own `lights.*` nodes
+   * and environment. `true` adds them to the scene: each light sits where its node sits in the model, so it follows
+   * the model's position, rotation, scale and animation, and it is hidden with its node. Directional, point and spot
+   * lights are supported; a point or spot light without `range` reaches to infinity, as the specification says. The
+   * file's intensity is used as written, as three.js does: a directional light of intensity 1 lights a facing surface
+   * like `lights.directional({ intensity: 1 })`, and a point or spot light's intensity falls off with the squared
+   * distance. They add to the scene's other lights and cast no shadows. `instances.model` does not apply this option
+   * and reports it as ignored.
+   *
+   * @example
+   * import { model, scene } from "@aura3d/engine";
+   *
+   * const lamp = model.unverifiedUrl("/models/street-lamp.glb");
+   * scene().add(model(lamp, { name: "lamp", position: [2, 0, 0], embeddedLights: true }));
+   */
+  readonly embeddedLights?: boolean;
 }
 
 export interface AuraPrimitiveOptions extends AuraTransformSpec {
@@ -598,6 +649,7 @@ export type AuraBuiltinPrimitive =
  * fields). Frozen at B; lane L2 consumes them in `R/geometry/*` generators.
  */
 export interface AuraPrimitiveParams {
+  /** Mesh radius. Cone: base radius, default 0.5 (unit-sized like the cylinder; it was 1 before, pass 1 for that look). Circle, torusKnot, polyhedron and tube default to 1. */
   readonly radius?: number;
   readonly radiusTop?: number;
   readonly radiusBottom?: number;
@@ -950,6 +1002,16 @@ export interface AuraModelNode extends AuraTransformSpec {
   readonly runtime?: AuraRuntimeNodeSpec;
   /** Wrinkle-detail hook; see `AuraModelOptions.wrinkle`. */
   readonly wrinkle?: WrinkleMapHook;
+  /**
+   * Lights authored inside the model file join the scene; see `AuraModelOptions.embeddedLights`. Recorded only when on.
+   *
+   * @example
+   * import { model } from "@aura3d/engine";
+   *
+   * const node = model(model.unverifiedUrl("/models/lamp.glb"), { embeddedLights: true }).toJSON();
+   * console.log(node.embeddedLights === true);
+   */
+  readonly embeddedLights?: true;
 }
 
 export interface AuraPrimitiveNode extends AuraTransformSpec {
@@ -1425,6 +1487,13 @@ export interface AuraRendererFrameTiming {
   readonly views: readonly { readonly viewId: string | number; readonly gpuMs: number | null }[];
 }
 
+/**
+ * The renderer section of app diagnostics (`app.diagnostics().renderer`): renderer mode and quality profile, scene
+ * category, exposure and tone mapping, and the state of bloom, shadows, occlusion, fog, post-processing, the
+ * environment, text and the texture budget, with warnings. Fields named `requested` describe what the scene asks for;
+ * `runtime.mounted` and the `rendered`, `mapSampled` and `pixelBacked` flags describe what a mounted renderer
+ * reported.
+ */
 export interface AuraRendererDiagnosticReport {
   readonly kind: "aura-renderer-diagnostics";
   readonly backendSelection?: AuraBackendSelectionDiagnostics;
@@ -2005,6 +2074,10 @@ export interface AuraCityBlockOptions {
   readonly timeOfDay?: CityBlockTimeOfDay;
 }
 
+/**
+ * What the last time-of-day switch of a city block changed: the time of day before and after, the controller's
+ * revision number after the switch, and up to 18 names of nodes that exist in the new build and not in the old one.
+ */
 export interface AuraCityStateChangeEvidence {
   readonly from: CityBlockTimeOfDay;
   readonly to: CityBlockTimeOfDay;
@@ -2280,6 +2353,12 @@ export interface AuraGameInputController extends AuraGameInputPlan {
   dispose(): void;
 }
 
+/**
+ * A narrower typing of the game-runtime evidence record and the declared return type of `collectGameRuntimeEvidence`:
+ * the frame loop, the runtime node ids and a flag per wired system are required, and the input, physics, collision,
+ * animation, effects, camera, assets, stage, HUD and accessibility sections are optional. The object returned at run
+ * time is the full `GameRuntimeEvidence`.
+ */
 export interface AuraGameRuntimeEvidence {
   readonly kind: "aura-game-runtime-evidence";
   readonly source?: GameRuntimeSourceEvidence;
@@ -2624,6 +2703,11 @@ export interface AuraSceneKitFpsBudget {
   readonly calibrationSource: "benchmark/runner/fps-calibration.mjs";
 }
 
+/**
+ * One group of repeated objects in a scene kit, such as window panels or particle billboards: how many instances it
+ * has and the estimated draw calls with and without instancing. The estimates come from counting node names in the
+ * kit; they are not measured from the renderer.
+ */
 export interface AuraSceneKitInstancingFamilyEvidence {
   readonly family: string;
   readonly instanceCount: number;
@@ -2632,6 +2716,11 @@ export interface AuraSceneKitInstancingFamilyEvidence {
   readonly evidence: string;
 }
 
+/**
+ * The instancing estimate of a scene kit: its groups of repeated objects and the summed draw-call estimates with and
+ * without instancing. `applied` is true when at least one group has more than one instance. These are estimates from
+ * the kit's node names, not renderer measurements.
+ */
 export interface AuraSceneKitInstancingEvidence {
   readonly kind: "aura-scene-kit-instancing-evidence";
   readonly applied: boolean;
@@ -2641,6 +2730,10 @@ export interface AuraSceneKitInstancingEvidence {
   readonly estimatedDrawCallSavings: number;
 }
 
+/**
+ * The level-of-detail description of a scene kit: the strategy name and its levels in words. It is a fixed
+ * description chosen by kit id and is not measured from a running scene.
+ */
 export interface AuraSceneKitLodEvidence {
   readonly kind: "aura-scene-kit-lod-evidence";
   readonly applied: boolean;
@@ -2668,6 +2761,10 @@ export interface AuraSceneKitLazyLoadingPlan {
   readonly allOptional: boolean;
 }
 
+/**
+ * The load state of one subsystem the engine loads on demand: whether it was requested and loaded, how many times,
+ * the reason given for the last request and the duration of the last load in milliseconds.
+ */
 export interface AuraLazySystemEvidence {
   readonly kind: "aura-lazy-system-evidence";
   readonly system: AuraSceneKitLazySystemId;
@@ -2758,6 +2855,12 @@ export interface AuraPromptPlan {
   readonly negativeCriteria?: readonly string[];
 }
 
+/**
+ * The report that comes with a scene compiled from a prompt plan: the scene type and recipe used, the subject asset,
+ * the camera and lighting presets, the effects, the plan's acceptance and negative criteria, and warnings.
+ * `visualSystems` lists what the compiled scene contains, and `repairHints` holds the look-lint findings for it plus
+ * one line per plan value that was rejected.
+ */
 export interface AuraPromptPlanReport {
   readonly schema: "aura3d-prompt-plan-report/1.0";
   readonly sceneType: AuraPromptSceneType;
@@ -2860,6 +2963,8 @@ export interface AuraAssetProvenance {
   readonly url: string;
   readonly hash?: string;
   readonly bounds?: AuraVec3;
+  /** True for a model declared with `model.unverifiedUrl(url)`: the renderer loads it with no SHA-256 check. */
+  readonly unverifiedOptIn?: true;
 }
 
 export interface AuraAssetLoadState {
@@ -2911,16 +3016,34 @@ export interface AuraTextureRef {
 export interface AuraTextureDataOptions {
   readonly width: number;
   readonly height: number;
-  readonly data: Uint8Array | Uint8ClampedArray | Float32Array | Uint16Array | Uint32Array;
-  readonly format?: "rgba8" | "rgb8" | "r8" | "rgba16f" | "rgba32f" | "depth24";
+  readonly data: Uint8Array | Uint8ClampedArray | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array;
+  /**
+   * Pixel format. Beside `rgba8`, `rgba16f` and `rgba32f` this accepts every
+   * uncompressed colour format of the engine's format table, stored on the GPU
+   * as written: `rg8`, `r16f`, `rg16f`, `r32f`, `rg32f`, the packed
+   * `r11f_g11f_b10f`, `rgb9e5`, `rgb10a2` and `rgb10a2ui` (one `Uint32Array`
+   * word per texel), and the integer formats `r8ui` ... `rgba32i`.
+   * `rgb8` and `r8` are expanded to RGBA8 on the CPU unless `expand` is false.
+   */
+  readonly format?: "rgba8" | "rgb8" | "r8" | "rgba16f" | "rgba32f" | "depth24" | AuraTextureDataFormat;
   readonly colorSpace?: AuraTextureColorSpace;
+  /**
+   * `r8` only. The default (true) keeps the long-standing behaviour: the one
+   * channel is copied into red, green and blue of an RGBA8 texture (a
+   * luminance texture, four bytes per texel). Pass false to store a real
+   * single-channel `r8` texture (one byte per texel; a shader reads the value
+   * in red, with green and blue 0 and alpha 1).
+   */
+  readonly expand?: boolean;
 }
+/** Uncompressed colour formats a data texture stores on the GPU as written (see `AuraTextureDataOptions.format`). */
+export type AuraTextureDataFormat = Exclude<import("@aura3d/rendering").ColorTextureFormat, "rgba8" | "rgba16f" | "rgba32f" | "r8">;
 export interface AuraTextureCanvasOptions { readonly canvas: unknown; readonly colorSpace?: AuraTextureColorSpace; readonly flipY?: boolean; }
 export interface AuraTextureVideoOptions { readonly video: unknown; readonly colorSpace?: AuraTextureColorSpace; }
 export interface AuraTextureCompressedOptions { readonly mipmaps: readonly { readonly data: Uint8Array; readonly width: number; readonly height: number }[]; readonly format: string; }
 export interface AuraTextureDepthOptions { readonly width: number; readonly height: number; }
 export interface AuraTextureCubeOptions { readonly faces: readonly unknown[]; readonly colorSpace?: AuraTextureColorSpace; }
-export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array; }
+export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array; }
 export interface AuraTextureLoadOptions { readonly colorSpace?: AuraTextureColorSpace; readonly flipY?: boolean; readonly anisotropy?: number; readonly app?: AuraApp; }
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
@@ -2929,7 +3052,21 @@ export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "v
 /** Recursive data requires an explicit schema and initial value; WebGL cannot upload it. */
 export type AuraCustomUniformSpec = AuraCustomUniformType
   | { readonly type: AuraCustomUniformType; readonly value?: unknown }
+  | AuraCustomTextureAssetUniformSpec
   | { readonly type: "data"; readonly dataType: ShaderDataType; readonly value: UniformDataValue };
+/**
+ * A texture uniform with an upload colour space. `"srgb"` uploads a typed texture asset as sRGB, so the sampler returns
+ * linear colour and filters in linear space. `"linear"` (the default without this field) samples the stored bytes as
+ * they are. A `texture.*` handle carries its own `colorSpace` and ignores this field.
+ *
+ * @example
+ * const uniforms = { albedo: { type: "texture2d", value: assets.bricks, colorSpace: "srgb" } } as const;
+ */
+export interface AuraCustomTextureAssetUniformSpec {
+  readonly type: AuraCustomUniformType;
+  readonly value?: unknown;
+  readonly colorSpace: "srgb" | "linear";
+}
 /** Runtime material uniform write (handle.setUniform). */
 export type AuraUniformValue = UniformDataValue | AuraVec3 | readonly AuraVec3[] | AuraTextureRef | AuraAssetRef<"texture"> | Texture;
 
@@ -2983,6 +3120,19 @@ export interface AuraCustomMaterialSpec {
    * (today's behaviour). Whether the node casts at all is still the node's `castShadow`. GLSL only.
    */
   readonly castShadow?: boolean;
+  // three.js r187 parity (s04): per-material render state. Types and defaults: `nodes/materialRenderOptions.ts`.
+  /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
+  readonly depthFunc?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
+  /** Depth offset for coplanar surfaces such as decals (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`). */
+  readonly polygonOffset?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["polygonOffset"];
+  /** Colour channels the shader writes: `false` for none, or `[red, green, blue, alpha]` (three.js `colorWrite`). */
+  readonly colorWrite?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["colorWrite"];
+  /** Stencil test and write state (three.js `stencilWrite`, `stencilFunc`, `stencilRef`, masks and operations). */
+  readonly stencil?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["stencil"];
+  /** Blend equation and factors for `blending: "custom"` (three.js `CustomBlending`). Setting it alone also selects custom blending. */
+  readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
+  /** Faces that cast this material's shadow: `"front"`, `"back"` or `"double"` (three.js `shadowSide`). Default: the faces `side` shows. */
+  readonly shadowSide?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["shadowSide"];
 }
 
 // ── SG-05 dynamic geometry (L2) ────────────────────────────────────────────

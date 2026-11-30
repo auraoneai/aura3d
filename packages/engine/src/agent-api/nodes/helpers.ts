@@ -7,7 +7,7 @@
 
 import { AuraNodeBuilder } from "./builder.js";
 import { normalizeLinePositions, segments } from "./lines.js";
-import type { AuraApp, AuraColor, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
+import type { AuraApp, AuraColor, AuraGroupNode, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
 import {
   buildAnimationPathHelper, buildAreaLightHelper, buildAudioOrientationHelper,
   buildColliderHelper, buildOctreeHelper, buildProbeGridHelper, buildProbeHelper,
@@ -18,6 +18,11 @@ import {
   type VertexNormalHelperOptions
 } from "@aura3d/debug/helpers";
 import type { DebugRenderLine } from "@aura3d/debug";
+import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
+import { boxOf, cameraOf, lightOf, live, skeletonOf } from "./liveHelpers.js";
+import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
+import { group } from "./groups.js";
+import { primitive } from "./primitives.js";
 
 export interface AuraHelperBaseOptions {
   readonly name?: string;
@@ -486,6 +491,189 @@ function cross3(a: AuraVec3, b: AuraVec3): AuraVec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
+function glyphNode(sink: { readonly positions: AuraVec3[]; readonly colors: AuraColor[] }, options: AuraHelperBaseOptions): AuraNodeBuilder<AuraLineNode> {
+  return segments({ positions: sink.positions, colors: sink.colors, name: options.name, visible: options.visible, position: options.position, rotation: options.rotation, scale: options.scale });
+}
+
+/**
+ * A hemisphere light glyph: a wire octahedron whose upper half is the sky colour and lower half the
+ * ground colour (three's `HemisphereLightHelper`). Use `helpers.lightOf(app, id)` to follow a light.
+ *
+ * @example
+ * import { helpers, scene } from "@aura3d/engine";
+ *
+ * scene().add(helpers.hemisphereLight({ position: [0, 3, 0], size: 0.5, skyColor: "#bcd7ff", groundColor: "#352f28" }));
+ */
+export function hemisphereLight(options: AuraHelperBaseOptions & {
+  readonly size?: number;
+  readonly skyColor?: AuraColor;
+  readonly groundColor?: AuraColor;
+} = {}): AuraNodeBuilder<AuraLineNode> {
+  const size = options.size ?? 1;
+  if (!Number.isFinite(size) || size <= 0) throw new RangeError("helpers.hemisphereLight size must be a positive finite number");
+  const sink = createGlyphSink<AuraColor>();
+  hemisphereLightGlyph(sink, [0, 0, 0], [0, 1, 0], size, options.skyColor ?? "#bcd7ff", options.groundColor ?? "#352f28");
+  return glyphNode(sink, options);
+}
+
+/**
+ * A mathematical plane `normal · p + constant = 0` drawn as a square of side `size` with its diagonals
+ * and a normal tick (three's `PlaneHelper`). The square is centred on the plane point closest to the origin.
+ *
+ * @example
+ * import { helpers, scene } from "@aura3d/engine";
+ *
+ * // The clipping plane y = 1, drawn 4 units wide.
+ * scene().add(helpers.plane({ normal: [0, 1, 0], constant: -1, size: 4, color: "#ffff00" }));
+ */
+export function plane(options: AuraHelperBaseOptions & {
+  readonly normal: AuraVec3;
+  readonly constant?: number;
+  readonly size?: number;
+  readonly color?: AuraColor;
+}): AuraNodeBuilder<AuraLineNode> {
+  const normal = glyphNormalize(options.normal);
+  if (!normal) throw new RangeError("helpers.plane normal must be a non-zero finite vec3");
+  const length = Math.hypot(options.normal[0], options.normal[1], options.normal[2]);
+  const constant = (options.constant ?? 0) / length;
+  const size = options.size ?? 1;
+  if (!Number.isFinite(constant) || !Number.isFinite(size) || size <= 0) throw new RangeError("helpers.plane requires a finite constant and a positive finite size");
+  const sink = createGlyphSink<AuraColor>();
+  planeGlyph(sink, normal, constant, size, options.color ?? "#ffff00");
+  return glyphNode(sink, options);
+}
+
+/**
+ * A camera frustum built from a camera pose (position, target, up, roll, vertical `fov` in degrees,
+ * aspect, near, far, or `orthographicSize` for a box): near and far rectangles, side edges, the eye
+ * cone, the up triangle, the view axis and centre crosses (three's `CameraHelper`). Pass
+ * `{ viewProjection }` (column-major, clip z from -1 to 1) to draw an off-axis or custom projection exactly.
+ * `helpers.camera` draws the same frustum from lens values in the helper's local space;
+ * `helpers.cameraOf(app)` follows a live camera.
+ *
+ * @example
+ * import { helpers, scene } from "@aura3d/engine";
+ *
+ * scene().add(helpers.cameraFrustum({
+ *   camera: { position: [0, 2, 6], target: [0, 1, 0], fov: 45, aspect: 16 / 9, near: 0.5, far: 20 }
+ * }));
+ */
+export function cameraFrustum(options: AuraHelperBaseOptions & {
+  readonly camera: CameraGlyphPose | CameraGlyphMatrix;
+  readonly color?: AuraColor;
+  readonly coneColor?: AuraColor;
+  readonly upColor?: AuraColor;
+  readonly targetColor?: AuraColor;
+  readonly crossColor?: AuraColor;
+}): AuraNodeBuilder<AuraLineNode> {
+  const sink = createGlyphSink<AuraColor>();
+  cameraGlyphOf(sink, options.camera, {
+    frustum: options.color ?? "#ffaa00",
+    cone: options.coneColor ?? "#ff0000",
+    up: options.upColor ?? "#00aaff",
+    target: options.targetColor ?? "#ffffff",
+    cross: options.crossColor ?? "#333333"
+  });
+  return glyphNode(sink, options);
+}
+
+/**
+ * The inner and outer emission cones of a positional sound, drawn as flat fans of radius `range`
+ * (three's `PositionalAudioHelper`). Angles are full cone angles in degrees, as on a Web Audio
+ * `PannerNode` and on `PositionalEmitter` cone options. `helpers.audioOrientation` draws the forward
+ * and up axes only.
+ *
+ * @example
+ * import { helpers, scene } from "@aura3d/engine";
+ *
+ * scene().add(helpers.positionalAudio({ origin: [0, 1, 0], direction: [0, 0, -1], innerAngle: 60, outerAngle: 140, range: 3 }));
+ */
+export function positionalAudio(options: AuraHelperBaseOptions & {
+  readonly origin?: AuraVec3;
+  readonly direction?: AuraVec3;
+  readonly up?: AuraVec3;
+  /** Full angle in degrees of the cone with no attenuation. Default 360. */
+  readonly innerAngle?: number;
+  /** Full angle in degrees outside which the outer gain applies. Default 360. */
+  readonly outerAngle?: number;
+  /** Radius of the fans in world units. Default 1. */
+  readonly range?: number;
+  readonly divisionsInnerAngle?: number;
+  readonly divisionsOuterAngle?: number;
+  readonly innerColor?: AuraColor;
+  readonly outerColor?: AuraColor;
+} = {}): AuraNodeBuilder<AuraLineNode> {
+  const origin = options.origin ?? [0, 0, 0];
+  const direction = glyphNormalize(options.direction ?? [0, 0, -1]);
+  const range = options.range ?? 1;
+  const inner = options.innerAngle ?? 360;
+  const outer = options.outerAngle ?? 360;
+  const divisionsInner = options.divisionsInnerAngle ?? 16;
+  const divisionsOuter = options.divisionsOuterAngle ?? 2;
+  if (!direction) throw new RangeError("helpers.positionalAudio direction must be a non-zero finite vec3");
+  if (!origin.every(Number.isFinite) || !Number.isFinite(range) || range <= 0) throw new RangeError("helpers.positionalAudio requires a finite origin and a positive finite range");
+  if (![inner, outer].every((angle) => Number.isFinite(angle) && angle >= 0 && angle <= 360)) throw new RangeError("helpers.positionalAudio angles must be within 0..360 degrees");
+  if (![divisionsInner, divisionsOuter].every((n) => Number.isFinite(n) && n >= 1 && n <= 4096)) throw new RangeError("helpers.positionalAudio divisions must be within 1..4096");
+  const sink = createGlyphSink<AuraColor>();
+  audioConeGlyph(sink, origin, direction, options.up, range, inner, outer, divisionsInner, divisionsOuter, options.innerColor ?? "#00ff00", options.outerColor ?? "#ffff00");
+  return glyphNode(sink, options);
+}
+
+/**
+ * An arrow with a solid cone head (three's `ArrowHelper`): a line shaft from `origin` and an unlit
+ * cone of length `headLength` and base diameter `headWidth` at the tip. Returns a group, so it is
+ * added, moved and removed as one node. `helpers.arrow` is the line-only form.
+ *
+ * @example
+ * import { helpers, scene } from "@aura3d/engine";
+ *
+ * scene().add(helpers.arrowMesh({ origin: [0, 0, 0], dir: [1, 1, 0], length: 2, color: "#ff3355" }));
+ */
+export function arrowMesh(options: AuraHelperBaseOptions & {
+  readonly dir: AuraVec3;
+  readonly origin?: AuraVec3;
+  readonly length?: number;
+  readonly headLength?: number;
+  readonly headWidth?: number;
+  readonly color?: AuraColor;
+}): AuraNodeBuilder<AuraGroupNode> {
+  const dir = glyphNormalize(options.dir);
+  if (!dir) throw new Error("helpers.arrowMesh dir must be a non-zero finite vec3");
+  const origin = options.origin ?? [0, 0, 0];
+  const length = options.length ?? 1;
+  // three's defaults: the head is 20% of the length and its base diameter 20% of the head length.
+  const headLength = Math.min(options.headLength ?? length * 0.2, length);
+  const headWidth = options.headWidth ?? headLength * 0.2;
+  if (!origin.every(Number.isFinite) || !Number.isFinite(length) || length <= 0 || !Number.isFinite(headLength) || headLength <= 0 || !Number.isFinite(headWidth) || headWidth <= 0) {
+    throw new RangeError("helpers.arrowMesh requires a finite origin and positive finite length, headLength and headWidth");
+  }
+  const color = options.color ?? "#ffff00";
+  const shaftEnd: AuraVec3 = [origin[0] + dir[0] * (length - headLength), origin[1] + dir[1] * (length - headLength), origin[2] + dir[2] * (length - headLength)];
+  const headCenter: AuraVec3 = [origin[0] + dir[0] * (length - headLength / 2), origin[1] + dir[1] * (length - headLength / 2), origin[2] + dir[2] * (length - headLength / 2)];
+  // Shortest rotation taking the cone's +Y axis onto dir.
+  const quaternion: readonly [number, number, number, number] = dir[1] < -0.999999
+    ? [1, 0, 0, 0]
+    : (() => {
+        const w = 1 + dir[1];
+        const n = Math.hypot(dir[2], -dir[0], w);
+        return [dir[2] / n, 0, -dir[0] / n, w / n] as const;
+      })();
+  const children = [
+    ...(length - headLength > 1e-9 ? [segments({ positions: [origin, shaftEnd], colors: [color, color], name: "arrow shaft", visible: options.visible })] : []),
+    primitive("cone", {
+      name: "arrow head",
+      position: headCenter,
+      quaternion,
+      params: { radius: headWidth / 2, height: headLength, radialSegments: 12, heightSegments: 1 },
+      material: { color, unlit: true },
+      ...(options.visible === undefined ? {} : { visible: options.visible }),
+      castShadow: false,
+      receiveShadow: false
+    })
+  ];
+  return group(options.name ?? "arrow", children, { position: options.position, rotation: options.rotation, scale: options.scale });
+}
+
 /** `helpers.*` namespace (SC-03): every glyph is a real line-segment node. */
 export const helpers = {
   axes,
@@ -509,5 +697,20 @@ export const helpers = {
   texture,
   vertexNormals,
   tangents,
-  dynamic
+  dynamic,
+  hemisphereLight,
+  plane,
+  cameraFrustum,
+  positionalAudio,
+  arrowMesh,
+  live,
+  skeletonOf,
+  boxOf,
+  lightOf,
+  cameraOf,
+  viewGizmo,
+  viewGizmoController: createViewGizmoController
 } as const;
+
+export type { AuraBoxHelperOptions, AuraCameraHelperMatrix, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./liveHelpers.js";
+export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "./viewGizmo.js";

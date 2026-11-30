@@ -116,6 +116,8 @@ const packageEntryPoints = new Map<string, string>([
   // #865: two ktx-parse versions in the lockfile, so pnpm does not hoist it to
   // .pnpm/node_modules; the root node_modules link is the stable path.
   ["ktx-parse", "/node_modules/ktx-parse/dist/ktx-parse.modern.js"],
+  // The bundled Meshopt decoder that @aura3d/assets falls back to when no decoder file is deployed.
+  ["meshoptimizer/decoder", "/node_modules/meshoptimizer/meshopt_decoder.mjs"],
   // S5-WP19-07: `three` is no longer in the workspace install or lock graph, so the former
   // `three`, `three/webgpu`, `three/tsl` and `three/addons/*` mappings pointed at missing files.
   ["tslib", "/node_modules/.pnpm/tslib@2.8.1/node_modules/tslib/tslib.es6.mjs"],

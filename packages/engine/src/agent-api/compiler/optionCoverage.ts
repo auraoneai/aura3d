@@ -16,6 +16,9 @@ import type { postEffectBuilders } from "../nodes/effects.post.js";
 import type { material } from "../nodes/material.js";
 import type { AuraToonOptions } from "../nodes/effects.toon.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
+import type { AuraAntiAliasOptions, AuraShaderPassOptions } from "../nodes/effects.post.js";
+import type { AuraPostChainOptions } from "../post/postChain.js";
+import type { AuraTextureRef } from "../nodes/types.js";
 
 type OptionProbe<T> = <K extends keyof T & string>(
   builder: string, field: K, a: T[K], b: T[K], observation: string
@@ -468,6 +471,26 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   metal("material.metal", "specularIntensity", 0.2, 0.8, "renderItem.material.u_specularFactor"),
   metal("material.metal", "specularColor", "#ff0000", "#00ff00", "renderItem.material.u_specularColorFactor"),
   metal("material.metal", "dispersion", 0.1, 0.8, "renderItem.material.u_dispersion"),
+  // three.js r187 parity (s04): per-material render state, lowered by compiler/materialRenderState.ts.
+  pbr("material.pbr", "depthTest", true, false, "renderItem.material.renderState.depthTest"),
+  pbr("material.pbr", "depthFunc", "less-equal", "always", "renderItem.material.renderState.depthCompareV2"),
+  pbr("material.pbr", "polygonOffset", { factor: -1, units: -1 }, { factor: -2, units: -4 }, "renderItem.material.renderState.polygonOffset"),
+  pbr("material.pbr", "colorWrite", true, [true, false, true, true], "renderItem.material.renderState.colorWrite"),
+  pbr("material.pbr", "stencil", { ref: 1, zPass: "replace" }, { func: "equal", ref: 2 }, "renderItem.material.renderState.stencil"),
+  pbr("material.pbr", "blendEquation", { src: "one", dst: "one" }, { equation: "reverse-subtract", src: "one", dst: "one" }, "renderItem.material.renderState.blendMode"),
+  metal("material.metal", "depthTest", true, false, "renderItem.material.renderState.depthTest"),
+  metal("material.metal", "depthFunc", "less-equal", "always", "renderItem.material.renderState.depthCompareV2"),
+  metal("material.metal", "polygonOffset", { factor: -1, units: -1 }, { factor: -2, units: -4 }, "renderItem.material.renderState.polygonOffset"),
+  metal("material.metal", "colorWrite", true, [true, false, true, true], "renderItem.material.renderState.colorWrite"),
+  metal("material.metal", "stencil", { ref: 1, zPass: "replace" }, { func: "equal", ref: 2 }, "renderItem.material.renderState.stencil"),
+  metal("material.metal", "blendEquation", { src: "one", dst: "one" }, { equation: "reverse-subtract", src: "one", dst: "one" }, "renderItem.material.renderState.blendMode"),
+  pbr("material.pbr", "flatShading", false, true, "renderItem.material.u_flatShading"),
+  metal("material.metal", "flatShading", false, true, "renderItem.material.u_flatShading"),
+  customMaterial("material.custom", "depthFunc", "less-equal", "always", "custom.depthFunc"),
+  customMaterial("material.custom", "polygonOffset", { factor: -1, units: -1 }, { factor: -2, units: -4 }, "custom.polygonOffset"),
+  customMaterial("material.custom", "colorWrite", true, [true, false, true, true], "custom.colorWrite"),
+  customMaterial("material.custom", "stencil", { ref: 1, zPass: "replace" }, { func: "equal", ref: 2 }, "custom.stencil"),
+  customMaterial("material.custom", "blendEquation", { src: "one", dst: "one" }, { equation: "reverse-subtract", src: "one", dst: "one" }, "custom.blendEquation"),
   bloom("effects.bloom", "color", "#ff0000", "#00ff00", "bloom.v2.tint"),
   model("model", "position", [0, 0, 0], [2, 1, -1], "model.matrix"),
   model("model", "rotation", [0, 0, 0], [0, 1.2, 0], "model.matrix"),
@@ -522,6 +545,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   model("model", "variant", "paint", "rubber", "actor.material.name"),
   model("model", "wrinkle", { bindings: [{ target: "Cube-morph-1", amount: 1 }] }, { bindings: [{ target: "Cube-morph-1", amount: 2 }] }, "actor.renderItem.wrinkleStrength"),
   model("model", "physics", { type: "static", shape: "box", halfExtents: [1, 1, 1] }, { type: "dynamic", shape: "box", halfExtents: [1, 1, 1], mass: 2 }, "actor.physicsBodies"),
+  model("model", "embeddedLights", false, true, "actor.embeddedLights"),
   modelInstances("instances.model", "castShadow", true, false, "actor.renderItem.castShadow"),
   modelInstances("instances.model", "receiveShadow", true, false, "actor.renderItem.receiveShadow"),
   modelInstances("instances.model", "frustumCulled", true, false, "actor.renderItem.frustumCulled"),
@@ -553,6 +577,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   modelInstancesIgnored("instances.model", "chunkSize", 16, 64, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"chunkSize\" is reported as OPTION_IGNORED; remove it"),
   modelInstancesIgnored("instances.model", "shadowLod", "none", "impostor", "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"shadowLod\" is reported as OPTION_IGNORED; remove it or use castShadow"),
   modelInstancesIgnored("instances.model", "impostor", "none", probeImpostor, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"impostor\" is reported as OPTION_IGNORED; remove it"),
+  modelInstancesIgnored("instances.model", "embeddedLights", false, true, "actor.option-ignored", "the lights inside a model file are placed once per model, so instances.model \"embeddedLights\" is reported as OPTION_IGNORED; remove it, or use the lights option for one point light per instance"),
   // S5-WP19-04: fields scene fog never reads are recorded as OPTION_IGNORED (an `option-ignored`
   // degradation; strict mounts throw).
   fogIgnored("effects.fog", "alphaOverLife", [1, 0], [0, 1], "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"alphaOverLife\" (it is reported as OPTION_IGNORED)"),
@@ -824,7 +849,178 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
     probeValueA: { widthSegments: 2 }, probeValueB: { radius: 2 }, ownerPrd: 19,
     disposition: "unsupported", observation: "primitive.unsupportedParams",
     reason: "plane dimensions are controlled by size; use widthSegments or heightSegments for tessellation"
-  }
+  },
+  // docs/api/parity-geometry-scene-graph.md: the cone builder's documented options reach the compiled primitive.
+  { builder: "primitives.cone", field: "name", probeValueA: "cone-a", probeValueB: "cone-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
+  { builder: "primitives.cone", field: "material", probeValueA: aMaterial, probeValueB: bMaterial, ownerPrd: 19, disposition: "runtime", observation: "primitive.material.color" },
+  { builder: "primitives.cone", field: "size", probeValueA: 1, probeValueB: 2, ownerPrd: 19, disposition: "runtime", observation: "primitive.size" },
+  { builder: "primitives.cone", field: "position", probeValueA: [0, 0, 0], probeValueB: [2, 1, -1], ownerPrd: 19, disposition: "runtime", observation: "primitive.size" },
+  { builder: "primitives.cone", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "primitive.coneBaseWidth" },
+  // instances.mesh(geometry, material, count): the documented `{ primitive, params }` geometry input selects and shapes the instanced mesh.
+  { builder: "instances.mesh", field: "primitive", probeValueA: "cone", probeValueB: "box", ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" },
+  { builder: "instances.mesh", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" },
+  // three.js r187 parity (s09): `shadowSide` lowers to the cull mode of the shadow pass (compiler/materialRenderState.ts).
+  pbr("material.pbr", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
+  metal("material.metal", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
+  customMaterial("material.custom", "shadowSide", "front", "back", "custom.shadowSide"),
+  // docs/api/parity-geometry-scene-graph.md (curves and shapes): a shape outline reaches the compiled flat and extruded meshes.
+  { builder: "primitives.shape", field: "name", probeValueA: "shape-a", probeValueB: "shape-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
+  { builder: "primitives.shape", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]] }, probeValueB: { shape: [[0, 0], [4, 0], [4, 1], [0, 1]] }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" },
+  { builder: "primitives.extrude", field: "name", probeValueA: "extrude-a", probeValueB: "extrude-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
+  { builder: "primitives.extrude", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 0.5, bevelEnabled: false }, probeValueB: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 2, bevelEnabled: false }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" },
+  // docs/api/parity-lights-shadows.md: the spot light and the classic material the page's examples build.
+  { builder: "lights.spot", field: "position", probeValueA: [1, 2, 3], probeValueB: [3, 2, 1], ownerPrd: 19, disposition: "runtime", observation: "light.position" },
+  { builder: "lights.spot", field: "target", probeValueA: [0, 0, 0], probeValueB: [1, 0, 0], ownerPrd: 19, disposition: "runtime", observation: "light.direction" },
+  { builder: "lights.spot", field: "angle", probeValueA: 0.3, probeValueB: 0.6, ownerPrd: 19, disposition: "runtime", observation: "light.spotAngle" },
+  { builder: "lights.spot", field: "shadow", probeValueA: false, probeValueB: true, ownerPrd: 19, disposition: "runtime", observation: "light.shadow" },
+  { builder: "material.lambert", field: "shadowSide", probeValueA: "front", probeValueB: "back", ownerPrd: 19, disposition: "runtime", observation: "classic.shadowCullMode" }
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);
+
+/**
+ * docs/api/parity-shading-models.md (three.js r187 parity): the classic shading models lower to a compiled
+ * `material.custom` program. Each row names what the option changes on that compiled material: a uniform
+ * (`classicMaterial.uniform.<name>`), the texture bound after the asset loads (`classicMaterial.texture.<name>`), the
+ * generated GLSL (`classicMaterial.fragment`) or render state (`classicMaterial.cullMode`, `classicMaterial.blend`).
+ * tests/unit/parity-shading/option-probes.test.ts exercises every row against that consumer.
+ */
+export const CLASSIC_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
+  { builder: "material.basic", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clColor" },
+  { builder: "material.basic", field: "map", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clMap" },
+  { builder: "material.basic", field: "transparent", probeValueA: false, probeValueB: true, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.blend" },
+  { builder: "material.basic", field: "texCoords", probeValueA: { map: 0 }, probeValueB: { map: 1 }, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.basic", field: "side", probeValueA: "front", probeValueB: "double", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.cullMode" },
+  { builder: "material.basic", field: "refractionRatio", probeValueA: 0.9, probeValueB: 0.5, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clRefractionRatio" },
+  { builder: "material.basic", field: "reflectivity", probeValueA: 0.2, probeValueB: 0.8, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clReflectivity" },
+  { builder: "material.basic", field: "lightMapIntensity", probeValueA: 0.5, probeValueB: 2, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clLightMapIntensity" },
+  { builder: "material.basic", field: "lightMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clLightMap" },
+  { builder: "material.basic", field: "envMapMode", probeValueA: "reflection", probeValueB: "refraction", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.basic", field: "envMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clEnvMap" },
+  { builder: "material.basic", field: "combine", probeValueA: "mix", probeValueB: "add", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.basic", field: "aoMapIntensity", probeValueA: 0.25, probeValueB: 0.75, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clAoMapIntensity" },
+  { builder: "material.basic", field: "aoMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clAoMap" },
+  { builder: "material.basic", field: "alphaTest", probeValueA: 0.25, probeValueB: 0.5, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clAlphaTest" },
+  { builder: "material.basic", field: "alphaMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clAlphaMap" },
+  { builder: "material.lambert", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clColor" },
+  { builder: "material.lambert", field: "side", probeValueA: "front", probeValueB: "double", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.cullMode" },
+  { builder: "material.lambert", field: "shader", probeValueA: { glsl: { fragment: { color: "diffuseColor.rgb *= 0.25;" } }, wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * 0.25, diffuseColor.a);" } } }, probeValueB: { glsl: { fragment: { color: "diffuseColor.rgb *= 0.75;" } }, wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * 0.75, diffuseColor.a);" } } }, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.lambert", field: "normalMapType", probeValueA: "tangent", probeValueB: "object", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.lambert", field: "normalMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clNormalMap" },
+  { builder: "material.lambert", field: "emissiveMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clEmissiveMap" },
+  { builder: "material.lambert", field: "emissiveIntensity", probeValueA: 0.5, probeValueB: 2, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clEmissiveIntensity" },
+  { builder: "material.lambert", field: "emissive", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clEmissive" },
+  { builder: "material.lambert", field: "displacementScale", probeValueA: 0.25, probeValueB: 0.75, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clDisplacementScale" },
+  { builder: "material.lambert", field: "displacementMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clDisplacementMap" },
+  { builder: "material.lambert", field: "displacementBias", probeValueA: -0.25, probeValueB: 0.25, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clDisplacementBias" },
+  { builder: "material.lambert", field: "bumpScale", probeValueA: 0.25, probeValueB: 0.75, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clBumpScale" },
+  { builder: "material.lambert", field: "bumpMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clBumpMap" },
+  { builder: "material.phong", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clColor" },
+  { builder: "material.phong", field: "specular", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clSpecular" },
+  { builder: "material.phong", field: "shininess", probeValueA: 12, probeValueB: 80, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clShininess" },
+  { builder: "material.phong", field: "shader", probeValueA: { glsl: { fragment: { color: "diffuseColor.rgb *= 0.25;" } }, wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * 0.25, diffuseColor.a);" } } }, probeValueB: { glsl: { fragment: { color: "diffuseColor.rgb *= 0.75;" } }, wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * 0.75, diffuseColor.a);" } } }, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.phong", field: "reflectivity", probeValueA: 0.2, probeValueB: 0.8, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clReflectivity" },
+  { builder: "material.phong", field: "normalScale", probeValueA: 0.5, probeValueB: 1.5, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_clNormalScale" },
+  { builder: "material.phong", field: "normalMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clNormalMap" },
+  { builder: "material.phong", field: "envMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clEnvMap" },
+  { builder: "material.phong", field: "combine", probeValueA: "mix", probeValueB: "add", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.toon", field: "steps", probeValueA: 2, probeValueB: 5, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_toonSteps" },
+  { builder: "material.toon", field: "shadowColor", probeValueA: "#200000", probeValueB: "#002000", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_toonShadowColor" },
+  { builder: "material.toon", field: "rim", probeValueA: { color: "#ff0000" }, probeValueB: { color: "#00ff00" }, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_toonRimColor" },
+  { builder: "material.toon", field: "map", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clMap" },
+  { builder: "material.toon", field: "gradientMapFilter", probeValueA: "nearest", probeValueB: "linear", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.fragment" },
+  { builder: "material.toon", field: "gradientMap", probeValueA: probeMapA, probeValueB: probeMapB, ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.texture.u_clGradientMap" },
+  { builder: "material.toon", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classicMaterial.uniform.u_toonColor" }
+];
+
+registerOptionCoverage(CLASSIC_MATERIAL_OPTION_ROWS);
+
+// three.js r187 parity (s10, docs/api/parity-postprocessing.md): every option of `effects.shaderPass` and
+// `effects.chain` reaches the post-pass descriptor the renderer runs. Probe values are plain data: a texture is
+// named by a handle-shaped literal, so nothing is allocated when this module loads.
+const shaderPass = forOptions<AuraShaderPassOptions>();
+// `effects.antiAlias` inherits the whole effect-node field bag; `mode` is the option it documents and the post
+// chain reads, so the probe type is narrowed to it.
+const antiAliasMode = forOptions<Pick<AuraAntiAliasOptions, "mode">>();
+const postChain = forOptions<AuraPostChainOptions>();
+const PROBE_PASS_GLSL_A = "void main() { outColor = texture(u_color, v_uv); }";
+const PROBE_PASS_GLSL_B = "void main() { outColor = texture(u_color, v_uv).bgra; }";
+const probePassTexture = (id: string): AuraTextureRef => ({ kind: "aura-texture-ref", id }) as unknown as AuraTextureRef;
+const S10_POST_ROWS: OptionCoverageRow[] = [
+  shaderPass("effects.shaderPass", "name", "probe-pass-a", "probe-pass-b", "shaderPass.descriptor.id"),
+  shaderPass("effects.shaderPass", "glsl", PROBE_PASS_GLSL_A, PROBE_PASS_GLSL_B, "shaderPass.descriptor.fragment.glsl"),
+  shaderPass("effects.shaderPass", "fragment", { glsl: PROBE_PASS_GLSL_A }, { glsl: PROBE_PASS_GLSL_B }, "shaderPass.descriptor.fragment.glsl"),
+  shaderPass("effects.shaderPass", "wgsl", "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }", "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(0.5); }", "shaderPass.descriptor.fragment.wgsl"),
+  shaderPass("effects.shaderPass", "uniforms", { u_amount: 0.25 }, { u_amount: 0.75 }, "shaderPass.descriptor.uniforms"),
+  shaderPass("effects.shaderPass", "textures", { u_noise: probePassTexture("probe-a") }, { u_dirt: probePassTexture("probe-b") }, "shaderPass.descriptor.textures"),
+  shaderPass("effects.shaderPass", "inputs", ["color"], ["color", "depth"], "shaderPass.descriptor.inputs"),
+  shaderPass("effects.shaderPass", "insertAt", "before-tonemap", "after-tonemap", "shaderPass.descriptor.insertAt"),
+  shaderPass("effects.shaderPass", "order", "before-bloom", "after-tonemap", "shaderPass.descriptor.order"),
+  shaderPass("effects.shaderPass", "enabled", true, false, "shaderPass.descriptor.enabled"),
+  shaderPass("effects.shaderPass", "saveAs", "probe-scene", ["probe-a", "probe-b"], "shaderPass.descriptor.saveAs"),
+  shaderPass("effects.shaderPass", "source", "probe-scene", "probe-glow", "shaderPass.descriptor.source"),
+  shaderPass("effects.shaderPass", "reads", { u_scene: "probe-scene" }, { u_scene: "probe-glow" }, "shaderPass.descriptor.reads"),
+  shaderPass("effects.shaderPass", "swap", true, false, "shaderPass.descriptor.swap"),
+  shaderPass("effects.shaderPass", "scale", 0.5, 0.25, "shaderPass.descriptor.scale"),
+  shaderPass("effects.shaderPass", "mask", { buffer: "probe-near" }, { buffer: "probe-far", invert: true, opacity: 0.5 }, "shaderPass.descriptor.mask"),
+  shaderPass("effects.shaderPass", "outputs", ["probe-normals"], ["probe-normals", { name: "probe-ids", format: "rgba8" }], "shaderPass.descriptor.outputs"),
+  antiAliasMode("effects.antiAlias", "mode", "smaa", "off", "antiAlias.resolved.mode"),
+  postChain("effects.chain", "name", "probe-chain-a", "probe-chain-b", "postChain.descriptors.id"),
+  postChain("effects.chain", "insertAt", "before-tonemap", "after-tonemap", "postChain.descriptors.insertAt"),
+  postChain("effects.chain", "passes",
+    [{ name: "probe-a", insertAt: "after-tonemap", fragment: { glsl: PROBE_PASS_GLSL_A } }],
+    [{ name: "probe-b", insertAt: "after-tonemap", fragment: { glsl: PROBE_PASS_GLSL_B } }, { name: "probe-c", insertAt: "after-tonemap", fragment: { glsl: PROBE_PASS_GLSL_A } }],
+    "postChain.descriptors.id"),
+  postChain("effects.chain", "order", 500, 900, "postChain.descriptors.order"),
+  postChain("effects.chain", "enabled", true, false, "postChain.descriptors.enabled")
+];
+OPTION_COVERAGE_ROWS.push(...S10_POST_ROWS);
+registerOptionCoverage(S10_POST_ROWS);
+
+/**
+ * docs/api/parity-tsl-webgpu.md (three.js r187 parity): `material.node` lowers a TSL node tree to a compiled
+ * `material.custom` program with paired GLSL and WGSL stages. Each row names what the option changes on that compiled
+ * material: the generated shader text of one stage (`nodeMaterial.glsl.fragment`, `nodeMaterial.glsl.vertex`,
+ * `nodeMaterial.wgsl.fragment`) or render state (`nodeMaterial.blend`, `nodeMaterial.blendMode`,
+ * `nodeMaterial.depthWrite`, `nodeMaterial.depthTest`, `nodeMaterial.cullMode`), or whether the material registered a
+ * shadow depth program of its own (`nodeMaterial.customDepthProgram`). The probe values are plain numbers
+ * and arrays, which a node slot accepts as constants. tests/unit/parity/tsl-option-probes.test.ts exercises every row
+ * against that consumer.
+ */
+const nodeMaterialOption = forOptions<import("../nodes/tsl/emit.js").TslMaterialNodeOptions>();
+
+export const NODE_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
+  nodeMaterialOption("material.node", "colorNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "emissiveNode", [0.5, 0, 0], [0, 0.5, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "opacityNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "positionNode", [0, 0, 0], [0, 1, 0], "nodeMaterial.glsl.vertex"),
+  // The three lit slots select the shader graph adapter's metallic-roughness program.
+  nodeMaterialOption("material.node", "normalNode", [0, 0, 1], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "roughnessNode", 0.2, 0.8, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "metalnessNode", 0, 1, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "alphaTest", 0.25, 0.5, "nodeMaterial.glsl.fragment"),
+  // "wgsl" builds a tree the shader graph accepts through the graph adapter, whose WGSL differs from the direct emitter's.
+  nodeMaterialOption("material.node", "backend", "glsl", "wgsl", "nodeMaterial.wgsl.fragment"),
+  nodeMaterialOption("material.node", "transparent", false, true, "nodeMaterial.blend"),
+  nodeMaterialOption("material.node", "depthWrite", true, false, "nodeMaterial.depthWrite"),
+  nodeMaterialOption("material.node", "depthTest", true, false, "nodeMaterial.depthTest"),
+  nodeMaterialOption("material.node", "side", "front", "double", "nodeMaterial.cullMode"),
+  nodeMaterialOption("material.node", "blending", "additive", "multiply", "nodeMaterial.blendMode"),
+  // Scene fog is mixed in by a wrapper in GLSL and by a function in WGSL; the row observes the WGSL stage.
+  nodeMaterialOption("material.node", "fog", false, true, "nodeMaterial.wgsl.fragment"),
+  nodeMaterialOption("material.node", "defines", { A3D_NODE_PROBE: 1 }, { A3D_NODE_PROBE: 2 }, "nodeMaterial.glsl.fragment"),
+  // With `true` the material registers a depth program that runs its own vertex stage in the shadow pass.
+  nodeMaterialOption("material.node", "castShadow", false, true, "nodeMaterial.customDepthProgram")
+];
+
+registerOptionCoverage(NODE_MATERIAL_OPTION_ROWS);
+
+// docs/api/parity-tsl-webgpu.md shows a sphere that casts the shadow of its displaced node material. The sphere's own
+// `castShadow` reaches its render item, as the plane's and the box's do. The row is appended to the main list so the
+// generic consumer test in tests/unit/agent-api/option-coverage.test.ts exercises it.
+// A literal row, like the other `primitives.sphere` rows: the typed helper would enrol every primitive option for the sphere.
+const NODE_MATERIAL_DOC_PRIMITIVE_ROWS: OptionCoverageRow[] = [
+  { builder: "primitives.sphere", field: "castShadow", probeValueA: false, probeValueB: true, ownerPrd: 19, disposition: "runtime", observation: "primitive.castShadow" }
+];
+OPTION_COVERAGE_ROWS.push(...NODE_MATERIAL_DOC_PRIMITIVE_ROWS);
+registerOptionCoverage(NODE_MATERIAL_DOC_PRIMITIVE_ROWS);

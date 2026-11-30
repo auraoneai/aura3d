@@ -43,16 +43,26 @@ export const GAME_VISUAL_CATEGORY_LIST = [
   "overall_visual_quality"
 ] as const;
 
+/**
+ * One of the 27 categories a game's look is scored on in review (lighting, shadows, camera, typography and so
+ * on). An art direction names its most important ones in `criticalCategories`.
+ */
 export type GameVisualCategory = (typeof GAME_VISUAL_CATEGORY_LIST)[number];
 
+/** Every `GameGenre` value as a list, for validation and for building a picker. */
 export const GAME_GENRES = [
   "fighting", "falling-blocks", "platformer", "racing", "golf-physics", "lander", "twin-stick",
   "orbital-puzzle", "vehicle-delivery", "rhythm-runner", "mech-fighting", "pinball", "basketball",
   "stealth", "underwater-salvage", "flight", "billiards", "arena-shooter", "maze-arcade"
 ] as const;
 
+/** Every `RebuildTier` value as a list. */
 export const REBUILD_TIERS = ["S-presentation", "S-world", "F"] as const;
 
+/**
+ * What a model is for in the game. The four leading roles (`hero`, `character`, `vehicle`, `enemy`) are held to
+ * stricter rules by `defineArtDirection`: they must set `minTriangles` and may not use the `"BC"` texture set.
+ */
 export type AssetRole = "hero" | "character" | "vehicle" | "enemy" | "world" | "prop" | "set-dressing" | "backdrop";
 
 const ROLES_REQUIRING_TRIANGLE_FLOOR: readonly AssetRole[] = ["hero", "character", "vehicle", "enemy"];
@@ -63,6 +73,10 @@ const QUALITY_TIERS: readonly AuraQualityTier[] = ["low", "medium", "high", "ult
 const TEXTURE_SIZES = [512, 1024, 2048, 4096] as const;
 const STANDIN_REQUEST = /^R-14-\d{2}$/;
 
+/**
+ * One visual reference an art direction is built from. All four fields are required, and `why` must say in at
+ * least 40 characters which property of the reference the game matches.
+ */
 export interface ArtReference {
   readonly file: string;
   readonly source: string;
@@ -70,26 +84,53 @@ export interface ArtReference {
   readonly why: string;
 }
 
+/**
+ * One model the game mounts and the limits it must stay within. `assetKey` is the model's id in the asset
+ * manifest; the audit compares mounted models against these entries by that key.
+ */
 export interface ArtAssetRole {
+  /** What the model is for. The four leading roles carry stricter rules; see `AssetRole`. */
   readonly role: AssetRole;
   readonly assetKey: string;
   readonly kit?: (typeof KITS)[number];
+  /** Triangle budget for the model. Must be positive. */
   readonly maxTriangles: number;
+  /**
+   * Lowest triangle count the model may have. Required for hero, character, vehicle and enemy roles, where it must
+   * be at least 2,000 (except in a billiards game).
+   */
   readonly minTriangles?: number;
   readonly textureSet: (typeof TEXTURE_SETS)[number];
+  /** Largest texture edge in pixels: 512, 1024, 2048 or 4096. */
   readonly maxTextureSize: (typeof TEXTURE_SIZES)[number];
   readonly targetTexelDensity?: number;
+  /** Names of the animation clips the model must carry. When present, the list may not be empty. */
   readonly animated?: { readonly clips: readonly string[] };
 }
 
+/**
+ * How the scene is lit: one shadow-casting key light, image-based fill, a capped number of extra lights, the
+ * environment and the exposure.
+ */
 export interface ArtLightingDesign {
+  /** The key light: its type, its colour temperature in kelvin, and `shadow: true` (the key must cast shadows). */
   readonly key: { readonly type: "directional" | "spot" | "rect"; readonly colorTemperatureK: number; readonly shadow: true };
+  /** Where fill light comes from: the environment map alone, or the environment plus bounce. An ambient light is not allowed. */
   readonly fill: "ibl" | "ibl+bounce";
+  /** How many lights besides the key the scene may mount, 0 to 6. */
   readonly practicals: number;
+  /**
+   * The environment: an optional HDRI or preset name, and what the background shows (`hdri`, `sky` or `enclosed`). Only `background` is validated.
+   */
   readonly environment: { readonly hdri?: string; readonly preset?: string; readonly background: "hdri" | "sky" | "enclosed" };
+  /** Exposure compensation in stops. */
   readonly exposureEV: number;
 }
 
+/**
+ * How the camera frames the player: the camera rig, how tall the subject appears as a fraction of the screen
+ * height (`[min, max]`, each 0 to 1), the field of view range in degrees and the supported phone orientation.
+ */
 export interface ArtFraming {
   readonly rig: (typeof RIGS)[number];
   readonly subjectHeightFraction: readonly [min: number, max: number];
@@ -97,26 +138,65 @@ export interface ArtFraming {
   readonly mobile: "landscape" | "portrait" | "both";
 }
 
+/**
+ * The written art direction of one game: what it should look and sound like, which models it uses and within
+ * what limits, and its per-tier budgets. It is authored by hand, checked by `defineArtDirection` and compared
+ * with the running scene by `auditArtDirection`.
+ */
 export interface GameArtDirection {
+  /** The game's route id. */
   readonly id: string;
   readonly genre: GameGenre;
+  /** One sentence, at most 140 characters, saying what the player is doing and where. */
   readonly fantasy: string;
   readonly rebuildTier: RebuildTier;
   readonly wave: 0 | 1 | 2 | 3 | 4;
+  /** At least three visual references. */
   readonly references: readonly ArtReference[];
+  /** The colours of the game: a non-empty list of primary colours, one accent, and optionally a colour kept for objectives. */
   readonly palette: { readonly primary: readonly string[]; readonly accent: string; readonly reservedObjective?: string };
   readonly lighting: ArtLightingDesign;
   readonly framing: ArtFraming;
+  /** Every model the scene mounts. A mounted model that is missing here fails the audit. */
   readonly assets: readonly ArtAssetRole[];
+  /** The visual effect each game event triggers. */
   readonly vfx: readonly { readonly event: string; readonly kind: string; readonly flipbook?: string }[];
+  /** The sound cue each game event triggers and how many recorded variants it has (at least 1). */
   readonly audio: readonly { readonly event: string; readonly cue: string; readonly variants: number }[];
+  /** The one visual idea the game keeps on every quality tier. */
   readonly signatureEffect: string;
+  /**
+   * Temporary substitutes for assets or features not yet delivered: what is substituted, the file that does it, a
+   * tracking id of the form `R-14-NN`, and when to remove it.
+   */
   readonly standIns?: readonly { readonly feature: string; readonly file: string; readonly request: string; readonly removeWhen: string }[];
+  /** The visual categories this game is judged hardest on. At least one. */
   readonly criticalCategories: readonly GameVisualCategory[];
+  /**
+   * Budgets per quality tier (`low`, `medium`, `high`, `ultra`): particle count, shadow map size (a power of two),
+   * shadow cascades (at least 1) and the largest texture size.
+   */
   readonly tiers: Readonly<Record<AuraQualityTier, { readonly particles: number; readonly shadowMap: number; readonly cascades: number; readonly textureMax: 1024 | 2048 | 4096 }>>;
 }
 
-/** Thrown by `defineArtDirection`; carries every violation found. */
+/**
+ * Thrown by `defineArtDirection`; carries every violation found.
+ * The message lists every violation, one per line, and `violations` holds the same sentences as an array.
+ * @example
+ * ```ts
+ * import { AuraArtDirectionError, defineArtDirection, type GameArtDirection } from "@aura3d/engine/game/art";
+ *
+ * export function checkDirection(direction: GameArtDirection): readonly string[] {
+ *   try {
+ *     defineArtDirection(direction);
+ *     return [];
+ *   } catch (error) {
+ *     if (error instanceof AuraArtDirectionError) return error.violations; // one sentence per problem
+ *     throw error;
+ *   }
+ * }
+ * ```
+ */
 export class AuraArtDirectionError extends Error {
   readonly violations: readonly string[];
   constructor(violations: readonly string[]) {
@@ -142,6 +222,21 @@ function isPowerOfTwo(n: number): boolean {
  * `minTriangles` (≥ 2,000 except billiards) and a texture set other than `BC`;
  * `standIns[].request` matches `R-14-NN`. Scene-level rules (ambient light,
  * shadowed-light count, unlit cards) are enforced by `auditArtDirection`.
+ * @example
+ * ```ts
+ * import { defineArtDirection } from "@aura3d/engine/game/art";
+ * const why = "Low warm sun over open water with island silhouettes, the mood and key direction we match";
+ * const tier = { particles: 800, shadowMap: 2048, cascades: 3, textureMax: 2048 } as const;
+ * export default defineArtDirection({
+ *   id: "patrol-wing", genre: "flight", rebuildTier: "S-world", wave: 3, fantasy: "Evening coastal patrol over island cliffs.",
+ *   references: ["sunset-ocean", "aircraft", "ring-gates"].map((name) => ({ file: `references/${name}.json`, source: "in-house study", licence: "reference-only", why })),
+ *   palette: { primary: ["#0d2237", "#d98e4a"], accent: "#ffb454" }, signatureEffect: "Golden-hour sun over the ocean", criticalCategories: ["camera"],
+ *   lighting: { key: { type: "directional", colorTemperatureK: 3200, shadow: true }, fill: "ibl", practicals: 2, environment: { background: "hdri" }, exposureEV: 0.1 },
+ *   framing: { rig: "flight", subjectHeightFraction: [0.12, 0.3], fovDeg: [65, 73], mobile: "landscape" }, vfx: [{ event: "ring-pass", kind: "ring" }],
+ *   assets: [{ role: "vehicle", assetKey: "plane", minTriangles: 2000, maxTriangles: 30000, textureSet: "BC+N", maxTextureSize: 2048 }], audio: [{ event: "ring-clear", cue: "gate-chime", variants: 2 }],
+ *   tiers: { low: { ...tier, particles: 400, shadowMap: 1024 }, medium: tier, high: tier, ultra: { ...tier, shadowMap: 4096 } }
+ * });
+ * ```
  */
 export function defineArtDirection(direction: GameArtDirection): GameArtDirection {
   const violations: string[] = [];

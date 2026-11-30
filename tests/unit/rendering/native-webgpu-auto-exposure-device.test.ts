@@ -313,7 +313,7 @@ describe("native WebGPU auto exposure device integration", () => {
       enabled: context => { seen.push(context.postScopeId); return true; },
       fragment: { glsl: "void main() {}", wgsl: "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }" } });
     const second = registerPostPass({ id: "exposure-scope-second", owner: "prd03", flag: "A3D_QR_POST", insertAt: "before-tonemap", space: "linear-hdr",
-      inputs: ["color"], gpuOnly: true, postScopeMatches: scope => scope === secondScope, fragment: { glsl: "void main() {}" } });
+      inputs: ["color"], gpuOnly: true, postScopeMatches: scope => scope === secondScope, fragment: { glsl: "struct Lobe { float weight; }; void main() {}" } });
     try {
       const token = postDiagnostics.begin(firstScope, "main", 1);
       f.device.presentLdrPostprocess(f.source, { outputTarget: f.output, autoExposure: {}, passes: [],

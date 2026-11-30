@@ -18,7 +18,7 @@ import { shotTimeline } from "../ShotTimeline.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
-export const animation = lazyNamespace(() => ({
+export const animation = /* @__PURE__ */ lazyNamespace(() => ({
   episodePlan: createPromptAnimationEpisodePlan,
   storyBible: createPromptAnimationStoryBible,
   storyboard: definePromptAnimationStoryboard,

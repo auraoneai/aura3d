@@ -65,7 +65,7 @@ const variants: Variant[] = [
   // Canopies only: roughness 1 (the bench uses 0.85) and one flat colour instead of per-instance colours, in both libraries.
   ...["aura", "three"].flatMap((lib) => ["rough1", "plain", "rough1:plain"].map((t) => `forest:${lib}:linear:noshadow:nofog:canopies:${t}`))
     .map((id) => ({ id, frames: 4, group: "forest" as const })),
-  // The Aura cone mesh has radius 1, so the bench's size [1.8, 2.2, 1.8] is a canopy of radius 1.8; three's cone has radius 0.9. r09 = size [0.9, 2.2, 0.9].
+  // The recorded rows used a cone mesh of radius 1 (the harness pins it with params.radius 1; the unit cone has radius 0.5 now), so the bench's size [1.8, 2.2, 1.8] is a canopy of radius 1.8; three's cone has radius 0.9. r09 = size [0.9, 2.2, 0.9].
   ...["forest:aura:linear:noshadow:nofog:canopies:r09:cone7", "forest:aura:linear:shadow:fog:r09:cone7", "forest:aura:css:shadow:fog:r09:cone7", "forest:aura:linear:noshadow:nofog:r09:cone7", "forest:aura:linear:noshadow:nofog", "forest:three:linear:noshadow:nofog"]
     .map((id) => ({ id, frames: 4, group: "forest" as const })),
   // Canopies with the cone's true dimensions in the mesh (size [1, 1, 1]): the vertex normals are then the true ones, whereas size

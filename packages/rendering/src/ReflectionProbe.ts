@@ -112,32 +112,73 @@ export class CubeCameraReflectionCapture {
 
   capture(renderFace: CubeCameraReflectionFaceRenderer): CubeCameraReflectionCaptureResult {
     this.assertAlive();
-    const projectionMatrix = perspectiveMatrix(Math.PI / 2, 1, this.near, this.far);
     const facePixels: Uint8Array[] = [];
-
-    for (const [index, descriptor] of CUBE_CAMERA_FACES.entries()) {
-      const target = this.targets[index]!;
-      const targetPosition = add3(this.probe.position, descriptor.direction);
-      const viewMatrix = lookAtMatrix(this.probe.position, targetPosition, descriptor.up);
-      this.device.beginFrame(this.resolution, this.resolution);
-      this.device.setRenderTarget(target);
-      if (this.device.clearRenderTarget) this.device.clearRenderTarget(this.clearColor);
-      else this.device.clear(this.clearColor);
-      this.device.endFrame();
-      renderFace({
-        index,
-        ...descriptor,
-        position: this.probe.position,
-        viewMatrix,
-        projectionMatrix,
-        viewProjectionMatrix: multiplyMatrix(projectionMatrix, viewMatrix),
-        renderTarget: target
-      });
+    for (let index = 0; index < CUBE_CAMERA_FACES.length; index += 1) {
+      const target = this.renderFaceInto(index, renderFace);
       this.device.setRenderTarget(target);
       facePixels.push(this.device.readPixels(0, 0, this.resolution, this.resolution));
     }
     this.device.setRenderTarget(null);
+    return this.publish(facePixels);
+  }
 
+  /**
+   * The same capture as `capture`, reading each face back asynchronously. Use it on a device that
+   * has no synchronous pixel read (WebGPU); on a device without `readPixelsAsync` it reads
+   * synchronously.
+   *
+   * @example
+   * import { CubeCameraReflectionCapture, Renderer, type RenderItem } from "@aura3d/rendering";
+   *
+   * declare const renderer: Renderer;
+   * declare const items: RenderItem[];
+   * const capture = new CubeCameraReflectionCapture(renderer.device, { id: "probe", position: [0, 1, 0], radius: 50, intensity: 1 });
+   * const result = await capture.captureAsync(face => {
+   *   renderer.render({ renderItems: items, renderTarget: face.renderTarget, cameraPolicy: "require", cameraPosition: face.position },
+   *     { viewProjectionMatrix: face.viewProjectionMatrix });
+   * });
+   */
+  async captureAsync(renderFace: CubeCameraReflectionFaceRenderer): Promise<CubeCameraReflectionCaptureResult> {
+    this.assertAlive();
+    const facePixels: Uint8Array[] = [];
+    for (let index = 0; index < CUBE_CAMERA_FACES.length; index += 1) {
+      const target = this.renderFaceInto(index, renderFace);
+      this.device.setRenderTarget(target);
+      facePixels.push(this.device.readPixelsAsync
+        ? await this.device.readPixelsAsync(0, 0, this.resolution, this.resolution)
+        : this.device.readPixels(0, 0, this.resolution, this.resolution));
+      this.assertAlive();
+    }
+    this.device.setRenderTarget(null);
+    return this.publish(facePixels);
+  }
+
+  /** Clears one face target and lets the caller draw the scene into it. */
+  private renderFaceInto(index: number, renderFace: CubeCameraReflectionFaceRenderer): RenderTarget {
+    const descriptor = CUBE_CAMERA_FACES[index]!;
+    const projectionMatrix = perspectiveMatrix(Math.PI / 2, 1, this.near, this.far);
+    const target = this.targets[index]!;
+    const targetPosition = add3(this.probe.position, descriptor.direction);
+    const viewMatrix = lookAtMatrix(this.probe.position, targetPosition, descriptor.up);
+    this.device.beginFrame(this.resolution, this.resolution);
+    this.device.setRenderTarget(target);
+    if (this.device.clearRenderTarget) this.device.clearRenderTarget(this.clearColor);
+    else this.device.clear(this.clearColor);
+    this.device.endFrame();
+    renderFace({
+      index,
+      ...descriptor,
+      position: this.probe.position,
+      viewMatrix,
+      projectionMatrix,
+      viewProjectionMatrix: multiplyMatrix(projectionMatrix, viewMatrix),
+      renderTarget: target
+    });
+    return target;
+  }
+
+  /** Builds the cube texture and the lighting binding from six faces of pixels. */
+  private publish(facePixels: readonly Uint8Array[]): CubeCameraReflectionCaptureResult {
     const hashes = facePixels.map(hashPixels);
     const changedFaceCount = this.previousFacePixelHashes.length === 0
       ? hashes.length

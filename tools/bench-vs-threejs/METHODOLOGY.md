@@ -1,6 +1,6 @@
 # Benchmark methodology v2
 
-Applies to every results file from the 4.3.7 re-measure onward. The 4.1.2 run (`evidence/vs-threejs/RESULTS.md`, `results.json`) is history and is not edited; `gate.mjs` still reads it.
+Applies to every results file from the 4.3.7 re-measure onward. The sections from "Baseline versions" down were added with the three.js 0.187.0 re-baseline and apply from `results/BASELINE-r187-software-gl.md` onward. The 4.1.2 run (`evidence/vs-threejs/RESULTS.md`, `results.json`) is history and is not edited; `gate.mjs` still reads it.
 
 ## What changed from v1
 
@@ -45,6 +45,88 @@ node tools/bench-vs-threejs/shared/authors/run-authors.mjs --summarize evidence/
 # tests
 pnpm exec vitest run tests/unit/bench-vs-threejs
 ```
+
+## Baseline versions (from the r187 re-baseline)
+
+The comparison baseline is **three.js 0.187.0** (`BENCH_THREE_VERSION` in `harness/build-all.mjs`, and the constant in `full-game/build.mjs` and `tagline/build.mjs`). The default Aura3D version for a published-mode run is 5.7.2 (`BENCH_AURA_VERSION`). `build-all.mjs` reinstalls when a reused work directory holds another version, so a stale three.js is never measured under the new name. The three.js PBR scenes import `HDRLoader`: `RGBELoader` still exists in r187 but is a deprecated subclass of `HDRLoader` (since r180) that logs a warning on every construction, which would count against three.js in the console-warning row.
+
+Apps are built with `--base /`. Each app is served from the root of its own `dist` directory, and the `@aura3d/assets/vite` decoder plugin rejects a relative base.
+
+## Equal scenes
+
+Three scene pairs were not the same scene. From the r187 baseline they are, and each Aura3D scene carries a comment at the line that makes it equal. Every option used exists in the published `@aura3d/engine` 5.7.2 (`shadow.fit` with `center` / `extent` / `depth`, `shadow.mapSize`, `shadow.filter`, and `params` segment counts on `instances.<primitive>`), so the equal scenes build in published mode and in candidate mode alike. The r187 baseline is taken in candidate mode because it is the "before" for changes to the workspace sources, not because an option is missing.
+
+| Scene | What differed | How it is equal now |
+| --- | --- | --- |
+| forest | Canopy width: `instances.cone` uses a unit cone of radius 1, the cylinder and sphere use 0.5, so `size: [1.8, 2.2, 1.8]` gave radius 1.8 where three.js has 0.9 | The r187 baseline was recorded with `params: { radius: 0.5 }` on the cone, a compensation for the library's unit cone of radius 1. The library's unit cone is now radius 0.5 (parity step 7), so the scene no longer passes a radius. The canopies are the same size in both versions of the scene |
+| forest | Tessellation: Aura3D chose its own segment counts for dense instanced nodes (32 / 48 / 256 triangles per canopy / trunk / rock in the camera pass, and coarser shadow proxies of 16, 24 and 64 triangles) against three.js's 14 / 24 / 140 in both passes | `params` with the three.js counts: cone 7 radial segments, cylinder 6, sphere 10 x 8 |
+| forest | Shadows: `shadow: true` fitted two cascades to the camera, so every caster was drawn twice into a shadow map | One 2048 map over a fixed box: `shadow: { mapSize: 2048, filter: "pcf", fit: { center: [0, 0, 0], extent: 45, depth: 140 } }`, the counterpart of three.js's `mapSize` 2048, `left/right/top/bottom` of 45, `near` 1, `far` 140, `PCFShadowMap` |
+| forest | Instance colours: three.js `Color.setHSL(h, s, l)` reads its numbers in the working colour space (linear sRGB); the Aura3D scene passed the same numbers as a CSS `hsl()` string, which is sRGB. Same numbers, two colours | The Aura3D scene computes the same HSL to RGB conversion and passes it as `color(srgb-linear r g b)`. It also drops the rounding to whole degrees and percents the CSS string needed |
+| PBR viewer | Light values tuned by eye: environment 1 and sun 2.5 against three.js's 0.7 and 1.1; bloom threshold 0.85 against 1; `shadow: true` against a 1024 map over a box of half side 6 | Environment 0.7, sun 1.1, bloom threshold 1, `shadow: { mapSize: 1024, filter: "pcf", fit: { center: [0, 0, 0], extent: 6, depth: 30 } }` |
+| PBR viewer | The environment map was never loaded. The scene passed `texture: { type, format, url } as never`, which is not an asset ref, so Aura3D did not request `env.hdr` and lit the truck with its procedural studio fallback | `defineAuraAssets({ studio: { type: "texture", format: "hdr", url: "/env.hdr" } })` and `texture: env.studio`. The server log now shows `env.hdr` requested |
+| one cube | three.js clears to black, Aura3D to its default dark blue | `scene.background = new THREE.Color("#000000")` and `.background("#000000")`. Tone mapping stays at each library's default, so the cube's colour still differs |
+
+**Shadow map size and shadow box are equal on both sides** in the two scenes that set them: forest 2048 with half side 45, PBR viewer 1024 with half side 6. Both use a PCF filter. The skinned-character and game-loop scenes still use `shadow: true` in Aura3D against a fixed box in three.js; they were not part of this pass.
+
+### Forest shadow depth
+
+`fit.depth` (the box's length along the light) was chosen by measurement between 140, unset, and the exact three.js slab (`center` 8.86 units past the origin along the light, `depth` 139, which is `near` 1 to `far` 140 from a light 61.64 units away). Software WebGL2, capture A, `aura-auto` against `three-msaa`:
+
+| `fit` | RMSE to three-msaa | Triangles / frame | Draw calls | Bytes that differ from the exact slab's frame |
+| --- | --- | --- | --- | --- |
+| `depth: 140`, centre at the origin | 0.0553 | 894,121 | 287 | 1,499 of 691,200 (RMSE 0.0008) |
+| depth unset | 0.0555 | 894,121 | 287 | 20,898 of 691,200 (RMSE 0.0023) |
+| exact three.js slab | 0.0553 | 894,121 | 287 | 0 |
+
+Triangle and draw counts do not depend on the depth, and the distance to three.js is the same to three decimals. `depth: 140` is kept because its frame is 14 times closer to the exact slab's than the unset one's, and it needs no off-origin centre derived from the light position. With the depth unset the fitter stretches the range to every caster over the box plus 5%, which changes depth precision and so the shadow edges.
+
+### What stays different after equalisation (library differences, not tuned away)
+
+All software WebGL2, capture A, `aura-auto` against `three-msaa`. The values come from pairs of builds in which both sides were changed the same way.
+
+- **Forest triangles are not equal and should not be forced equal.** Per instance the geometry now matches (trunk 24 triangles, canopy 14) except that Aura3D's UV sphere keeps the 20 degenerate pole triangles three.js drops (160 against 140). Aura3D culls instances against the camera frustum, so at the counted frame its camera pass draws 3,417 of 8,000 trunks, 3,505 of 8,000 canopies and 869 of 2,000 rocks (270,121 triangles) where three.js submits all 10,000 (584,002). Its shadow pass draws 624,000 against 584,000. Total 894,121 against 1,168,002. Culling is a library feature and is left on.
+- **Forest draw calls rose from 11 to 287.** With authored segment `params` the engine assigns no instanced shadow proxy, and without one the depth pass draws batches of 64 instances (125 + 125 + 32 draws). three.js uses 7. Opening the same build with `?shadowfit=current`, which puts every large instanced caster on the per-instance attribute path, gives 8 draws, the same picture, and a frame time within run-to-run noise (729 ms against 787 ms, 6 frames each), so on software WebGL2 the 287 draws are not what the frame time is made of.
+- **Forest picture:** RMSE 0.055 against a noise floor of 0.017, mean luma 154.5 against 147.0. With the fog removed on both sides the RMSE is 0.033 and the lumas 144.1 against 142.0, so fog is the largest single part of what remains. Read from the shader sources and not isolated further: three.js mixes fog in after tone mapping and colour conversion, Aura3D mixes it into the linear colour before tone mapping. The clear colour also differs: `#aab8c4` is rgb(170,184,196), three.js draws exactly that, Aura3D draws rgb(176,190,201). For reference, with fog still on: hemisphere light alone 126.0 against 111.7, sun alone 140.0 against 130.1.
+- **PBR viewer picture:** RMSE 0.075 against a noise floor of 0.013. Mean luma 59.7 against 60.8 looks equal but is two opposite differences cancelling. With bloom removed on both sides Aura3D is brighter: 59.6 against 45.1 over the whole frame. The lit surfaces (the 65.5% of the frame that is not clear colour) read 75.8 against 63.1, and the clear colour `#1a1d24` is drawn as authored, rgb(26,29,36), where three.js's `OutputPass` tone-maps it to rgb(9,11,17) (luma 28.9 against 11.0). three.js's `UnrealBloomPass` at threshold 1 then adds 15.7 luma to the frame as a halo around the truck; Aura3D's bloom at threshold 1 adds 0.1 (0.5 at 0.85, 19.1 at 0), so the halo is absent. With bloom on and one light source at a time, the lit surfaces read 64.1 against 52.3 under the environment alone and 25.3 against 22.5 under the sun alone.
+- **One cube:** RMSE 0.013 against a noise floor of 0.004. The background is black on both sides; what remains is the cube's own colour, with tone mapping left at each library's default as decided.
+
+## Measurements added for local runs
+
+Each app result (`scenes.<scene>.results.<arm>`) carries two more keys, and each scene part one more:
+
+- `memory`: JS heap through CDP (Chromium only), taken after the timing run. `heapMbAfterGc` is `Runtime.getHeapUsage().usedSize` after `HeapProfiler.collectGarbage`. `garbageKbPerFrame` is the median heap growth per frame over the measured frames in which V8 did not collect, minus the growth an empty `page.evaluate` causes (`harnessKbPerCall`, about 1.5 KB). `collectionsDuringRun` counts the frames left out. `heapMbAfterFramesAndGc` is the heap after a second forced collection. `windowKbPerFrame` is (heap after the frames minus heap before) / frames and is kept only for reference: V8 scavenges inside the window once a scene allocates a few hundred KB per frame, so that figure under-reports the heavy cases several times over (one cube, Aura3D: 264 to 267 KB per frame by the median method, and 246 to 278 by the sampling heap profiler once it settles after reading higher in its first one or two windows, against 33 to 48 by the window method). Garbage figures from before this change used a window and are not comparable. A CDP failure is recorded under `memory.failed` and does not fail the app.
+- `firstLoadJs` and `sessionJs`: `files`, `rawBytes` and `gzipBytes` (level 9) of the JS files the browser requested on the first cold load, up to the first frame and through the app's last measurement. Use `sessionJs` for comparisons. Aura3D imports one chunk lazily around its first frame (an embedded environment, 92 to 173 KB gzip), and its request lands before the first frame in some runs and after it in others, so `firstLoadJs` moved by one file in 3 of 24 apps between two runs of the same build.
+- `imageVsThreeMsaa.<arm>`: RMSE over the RGB bytes of the arm's frame and the `three-msaa` frame at the same frame index, on a 0 to 1 scale (`rmseA`, `rmseB`), with both mean lumas. The `three` entry is the noise floor (the same three.js scene without MSAA). It is present when a group measures `three-msaa` next to other arms: group F and the local group L.
+
+The captured frames are also written as PNG, one per scene, arm and capture, to `<reports>/frames/<scene>-<arm>-<a|b>.png` (`shared/glue.ts` returns the PNG and the raw RGB next to the JPEG).
+
+## Running locally
+
+```sh
+# all six scenes, four arms, candidate mode (the workspace sources of this checkout); about 10 minutes on a quiet 64-core machine
+BENCH_WORK=/tmp/bench-parity/work BENCH_REPORTS=/tmp/bench-parity/reports tools/bench-vs-threejs/harness/run-local.sh
+
+# the same thing spelled out
+printf '{ "candidate": true, "gitSha": "%s" }\n' "$(git rev-parse HEAD)" > tools/bench-vs-threejs/candidate.json
+AURA3D_FORCE_SWIFTSHADER=true AURA3D_BROWSER_PROJECT=legacy-chromium BENCH_REPO=$PWD BENCH_WORK=/tmp/bench-parity/work \
+  BENCH_REPORTS=/tmp/bench-parity/reports npx playwright test tests/browser/bench-vs-threejs.spec.ts --project legacy-chromium -g "group L:"
+rm tools/bench-vs-threejs/candidate.json
+
+# merge the parts: results JSON, table, paired-frame contact sheets
+node tools/bench-vs-threejs/harness/collect-local.mjs /tmp/bench-parity/reports tools/bench-vs-threejs/results <label>
+```
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `BENCH_REPO` | Repository root: where `tools/bench-vs-threejs`, `fixtures` and the `candidate.json` marker are read | `/repo` if that directory exists (the container), else the directory Playwright was started in |
+| `BENCH_WORK` | Scratch directory for the npm install and the Vite builds | `/tmp/bench` |
+| `BENCH_REPORTS` | Where scene parts and PNG frames are written | `<BENCH_REPO>/tests/reports/bench-vs-threejs` |
+| `BENCH_SCENES`, `BENCH_LIBS` | Comma lists for group L | all six scenes; `three,three-msaa,aura-auto,aura-production` |
+| `BENCH_AURA_VERSION` | With `run-local.sh`: measure the registry install of that version (published mode) | unset: candidate mode |
+
+With none of these set the spec behaves as before inside the container (`/repo`, `/tmp/bench`). Group L is the only new test; groups A to H keep their line-per-group layout for `tools/remote-acr/run.sh`.
+
+**A local run is software WebGL2 (SwiftShader), exactly like the remote runner. None of its numbers is real-GPU evidence.** On a CPU rasteriser fill cost dominates, so frame-time ratios can be very different on a GPU; CPU time, heap and bundle numbers depend on it less. Two runs of the same build on a quiet machine differed by up to 11% in one app's frame-time median, and a run under heavy load from another job was up to 2.35 times slower, so check the load average and repeat a run before reading a timing difference under about 10%. `results/BASELINE-r187-software-gl.md` is the baseline taken this way.
 
 ## What this does not cover
 

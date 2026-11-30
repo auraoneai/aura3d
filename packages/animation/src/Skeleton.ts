@@ -192,6 +192,122 @@ export class Skeleton {
   }
 
   /**
+   * The bone with this name, or `undefined`.
+   *
+   * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
+   * const hand = skeleton.getBoneByName("hand.L");
+   */
+  getBoneByName(name: string): Bone | undefined {
+    return this.bones.find(bone => bone.name === name);
+  }
+
+  /**
+   * Index of the bone with this name, or -1. The index is the joint number used by skin weights.
+   *
+   * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
+   * const joint = skeleton.getBoneIndex("hand.L");
+   */
+  getBoneIndex(name: string): number {
+    return this.bones.findIndex(bone => bone.name === name);
+  }
+
+  /**
+   * Recomputes every bone's inverse bind matrix from the current pose, making the current pose
+   * the bind pose: a mesh skinned to this skeleton is then drawn undeformed in this pose.
+   *
+   * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
+   * skeleton.calculateInverses(); // "this is the rest pose"
+   */
+  calculateInverses(): void {
+    const worlds = this.computeWorldBuffer();
+    for (let index = 0; index < this.bones.length; index += 1) {
+      const inverse = invertAffine(worlds, index * 16);
+      if (!inverse) throw new Error(`Skeleton.calculateInverses: bone ${this.bones[index]!.name} has a singular world matrix.`);
+      this.bones[index]!.inverseBindMatrix = inverse;
+    }
+  }
+
+  /**
+   * Puts every bone back in its bind pose: the local translation, rotation and scale that the
+   * inverse bind matrices describe. Use it to reset a skeleton after animating it.
+   *
+   * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
+   * skeleton.pose();
+   */
+  pose(): void {
+    const binds: (Float32Array | undefined)[] = this.bones.map(bone => invertAffine(bone.inverseBindMatrix as unknown as ArrayLike<number>, 0) as unknown as Float32Array | undefined);
+    for (let index = 0; index < this.bones.length; index += 1) {
+      const bone = this.bones[index]!;
+      const bind = binds[index];
+      if (!bind) throw new Error(`Skeleton.pose: bone ${bone.name} has a singular inverse bind matrix.`);
+      // Local bind = inverse bind of the parent times this bone's world bind.
+      const local = new Float32Array(16);
+      if (bone.parentIndex >= 0) {
+        multiplyMat4Into(this.bones[bone.parentIndex]!.inverseBindMatrix as unknown as Float32Array, 0, bind, 0, local, 0);
+      } else {
+        local.set(bind);
+      }
+      const { translation, rotation, scale } = decomposeAffine(local);
+      bone.translation = translation;
+      bone.rotation = rotation;
+      bone.scale = scale;
+    }
+  }
+
+  /**
+   * Packs the current skinning palette into RGBA float texels: four texels (one matrix column
+   * each) per bone, in a square texture whose side is a multiple of 4. Upload `data` as an
+   * RGBA32F texture of `size` x `size` to skin on the GPU from a texture.
+   *
+   * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
+   * const { data, size } = skeleton.computeBoneTexture(); // 49 bones -> a 16 x 16 texture
+   */
+  computeBoneTexture(): { readonly data: Float32Array; readonly size: number } {
+    // 4 texels per bone, rounded up to a square with a side that is a multiple of 4 and at least 4.
+    const size = Math.max(4, Math.ceil(Math.sqrt(this.bones.length * 4) / 4) * 4);
+    const data = new Float32Array(size * size * 4);
+    data.set(this.matrixPaletteBuffer());
+    return { data, size };
+  }
+
+  /**
+   * A new skeleton with copies of the bones in their current pose. The copy shares nothing with
+   * this skeleton, so it can be animated independently.
+   *
+   * @example
+   * import { Skeleton } from "@aura3d/engine/animation";
+   *
+   * declare const skeleton: Skeleton;
+   * const second = skeleton.clone();
+   */
+  clone(): Skeleton {
+    return new Skeleton(this.bones.map(bone => new Bone({
+      name: bone.name,
+      parentIndex: bone.parentIndex,
+      translation: [bone.translation[0], bone.translation[1], bone.translation[2]],
+      rotation: [bone.rotation[0], bone.rotation[1], bone.rotation[2], bone.rotation[3]],
+      scale: [bone.scale[0], bone.scale[1], bone.scale[2]],
+      inverseBindMatrix: [...bone.inverseBindMatrix] as unknown as Mat4,
+      springChain: bone.springChain
+    })));
+  }
+
+  /**
    * Ordered descendant chain from a bone (by name or index), following the first child at each
    * level. Returns bone indices root-first — the input to {@link createSpringChain} (use the
    * matching {@link boneWorldPositions} as the rest pose). Members tagged `springChain` are honored;
@@ -229,4 +345,55 @@ export class Skeleton {
       this.bones[boneIndex]!.translation = [pos[0] - parentPos[0], pos[1] - parentPos[1], pos[2] - parentPos[2]];
     }
   }
+}
+
+/** Inverse of a column-major affine matrix (last row 0 0 0 1), or `undefined` when singular. */
+function invertAffine(source: ArrayLike<number>, offset: number): Mat4 | undefined {
+  const a = source[offset]!, b = source[offset + 1]!, c = source[offset + 2]!;
+  const d = source[offset + 4]!, e = source[offset + 5]!, f = source[offset + 6]!;
+  const g = source[offset + 8]!, h = source[offset + 9]!, i = source[offset + 10]!;
+  const tx = source[offset + 12]!, ty = source[offset + 13]!, tz = source[offset + 14]!;
+  const c0 = e * i - f * h, c1 = c * h - b * i, c2 = b * f - c * e;
+  const determinant = a * c0 + d * c1 + g * c2;
+  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-30) return undefined;
+  const k = 1 / determinant;
+  const m0 = c0 * k, m1 = c1 * k, m2 = c2 * k;
+  const m4 = (f * g - d * i) * k, m5 = (a * i - c * g) * k, m6 = (c * d - a * f) * k;
+  const m8 = (d * h - e * g) * k, m9 = (b * g - a * h) * k, m10 = (a * e - b * d) * k;
+  return [
+    m0, m1, m2, 0,
+    m4, m5, m6, 0,
+    m8, m9, m10, 0,
+    -(m0 * tx + m4 * ty + m8 * tz), -(m1 * tx + m5 * ty + m9 * tz), -(m2 * tx + m6 * ty + m10 * tz), 1
+  ] as unknown as Mat4;
+}
+
+/** Splits a column-major affine matrix into translation, rotation and scale. */
+function decomposeAffine(m: ArrayLike<number>): { translation: Vec3; rotation: Quat; scale: Vec3 } {
+  let sx = Math.hypot(m[0]!, m[1]!, m[2]!);
+  const sy = Math.hypot(m[4]!, m[5]!, m[6]!);
+  const sz = Math.hypot(m[8]!, m[9]!, m[10]!);
+  const determinant = m[0]! * (m[5]! * m[10]! - m[6]! * m[9]!) - m[4]! * (m[1]! * m[10]! - m[2]! * m[9]!) + m[8]! * (m[1]! * m[6]! - m[2]! * m[5]!);
+  if (determinant < 0) sx = -sx; // a mirrored bone keeps its handedness in the scale
+  const ix = sx === 0 ? 0 : 1 / sx, iy = sy === 0 ? 0 : 1 / sy, iz = sz === 0 ? 0 : 1 / sz;
+  // Rotation entries named row then column: column 0 is m[0..2], column 1 is m[4..6], column 2 is m[8..10].
+  const m11 = m[0]! * ix, m21 = m[1]! * ix, m31 = m[2]! * ix;
+  const m12 = m[4]! * iy, m22 = m[5]! * iy, m32 = m[6]! * iy;
+  const m13 = m[8]! * iz, m23 = m[9]! * iz, m33 = m[10]! * iz;
+  const trace = m11 + m22 + m33;
+  let x: number, y: number, z: number, w: number;
+  if (trace > 0) {
+    const s = 0.5 / Math.sqrt(trace + 1);
+    w = 0.25 / s; x = (m32 - m23) * s; y = (m13 - m31) * s; z = (m21 - m12) * s;
+  } else if (m11 > m22 && m11 > m33) {
+    const s = 2 * Math.sqrt(1 + m11 - m22 - m33);
+    w = (m32 - m23) / s; x = 0.25 * s; y = (m12 + m21) / s; z = (m13 + m31) / s;
+  } else if (m22 > m33) {
+    const s = 2 * Math.sqrt(1 + m22 - m11 - m33);
+    w = (m13 - m31) / s; x = (m12 + m21) / s; y = 0.25 * s; z = (m23 + m32) / s;
+  } else {
+    const s = 2 * Math.sqrt(1 + m33 - m11 - m22);
+    w = (m21 - m12) / s; x = (m13 + m31) / s; y = (m23 + m32) / s; z = 0.25 * s;
+  }
+  return { translation: [m[12]!, m[13]!, m[14]!], rotation: [x, y, z, w], scale: [sx, sy, sz] };
 }

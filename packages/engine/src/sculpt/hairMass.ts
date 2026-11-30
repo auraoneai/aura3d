@@ -11,12 +11,33 @@ import { sculptOrganicSdfMesh, smaxCubic, sminCubic } from "./sdfSculpt.js";
 
 /** One swept hair clump: a linearly tapered capsule from `a` (radius `ra`) to the tip `b` (radius `rb`). */
 export interface SculptHairClump {
+  /** Root of the clump, usually on or just inside the scalp shell. */
   readonly a: V3;
+  /** Tip of the clump. */
   readonly b: V3;
+  /** Radius at the root `a`. */
   readonly ra: number;
+  /** Radius at the tip `b`; make it smaller than `ra` for a tapered lock. */
   readonly rb: number;
 }
 
+/**
+ * Input for `sculptHairMassMesh`: where the head is, where the hairline runs, and which clumps to add. All
+ * positions and sizes are in the mesh's local units, with +Y up and +Z toward the face.
+ *
+ * @example
+ * import { sculptHairMassMesh, type SculptHairMassOptions } from "@aura3d/engine/sculpt";
+ *
+ * // Short hair on a head of radius 0.11 centred at y = 1.6, with one forward fringe clump.
+ * const options: SculptHairMassOptions = {
+ *   headCenter: [0, 1.6, 0],
+ *   headRadius: 0.11,
+ *   hairlineFront: 1.66,
+ *   hairlineBack: 1.56,
+ *   clumps: [{ a: [0, 1.72, 0.06], b: [0.03, 1.69, 0.13], ra: 0.035, rb: 0.012 }]
+ * };
+ * const hair = sculptHairMassMesh(options);
+ */
 export interface SculptHairMassOptions {
   /**
    * Head pivot. The hairline ramp runs along Z from `headCenter.z - headRadius` (back) to
@@ -24,6 +45,7 @@ export interface SculptHairMassOptions {
    * around the vertical axis through `headCenter.x` / `headCenter.z`. Default bounds are derived from it.
    */
   readonly headCenter: V3;
+  /** Head radius. It sets the length of the hairline ramp, the reach of the undercut and the default scalp size. */
   readonly headRadius: number;
   /** Scalp shell ellipsoid centre the hair hugs. Default: `headCenter`. */
   readonly scalpCenter?: V3;
@@ -49,10 +71,11 @@ export interface SculptHairMassOptions {
   readonly grooveTwist?: number;
   /** Sampling box. Default: scalp above the hairline plus every clump, padded for blends and grooves. */
   readonly boundsMin?: V3;
+  /** Upper corner of the sampling box; `boundsMin` above is the lower corner. Either may be given alone. */
   readonly boundsMax?: V3;
   /** Surface-nets grid resolution (clamped to `8..72` per axis). Default `[32, 32, 36]`. */
   readonly resolution?: number | readonly [number, number, number];
-  /** Taubin fairing passes. Default `6`. */
+  /** Taubin fairing passes. Default `6`; the surface extraction applies at least `7`, so lower values behave as `7`. */
   readonly taubinIterations?: number;
   /** Iso re-projection weight after fairing. Default `0.94`. */
   readonly projectToIso?: number;
@@ -117,9 +140,25 @@ function defaultHairBounds(
 }
 
 /**
- * Sculpts a smooth, watertight, one-piece hair mass for a stylized head (see module notes). Coordinates are
- * world/local mesh units; +Y is up and +Z faces forward. Pair it with a head mesh whose cranium sits just
- * inside `scalpRadii`, and memoize the result per character.
+ * Sculpts a head of hair as one closed, smooth mesh: a shell around the scalp, cut off below a hairline that
+ * slopes from `hairlineBack` to `hairlineFront`, with the listed clumps blended on and shallow grooves that
+ * suggest combed locks. +Y is up and +Z faces forward. Size the head mesh to sit just inside `scalpRadii`.
+ * The surface is extracted with `sculptOrganicSdfMesh`, which samples the shape hundreds of thousands of
+ * times, so build it once per character and cache it with `memoizeGeometry`.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { memoizeGeometry, mergeRawMeshes, sculptHairMassMesh } from "@aura3d/engine/sculpt";
+ *
+ * const hairGeometry = memoizeGeometry("hero-hair", () => mergeRawMeshes([sculptHairMassMesh({
+ *   headCenter: [0, 1.6, 0],
+ *   headRadius: 0.11,
+ *   hairlineFront: 1.66,
+ *   hairlineBack: 1.56,
+ *   undercut: { side: 1, lift: 0.04 },
+ *   clumps: [{ a: [0, 1.72, 0.06], b: [0.03, 1.69, 0.13], ra: 0.035, rb: 0.012 }]
+ * })]));
+ * const hair = geometry.custom(hairGeometry, { material: material.pbr({ color: "#3b2a20", roughness: 0.6 }) });
  */
 export function sculptHairMassMesh(options: SculptHairMassOptions): RawMesh {
   const head = options.headCenter;

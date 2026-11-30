@@ -190,6 +190,9 @@ export { sprites, sprite } from "./nodes/sprites.js";
 export type { AuraSpriteOptions } from "./nodes/sprites.js";
 export type { AuraLineNode, AuraPointsNode, AuraSpriteNode } from "./nodes/types.js";
 export { model, unsafeModelUrl, builtInCharacterAssets } from "./nodes/model.js";
+export type { AuraUnverifiedModelUrlOptions } from "./nodes/model.js";
+export type { AuraAppLoading, AuraLoadingHandlers, AuraLoadingItem, AuraLoadingOptions } from "./loading/appLoading.js";
+export type { AuraHdriBuilder, AuraHdriUrlOptions } from "./nodes/environments.js";
 export { physics, createRuntimeScenePhysics, eulerToQuat, resolveNodePhysicsShape } from "./nodes/physics.js";
 export { createGameRacingTopDownCamera } from "./nodes/prefabs/gamePresentation.js";
 export { prefabs } from "./nodes/prefabs/index.js";
@@ -246,7 +249,7 @@ export type { A3DApp, A3DAppDiagnostics, A3DAppLifecycleSnapshot, A3DAppOptions,
 export { RUNTIME_ENVIRONMENT_NODE_ID } from "./publishedUnion.js";
 // 5.0: advanced-lighting, post-input and pivot contract names reachable from public signatures.
 export { AuraAdvancedLightingUnavailableError } from "./publishedUnion.js";
-export type { AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraClusteredLightingOptions, AuraLightmapAttachmentOptions, AuraPhotometricProfile, AuraPivotTransformSpec, AuraPostPassInput, AuraProbeGridAttachmentOptions, AuraProjectedLightImage, AuraVoxelAttachmentOptions } from "./publishedUnion.js";
+export type { AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraClusteredLightingOptions, AuraLightmapAttachmentOptions, AuraPhotometricProfile, AuraPivotTransformSpec, AuraPostPassInput, AuraPostPassMask, AuraPostPassOutput, AuraProbeGridAttachmentOptions, AuraProjectedLightImage, AuraVoxelAttachmentOptions } from "./publishedUnion.js";
 export type { AuraActorPoseApi, AuraBurstOptions, AuraEnvironmentSwapOptions, AuraHdriId, AuraPlayLayerOptions, AuraSetFogOptions, AuraSetFogSpec, AuraSkyCloudsOptions, AuraSkyStarsLegacySpec, AuraSkyStarsOptions, AuraTrailHandle, AuraTrailOptions, AuraVfxGenreVariant, Prd02LightingApp } from "./publishedUnion.js";
 // 5.2.0: createGame worker option type (engine API gap pass), kept equal to the in-repo "." view.
 export type { AuraGameWorkerOptions } from "./publishedUnion.js";
@@ -398,7 +401,7 @@ export { lights } from "./nodes/lights.js";
 export { looks } from "./looks/looks.js";
 export { material } from "./nodes/material.js";
 export type { AuraMatcapMaterialOptions, AuraDepthPreviewMaterialOptions, AuraDistanceMaterialOptions, AuraShadowMaterialOptions } from "./nodes/material.js";
-// SH-01 / L1-11: TSL-subset node graph (`tsl.*`, `material.node`); GLSL only.
+// SH-01 / L1-11: TSL-subset node graph (`tsl.*`, `material.node`); lowers to GLSL and WGSL.
 export { tsl } from "./nodes/tsl/index.js";
 export type { TslCompileResult, TslEvalContext, TslInput, TslMaterialNodeOptions, TslType, TslUniformKind, TslUniformOptions } from "./nodes/tsl/index.js";
 export { particles } from "./nodes/particles.js";

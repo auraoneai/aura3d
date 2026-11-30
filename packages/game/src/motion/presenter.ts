@@ -5,6 +5,7 @@ export interface AlphaSource {
   readonly alpha: number;
 }
 
+/** Options for {@link createFixedStepPresenter}: how to capture a drawable snapshot and how to blend two of them. */
 export interface FixedStepPresenterOptions<T> {
   /** Capture what the renderer needs of the simulation right now. Must return a fresh value each call. */
   snapshot: () => T;
@@ -12,6 +13,10 @@ export interface FixedStepPresenterOptions<T> {
   blend: (a: T, b: T, t: number) => T;
 }
 
+/**
+ * The presenter returned by {@link createFixedStepPresenter}. Call `afterStep` once per simulation step and
+ * `present` once per rendered frame.
+ */
 export interface FixedStepPresenter<T> {
   /** Call at the end of every simulation step. */
   afterStep(): void;
@@ -24,6 +29,22 @@ export interface FixedStepPresenter<T> {
 /**
  * Render interpolation in three calls: a 60 Hz simulation shown on a 120 or 144 Hz display advances on every
  * frame instead of every other one. Replays and `stepFrames` are untouched because only the drawn pose is blended.
+ * Takes one snapshot when created. For a snap rule or allocation-free snapshots use `createSnapshotInterpolator`.
+ * @example
+ * ```ts
+ * import { createFixedStepLoop } from "@aura3d/engine";
+ * import { createFixedStepPresenter } from "@aura3d/engine/game";
+ * const car = { x: 0 };
+ * const presenter = createFixedStepPresenter({
+ *   snapshot: () => ({ x: car.x }),
+ *   blend: (a, b, t) => ({ x: a.x + (b.x - a.x) * t })
+ * });
+ * const loop = createFixedStepLoop({
+ *   step: (dt) => { car.x += 20 * dt; presenter.afterStep(); },
+ *   render: () => console.log(presenter.present(loop).x)
+ * });
+ * loop.start();
+ * ```
  */
 export function createFixedStepPresenter<T>(options: FixedStepPresenterOptions<T>): FixedStepPresenter<T> {
   const interpolator = createRenderInterpolator<T>(options.blend);
@@ -45,6 +66,7 @@ export function createFixedStepPresenter<T>(options: FixedStepPresenterOptions<T
   };
 }
 
+/** Options for {@link createRecordBlend}. The snap test runs only when both `snapDistance` and `position` are set. */
 export interface RecordBlendOptions<T> {
   /** Property names holding angles in radians: blended along the shortest arc. */
   angleKeys?: readonly string[];
@@ -83,6 +105,20 @@ function blendValue(a: unknown, b: unknown, t: number, key: string, angleKeys: R
 /**
  * A blend function for plain pose records: numbers interpolate, listed angle keys take the shortest arc, arrays
  * and typed arrays interpolate per element, and everything else (clip names, flags) takes the latest value.
+ * An angle key matches a property of that name at any depth. A key missing from the older record takes the newer
+ * value. Returns a new record on every call.
+ * @example
+ * ```ts
+ * import { createFixedStepPresenter, createRecordBlend } from "@aura3d/engine/game";
+ *
+ * interface Pose { position: number[]; yaw: number; clip: string }
+ * const player: Pose = { position: [0, 0, 0], yaw: 0, clip: "run" };
+ * const presenter = createFixedStepPresenter<Pose>({
+ *   snapshot: () => ({ ...player, position: [...player.position] }),
+ *   blend: createRecordBlend<Pose>({ angleKeys: ["yaw"], snapDistance: 5, position: (p) => p.position })
+ * });
+ * presenter.afterStep();
+ * ```
  */
 export function createRecordBlend<T extends object>(options: RecordBlendOptions<T> = {}): (a: T, b: T, t: number) => T {
   const angleKeys = new Set(options.angleKeys ?? []);

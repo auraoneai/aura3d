@@ -25,6 +25,8 @@ export class WebGL2Counters {
   textureBindCount = 0;
   uniformLocationLookupCount = 0;
   vertexArrayCreateCount = 0;
+  /** Writes passed to `updateBuffer` (partial uploads of changed ranges), by buffer kind. */
+  readonly bufferUploads = new BufferUploadCounter();
 }
 
 /* ------------------------------------------------------------------ */
@@ -48,7 +50,7 @@ export class WebGL2Counters {
 /* ------------------------------------------------------------------ */
 
 import type { DeviceCounters } from "../contracts/device";
-import type { RenderDevice } from "../RenderDevice";
+import { BufferUploadCounter, type RenderDevice } from "../RenderDevice";
 import type { WebGL2DeviceHost } from "./DeviceHost";
 
 /**

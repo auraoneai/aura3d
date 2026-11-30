@@ -3,6 +3,7 @@
 import type { AuraAssetRef, AuraColor, AuraEnvironmentMapPreset, AuraEnvironmentNode, AuraVec3 } from "./types.js";
 import type { AuraEnvironmentOptions } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
+import { defineAuraAssets } from "./assets.js";
 import { environmentMapPresets, environments } from "./environments.composite.js";
 
 // ---------- PRD-02 §7 — environment sources (CCR-02-2 additions) ----------
@@ -66,6 +67,78 @@ function envV2<T extends AuraEnvironmentNodeV2>(node: T): AuraNodeBuilder<AuraEn
   return new AuraNodeBuilder<AuraEnvironmentNode>(node as unknown as AuraEnvironmentNode);
 }
 
+/**
+ * `environments.hdri({ url })`: an HDR environment image named by URL, with no asset declaration and no cast.
+ * The file is fetched as it is served; declare a typed texture asset with a hash when its bytes must be pinned.
+ *
+ * @example
+ * import { environments, scene } from "@aura3d/engine";
+ *
+ * scene().add(environments.hdri({ url: "/hdri/studio_small_08_1k.hdr", intensity: 1, background: true }));
+ */
+export interface AuraHdriUrlOptions {
+  /** URL of a Radiance `.hdr` or OpenEXR `.exr` equirectangular image. */
+  readonly url: string;
+  /** Optional second image used for reflections; `url` keeps lighting the diffuse term. */
+  readonly reflectionUrl?: string;
+  /** File format when the URL has no extension. Default: the URL extension, else `"hdr"`. */
+  readonly format?: string;
+}
+
+/** A texture asset ref for an HDR image URL. The id carries an FNV-1a fingerprint of the URL, so two URLs never share one. */
+function hdriUrlAsset(url: string, format?: string): AuraAssetRef<"texture"> {
+  if (typeof url !== "string" || url.trim().length === 0) {
+    throw Object.assign(new Error("HDRI_URL_INVALID: environments.hdri({ url }) needs a non-empty URL string"), { code: "HDRI_URL_INVALID" });
+  }
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < url.length; index += 1) {
+    hash ^= url.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const id = `hdri-${(hash >>> 0).toString(16).padStart(8, "0")}`;
+  const extension = /^(?:data:|blob:)/i.test(url) ? undefined : /\.([a-z0-9]+)$/i.exec(url.split(/[?#]/, 1)[0] ?? "")?.[1]?.toLowerCase();
+  return defineAuraAssets({ [id]: { type: "texture", format: format ?? extension ?? "hdr", url } })[id] as AuraAssetRef<"texture">;
+}
+
+/**
+ * Call signatures of `environments.hdri`: an HDR image by URL, or a typed texture asset. The typed-asset signature is
+ * declared last, so `Parameters<typeof environments.hdri>[0]` still resolves to it, as it did before the URL form existed.
+ *
+ * @example
+ * import { defineAuraAssets, environments, scene } from "@aura3d/engine";
+ *
+ * const assets = defineAuraAssets({ sky: { type: "texture", format: "hdr", url: "/aura-assets/sky.hdr" } });
+ * scene().add(environments.hdri({ texture: assets.sky }));
+ * scene().add(environments.hdri({ url: "/hdri/sky.hdr" }));
+ */
+export interface AuraHdriBuilder {
+  (options: AuraEnvironmentOptionsV2 & AuraHdriUrlOptions): AuraNodeBuilder<AuraEnvironmentNode>;
+  (options: AuraEnvironmentOptionsV2 & {
+    readonly texture: AuraAssetRef<"texture">;
+    readonly reflectionTexture?: AuraAssetRef<"texture">;
+  }): AuraNodeBuilder<AuraEnvironmentNode>;
+}
+
+/** User HDRI with the extended options (background on by default). */
+const hdriEnvironment: AuraHdriBuilder = (options: AuraEnvironmentOptionsV2 & ({
+  readonly texture: AuraAssetRef<"texture">;
+  readonly reflectionTexture?: AuraAssetRef<"texture">;
+} | AuraHdriUrlOptions)): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
+  kind: "environment",
+  environment: "hdri",
+  name: options.name ?? "hdri ibl environment",
+  intensity: options.intensity ?? 1,
+  texture: "url" in options ? hdriUrlAsset(options.url, options.format) : options.texture,
+  ...("url" in options
+    ? (options.reflectionUrl !== undefined ? { reflectionTexture: hdriUrlAsset(options.reflectionUrl, options.format) } : {})
+    : (options.reflectionTexture ? { reflectionTexture: options.reflectionTexture } : {})),
+  ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
+  ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
+  ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
+  ...(options.background !== undefined ? { background: options.background } : { background: true }),
+  ...(options.color ? { color: options.color } : {})
+});
+
 export const prd02EnvironmentBuilders = {
   /** Real prebaked HDRI preset (§6.2); background on by default. */
   preset: (name: AuraEnvironmentPresetName, options: AuraEnvironmentOptionsV2 = {}): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
@@ -127,23 +200,8 @@ export const prd02EnvironmentBuilders = {
       include: options.include ?? "sky-only"
     }
   }),
-  /** User HDRI with the extended options (background on by default). */
-  hdri: (options: AuraEnvironmentOptionsV2 & {
-    readonly texture: AuraAssetRef<"texture">;
-    readonly reflectionTexture?: AuraAssetRef<"texture">;
-  }): AuraNodeBuilder<AuraEnvironmentNode> => envV2({
-    kind: "environment",
-    environment: "hdri",
-    name: options.name ?? "hdri ibl environment",
-    intensity: options.intensity ?? 1,
-    texture: options.texture,
-    ...(options.reflectionTexture ? { reflectionTexture: options.reflectionTexture } : {}),
-    ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
-    ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
-    ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
-    ...(options.background !== undefined ? { background: options.background } : { background: true }),
-    ...(options.color ? { color: options.color } : {})
-  })
+  /** User HDRI with the extended options (background on by default): a typed texture asset, or `{ url }`. */
+  hdri: hdriEnvironment
 } as const;
 
 const legacyAlias = (preset: AuraEnvironmentPresetName, label: string) =>

@@ -20,6 +20,10 @@
  *
  * Call it again after a large jump (a teleport) before capturing a frame.
  */
+/**
+ * The part of an app that `warmPrograms` uses: `step` (required), and `precompile` and `diagnostics` when the
+ * app has them. An app from `createAuraApp` fits; a test can pass a small object.
+ */
 export interface WarmableApp {
   precompile?(): Promise<unknown>;
   step(dt?: number): unknown;
@@ -32,6 +36,7 @@ export interface WarmableApp {
   };
 }
 
+/** Tuning for {@link warmPrograms}. The defaults suit a normal game start. */
 export interface WarmProgramsOptions {
   /** Warm frames stepped between the two precompile passes. Default 1. */
   readonly frames?: number;
@@ -49,9 +54,11 @@ export interface WarmProgramsOptions {
   readonly textureTimeoutMs?: number;
 }
 
+/** What {@link warmPrograms} did, for logging or a loading-time budget. */
 export interface WarmProgramsResult {
   /** Precompile passes that ran (0 when the app has no `precompile`). */
   readonly passes: number;
+  /** Warm frames stepped between the first two precompile passes. */
   readonly frames: number;
   /** Extra frames stepped while the draw-call count settled. */
   readonly settleFrames: number;
@@ -65,11 +72,31 @@ export interface WarmProgramsResult {
   readonly textureFrames: number;
   /** False only when an upgrade was still pending when the wait timed out. */
   readonly texturesReady: boolean;
+  /** Wall time the whole call took, in milliseconds. */
   readonly durationMs: number;
 }
 
 const now = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
+/**
+ * Compiles the shader programs a scene needs before the game shows its first frame, so the opening frames are not
+ * missing objects whose programs are still compiling. Call it after `app.ready()` and before starting play, and
+ * again after a large camera jump. It steps the app (with a time step of 0) and waits up to 20 seconds each for a
+ * pending environment map and pending textures. It never throws on a timeout: check `settled`, `environmentReady`
+ * and `texturesReady` on the result.
+ * @example
+ * ```ts
+ * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+ * import { warmPrograms } from "@aura3d/engine/game";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box({ name: "crate" })) });
+ * void app.ready().then(async () => {
+ *   const warm = await warmPrograms(app, { textureTimeoutMs: 8000 });
+ *   console.log(`programs ready in ${warm.durationMs.toFixed(0)} ms`, warm.settled, warm.texturesReady);
+ *   // start the game loop here
+ * });
+ * ```
+ */
 export async function warmPrograms(app: WarmableApp, options: WarmProgramsOptions = {}): Promise<WarmProgramsResult> {
   const startedAt = now();
   const frames = Math.max(0, Math.floor(options.frames ?? 1));

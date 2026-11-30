@@ -4,6 +4,8 @@ Five canonical scenes (plus a hello-world baseline) built twice, once in three.j
 
 Runs from the 4.3.7 re-measure onward follow [`METHODOLOGY.md`](METHODOLOGY.md) (equal-work arms, three independent authors, a real-GPU column, and `gate.mjs`); the description below is the 4.1.2 method.
 
+**Current baseline.** The harness now builds against three.js 0.187.0 and, in published mode, Aura3D 5.7.2; the forest, PBR viewer and one-cube scene pairs were made equal; and it runs on a local machine with `harness/run-local.sh` as well as on the remote runner. See the last sections of [`METHODOLOGY.md`](METHODOLOGY.md) and [`results/BASELINE-r187-software-gl.md`](results/BASELINE-r187-software-gl.md). The version numbers and results named below describe the 4.1.2 and 4.3.7 runs.
+
 **What this is not.** The runner is a CPU-only Azure Container Registry task with software WebGL2 (SwiftShader). Frame times here are software-rasteriser times, not GPU times. They show relative CPU/driver cost and draw submission, not what an M-series GPU or a desktop GPU would do. Nothing here is a hardware-GPU claim.
 
 ## Scenes

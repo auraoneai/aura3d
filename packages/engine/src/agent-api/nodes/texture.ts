@@ -18,19 +18,25 @@
 import {
   Texture,
   isCompressedTextureFormat,
+  isTextureFormatData,
   srgbToLinearChannel,
+  textureFormatInfo,
+  type TextureFormatInfo,
   type TextureCompressedFormat,
   type TextureCubeFace,
   type TextureCubeFaceDescriptor,
   type TextureFormat,
   type TextureMipUpdateOptions,
-  type TexturePixelData
+  type TexturePixelData,
+  type TextureUpdateRegion
 } from "@aura3d/rendering";
 import { AssetManager, EXRLoader, ImageLoader, LoadContext, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { loadNativeTexture, type AuraNativeTextureLoadOptions, type NativeTextureConversionLimits } from "./loadNativeTexture.js";
+import { loadHdrTextureData } from "./loadHdrTexture.js";
+import { textureUtilBuilders } from "../textureUtils.js";
 import type {
   AuraAssetRef,
   AuraTextureCanvasOptions,
@@ -55,7 +61,7 @@ export interface AuraTexture3DOptions {
   readonly width: number;
   readonly height: number;
   readonly depth: number;
-  readonly format?: "rgba8" | "rgba16f" | "rgba32f" | "r32f";
+  readonly format?: "rgba8" | "rgba16f" | "rgba32f" | "r32f" | import("@aura3d/rendering").ColorTextureFormat;
   readonly data?: TexturePixelData;
   readonly mipmaps?: readonly { readonly width: number; readonly height: number; readonly depth?: number; readonly data: TexturePixelData }[];
   readonly mipLevelCount?: number;
@@ -229,6 +235,36 @@ export class TextureHandle implements AuraTextureRef {
     this.texture.updateMip(level, data, options);
   }
 
+  /**
+   * Replace the pixels of a data texture, or of one rectangle of it (three's
+   * `updateRanges` / `renderer.copyTextureToTexture` for a CPU source). On
+   * WebGL2 only that rectangle is uploaded on the next frame; WebGPU shows the
+   * same pixels but uploads the whole level again. `data` holds
+   * `region.width * region.height` texels in the texture's format, rows
+   * bottom-to-top like the texture itself; without a region it holds the whole
+   * texture. `region.layer` selects the first layer of a `texture.dataArray`
+   * texture; a 3D texture takes `{ x, y, z, width, height, depth }`. The
+   * texture must be a `texture.data`, `texture.dataArray` or `texture.data3d`
+   * texture without authored mip levels; canvas, video, compressed and cube
+   * textures throw.
+   *
+   * @example
+   * ```ts
+   * import { texture } from "@aura3d/engine";
+   *
+   * const heat = texture.data({ width: 256, height: 256, format: "r8", expand: false, data: new Uint8Array(256 * 256) });
+   * // Later: one 16 x 16 tile changed. WebGL2 uploads only those 256 bytes.
+   * heat.update(new Uint8Array(16 * 16).fill(255), { x: 32, y: 64, width: 16, height: 16 });
+   * ```
+   */
+  update(data: TexturePixelData, region?: TextureUpdateRegion | NonNullable<TextureMipUpdateOptions["region"]>): void {
+    try {
+      this.texture.update(data, region);
+    } catch (error) {
+      throw new AuraRuntimeError("unsupported-texture", `texture update: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   dispose(): void {
     this.texture.dispose();
   }
@@ -289,6 +325,14 @@ function normalizeDataTexture(options: AuraTextureDataOptions): { readonly width
       "texture.data does not carry depth24 pixel data — use texture.depth({width,height}) for depth attachments"
     );
   }
+  // A format of the engine's colour table is stored on the GPU as written. `r8` keeps its
+  // long-standing expansion to RGBA8 unless the caller passes `expand: false`.
+  const native = format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && (format !== "r8" || options.expand === false)
+    ? textureFormatInfo(format) : undefined;
+  if (native) {
+    requireFormatData("texture.data", native, options.data, options.width * options.height);
+    return { width: options.width, height: options.height, data: options.data as TexturePixelData, format: native.format };
+  }
   if (format === "rgb8" || format === "r8") {
     if (!(options.data instanceof Uint8Array) && !(options.data instanceof Uint8ClampedArray)) {
       throw new AuraRuntimeError("unsupported-texture", `texture.data ${format} requires 8-bit data`);
@@ -301,6 +345,10 @@ function normalizeDataTexture(options: AuraTextureDataOptions): { readonly width
     return { width: options.width, height: options.height, data: expandToRgba8(options.data, channels, options.width, options.height), format: "rgba8" };
   }
   let data: TexturePixelData;
+  if (!(options.data instanceof Uint32Array) && !(options.data instanceof Uint8Array) && !(options.data instanceof Uint8ClampedArray)
+    && !(options.data instanceof Uint16Array) && !(options.data instanceof Float32Array)) {
+    throw new AuraRuntimeError("unsupported-texture", `texture.data ${format} does not accept signed integer data`);
+  }
   if (options.data instanceof Uint32Array) {
     // Packed RGBA words — reinterpret the bytes (three accepts Uint32Array
     // for packed formats; RGBA8 keeps the byte content verbatim).
@@ -335,6 +383,20 @@ function normalizeDataTexture(options: AuraTextureDataOptions): { readonly width
     throw new AuraRuntimeError("unsupported-texture", `texture.data rgba8 requires ${requiredFormat[format]}`);
   }
   return { width: options.width, height: options.height, data, format: format as TextureFormat };
+}
+
+/** Typed array class and byte length a colour-table format requires for `texels` texels. */
+function requireFormatData(label: string, info: TextureFormatInfo, data: ArrayBufferView, texels: number): void {
+  if (!isTextureFormatData(info.format, data)) {
+    const wanted = info.array === "uint8" ? "Uint8Array/Uint8ClampedArray" : info.array === "uint16" ? (info.kind === "float" ? "Uint16Array half floats" : "Uint16Array")
+      : info.array === "uint32" ? (info.packed ? "Uint32Array packed words" : "Uint32Array") : info.array === "float32" ? "Float32Array"
+      : info.array === "int8" ? "Int8Array" : info.array === "int16" ? "Int16Array" : "Int32Array";
+    throw new AuraRuntimeError("unsupported-texture", `${label} ${info.format} requires ${wanted}`);
+  }
+  const expected = texels * info.bytesPerPixel;
+  if (data.byteLength !== expected) {
+    throw new AuraRuntimeError("unsupported-texture", `${label} ${info.format} requires exactly ${expected} bytes (got ${data.byteLength})`);
+  }
 }
 
 /** threejs-parity ST-03: mark the texture dirty when the video frame advances. */
@@ -757,7 +819,9 @@ function textureLeaseRelease(manager: AssetManager, asset: AssetHandle<TextureDe
 // lazyNamespace because this module sits inside the nodes↔compiler import
 // graph (compiler/textures reads `auraTextureRefTexture` from here); deferring
 // the literal avoids an initialization-order read in the packed dist.
-export const texture = lazyNamespace(() => ({
+export const texture = /* @__PURE__ */ lazyNamespace(() => ({
+  // r187 parity (s11): contain / cover / fill, byteLength, half-float and sRGB conversion, toDataURL.
+  ...textureUtilBuilders,
   /**
    * `new THREE.DataTexture(data, width, height)` — raw pixel data. `format`
    * accepts the frozen option strings; `rgb8`/`r8` expand to RGBA8 (the
@@ -921,8 +985,25 @@ export const texture = lazyNamespace(() => ({
     requirePositiveInteger(options.height, "dataArray height");
     requirePositiveInteger(options.depth, "dataArray depth");
     const format = options.format ?? "rgba8";
+    // Every other colour-table format is stored as written, one layer after another.
+    const arrayFormat = format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && format !== "rgb8" && format !== "depth24" ? textureFormatInfo(format) : undefined;
+    if (arrayFormat) {
+      requireFormatData("texture.dataArray", arrayFormat, options.data, options.width * options.height * options.depth);
+      return new TextureHandle(new Texture({
+        width: options.width,
+        height: options.height,
+        dimension: "2d-array",
+        layers: options.depth,
+        data: options.data as TexturePixelData,
+        format: arrayFormat.format,
+        colorSpace: "linear",
+        flipY: false,
+        generateMipmaps: false,
+        label: "texture.dataArray"
+      }));
+    }
     if (format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f") {
-      throw new AuraRuntimeError("unsupported-texture", `texture.dataArray format "${format}" must be rgba8, rgba16f or rgba32f`);
+      throw new AuraRuntimeError("unsupported-texture", `texture.dataArray format "${format}" must be rgba8, rgba16f, rgba32f or a colour-table format such as rg16f or r32ui`);
     }
     const bytesPerLayerTexel = format === "rgba16f" ? 8 : format === "rgba32f" ? 16 : 4;
     const data = options.data;
@@ -1030,6 +1111,29 @@ export const texture = lazyNamespace(() => ({
       // AD-03/ST-07: EXR URLs decode through the real OpenEXR pipeline and
       // land as data textures — three's `EXRLoader` output shape (linear
       // HDR, flipY false, no mips).
+      // Radiance `.hdr` URLs decode to a linear half-float data texture, three's `HDRLoader` output shape.
+      if (/\.hdr(?:[?#].*)?$/i.test(url)) {
+        const decoded = await awaitOwnedTextureWork(loadHdrTextureData(url, signal, (event) => progress({
+          url, item: url, loaded: event.loaded, total: event.total ?? event.loaded
+        })), signal);
+        ensureTextureOwnerActive(signal);
+        const handle = new TextureHandle(new Texture({
+          width: decoded.width,
+          height: decoded.height,
+          data: decoded.data,
+          format: "rgba16f",
+          dynamic: false,
+          colorSpace: options.colorSpace ?? "linear",
+          flipY: false,
+          generateMipmaps: false,
+          label: `texture.load:${redactAssetUrl(url)}`
+        }), { anisotropy: options.anisotropy ?? 1, minFilter: "linear", magFilter: "linear" });
+        if (signal?.aborted) {
+          handle.dispose();
+          throw textureOwnerClosed();
+        }
+        return handle;
+      }
       if (/\.exr(?:[?#].*)?$/i.test(url)) {
         const decoded = await awaitOwnedTextureWork(new EXRLoader().load({
           url,
@@ -1102,6 +1206,69 @@ export const texture = lazyNamespace(() => ({
       if (signal?.aborted) throw textureOwnerClosed();
       const safe = safeAssetError(error, url);
       fail({ url, error: safe, message: safe.message });
+      throw safe;
+    }
+  },
+
+  /**
+   * `new THREE.CubeTextureLoader().load([px, nx, py, ny, pz, nz])`: fetch six face images and build a cube texture.
+   * Faces are given in the order +X, -X, +Y, -Y, +Z, -Z and must be square and of one size. Progress and error
+   * events go to the owning app when `options.app` is set, as for `texture.load`.
+   *
+   * @example
+   * import { texture } from "@aura3d/engine";
+   *
+   * const sky = await texture.loadCube([
+   *   "/sky/px.png", "/sky/nx.png", "/sky/py.png", "/sky/ny.png", "/sky/pz.png", "/sky/nz.png"
+   * ]);
+   */
+  async loadCube(urls: readonly string[], options: AuraTextureLoadOptions = {}): Promise<TextureHandle> {
+    if (!Array.isArray(urls) || urls.length !== 6 || urls.some((url) => typeof url !== "string" || url.length === 0)) {
+      throw new AuraRuntimeError("unsupported-texture", `texture.loadCube requires exactly six face URLs in the order px, nx, py, ny, pz, nz (got ${Array.isArray(urls) ? urls.length : typeof urls})`);
+    }
+    const eventScope = options.app ? assetEventScopeForApp(options.app) : undefined;
+    if (options.app && !eventScope) throw textureOwnerClosed();
+    const signal = eventScope?.signal;
+    const progress: typeof emitAppAssetProgress = options.app ? (event) => eventScope?.emitProgress(event) : emitAppAssetProgress;
+    const fail: typeof emitAppAssetError = options.app ? (event) => eventScope?.emitError(event) : emitAppAssetError;
+    const manager = sharedTextureAssets();
+    const releases: (() => Promise<void>)[] = [];
+    const releaseAll = (): void => { for (const release of releases.splice(0)) void release().catch(() => { /* No subscriber remains. */ }); };
+    let failedUrl = urls[0]!;
+    try {
+      ensureTextureOwnerActive(signal);
+      // Wait for all six so a failure cannot leave a face lease behind.
+      const settled = await Promise.allSettled(urls.map((url) => awaitOwnedTextureWork(manager.load<TextureDescriptorAsset>(url, {
+        type: "texture",
+        signal,
+        onProgress: (event) => progress({ url, item: url, loaded: event.loadedBytes, total: event.totalBytes ?? event.loadedBytes })
+      }), signal, (late) => { void textureLeaseRelease(manager, late)().catch(() => { /* No subscriber remains. */ }); })));
+      const faces: unknown[] = [];
+      let failure: { readonly reason: unknown } | undefined;
+      settled.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          releases.push(textureLeaseRelease(manager, result.value));
+          faces.push(result.value.value.source);
+        } else if (!failure) {
+          failure = { reason: result.reason };
+          failedUrl = urls[index]!;
+        }
+      });
+      if (failure) throw failure.reason;
+      ensureTextureOwnerActive(signal);
+      // The face pixels are copied into the cube texture, so the decoded images can be released at once.
+      const handle = this.cube({ faces, colorSpace: options.colorSpace ?? "srgb" });
+      releaseAll();
+      if (signal?.aborted) {
+        handle.dispose();
+        throw textureOwnerClosed();
+      }
+      return handle;
+    } catch (error) {
+      releaseAll();
+      if (signal?.aborted) throw textureOwnerClosed();
+      const safe = safeAssetError(error, failedUrl);
+      fail({ url: failedUrl, error: safe, message: safe.message });
       throw safe;
     }
   }

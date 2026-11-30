@@ -8,7 +8,18 @@ import { createRegistry } from "@aura3d/rendering/contracts";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
 import type { AuraPostPresetId } from "./post";
 
+/**
+ * The look a mounted app is rendering with, as the engine assembles it for `app.diagnostics().appliedLook` when that
+ * diagnostics section is enabled: exposure, tone mapping, environment intensity and background kind, the shadow
+ * state, whether only fallback lights are active, the render path and the pixel ratio. A number the renderer has not
+ * reported is `NaN`. The engine sets both environment intensities to the same value and reports the render path as
+ * `"production"` or `"safe-basic"` only.
+ */
 export interface AppliedLookReport { readonly exposure: number; readonly toneMapping: "aces-filmic" | "agx" | "neutral" | "reinhard" | "none"; readonly environment: { readonly specularIntensity: number; readonly diffuseIntensity: number; readonly background: "color" | "hdri" | "sky" }; readonly shadows: ShadowReport | null; readonly fallbackLightsActive: boolean; readonly renderPath: "production" | "safe-basic" | "lean" | "compat-preset"; readonly pixelRatio: number; }
+/**
+ * The shadow state inside an applied look report: whether a shadow map was rendered and sampled, its size, and the
+ * name or label of the shadow caster. `strength` is always `null` in the report the engine builds.
+ */
 export interface ShadowReport { readonly mapRendered: boolean; readonly mapSampled: boolean; readonly mapSize: number | null; readonly strength: number | null; readonly casterName: string | null; }
 export interface DiagnosticsSection<T = unknown> extends RegistryEntry { readonly id: string; readonly key: AuraDiagnosticsSectionKey; collect(app: AuraApp): T; }
 export type AuraDiagnosticsSectionKey =

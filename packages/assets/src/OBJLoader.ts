@@ -46,7 +46,8 @@ interface OBJPrimitive {
   readonly indices: readonly number[];
 }
 
-interface OBJMaterialDefinition {
+/** @internal One `newmtl` block mapped onto core PBR factors. */
+export interface OBJMaterialDefinition {
   readonly name: string;
   readonly baseColorFactor: readonly [number, number, number, number];
   readonly metallicFactor: number;
@@ -59,7 +60,8 @@ interface OBJMaterialDefinition {
   readonly unsupportedFeatures?: readonly string[];
 }
 
-interface OBJTexture {
+/** @internal A texture statement of an MTL material. */
+export interface OBJTexture {
   readonly uri: string;
   /** Unresolved MTL reference, retained for offline admission policy. */
   readonly reference: string;
@@ -96,6 +98,22 @@ interface WrappedOBJAsset extends GLTFAsset {
   readonly __objInnerAsset?: GLTFAsset;
 }
 
+/**
+ * Asset loader of type `"obj"` for Wavefront OBJ text. It reads `v` (with optional RGB vertex colours), `vn`,
+ * `vt`, `f` (polygons are fan-triangulated), `l`, `p`, `o`, `g`, `s`, `mtllib` and `usemtl`, including
+ * negative indices, and from MTL files `Kd`, `d`, `Tr`, `Ns`, `Ke`, `map_Kd`, `map_Ke` and `norm`. Other
+ * statements are skipped and listed in `loaderDiagnostics.unsupportedFeatures`. Malformed statements, files
+ * over 64 MiB, or more than 2 million source vertices throw. The result is a {@link GLTFAsset}.
+ *
+ * @example
+ * import { OBJLoader } from "@aura3d/engine/assets";
+ *
+ * const loader = new OBJLoader();
+ * const report = loader.inspect("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", "triangle");
+ * console.log(report.vertexCount, report.primitiveCount, report.diagnostics); // 3 1 []
+ * const materials = loader.inspectMaterialLibrary("newmtl wood\nKd 0.6 0.4 0.2\nmap_Kd wood.png\n", "https://cdn.example.com/models/crate.mtl");
+ * console.log(materials[0]?.textures); // ["https://cdn.example.com/models/wood.png"]
+ */
 export class OBJLoader implements AssetLoader<GLTFAsset> {
   readonly type = "obj";
 
@@ -454,7 +472,8 @@ function mergeMaterials(target: Map<string, OBJMaterialDefinition>, source: Read
   for (const [name, material] of source) target.set(name, material);
 }
 
-function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, OBJMaterialDefinition> {
+/** @internal Shared by the OBJ loader and the public MTL loader in loaders/MTLFormatLoader.ts. */
+export function parseMTL(source: string, baseUrl: string): ReadonlyMap<string, OBJMaterialDefinition> {
   if (source.length > OBJ_MAX_SOURCE_BYTES || new TextEncoder().encode(source).byteLength > OBJ_MAX_SOURCE_BYTES) throw new RangeError("MTL source exceeds the 64 MiB limit.");
   const materials = new Map<string, OBJMaterialDefinition>();
   let current: {

@@ -52,6 +52,11 @@ import type {
   AuraVec3
 } from "../types.js";
 
+/**
+ * A summary of what a scene declares, returned by `collectAuraSceneEvidence` and found at
+ * `app.diagnostics().evidence`: physics, interactions, camera, animation, labels, helper performance budgets, the
+ * game-runtime and renderer reports, and the provenance of each model asset.
+ */
 export interface AuraSceneEvidence {
   readonly physics: {
     readonly worldAttached: boolean;
@@ -264,8 +269,143 @@ export interface AuraRuntimeNodeHandle {
   updateAttribute?(name: string, update: AuraAttributeUpdate): this;
   /** SA-05 (L8): morph-target name → index dictionary (three's morphTargetDictionary). */
   morphTargetDictionary?(): Record<string, number>;
+  /**
+   * Turn the node so its forward axis (local -Z, the camera convention the `lookAt` node option uses) faces a
+   * point in world coordinates. A parent's rotation is accounted for. A target at the node's own position leaves
+   * the rotation unchanged.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp("#app", { scene: scene().add(primitives.cone({ name: "turret" }).runtime({ id: "turret" })) });
+   * await app.ready();
+   * app.nodes.require("turret").lookAt?.([4, 0, -3]);
+   * ```
+   */
+  lookAt?(target: AuraVec3, up?: AuraVec3): this;
+  /**
+   * The direction the node faces in world coordinates, as a unit vector: its local -Z axis, the axis `lookAt`
+   * points at the target.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp("#app", { scene: scene().add(primitives.box({ name: "crate" }).runtime({ id: "crate" })) });
+   * await app.ready();
+   * console.log(app.nodes.require("crate").getWorldDirection?.()); // [0, 0, -1]
+   * ```
+   */
+  getWorldDirection?(): AuraVec3;
+  /**
+   * Convert a point from the node's local coordinates to world coordinates.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp("#app", { scene: scene().add(primitives.box({ name: "crate", position: [2, 0, 0] }).runtime({ id: "crate" })) });
+   * await app.ready();
+   * console.log(app.nodes.require("crate").localToWorld?.([0, 1, 0])); // [2, 1, 0]
+   * ```
+   */
+  localToWorld?(point: AuraVec3): AuraVec3;
+  /**
+   * Convert a point from world coordinates to the node's local coordinates.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp("#app", { scene: scene().add(primitives.box({ name: "crate", position: [2, 0, 0] }).runtime({ id: "crate" })) });
+   * await app.ready();
+   * console.log(app.nodes.require("crate").worldToLocal?.([2, 1, 0])); // [0, 1, 0]
+   * ```
+   */
+  worldToLocal?(point: AuraVec3): AuraVec3;
+  /**
+   * The first node in this node's sub-tree (itself included) with the given name, or `undefined`.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const car = group("car", [primitives.cylinder({ name: "wheel" })]).runtime({ id: "car" });
+   * const app = createAuraApp("#app", { scene: scene().add(car) });
+   * await app.ready();
+   * const wheel = app.nodes.require("car").getObjectByName?.("wheel");
+   * ```
+   */
+  getObjectByName?(name: string): AuraRuntimeNodeHandle | undefined;
+  /**
+   * The node in this node's sub-tree (itself included) with the given runtime id, or `undefined`.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const car = group("car", [primitives.cylinder({ name: "wheel" }).runtime({ id: "wheel-fl" })]).runtime({ id: "car" });
+   * const app = createAuraApp("#app", { scene: scene().add(car) });
+   * await app.ready();
+   * const wheel = app.nodes.require("car").getObjectById?.("wheel-fl");
+   * ```
+   */
+  getObjectById?(id: string): AuraRuntimeNodeHandle | undefined;
+  /**
+   * The first node in this node's sub-tree whose property `name` equals `value`. The property is read from the
+   * handle (`kind`, `name`, `visible`, `renderOrder`, ...) and, when the handle has no such member, from its
+   * `userData`.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const level = group("level", [primitives.box({ name: "door", userData: { role: "exit" } })]).runtime({ id: "level" });
+   * const app = createAuraApp("#app", { scene: scene().add(level) });
+   * await app.ready();
+   * const exit = app.nodes.require("level").getObjectByProperty?.("role", "exit");
+   * ```
+   */
+  getObjectByProperty?(name: string, value: unknown): AuraRuntimeNodeHandle | undefined;
+  /**
+   * Visit this node and its descendants, skipping every sub-tree whose root is hidden. Return `false` from the
+   * callback to stop.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const level = group("level", [primitives.box({ name: "door" })]).runtime({ id: "level" });
+   * const app = createAuraApp("#app", { scene: scene().add(level) });
+   * await app.ready();
+   * const names: (string | undefined)[] = [];
+   * app.nodes.require("level").traverseVisible?.((node) => { names.push(node.name); });
+   * ```
+   */
+  traverseVisible?(callback: (handle: AuraRuntimeNodeHandle) => boolean | void): void;
+  /**
+   * Visit this node's parent, then its parent, up to the top. The node itself is not visited. Return `false` from
+   * the callback to stop.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const car = group("car", [primitives.cylinder({ name: "wheel" }).runtime({ id: "wheel" })]).runtime({ id: "car" });
+   * const app = createAuraApp("#app", { scene: scene().add(car) });
+   * await app.ready();
+   * app.nodes.require("wheel").traverseAncestors?.((node) => { console.log(node.id); }); // "car"
+   * ```
+   */
+  traverseAncestors?(callback: (handle: AuraRuntimeNodeHandle) => boolean | void): void;
 }
 
+/**
+ * What is known about a model that was imported onto a runtime node: its asset id, skeleton, clips and active clip,
+ * skinning palette, morph targets and their weights, bounds, render item counts and diagnostics. Read it from a
+ * runtime node handle, or build one with `createRuntimeNodeImportedAssetEvidence`.
+ */
 export interface AuraRuntimeNodeImportedAssetEvidence {
   readonly kind: "aura-runtime-node-imported-asset-evidence";
   readonly assetId: string;
@@ -319,6 +459,11 @@ export interface AuraRuntimeNodeImportedAssetDiagnostic {
   readonly message: string;
 }
 
+/**
+ * The facts `createRuntimeNodeImportedAssetEvidence` turns into an evidence record. Only `assetId` is required. The
+ * three `required*` lists name clips, bones and morph targets that must be present; each missing one becomes an error
+ * diagnostic.
+ */
 export interface AuraRuntimeNodeImportedAssetEvidenceInput {
   readonly assetId: string;
   readonly nodeId?: string | undefined;
@@ -507,6 +652,95 @@ export interface AuraApp {
   /** True while the WebGL context is lost, so a caller can check state rather than only react to events. */
   deviceLost(): boolean;
   /**
+   * Be told when a shader of this app fails to compile or link, or has no
+   * WGSL twin on WebGPU (three's `renderer.debug.onShaderError`). The callback
+   * runs once per distinct shader and stage with a record that carries a
+   * stable `code`, the material name, the stage, the driver log and the
+   * offending source lines. The failed item
+   * is skipped and every other draw continues, as before. Returns an
+   * unsubscribe function. Safe to call before the renderer has mounted.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, material, primitives, scene } from "@aura3d/engine";
+   *
+   * const broken = material.custom({ glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(undefinedName, 1.0); }" } });
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box({ material: broken })) });
+   * app.onShaderError?.((failure) => {
+   *   console.warn(`${failure.code} in "${failure.material}" (${failure.stage}): ${failure.message}`);
+   * });
+   * ```
+   */
+  onShaderError?(listener: (failure: import("@aura3d/rendering").ShaderFailureRecord) => void): () => void;
+  /**
+   * Lose the rendering context now, to test recovery code (three's
+   * `renderer.forceContextLoss()`). On WebGL2 the browser dispatches the real
+   * `webglcontextlost` event, so `onDeviceLost` handlers, `deviceLost()` and
+   * the engine's own recovery behave as they do for a driver reset. On WebGPU
+   * the device is destroyed and the app mounts a replacement on its own, then
+   * calls the `onDeviceRestored` handlers. Returns false when there is nothing
+   * to lose yet (the renderer has not mounted) or the context is already lost.
+   * Throws an `AuraRuntimeError` with code `context-loss-unsupported` when the
+   * renderer cannot force a loss (a worker app, or a device without
+   * `WEBGL_lose_context`); `contextLossSupport()` answers that up front.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box()) });
+   * app.onDeviceLost(() => console.log("lost: pause gameplay, show an overlay"));
+   * app.onDeviceRestored(() => console.log("restored: the scene is mounted again"));
+   * void app.ready().then(() => {
+   *   app.forceContextLoss?.();
+   *   setTimeout(() => app.forceContextRestore?.(), 500);
+   * });
+   * ```
+   */
+  forceContextLoss?(): boolean;
+  /**
+   * Ask the browser to restore a context lost by `forceContextLoss` (three's
+   * `renderer.forceContextRestore()`). Asynchronous: `onDeviceRestored`
+   * handlers run when the context is back, after which the engine mounts the
+   * scene again. Returns false when the context is not lost. WebGL2 only: a
+   * WebGPU app recovers by itself after `forceContextLoss`, and this throws
+   * `context-restore-unsupported` there.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box()) });
+   * async function loseAndRestore(): Promise<void> {
+   *   await app.ready();
+   *   const restored = new Promise<void>((resolve) => { app.onDeviceRestored(() => resolve()); });
+   *   app.forceContextLoss?.();
+   *   await new Promise((resolve) => setTimeout(resolve, 100));
+   *   if (app.contextLossSupport?.().restore) app.forceContextRestore?.();
+   *   await restored;
+   * }
+   * void loseAndRestore();
+   * ```
+   */
+  forceContextRestore?(): boolean;
+  /**
+   * Whether this app can force a context loss and a restore, and how the loss
+   * is produced: `"WEBGL_lose_context"` (loss and restore), `"GPUDevice.destroy"`
+   * (loss; the app replaces the device by itself) or `"none"`.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box()) });
+   * void app.ready().then(() => {
+   *   const support = app.contextLossSupport?.();
+   *   console.log(support?.method, support?.loss, support?.restore);
+   * });
+   * ```
+   */
+  contextLossSupport?(): import("@aura3d/rendering").ContextLossSupport;
+  /**
    * Advance deterministic application state without presenting a rendered frame.
    *
    * This runs the same `onFrame` callbacks and app-owned physics step as {@link step},
@@ -563,6 +797,8 @@ export interface AuraApp {
   lookSignature?(): Promise<string>;
   lookManifest?(): unknown /* AuraLookManifest (prd09) */;
   onRender?(cb: (f: { readonly alpha: number; readonly realDt: number; readonly simTime: number }) => void): () => void;
+  /** Loading manager: item counts and start / progress / load / error events across this app's assets. */
+  readonly loading?: import("../../loading/appLoading.js").AuraAppLoading;
 }
 
 export interface AuraCreateAppOptions {
@@ -669,6 +905,8 @@ export interface AuraCreateAppOptions {
   // ── threejs-parity (§5.0, task B-01) — ST-06 (L4): asset load progress/error callbacks over AssetManager.
   readonly onAssetProgress?: (event: AuraAssetProgressEvent) => void;
   readonly onAssetError?: (event: AuraAssetErrorEvent) => void;
+  /** Loading manager: URL modifier, base path, request defaults and item events for this app's assets (`app.loading`). */
+  readonly loading?: import("../../loading/appLoading.js").AuraLoadingOptions;
 }
 
 /** ST-06 (L4): per-item asset load progress (three's LoadingManager onProgress). */

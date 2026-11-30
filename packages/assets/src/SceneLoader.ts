@@ -4,6 +4,10 @@ import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, type Asse
 import type { LoadContext } from "./LoadContext";
 import { fetchBytes } from "./LoaderFetch";
 
+/**
+ * One node of a `.scene.json` document: an optional name, a local `translation`, a `rotation` quaternion as
+ * `[x, y, z, w]`, a `scale`, an optional `renderable` that names a geometry id and a material id, and child nodes.
+ */
 export interface NativeSceneNodeDescriptor {
   readonly name?: string;
   readonly translation?: readonly [number, number, number];
@@ -17,12 +21,28 @@ export interface NativeSceneNodeDescriptor {
   readonly children?: readonly NativeSceneNodeDescriptor[];
 }
 
+/** A loaded `.scene.json`: the built `Scene` and the animation clips the document declared. The loader disposes the scene when the asset is released. */
 export interface NativeSceneAsset {
   readonly url: string;
   readonly scene: Scene;
   readonly animations: readonly AnimationClip[];
 }
 
+/**
+ * Asset loader of type `"scene"` for URLs ending in `.scene.json`. The document is a JSON object with
+ * optional `nodes` and `animations` arrays. Any other field, a non-finite number, or nesting deeper than 256
+ * nodes rejects the load. Renderables keep the geometry and material ids as written. The loader does not
+ * resolve them to resources.
+ *
+ * @example
+ * import { AssetManager, SceneLoader, type NativeSceneAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager();
+ * manager.register(new SceneLoader());
+ * const level = await manager.load<NativeSceneAsset>("/levels/intro.scene.json");
+ * console.log(level.value.scene.root.children.length, level.value.animations.length);
+ * await level.release(); // disposes the scene
+ */
 export class SceneLoader implements AssetLoader<NativeSceneAsset> {
   readonly type = "scene";
 

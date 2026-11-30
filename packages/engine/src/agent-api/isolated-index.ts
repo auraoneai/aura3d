@@ -1,6 +1,9 @@
 /** Provider-neutral authoring leaves for the versioned isolated entry. */
 export { AuraSceneBuilder, scene } from "./nodes/scene.js";
 export { model, unsafeModelUrl } from "./nodes/model.js";
+export type { AuraUnverifiedModelUrlOptions } from "./nodes/model.js";
+export type { AuraAppLoading, AuraLoadingHandlers, AuraLoadingItem, AuraLoadingOptions } from "./loading/appLoading.js";
+export type { AuraHdriBuilder, AuraHdriUrlOptions } from "./nodes/environments.js";
 export { defineAuraAssets } from "./nodes/assets.js";
 export { defineModelAssets } from "./assets/productionModels.js";
 export { looks } from "./looks/looks.js";
@@ -235,6 +238,9 @@ export type { GameArcadeVehicle, GameArcadeVehicleInput, GameArcadeVehicleState,
 export type { AuraBatchedMeshHandle, AuraBatchedMeshOptions } from "./nodes/batched.js";
 export type { AuraComputeBuffer, AuraComputeBufferSpec, AuraComputeDeviceSource, AuraComputeDispatchInput, AuraComputeDispatchResult, AuraComputePipeline, AuraComputePipelineSpec, AuraComputeSurface } from "./nodes/compute.js";
 export type { AuraDynamicHelper, AuraDynamicHelperOptions, AuraHelperBaseOptions } from "./nodes/helpers.js";
+// three.js r187 parity, helpers: live helpers bound to a scene object (docs/api/parity-geometry-addons-helpers.md).
+export type { AuraBoxHelperOptions, AuraCameraHelperMatrix, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./nodes/helpers.js";
+export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "./nodes/helpers.js";
 export type { AuraInstanceLightsOptions, AuraInstanceWind, AuraInstanceWindOption, AuraInstancedModelOptions, AuraInstancedPrimitiveOptions, AuraInstancesModelBuilder } from "./nodes/instances.js";
 export type { AuraFatLineOptions, AuraLineOptions, AuraLinePositionsInput } from "./nodes/lines.js";
 export type { AuraMergeStaticOptions, AuraStaticPart } from "./nodes/mergeStatic.js";
@@ -275,6 +281,10 @@ export type { AuraCrowd, AuraCrowdAsset, AuraCrowdBakeActor, AuraCrowdBakeOption
 // declaration graph or from provider-neutral effect option leaves.
 export type { AuraBatchedGeometryInput, AuraBatchedMeshMode } from "./nodes/batchedState.js";
 export type { AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "./nodes/effects.post.js";
+export type { AuraPostChain, AuraPostChainEntry, AuraPostChainHandle, AuraPostChainOptions, AuraPostChainPosition } from "./post/postChain.js";
+export type { AuraBloomPassOptions, AuraBlurPassOptions, AuraColorCorrectionPassOptions, AuraEdgePassOptions, AuraFilterPassOptions, AuraPostPassCommonOptions } from "./nodes/effects.passes.js";
+export type { AuraAntiAliasOptions, AuraShaderPassOptions } from "./nodes/effects.post.js";
+export type { AuraPostPassMask, AuraPostPassOutput } from "../contracts/post.js";
 export type { AuraDepthOfFieldOptions, AuraDepthOfFieldTiltShift, AuraOutlineOptions, AuraScreenSpaceReflectionsOptions, AuraVolumetricFogOptions, AuraWeatherEffectOptions } from "./nodes/effects.js";
 export type { AuraInstancedBufferView, AuraInstancedGeometryInput, AuraInstancedMeshBoundingSphere, AuraInstancedMeshHandle } from "./nodes/instancedMesh.js";
 export type { AuraGrassBounds, AuraGrassInput, AuraGrassOptions, AuraHeightfieldSampler, AuraScatterAsset, AuraScatterLayer, AuraScatterOptions, AuraScatterResult } from "./world/scatter.js";
@@ -305,3 +315,5 @@ export { computeCameraClearance } from "./camera/clearance.js";
 export type { AuraCameraClearanceBox, AuraCameraClearanceCircle, AuraCameraClearanceMode, AuraCameraClearanceObstacle, AuraCameraClearanceOptions, AuraCameraClearanceResult, AuraCameraClearanceVerticalExtent } from "./camera/clearance.js";
 export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOptions } from "./nodes/effects.visual.js";
 export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "./nodes/material.visual.js";
+export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "./nodes/material.classic.js";
+export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "./xr/XRInputRig.js";

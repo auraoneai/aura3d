@@ -1,3 +1,4 @@
+import { Controls, type ControlsElementLike } from "./Controls";
 import type { ControlObject3DLike, Vector3Like } from "./NativeControlTypes";
 
 export type TransformControlMode = "translate" | "rotate" | "scale";
@@ -50,7 +51,32 @@ export interface TransformControlsOptions {
   /** Pick radius around each handle, in world units. */
   readonly pickTolerance?: number;
   readonly snap?: TransformControlSnapSettings;
+  /**
+   * Turns a pointer event on the connected element into a world-space ray. With it and
+   * `connect(element)` the control handles the pointer itself: hover, press on a handle, drag,
+   * release. Without it, call `hover`, `pointerDown`, `pointerMove` and `pointerUp` with rays.
+   *
+   * @example
+   * import { TransformControls, type TransformControlRay } from "@aura3d/engine/controls";
+   *
+   * declare function rayThroughPixel(x: number, y: number): TransformControlRay;
+   * const gizmo = new TransformControls({ rayFromPointer: event => rayThroughPixel(event.clientX, event.clientY) });
+   * gizmo.connect(document.querySelector("canvas")!);
+   */
+  readonly rayFromPointer?: (event: { readonly clientX: number; readonly clientY: number }) => TransformControlRay;
 }
+
+/**
+ * Events of `TransformControls`: `change` when the gizmo or the object changed, `objectChange`
+ * when a drag moved, turned or scaled the object, `dragging-changed` when a drag starts or ends
+ * (read `controls.dragging`), `mouseDown` and `mouseUp` around a handle press.
+ *
+ * @example
+ * import { type TransformControlsEventType } from "@aura3d/engine/controls";
+ *
+ * const type: TransformControlsEventType = "dragging-changed";
+ */
+export type TransformControlsEventType = "change" | "objectChange" | "dragging-changed" | "mouseDown" | "mouseUp";
 
 const AXIS_COLORS: Readonly<Record<TransformControlHandle, readonly [number, number, number, number]>> = {
   x: [1, 0.25, 0.28, 1],
@@ -77,10 +103,10 @@ const AXIS_COLORS: Readonly<Record<TransformControlHandle, readonly [number, num
  * plane can be parallel to the pointer ray, in which case there is no intersection and
  * the drag silently stops responding.
  */
-export class TransformControls {
-  object: ControlObject3DLike | null = null;
+export class TransformControls extends Controls<ControlObject3DLike | null, TransformControlsEventType> {
+  // The controlled object lives on the base class; it is `null` while nothing is attached.
+  declare object: ControlObject3DLike | null;
   mode: TransformControlMode = "translate";
-  enabled = true;
 
   private space: TransformControlSpace;
   private readonly size: number;
@@ -91,11 +117,17 @@ export class TransformControls {
   private hovered: TransformControlHandle | undefined;
   private active: TransformControlHandle | undefined;
   private dragStartValue = 0;
+  /** Where the gizmo was when the drag began: a drag is measured from here, not from where it has moved to. */
+  private dragOrigin: readonly [number, number, number] = [0, 0, 0];
   private accumulated = 0;
-  private dragging = false;
+  private dragActive = false;
   private disposed = false;
+  private readonly rayFromPointer: TransformControlsOptions["rayFromPointer"];
+  private boundPointer: number | undefined;
 
   constructor(options: TransformControlsOptions = {}) {
+    super(null);
+    this.rayFromPointer = options.rayFromPointer;
     this.mode = options.mode ?? "translate";
     this.space = options.space ?? "world";
     const size = options.size ?? 1;
@@ -166,7 +198,7 @@ export class TransformControls {
       origin: this.origin,
       hoveredHandle: this.hovered,
       activeHandle: this.active,
-      dragging: this.dragging,
+      dragging: this.dragActive,
       snapEnabled: this.snapSettings.enabled
     };
   }
@@ -271,7 +303,7 @@ export class TransformControls {
 
   /** Updates hover state. Returns the hovered handle, if any. */
   hover(ray: TransformControlRay): TransformControlHandle | undefined {
-    if (this.dragging) return this.active;
+    if (this.dragActive) return this.active;
     this.hovered = this.pick(ray)?.handle;
     return this.hovered;
   }
@@ -283,16 +315,20 @@ export class TransformControls {
    * selection instead of swallowing the pointer.
    */
   pointerDown(ray: TransformControlRay): boolean {
-    if (this.disposed || !this.enabled || this.dragging) return false;
+    if (this.disposed || !this.enabled || this.dragActive) return false;
     const picked = this.pick(ray);
     if (!picked) return false;
+    this.dragOrigin = this.origin;
     const value = this.measure(ray, picked.handle);
     if (value === undefined) return false;
     this.active = picked.handle;
     this.hovered = picked.handle;
     this.dragStartValue = value;
     this.accumulated = 0;
-    this.dragging = true;
+    this.dragActive = true;
+    this.dispatchEvent("mouseDown");
+    this.dispatchEvent("dragging-changed");
+    this.dispatchEvent("change");
     return true;
   }
 
@@ -303,13 +339,17 @@ export class TransformControls {
    * object on Y or Z.
    */
   pointerMove(ray: TransformControlRay): TransformControlDragUpdate | undefined {
-    if (!this.dragging || !this.active) return undefined;
+    if (!this.dragActive || !this.active) return undefined;
     const value = this.measure(ray, this.active);
     if (value === undefined) return undefined;
     const snappedTotal = this.applySnap(value - this.dragStartValue);
     const step = snappedTotal - this.accumulated;
     this.accumulated = snappedTotal;
-    if (step !== 0) this.applyConstrainedDelta(this.active, step);
+    if (step !== 0) {
+      this.applyConstrainedDelta(this.active, step);
+      this.dispatchEvent("objectChange");
+      this.dispatchEvent("change");
+    }
     return {
       handle: this.active,
       mode: this.mode,
@@ -321,19 +361,27 @@ export class TransformControls {
 
   /** Ends an active drag and reports the committed total. */
   pointerUp(): { readonly handle: TransformControlHandle; readonly totalDelta: number } | undefined {
-    if (!this.dragging || !this.active) return undefined;
+    if (!this.dragActive || !this.active) return undefined;
     const result = { handle: this.active, totalDelta: this.accumulated };
-    this.dragging = false;
+    this.dragActive = false;
     this.active = undefined;
     this.accumulated = 0;
+    this.dispatchEvent("mouseUp");
+    this.dispatchEvent("dragging-changed");
+    this.dispatchEvent("change");
     return result;
   }
 
   /** Aborts a drag without further mutation, for example on Escape or focus loss. */
   cancelDrag(): void {
-    this.dragging = false;
+    const wasDragging = this.dragActive;
+    this.dragActive = false;
     this.active = undefined;
     this.accumulated = 0;
+    if (wasDragging) {
+      this.dispatchEvent("dragging-changed");
+      this.dispatchEvent("change");
+    }
   }
 
   /** True after `dispose()`; pointer and delta entry points are no-ops past this point. */
@@ -356,12 +404,81 @@ export class TransformControls {
    * detaches the object, and owns zero DOM listeners so nothing can leak.
    * Idempotent.
    */
-  dispose(): void {
+  override dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.enabled = false;
     this.hovered = undefined;
     this.detach();
+    super.dispose();
+  }
+
+  /**
+   * True while a handle is being dragged. Turn a camera control off for that time:
+   *
+   * @example
+   * import { OrbitControls, TransformControls } from "@aura3d/engine/controls";
+   *
+   * declare const gizmo: TransformControls;
+   * declare const orbit: OrbitControls;
+   * gizmo.addEventListener("dragging-changed", () => { orbit.enabled = !gizmo.dragging; });
+   */
+  get dragging(): boolean {
+    return this.dragActive;
+  }
+
+  protected override onConnect(element: ControlsElementLike): void {
+    element.addEventListener("pointerdown", this.onPointerDown);
+    element.addEventListener("pointermove", this.onPointerMove);
+    element.addEventListener("pointerup", this.onPointerUp);
+    element.addEventListener("pointercancel", this.onPointerCancel);
+  }
+
+  protected override onDisconnect(element: ControlsElementLike): void {
+    element.removeEventListener("pointerdown", this.onPointerDown);
+    element.removeEventListener("pointermove", this.onPointerMove);
+    element.removeEventListener("pointerup", this.onPointerUp);
+    element.removeEventListener("pointercancel", this.onPointerCancel);
+    if (this.boundPointer !== undefined) {
+      try { element.releasePointerCapture?.(this.boundPointer); } catch { /* The browser already released it. */ }
+      this.boundPointer = undefined;
+    }
+    this.cancelDrag();
+  }
+
+  private readonly onPointerDown = (event: { readonly clientX: number; readonly clientY: number; readonly pointerId?: number; readonly button?: number }): void => {
+    if (!this.rayFromPointer || this.disposed || !this.enabled || (event.button ?? 0) !== 0) return;
+    if (!this.pointerDown(this.rayFromPointer(event))) return;
+    this.boundPointer = event.pointerId;
+    if (event.pointerId !== undefined) {
+      try { this.domElement?.setPointerCapture?.(event.pointerId); } catch { /* Synthetic pointers cannot be captured. */ }
+    }
+  };
+
+  private readonly onPointerMove = (event: { readonly clientX: number; readonly clientY: number }): void => {
+    if (!this.rayFromPointer || this.disposed || !this.enabled) return;
+    const ray = this.rayFromPointer(event);
+    if (this.dragActive) this.pointerMove(ray);
+    else this.hover(ray);
+  };
+
+  private readonly onPointerUp = (event: { readonly pointerId?: number }): void => {
+    if (!this.dragActive) return;
+    this.releaseBoundPointer(event.pointerId);
+    this.pointerUp();
+  };
+
+  private readonly onPointerCancel = (event: { readonly pointerId?: number }): void => {
+    if (!this.dragActive) return;
+    this.releaseBoundPointer(event.pointerId);
+    this.cancelDrag();
+  };
+
+  private releaseBoundPointer(pointerId: number | undefined): void {
+    if (pointerId !== undefined && pointerId === this.boundPointer) {
+      try { this.domElement?.releasePointerCapture?.(pointerId); } catch { /* The browser already released it. */ }
+    }
+    this.boundPointer = undefined;
   }
 
   private applyConstrainedDelta(handle: TransformControlHandle, step: number): void {
@@ -430,9 +547,13 @@ export class TransformControls {
     // Build the drag plane from the ray direction so it always faces the pointer.
     const planeNormal = cross(axis, cross(axis, direction));
     const usable = length(planeNormal) > 1e-9 ? planeNormal : orthonormalBasis(axis).first;
-    const hit = intersectPlane(ray.origin, direction, this.origin, usable);
+    // Measured from the point the drag started at. A translate drag moves the gizmo with the
+    // object; measuring from the moving origin would subtract the distance already travelled on
+    // every move, and the object would fall behind the pointer.
+    const reference = this.dragActive ? this.dragOrigin : this.origin;
+    const hit = intersectPlane(ray.origin, direction, reference, usable);
     if (!hit) return undefined;
-    return dot(subtract(hit, this.origin), normalizeUnsafe(axis));
+    return dot(subtract(hit, reference), normalizeUnsafe(axis));
   }
 
   private axisUnitFor(handle: TransformControlHandle): readonly [number, number, number] {

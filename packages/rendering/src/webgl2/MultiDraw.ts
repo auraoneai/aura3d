@@ -10,6 +10,7 @@ import { WebGL2Buffer, WebGL2ShaderProgram } from "../WebGL2Device";
 import type { WebGL2DeviceHost } from "./DeviceHost";
 import { planWebGLBatchMvpPair, type WebGLBatchSubmissionState } from "./BatchExecutionCapability";
 import { inspectStaticBatchUnlitProgram, STATIC_BATCH_UNLIT_LABEL } from "./StaticBatchUnlitShader";
+import { floatUniformUnchanged, storeFloatUniform } from "./uniformValueCompare";
 
 /** `OES_draw_buffers_indexed`: per-draw-buffer blend and color mask. */
 interface WebGLDrawBuffersIndexedExtension {
@@ -1117,16 +1118,9 @@ export class WebGL2DrawCallBinder {
         // the previous upload still holds (skip the GL call).
         const lastArray = valueCache.get(name) as Float32Array | undefined;
         if (lastArray !== undefined && lastArray.length === length) {
-          let same = true;
-          for (let i = 0; i < length; i += 1) {
-            // WebGL converts JS number arrays to float32 on upload, just like the cache.
-            if (lastArray[i] !== Math.fround(floatData[i]!)) {
-              same = false;
-              break;
-            }
-          }
-          if (same) return;
-          for (let i = 0; i < length; i += 1) lastArray[i] = floatData[i];
+          // The compare and the copy are small functions of their own so they run unboxed (uniformValueCompare.ts).
+          if (floatUniformUnchanged(lastArray, floatData as ArrayLike<number>, length)) return;
+          storeFloatUniform(lastArray, floatData as ArrayLike<number>, length);
         } else {
           valueCache.set(name, Float32Array.from(floatData as ArrayLike<number>));
         }

@@ -67,6 +67,13 @@ const FIXTURES: Record<string, Uint8Array> = {
     json.extensionsUsed = [...(json.extensionsUsed ?? []), "KHR_materials_variants"];
     json.extensions = { ...(json.extensions ?? {}), KHR_materials_variants: { variants: [{ name: "paint" }, { name: "rubber" }] } };
     json.meshes[0].primitives[0].extensions = { KHR_materials_variants: { mappings: [{ material: 0, variants: [0] }, { material: 1, variants: [1] }] } };
+  }),
+  // Derived in memory from the committed car: one KHR_lights_punctual point light on a new node above the body.
+  "car-lights": withGlbJson(car, (json) => {
+    json.extensionsUsed = [...(json.extensionsUsed ?? []), "KHR_lights_punctual"];
+    json.extensions = { ...(json.extensions ?? {}), KHR_lights_punctual: { lights: [{ name: "Dome", type: "point", intensity: 5, color: [1, 0.5, 0.25] }] } };
+    json.nodes.push({ name: "dome-light", translation: [0, 2, 0], extensions: { KHR_lights_punctual: { light: 0 } } });
+    json.scenes[json.scene ?? 0].nodes.push(json.nodes.length - 1);
   })
 };
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -101,7 +108,7 @@ const mountCtx = (): MountSceneCompileContext => ({
 const TWO_INSTANCES = [{ position: [0, 0, 0] as const }, { position: [3, 0, 0] as const }];
 const MORPH_WEIGHTS = { "Cube-morph-1": 0.5 };
 /** Asset and context an option needs to act at all (a variant needs a variants GLB; wrinkle needs live morph weights). */
-const ASSET_FOR: Record<string, string> = { variant: "car-variants", lod: "car-lod", wrinkle: "morph-cube" };
+const ASSET_FOR: Record<string, string> = { variant: "car-variants", lod: "car-lod", wrinkle: "morph-cube", embeddedLights: "car-lights" };
 const BASE: Record<string, Record<string, Record<string, unknown>>> = {
   model: {},
   "instances.model": {
@@ -128,6 +135,8 @@ interface ActorFrame {
   readonly materials: readonly { readonly name?: string; readonly baseColor: string; readonly instanceColorTarget: unknown }[];
   readonly warnings: readonly string[];
   readonly ignored: readonly string[];
+  /** Lights the frame's render source carries: kind, linear colour, intensity and world position. */
+  readonly lights: string;
 }
 
 async function actorFrame(builder: string, field: string, value: unknown): Promise<ActorFrame> {
@@ -150,7 +159,9 @@ async function actorFrame(builder: string, field: string, value: unknown): Promi
       const material = baseMaterial(item);
       return { name: material?.name, baseColor: round(material?.getParameter("u_baseColor")), instanceColorTarget: material?.getParameter("u_a3dInstanceColorTarget") ?? "unset" };
     });
-    return { snapshot, items, assetName: entries.length ? createProductionRuntimeMetadata(entries, []).assetName : undefined, materials, warnings: [...ctx.runtimeWarnings], ignored };
+    const frameLights = ((source as { collectedLights?: readonly { kind: string; color: readonly number[]; intensity: number; position: readonly number[]; range: number }[] }).collectedLights ?? [])
+      .map((light) => ({ kind: light.kind, color: light.color, intensity: light.intensity, position: light.position, range: light.range }));
+    return { snapshot, items, assetName: entries.length ? createProductionRuntimeMetadata(entries, []).assetName : undefined, materials, warnings: [...ctx.runtimeWarnings], ignored, lights: round(frameLights) };
   } finally {
     compiled.dispose();
   }
@@ -174,6 +185,7 @@ const OBSERVE: Record<string, (frame: ActorFrame, builder: string, field: string
   "actor.material.u_a3dInstanceColorTarget": (frame) => bodyMaterial(frame)?.instanceColorTarget,
   "actor.material.name": (frame) => bodyMaterial(frame)?.name,
   "actor.runtimeWarnings": (frame) => frame.warnings,
+  "actor.embeddedLights": (frame) => frame.lights,
   "actor.instanceLights": (frame) => round(collectPrd02Lights(frame.snapshot).descriptors),
   "actor.windLabel": (frame) => labelInstanceWindItems([...frame.items]).items.map((item) => item.label),
   "actor.physicsBodies": (_frame, builder, field, value) => {

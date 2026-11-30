@@ -42,6 +42,8 @@ import { sceneFromSource } from "../renderer/RenderShared";
 import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConfigInput, type ShadowSystemLocalLight } from "./ShadowSystem";
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
 import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
+import { contactHardeningReceiver } from "./ContactHardening";
+import { frozenShadowKey, recordShadowRender, reusableShadowFrame, shadowUpdateRequestOf, shadowUpdateStats, type ShadowUpdateStats } from "./ShadowUpdatePolicy";
 
 /** Uniform the `a3d_prd02_shadow_lookup` chunk declares (C-11); marks a lookup consumer. */
 export const PRD02_SHADOW_LOOKUP_UNIFORM = "u_prd02CascadeCompare0";
@@ -69,6 +71,7 @@ interface Prd02ShadowsConfigLike {
   readonly pcfTapTier?: number;
   readonly softness?: number;
   readonly fit?: ShadowSystemConfigInput["fit"];
+  readonly contactHardening?: { readonly lightSize?: number };
 }
 
 interface ShadowOptionsLike {
@@ -129,7 +132,11 @@ export function prd02ShadowConfig(
     normalBias: compiled?.normalBias ?? DEFAULT_NORMAL_BIAS_TEXELS,
     ...(isShadowPcfTapTier(compiled?.pcfTapTier) ? { pcfTapTier: compiled.pcfTapTier } : {}),
     ...(typeof compiled?.softness === "number" && Number.isFinite(compiled.softness) ? { softness: compiled.softness } : {}),
-    ...(fit ? { fit } : {})
+    ...(fit ? { fit } : {}),
+    // Contact hardening needs a soft filter; `softness` is then the radius at the contact point.
+    ...(filter !== "hard" && typeof compiled?.contactHardening?.lightSize === "number" && compiled.contactHardening.lightSize > 0
+      ? { contactHardening: { lightSize: compiled.contactHardening.lightSize, ...(typeof compiled.softness === "number" && compiled.softness > 0 ? { minRadiusTexels: compiled.softness } : {}) } }
+      : {})
   };
 }
 
@@ -171,7 +178,15 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
         position: light.position,
         direction: light.kind === "spot" ? light.direction : [0, -1, 0],
         range: light.range,
-        ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : {})
+        ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : {}),
+        // Per-light local shadows: one atlas block per light, sized and clipped by the light's own settings.
+        ...(light.localShadow ? {
+          cubeBlock: true,
+          ...(light.localShadow.mapSize !== undefined ? { size: light.localShadow.mapSize } : {}),
+          ...(light.localShadow.near !== undefined ? { near: light.localShadow.near } : {}),
+          ...(light.localShadow.far !== undefined ? { far: light.localShadow.far } : {}),
+          ...(light.localShadow.focus !== undefined ? { focus: light.localShadow.focus } : {})
+        } : {})
       }
     });
   }
@@ -285,6 +300,11 @@ export function prd02ShadowDepthProbe(device: RenderDevice | null = lastBridgeDe
 }
 
 
+
+/** Shadow map draws and reuses of `device` (default: the last bridged device); null before its first shadowed frame. */
+export function prd02ShadowUpdateStats(device: RenderDevice | null = lastBridgeDevice): ShadowUpdateStats | null {
+  return shadowUpdateStats(device);
+}
 
 /** Consume (and clear) the bridged frame for `device`, if the bridge ran this frame. */
 export function takePrd02BridgedShadowFrame(device: RenderDevice): Prd02BridgedShadowFrame | null {
@@ -437,7 +457,31 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const eye = input.cameraPosition ?? input.frameCamera?.eye ?? observed?.camera?.position
     ?? (cameraWorld ? [cameraWorld[12], cameraWorld[13], cameraWorld[14]] as const : undefined);
   const viewMatrix = input.frameCamera?.viewMatrix;
-  const cascadeUse = (input.device as { skipUnusedShadowCascades?: boolean }).skipUnusedShadowCascades === true
+  // `autoUpdate: false` (ShadowUpdatePolicy.ts): reuse the maps of the last rendered frame while it still matches.
+  const updateRequest = shadowUpdateRequestOf(input.source);
+  const frozenKey = updateRequest ? frozenShadowKey({
+    generation: (input.device as { readonly generation?: number }).generation,
+    mapSize: config.mapSize,
+    cascades: config.cascades,
+    maxDistance: config.maxDistance,
+    fit: config.fit,
+    sunDirection: sun,
+    cameraViewProjection: camera.viewProjectionMatrix,
+    localLights: localLights.map((light) => light.input)
+  }) : "";
+  const localLightObjects = localLights.map((entry) => entry.light);
+  const reused = updateRequest ? reusableShadowFrame(input.device, system, updateRequest, frozenKey, localLightObjects) : undefined;
+  if (reused) {
+    bridgeReasons.set(input.device, "reused");
+    bridgedFrames.set(input.device, reused.frame);
+    return reused.result;
+  }
+  const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
+    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects);
+    return result;
+  };
+  // A kept frame is sampled by later frames, whose receivers may select a cascade this frame's receivers do not.
+  const cascadeUse = !updateRequest && (input.device as { skipUnusedShadowCascades?: boolean }).skipUnusedShadowCascades === true
     && (eye !== undefined || viewMatrix !== undefined) && input.receivers !== undefined && !prd02LookupConsumerExists(input.receivers)
     ? { receivers: input.receivers, camera: { ...(eye ? { eye } : {}), ...(viewMatrix ? { viewMatrix } : {}) } }
     : undefined;
@@ -460,7 +504,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   if (!sun) {
     if (!localShadows.rawTexture && !localShadows.texture) return bail("no-local-tiles");
     bridgedFrames.set(input.device, { uniforms, config, system });
-    return localOnlyShadowMap(localShadows);
+    return rendered(localOnlyShadowMap(localShadows));
   }
   const fits = system.cascadeFits();
   const maps = fits.map((fit) => {
@@ -471,9 +515,9 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   bridgedFrames.set(input.device, { uniforms, config, system });
   const resolved = maps as { fit: (typeof fits)[number]; map: Omit<ForwardShadowMapOptions, "cascades"> }[];
   const first = resolved[0]!.map;
-  if (resolved.length === 1) return { ...first, localShadows };
+  if (resolved.length === 1) return rendered({ ...first, localShadows });
   let previousFar = 0;
-  return {
+  return rendered({
     ...first,
     cascades: resolved.map(({ fit, map }) => {
       const cascade = { index: fit.index, near: previousFar, far: fit.splitFar, shadowMap: map };
@@ -481,7 +525,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
       return cascade;
     }),
     localShadows
-  };
+  });
 }
 
 /** Local-tile receiver biases in tile texels (GU47 eint EB-3; tuned by the phase-2 local-shadow frames). */
@@ -499,6 +543,13 @@ const LOCAL_COMPARE = new Sampler({
 });
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
+/**
+ * Element of `ForwardLocalShadowOptions.texelScale` that is 1 on a block-plan frame (`shadows/LocalShadowBlocks.ts`):
+ * each slot is then one light, and a point light's slot is its 3 x 2 cube block. The receivers read it as
+ * `u_localShadowTexelScale[1].z`.
+ */
+export const LOCAL_SHADOW_BLOCK_PLAN_MARKER = 6;
 
 /** The spot tile's field of view (`ShadowAtlas.spotClip`). */
 function spotTileFov(outerAngleRadians: number | undefined): number {
@@ -527,7 +578,18 @@ function bridgeLocalShadows(
   const atlasSize = atlas && atlas.width > 0 ? atlas.width : LOCAL_ATLAS_FALLBACK_SIZE;
   const texelScale = new Float32Array(8);
   const slots = new Map<CollectedLight, number>();
-  for (const { input, light } of atlas ? lights : []) {
+  const blockSlots = uniforms.localShadowSlots;
+  if (blockSlots && atlas) {
+    // Block plan: one sampling slot per light. Element 6 marks the plan for the receivers (elements 0..5 are per slot).
+    texelScale[LOCAL_SHADOW_BLOCK_PLAN_MARKER] = 1;
+    for (const { input, light } of lights) {
+      const slot = blockSlots.findIndex((entry) => entry.lightIndex === input.shadowIndex);
+      if (slot < 0) continue;
+      texelScale[slot] = blockSlots[slot]!.texelScale;
+      slots.set(light, slot);
+    }
+  }
+  for (const { input, light } of atlas && !blockSlots ? lights : []) {
     const tiles = tilesByLight.get(input.shadowIndex) ?? [];
     if (tiles.length !== (input.kind === "point" ? 6 : 1) || tiles.some((tile, face) => tile !== tiles[0]! + face)) continue;
     const tanHalfFov = input.kind === "point" ? 1 : Math.tan(spotTileFov(input.outerAngleRadians) / 2);
@@ -590,7 +652,9 @@ function bridgeShadowMap(
     normalBias: Math.max(0, config.normalBias) * texelWorld,
     texelSize: [texel, texel],
     filterKernel: prd02BridgeShadowFilterKernel(config.filter, config.softness),
-    ...(config.pcfTapTier === undefined ? {} : { pcfTapTier: config.pcfTapTier })
+    ...(config.pcfTapTier === undefined ? {} : { pcfTapTier: config.pcfTapTier }),
+    ...(config.contactHardening && contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)
+      ? { pcss: contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)! } : {})
   };
 }
 

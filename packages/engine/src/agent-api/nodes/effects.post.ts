@@ -2,7 +2,8 @@
 
 import type { AuraEffectNode, AuraTextureRef } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
+import type { AuraAntiAliasMode, AuraCustomPostPass, AuraPostPassMask, AuraPostPassOrder, AuraPostPassOutput } from "../../contracts/post.js";
+import { validatedPostChainFields } from "../post/postChain.js";
 import type { PostInsertAt } from "@aura3d/rendering/contracts";
 import { AuraRuntimeError } from "../compiler/errors.js";
 
@@ -78,6 +79,21 @@ import { shadows } from "./shadows.js";
  * the v2 bridge (`mapBloomOptionsV2`) reads them (GU47 E-A handoff).
  */
 type BloomBuilderOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly knee?: number; readonly clampLuminance?: number };
+
+/**
+ * `effects.antiAlias` options. `mode` accepts every anti-aliasing mode the post chain resolves: `fxaa`, `smaa`
+ * (morphological, three passes), `taa`, `msaa`, `auto` (the quality tier decides) and `off`. The engine may answer
+ * with another mode when the requested one cannot run, and reports it in `app.diagnostics().post.antiAlias`.
+ *
+ * @example
+ * import { effects, scene, type AuraAntiAliasOptions } from "@aura3d/engine";
+ *
+ * const options: AuraAntiAliasOptions = { mode: "smaa" };
+ * scene().add(effects.antiAlias(options));
+ */
+export interface AuraAntiAliasOptions extends Omit<AuraEffectNode, "kind" | "effect" | "mode"> {
+  readonly mode?: AuraAntiAliasMode;
+}
 
 export interface AuraNativePostBaseOptions { readonly name?: string }
 export interface AuraPixelationOptions extends AuraNativePostBaseOptions { readonly size?: number }
@@ -252,12 +268,13 @@ export const postEffectBuilders = {
    * `off` submits nothing; `taa` uses renderer-owned velocity/history for opaque
    * rigid triangles. Unsupported deforming/transparent geometry emits a named warning.
    */
-  antiAlias: (options: Omit<AuraEffectNode, "kind" | "effect"> = {}) =>
+  antiAlias: (options: AuraAntiAliasOptions = {}) =>
     new AuraNodeBuilder<AuraEffectNode>({
       kind: "effect",
       effect: "anti-alias",
       name: options.name ?? "anti alias",
-      mode: options.mode ?? "fxaa",
+      // The node type lists three modes; the post bridge reads all six (`AuraAntiAliasMode`).
+      mode: (options.mode ?? "fxaa") as AuraEffectNode["mode"],
       intensity: options.intensity ?? 1,
       // `postAuthored` — not `mode` — carries the authored/default split: the
       // factory keeps its legacy `mode ?? "fxaa"` fill, so the bridge reads
@@ -309,8 +326,9 @@ export const postEffectBuilders = {
    * emits the contract object directly rather than an effect node.
    *
    * `options.fragment`/`options.glsl` accept the fragment GLSL (required —
-   * the live post graph is GLSL-first); `options.wgsl` is the optional WebGPU
-   * stage. `insertAt` defaults from a named `order` slot ("before-bloom" →
+   * the live post graph is GLSL-first). On WebGPU the pass runs through WGSL
+   * generated from that GLSL; `options.wgsl` overrides the generated stage.
+   * `options.textures` binds app textures to the fragment's sampler uniforms. `insertAt` defaults from a named `order` slot ("before-bloom" →
    * "after-taa", "after-bloom"/"before-tonemap" → "before-tonemap",
    * "after-tonemap" → "after-tonemap", number → "before-tonemap").
    */
@@ -361,6 +379,17 @@ export const postEffectBuilders = {
         throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass input ${String(input)} is not color|depth|velocity|normal|reactive`);
       }
     }
+    const textures = options.textures;
+    if (textures !== undefined) {
+      if (typeof textures !== "object" || textures === null) {
+        throw new AuraRuntimeError("invalid-material-spec", "effects.shaderPass textures must be a record of live texture handles");
+      }
+      for (const [key, value] of Object.entries(textures)) {
+        if (!/^[A-Za-z_]\w*$/.test(key) || !value || value.kind !== "aura-texture-ref") {
+          throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass texture "${key}" must be a live texture handle named after its sampler uniform`);
+        }
+      }
+    }
     return {
       name: options.name ?? `shader-pass-${customShaderPassSequence++}`,
       insertAt,
@@ -368,7 +397,9 @@ export const postEffectBuilders = {
       ...(uniforms ? { uniforms } : {}),
       ...(options.inputs ? { inputs } : {}),
       ...(order !== undefined ? { order } : {}),
-      ...(options.enabled !== undefined ? { enabled: options.enabled } : {})
+      ...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
+      ...(textures ? { textures } : {}),
+      ...validatedPostChainFields(options)
     };
   },
 };
@@ -396,4 +427,28 @@ export interface AuraShaderPassOptions {
   readonly order?: AuraPostPassOrder;
   /** `false` keeps the pass registered but skips execution. */
   readonly enabled?: boolean;
+  /**
+   * Textures the fragment samples, keyed by the sampler uniform name it declares (`uniform sampler2D u_noise;`).
+   *
+   * @example
+   * import { effects, texture } from "@aura3d/engine";
+   *
+   * const dirtTexture = texture.data({ width: 1, height: 1, data: new Uint8Array(4) });
+   * effects.shaderPass({ name: "dirt", glsl: "uniform sampler2D u_dirt; void main() { outColor = texture(u_color, v_uv) + texture(u_dirt, v_uv); }", textures: { u_dirt: dirtTexture } });
+   */
+  readonly textures?: Readonly<Record<string, AuraTextureRef>>;
+  /** Keep the output under these names for later passes of the same anchor (see `AuraCustomPostPass.saveAs`). */
+  readonly saveAs?: string | readonly string[];
+  /** Read this saved output as `u_color` (see `AuraCustomPostPass.source`). */
+  readonly source?: string;
+  /** Saved outputs to sample: sampler uniform name to saved name (see `AuraCustomPostPass.reads`). */
+  readonly reads?: Readonly<Record<string, string>>;
+  /** `false` keeps the output a side buffer (see `AuraCustomPostPass.swap`). */
+  readonly swap?: boolean;
+  /** Target size as a fraction of the frame, 0.0625 to 1 (see `AuraCustomPostPass.scale`). */
+  readonly scale?: number;
+  /** Limit the pass to a region (see `AuraCustomPostPass.mask`). */
+  readonly mask?: AuraPostPassMask;
+  /** Extra colour outputs, each a side buffer under its own name (see `AuraCustomPostPass.outputs`). */
+  readonly outputs?: readonly AuraPostPassOutput[];
 }

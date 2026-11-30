@@ -21,8 +21,21 @@ import { sculptStylizedHeadMesh } from "./sdfSculpt.js";
 // ---------------------------------------------------------------------------
 
 /**
- * Sculpted multi-material wheel assembly centered at `[0, 0, 0]` with axle along `X` (`[-width/2, +width/2]`):
- * chamfered rubber tire profile + deep-dish alloy rim barrel + `spokeCount` forged spokes + optional brake rotor.
+ * Builds a wheel as multi-material slots, centred on the origin with the axle along X: a tyre (`tireMat`), a
+ * dished rim and `spokeCount` spokes on each face (`rimMat`, default `5` spokes, minimum `3`), and, when
+ * `rotorMat` is given, a brake disc and caliper. `radius` is the outer tyre radius (minimum `0.05`) and
+ * `width` the tyre width along X. Returns `2 + 2 * spokeCount` slots, plus two with a rotor.
+ *
+ * @example
+ * import { material } from "@aura3d/engine";
+ * import { assembleMultiMaterialNode, wheelAssemblySlots } from "@aura3d/engine/sculpt";
+ *
+ * const slots = wheelAssemblySlots({ radius: 0.34, width: 0.22, spokeCount: 5, tireMat: 0, rimMat: 1, rotorMat: 2 });
+ * const wheel = assembleMultiMaterialNode("front-left-wheel", slots, [
+ *   material.pbr({ color: "#1b1b1b", roughness: 0.9 }),
+ *   material.metal({ color: "#c0c4c8", roughness: 0.25 }),
+ *   material.metal({ color: "#6a6f75", roughness: 0.45 })
+ * ], { position: [-0.8, 0.34, 1.3] });
  */
 export function wheelAssemblySlots(opts: {
   readonly radius: number;
@@ -115,8 +128,20 @@ export function wheelAssemblySlots(opts: {
 }
 
 /**
- * Open 4-chord structural steel lattice truss (`span = [wx, wy, wz]` centered at origin)
- * with collar frames and X-braced bays along its primary span axis.
+ * Builds an open box truss centred on the origin: four chords run along the longest axis of `span`, joined
+ * by a square frame at every bay boundary and by diagonal braces on all four sides, crossed in every second
+ * bay. `span` is the overall `[x, y, z]` size, `bays` the number of sections along the length (minimum `1`),
+ * `chordRadius` the chord tube radius (minimum `0.008`) and `braceRadius` the brace radius (default
+ * `0.62 * chordRadius`). Tubes are flat-shaded and are built by `tubeSweepMesh`, so they share its triangle
+ * order.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { latticeTrussMesh, mergeRawMeshes } from "@aura3d/engine/sculpt";
+ *
+ * // A 6 m lighting truss, 0.6 m square, in six bays.
+ * const truss = latticeTrussMesh({ span: [6, 0.6, 0.6], bays: 6, chordRadius: 0.03 });
+ * const node = geometry.custom(mergeRawMeshes([truss]), { position: [0, 5, 0], material: material.metal({ color: "#9aa0a6" }) });
  */
 export function latticeTrussMesh(opts: {
   readonly span: V3;
@@ -180,8 +205,22 @@ export function latticeTrussMesh(opts: {
 }
 
 /**
- * Radial masonry archway in XY (`y >= 0`, depth along `Z`) composed of alternating
- * chamfered wedge voussoirs (`stoneMatA` / `stoneMatB`) and a proud crown keystone (`keystoneMat`).
+ * Builds a semicircular stone arch as multi-material slots, one per stone. The arch stands in the XY plane
+ * with its feet on `y = 0` at `x = -/+ (radius + thickness)`; `radius` is the inner (opening) radius and
+ * `depth` the size along Z. Wedge stones alternate between `stoneMatA` and `stoneMatB`, and the centre stone
+ * uses `keystoneMat` and stands slightly proud. `voussoirs` is the stone count (default `9`, minimum `5`; an
+ * even count is raised by one so there is a centre stone).
+ *
+ * @example
+ * import { material } from "@aura3d/engine";
+ * import { archwayVoussoirSlots, assembleMultiMaterialNode } from "@aura3d/engine/sculpt";
+ *
+ * const slots = archwayVoussoirSlots({ radius: 1.2, thickness: 0.3, depth: 0.5, voussoirs: 11, stoneMatA: 0, stoneMatB: 1, keystoneMat: 2 });
+ * const arch = assembleMultiMaterialNode("arch", slots, [
+ *   material.pbr({ color: "#b9b0a1" }),
+ *   material.pbr({ color: "#a39a8c" }),
+ *   material.pbr({ color: "#d4c9b0" })
+ * ], { position: [0, 2, 0] }); // lifted onto 2 m piers
  */
 export function archwayVoussoirSlots(opts: {
   readonly radius: number;
@@ -225,8 +264,19 @@ export function archwayVoussoirSlots(opts: {
 }
 
 /**
- * Multi-puff stylized broadleaf / Ghibli foliage canopy (`9–14` smooth-shaded botanical leaf puffs
- * with crown-spherical upward-biased normals so sunlit foliage never shows dark faceted triangles).
+ * Builds a broadleaf tree crown from overlapping lumpy spheres: one central mass and `puffs - 1` smaller ones
+ * in two rings (default `11` puffs, minimum `7`). The crown is centred on the Y axis, spans roughly
+ * `y = 0.06 * height` to a little above `height`, and reaches about `1.15 * radius` sideways. Normals are
+ * biased outward and upward so the crown shades as one soft mass. `seed` (default `11`) picks the arrangement;
+ * the same options always give the same mesh.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { layeredCanopyMesh, mergeRawMeshes, paintMeshColors } from "@aura3d/engine/sculpt";
+ *
+ * const crown = paintMeshColors(layeredCanopyMesh({ radius: 1.6, height: 2.2, seed: 4 }), "#4f8f3a");
+ * // Sit the crown on top of a 2.5 m trunk.
+ * const canopy = geometry.custom(mergeRawMeshes([crown]), { position: [0, 2.5, 0], material: material.pbr({ color: "#ffffff", roughness: 0.9 }) });
  */
 export function layeredCanopyMesh(opts: {
   readonly radius: number;
@@ -292,8 +342,19 @@ export function layeredCanopyMesh(opts: {
 }
 
 /**
- * Stacked scalloped drooping conifer / pine bough tiers from `y = 0` to `y = height`
- * with smooth botanical normals (eliminates harsh dark faceted pine wedges).
+ * Builds a conifer crown as stacked, overlapping skirts of scalloped boughs that shrink toward the tip
+ * (`tiers` defaults to `5`, minimum `4`). `baseRadius` is the radius of the lowest tier and `height` the
+ * overall height; the mesh is centred on the Y axis and spans roughly `y = -0.05 * height` (drooping bough
+ * tips) to `0.97 * height`. Normals are tilted upward for soft foliage shading. `seed` (default `29`) varies
+ * the bough pattern.
+ *
+ * @example
+ * import { coniferBoughTierMesh, mergeRawMeshesToRaw, paintMeshColors, transformMesh, tubeSweepMesh } from "@aura3d/engine/sculpt";
+ *
+ * const trunk = paintMeshColors(tubeSweepMesh([[0, 0, 0, 0.14], [0, 1.2, 0, 0.1]], 8), "#5a3d28");
+ * const boughs = paintMeshColors(coniferBoughTierMesh({ baseRadius: 1.1, height: 3.4, tiers: 6 }), "#2f5d3a");
+ * // Boughs start 0.9 m up the trunk.
+ * const pine = mergeRawMeshesToRaw([trunk, transformMesh(boughs, { pos: [0, 0.9, 0] })]);
  */
 export function coniferBoughTierMesh(opts: {
   readonly baseRadius: number;
@@ -349,8 +410,21 @@ export function coniferBoughTierMesh(opts: {
 }
 
 /**
- * Terraced, `fbm3`-faceted sedimentary cliff / mesa / coastal headland (`y in [0, height]`),
- * designed to pair directly with `material.strata(...)`.
+ * Builds a stepped rock outcrop: an oval column that narrows upward in `terraces` ledges (default `5`,
+ * minimum `3`), with an irregular outline from `fbm3` noise and flat-shaded faces. `radiusX` and `radiusZ`
+ * are nominal half-sizes at the base (the outline varies from about 0.8 to 1.2 times them) and the top is
+ * at `y = height`; the base sits a little above `y = 0`, so sink it slightly into the ground. `seed`
+ * (default `17`) changes the outline. It is meant to be drawn with `material.strata(...)`.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { mergeRawMeshes, stratifiedCliffMesh } from "@aura3d/engine/sculpt";
+ *
+ * const cliff = stratifiedCliffMesh({ radiusX: 4, radiusZ: 2.5, height: 3, terraces: 6, seed: 3 });
+ * const mesa = geometry.custom(mergeRawMeshes([cliff]), {
+ *   position: [0, -0.15, 0],
+ *   material: material.strata({ heightRange: [0, 3], bands: 9 })
+ * });
  */
 export function stratifiedCliffMesh(opts: {
   readonly radiusX: number;
@@ -398,9 +472,25 @@ export function stratifiedCliffMesh(opts: {
 const FOLK_TORSO_RING = 24;
 
 /**
- * Sculpted articulated human townsperson / spectator / caddie (`y = 0..height`, default `1.72 m`)
- * with tailored flared coat/jacket, scarf/collar, neck & head, hat/coiffed hair, two bent arms
- * with hands, two distinct legs, shoes, and optional satchel — eliminates "bowling-pin" pegs.
+ * Builds a standing person as 14 multi-material slots (15 with a bag): two legs and shoes, a coat, a collar
+ * and belt, two bent arms with hands, a neck and head, a hat or hair, and an optional shoulder bag. The
+ * figure stands on `y = 0` and faces +Z; `height` (default `1.72`) scales it, and the top comes out about 2%
+ * below `height` with hair and 2% above it with a hat. Each `...Mat` option is the material index for that
+ * part; `shoeMat` defaults to `trouserMat` and the bag is added only when `bagMat` is given. `seed` (default
+ * `7`) varies the pose and, unless `wearingHat` is set, decides between a hat and hair.
+ *
+ * @example
+ * import { material } from "@aura3d/engine";
+ * import { articulatedFolkSlots, assembleMultiMaterialNode } from "@aura3d/engine/sculpt";
+ *
+ * const slots = articulatedFolkSlots({ coatMat: 0, trimMat: 1, skinMat: 2, hairHatMat: 3, trouserMat: 4, wearingHat: true, seed: 12 });
+ * const spectator = assembleMultiMaterialNode("spectator", slots, [
+ *   material.pbr({ color: "#3c5a78" }),
+ *   material.pbr({ color: "#c9a227" }),
+ *   material.pbr({ color: "#d8a080" }),
+ *   material.pbr({ color: "#2b2b2b" }),
+ *   material.pbr({ color: "#4a4a4a" })
+ * ], { position: [2, 0, -1], rotation: [0, Math.PI, 0] });
  */
 export function articulatedFolkSlots(opts: {
   readonly height?: number;

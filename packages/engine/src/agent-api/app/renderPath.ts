@@ -1,6 +1,6 @@
 // beat-three.js L-P1: pick the render path for one mount (direct canvas MSAA vs HDR multisampled target).
 
-import { directPathItemBlockers, isQualityMode, qrCoreOutputOn, resolveBloomFusionConfig, resolveRenderPath, withDirectPath, type AuraQualityMode, type BloomFusionConfig, type DirectPathItemLike, type RenderPathDecision } from "@aura3d/rendering";
+import { ALLOWLIST_PROGRAM_SHADERS, directPathItemBlockers, isQualityMode, qrCoreGeneratorOn, qrCoreOutputOn, resolveBloomFusionConfig, resolveRenderPath, withDirectPath, type AuraQualityMode, type BloomFusionConfig, type DirectPathItemLike, type RenderPathDecision } from "@aura3d/rendering";
 import type { AuraBloomFusion, QrFlags } from "@aura3d/rendering/contracts";
 import type { AuraCreateAppOptions, AuraModelNode, AuraSceneSnapshot } from "../nodes/types.js";
 import { groups } from "../nodes/groups.js";
@@ -78,6 +78,8 @@ export function isFusedBloomPasses(canvas: object | undefined): boolean {
 /** Record this mount's route on the canvas: whether it is direct, and whether bloom pass fusion is allowed (one predicate: `bloomFusionAllowed`). */
 export function applyRenderPathToCanvas(canvas: object, renderPath: Pick<AppRenderPath, "direct" | "report">): void {
   setDirectRenderPath(canvas, renderPath.direct);
+  if (renderPath.direct && renderPath.report.quality === "auto") autoDirectPathCanvases.add(canvas);
+  else autoDirectPathCanvases.delete(canvas);
   setFusedBloomPasses(canvas, bloomFusionAllowed(renderPath.report.quality));
 }
 
@@ -95,6 +97,31 @@ export function configureBloomFusionDevice(device: BloomFusionDevice, canvas: ob
   if (!isFusedBloomPasses(canvas)) return;
   device.bloomFusedPasses = true;
   device.bloomFusion = resolveBloomFusionConfig(parseBloomFusionOption(rendererOptions));
+}
+
+/**
+ * Internal app member (a symbol, never part of the public surface): asks a plain-look app that is on the direct path to
+ * mount again on the HDR target because `what` (an output change, an output overlay, a runtime effect, a transparent
+ * material set at runtime) is drawn there. Returns true when the app is leaving or has left the direct path for the HDR
+ * target (so the caller's request will be honoured there); false when nothing changes (not a plain-look app, or not on
+ * the direct path).
+ */
+export const LEAVE_DIRECT_PATH = Symbol.for("a3d.renderPath.leaveDirect");
+
+/** Call {@link LEAVE_DIRECT_PATH} on `app` when it has one. */
+export function leaveDirectPath(app: object | undefined, what: string): boolean {
+  const leave = (app as { [LEAVE_DIRECT_PATH]?: (what: string) => boolean } | undefined)?.[LEAVE_DIRECT_PATH];
+  return typeof leave === "function" ? leave(what) : false;
+}
+
+const autoDirectPathCanvases = new WeakSet<object>();
+
+/**
+ * True when this mount chose the direct path under quality `auto` (not `safe-basic`, which always draws direct and keeps
+ * the encode it always had). The plain look's neutral encode and its exit to the HDR target apply only here.
+ */
+export function isAutoDirectRenderPath(canvas: object | undefined): boolean {
+  return canvas !== undefined && autoDirectPathCanvases.has(canvas);
 }
 
 export function isDirectRenderPath(canvas: object | undefined): boolean {
@@ -183,7 +210,7 @@ export function directPathVetoReasons(canvas: object | undefined): string[] {
 }
 
 /** RP-01: decoded-material blockers of a mounted scene's GLB actors (their render items at the default placement). */
-export function decodedModelDirectPathBlockers(actors: readonly { readonly actor: { collectRenderItems(): readonly DirectPathItemLike[] } }[]): string[] {
+export function decodedModelDirectPathBlockers(actors: readonly { readonly actor: { collectRenderItems(): readonly DirectPathItemLike[] } }[], plainLook = false): string[] {
   if (actors.length === 0) return [];
   const items: DirectPathItemLike[] = [];
   for (const entry of actors) {
@@ -193,7 +220,28 @@ export function decodedModelDirectPathBlockers(actors: readonly { readonly actor
       // An actor that cannot collect here is not evidence either way; the frame loop reports its own errors.
     }
   }
-  return directPathItemBlockers(items);
+  const blockers = directPathItemBlockers(items);
+  // Plain look: only generated programs carry its neutral curve; a GLB material drawn by another shader keeps the HDR target.
+  if (plainLook) for (const reason of plainLookMaterialBlockers(items.map((item) => item.material))) if (!blockers.includes(reason)) blockers.push(reason);
+  return blockers;
+}
+
+/**
+ * Plain look: materials of a mounted scene (GLB actors and primitives) whose shader is not a generated program. Only
+ * generated programs run the plain look's neutral curve on the direct path; any other shader would encode with its own
+ * curve, so such a scene mounts on the HDR target. A material whose shader cannot be read counts as one of those.
+ */
+export function plainLookMaterialBlockers(materials: Iterable<unknown>): string[] {
+  const blockers: string[] = [];
+  for (const entry of materials) {
+    if (entry === undefined || entry === null) continue;
+    const material = entry as { readonly shaderKey?: unknown; readonly baseMaterial?: { readonly shaderKey?: unknown } };
+    const shaderKey = material.baseMaterial?.shaderKey ?? material.shaderKey;
+    if (typeof shaderKey === "string" && ALLOWLIST_PROGRAM_SHADERS.has(shaderKey)) continue;
+    const reason = `plain look: material shader "${typeof shaderKey === "string" ? shaderKey : "unknown"}" has no neutral encode`;
+    if (!blockers.includes(reason)) blockers.push(reason);
+  }
+  return blockers;
 }
 
 const decodedBlockers = new WeakMap<object, readonly string[]>();
@@ -217,7 +265,9 @@ const DIRECT_SAFE_NODE_KINDS: ReadonlySet<string> = new Set(["model", "primitive
 /** Reasons this scene needs the HDR target. Conservative: anything not known to render identically on the direct path is listed. */
 export function renderPathBlockers(snapshot: AuraSceneSnapshot, options: AuraCreateAppOptions): string[] {
   const blockers: string[] = [];
-  if (isPlainDefaultOutput(options.output) && options.renderer?.output === undefined) blockers.push("plain look: neutral tone mapping (no look or output authored)");
+  // Plain look: the generated forward program runs the same Khronos PBR Neutral curve as the output pass, so the look
+  // itself no longer needs the HDR target; only what another shader would encode differently does.
+  if (isPlainDefaultOutput(options.output) && options.renderer?.output === undefined) for (const reason of plainLookDirectPathBlockers(snapshot.nodes)) blockers.push(reason);
   else if (options.output !== undefined || options.renderer?.output !== undefined) blockers.push("output options (tone mapping, exposure, dithering) are authored");
   if (options.renderer?.backend !== undefined && options.renderer.backend !== "webgl2") blockers.push(`backend ${String(options.renderer.backend)}`);
   if (typeof location !== "undefined" && /[?&](aura3d-tonemap|tm|aura3d-exp|exp)=/.test(location.search)) blockers.push("URL tone-mapping or exposure override");
@@ -227,6 +277,41 @@ export function renderPathBlockers(snapshot: AuraSceneSnapshot, options: AuraCre
   if (snapshot.backgroundImage !== undefined) blockers.push("background image");
   for (const reason of nodeDirectPathBlockers(snapshot.nodes)) blockers.push(reason);
   return blockers;
+}
+
+/** Name prefix of the hidden FX pool nodes `createGame` appends to every game scene (`packages/game`, `fxPoolNodeName`). */
+const GAME_FX_POOL_NODE_PREFIX = "a3g-fx-";
+
+/**
+ * What keeps a plain-look scene on the HDR target. The plain look's Khronos PBR Neutral curve exists on the direct path
+ * only in the generated forward program, so anything another shader would write to the canvas is listed:
+ *
+ * - a visible environment background: the background shader encodes with its own filmic curve;
+ * - a `createGame` scene: its juice overlays (flash, vignette, fade) are drawn by the output pass and its bursts by the
+ *   effect passes, from the first hit on, so such a scene starts where it would end up.
+ */
+export function plainLookDirectPathBlockers(nodes: AuraSceneSnapshot["nodes"]): string[] {
+  const blockers: string[] = [];
+  for (const node of groups.flatten(nodes)) {
+    if (node.kind === "environment") {
+      const background = (node as { readonly background?: unknown }).background;
+      if (background !== undefined && background !== false && !blockers.includes("plain look: visible environment background")) blockers.push("plain look: visible environment background");
+    } else if (typeof (node as { readonly name?: unknown }).name === "string" && (node as { readonly name: string }).name.startsWith(GAME_FX_POOL_NODE_PREFIX)) {
+      if (!blockers.includes("plain look: game scene (output-pass overlays and effect passes)")) blockers.push("plain look: game scene (output-pass overlays and effect passes)");
+    }
+  }
+  return blockers;
+}
+
+/**
+ * True when a material spec set at runtime needs the HDR target: the material conditions of
+ * {@link nodeDirectPathBlockers} without the message list, for the per-change check of a direct-path app.
+ */
+export function materialNeedsHdrTarget(material: unknown): boolean {
+  if (material === null || typeof material !== "object") return false;
+  const m = material as { readonly kind?: unknown; readonly shader?: unknown; readonly transmission?: unknown; readonly alphaMode?: unknown; readonly blend?: unknown; readonly opacity?: unknown };
+  return m.kind !== undefined || m.shader !== undefined || (typeof m.transmission === "number" && m.transmission > 0)
+    || m.alphaMode === "blend" || m.blend !== undefined || (typeof m.opacity === "number" && m.opacity < 1);
 }
 
 /**
@@ -332,6 +417,10 @@ export function resolveAppRenderPath(snapshot: AuraSceneSnapshot, options: AuraC
   const blockers = quality === "auto" || quality === "safe-basic"
     ? [...new Set([...renderPathBlockers(snapshot, options), ...(context.extraBlockers ?? [])])]
     : [];
+  // The plain look's neutral curve lives in the generated forward program; with the generator off the legacy shaders would encode.
+  if (quality === "auto" && isPlainDefaultOutput(options.output) && options.renderer?.output === undefined && !qrCoreGeneratorOn(flags)) {
+    blockers.push("plain look: generated programs are off (A3D_QR_CORE_GENERATOR)");
+  }
   const decision = resolveRenderPath({ quality, blockers });
   if (quality === "safe-basic" && blockers.length > 0) {
     warnings.push(`SAFE_BASIC_DROPS: quality "safe-basic" renders on the direct path, which has no post chain or HDR target, so these are not rendered: ${blockers.join("; ")}. Use quality "auto" or "production" to keep them.`);

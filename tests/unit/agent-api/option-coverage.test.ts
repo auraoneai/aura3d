@@ -7,6 +7,8 @@ import { OPTION_COVERAGE_ROWS } from "../../../packages/engine/src/agent-api/com
 import type { OptionCoverageRow } from "../../../packages/engine/src/contracts/compiler";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { instances } from "../../../packages/engine/src/agent-api/nodes/instances";
+// Registers the factory behind `instances.mesh` (the engine entry does this on import).
+import "../../../packages/engine/src/agent-api/nodes/instancedMesh";
 import { interactions } from "../../../packages/engine/src/agent-api/nodes/interactions";
 import { geometry } from "../../../packages/engine/src/agent-api/nodes/geometry";
 import { lights } from "../../../packages/engine/src/agent-api/nodes/lights";
@@ -22,6 +24,8 @@ import { collectPrd02Lights, physicalLightDescriptor } from "../../../packages/e
 import { applyModelTintBridge } from "../../../packages/engine/src/agent-api/compiler/modelMaterials";
 import { Prd03PostSurface, mapBloomOptionsV2 } from "../../../packages/engine/src/agent-api/postBridge";
 import { registeredPostPasses } from "../../../packages/rendering/src/contracts/post";
+import { resolvePostAntiAlias } from "../../../packages/rendering/src/post/PostAntiAlias";
+import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { collectAuraSceneEvidence } from "../../../packages/engine/src/agent-api/sceneEvidence";
@@ -62,23 +66,42 @@ function build(row: OptionCoverageRow, value: unknown): any {
     case "primitives.box": return primitives.box(option);
     case "primitives.capsule": return primitives.capsule(option);
     case "primitives.cylinder": return primitives.cylinder(option);
+    case "primitives.cone": return primitives.cone(option);
+    // A shape needs an outline to build at all; the probed option overrides it when it is `params`.
+    case "primitives.shape": return primitives.shape({ params: { shape: [[0, 0], [1, 0], [1, 1], [0, 1]] }, ...option });
+    case "primitives.extrude": return primitives.extrude({ params: { shape: [[0, 0], [1, 0], [1, 1], [0, 1]], depth: 1, bevelEnabled: false }, ...option });
     case "primitives.plane": return primitives.plane(option);
     case "primitives.sphere": return primitives.sphere(option);
     case "primitives.torusKnot": return primitives.torusKnot(option);
     case "instances.box": return instances.box({ transforms: baseTransforms, ...option });
     case "instances.sphere": return instances.sphere({ transforms: baseTransforms, ...option });
     case "lights.point": return lights.point(option);
+    case "lights.spot": return lights.spot(option);
+    case "material.lambert": return material.lambert(option);
     case "material.physical": return material.physical(option);
     case "material.emissive": return material.emissive(option);
     case "material.ceramic": return material.ceramic(option);
     case "effects.particles": return effects.particles(option);
     case "effects.flipbook": return effects.flipbook(option);
     case "material.shadow": return material.shadow(option);
+    // s10-post: the pass source is supplied unless the probed field is the source itself.
+    case "effects.shaderPass": return effects.shaderPass({ ...(row.field === "glsl" || row.field === "fragment" ? {} : { glsl: "void main() { outColor = texture(u_color, v_uv); }" }), ...option });
+    case "effects.antiAlias": return effects.antiAlias(option);
+    case "effects.chain": return effects.chain({ passes: [effects.shaderPass({ name: "probe-default", glsl: "void main() { outColor = texture(u_color, v_uv); }" })], ...option });
     default: throw new Error(`No consumer fixture for ${row.builder}`);
   }
 }
 
 function observe(row: OptionCoverageRow, value: unknown): unknown {
+  if (row.observation === "instancedMesh.geometryBounds") {
+    // The geometry input of instances.mesh is its first argument, not an options object.
+    const input = row.field === "primitive" ? { primitive: value } : { primitive: "cone", params: value };
+    const mesh = instances.mesh(input as never, undefined, 1);
+    try {
+      const bounds = mesh.state.boundingBox();
+      return JSON.stringify({ vertices: mesh.state.geometries[0]!.vertexBuffer.vertexCount, width: Math.round((bounds.max[0] - bounds.min[0]) * 1e5) / 1e5 });
+    } finally { mesh.state.dispose(); }
+  }
   const built = build(row, value);
   if (row.builder === "effects.toon") {
     const surface = new Prd03PostSurface(resolveQrFlags({ options: { A3D_QR_POST: true } }));
@@ -89,6 +112,56 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
       if (row.field === "name") return descriptor.id;
       return descriptor.uniforms?.({} as never)[row.field === "bands" ? "u_bands" : row.field === "outline" ? "u_outline" : "u_texel"];
     } finally { surface.dispose(); }
+  }
+  if (row.builder === "effects.shaderPass") {
+    // The consumer is the post-pass descriptor the renderer runs (the custom pass registry).
+    const surface = new Prd03PostSurface(resolveQrFlags({ options: { A3D_QR_POST: true } }));
+    surface.addPostPass(built);
+    try {
+      const descriptor = registeredPostPasses().find((pass) => pass.id === `prd03.custom.${built.name}`);
+      if (!descriptor) throw new Error("shader pass was not registered");
+      switch (row.observation) {
+        case "shaderPass.descriptor.id": return descriptor.id;
+        case "shaderPass.descriptor.fragment.glsl": return descriptor.fragment.glsl;
+        case "shaderPass.descriptor.fragment.wgsl": return descriptor.fragment.wgsl;
+        case "shaderPass.descriptor.uniforms": return descriptor.uniforms?.({} as never);
+        case "shaderPass.descriptor.textures": return Object.keys(descriptor.textures?.({} as never) ?? {});
+        case "shaderPass.descriptor.inputs": return descriptor.inputs;
+        case "shaderPass.descriptor.insertAt": return [descriptor.insertAt, descriptor.space];
+        case "shaderPass.descriptor.order": return descriptor.order;
+        case "shaderPass.descriptor.enabled": return descriptor.enabled?.({} as never);
+        case "shaderPass.descriptor.saveAs": return descriptor.saveAs;
+        case "shaderPass.descriptor.source": return descriptor.source;
+        case "shaderPass.descriptor.reads": return descriptor.reads;
+        case "shaderPass.descriptor.swap": return descriptor.swap;
+        case "shaderPass.descriptor.scale": return descriptor.scale;
+        case "shaderPass.descriptor.outputs": return descriptor.outputs;
+        // A mask is lowered into the pass: its buffer becomes a read and its invert/opacity a uniform.
+        case "shaderPass.descriptor.mask": return [descriptor.reads, descriptor.uniforms?.({} as never), descriptor.fragment.glsl.includes("a3d_maskedMain")];
+        default: throw new Error(`No shader pass consumer for ${row.observation}`);
+      }
+    } finally { surface.dispose(); }
+  }
+  if (row.builder === "effects.antiAlias") {
+    // The consumer is the resolver the compiler calls with the authored mode (high tier, 1 megapixel, static scene).
+    const node = built.toJSON() as { readonly mode?: string };
+    return resolvePostAntiAlias({ settings: QUALITY_TIERS.high, tier: "high", authored: node.mode as never, renderPixels: 1_000_000, velocity: { moving: 0, movingWithHistory: 0 } });
+  }
+  if (row.builder === "effects.chain") {
+    const surface = new Prd03PostSurface(resolveQrFlags({ options: { A3D_QR_POST: true } }));
+    const before = new Set(registeredPostPasses());
+    const chain = surface.addChain(built);
+    try {
+      const descriptors = registeredPostPasses().filter((pass) => !before.has(pass));
+      if (descriptors.length === 0) throw new Error("chain registered no pass");
+      switch (row.observation) {
+        case "postChain.descriptors.id": return descriptors.map((pass) => pass.id);
+        case "postChain.descriptors.insertAt": return descriptors.map((pass) => [pass.insertAt, pass.space]);
+        case "postChain.descriptors.order": return descriptors.map((pass) => pass.order);
+        case "postChain.descriptors.enabled": return descriptors.map((pass) => pass.enabled?.({} as never));
+        default: throw new Error(`No chain consumer for ${row.observation}`);
+      }
+    } finally { chain.dispose(); surface.dispose(); }
   }
   if (row.builder === "geometry.define") {
     const mesh = createProductionPrimitiveGeometry(geometry.custom(built).toJSON());
@@ -112,8 +185,26 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
         case "blending": return output.renderState.blendMode;
         case "depthWrite": return output.renderState.depthWrite;
         case "depthTest": return output.renderState.depthTest;
+        case "depthFunc": return output.renderState.depthCompareV2;
+        case "polygonOffset": return output.renderState.polygonOffset;
+        case "colorWrite": return output.renderState.colorWrite;
+        case "stencil": return output.renderState.stencil;
+        case "blendEquation": return output.renderState.blendMode;
+        case "shadowSide": return output.renderState.shadowCullMode;
         default: throw new Error(`No custom material consumer for ${row.field}`);
       }
+    } finally { output.dispose(); }
+  }
+  if (row.observation?.startsWith("classic.")) {
+    // A classic material compiles to a custom-shader material: read the uniform or the render state it lowers to.
+    const entry = createProductionRuntimePrimitiveEntries([primitives.box({ material: built }).toJSON()])[0]!;
+    const output = entry.resources[0]!.material;
+    try {
+      const key = row.observation.slice("classic.".length);
+      if (key === "shadowCullMode") return output.renderState.shadowCullMode;
+      const value = [...output.getParameters()].find(([name]) => name === key || name.endsWith(key.replace(/^u_/, "")))?.[1];
+      if (value === undefined) throw new Error(`No classic material parameter for ${key}`);
+      return Array.from(value as ArrayLike<number>);
     } finally { output.dispose(); }
   }
   if (row.builder === "material.pbr" || row.builder === "material.metal") {
@@ -148,7 +239,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
     const descriptor = physicalLightDescriptor(node, node.name ?? "studio");
     if (!descriptor) throw new Error("light consumer did not produce a descriptor");
     const key = row.observation.slice("light.".length);
-    return descriptor[key === "shadow" ? "shadowRequested" : key === "range" ? "range" : key as "name" | "intensity" | "color" | "position" | "direction" | "decay"];
+    return descriptor[key === "shadow" ? "shadowRequested" : key === "range" ? "range" : key as "name" | "intensity" | "color" | "position" | "direction" | "decay" | "spotAngle"];
   }
   if (row.observation?.startsWith("orbit.")) {
     const snapshot = scene().camera(camera.orbit({ target: [0, 0, 0], position: [3, 2, 3] })).add(built).toJSON();
@@ -162,6 +253,22 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
   }
   const primitiveNode = node as AuraPrimitiveNode;
   if (row.observation === "primitive.segments") return qrPrimitiveMeshFor(primitiveNode, qr)!.positions.length;
+  if (row.observation === "primitive.coneBaseWidth") {
+    // Width of the compiled cone mesh along X: twice `params.radius`.
+    const positions = qrPrimitiveMeshFor(primitiveNode, qr)!.positions;
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < positions.length; i += 3) { min = Math.min(min, positions[i]!); max = Math.max(max, positions[i]!); }
+    return Math.round((max - min) * 1e5) / 1e5;
+  }
+  if (row.observation === "primitive.geometryBounds") {
+    // Bounds of the geometry the node builds: the outline's extent, and the extrusion depth along Z.
+    const geometry = createProductionPrimitiveGeometry(primitiveNode);
+    try {
+      return [...geometry.bounds.min, ...geometry.bounds.max].map((value) => Math.round(value * 1e5) / 1e5);
+    } finally {
+      geometry.dispose();
+    }
+  }
   const snapshot = scene().add(primitiveNode).toJSON();
   const entries = createProductionRuntimePrimitiveEntries([primitiveNode], qr);
   const input = createProductionRuntimeRendererInput(snapshot, { width: 640, height: 360 } as HTMLCanvasElement, [], entries, 0, undefined, new Set(), { color: [0, 0, 0], intensity: 0 }, []);
@@ -203,8 +310,24 @@ describe("typed option probes and real consumers", () => {
     expect(observe(row("effects.bloom", "radius"), 0.2)).toBeCloseTo(0.2);
     expect(observe(row("lights.directional", "shadow"), false)).toBe(false);
     expect(observe(row("lights.directional", "shadow"), true)).toBe(true);
+    // s10-post: a pass's options arrive on the descriptor with their values, and a chain keeps list order.
+    expect(observe(row("effects.shaderPass", "uniforms"), { u_amount: 0.75 })).toEqual({ u_amount: 0.75 });
+    expect(observe(row("effects.shaderPass", "scale"), 0.25)).toBe(0.25);
+    expect(observe(row("effects.shaderPass", "insertAt"), "after-tonemap")).toEqual(["after-tonemap", "display"]);
+    expect(observe(row("effects.shaderPass", "enabled"), false)).toBe(false);
+    expect(observe(row("effects.chain", "order"), 500)).toEqual([500]);
+    expect(observe(row("effects.antiAlias", "mode"), "smaa")).toEqual({ mode: "smaa", sampleCount: 1 });
+    expect(observe(row("effects.antiAlias", "mode"), "off")).toEqual({ mode: "off", sampleCount: 1 });
+    expect(observe(row("effects.chain", "passes"), [effects.shaderPass({ name: "b", glsl: "void main() { outColor = vec4(1.0); }" }), effects.shaderPass({ name: "a", glsl: "void main() { outColor = vec4(0.5); }" })]))
+      .toEqual([expect.stringMatching(/\.b$/), expect.stringMatching(/\.a$/)]);
     const instanceMatrix = observe(row("instances.cylinder", "transforms"), [{ position: [2, 1, -1] }]) as number[];
     expect(instanceMatrix.slice(12, 15)).toEqual([2, 1, -1]);
+    // The cone is unit-sized by default (base 1 across); params.radius sets the base radius of the mesh.
+    expect(observe(row("primitives.cone", "params"), undefined)).toBe(1);
+    expect(observe(row("primitives.cone", "params"), { radius: 1 })).toBe(2);
+    expect((observe(row("primitives.cone", "position"), [2, 1, -1]) as number[]).slice(12, 15)).toEqual([2, 1, -1]);
+    expect(JSON.parse(observe(row("instances.mesh", "params"), { radius: 1 }) as string).width).toBe(2);
+    expect(JSON.parse(observe(row("instances.mesh", "primitive"), "box") as string)).toEqual({ vertices: 24, width: 1 });
   });
 
   it("rejects unsupported shape parameters with actionable options", () => {

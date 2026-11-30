@@ -204,15 +204,18 @@ describe("tier change reallocation (§6.8)", () => {
     device.dispose();
   });
 
-  it("EnvironmentCache.neutral regenerates the probe per tier (face-size change)", { timeout: 30000 }, () => {
+  it("EnvironmentCache.neutral keeps one floor probe per tier", { timeout: 30000 }, () => {
     const device = new MockRenderDevice();
     const factory = createEnvironmentProbeFactory(device);
     const cache = new EnvironmentCache(device, factory);
-    const hi = cache.neutral("low");   // 128-face build — cheapest tiers
+    const hi = cache.neutral("low");
     const lo = cache.neutral("medium");
     expect(cache.neutral("low")).toBe(hi);  // same tier → cached, no regen
-    expect(lo).not.toBe(hi);                // tier change → new probe at new faceSize
-    expect(lo.faceSize).not.toBe(hi.faceSize);
+    expect(lo).not.toBe(hi);                // tier change → its own probe
+    // Parity step 3b: the floor is one constant radiance, so its face size no longer follows the tier. The baked
+    // preset that replaces it is still sized by the tier (see the acquire cases above).
+    expect(lo.faceSize).toBe(64);
+    expect(hi.faceSize).toBe(64);
     device.dispose();
   });
 });

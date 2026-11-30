@@ -9,6 +9,10 @@
  * `parse-error`; a well-formed false comparison reports `false`.
  */
 
+/**
+ * The outcome of {@link evaluateRequiredCondition}. `ok` is true when the expression held. Otherwise `reason` says
+ * why not: the expression was false, it named a path the scope does not have, or it could not be parsed.
+ */
 export interface RequiredConditionResult {
   readonly ok: boolean;
   readonly reason?: "false" | "unknown-path" | "parse-error";
@@ -193,7 +197,23 @@ function evaluateAst(ast: Ast, scope: Readonly<Record<string, unknown>>): unknow
   }
 }
 
-/** Evaluates `expr` against `scope`. Never throws: every failure is a reasoned result. */
+/**
+ * Evaluates `expr` against `scope` and reports a failure as a result with a reason; the only thing that can throw is
+ * a getter inside `scope`. The expression language is small on purpose: property paths (`hud.score`), number, string
+ * and boolean literals, `===`, `!==`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!` and parentheses, with no function calls
+ * and no `==`. Both sides of `&&` and `||` are always evaluated, so a path missing on either side reports
+ * `unknown-path`.
+ * @example
+ * ```ts
+ * import { evaluateRequiredCondition } from "@aura3d/engine/game/art";
+ *
+ * const scope = { beacon: { state: "playing" }, hud: { score: 120 } };
+ * const reached = evaluateRequiredCondition("beacon.state === 'playing' && hud.score >= 100", scope); // { ok: true }
+ * const notYet = evaluateRequiredCondition("hud.score > 500", scope); // { ok: false, reason: "false" }
+ * const typo = evaluateRequiredCondition("hud.lives > 0", scope); // { ok: false, reason: "unknown-path" }
+ * console.log(reached.ok, notYet.reason, typo.reason);
+ * ```
+ */
 export function evaluateRequiredCondition(expr: string, scope: Readonly<Record<string, unknown>>): RequiredConditionResult {
   if (typeof expr !== "string" || expr.trim().length === 0) return { ok: false, reason: "parse-error" };
   let ast: Ast;

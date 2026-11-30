@@ -1,7 +1,7 @@
 import { camera, createAuraApp, effects, lights, material, primitives, scene } from "@aura3d/engine";
 
 /**
- * Frame-cost harness (beat-three.js PRD, WP-P1.4). Query: `?scene=cube|pbr&quality=auto|production|safe-basic`.
+ * Frame-cost harness (beat-three.js PRD, WP-P1.4). Query: `?scene=cube|pbr|lit|fog|bare|bloom&quality=auto|production|safe-basic`.
  * Both scenes mirror tools/bench-vs-threejs: 640x360, devicePixelRatio 1, same camera and the same cube material.
  * `pbr` is the primitives-only stand-in for the PBR viewer (a lit, shadowed, PBR-material grid): the GLB
  * milk truck lives in the published-package bench (tools/bench-vs-threejs), not in this in-repo harness.
@@ -97,7 +97,7 @@ const fit = params.get("fit") === "1";
 interface FrameCostEdgeApi {
   readonly app: ReturnType<typeof createAuraApp>;
   readonly canvas: HTMLCanvasElement;
-  makeScene(name: "cube" | "pbr" | "bloom" | "lit" | "fog"): ReturnType<typeof scene>;
+  makeScene(name: "cube" | "pbr" | "bloom" | "lit" | "fog" | "bare"): ReturnType<typeof scene>;
 }
 declare global { interface Window { __FC__?: FrameCostEdgeApi } }
 
@@ -109,6 +109,14 @@ function buildScene(name: string = sceneName) {
       .add(lights.ambient({ color: "#ffffff", intensity: 1 }))
       .add(primitives.box({ name: "cube", size: [1, 1, 1], material: material.pbr({ color: "#d86a3a" }) }).runtime({ id: "cube" }));
     return name === "bloom" ? built.add(effects.bloom({ intensity: 0.4 })) : built;
+  }
+  if (name === "bare") {
+    // Geometry only: no light, environment, look or output authored. The engine adds its cold-start stage (key, fill and
+    // rim lights with a shadow, the generated room environment, a floor and a fade) and the plain output.
+    return scene()
+      .camera(view)
+      .add(primitives.box({ name: "cube", size: [1, 1, 1], material: material.pbr({ color: "#d86a3a", roughness: 0.5 }) }).position(0, 0.5, 0).runtime({ id: "cube" }))
+      .add(primitives.sphere({ name: "ball", material: material.pbr({ color: "#c8ccd4", metallic: 1, roughness: 0.2 }) }).position(1.3, 0.5, 0.4));
   }
   if (name === "lit" || name === "fog") {
     // Authored background, hemisphere + coloured sun, rough/metal/emissive materials, optionally forward fog: the direct

@@ -1,8 +1,23 @@
 import { AnimationClip } from "./AnimationClip.js";
 import { collectAnimationEvents, DEFAULT_MAX_ANIMATION_EVENTS, MAX_ANIMATION_EVENT_CATCH_UP, type AnimationEvent } from "./AnimationEvents.js";
 import { AnimationTrack } from "./AnimationTrack.js";
+import type { AnimationCurveEndings } from "./Keyframe.js";
+import { actionOwnership, type AnimationActionRoot } from "./actionOwnership.js";
+import type { AnimationMixer } from "./AnimationMixer.js";
 
 export type LoopMode = "once" | "repeat" | "pingpong";
+
+/**
+ * How an action's sampled values combine with the other actions on the same target.
+ * `normal` blends by weight; `additive` adds `value * weight` on top of the blended base, so the
+ * clip should hold offsets from a reference pose (see `makeClipAdditive`).
+ *
+ * @example
+ * import { type AnimationBlendMode } from "@aura3d/engine/animation";
+ *
+ * const mode: AnimationBlendMode = "additive";
+ */
+export type AnimationBlendMode = "normal" | "additive";
 
 export type AnimationActionSnapshot = {
   readonly clipName: string;
@@ -35,6 +50,20 @@ export type AnimationActionSnapshot = {
       readonly finishedDirection: -1 | 0 | 1;
       /** `null` represents an unrepresentably large event overflow. */
       readonly eventOverflow: number | null;
+    };
+    /**
+     * Fade-in / fade-out, enable, blend-mode, scheduled-start and curve-ending state. Present only
+     * when at least one of them differs from its default, so snapshots of actions that never use
+     * these features are unchanged.
+     */
+    readonly blend?: {
+      readonly enabled: boolean;
+      readonly blendMode: AnimationBlendMode;
+      readonly fade: { readonly duration: number; readonly elapsed: number; readonly from: number; readonly to: number } | null;
+      readonly startDelay: number;
+      /** `null` stands for "not set". */
+      readonly zeroSlopeAtStart: boolean | null;
+      readonly zeroSlopeAtEnd: boolean | null;
     };
   };
   /** Optional derived field used by the glTF binding; it is not an enabled flag. */
@@ -103,9 +132,400 @@ export class AnimationAction {
   private fadeStartWeight = 1;
   private fadeTargetWeight = 1;
   private warpState: { duration: number; elapsed: number; from: number; to: number } | null = null;
+  /**
+   * When `false` the action contributes nothing and its playhead does not advance. A completed
+   * `fadeOut` sets it to `false`; `fadeIn`, `reset` and `setEffectiveWeight` leave or set it `true`.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.enabled = false; // mute without losing the playhead
+   */
+  enabled = true;
+  /**
+   * `normal` blends this action by weight with the others; `additive` adds it on top of them.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer, makeClipAdditive } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const leanClip: AnimationClip;
+   * const lean = mixer.clipAction(makeClipAdditive(leanClip));
+   * lean.blendMode = "additive";
+   */
+  blendMode: AnimationBlendMode = "normal";
+  /**
+   * Flatten `smooth` tracks at the clip start. Left unset, the mixer samples every loop with the
+   * plain endpoint slopes. Setting either flag turns on per-loop endings: flat (`true`) or zero
+   * curvature (`false`) where the clip really starts or ends, continuous across a repeat seam,
+   * and flat at both ends in ping-pong. The flag left unset then counts as `true`.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.zeroSlopeAtStart = true;
+   * action.zeroSlopeAtEnd = true;
+   */
+  zeroSlopeAtStart: boolean | undefined = undefined;
+  /**
+   * Flatten `smooth` tracks at the clip end. See {@link AnimationAction.zeroSlopeAtStart}.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.setLoop("once").zeroSlopeAtEnd = true;
+   */
+  zeroSlopeAtEnd: boolean | undefined = undefined;
+  private fadeFactor = 1;
+  private weightFade: { duration: number; elapsed: number; from: number; to: number } | null = null;
+  private startDelay = 0;
 
   constructor(clip: AnimationClip) {
     this.clip = clip;
+  }
+
+  /**
+   * Ramps the effective weight from 0 to `weight` over `duration` seconds and enables the action.
+   * `weight` itself is not changed. Call `play()` as well: a fade only advances while playing.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const walkClip: AnimationClip;
+   * mixer.clipAction(walkClip).reset().fadeIn(0.3).play();
+   */
+  fadeIn(duration: number): this {
+    this.enabled = true;
+    return this.scheduleWeightFade(duration, 0, 1);
+  }
+
+  /**
+   * Ramps the effective weight from `weight` to 0 over `duration` seconds, then disables the
+   * action (`enabled = false`) so it stops advancing.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const idle: AnimationAction;
+   * idle.fadeOut(0.3);
+   */
+  fadeOut(duration: number): this {
+    return this.scheduleWeightFade(duration, 1, 0);
+  }
+
+  /**
+   * Fades this action in while `fadeOutAction` fades out over the same `duration`, so the two
+   * effective weights always sum to the pair's nominal weight. With `warp` the two playback rates
+   * are also blended, so clips of different length stay in step (the outgoing clip ends at the
+   * incoming clip's pace, the incoming clip starts at the outgoing clip's pace).
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const run: AnimationAction;
+   * declare const walk: AnimationAction;
+   * run.reset().play().crossFadeFrom(walk, 0.4, true);
+   */
+  crossFadeFrom(fadeOutAction: AnimationAction, duration: number, warp = false): this {
+    if (!(fadeOutAction instanceof AnimationAction)) throw new Error("AnimationAction.crossFadeFrom: expected an AnimationAction.");
+    if (fadeOutAction === this) throw new Error("AnimationAction.crossFadeFrom: an action cannot cross-fade with itself.");
+    fadeOutAction.fadeOut(duration);
+    this.fadeIn(duration);
+    if (warp) {
+      const fadeInDuration = this.clip.duration;
+      const fadeOutDuration = fadeOutAction.clip.duration;
+      if (fadeInDuration > 0 && fadeOutDuration > 0) {
+        fadeOutAction.warp(1, fadeOutDuration / fadeInDuration, duration);
+        this.warp(fadeInDuration / fadeOutDuration, 1, duration);
+      }
+    }
+    return this;
+  }
+
+  /**
+   * Fades this action out while `fadeInAction` fades in. See {@link AnimationAction.crossFadeFrom}.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const walk: AnimationAction;
+   * declare const run: AnimationAction;
+   * walk.crossFadeTo(run.reset().play(), 0.4);
+   */
+  crossFadeTo(fadeInAction: AnimationAction, duration: number, warp = false): this {
+    if (!(fadeInAction instanceof AnimationAction)) throw new Error("AnimationAction.crossFadeTo: expected an AnimationAction.");
+    fadeInAction.crossFadeFrom(this, duration, warp);
+    return this;
+  }
+
+  /**
+   * Cancels a running `fadeIn`, `fadeOut` or `fadeTo`. The effective weight returns to `weight`.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.stopFading();
+   */
+  stopFading(): this {
+    this.weightFade = null;
+    this.fadeFactor = 1;
+    this.fadeDuration = 0;
+    return this;
+  }
+
+  /**
+   * Cancels a running `warp` or `halt`. Playback continues at `timeScale`.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.stopWarping();
+   */
+  stopWarping(): this {
+    this.warpState = null;
+    return this;
+  }
+
+  /**
+   * Decelerates the action from its current rate to a standstill over `duration` seconds, then
+   * pauses it with `timeScale` 0. To resume, set a time scale and call `play()`.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.halt(0.5);
+   */
+  halt(duration: number): this {
+    return this.warp(this.currentRate(), 0, duration);
+  }
+
+  /**
+   * Sets `timeScale` so one pass of the clip takes `seconds`, and cancels any warp.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.setDuration(2); // a 1 s clip now plays at half speed
+   */
+  setDuration(seconds: number): this {
+    if (!Number.isFinite(seconds) || seconds === 0) throw new Error("AnimationAction.setDuration: seconds must be finite and non-zero.");
+    this.timeScale = this.clip.duration / seconds;
+    return this.stopWarping();
+  }
+
+  /**
+   * Copies the playhead and rate of `other` and cancels any warp, so two actions run in step.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const upperBody: AnimationAction;
+   * declare const lowerBody: AnimationAction;
+   * upperBody.syncWith(lowerBody);
+   */
+  syncWith(other: AnimationAction): this {
+    if (!(other instanceof AnimationAction)) throw new Error("AnimationAction.syncWith: expected an AnimationAction.");
+    this.time = Math.max(0, Math.min(other.time, this.clip.duration));
+    this.timeScale = other.timeScale;
+    return this.stopWarping();
+  }
+
+  /**
+   * Delays the start. With a mixer, `time` is a mixer time (`mixer.time`); without one it is a
+   * delay in seconds from now. Until then the action holds its first frame at its weight.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * mixer.clipAction(waveClip).startAt(mixer.time + 0.5).play();
+   */
+  startAt(time: number): this {
+    if (!Number.isFinite(time)) throw new Error("AnimationAction.startAt: time must be finite.");
+    const mixer = this.getMixer();
+    this.startDelay = Math.max(0, mixer ? time - mixer.time : time);
+    return this;
+  }
+
+  /**
+   * Sets `weight`, enables the action and cancels any fade, so the effective weight is exactly
+   * `weight` from now on.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.setEffectiveWeight(0.25);
+   */
+  setEffectiveWeight(weight: number): this {
+    this.setWeight(weight);
+    this.enabled = true;
+    return this.stopFading();
+  }
+
+  /**
+   * The weight the mixer blends with: `weight` scaled by a running fade, or 0 when disabled.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * const share = action.getEffectiveWeight();
+   */
+  getEffectiveWeight(): number {
+    return this.enabled ? this.weight * this.fadeFactor : 0;
+  }
+
+  /**
+   * Sets `timeScale` and cancels any warp.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.setEffectiveTimeScale(0.5);
+   */
+  setEffectiveTimeScale(timeScale: number): this {
+    this.setTimeScale(timeScale);
+    return this.stopWarping();
+  }
+
+  /**
+   * The rate the playhead moves at right now: 0 when paused, the interpolated rate during a warp,
+   * otherwise `timeScale`.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * const rate = action.getEffectiveTimeScale();
+   */
+  getEffectiveTimeScale(): number {
+    return this.paused ? 0 : this.currentRate();
+  }
+
+  /**
+   * True while the playhead is advancing: playing, enabled, not paused, not waiting on `startAt`
+   * and with a non-zero rate.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * if (!action.isRunning()) action.play();
+   */
+  isRunning(): boolean {
+    return this.playing && this.enabled && !this.paused && this.startDelay === 0 && this.currentRate() !== 0;
+  }
+
+  /**
+   * True once `play()` has been called and until the action stops or finishes without clamping.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * const active = action.isScheduled();
+   */
+  isScheduled(): boolean {
+    return this.playing;
+  }
+
+  /**
+   * The mixer this action was created by or added to, if any.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * action.getMixer()?.stopAllAction();
+   */
+  getMixer(): AnimationMixer | undefined {
+    return actionOwnership.get(this)?.mixer;
+  }
+
+  /**
+   * The clip this action plays.
+   *
+   * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
+   * const seconds = action.getClip().duration;
+   */
+  getClip(): AnimationClip {
+    return this.clip;
+  }
+
+  /**
+   * The object or object group this action writes to: the root passed to
+   * `mixer.clipAction(clip, root)`, else the mixer's root.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * declare const armNode: { name: string };
+   * const arm = mixer.clipAction(waveClip, armNode).getRoot();
+   */
+  getRoot(): AnimationActionRoot | undefined {
+    const owner = actionOwnership.get(this);
+    return owner?.root ?? owner?.mixer.getRoot();
+  }
+
+  /**
+   * Endpoint shapes for `smooth` tracks in the current loop, or `undefined` when neither
+   * `zeroSlopeAtStart` nor `zeroSlopeAtEnd` is set. Pass the result to `track.sample(time, endings)`.
+   *
+   * @example
+   * import { AnimationAction, AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
+   * declare const action: AnimationAction;
+   * const value = track.sample(action.time, action.getCurveEndings());
+   */
+  getCurveEndings(): AnimationCurveEndings | undefined {
+    if (this.zeroSlopeAtStart === undefined && this.zeroSlopeAtEnd === undefined) return undefined;
+    if (this.loopMode === "pingpong") return { start: "zero-slope", end: "zero-slope" };
+    const real = (flat: boolean | undefined) => (flat ?? true) ? "zero-slope" as const : "zero-curvature" as const;
+    if (this.loopMode === "once") return { start: real(this.zeroSlopeAtStart), end: real(this.zeroSlopeAtEnd) };
+    const forward = this.currentRate() >= 0;
+    const first = this.loopsCompleted === 0;
+    const last = this.repetitions !== Infinity && this.loopsCompleted >= Math.ceil(this.repetitions) - 1;
+    return {
+      start: (forward ? first : last) ? real(this.zeroSlopeAtStart) : "wrap-around",
+      end: (forward ? last : first) ? real(this.zeroSlopeAtEnd) : "wrap-around"
+    };
+  }
+
+  private currentRate(): number {
+    const warp = this.warpState;
+    return warp ? warp.from + (warp.to - warp.from) * (warp.elapsed / warp.duration) : this.timeScale;
+  }
+
+  private scheduleWeightFade(duration: number, from: number, to: number): this {
+    if (!Number.isFinite(duration) || duration < 0) throw new Error("AnimationAction fade duration must be finite and non-negative.");
+    // The legacy weight ramp and this factor would otherwise both run.
+    this.fadeDuration = 0;
+    if (duration === 0) {
+      this.weightFade = null;
+      this.fadeFactor = 1;
+      if (to === 0) this.enabled = false;
+      return this;
+    }
+    this.weightFade = { duration, elapsed: 0, from, to };
+    this.fadeFactor = from;
+    return this;
   }
 
   play(): this {
@@ -148,6 +568,9 @@ export class AnimationAction {
     this.signalEventOverflow = 0;
     this.fadeDuration = 0;
     this.warpState = null;
+    this.weightFade = null;
+    this.fadeFactor = 1;
+    this.startDelay = 0;
     return this;
   }
 
@@ -196,6 +619,10 @@ export class AnimationAction {
     this.signalFinishedDirection = 0;
     this.signalEventOverflow = 0;
     this.lastPlaybackDelta = 0;
+    this.enabled = true;
+    this.weightFade = null;
+    this.fadeFactor = 1;
+    this.startDelay = 0;
     return this;
   }
 
@@ -271,6 +698,16 @@ export class AnimationAction {
    * keeps blending), otherwise it stops.
    */
   update(delta: number): readonly AnimationEvent[] {
+    const events = this.step(delta);
+    if (this.weightFade === null && this.fadeFactor === 0) {
+      // A fade-out ended in this step: the playhead has advanced, now the action goes quiet.
+      this.fadeFactor = 1;
+      this.enabled = false;
+    }
+    return events;
+  }
+
+  private step(delta: number): readonly AnimationEvent[] {
     if (!Number.isFinite(delta)) {
       throw new Error("AnimationAction.update: delta must be finite.");
     }
@@ -288,9 +725,27 @@ export class AnimationAction {
         this.fadeDuration = 0;
       }
     }
+    const fade = this.weightFade;
+    if (this.playing && this.enabled && fade) {
+      fade.elapsed = Math.min(fade.duration, fade.elapsed + Math.abs(delta));
+      this.fadeFactor = fade.from + (fade.to - fade.from) * (fade.elapsed / fade.duration);
+      if (fade.elapsed === fade.duration) {
+        this.weightFade = null;
+        this.fadeFactor = fade.to === 0 ? 0 : 1;
+      }
+    }
     this.lastPlaybackDelta = 0;
-    if (!this.playing || this.paused || this.clip.duration === 0) {
+    if (!this.playing || this.paused || !this.enabled || this.clip.duration === 0) {
       return [];
+    }
+    if (this.startDelay > 0) {
+      const step = Math.abs(delta);
+      if (step < this.startDelay) {
+        this.startDelay -= step;
+        return [];
+      }
+      delta = Math.sign(delta) * (step - this.startDelay);
+      this.startDelay = 0;
     }
     if (!Number.isSafeInteger(this.maxEventCatchUp) || this.maxEventCatchUp < 0 || this.maxEventCatchUp > MAX_ANIMATION_EVENT_CATCH_UP) throw new Error(`AnimationAction.update: maxEventCatchUp must be an integer from 0 to ${MAX_ANIMATION_EVENT_CATCH_UP}.`);
     const warp = this.warpState;
@@ -476,7 +931,18 @@ export class AnimationAction {
           loopDelta: this.signalLoopDelta,
           finishedDirection: this.signalFinishedDirection,
           eventOverflow: this.signalEventOverflow === Infinity ? null : this.signalEventOverflow
-        }
+        },
+        ...(this.enabled && this.blendMode === "normal" && !this.weightFade && this.startDelay === 0 &&
+            this.zeroSlopeAtStart === undefined && this.zeroSlopeAtEnd === undefined ? {} : {
+          blend: {
+            enabled: this.enabled,
+            blendMode: this.blendMode,
+            fade: this.weightFade ? { ...this.weightFade } : null,
+            startDelay: this.startDelay,
+            zeroSlopeAtStart: this.zeroSlopeAtStart ?? null,
+            zeroSlopeAtEnd: this.zeroSlopeAtEnd ?? null
+          }
+        })
       }
     };
   }
@@ -524,6 +990,15 @@ export class AnimationAction {
     this.signalLoopDelta = parsed.signals.loopDelta;
     this.signalFinishedDirection = parsed.signals.finishedDirection;
     this.signalEventOverflow = parsed.signals.eventOverflow;
+    this.enabled = parsed.blend.enabled;
+    this.blendMode = parsed.blend.blendMode;
+    this.weightFade = parsed.blend.fade ? { ...parsed.blend.fade } : null;
+    this.fadeFactor = parsed.blend.fade
+      ? parsed.blend.fade.from + (parsed.blend.fade.to - parsed.blend.fade.from) * (parsed.blend.fade.elapsed / parsed.blend.fade.duration)
+      : 1;
+    this.startDelay = parsed.blend.startDelay;
+    this.zeroSlopeAtStart = parsed.blend.zeroSlopeAtStart;
+    this.zeroSlopeAtEnd = parsed.blend.zeroSlopeAtEnd;
     return this;
   }
 }
@@ -536,6 +1011,11 @@ type RestoredAction = {
   warp: { duration: number; elapsed: number; from: number; to: number } | null;
   lastPlaybackDelta: number;
   signals: { loopDelta: number; finishedDirection: -1 | 0 | 1; eventOverflow: number };
+  blend: {
+    enabled: boolean; blendMode: AnimationBlendMode;
+    fade: { duration: number; elapsed: number; from: number; to: number } | null;
+    startDelay: number; zeroSlopeAtStart: boolean | undefined; zeroSlopeAtEnd: boolean | undefined;
+  };
 };
 
 function rejectActionNegativeZero(value: unknown): void {
@@ -612,13 +1092,35 @@ function parseActionSnapshot(input: AnimationActionSnapshot, clip: AnimationClip
     time, weight, timeScale, playing, paused, loopMode, repetitions: Infinity, clampWhenFinished: false,
     maxEventCatchUp: DEFAULT_MAX_ANIMATION_EVENTS, pingPongForward: true, loopsCompleted: 0,
     fade: null, warp: null, lastPlaybackDelta: 0,
-    signals: { loopDelta: 0, finishedDirection: 0, eventOverflow: 0 }
+    signals: { loopDelta: 0, finishedDirection: 0, eventOverflow: 0 },
+    blend: { enabled: true, blendMode: "normal", fade: null, startDelay: 0, zeroSlopeAtStart: undefined, zeroSlopeAtEnd: undefined }
   };
   if (!("state" in inputRecord)) return base;
-  const state = actionRecord(inputRecord.state, "state", [
+  const stateKeys = [
     "version", "clipIdentity", "repetitions", "clampWhenFinished", "maxEventCatchUp", "pingPongForward",
     "loopsCompleted", "fade", "warp", "lastPlaybackDelta", "signals"
-  ]);
+  ];
+  const state = actionRecord(inputRecord.state, "state", [...stateKeys, "blend"], stateKeys);
+  if ("blend" in state) {
+    const blend = actionRecord(state.blend, "blend", ["enabled", "blendMode", "fade", "startDelay", "zeroSlopeAtStart", "zeroSlopeAtEnd"]);
+    if (blend.blendMode !== "normal" && blend.blendMode !== "additive") throw new Error("AnimationAction.restore: invalid blend mode.");
+    const slope = (value: unknown, label: string): boolean | undefined => value === null ? undefined : actionBoolean(value, label);
+    base.blend = {
+      enabled: actionBoolean(blend.enabled, "enabled"),
+      blendMode: blend.blendMode,
+      fade: null,
+      startDelay: actionNumber(blend.startDelay, "startDelay", 0),
+      zeroSlopeAtStart: slope(blend.zeroSlopeAtStart, "zeroSlopeAtStart"),
+      zeroSlopeAtEnd: slope(blend.zeroSlopeAtEnd, "zeroSlopeAtEnd")
+    };
+    if (blend.fade !== null) {
+      const fade = actionRecord(blend.fade, "blend fade", ["duration", "elapsed", "from", "to"]);
+      const duration = actionNumber(fade.duration, "blend fade duration", 0);
+      const elapsed = actionNumber(fade.elapsed, "blend fade elapsed", 0);
+      if (duration === 0 || elapsed >= duration) throw new Error("AnimationAction.restore: invalid blend fade interval.");
+      base.blend.fade = { duration, elapsed, from: actionNumber(fade.from, "blend fade from", 0), to: actionNumber(fade.to, "blend fade to", 0) };
+    }
+  }
   if (state.version !== 1) throw new Error("AnimationAction.restore: unsupported state version.");
   if (typeof state.clipIdentity !== "string" || state.clipIdentity !== animationClipIdentity(clip)) {
     throw new Error("AnimationAction.restore: clip identity does not match; use serialize() for restorable snapshots.");
@@ -672,6 +1174,11 @@ function animationClipIdentity(clip: AnimationClip): string {
     if (Object.getPrototypeOf(track) !== AnimationTrack.prototype ||
         !hasOnlyDataFields(track, ["target", "valueType", "valueSize", "keyframes", "duration"])) {
       throw new Error("AnimationAction.serialize: custom track implementations cannot be serialized.");
+    }
+    if (track.interpolant !== undefined) {
+      // A function has no JSON form, and leaving it out would give this clip the identity of the
+      // same keyframes played with their own interpolation modes.
+      throw new Error(`AnimationAction.serialize: track "${track.target}" has a custom interpolant, which cannot be serialized.`);
     }
     return { target: track.target, valueType: track.valueType, valueSize: track.valueSize, duration: track.duration, keyframes: track.keyframes };
   });

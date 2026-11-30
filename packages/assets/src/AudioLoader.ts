@@ -2,16 +2,36 @@ import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, type Asse
 import type { LoadContext } from "./LoadContext";
 import { fetchBytes } from "./LoaderFetch";
 
+/** The one method {@link AudioLoader} needs from an audio context. A Web Audio `AudioContext` or `OfflineAudioContext` satisfies it. */
 export interface AudioDecodeContext {
   decodeAudioData(data: ArrayBuffer): Promise<AudioBuffer> | AudioBuffer;
 }
 
+/** A decoded sound: the resolved `url` and its `AudioBuffer`. */
 export interface AudioAsset {
   readonly url: string;
   /** The caller owns the decoded buffer after a successful load. */
   readonly buffer: AudioBuffer;
 }
 
+/**
+ * Asset loader of type `"audio"`. It accepts `data:audio/` URIs and URLs ending in mp3, wav, wave, ogg, m4a,
+ * aac, flac or opus, or any URL whose request `format` is one of those. The bytes are downloaded under the
+ * request policy (64 MiB unless `maxBytes` is set) and decoded with the supplied context's `decodeAudioData`.
+ * Which codecs actually decode depends on the browser.
+ *
+ * @example
+ * import { AssetManager, AudioLoader, type AudioAsset } from "@aura3d/engine/assets";
+ *
+ * const audioContext = new AudioContext();
+ * const manager = new AssetManager();
+ * manager.register(new AudioLoader(audioContext));
+ * const click = await manager.load<AudioAsset>("/audio/click.ogg");
+ * const source = audioContext.createBufferSource();
+ * source.buffer = click.value.buffer;
+ * source.connect(audioContext.destination);
+ * source.start();
+ */
 export class AudioLoader implements AssetLoader<AudioAsset> {
   readonly type = "audio";
 

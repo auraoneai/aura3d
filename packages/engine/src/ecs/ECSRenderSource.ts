@@ -20,12 +20,21 @@ import type {
 } from "@aura3d/rendering";
 import { DirectionalLight, PointLight, SpotLight, type Light, type Mat4 } from "@aura3d/scene";
 
+/**
+ * The resources an ECS world's `MeshComponent`s refer to by key: geometries, materials and, optionally,
+ * morph targets. An entity whose geometry key is missing from `geometry` is skipped; one whose material
+ * key is missing is drawn with the renderer's default material.
+ */
 export interface ECSRenderLibraries {
   geometry: Map<string, Geometry>;
   material: Map<string, RenderMaterial>;
   morphTarget?: Map<string, readonly MorphTargetDelta[]>;
 }
 
+/**
+ * Options of `createECSRenderSource`: the ECS `world` to read each frame, the resource `libraries`, the
+ * entity whose world position is reported as the camera position, and whether to frustum-cull.
+ */
 export interface ECSRenderSourceOptions {
   world: World;
   libraries: ECSRenderLibraries;
@@ -46,6 +55,20 @@ export interface ECSRenderSourceOptions {
  * The camera entity (if provided) supplies `cameraPosition` to the renderer.
  * View/projection matrices are not wired through this bridge; pass a camera
  * to the renderer separately.
+ *
+ * @example
+ * ```ts
+ * import { createECSRenderSource, Geometry, PBRMaterial } from "@aura3d/engine/renderer";
+ * import type { CameraLike, ECSRenderSourceOptions, Renderer } from "@aura3d/engine/renderer";
+ *
+ * function drawWorld(renderer: Renderer, world: ECSRenderSourceOptions["world"], camera: CameraLike): void {
+ *   const source = createECSRenderSource({
+ *     world,
+ *     libraries: { geometry: new Map([["cube", Geometry.litCube(1)]]), material: new Map([["steel", new PBRMaterial({ metallic: 1 })]]) }
+ *   });
+ *   renderer.render(source, camera); // entities whose MeshComponent names "cube" and "steel" are drawn
+ * }
+ * ```
  */
 export function createECSRenderSource(options: ECSRenderSourceOptions): RenderSource {
   return {

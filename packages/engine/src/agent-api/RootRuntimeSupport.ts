@@ -155,6 +155,25 @@ export function applyRootParticleQuality(canvas: HTMLCanvasElement, scale: numbe
 export function initializeRootPerformanceQuality(canvas: HTMLCanvasElement): void { quality.delete(canvas); baseSizes.set(canvas, { width: canvas.width, height: canvas.height }); }
 export function getRootPerformanceBaseSize(canvas: HTMLCanvasElement): { readonly width: number; readonly height: number } { return baseSizes.get(canvas) ?? { width: canvas.width, height: canvas.height }; }
 
+/**
+ * What `attachRootRenderSource` attaches to an app's canvas: a `source` whose render items are drawn in
+ * the app's frame, and an optional `onFrame` callback that is called after each frame with the device
+ * diagnostics of that frame and the render items collected for it.
+ *
+ * @example
+ * ```ts
+ * import { attachRootRenderSource, Geometry, PBRMaterial } from "@aura3d/engine/renderer";
+ * import type { RenderItem, RootRenderSourceBridge } from "@aura3d/engine/renderer";
+ *
+ * const marker: RenderItem = { geometry: Geometry.litCube(0.5), material: new PBRMaterial({ baseColor: [1, 0.2, 0.2, 1] }) };
+ * const bridge: RootRenderSourceBridge = {
+ *   source: { collectRenderItems: () => [marker] },
+ *   onFrame: (diagnostics) => console.log(diagnostics.drawCalls)
+ * };
+ * const detach = attachRootRenderSource(document.querySelector("canvas")!, bridge);
+ * window.addEventListener("pagehide", detach, { once: true });
+ * ```
+ */
 export interface RootRenderSourceBridge { readonly source: RenderSource; readonly onFrame?: (diagnostics: RenderDeviceDiagnostics, submittedItems: readonly RenderItem[]) => void }
 interface RootBridgeRegistration {
   readonly bridge: RootRenderSourceBridge;
@@ -284,6 +303,22 @@ function retireOverlayRegistry(canvas: HTMLCanvasElement, registry: RootOverlayR
  * so they are lit, shadowed and post-processed like scene items: they cast sun and local shadows
  * unless an item says `castShadow: false`, and receive the shadow map and the contact-shadow mask
  * unless it says `receiveShadow: false` (GU47 E-H verified; `tests/unit/gu47/eh/root-source-shadows.test.ts`).
+ *
+ * Returns a function that detaches the source. One source can be attached per canvas, or one per app
+ * when `app` is passed; attaching a second throws. On a canvas shared by several apps the `app` argument
+ * is required (`ROOT_SOURCE_OWNER_AMBIGUOUS` otherwise).
+ *
+ * @example
+ * ```ts
+ * import { createAuraApp, scene } from "@aura3d/engine";
+ * import { attachRootRenderSource, Geometry, PBRMaterial } from "@aura3d/engine/renderer";
+ *
+ * const app = createAuraApp("#app", { scene: scene() });
+ * const beacon = { geometry: Geometry.uvSphere(0.25), material: new PBRMaterial({ emissiveColor: [1, 0.6, 0.1] }) };
+ * const canvas = document.querySelector("canvas")!;
+ * const detach = attachRootRenderSource(canvas, { source: { collectRenderItems: () => [beacon] } }, app);
+ * window.addEventListener("pagehide", detach, { once: true });
+ * ```
  */
 export function attachRootRenderSource(canvas: HTMLCanvasElement, bridge: RootRenderSourceBridge, app?: object): () => void {
   const registry = bridgeRegistry(canvas);

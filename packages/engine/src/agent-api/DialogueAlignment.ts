@@ -9,10 +9,17 @@ export interface DialogueAlignmentCue {
   readonly driftSeconds: number;
 }
 
+/**
+ * The result of fitting dialogue lines to the measured length of their audio files. Each cue keeps the line's start
+ * time and lasts as long as its audio file, or as long as the line when no length was given for that file. Its drift
+ * is the difference in seconds between that duration and the line's own.
+ */
 export interface DialogueAlignmentReport {
   readonly kind: "dialogue-alignment";
   readonly lineCount: number;
+  /** Lines that have an audio file and a drift of at most 0.05 seconds. */
   readonly alignedLineCount: number;
+  /** Largest drift of any line, in seconds. */
   readonly maxDriftSeconds: number;
   readonly cues: readonly DialogueAlignmentCue[];
 }

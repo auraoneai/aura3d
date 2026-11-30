@@ -29,20 +29,39 @@ import {
 } from "../production-runtime/GameRenderPreset.js";
 import type { AuraQualityController } from "@aura3d/rendering/contracts";
 
+/**
+ * Where a game app runtime is in its life: `"idle"` before the first `start()`, then `"running"` or
+ * `"paused"`, and `"disposed"` for good after `dispose()`.
+ */
 export type GameAppRuntimeStatus = "idle" | "running" | "paused" | "disposed";
 
+/**
+ * Frame-loop settings of a game app runtime: the fixed simulation step in seconds (`fixedDt`, default
+ * 1/60), the most sub-steps one frame may run, a starting time scale, and `useRaf: false` to drive the
+ * loop only by `step()` calls, as tests do.
+ */
 export interface GameAppRuntimeLoopOptions extends Omit<FrameLoopOptions, "autoStart"> {}
 
+/**
+ * The size recorded by the last `resize` call: width and height in CSS pixels (at least 1) and the pixel
+ * ratio (at least 0.01).
+ */
 export interface GameAppRuntimeResize {
   readonly width: number;
   readonly height: number;
   readonly pixelRatio: number;
 }
 
+/**
+ * The state of a game app runtime at one moment, read from its `evidence` property and returned by its `start`,
+ * `pause` and `resume` methods: the status, the app's frame counter and accumulated time, how often each lifecycle
+ * method ran, the input controllers it owns, the frame-loop snapshot and the app's own game-runtime evidence.
+ */
 export interface GameAppRuntimeEvidence {
   readonly kind: "aura-game-app-runtime-evidence";
   readonly status: GameAppRuntimeStatus;
   readonly running: boolean;
+  /** True when the runtime is paused or the underlying app reports itself paused. */
   readonly paused: boolean;
   readonly disposed: boolean;
   readonly started: boolean;
@@ -56,6 +75,7 @@ export interface GameAppRuntimeEvidence {
   readonly resizeCount: number;
   readonly disposeCount: number;
   readonly inputControllers: number;
+  /** Input controllers still owned by the runtime; 0 once it is disposed. */
   readonly activeInputControllers: number;
   readonly lastResize?: GameAppRuntimeResize;
   readonly loop: FrameLoopSnapshot;
@@ -63,6 +83,10 @@ export interface GameAppRuntimeEvidence {
   readonly perf?: GameAppRuntimePerformanceSnapshot;
 }
 
+/**
+ * The result of one performance poll: the governor mode, the telemetry that was judged, the quality
+ * settings the governor chose, the settings lowered so far and how many polls have run.
+ */
 export interface GameAppRuntimePerformanceSnapshot {
   readonly mode: GamePerformanceGovernorMode;
   readonly telemetry: GamePerFramePerfTelemetry;
@@ -71,6 +95,11 @@ export interface GameAppRuntimePerformanceSnapshot {
   readonly polls: number;
 }
 
+/**
+ * Attaches a performance governor to a game app runtime. `budget` is the frame budget to hold and
+ * `mode` how eagerly to lower quality. `sample` supplies telemetry (read after every manual `step()`
+ * and by `pollPerformance()` without an argument); `apply` receives the chosen settings after each poll.
+ */
 export interface GameAppRuntimePerformanceBudgetOptions {
   readonly mode: GamePerformanceGovernorMode;
   readonly budget: SideViewGamePerformanceBudget;
@@ -79,6 +108,11 @@ export interface GameAppRuntimePerformanceBudgetOptions {
   readonly initial?: GamePerformanceGovernorSettings;
 }
 
+/**
+ * Options of `createGameAppRuntime`. `autoStart` (default true) starts the loop at once; `loop` sets the
+ * frame loop; `input` creates one or more input controllers, the first of which becomes `runtime.input`;
+ * `performanceBudget` attaches a performance governor.
+ */
 export interface GameAppRuntimeOptions {
   readonly autoStart?: boolean;
   readonly loop?: GameAppRuntimeLoopOptions;
@@ -88,6 +122,12 @@ export interface GameAppRuntimeOptions {
   readonly qualityRebuild?: { readonly flags?: readonly string[] | Parameters<typeof resolveQrFlags>[0]["options"] };
 }
 
+/**
+ * A game loop around an app, created by `createGameAppRuntime`. `start`, `pause` and `resume` control the
+ * loop and the app together; `step(dt)` advances one step by hand; `onFrame` subscribes to frames, which
+ * arrive after the runtime's input controllers have been updated. `dispose()` also disposes the app and
+ * the input controllers, and every other method throws afterwards.
+ */
 export interface GameAppRuntime<TApp extends AuraAppHandle = AuraAppHandle> {
   readonly kind: "aura-game-app-runtime";
   readonly app: TApp;
@@ -131,6 +171,27 @@ export interface GameAppRuntime<TApp extends AuraAppHandle = AuraAppHandle> {
   dispose(): GameAppRuntimeEvidence;
 }
 
+/**
+ * Wrap a mounted app in a game runtime with a fixed-step frame loop, owned input and lifecycle counters.
+ * It starts running unless `autoStart` is false. The runtime takes ownership of the app: disposing the
+ * runtime disposes the app.
+ *
+ * @example
+ * ```ts
+ * import { createAuraApp, material, primitives, scene } from "@aura3d/engine";
+ * import { createGameAppRuntime } from "@aura3d/engine/renderer";
+ *
+ * const app = createAuraApp("#app", {
+ *   scene: scene().add(primitives.sphere({ name: "orb", size: 1, material: material.pbr({ color: "#d9534f" }) }))
+ * });
+ * const game = createGameAppRuntime(app, { input: { actions: { jump: ["Space"] } } });
+ * game.onFrame((frame) => {
+ *   if (game.input?.pressed("jump")) console.log("jump at", frame.time);
+ * });
+ * window.addEventListener("blur", () => game.pause());
+ * window.addEventListener("focus", () => game.resume());
+ * ```
+ */
 export function createGameAppRuntime<TApp extends AuraAppHandle>(
   app: TApp,
   options: GameAppRuntimeOptions = {}

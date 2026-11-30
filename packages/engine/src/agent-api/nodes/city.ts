@@ -383,7 +383,7 @@ function bindCityDayNightToggle(
   return button;
 }
 
-export const city = lazyNamespace(() => ({
+export const city = /* @__PURE__ */ lazyNamespace(() => ({
   createState: createCityStateController,
   bindDayNightToggle: bindCityDayNightToggle,
   block: (options: AuraCityBlockOptions = {}): readonly AuraSceneNode[] => prefabs.cityBlock(options),

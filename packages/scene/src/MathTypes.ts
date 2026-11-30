@@ -1,4 +1,5 @@
 import { Frustum, Matrix4, Quaternion, Vector3, type ProjectionOptions } from "@aura3d/math";
+import { invertMat4Direct, isIndexedNumberList, multiplyMat4Direct, transformPointDirect } from "./mat4Direct.js";
 
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
@@ -120,6 +121,7 @@ export function slerpQuat(a: Readonly<Quat>, b: Readonly<Quat>, t: number): Quat
 }
 
 export function multiplyMat4(a: Readonly<Mat4>, b: Readonly<Mat4>): Mat4 {
+  if (isIndexedNumberList(a) && isIndexedNumberList(b)) return multiplyMat4Direct(a, b);
   return fromMathMat4(toMathMat4(a).multiply(toMathMat4(b)));
 }
 
@@ -128,10 +130,12 @@ export function composeMat4(position: Readonly<Vec3>, rotation: Readonly<Quat>, 
 }
 
 export function transformPoint(matrix: Readonly<Mat4>, point: Readonly<Vec3>): Vec3 {
+  if (isIndexedNumberList(matrix) && isIndexedNumberList(point)) return transformPointDirect(matrix, point);
   return toMathMat4(matrix).transformPoint(toMathVec3(point)).toArray();
 }
 
 export function invertMat4(matrix: Readonly<Mat4>): Mat4 {
+  if (isIndexedNumberList(matrix)) return invertMat4Direct(matrix);
   return fromMathMat4(toMathMat4(matrix).inverse());
 }
 

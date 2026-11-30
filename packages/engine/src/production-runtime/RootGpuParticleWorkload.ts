@@ -1,6 +1,11 @@
 import { Geometry, UnlitMaterial, VertexBuffer, VertexFormat, WebGPUParticleBackend, type GPUParticleBackend, type RenderItem } from '@aura3d/rendering';
 import { getRootPerformanceQuality, registerRootParticleQualityConsumer } from '../agent-api/RootPerformanceQuality.js';
 
+/**
+ * Options of `createRootParticleWorkload`. `count` is the pool size and must be a positive integer.
+ * `simulation` picks where particles are integrated: `"webgpu"` (the default) needs WebGPU compute and
+ * rejects without it, `"cpu"` runs anywhere. Both draw through the app's renderer.
+ */
 export interface RootGpuParticleWorkloadOptions {
   readonly count: number;
   /** CPU integration still uses real root-rendered quad resources, never GPU compute claims. */
@@ -64,5 +69,23 @@ export async function createRootGpuParticleWorkload(canvas: HTMLCanvasElement, o
   };
 }
 
-/** Explicitly named alias when selecting CPU simulation with native root draws. */
+/**
+ * Explicitly named alias when selecting CPU simulation with native root draws.
+ *
+ * Asynchronous. The result has `update(deltaSeconds)` (async, one at a time), `collectRenderItems()`
+ * (empty until the first update completes), `diagnostics()` and `dispose()`. Only one workload can be
+ * registered per canvas at a time.
+ *
+ * @example
+ * ```ts
+ * import { attachRootRenderSource, createRootParticleWorkload } from "@aura3d/engine/renderer";
+ *
+ * const canvas = document.querySelector("canvas")!;
+ * const sparks = await createRootParticleWorkload(canvas, { count: 2000, simulation: "cpu" });
+ * const detach = attachRootRenderSource(canvas, { source: { collectRenderItems: () => sparks.collectRenderItems() } });
+ * await sparks.update(1 / 60);
+ * console.log(sparks.diagnostics().drawableParticles); // 2000
+ * window.addEventListener("pagehide", () => { detach(); sparks.dispose(); }, { once: true });
+ * ```
+ */
 export const createRootParticleWorkload = createRootGpuParticleWorkload;

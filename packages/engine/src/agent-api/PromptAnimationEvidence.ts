@@ -15,8 +15,17 @@ import type { AnimationPerformanceCoverage } from "./AnimationPerformance.js";
 import { storyboard } from "./PromptAnimationContract.js";
 import { shotTimeline } from "./ShotTimeline.js";
 
+/**
+ * Status of one area of prompt-animation evidence. `"missing"` means the data for that area was not supplied. Publish
+ * readiness needs `"pass"` in every area; `"warn"` is not enough.
+ */
 export type PromptAnimationEvidenceStatus = "pass" | "warn" | "fail" | "missing";
 
+/**
+ * One screenshot of the rendered episode: an id, the episode time in seconds it was taken at, and its file path, hash
+ * and pixel size. A screenshot without a `hash` is an error, and `path`, `width` and `height` are needed for the
+ * artifact metadata derived from it to count as complete.
+ */
 export interface PromptAnimationScreenshotEvidence {
   readonly id: PromptAnimationId;
   readonly time: number;
@@ -71,10 +80,16 @@ export interface PromptAnimationRenderedArtifactMetadata {
   readonly notes?: readonly string[] | undefined;
 }
 
+/**
+ * Whether the required rendered files (video, thumbnail, captions, screenshots and so on) have complete metadata.
+ * `missingMetadata` lists each incomplete file with the fields it lacks, such as `sha256` or `byteSize`.
+ */
 export interface PromptAnimationArtifactMetadataEvidence {
+  /** `"missing"` when no artifact is required, `"pass"` when every required one is complete, else `"fail"`. */
   readonly status: PromptAnimationEvidenceStatus;
   readonly requiredCount: number;
   readonly completeCount: number;
+  /** Required artifacts whose metadata is still incomplete, that is the renders or hashes left to produce. */
   readonly executionRequiredCount: number;
   readonly missingMetadata: readonly {
     readonly id: PromptAnimationId;
@@ -101,18 +116,25 @@ export interface PromptAnimationScreenshotFixtureMetadata {
   readonly notes?: readonly string[] | undefined;
 }
 
+/**
+ * One frame capture tied to a render-queue item: the time it was taken at, the timestamp the audio clock asked for,
+ * the frame number, the scene state it came from and the shot, dialogue line, caption and viseme cue active then.
+ */
 export interface PromptAnimationDeterministicCaptureEvidence {
   readonly id: PromptAnimationId;
   readonly renderQueueItemId: PromptAnimationId;
+  /** Capture time in seconds. Must equal `auraVoiceTimestamp` to within a microsecond. */
   readonly time: number;
   readonly auraVoiceTimestamp: number;
   readonly frame: number;
+  /** Id of the scene state the frame was rendered from. A capture without it is an error. */
   readonly sourceSceneStateId?: PromptAnimationId | undefined;
   readonly deterministicSeed?: string | undefined;
   readonly shotId?: PromptAnimationId | undefined;
   readonly dialogueLineId?: PromptAnimationId | undefined;
   readonly captionCueId?: PromptAnimationId | undefined;
   readonly visemeCueId?: PromptAnimationId | undefined;
+  /** Whether this capture uses the scene state the episode thumbnail is taken from. */
   readonly thumbnail: boolean;
 }
 
@@ -125,18 +147,30 @@ export interface PromptAnimationDeterministicCaptureSummary {
   readonly missingThumbnailSource: boolean;
 }
 
+/**
+ * The largest timing drift found, in frames, against the allowed drift of the episode's master clock.
+ * `maxDriftFrames` is the largest `frame` value among the package issues whose code mentions drift.
+ */
 export interface PromptAnimationTimingDriftEvidence {
   readonly maxDriftFrames: number;
   readonly allowedDriftFrames: number;
   readonly status: PromptAnimationEvidenceStatus;
 }
 
+/**
+ * Whether every dialogue line has character animation, taken from the performance coverage you pass. Without that
+ * input the status is `"missing"` and every dialogue line is listed as uncovered.
+ */
 export interface PromptAnimationCoverageEvidence {
   readonly status: PromptAnimationEvidenceStatus;
   readonly animatedCharacterIds: readonly PromptAnimationId[];
   readonly uncoveredDialogueLineIds: readonly PromptAnimationId[];
 }
 
+/**
+ * Whether every character of the plan has a typed model asset. `missingAssets` lists the characters without one, and
+ * `primitiveFallbackCharacters` those whose mouth is drawn as a primitive mouth card.
+ */
 export interface PromptAnimationAssetStatusEvidence {
   readonly status: PromptAnimationEvidenceStatus;
   readonly typedAssets: number;
@@ -144,6 +178,10 @@ export interface PromptAnimationAssetStatusEvidence {
   readonly primitiveFallbackCharacters: readonly PromptAnimationId[];
 }
 
+/**
+ * Coverage of the dialogue by a cue track; used for captions and for visemes. `count` is the number of cues and
+ * `missingIds` the dialogue lines with no cue. The status is `"missing"` when the track has no cues.
+ */
 export interface PromptAnimationTrackEvidence {
   readonly status: PromptAnimationEvidenceStatus;
   readonly count: number;
@@ -151,6 +189,11 @@ export interface PromptAnimationTrackEvidence {
   readonly maxDriftFrames?: number | undefined;
 }
 
+/**
+ * Coverage of the dialogue by audio stems. `missingDialogueLineIds` lists the lines with no dialogue stem matched by
+ * id, path or timing, and `missingStemIds` the stems with an empty path or no duration. The status is `"missing"`
+ * when there are no stems.
+ */
 export interface PromptAnimationAudioEvidence {
   readonly status: PromptAnimationEvidenceStatus;
   readonly stemCount: number;
@@ -159,17 +202,30 @@ export interface PromptAnimationAudioEvidence {
   readonly missingStemIds: readonly PromptAnimationId[];
 }
 
+/**
+ * The accessibility verdict of an episode. It passes only when the plan is child safe, requires captions, has
+ * readable captions, has reduced motion and high contrast on by default and does not flag flashing for review.
+ */
 export interface PromptAnimationAccessibilityEvidence {
   readonly status: PromptAnimationEvidenceStatus;
+  /** True when there is at least one caption cue and the declared caption settings are enabled and not failed. */
   readonly captionsReadable: boolean;
   readonly captionCueCount: number;
   readonly reducedMotion: boolean;
   readonly highContrast: boolean;
   readonly flashingSafe: boolean;
   readonly childSafe: boolean;
+  /**
+   * The accessibility declaration the verdict was derived from: the plan's own, or one built from its safety
+   * settings.
+   */
   readonly proof: PromptAnimationAccessibilityProofMetadata;
 }
 
+/**
+ * Your own statement about the health of the route that plays the episode: a status, the route path, optional scene
+ * diagnostics and messages. The collector does not open the route; without this input the status is `"missing"`.
+ */
 export interface PromptAnimationRouteHealthEvidence {
   readonly status: PromptAnimationEvidenceStatus;
   readonly route?: string | undefined;
@@ -177,6 +233,11 @@ export interface PromptAnimationRouteHealthEvidence {
   readonly messages?: readonly string[] | undefined;
 }
 
+/**
+ * All evidence for one rendered episode in a single serializable object: screenshots, captures, and a status per area
+ * (timing, animation coverage, assets, captions, visemes, audio, accessibility, route health), with the issue list
+ * and the publish verdict. Made by `collectPromptAnimationEvidence`.
+ */
 export interface PromptAnimationEvidenceArtifact extends PromptAnimationArtifactBase<"prompt-animation-evidence"> {
   readonly consumedAuraVoiceArtifacts?: readonly PromptAnimationConsumedAuraVoiceArtifactMetadata[] | undefined;
   readonly renderedArtifacts?: readonly PromptAnimationRenderedArtifactMetadata[] | undefined;
@@ -193,27 +254,83 @@ export interface PromptAnimationEvidenceArtifact extends PromptAnimationArtifact
   readonly audio: PromptAnimationAudioEvidence;
   readonly accessibility: PromptAnimationAccessibilityEvidence;
   readonly routeHealth: PromptAnimationRouteHealthEvidence;
+  /** The issues of the bridge package followed by the ones found while collecting. */
   readonly issues: readonly PromptAnimationValidationIssue[];
+  /** Result of `evaluatePromptAnimationPublishReadiness` on this artifact. Call that function for the reasons. */
   readonly publishReady: boolean;
 }
 
+/**
+ * Input of `collectPromptAnimationEvidence`. Only the bridge package is required; rendered artifacts, captures and
+ * screenshot fixtures are derived from its render queue when you leave them out.
+ */
 export interface CollectPromptAnimationEvidenceInput {
   readonly bridgePackage: AuraVoiceBridgePackage;
   readonly screenshots?: readonly PromptAnimationScreenshotEvidence[] | undefined;
+  /**
+   * Metadata of the files you rendered. Entries derived from the render queue have no hash or byte size, so the
+   * artifact metadata area fails until you pass these.
+   */
   readonly renderedArtifacts?: readonly PromptAnimationRenderedArtifactMetadata[] | undefined;
   readonly deterministicCaptures?: readonly PromptAnimationDeterministicCaptureEvidence[] | undefined;
   readonly screenshotFixtures?: readonly PromptAnimationScreenshotFixtureMetadata[] | undefined;
+  /**
+   * Result of `createAnimationPerformanceCoverage`. Needed for the animation coverage area to be anything but
+   * missing.
+   */
   readonly performanceCoverage?: AnimationPerformanceCoverage | undefined;
+  /** Your route health statement. Needed for the route health area to be anything but missing. */
   readonly routeHealth?: PromptAnimationRouteHealthEvidence | undefined;
   readonly generatedAt?: string | undefined;
 }
 
+/**
+ * Returns the evidence artifact it is given, unchanged. It type-checks a stored or hand-written artifact against
+ * `PromptAnimationEvidenceArtifact` while keeping its literal types; nothing is validated at run time.
+ *
+ * @example
+ * import { compilePromptEpisodePlan, createAuraVoiceBridgePackage } from "@aura3d/engine";
+ * import { collectPromptAnimationEvidence, definePromptAnimationEvidence } from "@aura3d/engine/devtools";
+ *
+ * const plan = compilePromptEpisodePlan({
+ *   episodeId: "moon-garden-01", title: "Moon Garden", prompt: "A robot finds a glowing seed.", language: "en",
+ *   runtime: { duration: 4, frameRate: 30, resolution: { width: 1280, height: 720 } },
+ *   characters: [{ id: "pip", name: "Pip" }], locations: [{ id: "garden", name: "Moon garden" }],
+ *   beats: [{ id: "beat-1", locationId: "garden", summary: "Pip finds a seed.", visualIntent: "Wide shot.", characters: ["pip"] }]
+ * });
+ * const collected = collectPromptAnimationEvidence({ bridgePackage: createAuraVoiceBridgePackage(plan) });
+ * const evidence = definePromptAnimationEvidence({ ...collected, generatedAt: "2026-11-30T12:00:00Z" });
+ * console.log(evidence.artifact, evidence.generatedAt); // "prompt-animation-evidence" "2026-11-30T12:00:00Z"
+ */
 export function definePromptAnimationEvidence<const TEvidence extends PromptAnimationEvidenceArtifact>(
   evidence: TEvidence
 ): TEvidence {
   return evidence;
 }
 
+/**
+ * Builds the evidence artifact for a rendered episode from its bridge package and the screenshots you took. It checks
+ * that screenshots exist and carry hashes, that every capture names a scene state and uses the exact audio timestamp,
+ * that the thumbnail reuses a captured scene state, and that required rendered files have complete metadata, then
+ * fills one status per area. Pure and synchronous: it reads the data you pass and opens no file or route.
+ *
+ * @example
+ * import { compilePromptEpisodePlan, createAuraVoiceBridgePackage } from "@aura3d/engine";
+ * import { collectPromptAnimationEvidence } from "@aura3d/engine/devtools";
+ *
+ * const plan = compilePromptEpisodePlan({
+ *   episodeId: "moon-garden-01", title: "Moon Garden", prompt: "A robot finds a glowing seed.", language: "en",
+ *   runtime: { duration: 4, frameRate: 30, resolution: { width: 1280, height: 720 } },
+ *   characters: [{ id: "pip", name: "Pip" }], locations: [{ id: "garden", name: "Moon garden" }],
+ *   beats: [{ id: "beat-1", locationId: "garden", summary: "Pip finds a seed.", visualIntent: "Wide shot.", characters: ["pip"], dialogue: [{ speakerId: "pip", text: "Look, a seed!" }] }]
+ * });
+ * const evidence = collectPromptAnimationEvidence({
+ *   bridgePackage: createAuraVoiceBridgePackage(plan),
+ *   screenshots: [{ id: "shot-1", time: 0, path: "evidence/shot-1.png", hash: "sha256-ab12", width: 1280, height: 720 }],
+ *   routeHealth: { status: "pass", route: "/episodes/moon-garden" }
+ * });
+ * console.log(evidence.publishReady, evidence.captions.status, evidence.audio.status); // false "pass" "missing"
+ */
 export function collectPromptAnimationEvidence(input: CollectPromptAnimationEvidenceInput): PromptAnimationEvidenceArtifact {
   const plan = input.bridgePackage.artifacts.episodePlan;
   const screenshots = input.screenshots ?? [];
@@ -466,6 +583,27 @@ export function createPromptAnimationDeterministicScreenshotFixtureMetadata(inpu
   });
 }
 
+/**
+ * Decides whether an evidence artifact allows publishing and returns the full issue list. On top of the artifact's
+ * own issues it adds an error for every area whose status is not `"pass"` (timing drift, animation coverage, assets,
+ * captions, visemes, audio, deterministic capture, artifact metadata, accessibility, route health) and one when there
+ * is no screenshot. `ready` is true when no issue is an error.
+ *
+ * @example
+ * import { compilePromptEpisodePlan, createAuraVoiceBridgePackage } from "@aura3d/engine";
+ * import { collectPromptAnimationEvidence, evaluatePromptAnimationPublishReadiness } from "@aura3d/engine/devtools";
+ *
+ * const plan = compilePromptEpisodePlan({
+ *   episodeId: "moon-garden-01", title: "Moon Garden", prompt: "A robot finds a glowing seed.", language: "en",
+ *   runtime: { duration: 4, frameRate: 30, resolution: { width: 1280, height: 720 } },
+ *   characters: [{ id: "pip", name: "Pip" }], locations: [{ id: "garden", name: "Moon garden" }],
+ *   beats: [{ id: "beat-1", locationId: "garden", summary: "Pip finds a seed.", visualIntent: "Wide shot.", characters: ["pip"] }]
+ * });
+ * const evidence = collectPromptAnimationEvidence({ bridgePackage: createAuraVoiceBridgePackage(plan) });
+ * const { ready, issues } = evaluatePromptAnimationPublishReadiness(evidence);
+ * console.log(ready); // false
+ * console.log(issues.filter((issue) => issue.code.endsWith("-not-ready")).map((issue) => issue.message));
+ */
 export function evaluatePromptAnimationPublishReadiness(evidence: PromptAnimationEvidenceArtifact): {
   readonly ready: boolean;
   readonly issues: readonly PromptAnimationValidationIssue[];

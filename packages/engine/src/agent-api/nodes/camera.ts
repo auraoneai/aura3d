@@ -80,7 +80,23 @@ function cameraViewOptions(options: Omit<AuraCameraSpec, "mode">): Pick<AuraCame
   };
 }
 
-export const camera = lazyNamespace(() => ({
+export const camera = /* @__PURE__ */ lazyNamespace(() => ({
+  /**
+   * A fixed perspective camera at `position` (default `[0, 1.4, 4]`) looking at `target` (default `[0, 0.8, 0]`).
+   * `fov` is the vertical field of view in degrees (default 45); `focalLength` in millimetres replaces it. `near`
+   * and `far` default to 0.05 and 100 world units. Returns a plain spec for `scene().camera(...)`. Throws
+   * `RangeError` when `near` is not positive or `far` is not greater than `near`.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const view = camera.perspective({ position: [0, 2, 6], target: [0, 1, 0], fov: 50, far: 200 });
+   * const world = scene()
+   *   .add(primitives.box({ position: [0, 0.5, 0] }))
+   *   .camera(view);
+   * ```
+   */
   perspective: (options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpec => ({
     mode: "perspective",
     ...resolveCameraClipping({ ...options, mode: "perspective" }),
@@ -92,6 +108,22 @@ export const camera = lazyNamespace(() => ({
     ...(options.depth !== undefined ? { depth: options.depth } : {}),
     ...(options.layers !== undefined ? { layers: options.layers } : {})
   }),
+  /**
+   * A perspective camera that looks at `target` (default `[0, 0.8, 0]`) from a three-quarter angle above it. Without
+   * a `position` the eye sits at `target + distance * [0.62, 0.42, 0.78]` (`distance` defaults to 4). `autoRotate`
+   * is a speed in radians per second that circles the eye around the target's vertical axis. `fov` defaults to 45.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * // Circle the subject once every 20 seconds.
+   * const turntable = camera.orbit({ target: [0, 0.5, 0], distance: 6, autoRotate: (2 * Math.PI) / 20 });
+   * const world = scene()
+   *   .add(primitives.torusKnot({ size: 0.4, position: [0, 0.5, 0] }))
+   *   .camera(turntable);
+   * ```
+   */
   orbit: (options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpec => {
     const distance = options.distance ?? 4;
     const target = options.target ?? [0, 0.8, 0];
@@ -113,6 +145,22 @@ export const camera = lazyNamespace(() => ({
       ...(options.depth !== undefined ? { depth: options.depth } : {})
     };
   },
+  /**
+   * A camera that glides from `from` to `to` and back again, forever, while looking at `target` (default
+   * `[0, 0.8, 0]`). One round trip takes `seconds` (default 6): it is at `from` at time 0, at `to` halfway, and back
+   * at `from` at the end. `fov` defaults to 45.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * // Push in from 6 units to 2 units and pull back out, every 8 seconds.
+   * const pushIn = camera.dolly({ from: [0, 1, 6], to: [0, 1, 2], target: [0, 0.5, 0], seconds: 8 });
+   * const world = scene()
+   *   .add(primitives.sphere({ position: [0, 0.5, 0] }))
+   *   .camera(pushIn);
+   * ```
+   */
   dolly: (options: Omit<AuraCameraSpec, "mode"> & { readonly from: AuraVec3; readonly to: AuraVec3 }): AuraCameraSpec => ({
     mode: "dolly",
     ...resolveCameraClipping({ ...options, mode: "dolly" }),
@@ -126,6 +174,27 @@ export const camera = lazyNamespace(() => ({
     ...perspectiveProjectionOptions(options),
     ...(options.depth !== undefined ? { depth: options.depth } : {})
   }),
+  /**
+   * A camera that tracks the node named `targetNode` (matched by node name, runtime id or model asset id). The eye
+   * sits at the node plus `offset`, or without one at `distance * [-0.38, 0.52, 0.82]` (`distance` defaults to 5);
+   * `targetOffset` moves the look-at point. `offsetMode: "target-yaw"` turns both offsets with the node's Y rotation,
+   * so the camera stays behind a turning subject. `fov` defaults to 50. If no node matches it looks at `target`.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const chase = camera.follow({
+   *   targetNode: "car",
+   *   offset: [0, 2.5, 6],
+   *   targetOffset: [0, 0.8, 0],
+   *   offsetMode: "target-yaw"
+   * });
+   * const world = scene()
+   *   .add(primitives.box({ name: "car", size: [1, 0.6, 2], position: [0, 0.3, 0] }))
+   *   .camera(chase);
+   * ```
+   */
   follow: (options: Omit<AuraCameraSpec, "mode"> & { readonly targetNode: string }): AuraCameraSpec => {
     warnSmoothingDeprecated(options);
     return {
@@ -148,6 +217,21 @@ export const camera = lazyNamespace(() => ({
       ...(options.depth !== undefined ? { depth: options.depth } : {})
     };
   },
+  /**
+   * A camera that travels in a straight line from `from` to `to` over `seconds` (default 6), then jumps back to
+   * `from` and repeats, looking at `target` the whole way. `easing` is `"easeInOut"` (default) or `"linear"`.
+   * `captureTime` (seconds) pins the camera at that moment of the move, for a repeatable still frame.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const flyBy = camera.path({ from: [-6, 2, 5], to: [6, 2, 5], target: [0, 0.5, 0], seconds: 10, easing: "linear" });
+   * // The same shot frozen halfway through, for a screenshot.
+   * const still = camera.path({ from: [-6, 2, 5], to: [6, 2, 5], target: [0, 0.5, 0], seconds: 10, captureTime: 5 });
+   * const world = scene().add(primitives.box({ position: [0, 0.5, 0] })).camera(flyBy);
+   * ```
+   */
   path: (options: Omit<AuraCameraSpec, "mode"> & { readonly from: AuraVec3; readonly to: AuraVec3 }): AuraCameraSpec => ({
     mode: "path",
     ...resolveCameraClipping({ ...options, mode: "path" }),
@@ -162,6 +246,20 @@ export const camera = lazyNamespace(() => ({
     ...perspectiveProjectionOptions(options),
     ...(options.depth !== undefined ? { depth: options.depth } : {})
   }),
+  /**
+   * `camera.path` with defaults for flying forward along -Z close to the ground: from `[0, 0.36, 1.6]` to
+   * `[0, 0.36, -4.4]`, looking at `[0, 0.28, -5.8]`, 8 seconds per pass, `fov` 54. Every option can be replaced.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const corridor = scene()
+   *   .add(primitives.box({ size: [0.5, 2, 12], position: [-2, 1, -3] }))
+   *   .add(primitives.box({ size: [0.5, 2, 12], position: [2, 1, -3] }))
+   *   .camera(camera.flythrough({ seconds: 12 }));
+   * ```
+   */
   flythrough: (options: Omit<AuraCameraSpec, "mode"> & { readonly from?: AuraVec3; readonly to?: AuraVec3 } = {}): AuraCameraSpec => ({
     mode: "flythrough",
     ...resolveCameraClipping({ ...options, mode: "flythrough" }),
@@ -185,6 +283,20 @@ export const camera = lazyNamespace(() => ({
    * diagrams, sprite and texture bakes, chart axes, and product shots that must
    * read as measurable. A long-lens perspective camera approximates it but
    * still converges, which is visible on long straight edges.
+   *
+   * Defaults: `position` `[0, 1.4, 4]`, `target` `[0, 0.8, 0]`, `orthographicSize` 1.4 (the view is 2.8 world units
+   * tall).
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * // A top-down plan view that shows 20 world units from top to bottom.
+   * const plan = camera.orthographic({ position: [0, 30, 0], target: [0, 0, 0], up: [0, 0, -1], orthographicSize: 10 });
+   * const world = scene()
+   *   .add(primitives.box({ size: [4, 1, 6] }))
+   *   .camera(plan);
+   * ```
    */
   orthographic: (options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpec => ({
     mode: "orthographic",
@@ -206,6 +318,19 @@ export const camera = lazyNamespace(() => ({
    * a preset matters because the value is not memorable and an approximation
    * such as 30 or 45 degrees produces the subtly-wrong grid alignment that
    * isometric tile art immediately reveals.
+   *
+   * Defaults: `target` the world origin, `distance` 12 and `orthographicSize` 6 (the view is 12 world units tall).
+   * `distance` only moves the eye; in a parallel projection it does not change the image size.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const board = scene()
+   *   .add(primitives.plane({ size: [8, 8] }))
+   *   .add(primitives.box({ position: [1, 0.5, 1] }))
+   *   .camera(camera.isometric({ target: [0, 0, 0], orthographicSize: 5 }));
+   * ```
    */
   isometric: (options: Omit<AuraCameraSpec, "mode"> = {}): AuraCameraSpec => {
     const target = options.target ?? [0, 0, 0];
@@ -230,6 +355,22 @@ export const camera = lazyNamespace(() => ({
       ...(options.layers !== undefined ? { layers: options.layers } : {})
     };
   },
+  /**
+   * An orbit camera fitted to a box you describe, without reading any scene: it looks at the centre of `bounds`
+   * (default `min [-1, 0, -1]`, `max [1, 1.6, 1]`) from `padding` times the box's longest side away (default 2.15),
+   * with `fov` 42. Use `camera.frame` to fit real nodes.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * // A subject known to fill a 4 x 3 x 2 box standing on the ground.
+   * const view = camera.autoFrame({ bounds: { min: [-2, 0, -1], max: [2, 3, 1] }, padding: 1.8 });
+   * const world = scene()
+   *   .add(primitives.box({ size: [4, 3, 2], position: [0, 1.5, 0] }))
+   *   .camera(view);
+   * ```
+   */
   autoFrame: (options: { readonly bounds?: AuraBoundsSpec; readonly target?: AuraVec3; readonly padding?: number; readonly fov?: number } = {}): AuraCameraSpec => {
     const bounds = options.bounds ?? { min: [-1, 0, -1], max: [1, 1.6, 1] } as const;
     const center: AuraVec3 = options.target ?? [
@@ -257,6 +398,19 @@ export const camera = lazyNamespace(() => ({
    * For a different or changing canvas, pass the aspect you render at, or call
    * `camera.framePose(subject, { aspect })` in a resize handler and apply it with
    * `app.camera.setPose`.
+   *
+   * Throws `RangeError` when the subject holds no model or primitive node.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const statue = primitives.capsule({ name: "statue", size: [1, 3, 1], position: [0, 1.5, 0] });
+   * const floor = primitives.plane({ name: "floor", size: [20, 20] });
+   * // The statue fills 70% of a square frame, seen from the front.
+   * const view = camera.frame(statue, { fill: 0.7, angle: "front", aspect: 1 });
+   * const world = scene().addMany([floor, statue]).camera(view);
+   * ```
    */
   frame: (subject: AuraFrameSubject | readonly AuraFrameSubject[] | AuraFrameBounds, options: AuraCameraFrameOptions = {}): AuraCameraSpec => {
     const pose = frameCameraPose(frameBoundsOf(subject, options, false), options);
@@ -266,6 +420,19 @@ export const camera = lazyNamespace(() => ({
    * Frame everything in a scene (a `scene()` builder or node array). Ground
    * planes and nodes named like ground/floor/terrain/wall are left out of the box
    * unless you pass your own `exclude`.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const nodes = [
+   *   primitives.plane({ name: "ground", size: [40, 40] }),
+   *   primitives.box({ position: [-2, 0.5, 0] }),
+   *   primitives.sphere({ position: [2, 0.5, 0] })
+   * ];
+   * // Fits the box and the sphere; the plane named "ground" is left out of the fit.
+   * const world = scene().addMany(nodes).camera(camera.frameScene(nodes, { fill: 0.8 }));
+   * ```
    */
   frameScene: (subject: AuraFrameSubject | readonly AuraFrameSubject[], options: AuraCameraFrameOptions = {}): AuraCameraSpec => {
     const pose = frameCameraPose(frameBoundsOf(subject, options, true), options);
@@ -279,6 +446,18 @@ export const camera = lazyNamespace(() => ({
    * planes and ground-named nodes are left out of the box). Solved for
    * `aspect`, else the window aspect at mount, else 16/9. Orbit controls start
    * framed. A scene that never sets a camera is framed the same way.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.plane({ name: "floor", size: [30, 30] }))
+   *   .add(primitives.box({ name: "clock", size: [1, 2, 0.4], position: [0, 1, 0] }))
+   *   .add(primitives.box({ name: "table", size: [3, 0.8, 1.5], position: [3, 0.4, 0] }))
+   *   // Size the shot on the clock alone and circle it slowly.
+   *   .camera(camera.auto({ subject: "clock", fill: 0.5, autoRotate: 0.2 }));
+   * ```
    */
   auto: (options: AuraCameraAutoOptions = {}): AuraCameraSpec =>
     markAutoFrameSpec(camera.orbit(options.autoRotate !== undefined ? { autoRotate: options.autoRotate } : {}), options),
@@ -286,11 +465,58 @@ export const camera = lazyNamespace(() => ({
   /**
    * World bounds `camera.frame` uses for a subject (`{ min, max }`), e.g. to
    * re-aim a moving subject: `camera.framePose({ min, max })` after translating it.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives } from "@aura3d/engine";
+   *
+   * const crate = primitives.box({ size: [2, 1, 1], position: [0, 0.5, 0] });
+   * const bounds = camera.worldBounds(crate);
+   * console.log(bounds.min, bounds.max); // [-1, 0, -0.5] [1, 1, 0.5]
+   * ```
    */
   worldBounds: (subject: AuraFrameSubject | readonly AuraFrameSubject[], options: AuraCameraFrameOptions = {}): AuraFrameBounds =>
     frameBoundsOf(subject, options, false),
+  /**
+   * The camera placement `camera.frame` would use for a subject, as numbers and not a spec: `position`, `target`,
+   * `distance`, `fov`, `azimuth`, `elevation`, the `fill` it solved for, `near` and `far`. Use it to re-fit a
+   * mounted camera, for example after a resize. Throws `RangeError` when the subject has nothing to frame.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives } from "@aura3d/engine";
+   *
+   * const subject = primitives.box({ size: [2, 1, 1], position: [0, 0.5, 0] });
+   * const canvas = document.querySelector("canvas")!;
+   * // Solve the fit again for the canvas's current shape.
+   * const pose = camera.framePose(subject, { aspect: canvas.clientWidth / canvas.clientHeight, fill: 0.7 });
+   * console.log(pose.position, pose.target, pose.fov);
+   * ```
+   */
   framePose: (subject: AuraFrameSubject | readonly AuraFrameSubject[] | AuraFrameBounds, options: AuraCameraFrameOptions = {}): AuraFramePose =>
     frameCameraPose(frameBoundsOf(subject, options, false), options),
+  /**
+   * An orbit camera fitted to a typed model asset before it loads, from the size the asset declares (`bounds`; a
+   * unit cube when it declares none). It assumes the model is drawn at `targetHeight`, `targetLength` or
+   * `targetMaxDimension` when given, otherwise at the default fit (longest side 1.55), standing at `position`.
+   * Defaults: `fov` 36, `padding` 1.42, `azimuth` 0.62 and `elevation` 0.28 radians, `minDistance` 0.85.
+   *
+   * @example
+   * ```ts
+   * import { camera, defineModelAssets, model, scene } from "@aura3d/engine";
+   *
+   * const assets = defineModelAssets({
+   *   robot: {
+   *     url: "/models/robot.glb",
+   *     sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+   *     bounds: [1, 2, 0.5]
+   *   }
+   * });
+   * const world = scene()
+   *   .add(model(assets.refs.robot, { targetHeight: 1.8 }))
+   *   .camera(camera.frameAsset(assets.refs.robot, { targetHeight: 1.8 }));
+   * ```
+   */
   frameAsset: (asset: AuraAssetRef<"model">, options: AuraCameraFrameAssetOptions = {}): AuraCameraSpec => {
     const bounds = boundsFromAsset(asset);
     const size = boundsSize(bounds);
@@ -327,14 +553,138 @@ export const camera = lazyNamespace(() => ({
     ];
     return camera.orbit({ target, position: eye, distance, fov });
   },
+  /**
+   * The camera of the physics playground scene kit: an orbit camera looking at `[0, 0.58, -0.35]` from distance
+   * 5.8 with `fov` 43. Takes no options.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.box({ position: [0, 0.5, -0.35] }))
+   *   .camera(camera.physics());
+   * ```
+   */
   physics: (): AuraCameraSpec => camera.orbit({ target: [0, 0.58, -0.35], distance: 5.8, fov: 43 }),
+  /**
+   * A preset orbit camera looking at `[0, 0.78, 0]` from distance 6.4 with `fov` 40. Takes no options; it is
+   * `camera.orbit` with those values.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const bars = [1, 2.4, 1.6].map((height, index) =>
+   *   primitives.box({ size: [0.6, height, 0.6], position: [index - 1, height / 2, 0] })
+   * );
+   * const world = scene().addMany(bars).camera(camera.charts());
+   * ```
+   */
   charts: (): AuraCameraSpec => camera.orbit({ target: [0, 0.78, 0], distance: 6.4, fov: 40 }),
+  /**
+   * The camera of the material lab scene kit: a fixed perspective camera at `[0, 2.08, 7.35]` looking at
+   * `[0, 0.9, -0.72]` with `fov` 40. Takes no options.
+   *
+   * @example
+   * ```ts
+   * import { camera, material, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.sphere({ position: [0, 0.9, -0.72], material: material.pbr({ metalness: 1, roughness: 0.2 }) }))
+   *   .camera(camera.materials());
+   * ```
+   */
   materials: (): AuraCameraSpec => camera.perspective({ position: [0, 2.08, 7.35], target: [0, 0.9, -0.72], fov: 40 }),
+  /**
+   * A preset orbit camera looking at `[0, 0.82, 0]` from distance 8.4 with `fov` 44. Takes no options; it is
+   * `camera.orbit` with those values.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.box({ size: [1, 3, 1], position: [-1, 1.5, 0] }))
+   *   .add(primitives.box({ size: [1, 2, 1], position: [1, 1, 0] }))
+   *   .camera(camera.city());
+   * ```
+   */
   city: (): AuraCameraSpec => camera.orbit({ target: [0, 0.82, 0], distance: 8.4, fov: 44 }),
+  /**
+   * The camera of the product scene kit: a fixed perspective camera at `[1.28, 1.02, 3.08]` looking at
+   * `[0, 0.7, -0.65]` with a narrow `fov` of 32. Takes no options.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.roundedBox({ size: 0.8, position: [0, 0.7, -0.65] }))
+   *   .camera(camera.product());
+   * ```
+   */
   product: (): AuraCameraSpec => camera.perspective({ position: [1.28, 1.02, 3.08], target: [0, 0.7, -0.65], fov: 32 }),
+  /**
+   * A preset orbit camera looking at the world origin from distance 7.2 with `fov` 46. Takes no options; it is
+   * `camera.orbit` with those values.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.sphere({ name: "sun", size: 1.2 }))
+   *   .add(primitives.sphere({ name: "planet", size: 0.3, position: [3, 0, 0] }))
+   *   .camera(camera.solar());
+   * ```
+   */
   solar: (): AuraCameraSpec => camera.orbit({ target: [0, 0, 0], distance: 7.2, fov: 46 }),
+  /**
+   * A preset fixed perspective camera at `[1.2, 1.12, 3.45]` looking at `[0, 0.78, -0.55]` with `fov` 36. Takes no
+   * options; it is `camera.perspective` with those values.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.capsule({ size: [0.5, 1.7, 0.5], position: [0, 0.85, -0.55] }))
+   *   .camera(camera.humanoid());
+   * ```
+   */
   humanoid: (): AuraCameraSpec => camera.perspective({ position: [1.2, 1.12, 3.45], target: [0, 0.78, -0.55], fov: 36 }),
+  /**
+   * A preset follow camera for a node named exactly `"white physics golf ball"`, at distance 4.2 with `fov` 48.
+   * Takes no options; a scene without a node of that name gets a camera looking at `[0, 1, 0]`.
+   *
+   * @example
+   * ```ts
+   * import { camera, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.plane({ size: [10, 20] }))
+   *   .add(primitives.sphere({ name: "white physics golf ball", size: 0.08, position: [0, 0.04, 0] }))
+   *   .camera(camera.miniGolf());
+   * ```
+   */
   miniGolf: (): AuraCameraSpec => camera.follow({ targetNode: "white physics golf ball", distance: 4.2, fov: 48 }),
+  /**
+   * A preset flythrough from `[0, 0.36, 1.6]` to `[0, 0.36, -5.8]` looking at `[0, 0.26, -6.8]`, `fov` 54, pinned
+   * at `captureTime` 0.16 seconds, so the camera stands still near the start of the move. Takes no options.
+   *
+   * @example
+   * ```ts
+   * import { camera, material, primitives, scene } from "@aura3d/engine";
+   *
+   * const sign = primitives.box({
+   *   size: [2, 0.3, 0.1],
+   *   position: [0, 1, -6],
+   *   material: material.pbr({ color: "#ff2bd6", emissive: "#ff2bd6" })
+   * });
+   * const world = scene().add(sign).camera(camera.neon());
+   * ```
+   */
   neon: (): AuraCameraSpec => camera.flythrough({ from: [0, 0.36, 1.6], to: [0, 0.36, -5.8], target: [0, 0.26, -6.8], fov: 54, captureTime: 0.16 }),
   /**
    * C-22 rig factories (`chase`, `shoulder`, `topDown`, `fromSpec`, …) —

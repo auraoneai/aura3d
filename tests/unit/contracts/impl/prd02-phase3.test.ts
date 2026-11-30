@@ -200,7 +200,7 @@ describe("bindPrd02EnvironmentProbe (neutral floor + async upgrade)", () => {
       onUpgrade: (p) => upgraded.push(p)
     });
     expect(binding.probe.source).toBe("neutral");
-    expect(binding.probe.faceSize).toBe(256);
+    expect(binding.probe.faceSize).toBe(64); // constant floor: smallest face size on every tier (parity step 3b)
     expect(binding.probe.mipCount).toBe(1); // analytic floor (T0-25)
     expect(binding.pending).not.toBeNull(); // baked `neutral` preset upgrade
     expect(await binding.pending!).toBe(fake);

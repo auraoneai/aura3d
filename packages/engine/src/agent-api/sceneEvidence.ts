@@ -8,6 +8,22 @@ import { createRendererDiagnosticReport } from "./rendererDiagnostics.js";
 import { flattenSceneSnapshot, normalizeSceneSnapshot } from "./sceneMath.js";
 import { createPerformanceEvidence } from "./performanceEvidence.js";
 
+/**
+ * Summarizes a scene, given as a builder or a snapshot, without mounting it: physics bodies and sensors, interaction
+ * modes and targets, camera mode, animated nodes and clips, labels, helper budgets, typed asset provenance, and the
+ * renderer and game-runtime reports. It reads what the scene declares, so the renderer part is a plan
+ * (`rendering.runtime.mounted` is false) and nothing in it proves that pixels were drawn. Use
+ * `app.diagnostics().evidence` for a mounted app.
+ *
+ * @example
+ * import { primitives, scene } from "@aura3d/engine";
+ * import { collectAuraSceneEvidence } from "@aura3d/engine/devtools";
+ *
+ * const evidence = collectAuraSceneEvidence(scene().add(primitives.box({ name: "crate" })));
+ * console.log(evidence.camera.mode, evidence.physics.nodesWithPhysics, evidence.labels.count); // "orbit" 0 0
+ * console.log(evidence.rendering.runtime.mounted, evidence.rendering.runtime.backend); // false "scene-plan"
+ * for (const warning of evidence.rendering.warnings) console.warn(warning);
+ */
 export function collectAuraSceneEvidence(sceneValue: AuraSceneBuilder | AuraSceneSnapshot): AuraSceneEvidence {
   const snapshot = flattenSceneSnapshot(normalizeSceneSnapshot(sceneValue));
   const physicsNodes = snapshot.nodes.filter((node): node is AuraModelNode | AuraPrimitiveNode =>

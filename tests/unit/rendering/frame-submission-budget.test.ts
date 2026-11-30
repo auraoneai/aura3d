@@ -65,8 +65,14 @@ describe("frame submission budget (cube, direct path, fake WebGL2)", { timeout: 
       }
       // The sampled getError policy reads once per ERROR_SAMPLE_INTERVAL frames after warm-up, never every frame.
       expect(perFrame("getError")).toBeLessThanOrEqual(0.25);
-      // Total: 51 calls measured on this fake context (3 texture units more than a real driver, which drops inactive samplers); the budget leaves a little room, not a second frame's worth.
-      expect(total).toBeLessThanOrEqual(56);
+      // The frame asks whether the context is lost a bounded number of times (7 measured), never once per draw call.
+      expect(perFrame("isContextLost")).toBeLessThanOrEqual(8);
+      // No timer query is polled: this fake context has no timer extension, and a real one answers only between tasks
+      // (tests/unit/rendering/gpu-timing-same-task-polls.test.ts holds that part of the frame's GL calls).
+      expect(perFrame("getQueryParameter")).toBe(0);
+      // Total: 53 calls measured on this fake context (3 texture units more than a real driver, which drops inactive
+      // samplers); the budget leaves two calls of room, not a second frame's worth. Tightened from 56.
+      expect(total).toBeLessThanOrEqual(55);
     });
   });
 

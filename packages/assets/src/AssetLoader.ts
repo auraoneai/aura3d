@@ -34,6 +34,11 @@ export interface AssetRequestOptions {
   readonly securityContext?: string;
 }
 
+/**
+ * What a loader is asked to load: a URL plus the transport policy inherited from {@link AssetRequestOptions}.
+ * `type` forces the registered loader of that type and skips `canLoad` matching. `signal` cancels the
+ * request, and `onProgress` receives byte counts while it runs.
+ */
 export interface AssetLoadRequest extends AssetRequestOptions {
   readonly url: string;
   readonly type?: string;
@@ -53,6 +58,13 @@ const REQUEST_OPTION_KEYS = [
  * context default. Mutable policy containers are copied when a request starts
  * so its cache identity and the later transport observe the same policy even
  * if the caller changes its own headers, allowlist, or digest map meanwhile.
+ *
+ * @example
+ * import { mergeAssetRequestOptions } from "@aura3d/engine/assets";
+ *
+ * const defaults = { credentials: "omit", maxBytes: 8 * 1024 * 1024 } as const;
+ * const options = mergeAssetRequestOptions(defaults, { maxBytes: 64 * 1024 * 1024 });
+ * // { credentials: "omit", maxBytes: 67108864 }
  */
 export function mergeAssetRequestOptions(
   defaults: AssetRequestOptions = {},
@@ -116,6 +128,14 @@ export interface AssetRequestIdentity {
 /**
  * Opaque cache identity; header values and URL credentials never appear in cache keys.
  * When SHA-256 is unavailable, disable sharing instead of weakening isolation.
+ *
+ * @example
+ * import { requestIdentity } from "@aura3d/engine/assets";
+ *
+ * const url = "https://cdn.example.com/models/robot.glb";
+ * const anonymous = await requestIdentity({ credentials: "omit" }, url);
+ * const signedIn = await requestIdentity({ securityContext: "session-42" }, url);
+ * console.log(anonymous === signedIn); // false: the two policies never share a cache entry
  */
 export async function requestIdentity(options: AssetRequestOptions = {}, url?: string): Promise<string> {
   return (await requestIdentityDetails(options, url)).key;
@@ -125,6 +145,12 @@ export async function requestIdentity(options: AssetRequestOptions = {}, url?: s
  * Distinguish policy identity from reuse authority. A browser can change its
  * ambient cookies without changing request options; only credential omission
  * or an explicit authentication generation permits sharing in that case.
+ *
+ * @example
+ * import { requestIdentityDetails } from "@aura3d/engine/assets";
+ *
+ * const identity = await requestIdentityDetails({ securityContext: "session-42" }, "https://cdn.example.com/models/robot.glb");
+ * if (identity.reusable) console.log("safe to share under", identity.key);
  */
 export async function requestIdentityDetails(options: AssetRequestOptions = {}, url?: string): Promise<AssetRequestIdentity> {
   // JSON serialization maps NaN and infinities to null, which would otherwise
@@ -185,6 +211,11 @@ function uniqueRequestIdentity(): string {
   return `unshared-${next}`;
 }
 
+/**
+ * One progress report from a loader. `phase` is `"document"` while the main file downloads, `"buffer"` while a
+ * binary payload downloads, and `"complete"` once when the load finishes. `totalBytes` is absent when the
+ * server sent no usable `Content-Length`.
+ */
 export interface AssetLoadProgress {
   readonly url: string;
   readonly phase: "document" | "buffer" | "complete";
@@ -192,6 +223,25 @@ export interface AssetLoadProgress {
   readonly totalBytes?: number;
 }
 
+/**
+ * A loader for one asset type, registered with {@link AssetManager.register}. `type` is the unique registry
+ * key. `canLoad` is asked, in registration order, for a request that names no type. `dependencies` may
+ * return URLs the manager loads first. `dispose` runs when the last reference to a loaded handle is released.
+ *
+ * @example
+ * import { AssetManager, fetchBytes, type AssetLoader } from "@aura3d/engine/assets";
+ *
+ * const textLoader: AssetLoader<string> = {
+ *   type: "text",
+ *   canLoad: (request) => /\.txt$/i.test(request.url),
+ *   load: async (request, context) =>
+ *     new TextDecoder().decode(await fetchBytes(context.resolve(request.url), context.signalFor(request.signal), undefined, context.requestOptionsFor(request.url)))
+ * };
+ * const manager = new AssetManager({ baseUrl: "/assets/" });
+ * manager.register(textLoader);
+ * const credits = await manager.load<string>("credits.txt");
+ * console.log(credits.value);
+ */
 export interface AssetLoader<T = unknown> {
   readonly type: string;
   canLoad(request: AssetLoadRequest): boolean;
@@ -200,6 +250,22 @@ export interface AssetLoader<T = unknown> {
   dispose?(asset: T): void | Promise<void>;
 }
 
+/**
+ * The error every failed load is reported as. The message, `url`, `dependencyChain` and `cause` are redacted:
+ * credentials, query strings, fragments and inline `data:` content are removed before they are stored.
+ * `dependencyChain` lists the documents that led to the failing URL, outermost first.
+ *
+ * @example
+ * import { AssetLoadError, AssetManager, ShaderLoader } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager();
+ * manager.register(new ShaderLoader());
+ * try {
+ *   await manager.load("/shaders/water.wgsl?token=secret");
+ * } catch (error) {
+ *   if (error instanceof AssetLoadError) console.warn(error.url, error.dependencyChain); // "/shaders/water.wgsl"
+ * }
+ */
 export class AssetLoadError extends Error {
   readonly url: string;
   readonly dependencyChain: readonly string[];
@@ -233,7 +299,16 @@ export class AssetLoadError extends Error {
   }
 }
 
-/** Remove credentials, signed query strings, fragments and inline data from diagnostics. */
+/**
+ * Remove credentials, signed query strings, fragments and inline data from diagnostics.
+ *
+ * @example
+ * import { redactAssetUrl } from "@aura3d/engine/assets";
+ *
+ * redactAssetUrl("https://user:pw@cdn.example.com/models/robot.glb?token=abc#lod1");
+ * // "https://cdn.example.com/models/robot.glb"
+ * redactAssetUrl("data:model/gltf-binary;base64,Z2xURg=="); // "data:<redacted>"
+ */
 export function redactAssetUrl(url: string): string {
   // URL parsing itself accepts surrounding whitespace. Apply the same
   // normalization before checking schemes so inline content is never passed

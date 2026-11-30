@@ -207,5 +207,8 @@ registerBatchedGeometryResolver((input) => {
   if (typeof input === "string") {
     return createProductionPrimitiveGeometry({ kind: "primitive", primitive: input } as AuraPrimitiveNode);
   }
+  if ("primitive" in input) {
+    return createProductionPrimitiveGeometry({ kind: "primitive", primitive: input.primitive, ...(input.params ? { params: input.params } : {}) } as AuraPrimitiveNode);
+  }
   return createProductionPrimitiveGeometry({ kind: "primitive", primitive: "custom", geometry: input } as AuraPrimitiveNode);
 });

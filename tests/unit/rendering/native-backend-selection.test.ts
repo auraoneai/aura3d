@@ -1116,7 +1116,7 @@ describe("native WebGPU display effects", () => {
   it("records a missing custom WGSL program only in the originating view", async () => {
     const { device, source, output, finish } = await fixture();
     const scope = {}, token = postDiagnostics.begin(scope, "main", 1), other = postDiagnostics.begin({}, "main", 1);
-    const unregister = registerPostPass({ id: "webgpu-missing-wgsl-scope", owner: "prd03", flag: "A3D_QR_POST", insertAt: "after-tonemap", space: "display", inputs: ["color"], fragment: { glsl: "void main() {}" }, gpuOnly: true });
+    const unregister = registerPostPass({ id: "webgpu-missing-wgsl-scope", owner: "prd03", flag: "A3D_QR_POST", insertAt: "after-tonemap", space: "display", inputs: ["color"], fragment: { glsl: "struct Lobe { float weight; }; void main() {}" }, gpuOnly: true });
     try {
       device.presentLdrPostprocess(source, { outputTarget: output, passes: [], postFrameContext: { scopeId: scope, viewId: "main", frameId: 1, diagnosticToken: token } });
       expect(postSkippedReasons(token)).toContain("WGSL_PROGRAM_MISSING:webgpu-missing-wgsl-scope");

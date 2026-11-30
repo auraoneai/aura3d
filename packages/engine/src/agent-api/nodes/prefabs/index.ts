@@ -37,7 +37,7 @@ interface AuraMiniGolfPrefabOptions {
   readonly aimVector?: AuraVec3;
 }
 
-export const prefabs = lazyNamespace(() => ({
+export const prefabs = /* @__PURE__ */ lazyNamespace(() => ({
   particleFountain: (options: { readonly color?: AuraColor; readonly count?: number; readonly emissionRate?: number } = {}): readonly AuraSceneNode[] => {
     // Cap at 2400 (the advertised fountain maximum); the WebGL and 2D fallback renderers clamp fountain layers to the same 2400 so the scene JSON never claims more particles than render.
     const count = Math.min(2400, Math.max(320, options.count ?? 420));

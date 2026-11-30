@@ -149,7 +149,7 @@ describe("typed VOX models through app mounts", () => {
     } finally { await app.disposeAsync(); }
   });
 
-  it("requires explicit VOX registration and rejects unsupported declared versions before fetch", () => {
+  it("rejects VOX under a glTF-only registry and rejects unsupported declared versions before fetch", () => {
     const bytes = oneVoxel();
     const fetchMock = vi.fn(async () => responseFor(bytes));
     vi.stubGlobal("fetch", fetchMock);
@@ -157,10 +157,14 @@ describe("typed VOX models through app mounts", () => {
     const make = (formatRegistry?: FormatRegistry) => createAuraApp(canvas(), {
       scene: scene().add(model(asset)), formatRegistry, autoStart: false, resize: false
     });
-    expect(() => make()).toThrow(/unsupported format/i);
+    // An explicit glTF-only registry stays authoritative and rejects VOX.
     expect(() => make(createDefaultFormatRegistry())).toThrow(/no native format adapter/i);
     const { registry } = installVOX();
     const unsupported = typedVoxel(bytes, "/models/one.vox", "201");
+    // VOX is built in: with no registry the declared version is still checked before any fetch.
+    expect(() => createAuraApp(canvas(), {
+      scene: scene().add(model(unsupported)), autoStart: false, resize: false
+    })).toThrow(/format version 201 is not supported/i);
     expect(() => createAuraApp(canvas(), {
       scene: scene().add(model(unsupported)), formatRegistry: registry, autoStart: false, resize: false
     })).toThrow(/format version 201 is not supported/i);

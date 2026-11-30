@@ -93,6 +93,8 @@ export interface SerializedSceneNode {
     /** Version-1 JSON-safe marker for an infinite perspective far plane. */
     infiniteFar?: true;
     zoom?: number;
+    /** Perspective subject distance; written only when it is not the default 10. */
+    focus?: number;
     resizeMode?: "fit-vertical" | "fit-horizontal" | "preserve-frustum";
     viewport: { x: number; y: number; width: number; height: number };
   };
@@ -834,6 +836,9 @@ function serializeNode(node: SceneNode, context: SerializationContext, parent: S
   if (node.onBeforeRender !== undefined) {
     throw new ValidationError("SCENE_CALLBACK", "Scene node onBeforeRender callbacks cannot be serialized.");
   }
+  if (node.onAfterRender !== undefined) {
+    throw new ValidationError("SCENE_CALLBACK", "Scene node onAfterRender callbacks cannot be serialized.");
+  }
   const renderable = node.renderable;
   const objectType = serializeObjectType(node);
   const userData = copyUserData(node.userData, context.userData);
@@ -878,7 +883,8 @@ function deserializeNode(data: SerializedSceneNode, context: DeserializationCont
       id: data.id, name: data.name, fovYRadians: projection?.authoredFovYRadians ?? data.camera?.fovYRadians,
       aspect: data.camera?.aspect, near: data.camera?.near, far,
       focalLength: projection?.focalLength, filmGauge: projection?.filmGauge, filmOffset: projection?.filmOffset,
-      viewOffset: projection?.viewOffset, depth: projection?.depth
+      viewOffset: projection?.viewOffset, depth: projection?.depth, zoom: readPerspectiveZoom(data.camera?.zoom),
+      focus: readPerspectiveZoom(data.camera?.focus, "focus")
     }) :
     data.kind === "orthographicCamera" ? new OrthographicCamera({
       id: data.id, name: data.name, left: data.camera?.left, right: data.camera?.right,
@@ -958,7 +964,7 @@ const SERIALIZED_NODE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
 ]);
 const NODE_PROPERTIES = [
   "id", "name", "visible", "layers", "renderOrder", "frustumCulled", "onBeforeRender", "disposed",
-  "userData", "renderable", "transform", "propagateTransformDirty", "localBounds", "worldBounds", "children", "parent"
+  "userData", "renderable", "transform", "propagateTransformDirty", "localBounds", "worldBounds", "children", "parent", "onAfterRender"
 ];
 const RENDERABLE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
   "geometry", "material", "layerMask", "castShadow", "receiveShadow", "skinning", "morphWeights",
@@ -994,7 +1000,7 @@ function assertKnownNodeProperties(node: SceneNode): void {
     ]) allowed.add(name);
   }
   if (node instanceof PerspectiveCamera) {
-    for (const name of ["authoredFovYRadians", "aspect", "focalLength", "filmGauge", "filmOffset"]) allowed.add(name);
+    for (const name of ["authoredFovYRadians", "aspect", "focalLength", "filmGauge", "filmOffset", "zoom", "focus"]) allowed.add(name);
   }
   if (node instanceof OrthographicCamera) {
     for (const name of ["left", "right", "bottom", "top", "zoom", "resizeMode"]) allowed.add(name);
@@ -1433,6 +1439,9 @@ function serializeCamera(node: SceneNode): SerializedSceneNode["camera"] {
       near: node.near,
       ...serializeCameraFar(node, projection.depth),
       ...serializedCameraProjectionFields(projection),
+      // Written only when set, so scenes that never zoom serialize exactly as before.
+      ...(readPerspectiveZoom(node.zoom) !== undefined && node.zoom !== 1 ? { zoom: node.zoom } : {}),
+      ...(readPerspectiveZoom(node.focus, "focus") !== undefined && node.focus !== 10 ? { focus: node.focus } : {}),
       viewport: { ...node.viewport }
     };
   }
@@ -1553,6 +1562,14 @@ function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | un
     ...(focalLength !== undefined ? { focalLength } : {}), ...(filmGauge !== undefined ? { filmGauge } : {}),
     ...(filmOffset !== undefined ? { filmOffset } : {}), ...(authoredFovYRadians !== undefined ? { authoredFovYRadians } : {})
   };
+}
+
+function readPerspectiveZoom(zoom: unknown, name = "zoom"): number | undefined {
+  if (zoom === undefined) return undefined;
+  if (typeof zoom !== "number" || !Number.isFinite(zoom) || !(zoom > 0)) {
+    throw new ValidationError("SCENE_CAMERA_PROJECTION", `Camera ${name} must be a positive finite number.`);
+  }
+  return zoom;
 }
 
 /** Omit ordinary defaults so existing version-1 output stays unchanged. */

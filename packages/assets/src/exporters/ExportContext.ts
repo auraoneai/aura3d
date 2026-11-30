@@ -693,7 +693,7 @@ export function sceneFromGLTFAsset(asset: GLTFAsset, scene?: Scene): AuraExportS
     const variants = [...byMaterial].map(([material, list]) => ({ material, variants: list }));
     return { attributes, ...(mesh.indices ? { indices: Uint32Array.from(mesh.indices) } : {}), mode: mesh.topology, ...(mesh.materialIndex === undefined ? {} : { material: mesh.materialIndex }), ...(targets.length ? { targets } : {}), ...(variants.length ? { variants } : {}) };
   };
-  const meshes: AuraExportMesh[] = asset.meshes.map((mesh) => ({ name: mesh.name, primitives: [primitives(mesh)], ...(mesh.morphWeights.length ? { weights: [...mesh.morphWeights] } : {}) }));
+  const meshes: AuraExportMesh[] = asset.meshes.map((mesh) => ({ name: mesh.authoredName ?? mesh.name, primitives: [primitives(mesh)], ...(mesh.morphWeights.length ? { weights: [...mesh.morphWeights] } : {}) }));
   const meshNames = new Map<string, number[]>();
   asset.meshes.forEach((mesh, index) => meshNames.set(mesh.name, [...(meshNames.get(mesh.name) ?? []), index]));
   const materialNames = new Map<string, number[]>();

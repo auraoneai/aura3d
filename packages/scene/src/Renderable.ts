@@ -7,6 +7,22 @@ import { ValidationError } from "@aura3d/core";
  */
 export const MAX_RENDERABLE_SKINNING_JOINTS = 1024;
 
+/**
+ * Plain-data description of what a node draws, accepted by `new Renderable(...)` and by the `renderable`
+ * option of a mesh. `geometry` and `material` are keys into the render source's libraries. `layerMask`
+ * defaults to 1 and both shadow flags to true. `skinning.matrices` holds `jointCount` 4x4 matrices,
+ * `instanceTransforms` 16 floats per instance and `instanceColors` 4 floats per instance.
+ *
+ * @example
+ * ```ts
+ * import { Mesh } from "@aura3d/engine/renderer";
+ * import type { RenderableDescriptor } from "@aura3d/engine/renderer";
+ *
+ * const descriptor: RenderableDescriptor = { geometry: "rock", material: "granite", castShadow: false, morphWeights: [0.25] };
+ * const rock = new Mesh({ name: "rock", renderable: descriptor });
+ * console.log(rock.renderable?.castShadow); // false
+ * ```
+ */
 export interface RenderableDescriptor {
   geometry: string;
   material: string;
@@ -22,6 +38,21 @@ export interface RenderableDescriptor {
   instanceColors?: Float32Array | readonly number[];
 }
 
+/**
+ * What a node draws: the keys of a geometry and a material (fixed after construction) plus per-draw
+ * state: layer mask, shadow flags, a skinning palette, morph weights and per-instance transforms and
+ * colors. The constructor copies every array and throws a `ValidationError` for an empty key, a joint
+ * count outside 1 to 1024, a palette or instance array of the wrong length, or a value that is not finite.
+ *
+ * @example
+ * ```ts
+ * import { Renderable, SceneNode } from "@aura3d/engine/renderer";
+ *
+ * const node = new SceneNode({ name: "banner" });
+ * node.renderable = new Renderable({ geometry: "quad", material: "cloth", receiveShadow: false });
+ * console.log(node.renderable.layerMask, node.renderable.castShadow); // 1 true
+ * ```
+ */
 export class Renderable {
   readonly geometry: string;
   readonly material: string;

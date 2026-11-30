@@ -15,6 +15,7 @@ export const STL_EXPORT_CAPABILITIES = Object.freeze({
   vertexAttributes: false
 } as const);
 
+/** Encoding and size limits for {@link exportSTL}. The limits can be raised to at most 512 MiB and 5,000,000 triangles. */
 export interface STLExportOptions {
   /** Binary STL is the default. ASCII supports a separately named solid per primitive. */
   readonly binary?: boolean;
@@ -46,6 +47,20 @@ const DEFAULT_MAX_TRIANGLES = 1_000_000;
  * is reversed for reflections to preserve the original outward orientation. An
  * STL facet cannot retain per-vertex shading normals. Input distances are emitted
  * unchanged in scene units, because STL does not declare a unit convention.
+ *
+ * Only triangle primitives are written. The result's `warnings` name everything the format drops, such as
+ * materials, hierarchy and animation.
+ *
+ * @example
+ * import { exportSTL } from "@aura3d/engine/assets";
+ *
+ * const scene = {
+ *   nodes: [{ name: "wedge", mesh: 0 }], roots: [0],
+ *   meshes: [{ name: "wedge", primitives: [{ attributes: { POSITION: { values: [0, 0, 0, 1, 0, 0, 0, 1, 0], itemSize: 3 as const } } }] }]
+ * };
+ * const result = exportSTL(scene, { binary: false });
+ * console.log(result.mimeType, result.warnings.map((warning) => warning.code)); // "model/stl" ["HIERARCHY_FLATTENED", "UNITS_UNDECLARED"]
+ * const file = new Blob([result.data as BlobPart], { type: result.mimeType });
  */
 export function exportSTL(scene: AuraExportScene, options: STLExportOptions = {}): AuraExportResult {
   const signal = options.signal;

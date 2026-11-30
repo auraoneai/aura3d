@@ -1,5 +1,14 @@
 import type { AudioClip } from "./AudioClip";
 import type { AudioContextLike } from "./AudioContextManager";
+import {
+  createMediaElementAudioSourceAdapter,
+  createMediaStreamAudioSourceAdapter,
+  createExternalAudioNodeAdapter,
+  type AudioSourceAdapter
+} from "./AudioSourceAdapters";
+
+/** What feeds an `AudioSource`: a decoded clip, or an input the source does not transport. */
+export type AudioSourceInputKind = "empty" | "buffer" | "media-element" | "media-stream" | "node";
 
 export type AudioSourceState = "idle" | "playing" | "paused" | "stopped";
 
@@ -15,6 +24,61 @@ export interface AudioSourceOptions {
   /** Playback pitch offset in cents. */
   readonly detune?: number;
   readonly volume?: number;
+  /**
+   * Filter chain inserted between the voice and its gain, in order. The nodes
+   * are borrowed: the source connects and disconnects them but never disposes them.
+   *
+   * @example
+   * import { AudioSource, AudioClip, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
+   * const lowpass = createAudioFilter(context, { type: "lowpass", frequency: 800 });
+   * const source = new AudioSource({ context, clip, filters: [lowpass] });
+   */
+  readonly filters?: readonly AudioNode[];
+  /**
+   * Start playing as soon as a clip is present: at construction when `clip` is
+   * given, and on every later `setClip`.
+   *
+   * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
+   * const source = new AudioSource({ context, autoplay: true });
+   * source.setClip(clip); // starts immediately
+   */
+  readonly autoplay?: boolean;
+  /**
+   * Called when a voice reaches its natural end (not on `stop()` or `pause()`).
+   *
+   * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
+   * const source = new AudioSource({ context, clip, onEnded: () => console.log("done") });
+   */
+  readonly onEnded?: () => void;
+  /**
+   * Route the output through a listener's master input, so the listener's
+   * master volume and filter apply. Ignored when `destination` is given.
+   *
+   * @example
+   * import { AudioSource, AudioClip, AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
+   * const listener = new AudioListener({ context });
+   * const source = new AudioSource({ context, clip, listener });
+   * listener.setMasterVolume(0.5);
+   */
+  readonly listener?: { getInput(): AudioNode };
 }
 
 /** A reusable decoded-buffer voice. It does not own or close its context, destination or clip. */
@@ -49,6 +113,35 @@ export class AudioSource {
   private rateTimeConstant = 0;
   /** Whether the current node's rate parameter has a scheduled timeline. */
   private rateAutomated = false;
+  private filtersRef: AudioNode[] = [];
+  private external?: AudioSourceAdapter;
+  private inputKindRef: AudioSourceInputKind = "empty";
+  /**
+   * Start playing whenever a clip is assigned with `setClip`.
+   *
+   * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
+   * const source = new AudioSource({ context });
+   * source.autoplay = true;
+   * source.setClip(clip);
+   */
+  autoplay: boolean;
+  /**
+   * Called when a voice reaches its natural end (not on `stop()` or `pause()`).
+   *
+   * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * const nextTrack = (): void => console.log("play the next track");
+   * source.onEnded = () => nextTrack();
+   */
+  onEnded?: () => void;
 
   constructor(private readonly options: AudioSourceOptions) {
     this.clip = options.clip;
@@ -60,7 +153,220 @@ export class AudioSource {
     const volume = validateVolume(options.volume ?? 1);
     this.gain = options.context.createGain();
     this.gain.gain.value = volume;
-    this.gain.connect(options.destination ?? options.context.destination);
+    this.gain.connect(options.destination ?? options.listener?.getInput() ?? options.context.destination);
+    this.autoplay = options.autoplay ?? false;
+    this.onEnded = options.onEnded;
+    if (this.clip) this.inputKindRef = "buffer";
+    if (options.filters && options.filters.length > 0) this.setFilters(options.filters);
+    if (this.autoplay && this.clip) this.play();
+  }
+
+  /**
+   * False when the input is a media element, a media stream or an external
+   * node: `play()`, `pause()` and `stop()` then leave the input alone, because
+   * its transport belongs to the element, the stream or the node's owner.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * const video = document.querySelector("video")!;
+   * source.setMediaElementSource(video);
+   * source.hasPlaybackControl; // false: call video.play() yourself
+   */
+  get hasPlaybackControl(): boolean {
+    return this.external === undefined;
+  }
+
+  /**
+   * What currently feeds this source.
+   *
+   * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
+   * new AudioSource({ context, clip }).inputKind; // "buffer"
+   */
+  get inputKind(): AudioSourceInputKind {
+    return this.inputKindRef;
+  }
+
+  /**
+   * Current value of the output gain.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * source.setVolume(0.4);
+   * source.volume; // 0.4
+   */
+  get volume(): number {
+    return this.gain.gain.value;
+  }
+
+  /**
+   * The filter chain between the voice and its gain, in signal order.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * source.getFilters().length; // 0 until setFilters or setFilter is called
+   */
+  getFilters(): readonly AudioNode[] {
+    return [...this.filtersRef];
+  }
+
+  /**
+   * Replace the filter chain. The signal runs input, then each filter in
+   * order, then the gain. Works while playing: the live voice is re-routed.
+   * An empty list removes every filter. The nodes are borrowed.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * const highpass = createAudioFilter(context, { type: "highpass", frequency: 300 });
+   * const notch = createAudioFilter(context, { type: "notch", frequency: 1000, Q: 8 });
+   * source.setFilters([highpass, notch]);
+   */
+  setFilters(filters: readonly AudioNode[]): void {
+    this.assertAlive();
+    for (const filter of filters) {
+      if (!filter || typeof filter.connect !== "function" || typeof filter.disconnect !== "function") {
+        throw new TypeError("Audio source filters must be audio nodes");
+      }
+    }
+    if (new Set(filters).size !== filters.length) throw new TypeError("Audio source filters must not repeat a node");
+    this.unwireChain();
+    this.filtersRef = [...filters];
+    this.wireChain();
+  }
+
+  /**
+   * The first filter of the chain, or undefined when there is none.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const lowpass = createAudioFilter(context, { type: "lowpass", frequency: 800 });
+   * const source = new AudioSource({ context });
+   * source.setFilter(lowpass);
+   * source.getFilter() === lowpass; // true
+   */
+  getFilter(): AudioNode | undefined {
+    return this.filtersRef[0];
+  }
+
+  /**
+   * Use one filter (or none) as the whole chain.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * source.setFilter(createAudioFilter(context, { type: "bandpass", frequency: 1200, Q: 2 }));
+   * source.setFilter(undefined); // direct again
+   */
+  setFilter(filter: AudioNode | undefined): void {
+    this.setFilters(filter ? [filter] : []);
+  }
+
+  /**
+   * Assign the clip to play. Releases a media element, stream or node input,
+   * stops the current voice, and starts playing when `autoplay` is set.
+   *
+   * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const source = new AudioSource({ context });
+   * source.setClip(new AudioClip({ buffer }));
+   * source.play();
+   */
+  setClip(clip: AudioClip | undefined): void {
+    this.assertAlive();
+    this.releaseExternal();
+    this.stop();
+    this.clip = clip;
+    this.inputKindRef = clip ? "buffer" : "empty";
+    if (clip && this.autoplay) this.play();
+  }
+
+  /**
+   * Feed the source from an `<audio>` or `<video>` element. The element keeps
+   * its own transport (`hasPlaybackControl` becomes false); volume, filters
+   * and routing still apply. An element can belong to one context only.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * source.setMediaElementSource(document.querySelector("video")!);
+   * source.setFilter(createAudioFilter(context, { type: "lowpass", frequency: 2000 }));
+   */
+  setMediaElementSource(element: HTMLMediaElement): void {
+    this.assertAlive();
+    this.adoptExternal("media-element", () => createMediaElementAudioSourceAdapter({
+      context: this.options.context,
+      element,
+      destination: this.chainHead()
+    }));
+  }
+
+  /**
+   * Feed the source from a `MediaStream` such as a microphone. The stream's
+   * tracks are borrowed and are not stopped when the source is disposed.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+   * source.setMediaStreamSource(stream);
+   */
+  setMediaStreamSource(stream: MediaStream): void {
+    this.assertAlive();
+    this.adoptExternal("media-stream", () => createMediaStreamAudioSourceAdapter({
+      context: this.options.context,
+      stream,
+      destination: this.chainHead()
+    }));
+  }
+
+  /**
+   * Feed the source from any audio node, for example an oscillator. The node
+   * is borrowed: start and stop it yourself.
+   *
+   * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * const nativeContext = context as unknown as AudioContext; // in a browser the managed context is a real AudioContext
+   * const oscillator = nativeContext.createOscillator();
+   * source.setNodeSource(oscillator);
+   * oscillator.start();
+   */
+  setNodeSource(node: AudioNode): void {
+    this.assertAlive();
+    this.adoptExternal("node", () => createExternalAudioNodeAdapter({
+      context: this.options.context,
+      node,
+      destination: this.chainHead()
+    }));
   }
 
   get state(): AudioSourceState {
@@ -165,6 +471,7 @@ export class AudioSource {
   /** `when` is an absolute AudioContext time; zero starts immediately. */
   play(when = 0): void {
     this.assertAlive();
+    if (this.external) return;
     if (!this.clip) throw new Error("Cannot play an AudioSource without an AudioClip");
     if (!Number.isFinite(when) || when < 0) throw new RangeError("Audio source start time must be a non-negative finite number");
     validateLoop(this.loopStartRef, this.loopEndRef, this.clip.duration);
@@ -185,7 +492,7 @@ export class AudioSource {
     source.loopEnd = this.loopEndRef;
     if (source.playbackRate) source.playbackRate.value = heldRate;
     if (source.detune) source.detune.value = this.detuneRef;
-    source.connect(this.gain);
+    source.connect(this.chainHead());
     const now = this.options.context.currentTime;
     this.startedAt = Math.max(now, when);
     this.anchorTime = now;
@@ -216,6 +523,7 @@ export class AudioSource {
       this.stateRef = "stopped";
       this.offsetSeconds = 0;
       this.spriteRemaining = undefined;
+      this.onEnded?.();
     };
     this.node = source;
     this.stateRef = "playing";
@@ -332,8 +640,56 @@ export class AudioSource {
       this.stop();
     } finally {
       this.disposed = true;
+      try { this.releaseExternal(); } catch { /* the input owner already detached it */ }
+      try { this.unwireChain(); } catch { /* a borrowed filter was already disconnected */ }
+      this.filtersRef = [];
       this.gain.disconnect();
     }
+  }
+
+  /** First node of the path into the gain: the first filter, or the gain itself. */
+  private chainHead(): AudioNode {
+    return this.filtersRef[0] ?? this.gain;
+  }
+
+  /** Detach the live input and every filter link; only connections this source made are removed. */
+  private unwireChain(): void {
+    const head = this.chainHead();
+    if (this.node) this.node.disconnect();
+    this.external?.disconnect(head);
+    for (let index = 0; index < this.filtersRef.length; index += 1) {
+      // Web Audio throws when the link no longer exists, which happens when the
+      // filter's owner disconnected it; the chain is being replaced either way.
+      try { this.filtersRef[index]!.disconnect(this.filtersRef[index + 1] ?? this.gain); } catch { /* link already removed */ }
+    }
+  }
+
+  private wireChain(): void {
+    for (let index = 0; index < this.filtersRef.length; index += 1) {
+      this.filtersRef[index]!.connect(this.filtersRef[index + 1] ?? this.gain);
+    }
+    const head = this.chainHead();
+    if (this.node) this.node.connect(head);
+    this.external?.connect(head);
+  }
+
+  private adoptExternal(kind: AudioSourceInputKind, create: () => AudioSourceAdapter): void {
+    // Build the new input first so a failure leaves the current one in place.
+    const adapter = create();
+    this.releaseExternal();
+    this.stop();
+    this.stateRef = "idle";
+    this.clip = undefined;
+    this.external = adapter;
+    this.inputKindRef = kind;
+  }
+
+  private releaseExternal(): void {
+    const adapter = this.external;
+    if (!adapter) return;
+    this.external = undefined;
+    this.inputKindRef = "empty";
+    adapter.dispose();
   }
 
   private capture(now: number): void {
@@ -415,6 +771,57 @@ export class AudioSource {
   private assertAlive(): void {
     if (this.disposed) throw new Error("Cannot use a disposed AudioSource");
   }
+}
+
+/** Options of `createAudioFilter`; every field maps onto the `BiquadFilterNode` of the same name. */
+export interface AudioFilterOptions {
+  /** One of the eight biquad responses. Defaults to "lowpass". */
+  readonly type?: BiquadFilterType;
+  /** Cutoff or centre frequency in hertz. */
+  readonly frequency?: number;
+  /** Resonance or bandwidth factor. */
+  readonly Q?: number;
+  /** Boost or cut in decibels; used by "lowshelf", "highshelf" and "peaking". */
+  readonly gain?: number;
+  /** Frequency offset in cents. */
+  readonly detune?: number;
+}
+
+const AUDIO_FILTER_TYPES: readonly BiquadFilterType[] = [
+  "lowpass", "highpass", "bandpass", "lowshelf", "highshelf", "peaking", "notch", "allpass"
+];
+
+/**
+ * Create a biquad filter node ready for `AudioSource.setFilters` or
+ * `AudioListener.setFilter`. Supports all eight Web Audio responses: low-pass,
+ * high-pass, band-pass, low-shelf, high-shelf, peaking, notch and all-pass.
+ *
+ * @example
+ * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+ *
+ * const context = AudioContextManager.shared().context;
+ * const source = new AudioSource({ context });
+ * const lowpass = createAudioFilter(context, { type: "lowpass", frequency: 800, Q: 0.7 });
+ * source.setFilter(lowpass);
+ * lowpass.frequency.value = 400; // tune it live
+ */
+export function createAudioFilter(context: Pick<AudioContextLike, "createBiquadFilter">, options: AudioFilterOptions = {}): BiquadFilterNode {
+  const type = options.type ?? "lowpass";
+  if (!AUDIO_FILTER_TYPES.includes(type)) throw new TypeError(`Unknown audio filter type "${String(type)}"`);
+  const values: Array<["frequency" | "Q" | "gain" | "detune", number | undefined]> = [
+    ["frequency", options.frequency], ["Q", options.Q], ["gain", options.gain], ["detune", options.detune]
+  ];
+  for (const [name, value] of values) {
+    if (value !== undefined && !Number.isFinite(value)) throw new RangeError(`Audio filter ${name} must be a finite number`);
+  }
+  if (options.frequency !== undefined && options.frequency < 0) throw new RangeError("Audio filter frequency must not be negative");
+  const filter = context.createBiquadFilter();
+  filter.type = type;
+  for (const [name, value] of values) {
+    const param = filter[name] as AudioParam | undefined;
+    if (value !== undefined && param) param.value = value;
+  }
+  return filter;
 }
 
 function validateLoop(start: number, end: number, duration?: number): void {

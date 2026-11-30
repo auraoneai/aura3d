@@ -50,7 +50,7 @@ export function solarMaterialPresetsInNodes(nodes: readonly AuraSceneNode[]): re
   return presets.filter((preset) => found.has(preset));
 }
 
-export const solar = lazyNamespace(() => ({
+export const solar = /* @__PURE__ */ lazyNamespace(() => ({
   system: (options: AuraSolarSystemPrefabOptions = {}): readonly AuraSceneNode[] => prefabs.solarSystem(options),
   scene: solarScene,
   cameraPreset: solarCameraPreset,

@@ -1490,8 +1490,6 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
       "? { status: \"unavailable\", reason: \"texture-load-failed\" }",
       "if (incompatibleBuiltin) return { status: \"unavailable\", reason: \"unsupported\" };",
       "return { status: \"unavailable\", reason: binding.status };",
-      "* C-02 `ProgramCacheLike.precompile` (which is the C-28 stub semantics:",
-      "* synchronous-compile stub resolves on the first microtask, so at most one",
     ]
   },
   {

@@ -2,6 +2,7 @@
 
 import { RenderDeviceError } from "../RenderDevice";
 import type { WebGL2DeviceHost } from "./DeviceHost";
+import { clearColorAttachment, clearIntegerColorAttachments } from "./ColorFormats";
 
 export interface WebGL2TextureUnit0Snapshot {
   readonly activeTexture: GLenum;
@@ -298,7 +299,7 @@ export class WebGL2ContextLifecycle {
       // MRT (lane 03 Q-01-2): clear a single draw buffer, leaving depth and the
       // other attachments untouched. Normalized and float formats both take
       // clearBufferfv (normalized formats are floating-point clears).
-      this.host.gl.clearBufferfv(this.host.gl.COLOR, attachment, new Float32Array(color));
+      clearColorAttachment(this.host.gl, this.host.activeRenderTarget, attachment, color);
       if (this.host.activeRenderTarget?.sampleCount && this.host.activeRenderTarget.sampleCount > 1) this.host.activeRenderTarget.needsResolve = true;
       return;
     }
@@ -334,7 +335,8 @@ export class WebGL2ContextLifecycle {
     gl.clearColor(color[0], color[1], color[2], color[3]);
     this.host.stateCache.depthMask(true, () => gl.depthMask(true));
     gl.clearDepth(depth);
-    let bits = gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT;
+    // An integer colour buffer rejects gl.clear; it is cleared through clearBuffer{i,ui}v instead.
+    let bits = (clearIntegerColorAttachments(gl, this.host.activeRenderTarget, color) ? 0 : gl.COLOR_BUFFER_BIT) | gl.DEPTH_BUFFER_BIT;
     if (this.hasStencilAttachment()) {
       // A prior draw may have disabled some or all stencil writes. Clear must
       // reset every bit, including on externally supplied framebuffers; the

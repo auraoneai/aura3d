@@ -9,7 +9,22 @@ import { redactAssetMessage } from "./AssetLoader.js";
  * model() path with it.
  */
 
-/** Named error every decoder-availability failure converges to. */
+/**
+ * Named error every decoder-availability failure converges to.
+ *
+ * @example
+ * import { AssetDecoderUnavailable, createAssetDecoderRegistry } from "@aura3d/engine/assets";
+ *
+ * const registry = createAssetDecoderRegistry({
+ *   basePath: "/aura-decoders/", maxTextureSize: 4096, workerCount: 2,
+ *   capabilities: { astc: false, bptc: true, etc2: false, s3tc: true, s3tcSrgb: true }
+ * });
+ * try {
+ *   await registry.require(["draco"]);
+ * } catch (error) {
+ *   if (error instanceof AssetDecoderUnavailable) console.warn(`missing ${error.decoderId} decoder at ${error.url}`);
+ * }
+ */
 export class AssetDecoderUnavailable extends Error {
   public readonly decoderId: string;
   public readonly url: string;
@@ -72,6 +87,19 @@ export const DECODER_DISPOSE_TIMEOUT_MS = 10_000;
  * bound (for example a Basis/Draco factory whose promise never settles). The
  * owner is already cancelled and unusable; late values are still released when
  * they arrive, and calling dispose again re-drains what is left.
+ *
+ * @example
+ * import { AssetDecoderDisposeTimeout, createAssetDecoderRegistry } from "@aura3d/engine/assets";
+ *
+ * const registry = createAssetDecoderRegistry({
+ *   basePath: "/aura-decoders/", maxTextureSize: 4096, workerCount: 2, disposeTimeoutMs: 2000,
+ *   capabilities: { astc: true, bptc: false, etc2: true, s3tc: false, s3tcSrgb: false }
+ * });
+ * try {
+ *   await registry.disposeAsync();
+ * } catch (error) {
+ *   if (error instanceof AssetDecoderDisposeTimeout) console.warn(error.pending, "operations still running after", error.timeoutMs, "ms");
+ * }
  */
 export class AssetDecoderDisposeTimeout extends Error {
   readonly code = "ASSET_DECODER_DISPOSE_TIMEOUT" as const;

@@ -9,9 +9,15 @@ import { AssetLoadError, mergeAssetRequestOptions, type AssetLoader, type AssetL
 import type { LoadContext } from "./LoadContext";
 import { fetchBytes, type AuraLoaderProgress } from "./LoaderFetch";
 
+/** How decoded EXR pixels are stored: `"half"` keeps IEEE 754 half-float bits in a `Uint16Array`, `"float"` converts to a `Float32Array`. */
 export type AuraEXRDataType = "half" | "float";
+/** Channels kept per pixel by the EXR decoder: `"rgba"` (4), `"rg"` (2) or `"r"` (1). */
 export type AuraEXROutputFormat = "rgba" | "rg" | "r";
 
+/**
+ * Options for {@link parseEXR}. The defaults are half-float RGBA from part 0, the unlayered channels and
+ * level 0. The size limits can be lowered but not raised above 256 MiB of input and 16,777,216 pixels per part.
+ */
 export interface AuraEXRParseOptions {
   /** Output pixel type — three's `HalfFloatType` (default) vs `FloatType`. */
   readonly type?: AuraEXRDataType;
@@ -31,6 +37,11 @@ export interface AuraEXRParseOptions {
   readonly maxPixels?: number;
 }
 
+/**
+ * A decoded EXR image ready for upload. Pixels are linear and interleaved, stored bottom row first. A file with
+ * only a `Y` channel is copied to red, green and blue, a missing alpha is 1, and `Y`/`RY`/`BY` files are
+ * converted to RGB. `diagnostics` lists the source channels that the chosen layout leaves out.
+ */
 export interface AuraEXRTextureData {
   readonly width: number;
   readonly height: number;
@@ -1031,7 +1042,21 @@ function exrLuminanceWeights(part: EXRPart, view: DataView): readonly [number, n
   return [red, green, blue];
 }
 
-/** Decode bounded scanline or selected tiled-level OpenEXR pixels. */
+/**
+ * Decode bounded scanline or selected tiled-level OpenEXR pixels.
+ *
+ * Deep parts are rejected here: use {@link parseDeepEXR}. HTJ2K compression and malformed or over-limit files
+ * reject with an {@link AssetLoadError}.
+ *
+ * @example
+ * import { parseEXR } from "@aura3d/engine/assets";
+ *
+ * const buffer = await (await fetch("/env/studio.exr")).arrayBuffer();
+ * const image = await parseEXR(buffer, { type: "float", outputFormat: "rgba" });
+ * const [red, green, blue, alpha] = image.data; // first pixel of the bottom row
+ * console.log(image.width, image.height, red, green, blue, alpha);
+ * for (const item of image.diagnostics) console.warn(item.code, item.message);
+ */
 export async function parseEXR(buffer: ArrayBuffer, options: AuraEXRParseOptions = {}): Promise<AuraEXRTextureData> {
   const part = validateEXRContainer(buffer,options);
   const bytes = new Uint8Array(buffer), view = new DataView(buffer);
@@ -1147,6 +1172,10 @@ export interface AuraEXRDeepChannel {
   /** HALF retains IEEE binary16 bits; UINT and FLOAT use their numeric values. */
   readonly values: Uint16Array | Uint32Array | Float32Array;
 }
+/**
+ * Every sample of one deep EXR part. Pixels run in increasing source Y, left to right, and pixel `i` owns the
+ * samples `offsets[i]` up to `offsets[i + 1]` of each channel's `values`. Nothing is sorted, converted or composited.
+ */
 export interface AuraEXRDeepData {
   readonly width: number;
   readonly height: number;
@@ -1156,6 +1185,10 @@ export interface AuraEXRDeepData {
   readonly channels: Readonly<Record<string, AuraEXRDeepChannel>>;
   readonly compression: "none" | "rle" | "zips" | "zip";
 }
+/**
+ * Part and level selection plus limits for {@link parseDeepEXR}. The defaults, which are also the ceilings, are
+ * 256 MiB of input, 16,777,216 pixels, 8,388,608 samples in total, 65,536 samples per pixel and 256 MiB of sample bytes.
+ */
 export interface AuraEXRDeepOptions {
   /** Zero-based part index. The selected part must contain deep samples. */
   readonly part?: number;
@@ -1248,7 +1281,21 @@ async function unpackDeepCounts(input: Uint8Array, compact: number, padded: numb
   return compression === 1 ? decodeDeepRle(input, padded, compact) : decodeDeepZip(input, padded, compact);
 }
 
-/** Decode a bounded deep scanline or tiled part, preserving every sample. */
+/**
+ * Decode a bounded deep scanline or tiled part, preserving every sample.
+ *
+ * Only NONE, RLE, ZIPS and ZIP compression are read. Anything else, a part without deep samples, or a
+ * breached limit rejects with an error.
+ *
+ * @example
+ * import { compositeDeepEXR, parseDeepEXR } from "@aura3d/engine/assets";
+ *
+ * const buffer = await (await fetch("/renders/smoke-deep.exr")).arrayBuffer();
+ * const deep = await parseDeepEXR(buffer, { maxSamplesPerPixel: 256 });
+ * const samplesInFirstPixel = deep.offsets[1]! - deep.offsets[0]!;
+ * console.log(deep.width, deep.height, Object.keys(deep.channels), samplesInFirstPixel);
+ * const rgba = compositeDeepEXR(deep); // Float32Array of width * height * 4
+ */
 export async function parseDeepEXR(buffer: ArrayBuffer, options: AuraEXRDeepOptions = {}): Promise<AuraEXRDeepData> {
   const inputLimit = deepConfigured(options.maxInputBytes, MAX_DEEP_INPUT, "maxInputBytes");
   const pixelLimit = deepConfigured(options.maxPixels, MAX_DEEP_PIXELS, "maxPixels");
@@ -1446,6 +1493,14 @@ export async function parseDeepEXR(buffer: ArrayBuffer, options: AuraEXRDeepOpti
  * samples are sorted by finite Z front to back and combined with the over
  * operator. Samples with ZBack != Z represent volumes and are rejected.
  * The result is RGBA32F, bottom row first, matching AuraEXRTextureData.
+ *
+ * @example
+ * import { compositeDeepEXR, parseDeepEXR } from "@aura3d/engine/assets";
+ *
+ * const deep = await parseDeepEXR(await (await fetch("/renders/particles-deep.exr")).arrayBuffer());
+ * const flat = compositeDeepEXR(deep);
+ * const alphaOfBottomLeftPixel = flat[3];
+ * console.log(flat.length === deep.width * deep.height * 4, alphaOfBottomLeftPixel);
  */
 export function compositeDeepEXR(source: AuraEXRDeepData): Float32Array {
   const pixels = source.width * source.height;
@@ -1504,6 +1559,15 @@ export function compositeDeepEXR(source: AuraEXRDeepData): Float32Array {
  *
  * `type`/`outputFormat`/`part` mirror three's `setDataType`/`setOutputFormat`/
  * `setPart` builder methods.
+ *
+ * Also exported as `EXRLoaderThreeCompat`. Downloads are capped at 256 MiB, and every failure rejects with an {@link AssetLoadError}.
+ *
+ * @example
+ * import { EXRLoader } from "@aura3d/engine/assets";
+ *
+ * const loader = new EXRLoader().setDataType("float").setOutputFormat("rgba");
+ * const image = await loader.load("/env/studio.exr");
+ * console.log(image.width, image.height, image.data instanceof Float32Array); // e.g. 2048 1024 true
  */
 export class EXRLoader implements AssetLoader<AuraEXRTextureData> {
   readonly type = "exr";

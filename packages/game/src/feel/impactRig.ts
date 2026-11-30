@@ -55,9 +55,18 @@ export interface ImpactRig {
  * frozen simulation always resumes; shake decays at 1.8/s with a 0.22 m offset and 0.04 rad roll cap.
  *
  * @example
+ * ```ts
+ * import { createImpactRig } from "@aura3d/engine/game";
+ *
  * const rig = createImpactRig();
- * rig.trigger({ freezeSeconds: 0.05, trauma: 0.6, fovKickDeg: 3 });
- * const f = rig.step(realDt); sim.step(f.simDt); camera.offset(f.shakeOffset); camera.fov(base + f.fovDeltaDeg);
+ * const baseFov = 60;
+ * function frame(realDt: number): void {
+ *   const f = rig.step(realDt); // always the real frame time, never the frozen one
+ *   console.log(f.simDt, f.shakeOffset, baseFov + f.fovDeltaDeg); // step the sim by simDt; apply the rest to the camera
+ * }
+ * rig.trigger({ freezeSeconds: 0.05, trauma: 0.6, fovKickDeg: 3 }); // on a heavy hit
+ * frame(1 / 60); // simDt is 0 while the 50 ms freeze lasts
+ * ```
  */
 export function createImpactRig(options: ImpactRigOptions = {}): ImpactRig {
   const hitStop = createHitStop(0);

@@ -108,18 +108,26 @@ export interface AuraVoiceRerenderPlan {
   readonly issues: readonly PromptAnimationValidationIssue[];
 }
 
+/**
+ * The result of `createAuraVoiceDubRerenderProof`: whether a dubbed version of an episode keeps the ids of the
+ * original, so the same shots can be rendered again with the new audio.
+ */
 export interface AuraVoiceDubRerenderProof {
   readonly kind: "auravoice-dub-rerender-proof";
   readonly episodeId: PromptAnimationId;
   readonly sourceLanguage?: string | undefined;
   readonly targetLanguage?: string | undefined;
+  /** True when the dub map has entries and every entry keeps its shot id. False for an empty dub map. */
   readonly stableShotIds: boolean;
   readonly stableStoryboardIds: boolean;
   readonly stableCaptionIds: boolean;
   readonly stableCharacterIds: boolean;
+  /** The shots that contain dubbed lines. */
   readonly affectedShotIds: readonly PromptAnimationId[];
+  /** The render-queue items of those shots, that is the captures to render again. */
   readonly rerenderQueueItemIds: readonly PromptAnimationId[];
   readonly issues: readonly PromptAnimationValidationIssue[];
+  /** True when no issue is an error. Only the dub map is judged; the bridge package's own issues are not included. */
   readonly publishReady: boolean;
 }
 
@@ -601,6 +609,28 @@ export function createAuraVoiceRerenderPlan(
   };
 }
 
+/**
+ * Checks the dub map of a bridge package and lists what has to be rendered again for the dubbed language. Every entry
+ * must give the original and dubbed id of its dialogue line, character, shot, storyboard scene and caption, and each
+ * pair must be equal; a missing or changed id, or a package without a dub map, is an error. Pure and synchronous.
+ *
+ * @example
+ * import { compilePromptEpisodePlan, createAuraVoiceBridgePackage, defineDubMap } from "@aura3d/engine";
+ * import { createAuraVoiceDubRerenderProof } from "@aura3d/engine/devtools";
+ *
+ * const plan = compilePromptEpisodePlan({
+ *   episodeId: "moon-garden-01", title: "Moon Garden", prompt: "A robot finds a seed.", language: "en", characters: [{ id: "pip", name: "Pip" }],
+ *   runtime: { duration: 4, frameRate: 30, resolution: { width: 1280, height: 720 } }, locations: [{ id: "garden", name: "Moon garden" }],
+ *   beats: [{ id: "beat-1", locationId: "garden", summary: "Pip finds a seed.", visualIntent: "Wide shot.", characters: ["pip"], dialogue: [{ speakerId: "pip", text: "Look!" }] }]
+ * });
+ * const dubMap = defineDubMap({ artifact: "dub-map", contractId: plan.episodePlan.contractId, episodeId: "moon-garden-01", sourceLanguage: "en", targetLanguage: "es", entries: [{
+ *   originalLineId: "shot-1:line-1", dubbedLineId: "shot-1:line-1", originalCaptionId: "shot-1:line-1:caption", dubbedCaptionId: "shot-1:line-1:caption",
+ *   originalShotId: "shot-1", dubbedShotId: "shot-1", originalSceneId: "scene-1", dubbedSceneId: "scene-1",
+ *   originalSpeakerId: "pip", dubbedSpeakerId: "pip", originalLanguage: "en", dubbedLanguage: "es"
+ * }] });
+ * const proof = createAuraVoiceDubRerenderProof(createAuraVoiceBridgePackage({ ...plan, dubMap }));
+ * console.log(proof.publishReady, proof.rerenderQueueItemIds); // true ["capture:0", "capture:60"]
+ */
 export function createAuraVoiceDubRerenderProof(bridgePackage: AuraVoiceBridgePackage): AuraVoiceDubRerenderProof {
   const dubMap = bridgePackage.artifacts.dubMap;
   const issues: PromptAnimationValidationIssue[] = dubMap

@@ -56,12 +56,14 @@ import { ALPHA_CHUNK_GLSL } from "./chunks/alpha.glsl";
 import { LIGHTS_LEGACY_CHUNK_GLSL } from "./chunks/lights_legacy.glsl";
 import { PHOTOMETRIC_PROFILE_GLSL } from "../lighting/shaders/PhotometricProfile.glsl";
 import { PROJECTED_SPOT_GLSL } from "../lighting/ProjectedSpotShader";
-import { SHADOW_FORWARD_CHUNK_GLSL, SHADOW_LOCAL_CHUNK_GLSL, legacyPunctualShadowChunk } from "./chunks/shadow_forward.glsl";
+import { SHADOW_CONTACT_HARDENING_CHUNK_GLSL, SHADOW_FORWARD_CHUNK_GLSL, SHADOW_LOCAL_CHUNK_GLSL, legacyPunctualShadowChunk } from "./chunks/shadow_forward.glsl";
 import { CONTACT_SHADOW_MASK_GLSL } from "../shaders/chunks/contact_shadow_mask.glsl";
 import { INDIRECT_DEFAULT_CHUNK_GLSL } from "./chunks/indirect_default.glsl";
 import { FOG_DEFAULT_CHUNK_GLSL } from "./chunks/fog_default.glsl";
 import { DEPTH_CHUNK_GLSL, DISTANCE_CHUNK_PARS_GLSL } from "./chunks/depth.glsl";
 import { ACES_FILMIC_GLSL } from "../output/ToneMappingOperators.glsl";
+import { OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL, PROGRAM_OUTPUT_TONE_FEATURE } from "../output/directOutputTone";
+import { SHADOW_CONTACT_HARDENING_FEATURE } from "./ProgramFeatures";
 import { normalizeProgramFeatures, totalLightCount, MAP_DEFINES, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, NATIVE_LIGHTMAP_UV_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE, depthCoverageUnsupportedReason, type ProgramGraphFeatures } from "./ProgramFeatures";
 import type { ShaderGraphBuiltin, ShaderGraphValueType } from "./ShaderGraphCompiler";
 import { programKey } from "./ProgramKey";
@@ -99,6 +101,7 @@ import { isStockInstanceColorTargetFeature } from "../shaders/chunks/instance_co
 import { A3D_PRD04_EMISSIVE_STRENGTH } from "../shaders/physical/emissive_strength.glsl";
 import { A3D_PRD04_EMISSIVE_STRENGTH_CALL } from "../shaders/physical/lobe_calls.glsl";
 import { stockChunkVerifier, stockFeatureVerifier } from "./FeatureSelect";
+import { STANDARD_SLOT_FEATURE_IDS } from "../webgpu/GeneratedPbrStandardSlots";
 
 // This is recorded while the ordinary generator is already running. Optional
 // bloom compilation consumes it without calling a producer a second time.
@@ -268,6 +271,7 @@ function definesFor(f: ProgramFeatures, contributions: readonly Contribution[]):
   if (f.shadows.pcfTaps > 1) d.SHADOW_PCF_TAPS = f.shadows.pcfTaps;
   if (f.shadows.localShadows > 0) d.NUM_LOCAL_SHADOWS = f.shadows.localShadows;
   if (f.shadows.contact) d.SHADOW_CONTACT = true;
+  if (forwardContactHardening(f)) d.A3D_SHADOW_CONTACT_HARDENING = true;
   if (f.features[LEGACY_POINT_SHADOW_FEATURE] === true) d.A3D_LEGACY_POINT_SHADOW = true;
   if (f.features[LEGACY_SPOT_SHADOW_FEATURE] === true) d.A3D_LEGACY_SPOT_SHADOW = true;
   if (f.features[PHOTOMETRIC_PROFILE_FEATURE] === true) d.A3D_PHOTOMETRIC_PROFILE = true;
@@ -856,6 +860,11 @@ function forwardLocalShadowReceive(f: ProgramFeatures): boolean {
   return f.lighting === "lit" && f.pass === "forward" && f.shadows.localShadows > 0;
 }
 
+/** The draw's shadow map asks for the contact-hardening (PCSS) sun shadow: a variant of a shadow-receiving program. */
+function forwardContactHardening(f: ProgramFeatures): boolean {
+  return forwardShadowReceive(f) && f.features[SHADOW_CONTACT_HARDENING_FEATURE] === true;
+}
+
 /** Default `fragment:lights` body: `u_lightData` kind-discriminated loop.
  * `a3dLegacyLightRadiance` switches on directionKind.w, so packing order is
  * irrelevant. Clustered (cluster resources bound), only the cluster path runs. */
@@ -864,6 +873,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
   // #1225: a draw with a bound forward shadow map (cascades > 0) scales the
   // shadow-casting light by the legacy forward shadow factor.
   const shadowed = forwardShadowReceive(f);
+  const shadowCall = forwardContactHardening(f) ? "a3dForwardLightShadowPcss" : "a3dForwardLightShadow";
   const contactShadowed = f.lighting === "lit" && f.pass === "forward" && f.shadows.contact;
   const pointShadowed = f.features[LEGACY_POINT_SHADOW_FEATURE] === true;
   const spotShadowed = f.features[LEGACY_SPOT_SHADOW_FEATURE] === true;
@@ -916,7 +926,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
       lines.push("      radiance *= a3dProjectedSpotImage(u_projectedSpotMap, v_worldPosition - u_lightData[i * 6 + 1].xyz, u_lightData[i * 6 + 2].xyz, u_lightData[i * 6 + 3].x, u_projectedSpotOffset, u_projectedSpotScale, u_projectedSpotRotation);");
       lines.push("    }");
     }
-    if (shadowed) lines.push("    radiance *= a3dForwardLightShadow(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, v_worldPosition, N, L);");
+    if (shadowed) lines.push(`    radiance *= ${shadowCall}(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, v_worldPosition, N, L);`);
     if (contactShadowed) lines.push("    if (i == int(u_contactShadowLightIndex) && u_lightData[i * 6 + 3].z > 0.5) radiance *= a3dContactShadowMaskFactor(u_lightData[i * 6 + 2].w);");
     if (pointShadowed) lines.push("    radiance *= a3dLegacyPointShadow(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, u_lightData[i * 6 + 1].xyz, v_worldPosition, N, L);");
     if (spotShadowed) lines.push("    radiance *= a3dLegacySpotShadow(u_lightData[i * 6 + 2].w, u_lightData[i * 6 + 3].z, u_lightData[i * 6 + 1].xyz, u_lightData[i * 6 + 2].xyz, v_worldPosition, N, L);");
@@ -936,7 +946,7 @@ function defaultLightsBody(f: ProgramFeatures, lobeDirect: readonly string[] = [
   lines.push("    int lightIndex = int(texelFetch(u_clusterLightIndices, ivec2(j, a3dCluster), 0).r);");
   if (f.lights.rect) lines.push(...rectBody((column) => `texelFetch(u_clusterLightData, ivec2(${column}, lightIndex), 0)`));
   lines.push("    vec3 radiance = a3dClusteredLightRadiance(lightIndex, v_worldPosition, L);");
-  if (shadowed) lines.push("    radiance *= a3dForwardLightShadow(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, v_worldPosition, N, L);");
+  if (shadowed) lines.push(`    radiance *= ${shadowCall}(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, v_worldPosition, N, L);`);
   if (contactShadowed) lines.push("    if (lightIndex == int(u_contactShadowLightIndex) && texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z > 0.5) radiance *= a3dContactShadowMaskFactor(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w);");
   if (pointShadowed) lines.push("    radiance *= a3dLegacyPointShadow(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, texelFetch(u_clusterLightData, ivec2(1, lightIndex), 0).xyz, v_worldPosition, N, L);");
   if (spotShadowed) lines.push("    radiance *= a3dLegacySpotShadow(texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).w, texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0).z, texelFetch(u_clusterLightData, ivec2(1, lightIndex), 0).xyz, texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0).xyz, v_worldPosition, N, L);");
@@ -1235,9 +1245,10 @@ function forwardFragmentSource(f: ProgramFeatures, contributions: readonly Contr
     ...(lit && (defines.A3D_LEGACY_POINT_SHADOW || defines.A3D_LEGACY_SPOT_SHADOW)
       ? [legacyPunctualShadowChunk(defines.A3D_LEGACY_POINT_SHADOW === true, defines.A3D_LEGACY_SPOT_SHADOW === true)] : []),
     ...(forwardShadowReceive(f) ? [SHADOW_FORWARD_CHUNK_GLSL] : []),
+    ...(forwardContactHardening(f) ? [SHADOW_CONTACT_HARDENING_CHUNK_GLSL] : []),
     ...(forwardLocalShadowReceive(f) ? [SHADOW_LOCAL_CHUNK_GLSL] : []),
     ...(f.fog !== "none" ? [FOG_DEFAULT_CHUNK_GLSL] : []),
-    ...(outputSrgb ? [OUTPUT_SRGB_CHUNK_GLSL] : []),
+    ...(outputSrgb ? [f.features[PROGRAM_OUTPUT_TONE_FEATURE] === "neutral" ? OUTPUT_SRGB_NEUTRAL_CHUNK_GLSL : OUTPUT_SRGB_CHUNK_GLSL] : []),
     ...lobeChunks.mapDeclarations,
     // Lobe pars + feature declarations + every call chunk's requires, in
     // requires-first order (T0-05).
@@ -1546,6 +1557,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   // semantics. Admit only the built-in axes represented by the native forward
   // program until contributors expose an explicit paired-depth contract.
   const coverageContributors = new Set(["prd02.ibl", "prd02.shadowFilter", "prd04.tangentFrame", "prd06.deform", "a3d.packedLoopColor", "prd15.parityPoints"]);
+  for (const id of STANDARD_SLOT_FEATURE_IDS) coverageContributors.add(id); // r187 parity (s08): the native forward program draws these slots itself
   if (depthCoverage && contributions.some(({ feature }) => !coverageContributors.has(feature.id))) {
     throw new Error("GENERATED_DEPTH_COVERAGE_CONTRIBUTOR_UNSUPPORTED");
   }
@@ -1624,7 +1636,8 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     verifiedFeatures: contributions
       .filter(({ feature }) => ((feature.id === "prd07.wetness" || feature.id === "prd07.fog") && isStockPrd07BloomFeature(feature))
         || isStockPrd10WindDeform(feature) || (feature.id === "prd04.rim" && isStockPrd04ShaderFeature(feature))
-        || isStockInstanceColorTargetFeature(feature))
+        || isStockInstanceColorTargetFeature(feature)
+        || (STANDARD_SLOT_FEATURE_IDS.includes(feature.id) && isStockPrd04ShaderFeature(feature)))
       .map(({ feature }) => feature.id)
   };
   // Native templates also depend on resolved flags/providers, not just the

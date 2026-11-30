@@ -1,0 +1,326 @@
+{
+ "label": "BASELINE-r187-software-gl before equalisation",
+ "sceneSources": "The \"before\" run used a scratch copy of this tool in which the five scene files changed by the equalisation (baseline aura, three and three-msaa; pbr-viewer aura; forest aura) were restored to commit f887e2dd7, with the harness, the three.js version and the Aura3D sources the same as in the main run; the git sha in its JSON names the harness commit, not those scene files.",
+ "env": {
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "vendor": "Google Inc. (Google)",
+  "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+  "hardwareConcurrency": 64
+ },
+ "installed": {
+  "vite": "7.3.2",
+  "aura": "workspace 5.7.2 (sources, vite alias build)",
+  "three": "0.187.0",
+  "gitSha": "cb18033c155358127b43722a94558a6c924c2fa7"
+ },
+ "generatedUtc": [
+  "2026-11-30T14:23:17.273Z",
+  "2026-11-30T14:24:17.925Z",
+  "2026-11-30T14:28:14.304Z"
+ ],
+ "rows": [
+  {
+   "scene": "baseline",
+   "arm": "three",
+   "frameMs": 0.30000000074505806,
+   "frameP95Ms": 0.5,
+   "cpuMs": 0,
+   "firstFrameMs": 53.80000000074506,
+   "draws": 1,
+   "triangles": 12,
+   "heapMbAfterGc": 2.58,
+   "garbageKbPerFrame": 7.6,
+   "windowKbPerFrame": 9.7,
+   "firstLoadJsGzipBytes": 129534,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 129534,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.0038718164139771747,
+    0.003968147151214265
+   ],
+   "meanLuma": [
+    2.8583275060762223,
+    3.3259425260412243
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "baseline",
+   "arm": "three-msaa",
+   "frameMs": 0.6000000014901161,
+   "frameP95Ms": 0.6999999992549419,
+   "cpuMs": 0,
+   "firstFrameMs": 59.599999997764826,
+   "draws": 1,
+   "triangles": 12,
+   "heapMbAfterGc": 2.58,
+   "garbageKbPerFrame": 7.6,
+   "windowKbPerFrame": 9.7,
+   "firstLoadJsGzipBytes": 129545,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 129545,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    2.8553391215276256,
+    3.3274588958329083
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "baseline",
+   "arm": "aura-auto",
+   "frameMs": 20.699999999254942,
+   "frameP95Ms": 21.5,
+   "cpuMs": 1.2999999970197678,
+   "firstFrameMs": 483.70000000298023,
+   "draws": 2,
+   "triangles": 13,
+   "heapMbAfterGc": 16.16,
+   "garbageKbPerFrame": 266.6,
+   "windowKbPerFrame": 48.6,
+   "firstLoadJsGzipBytes": 2856280,
+   "firstLoadJsFiles": 58,
+   "sessionJsGzipBytes": 2948392,
+   "sessionJsFiles": 59,
+   "rmseVsThreeMsaa": [
+    0.05086832429099568,
+    0.050956646245299136
+   ],
+   "meanLuma": [
+    12.748447901863925,
+    13.09512034543643
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "baseline",
+   "arm": "aura-production",
+   "frameMs": 20.599999997764826,
+   "frameP95Ms": 21.400000002235174,
+   "cpuMs": 1.1000000014901161,
+   "firstFrameMs": 485.4000000022352,
+   "draws": 2,
+   "triangles": 13,
+   "heapMbAfterGc": 16.15,
+   "garbageKbPerFrame": 266.6,
+   "windowKbPerFrame": 32.8,
+   "firstLoadJsGzipBytes": 2856286,
+   "firstLoadJsFiles": 58,
+   "sessionJsGzipBytes": 2948398,
+   "sessionJsFiles": 59,
+   "rmseVsThreeMsaa": [
+    0.05086832429099568,
+    0.050956646245299136
+   ],
+   "meanLuma": [
+    12.748447901863925,
+    13.09512034543643
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "pbr-viewer",
+   "arm": "three",
+   "frameMs": 22.800000000745058,
+   "frameP95Ms": 23.899999998509884,
+   "cpuMs": 0.30000000074505806,
+   "firstFrameMs": 880.1999999992549,
+   "draws": 25,
+   "triangles": 7264,
+   "heapMbAfterGc": 4.07,
+   "garbageKbPerFrame": 14.7,
+   "windowKbPerFrame": 4.9,
+   "firstLoadJsGzipBytes": 169885,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 169885,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.013099639505113597,
+    0.013099639505113597
+   ],
+   "meanLuma": [
+    60.809063303673284,
+    60.809063303673284
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "pbr-viewer",
+   "arm": "three-msaa",
+   "frameMs": 48.099999997764826,
+   "frameP95Ms": 50.29999999701977,
+   "cpuMs": 0.20000000298023224,
+   "firstFrameMs": 973.3000000007451,
+   "draws": 25,
+   "triangles": 7264,
+   "heapMbAfterGc": 4.08,
+   "garbageKbPerFrame": 14.9,
+   "windowKbPerFrame": 5.2,
+   "firstLoadJsGzipBytes": 169906,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 169906,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    60.816467616173554,
+    60.816467616173554
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "pbr-viewer",
+   "arm": "aura-auto",
+   "frameMs": 58.30000000074506,
+   "frameP95Ms": 65.10000000149012,
+   "cpuMs": 2.800000000745058,
+   "firstFrameMs": 1228.699999999255,
+   "draws": 27,
+   "triangles": 7266,
+   "heapMbAfterGc": 21.45,
+   "garbageKbPerFrame": 735.7,
+   "windowKbPerFrame": 84.5,
+   "firstLoadJsGzipBytes": 2867193,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 2959305,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.34624753422493276,
+    0.34624753422493276
+   ],
+   "meanLuma": [
+    126.07525653063124,
+    126.07525653063124
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "pbr-viewer",
+   "arm": "aura-production",
+   "frameMs": 62.600000001490116,
+   "frameP95Ms": 65.09999999776483,
+   "cpuMs": 2.5,
+   "firstFrameMs": 1258.8999999985099,
+   "draws": 35,
+   "triangles": 7274,
+   "heapMbAfterGc": 21.44,
+   "garbageKbPerFrame": 734.9,
+   "windowKbPerFrame": 74.1,
+   "firstLoadJsGzipBytes": 2867200,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 2959312,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.34624770659777504,
+    0.34624770659777504
+   ],
+   "meanLuma": [
+    126.07559683358261,
+    126.07559683358261
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "forest",
+   "arm": "three",
+   "frameMs": 389.30000000074506,
+   "frameP95Ms": 396.5,
+   "cpuMs": 0.19999999925494194,
+   "firstFrameMs": 600.0999999977648,
+   "draws": 7,
+   "triangles": 1168002,
+   "heapMbAfterGc": 3.1,
+   "garbageKbPerFrame": 41.6,
+   "windowKbPerFrame": 42.4,
+   "firstLoadJsGzipBytes": 132755,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 132755,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.01664269095479827,
+    0.01667231724773614
+   ],
+   "meanLuma": [
+    146.96892521267912,
+    147.13254920313307
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "forest",
+   "arm": "three-msaa",
+   "frameMs": 430.70000000298023,
+   "frameP95Ms": 440.6000000014901,
+   "cpuMs": 0.19999999925494194,
+   "firstFrameMs": 650.1999999992549,
+   "draws": 7,
+   "triangles": 1168002,
+   "heapMbAfterGc": 3.1,
+   "garbageKbPerFrame": 41.6,
+   "windowKbPerFrame": 42.3,
+   "firstLoadJsGzipBytes": 132767,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 132767,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    147.01099842535248,
+    147.16977546268424
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "forest",
+   "arm": "aura-auto",
+   "frameMs": 1637.0999999977648,
+   "frameP95Ms": 1672.4000000022352,
+   "cpuMs": 12,
+   "firstFrameMs": 4564.099999997765,
+   "draws": 11,
+   "triangles": 1400659,
+   "heapMbAfterGc": 18.52,
+   "garbageKbPerFrame": 643.5,
+   "windowKbPerFrame": 193.8,
+   "firstLoadJsGzipBytes": 2856983,
+   "firstLoadJsFiles": 58,
+   "sessionJsGzipBytes": 2949095,
+   "sessionJsFiles": 59,
+   "rmseVsThreeMsaa": [
+    0.131678492161663,
+    0.13181407067212625
+   ],
+   "meanLuma": [
+    128.93999843233837,
+    128.9301029870263
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "forest",
+   "arm": "aura-production",
+   "frameMs": 1546.7000000029802,
+   "frameP95Ms": 1619.3999999985099,
+   "cpuMs": 11.800000000745058,
+   "firstFrameMs": 4425.39999999851,
+   "draws": 11,
+   "triangles": 1400659,
+   "heapMbAfterGc": 18.51,
+   "garbageKbPerFrame": 648.9,
+   "windowKbPerFrame": 195.7,
+   "firstLoadJsGzipBytes": 2856990,
+   "firstLoadJsFiles": 58,
+   "sessionJsGzipBytes": 2949102,
+   "sessionJsFiles": 59,
+   "rmseVsThreeMsaa": [
+    0.131678492161663,
+    0.13181407067212625
+   ],
+   "meanLuma": [
+    128.93999843233837,
+    128.9301029870263
+   ],
+   "consoleMessages": 0
+  }
+ ]
+}

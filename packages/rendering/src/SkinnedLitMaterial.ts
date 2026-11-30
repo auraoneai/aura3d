@@ -79,6 +79,23 @@ export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
   readonly extraInfluences?: boolean;
 }
 
+/**
+ * A lit, physically based material for meshes deformed by a skeleton. The geometry needs `position`,
+ * `normal`, `joints` and `weights` attributes; `extraInfluences: true` selects eight joints per vertex and
+ * also needs `joints1` and `weights1`. `maxJoints` (default 96, an integer from 1 to 1024) states the rig
+ * size the material is built for: above 96 its generated program reads the joint matrices from a data
+ * texture, otherwise from a uniform array. It is not compared with the joint count of a draw; the
+ * matrices come from the render item's `skinning`.
+ *
+ * @example
+ * ```ts
+ * import { SkinnedLitMaterial } from "@aura3d/engine/renderer";
+ *
+ * const skin = new SkinnedLitMaterial({ baseColor: [0.9, 0.7, 0.6, 1], roughness: 0.7, maxJoints: 64 });
+ * console.log(skin.maxJoints, skin.extraInfluences); // 64 false
+ * console.log(skin.requiredAttributes); // ["a_position", "a_normal", "a_joints", "a_weights"]
+ * ```
+ */
 export class SkinnedLitMaterial extends Material {
   public readonly maxJoints: number;
   private readonly prd04Options: SkinnedLitMaterialOptions;

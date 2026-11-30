@@ -326,7 +326,7 @@ describe("runtime edge-case coverage audit", () => {
       "packages/engine/src/agent-api/NavigationCrowds.ts:* the package's fail-closed \"optional peer unavailable + install step\" error.",
       "packages/engine/src/agent-api/NavigationCrowds.ts:throw new Error(\"Recast navigation peer unavailable: the optional \\\"@aura3d/navigation-recast\\\" package did not export createRecastNavigation.\");",
       "packages/input/src/Haptics.ts:* `{ played: false, reason }` instead of fake success on unsupported hosts.",
-      "packages/input/src/Haptics.ts:parts.push(vibrate ? \"navigator.vibrate available\" : \"navigator.vibrate unavailable\");",
+      "packages/input/src/Haptics.ts:parts.push(vibrate ? \"navigator.vibrate available\" : activationBlocked ? \"navigator.vibrate blocked until user activation\" : \"navigator.vibrate unavailable\");",
       "packages/input/src/Haptics.ts:parts.push(gamepadRumble ? \"gamepad rumble available\" : \"gamepad rumble unavailable\");",
       "packages/engine/src/devtools/materials/GameReadyMaterialLibrary.ts:{ name: \"opacity\", default: 0.35, range: \"0..1\", effect: \"Blend fallback where transmission is unavailable.\" }",
       // 3.0.1: missing/invalidated native SSR output, absent native queue

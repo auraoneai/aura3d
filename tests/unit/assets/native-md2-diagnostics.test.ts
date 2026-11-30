@@ -49,12 +49,23 @@ function expectWarningsInOrder(warnings: readonly string[]): void {
 }
 
 describe("MD2 adapter diagnostics", () => {
-  it("requires explicit registration", async () => {
+  it("is absent from the glTF-only registry, which stays authoritative when passed explicitly", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    expect(createDefaultFormatRegistry().list()).not.toContain("md2");
-    await expect(loadRenderableAsset(fixtureUrl)).rejects.toThrow(/No native format adapter/);
+    const gltfOnly = createDefaultFormatRegistry();
+    expect(gltfOnly.list()).not.toContain("md2");
+    await expect(loadRenderableAsset(fixtureUrl, { formatRegistry: gltfOnly })).rejects.toThrow(/No native format adapter/);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("loads through the built-in formats when no registry is passed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(triangleMD2())));
+    const loaded = await loadRenderableAsset(fixtureUrl);
+    try {
+      expect(loaded.kind).toBe("native-format");
+      expect(loaded.selectedFormat).toBe("md2");
+      expect(loaded.format?.gltfRenderable).toBe(true);
+    } finally { await loaded.dispose?.(); }
   });
 
   it("exposes parser warnings on the lease and loaded asset before building a scene", async () => {

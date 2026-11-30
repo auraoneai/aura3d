@@ -7,6 +7,12 @@ import { DEFAULT_INERTIALIZATION_HALF_LIFE, inertializedTransitionWeight } from 
 import { applyRootMotion, extractRootMotion, type RootMotionSample, type RootMotionTarget } from "./RootMotion.js";
 import { additiveContributionValue, blendBaseValue } from "./pose/blendKernels.js";
 import { poseMixerBlendEnabled } from "./pose/poseMixerFlags.js";
+import { isClipAdditive } from "./pose/makeClipAdditive.js";
+import { actionOwnership, type AnimationActionRoot } from "./actionOwnership.js";
+import { PropertyBinding, parseTrackName, type AnimationObjectGroupLike, type PropertyBindingLike, type PropertyBindingNode } from "./PropertyBinding.js";
+import type { AnimationBlendMode } from "./AnimationAction.js";
+
+export type { AnimationActionRoot } from "./actionOwnership.js";
 
 export type AnimationTarget = {
   setAnimationValue?: (target: string, value: AnimationValue) => void;
@@ -22,6 +28,23 @@ export type AnimationMixerOptions = {
   readonly rootMotionScale?: number;
   /** Remove extracted displacement from the sampled local root pose. Opt in for actor locomotion. */
   readonly consumeRootMotionTrack?: boolean;
+  /**
+   * The object (or `AnimationObjectGroup`) this mixer animates. Track names such as
+   * `"arm.rotation"` or `".material.opacity"` are resolved against it and written straight to the
+   * object, and `clipAction(clip)` binds to it. Where the playing actions weigh less than 1 in
+   * total the object's own value fills the rest, and a property no action drives any more gets
+   * its own value back.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const openClip: AnimationClip;
+   * const door = { name: "door", angle: 0 };
+   * const mixer = new AnimationMixer(undefined, { root: door });
+   * mixer.clipAction(openClip).play();
+   * mixer.update(0.5); // door.angle is now mid-way
+   */
+  readonly root?: AnimationActionRoot;
 };
 
 export type AnimationMixerSnapshot = {
@@ -51,6 +74,8 @@ export type AnimationMixerSnapshot = {
     readonly layers: readonly { readonly actionIndices: readonly number[]; readonly baseWeights: readonly number[] }[];
     readonly inertialTransition: { readonly from: number; readonly to: number; readonly elapsed: number; readonly halfLife: number } | null;
     readonly warnedEmptyUpdate: boolean;
+    /** Mixer clock in seconds. Present only when it is not 0, so older snapshots are unchanged. */
+    readonly time?: number;
   };
 };
 
@@ -101,6 +126,18 @@ export interface AnimationMixerPlaybackEventMap {
 type MixerLayer = Pick<AnimationLayer, "name" | "weight" | "additive" | "mask" | "actions" | "capturesTarget" | "snapshot">;
 type WeightedAccumulator = { value: AnimationValue; weight: number; type: string };
 type TargetAccumulator = { type: string; base?: WeightedAccumulator; additive?: AnimationValue };
+type RootBinding = {
+  readonly binding: PropertyBindingLike;
+  original: AnimationValue | undefined;
+  active: boolean;
+  /** For an object-group root: the group's live binding list and each member's own rest value. */
+  readonly members?: {
+    readonly group: AnimationObjectGroupLike;
+    readonly list: readonly PropertyBindingLike[];
+    readonly originals: Map<PropertyBindingLike, AnimationValue | undefined>;
+  };
+};
+const SHARED_ROOT = Symbol("shared-root");
 
 export class AnimationMixer {
   readonly target: AnimationTarget | undefined;
@@ -115,15 +152,325 @@ export class AnimationMixer {
   private warnedEmptyUpdate = false;
   private updateDepth = 0;
   private inertialTransition: { from: AnimationAction; to: AnimationAction; elapsed: number; halfLife: number } | undefined;
+  private readonly options: AnimationMixerOptions;
+  private readonly root: AnimationActionRoot | undefined;
+  private readonly actionCache = new Map<AnimationClip, Map<AnimationActionRoot | typeof SHARED_ROOT, AnimationAction>>();
+  private readonly rootBindings = new Map<AnimationActionRoot, Map<string, RootBinding>>();
+  /**
+   * Seconds this mixer has advanced, scaled by `timeScale`. `action.startAt(time)` is measured
+   * against it.
+   *
+   * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * mixer.update(0.25);
+   * console.log(mixer.time); // 0.25
+   */
+  time = 0;
 
-  constructor(target?: AnimationTarget, private readonly options: AnimationMixerOptions = {}) {
+  constructor(target?: AnimationTarget, options: AnimationMixerOptions = {}) {
     this.target = target;
+    const { root, ...rest } = options;
+    this.options = rest;
+    this.root = root;
+  }
+
+  /**
+   * Returns the action that plays `clip` on `root` (default: the mixer's root or target), creating
+   * and registering it on first use. The same clip and root always give the same action, so state
+   * such as weight and loop mode persists. A clip name is looked up in `root.animations`.
+   * The action starts stopped: call `play()`. A clip made with `makeClipAdditive` gets an
+   * additive action unless `blendMode` says otherwise.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * declare const armNode: { name: string };
+   * const wave = mixer.clipAction(waveClip, armNode); // animates only the arm sub-tree
+   * wave.setLoop("once").play();
+   */
+  clipAction(clip: AnimationClip | string, root?: AnimationActionRoot, blendMode?: AnimationBlendMode): AnimationAction {
+    this.assertAlive();
+    const resolved = this.resolveClip(clip, root);
+    if (!resolved) throw new Error(`AnimationMixer.clipAction: no clip named "${String(clip)}" on the root's animations.`);
+    const key = this.rootKey(root);
+    let byRoot = this.actionCache.get(resolved);
+    const cached = byRoot?.get(key);
+    if (cached) return cached;
+    const action = new AnimationAction(resolved);
+    action.blendMode = blendMode ?? (isClipAdditive(resolved) ? "additive" : "normal");
+    if (!byRoot) {
+      byRoot = new Map();
+      this.actionCache.set(resolved, byRoot);
+    }
+    byRoot.set(key, action);
+    this.actions.push(action);
+    actionOwnership.set(action, { mixer: this, root: key === SHARED_ROOT ? undefined : root });
+    this.warnedEmptyUpdate = false;
+    return action;
+  }
+
+  /**
+   * The action `clipAction(clip, root)` would return, or `undefined` when it was never created.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * declare const armNode: { name: string };
+   * mixer.existingAction(waveClip, armNode)?.stop();
+   */
+  existingAction(clip: AnimationClip | string, root?: AnimationActionRoot): AnimationAction | undefined {
+    const resolved = this.resolveClip(clip, root);
+    return resolved ? this.actionCache.get(resolved)?.get(this.rootKey(root)) : undefined;
+  }
+
+  /**
+   * The root object passed as `options.root`, if any.
+   *
+   * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * const root = mixer.getRoot();
+   */
+  getRoot(): AnimationActionRoot | undefined {
+    return this.root;
+  }
+
+  /**
+   * Stops every action and gives each root-bound property its own value back.
+   *
+   * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * mixer.stopAllAction();
+   */
+  stopAllAction(): this {
+    this.assertAlive();
+    for (const action of this.actions) action.stop();
+    for (const bindings of this.rootBindings.values()) for (const entry of bindings.values()) this.releaseBinding(entry);
+    return this;
+  }
+
+  /**
+   * Rewinds the mixer and all its actions to zero, then advances by `seconds` (scaled by
+   * `timeScale`, like `update`). Use it to jump to an absolute time, for example when scrubbing.
+   *
+   * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * mixer.setTime(1.5);
+   */
+  setTime(seconds: number): this {
+    this.assertAlive();
+    if (!Number.isFinite(seconds)) throw new Error("AnimationMixer.setTime: seconds must be finite.");
+    this.time = 0;
+    for (const action of this.actions) action.time = 0;
+    this.update(seconds);
+    return this;
+  }
+
+  /**
+   * Stops and forgets every action created for `clip`, on every root.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * mixer.uncacheClip(waveClip);
+   */
+  uncacheClip(clip: AnimationClip): void {
+    this.assertAlive();
+    const byRoot = this.actionCache.get(clip);
+    if (!byRoot) return;
+    for (const action of byRoot.values()) this.forgetAction(action);
+    this.actionCache.delete(clip);
+    this.releaseIdleRoots();
+  }
+
+  /**
+   * Stops and forgets every action bound to `root`, restores the properties they drove and drops
+   * the property bindings held for that root. Call it before discarding an animated object.
+   *
+   * @example
+   * import { AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const armNode: { name: string };
+   * mixer.uncacheRoot(armNode);
+   */
+  uncacheRoot(root: AnimationActionRoot): void {
+    this.assertAlive();
+    const key = this.rootKey(root);
+    for (const [clip, byRoot] of this.actionCache) {
+      const action = byRoot.get(key);
+      if (!action) continue;
+      this.forgetAction(action);
+      byRoot.delete(key);
+      if (byRoot.size === 0) this.actionCache.delete(clip);
+    }
+    const bindings = this.rootBindings.get(root);
+    if (bindings) {
+      for (const entry of bindings.values()) {
+        this.releaseBinding(entry);
+        entry.binding.unbind();
+      }
+      this.rootBindings.delete(root);
+    }
+  }
+
+  /**
+   * Stops and forgets the one action for `clip` on `root`.
+   *
+   * @example
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * declare const armNode: { name: string };
+   * mixer.uncacheAction(waveClip, armNode);
+   */
+  uncacheAction(clip: AnimationClip, root?: AnimationActionRoot): void {
+    this.assertAlive();
+    const byRoot = this.actionCache.get(clip);
+    const key = this.rootKey(root);
+    const action = byRoot?.get(key);
+    if (!byRoot || !action) return;
+    this.forgetAction(action);
+    byRoot.delete(key);
+    if (byRoot.size === 0) this.actionCache.delete(clip);
+    this.releaseIdleRoots();
+  }
+
+  /** Gives every property of a root that no playing action drives any more its own value back. */
+  private releaseIdleRoots(): void {
+    if (this.rootBindings.size === 0) return;
+    const driven = new Set<AnimationActionRoot | undefined>();
+    for (const action of this.actions) {
+      if (action.playing) driven.add(actionOwnership.get(action)?.root ?? this.root);
+    }
+    for (const [root, bindings] of this.rootBindings) {
+      if (driven.has(root)) continue;
+      for (const entry of bindings.values()) this.releaseBinding(entry);
+    }
+  }
+
+  private rootKey(root: AnimationActionRoot | undefined): AnimationActionRoot | typeof SHARED_ROOT {
+    return root === undefined || root === this.root ? SHARED_ROOT : root;
+  }
+
+  private resolveClip(clip: AnimationClip | string, root: AnimationActionRoot | undefined): AnimationClip | undefined {
+    if (typeof clip !== "string") return clip;
+    const owner = (root ?? this.root) as { readonly animations?: unknown } | undefined;
+    const clips = Array.isArray(owner?.animations) ? owner.animations as readonly AnimationClip[] : [];
+    return clips.find(candidate => candidate?.name === clip);
+  }
+
+  private forgetAction(action: AnimationAction): void {
+    action.stop();
+    const index = this.actions.indexOf(action);
+    if (index >= 0) this.actions.splice(index, 1);
+    for (const layer of this.layers) {
+      const member = layer.actions.indexOf(action);
+      if (member >= 0) layer.actions.splice(member, 1);
+    }
+    if (this.inertialTransition && (this.inertialTransition.from === action || this.inertialTransition.to === action)) {
+      this.inertialTransition = undefined;
+    }
+    actionOwnership.delete(action);
+  }
+
+  private releaseBinding(entry: RootBinding): void {
+    if (!entry.active) return;
+    entry.active = false;
+    if (entry.members) {
+      // Every member gets its own value back, not the first member's.
+      const { group, list, originals } = entry.members;
+      for (const binding of list.slice(group.nCachedObjects_)) {
+        const original = binding ? originals.get(binding) : undefined;
+        if (original !== undefined) binding.setValue(cloneAnimationValue(original));
+      }
+      originals.clear();
+      return;
+    }
+    if (entry.original !== undefined) entry.binding.setValue(cloneAnimationValue(entry.original));
+  }
+
+  private writeRoot(root: AnimationActionRoot, accumulators: ReadonlyMap<string, TargetAccumulator> | undefined): void {
+    let bindings = this.rootBindings.get(root);
+    if (!bindings) {
+      if (!accumulators || accumulators.size === 0) return;
+      bindings = new Map();
+      this.rootBindings.set(root, bindings);
+    }
+    if (accumulators) {
+      for (const [path, accumulator] of accumulators) {
+        let entry = bindings.get(path);
+        if (!entry) {
+          const group = "isAnimationObjectGroup" in root && root.isAnimationObjectGroup ? root as AnimationObjectGroupLike : undefined;
+          entry = {
+            binding: resolveRootBinding(root as PropertyBindingNode | AnimationObjectGroupLike, path), original: undefined, active: false,
+            ...(group ? { members: { group, list: group.subscribe_(path), originals: new Map() } } : {})
+          };
+          bindings.set(path, entry);
+        }
+        if (entry.members) {
+          // One binding per member of the group: each blends against, and later returns to, its
+          // own rest value. Members added while playing join on the next update.
+          const { group, list, originals } = entry.members;
+          for (const binding of list.slice(group.nCachedObjects_)) {
+            if (!binding) continue;
+            if (!originals.has(binding)) {
+              const current = binding.getValue();
+              originals.set(binding, current === undefined ? undefined : cloneAnimationValue(current));
+            }
+            try {
+              binding.setValue(finalizeRootBlend(accumulator, originals.get(binding)));
+            } catch (error) {
+              this.applyErrors.push({ target: path, message: error instanceof Error ? error.message : String(error) });
+            }
+          }
+          entry.active = true;
+          continue;
+        }
+        if (!entry.active) {
+          // The value the object holds while no action drives it: the rest value. It is read again
+          // each time the property goes from idle to driven, so edits made in between are kept.
+          const current = entry.binding.getValue();
+          entry.original = current === undefined ? undefined : cloneAnimationValue(current);
+          if (current === undefined && !("isAnimationObjectGroup" in root)) {
+            // No such node or property under this root. Reported every update through
+            // snapshot().applyErrors, so a track that animates nothing is visible.
+            this.applyErrors.push({ target: path, message: `No property "${path}" under the animation root; the track is not applied.` });
+            continue;
+          }
+        }
+        try {
+          entry.binding.setValue(finalizeRootBlend(accumulator, entry.original));
+          entry.active = true;
+        } catch (error) {
+          this.applyErrors.push({ target: path, message: error instanceof Error ? error.message : String(error) });
+        }
+      }
+    }
+    for (const [path, entry] of bindings) {
+      if (entry.active && !accumulators?.has(path)) this.releaseBinding(entry);
+    }
   }
 
   play(clip: AnimationClip): AnimationAction {
     this.assertAlive();
     const action = new AnimationAction(clip).play();
     this.actions.push(action);
+    actionOwnership.set(action, { mixer: this, root: undefined });
     this.warnedEmptyUpdate = false;
     return action;
   }
@@ -138,6 +485,7 @@ export class AnimationMixer {
       return;
     }
     this.actions.push(action);
+    if (!actionOwnership.has(action)) actionOwnership.set(action, { mixer: this, root: undefined });
     this.warnedEmptyUpdate = false;
   }
 
@@ -231,7 +579,9 @@ export class AnimationMixer {
         throw new Error(`AnimationMixer.update: layer "${layer.name}" weight is invalid; call AnimationLayer.setWeight with a finite non-negative value.`);
       }
     }
+    this.time += delta * this.timeScale;
     if (this.actions.length === 0) {
+      this.releaseIdleRoots();
       if (!this.warnedEmptyUpdate) {
         this.warnedEmptyUpdate = true;
         console.warn("AnimationMixer.update: no actions are registered; returning no events and applying no values.");
@@ -242,6 +592,7 @@ export class AnimationMixer {
     const events: AnimationEvent[] = [];
     const accumulators = new Map<string, TargetAccumulator>();
     const motion = new Map<string, TargetAccumulator>();
+    const rooted = new Map<AnimationActionRoot, Map<string, TargetAccumulator>>();
     let motionSample: RootMotionSample | undefined;
     for (const action of this.actions) {
       const previousTime = action.time;
@@ -264,7 +615,8 @@ export class AnimationMixer {
         continue;
       }
       const rootMotionTarget = this.options.rootMotionTrack ?? "root.position";
-      if (this.options.applyRootMotion && action.weight > 0 && action.clip.tracks.some(track => track.target === rootMotionTarget)) {
+      const weight = action.getEffectiveWeight();
+      if (this.options.applyRootMotion && weight > 0 && action.clip.tracks.some(track => track.target === rootMotionTarget)) {
         const looping = action.loopMode === "repeat" && action.clip.duration > 0;
         const end = looping ? previousTime + action.lastPlaybackDelta : action.time;
         const reverse = looping && end < previousTime;
@@ -283,18 +635,30 @@ export class AnimationMixer {
         motionSample = sample;
         for (const layer of this.layersForAction(action)) {
           if (layer.capturesTarget(rootMotionTarget)) {
-            blendInto(motion, rootMotionTarget, "vector3", sample.delta, action.weight * layer.weight, layer.additive);
+            blendInto(motion, rootMotionTarget, "vector3", sample.delta, weight * layer.weight, layer.additive);
           }
         }
       }
       if (!action.playing) continue;
+      const endings = action.getCurveEndings();
+      const additive = action.blendMode === "additive";
+      const ownRoot = actionOwnership.get(action)?.root;
+      let sink = accumulators;
+      if (ownRoot !== undefined) {
+        let own = rooted.get(ownRoot);
+        if (!own) {
+          own = new Map();
+          rooted.set(ownRoot, own);
+        }
+        sink = own;
+      }
       for (const track of action.clip.tracks) {
         const sample = this.options.applyRootMotion && this.options.consumeRootMotionTrack && track.target === rootMotionTarget
           ? track.sample(0)
-          : track.sample(action.time);
+          : track.sample(action.time, endings);
         for (const layer of this.layersForAction(action)) {
           if (layer.capturesTarget(track.target)) {
-            blendInto(accumulators, track.target, track.valueType, sample, action.weight * layer.weight, layer.additive);
+            blendInto(sink, track.target, track.valueType, sample, weight * layer.weight, layer.additive || additive);
           }
         }
       }
@@ -323,6 +687,12 @@ export class AnimationMixer {
           target,
           message: error instanceof Error ? error.message : String(error)
         });
+      }
+    }
+    if (this.root !== undefined) this.writeRoot(this.root, accumulators);
+    if (rooted.size > 0 || this.rootBindings.size > 0) {
+      for (const root of new Set([...rooted.keys(), ...this.rootBindings.keys()])) {
+        if (root !== this.root) this.writeRoot(root, rooted.get(root));
       }
     }
     for (const event of events) {
@@ -464,7 +834,8 @@ export class AnimationMixer {
         target: mixerTarget(this.target),
         layers,
         inertialTransition,
-        warnedEmptyUpdate: this.warnedEmptyUpdate
+        warnedEmptyUpdate: this.warnedEmptyUpdate,
+        ...(this.time !== 0 ? { time: this.time } : {})
       }
     };
     this.prepareRestore(serialized);
@@ -501,6 +872,7 @@ export class AnimationMixer {
       elapsed: plan.transition.elapsed, halfLife: plan.transition.halfLife
     } : undefined;
     this.warnedEmptyUpdate = plan.warnedEmptyUpdate;
+    this.time = plan.time;
     return this;
   }
 
@@ -527,8 +899,11 @@ export class AnimationMixer {
     let layerStates: unknown[] | undefined;
     let transition: MixerRestorePlan["transition"] = null;
     let warnedEmptyUpdate = false;
+    let time = 0;
     if (versioned) {
-      const state = mixerRecord(snapshot.state, "state", ["version", "options", "target", "layers", "inertialTransition", "warnedEmptyUpdate"]);
+      const stateKeys = ["version", "options", "target", "layers", "inertialTransition", "warnedEmptyUpdate"];
+      const state = mixerRecord(snapshot.state, "state", [...stateKeys, "time"], stateKeys);
+      if ("time" in state) time = mixerNumber(state.time, "time");
       if (state.version !== 1) throw new Error("AnimationMixer.restore: unsupported state version.");
       if (JSON.stringify(mixerReadOptions(state.options)) !== JSON.stringify(mixerOptions(this.options))) {
         throw new Error("AnimationMixer.restore: mixer options do not match.");
@@ -591,7 +966,7 @@ export class AnimationMixer {
       if (typeof record.target !== "string" || typeof record.message !== "string") throw new Error("AnimationMixer.restore: invalid apply error.");
       return { target: record.target, message: record.message };
     });
-    return { timeScale, actions, layers, values, applyErrors, transition, warnedEmptyUpdate };
+    return { timeScale, actions, layers, values, applyErrors, transition, warnedEmptyUpdate, time };
   }
 
   dispose(): void {
@@ -602,6 +977,9 @@ export class AnimationMixer {
     this.eventListeners.clear();
     this.playbackListeners.clear();
     this.inertialTransition = undefined;
+    this.actionCache.clear();
+    for (const bindings of this.rootBindings.values()) for (const entry of bindings.values()) entry.binding.unbind();
+    this.rootBindings.clear();
     this.disposed = true;
   }
 
@@ -653,6 +1031,7 @@ type MixerRestorePlan = {
   applyErrors: AnimationApplyError[];
   transition: { from: number; to: number; elapsed: number; halfLife: number } | null;
   warnedEmptyUpdate: boolean;
+  time: number;
 };
 
 function rejectMixerNegativeZero(value: unknown): void {
@@ -875,6 +1254,96 @@ function finalizeTargetBlend(accumulator: TargetAccumulator): AnimationValue {
     return base;
   }
   return applyAdditive(accumulator.type, base, accumulator.additive);
+}
+
+/** glTF track property names and the scene-node properties they mean. */
+const PROPERTY_ALIASES: Readonly<Record<string, string>> = { translation: "position", rotation: "quaternion", weights: "morphTargetInfluences" };
+
+/**
+ * Finds the property a track drives under a root. Tried in order, the first that resolves wins:
+ * the track name as written; the same with a glTF property name mapped to the scene-node property
+ * (`translation` to `position`, `rotation` to `quaternion`, `weights` to `morphTargetInfluences`);
+ * then both again with everything before the last `.` taken as the literal node name, for names
+ * that contain a path delimiter such as `mixamorig:Hips`.
+ */
+function resolveRootBinding(root: PropertyBindingNode | AnimationObjectGroupLike, path: string): PropertyBindingLike {
+  const standard = PropertyBinding.create(root, path);
+  if ("isAnimationObjectGroup" in root && root.isAnimationObjectGroup) return standard;
+  const node = root as PropertyBindingNode;
+  const resolves = (binding: PropertyBindingLike): boolean => {
+    try { return binding.getValue() !== undefined; } catch { return false; }
+  };
+  if (resolves(standard)) return standard;
+  const attempts: (() => PropertyBindingLike | undefined)[] = [];
+  const withAlias = (base: PropertyBindingNode, track: string): PropertyBindingLike | undefined => {
+    const parsed = parseTrackName(track);
+    const alias = PROPERTY_ALIASES[parsed.propertyName];
+    return alias === undefined || parsed.objectName !== undefined ? undefined : new PropertyBinding(base, track, { ...parsed, propertyName: alias });
+  };
+  attempts.push(() => withAlias(node, path));
+  const lastDot = path.lastIndexOf(".");
+  if (lastDot > 0) {
+    const literalName = path.slice(0, lastDot);
+    const property = `.${path.slice(lastDot + 1)}`;
+    const literal = findNodeByExactName(node, literalName);
+    if (literal) {
+      attempts.push(() => new PropertyBinding(literal, property));
+      attempts.push(() => withAlias(literal, property));
+    }
+  }
+  for (const attempt of attempts) {
+    let candidate: PropertyBindingLike | undefined;
+    try { candidate = attempt(); } catch { candidate = undefined; }
+    if (candidate && resolves(candidate)) return candidate;
+  }
+  return standard;
+}
+
+function findNodeByExactName(root: PropertyBindingNode, name: string): PropertyBindingNode | undefined {
+  const pending: PropertyBindingNode[] = [root, ...(root.skeleton?.bones ?? [])];
+  const seen = new Set<PropertyBindingNode>();
+  while (pending.length) {
+    const candidate = pending.pop()!;
+    if (seen.has(candidate)) continue;
+    seen.add(candidate);
+    if (candidate.name === name) return candidate;
+    for (const child of candidate.children ?? []) pending.push(child);
+  }
+  return undefined;
+}
+
+/**
+ * Root-bound finalization: where the normal-blended actions weigh less than 1 in total, the
+ * object's own value fills the rest, and additive actions are added on top of that.
+ */
+function finalizeRootBlend(accumulator: TargetAccumulator, original: AnimationValue | undefined): AnimationValue {
+  const rest = original !== undefined && sameShape(accumulator.type, original) ? original : undefined;
+  let base: AnimationValue;
+  if (accumulator.base) {
+    const weight = accumulator.base.weight;
+    if (weight < 1 && rest !== undefined && sameLength(rest, accumulator.base.value)) {
+      const mixed: WeightedAccumulator = { value: cloneAnimationValue(rest), weight: 1 - weight, type: accumulator.type };
+      blendBase(mixed, accumulator.type, accumulator.base.value, weight);
+      base = finalizeBaseBlend(mixed);
+    } else {
+      base = finalizeBaseBlend(accumulator.base);
+    }
+  } else if (rest !== undefined && sameLength(rest, accumulator.additive!)) {
+    base = cloneAnimationValue(rest);
+  } else {
+    base = additiveNeutral(accumulator.type, accumulator.additive!);
+  }
+  return accumulator.additive === undefined ? base : applyAdditive(accumulator.type, base, accumulator.additive);
+}
+
+function sameShape(type: string, value: AnimationValue): boolean {
+  if (type === "scalar") return typeof value === "number";
+  if (type === "boolean" || type === "string") return typeof value === type;
+  return Array.isArray(value);
+}
+
+function sameLength(a: AnimationValue, b: AnimationValue): boolean {
+  return !Array.isArray(a) || (Array.isArray(b) && a.length === b.length);
 }
 
 function finalizeBaseBlend(accumulator: WeightedAccumulator): AnimationValue {

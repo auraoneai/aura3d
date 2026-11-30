@@ -431,6 +431,8 @@ function computeLivePhysicalMapFeatures<T extends PhysicalFeatureSet>(
     }
     return { ...ext, maps: [...slots], mapUvSets, bits };
   });
+  // r187 parity (s04): `u_flatShading = 1` selects the flat-normal variant, as it does for default-feature materials.
+  if (source.getParameter("u_flatShading") === 1) return { ...record, maps, extensions, flatShading: true };
   return { ...record, maps, extensions };
 }
 

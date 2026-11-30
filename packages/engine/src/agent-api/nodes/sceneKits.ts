@@ -7,7 +7,7 @@ import { createSceneKitsWithGames, makeSceneKitWithGames } from "./sceneKitsCore
 export { prd02KitLighting } from "./sceneKitsCore.js";
 
 // Defer access to `games` until all cyclic modules have initialized.
-export const sceneKits = lazyNamespace(() => createSceneKitsWithGames(games));
+export const sceneKits = /* @__PURE__ */ lazyNamespace(() => createSceneKitsWithGames(games));
 
 export function makeSceneKit(id: AuraSceneKitId, options: AuraSceneKitCustomizeOptions = {}): AuraSceneKit {
   return makeSceneKitWithGames(games, id, options);

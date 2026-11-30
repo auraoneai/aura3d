@@ -209,9 +209,10 @@ describe("EnvironmentCache", () => {
       neutral: () => { throw new Error("cpu prefilter must not run on the floor"); }
     };
     const cache = new EnvironmentCache(new MockRenderDevice(), throwingFactory);
-    const probe = cache.neutral("medium"); // medium environmentSize = 256
+    const probe = cache.neutral("medium");
     expect(probe.source).toBe("neutral");
-    expect(probe.faceSize).toBe(256);
+    // The floor is one constant radiance, so it is built at the smallest face size on every tier (parity step 3b).
+    expect(probe.faceSize).toBe(64);
     expect(probe.mipCount).toBe(1); // single constant level — the GGX chain yields 5
     // Floor carries the baked room-neutral SH9 verbatim → diffuse parity before/after upgrade
     // (Aura's independent studio, tools/environments/bake-neutral.ts).

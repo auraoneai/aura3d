@@ -3,12 +3,29 @@ import { assertGeometryMorphChannels } from "./MorphChannels.js";
 
 /** The only two UV channels supported by the runtime geometry pipeline. */
 export type UVAtlasDestination = "uvs" | "uv1s";
+/**
+ * The geometry type `buildUVAtlas` takes and returns: a custom geometry spec, with the second UV channel
+ * `uv1s` spelled out because the atlas can write to it.
+ */
 export type UVAtlasGeometry = AuraCustomGeometrySpec & { readonly uv1s?: AuraVec2Attribute };
 
+/**
+ * Settings for `buildUVAtlas`. Only `destination` is required.
+ *
+ * @example
+ * import { buildUVAtlas, type AuraCustomGeometrySpec, type UVAtlasOptions } from "@aura3d/engine/geometry-tools";
+ *
+ * const quad: AuraCustomGeometrySpec = { kind: "aura-custom-geometry", positions: [0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0], indices: [0, 1, 2, 0, 2, 3] };
+ * // A 256 x 256 lightmap layout in the second UV channel, 64 pixels per unit, 4 empty pixels around charts.
+ * const options: UVAtlasOptions = { destination: "uv1s", width: 256, height: 256, texelDensity: 64, gutter: 4 };
+ * const lightmapUVs = buildUVAtlas(quad, options).geometry.uv1s;
+ */
 export interface UVAtlasOptions {
   /** The caller must choose a channel; an existing channel is never replaced implicitly. */
   readonly destination: UVAtlasDestination;
+  /** Atlas width in pixels, an integer from 1 to 16384. Default 1024. */
   readonly width?: number;
+  /** Atlas height in pixels, an integer from 1 to 16384. Default 1024. */
   readonly height?: number;
   /** Requested pixels per world unit in the local coordinates of the geometry. */
   readonly texelDensity?: number;
@@ -16,10 +33,21 @@ export interface UVAtlasOptions {
   readonly gutter?: number;
   /** Edges expressed as pairs of original vertex indices that must separate charts. */
   readonly seams?: readonly (readonly [number, number])[];
+  /**
+   * Set `true` to replace UVs the geometry already has in the destination channel. Without it, a geometry
+   * whose destination channel is filled is rejected.
+   */
   readonly overwrite?: boolean;
+  /** Largest input accepted, in triangles. Default 16384, at most 65536. */
   readonly maxTriangles?: number;
+  /** Largest number of charts allowed. Default 4096, at most 8192. */
   readonly maxCharts?: number;
+  /**
+   * Largest number of output vertices allowed, counting those duplicated along seams. Default and maximum
+   * 196608.
+   */
   readonly maxVertices?: number;
+  /** Largest number of triangles in one chart; a larger flat area is split. Default 256, at most 1024. */
   readonly maxChartTriangles?: number;
   /** Maximum out-of-plane displacement, in local geometry units. */
   readonly planeTolerance?: number;
@@ -51,19 +79,30 @@ export interface UVAtlasOptions {
    * bounds total work across charts.
    */
   readonly maxOverlapChecks?: number;
+  /** Aborting this signal stops the work: the call then throws an error whose `code` is `"CANCELLED"`. */
   readonly signal?: AbortSignal;
   /** Invoked as faces are processed; it may abort the supplied signal. */
   readonly onProgress?: (completedTriangles: number, totalTriangles: number) => void;
 }
 
+/** A rectangle in the atlas, in whole pixels. */
 export interface UVAtlasRect {
+  /** Left edge, in pixels from the atlas origin. */
   readonly x: number;
+  /** Edge nearest the atlas origin on the vertical axis, in pixels. */
   readonly y: number;
+  /** Width in pixels. */
   readonly width: number;
+  /** Height in pixels. */
   readonly height: number;
 }
 
+/**
+ * One chart of the atlas: a connected patch of triangles that was flattened as a unit and given its own
+ * rectangle.
+ */
 export interface UVAtlasChart {
+  /** Chart number, counted from 0 in the order charts were found. */
   readonly id: number;
   /** Original triangle numbers, in source index order. */
   readonly triangles: readonly number[];
@@ -71,23 +110,47 @@ export interface UVAtlasChart {
   readonly pixelBounds: UVAtlasRect;
   /** Integer pixel bounds reserved for the chart, surrounded by `gutter` pixels. */
   readonly contentBounds: UVAtlasRect;
+  /** `true` when the chart was turned a quarter turn to fit its rectangle. */
   readonly rotated: boolean;
 }
 
+/** One edge where the UV layout is cut, with the reason for the cut. */
 export interface UVAtlasSeam {
+  /** The edge's two vertex indices in the source geometry. */
   readonly vertices: readonly [number, number];
+  /** Source triangle numbers that use the edge. */
   readonly triangles: readonly number[];
+  /**
+   * `"boundary"`: only one triangle uses the edge. `"explicit"`: the edge was listed in `options.seams`.
+   * `"chart"`: its two triangles ended up in different charts. `"nonmanifold"`: more than two triangles share
+   * it.
+   */
   readonly reason: "boundary" | "explicit" | "chart" | "nonmanifold";
 }
 
+/**
+ * What `buildUVAtlas` returns: the geometry with its new UV channel, the settings that were applied, and the
+ * charts and seams it produced.
+ */
 export interface UVAtlasResult {
+  /**
+   * A copy of the input with the generated UVs in the destination channel. Vertices on seams are duplicated,
+   * so it can have more vertices than the input; triangle order is unchanged.
+   */
   readonly geometry: UVAtlasGeometry;
+  /** Atlas width in pixels that the UVs were laid out for. */
   readonly width: number;
+  /** Atlas height in pixels that the UVs were laid out for. */
   readonly height: number;
+  /** Empty pixels left around each chart. */
   readonly gutter: number;
+  /** Pixels per unit of the geometry's local coordinates. */
   readonly texelDensity: number;
+  /** The channel that received the UVs. */
   readonly destination: UVAtlasDestination;
+  /** Every chart with its triangles and its rectangle in the atlas. */
   readonly charts: readonly UVAtlasChart[];
+  /** Every edge where the layout is cut, including the open borders of the mesh. */
   readonly seams: readonly UVAtlasSeam[];
   /** For each output vertex, the corresponding original vertex. */
   readonly vertexRemap: Uint32Array;
@@ -141,6 +204,27 @@ const MAX_QUANTIZATION_RELATIVE_ERROR = 0.01;
  * Triangle order is unchanged, so groups and draw ranges remain valid. Seam
  * vertices are duplicated; source attributes and morphs are copied, never
  * modified in place. The result owns its arrays and does not own GPU resources.
+ *
+ * Triangles are neighbours only when they share vertex indices, so weld a mesh that repeats its vertices
+ * first or every triangle becomes its own chart. The generated UVs are pixel positions divided by the atlas
+ * size, so they lie in `0..1`. Failures throw an error named `UVAtlasError` whose `code` is
+ * `"INVALID_INPUT"`, `"CAPACITY"` (for example when the charts do not fit the atlas at the requested density)
+ * or `"CANCELLED"`.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { buildUVAtlas, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * // Two faces of a box that share the edge between vertices 1 and 2.
+ * const corner: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, -1, 1, 1, -1],
+ *   indices: [0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2]
+ * };
+ * const atlas = buildUVAtlas(corner, { destination: "uvs", width: 64, height: 64, texelDensity: 16 });
+ * console.log(atlas.charts.length); // 2: one chart per flat face, cut along the shared edge
+ * // The atlas geometry has 8 vertices: the two on the shared edge exist once per chart.
+ * const node = geometry.custom(atlas.geometry, { material: material.pbr({ color: "#ffffff" }) });
  */
 export function buildUVAtlas(input: UVAtlasGeometry, options: UVAtlasOptions): UVAtlasResult {
   if (!input || typeof input !== "object") invalid("geometry is required");

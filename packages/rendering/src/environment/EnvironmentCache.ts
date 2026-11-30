@@ -53,6 +53,14 @@ interface CacheFlight {
 }
 
 const NEUTRAL_TAG = "__neutral__";
+/**
+ * Face size of the synchronous neutral floor. The floor is one constant radiance in every texel of every face, so its
+ * resolution carries no information: a lookup in any direction at any roughness returns that radiance. It was built at
+ * the tier's environment size (512 at `high`: six 512 x 512 half-float faces, 12.6 MB encoded on the main thread, copied
+ * and uploaded before the first frame, and kept for the life of the cache). The smallest face the probe contract allows
+ * holds the same picture in 196 KB. The baked preset that replaces the floor after the first frame keeps its own size.
+ */
+const NEUTRAL_FLOOR_FACE_SIZE = 64;
 
 function keyId(key: EnvironmentCacheKey): string {
   const source = key.url !== undefined ? ["url", key.url] : ["preset", key.preset ?? NEUTRAL_TAG];
@@ -204,7 +212,7 @@ export class EnvironmentCache {
       existing.refs += 1;
       return existing.probe;
     }
-    const probe = buildNeutralFloorProbe(QUALITY_TIERS[tier].environmentSize);
+    const probe = buildNeutralFloorProbe(NEUTRAL_FLOOR_FACE_SIZE);
     this.neutralEntries.set(tier, { key: NEUTRAL_TAG, probe, refs: 1, touched: ++this.clock, reusable: true, tier });
     return probe;
   }

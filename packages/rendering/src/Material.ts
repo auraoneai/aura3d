@@ -76,6 +76,12 @@ export interface RenderState {
    * `OES_draw_buffers_indexed` and refuses them without it.
    */
   readonly colorAttachments?: readonly (RenderColorAttachmentState | undefined)[];
+  /**
+   * Faces culled when this material is drawn into a shadow map (three.js `Material.shadowSide`): `"back"` casts with
+   * the front faces, `"front"` with the back faces, `"none"` with both. Unset: the shadow pass uses `cullMode`, as
+   * before. Read only by depth passes that render shadow casters (`DepthPassOptions.shadowCasterSide`).
+   */
+  readonly shadowCullMode?: CullMode;
 }
 
 /** True when a state uses command-state fields beyond the base material set. */
@@ -171,6 +177,23 @@ export function isIdenticalFrozenTextureBinding(current: RecursiveUniformValue |
     && Object.isFrozen(next.scale);
 }
 
+/**
+ * The base of every material: the key of a shader program in the renderer's shader library, a render
+ * state (depth test and write on, back-face culling and no blending by default) and named uniform
+ * parameters. `setParameter` stores a copy of the value and `getParameter` returns a copy. Subclasses
+ * such as `PBRMaterial` fill these in; construct this class directly only for a shader you registered
+ * yourself. After `dispose()` every parameter call throws.
+ *
+ * @example
+ * ```ts
+ * import { Material } from "@aura3d/engine/renderer";
+ *
+ * const material = new Material({ shaderKey: "my-shader", parameters: { u_tint: [1, 0, 0, 1] } });
+ * material.setParameter("u_tint", [0, 1, 0, 1]);
+ * console.log(material.name, material.getParameter("u_tint")); // "my-shader" [0, 1, 0, 1]
+ * console.log(material.renderState.cullMode); // "back"
+ * ```
+ */
 export class Material<TUniform extends RecursiveUniformValue = UniformValue> {
   public disposed = false;
   public readonly name: string;

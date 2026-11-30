@@ -15,7 +15,9 @@ export interface RumbleOptions {
   readonly weak?: number;
 }
 
+/** Overrides for {@link createRumbleDriver}; all optional. Tests inject them, and a settings screen supplies `enabled`. */
 export interface RumbleDriverDeps {
+  /** Object whose `vibrate` is used for phone vibration. Default the global `navigator`. */
   readonly navigatorLike?: NavigatorVibrateLike;
   /** First capable gamepad actuator (default: first getGamepads() entry's vibrationActuator). */
   readonly actuator?: () => GamepadRumbleActuatorLike | null | undefined;
@@ -23,6 +25,21 @@ export interface RumbleDriverDeps {
   readonly enabled?: () => boolean;
 }
 
+/**
+ * Returns a function that vibrates the first gamepad with a rumble actuator, or the phone through
+ * `navigator.vibrate` when there is none. Each call returns `{ via }` naming the route chosen: `"gamepad-rumble"`,
+ * `"navigator-vibrate"` or `"none"`. The vibration itself starts asynchronously and its outcome is not reported.
+ * One intensity is used: `strong` if given, otherwise `weak`, otherwise 1.
+ * @example
+ * ```ts
+ * import { createRumbleDriver } from "@aura3d/engine/game";
+ *
+ * const settings = { vibration: true };
+ * const rumble = createRumbleDriver({ enabled: () => settings.vibration });
+ * const result = rumble({ ms: 80, strong: 0.7 });
+ * if (result) console.log(result.via); // "gamepad-rumble", "navigator-vibrate" or "none"
+ * ```
+ */
 export function createRumbleDriver(deps: RumbleDriverDeps = {}) {
   const navigatorLike = deps.navigatorLike ?? (typeof navigator !== "undefined" ? (navigator as NavigatorVibrateLike) : undefined);
   const actuatorOf =

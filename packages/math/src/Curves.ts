@@ -64,6 +64,8 @@ export { ArcCurve } from "./curves/ArcCurve.js";
 export { CurvePath } from "./curves/CurvePath.js";
 export { Path } from "./curves/Path.js";
 export { Shape } from "./curves/Shape.js";
+export { ShapePath } from "./curves/ShapePath.js";
+export { CatmullRom, CubicBezier, QuadraticBezier } from "./curves/Interpolations.js";
 export { NURBSCurve } from "./curves/NURBSCurve.js";
 export type { RationalControlPoint, RationalParameterRange, NURBSCurveOptions } from "./curves/NURBSCurve.js";
 export { NURBSSurface } from "./curves/NURBSSurface.js";

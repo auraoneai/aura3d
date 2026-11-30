@@ -128,13 +128,57 @@ export type {
 
 export * as productionRendering from "@aura3d/rendering";
 
+/**
+ * The two glTF pipeline functions of the asset package, grouped under one name: load a model into
+ * renderer-ready resources, and summarise a parsed asset.
+ */
 export const productionAssets = {
+  /**
+   * Summarise a parsed glTF asset without touching the GPU: mesh, primitive, material, texture, animation
+   * and skin counts, the extensions it uses and a list of warnings. `assetId` and `assetName` are copied
+   * into the result.
+   *
+   * @example
+   * ```ts
+   * import { loadGltfScene, productionAssets } from "@aura3d/engine/renderer";
+   *
+   * const scene = await loadGltfScene("/models/chair.glb");
+   * const metadata = productionAssets.createProductionGLTFRenderMetadata(scene.asset, "chair", "Office chair");
+   * console.log(metadata.meshCount, metadata.hasAnimation, metadata.warnings.map((warning) => warning.code));
+   * ```
+   */
   createProductionGLTFRenderMetadata,
+  /**
+   * Fetch and parse a glTF or GLB file and build its geometries, materials and textures, a render source
+   * and a camera framing the model. Asynchronous; rejects when the file cannot be loaded or needs a decoder
+   * that is turned off. The caller owns the result and must call `dispose()` (or `disposeAsync()`) on it.
+   *
+   * @example
+   * ```ts
+   * import { productionAssets } from "@aura3d/engine/renderer";
+   * import type { Renderer } from "@aura3d/engine/renderer";
+   *
+   * async function drawModel(renderer: Renderer, url: string): Promise<void> {
+   *   const pipeline = await productionAssets.loadProductionGLTFRenderPipeline({ url, assetId: "model", width: 1280, height: 720 });
+   *   renderer.render(pipeline.source, pipeline.camera);
+   *   pipeline.dispose();
+   * }
+   * ```
+   */
   loadProductionGLTFRenderPipeline
 };
 
+/**
+ * The fixed string `"a3d-renderer-production-runtime-sdk"`, naming this part of the SDK for reports that
+ * record which API surface produced them.
+ */
 export const AURA3D_ENGINE_PRODUCTION_PRODUCT_SURFACE = "a3d-renderer-production-runtime-sdk";
 
+/**
+ * Short keys mapped to the ids of the three.js examples this runtime is compared against, such as
+ * `walkCycle: "webgl_animation_walk"`. Snapshots of the animation controller and the physics scene
+ * include it.
+ */
 export const A3D_THREEJS_EXAMPLE_PARITY_TARGETS = {
   keyframes: "webgl_animation_keyframes",
   skinningBlending: "webgl_animation_skinning_blending",
@@ -152,11 +196,20 @@ export interface A3DRendererOptions extends ProductionRuntimeRendererOptions {
   readonly backend?: ProductionRuntimeRendererBackendPreference;
 }
 
+/**
+ * The result of `a3dRenderResult` and of a product viewer's `render()`: `proof` holds the device
+ * diagnostics, feature rows and pixel statistics read back from the frame, and `summary` condenses them.
+ * `summary.pass` is true only for a real GPU frame that drew something and has non-black pixels.
+ */
 export interface A3DRenderResult {
   readonly proof: ProductionRenderProof;
   readonly summary: ReturnType<typeof summarizeProductionProductionProof>;
 }
 
+/**
+ * A frame result without pixel readback: the back end, the device diagnostics, the per-feature support
+ * rows and optional CPU and GPU timing. It has the shape `a3dRenderFrame` returns.
+ */
 export interface A3DFrameRenderResult {
   readonly backend: "webgl2" | "webgpu";
   readonly diagnostics: RenderDeviceDiagnostics;
@@ -164,6 +217,11 @@ export interface A3DFrameRenderResult {
   readonly timing?: NonNullable<RendererFrameResult["timing"]>;
 }
 
+/**
+ * What `a3dRenderResult` renders: a loaded glTF `scene`, optionally an HDR `environment`, extra render
+ * items and lights, shadow and post-processing settings, a `camera` and a `viewport` that overrides the
+ * one passed to the function. `createProductionRenderOptions` builds one.
+ */
 export interface A3DRenderOptions {
   readonly scene: A3DGltfScene;
   readonly environment?: A3DHdrEnvironment;
@@ -211,6 +269,20 @@ function a3dMetadataForRender(scene: A3DGltfScene, environment?: A3DHdrEnvironme
  * Scene-shaped render entry point shared by the viewer/stage builders: builds
  * the `ProductionRendererInput` through the scene's `createRendererInput` and
  * returns the moved proof + summary.
+ *
+ * Synchronous: it reads the frame's pixels back, so it throws on a WebGPU renderer.
+ *
+ * @example
+ * ```ts
+ * import { a3dRenderResult, createProductionRenderOptions } from "@aura3d/engine/renderer";
+ * import type { A3DGltfScene, Renderer } from "@aura3d/engine/renderer";
+ *
+ * function proveFrame(renderer: Renderer, scene: A3DGltfScene): boolean {
+ *   const viewport = { width: 1024, height: 1024 };
+ *   const { summary } = a3dRenderResult(renderer, createProductionRenderOptions({ scene, viewport }), viewport);
+ *   return summary.pass; // false on a mock device or when nothing was drawn
+ * }
+ * ```
  */
 export function a3dRenderResult(renderer: Renderer, input: A3DRenderOptions, viewport: A3DViewport): A3DRenderResult {
   if (renderer.device.kind === "webgpu") {
@@ -234,13 +306,20 @@ export function a3dRenderResult(renderer: Renderer, input: A3DRenderOptions, vie
   return { proof, summary: summarizeProductionProductionProof(proof) };
 }
 
+/** A drawing size in pixels. */
 export interface A3DViewport {
   readonly width: number;
   readonly height: number;
 }
 
+/** Three numbers: a position, a direction or an RGB colour, depending on the field. */
 export type A3DVec3 = readonly [number, number, number];
 
+/**
+ * Options of `createDirectionalLight`. `direction` is the way the light travels (default straight down,
+ * `[0, -1, 0]`); `color` is RGB (default white); `intensity` defaults to 1 and is limited to 0..64;
+ * `castsShadow` defaults to false.
+ */
 export interface A3DDirectionalLightOptions {
   readonly name?: string;
   readonly direction?: A3DVec3;
@@ -249,12 +328,21 @@ export interface A3DDirectionalLightOptions {
   readonly castsShadow?: boolean;
 }
 
+/**
+ * Options of `createStudioLighting`: the `preset` (default `"product"`), a multiplier on every light's
+ * intensity (default 1, limited to 0..16) and whether the key light casts a shadow (default true).
+ */
 export interface A3DStudioLightingOptions {
   readonly preset?: "product" | "inspection" | "softbox";
   readonly intensityScale?: number;
   readonly shadows?: boolean;
 }
 
+/**
+ * Options of `createGroundedStage`: RGBA colours and roughness of the floor and backdrop, whether to add
+ * contact-shadow items (default true) and a backdrop (default true), and the direction of the light the
+ * contact shadow is cast along. `labelPrefix` prefixes the labels of the generated render items.
+ */
 export interface A3DGroundedStageOptions {
   readonly labelPrefix?: string;
   readonly floorColor?: readonly [number, number, number, number];
@@ -267,11 +355,19 @@ export interface A3DGroundedStageOptions {
   readonly shadowLightDirection?: A3DVec3;
 }
 
+/**
+ * Per-frame settings for `A3DGroundedStage.update`: `backgroundBlur` (0..1, default 0.08) raises the
+ * backdrop's roughness and `backgroundVisible: false` sets its environment reflection to zero.
+ */
 export interface A3DGroundedStageSettings {
   readonly backgroundBlur?: number;
   readonly backgroundVisible?: boolean;
 }
 
+/**
+ * Facts about a grounded stage: its label prefix, the height of the floor, how many grounding and
+ * background items it has, and the contact-shadow report when contact shadows are on.
+ */
 export interface A3DGroundedStageDiagnostics {
   readonly labelPrefix: string;
   readonly floorY: number;
@@ -280,6 +376,11 @@ export interface A3DGroundedStageDiagnostics {
   readonly contactShadow?: ContactShadowPassDiagnostics;
 }
 
+/**
+ * A floor and backdrop built around a model by `createGroundedStage`. `renderItems()` returns the items
+ * to add to a frame: `{ shadows: false }` leaves out the floor and contact shadow and
+ * `{ backgroundVisible: false }` leaves out the backdrop. `dispose()` frees the stage's geometry.
+ */
 export interface A3DGroundedStage {
   readonly groundingItems: readonly RenderItem[];
   readonly backgroundItems: readonly RenderItem[];
@@ -290,6 +391,13 @@ export interface A3DGroundedStage {
   dispose(): void;
 }
 
+/**
+ * Options of `createCameraFrame`: the `bounds` to frame, the `viewport`, and a `preset` (default
+ * `"product-hero"`) that sets the field of view and starting angles. `yawRadians` and `pitchRadians` are
+ * added to the preset's angles (the total pitch is limited to plus or minus 1.2). `zoom` is limited to 0.25..4, and
+ * values above 1 move the camera back. `target` shifts the framed point by 5% of the model's largest
+ * extent per unit.
+ */
 export interface A3DCameraFrameOptions {
   readonly bounds: CameraFrameBounds;
   readonly viewport: A3DViewport;
@@ -301,11 +409,20 @@ export interface A3DCameraFrameOptions {
   readonly paddingRatio?: number;
 }
 
+/**
+ * A camera fitted to a model by `createCameraFrame`: the `camera` matrices to pass to a renderer, and
+ * `diagnostics` with the preset, angles, zoom and world-space camera position that were used.
+ */
 export interface A3DCameraFrame {
   readonly camera: CameraLike;
   readonly diagnostics: A3DProductViewerCameraDiagnostics;
 }
 
+/**
+ * Input of `createProductionRenderOptions`: the loaded `scene` and `viewport`, plus the optional pieces
+ * of a studio shot: an HDR environment, a grounded stage, extra render items, lights, a camera or the
+ * options to frame one, and shadow and post-processing settings.
+ */
 export interface A3DProductionSceneOptions {
   readonly scene: A3DGltfScene;
   readonly environment?: A3DHdrEnvironment;
@@ -321,6 +438,22 @@ export interface A3DProductionSceneOptions {
   readonly environmentLighting?: EnvironmentLightingOptions;
 }
 
+/**
+ * Make one directional light in the world-space form a render source takes in `collectedLights`. The
+ * direction is normalized (a zero vector becomes straight down) and the intensity is limited to 0..64.
+ * No scene is needed; the light node behind the entry is created for you.
+ *
+ * @example
+ * ```ts
+ * import { createDirectionalLight } from "@aura3d/engine/renderer";
+ * import type { RenderItem, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * function underSun(items: readonly RenderItem[]): RenderSource {
+ *   const sun = createDirectionalLight({ direction: [-0.4, -1, -0.3], color: [1, 0.96, 0.9], intensity: 3, castsShadow: true });
+ *   return { renderItems: items, collectedLights: [sun] };
+ * }
+ * ```
+ */
 export function createDirectionalLight(options: A3DDirectionalLightOptions = {}): CollectedLight {
   const source = new DirectionalLight(options.name ?? "a3d-production-runtime-directional-light");
   const color = options.color ?? [1, 1, 1];
@@ -330,6 +463,19 @@ export function createDirectionalLight(options: A3DDirectionalLightOptions = {})
   return collectedDirectionalLight(source, options.direction ?? [0, -1, 0], source.castsShadow);
 }
 
+/**
+ * Return a fixed set of directional lights for showing one object: `"product"` and `"inspection"` give a
+ * key, a fill and a rim light, `"softbox"` a key and a fill. Only the key light casts a shadow, and only
+ * when `shadows` is not false.
+ *
+ * @example
+ * ```ts
+ * import { createStudioLighting } from "@aura3d/engine/renderer";
+ *
+ * const lights = createStudioLighting({ preset: "softbox", intensityScale: 2, shadows: false });
+ * console.log(lights.length, lights.map((light) => light.intensity)); // 2 [3.5, 2.08]
+ * ```
+ */
 export function createStudioLighting(options: A3DStudioLightingOptions = {}): readonly CollectedLight[] {
   const scale = clamp(options.intensityScale ?? 1, 0, 16);
   const shadows = options.shadows ?? true;
@@ -355,6 +501,21 @@ export function createStudioLighting(options: A3DStudioLightingOptions = {}): re
   }
 }
 
+/**
+ * Build a floor slab, contact-shadow items and a backdrop sized to `bounds` (a model's bounding box in
+ * world units). The floor sits 0.05 below the lowest point of the bounds. The stage creates its own
+ * geometry and materials; call `dispose()` when the model goes away.
+ *
+ * @example
+ * ```ts
+ * import { createGroundedStage } from "@aura3d/engine/renderer";
+ *
+ * const stage = createGroundedStage({ min: [-1, 0, -1], max: [1, 2, 1] }, { floorColor: [0.1, 0.1, 0.12, 1] });
+ * console.log(stage.floorY, stage.backgroundItems.length); // -0.05 1
+ * const items = stage.renderItems({ backgroundVisible: false }); // floor and contact shadow only
+ * stage.dispose();
+ * ```
+ */
 export function createGroundedStage(bounds: CameraFrameBounds, options: A3DGroundedStageOptions = {}): A3DGroundedStage {
   const labelPrefix = options.labelPrefix ?? "a3d-production-runtime-grounded-stage";
   const width = Math.max(3.8, (bounds.max[0] - bounds.min[0]) * 2.4);
@@ -436,6 +597,24 @@ export function createGroundedStage(bounds: CameraFrameBounds, options: A3DGroun
   };
 }
 
+/**
+ * Compute a perspective camera that fits `bounds` in `viewport`, looking from the preset's angle. The
+ * result is plain matrices, not a scene node: pass `camera` to `Renderer.render`. Call it again when the
+ * viewport, the bounds or the angles change.
+ *
+ * @example
+ * ```ts
+ * import { createCameraFrame } from "@aura3d/engine/renderer";
+ *
+ * const frame = createCameraFrame({
+ *   bounds: { min: [-1, 0, -1], max: [1, 2, 1] },
+ *   viewport: { width: 1280, height: 720 },
+ *   preset: "asset-inspection",
+ *   yawRadians: 0.5
+ * });
+ * console.log(frame.diagnostics.cameraPosition); // where the camera ended up, in world units
+ * ```
+ */
 export function createCameraFrame(options: A3DCameraFrameOptions): A3DCameraFrame {
   const preset = options.preset ?? "product-hero";
   const base = productViewerCameraPreset(preset);
@@ -470,6 +649,27 @@ export function createCameraFrame(options: A3DCameraFrameOptions): A3DCameraFram
   };
 }
 
+/**
+ * Assemble the options for `a3dRenderResult` from the parts of a studio shot. Defaults: the `"product"`
+ * studio lights, shadows on, and a camera made from `cameraFrame` when no `camera` is given. It builds a
+ * plain object and renders nothing.
+ *
+ * @example
+ * ```ts
+ * import { createGroundedStage, createProductionRenderOptions, createStudioLighting } from "@aura3d/engine/renderer";
+ * import type { A3DGltfScene } from "@aura3d/engine/renderer";
+ *
+ * function studioShot(scene: A3DGltfScene) {
+ *   const viewport = { width: 1600, height: 900 };
+ *   const bounds = scene.resources.bounds;
+ *   return createProductionRenderOptions({
+ *     scene, viewport, stage: createGroundedStage(bounds),
+ *     lights: createStudioLighting({ preset: "softbox" }),
+ *     cameraFrame: { bounds, viewport, preset: "asset-inspection" }
+ *   });
+ * }
+ * ```
+ */
 export function createProductionRenderOptions(options: A3DProductionSceneOptions): A3DRenderOptions {
   const extraRenderItems = options.extraRenderItems ? [...options.extraRenderItems] : [];
   const stageItems = options.stage?.renderItems({
@@ -493,8 +693,15 @@ export function createProductionRenderOptions(options: A3DProductionSceneOptions
   };
 }
 
+/** A key of `A3D_THREEJS_EXAMPLE_PARITY_TARGETS`, such as `"walkCycle"` or `"decals"`. */
 export type A3DExampleParityTargetId = keyof typeof A3D_THREEJS_EXAMPLE_PARITY_TARGETS;
 
+/**
+ * Plays the animations of a loaded glTF scene by writing poses straight into its nodes. `applyClip` poses
+ * the scene at a time in seconds, `blendClips` mixes several weighted samples, `playOneShot` also reports
+ * `complete` once the time reaches the clip's duration, and `setMorphWeights` sets the morph weights of
+ * a named target. Created by `createImportedAnimationRuntime`.
+ */
 export interface A3DImportedAnimationRuntime {
   readonly scene: A3DGltfScene;
   readonly runtime: GLTFSceneAnimationRuntime;
@@ -509,6 +716,21 @@ export interface A3DImportedAnimationRuntime {
   snapshot(): GLTFSceneAnimationRuntimeSnapshot;
 }
 
+/**
+ * Bind the animation clips of a loaded glTF scene to its nodes, skins and morph targets. Nothing plays
+ * by itself: call `applyClip(name, time)` (or drive a mixer from `createMixer()`) each frame, then render
+ * the scene.
+ *
+ * @example
+ * ```ts
+ * import { createImportedAnimationRuntime, loadGltfScene } from "@aura3d/engine/renderer";
+ *
+ * const scene = await loadGltfScene("/models/robot.glb");
+ * const animation = createImportedAnimationRuntime(scene);
+ * const clipName = scene.asset.animations[0]?.name;
+ * if (clipName) animation.applyClip(clipName, 0.5); // pose the scene half a second into the clip
+ * ```
+ */
 export function createImportedAnimationRuntime(scene: A3DGltfScene): A3DImportedAnimationRuntime {
   const runtime = createGLTFSceneAnimationRuntime({
     scene: scene.resources.scene,
@@ -566,6 +788,11 @@ export function createImportedAnimationRuntime(scene: A3DGltfScene): A3DImported
   };
 }
 
+/**
+ * Options of `A3DAnimationController.play`: the action's blend `weight`, its `timeScale` and `loop` mode.
+ * `layer`, `additive` and `mask` put the action on a named mixer layer; the layer is created the first
+ * time its name is used and keeps the `additive` and `mask` it was created with.
+ */
 export interface A3DAnimationActionOptions {
   readonly weight?: number;
   readonly timeScale?: number;
@@ -575,6 +802,10 @@ export interface A3DAnimationActionOptions {
   readonly mask?: readonly string[];
 }
 
+/**
+ * Options of `createAnimationController`: the animation `target` the mixer writes to, clips to register
+ * up front, and the mixer's root-motion settings.
+ */
 export interface A3DAnimationControllerOptions {
   readonly target?: AnimationTarget;
   readonly clips?: readonly AnimationClip[];
@@ -583,6 +814,11 @@ export interface A3DAnimationControllerOptions {
   readonly rootMotionScale?: number;
 }
 
+/**
+ * The state of an animation controller: the mixer's own snapshot, the names of the registered clips,
+ * how many updates and cross-fades have run, the number of events from the last update and a set of
+ * capability flags.
+ */
 export interface A3DAnimationControllerSnapshot {
   readonly mixer: AnimationMixerSnapshot;
   readonly registeredClips: readonly string[];
@@ -602,6 +838,12 @@ export interface A3DAnimationControllerSnapshot {
   };
 }
 
+/**
+ * A small front end to an `AnimationMixer`, created by `createAnimationController`. `play` takes a clip
+ * or the name of a registered one and returns its action; `crossFade` blends from a playing action to
+ * another over `duration` seconds; `update(deltaSeconds)` advances time and returns the animation events
+ * that fired. `dispose()` disposes the mixer.
+ */
 export interface A3DAnimationController {
   readonly mixer: AnimationMixer;
   registerClip(clip: AnimationClip): AnimationClip;
@@ -612,6 +854,24 @@ export interface A3DAnimationController {
   dispose(): void;
 }
 
+/**
+ * Create an animation mixer with a registry of clips by name. `play("name")` throws when no clip of that
+ * name is registered, and `crossFade("name", ...)` throws when that clip has not been played. Call
+ * `update(deltaSeconds)` once per frame.
+ *
+ * @example
+ * ```ts
+ * import { createAnimationController } from "@aura3d/engine/renderer";
+ * import type { AnimationClip } from "@aura3d/engine/v5";
+ *
+ * function startLocomotion(idle: AnimationClip, run: AnimationClip) {
+ *   const controller = createAnimationController({ clips: [idle, run] });
+ *   controller.play("idle", { loop: "repeat" });
+ *   controller.crossFade("idle", "run", 0.25); // quarter-second blend
+ *   return (deltaSeconds: number) => controller.update(deltaSeconds);
+ * }
+ * ```
+ */
 export function createAnimationController(options: A3DAnimationControllerOptions = {}): A3DAnimationController {
   const mixer = new AnimationMixer(options.target, {
     applyRootMotion: options.applyRootMotion,
@@ -703,6 +963,11 @@ export function createAnimationController(options: A3DAnimationControllerOptions
   return controller;
 }
 
+/**
+ * Options of `createPhysicsScene`: `gravity` in world units per second squared (default
+ * `[0, -9.81, 0]`), the fixed time step in seconds (default 1/60), the solver iteration count (default
+ * 10) and whether resting bodies may sleep (default true).
+ */
 export interface A3DPhysicsSceneOptions {
   readonly gravity?: Vec3;
   readonly fixedDelta?: number;
@@ -710,6 +975,11 @@ export interface A3DPhysicsSceneOptions {
   readonly enableSleeping?: boolean;
 }
 
+/**
+ * Options of `A3DPhysicsScene.createBody`. A body gets a collider only when `shape` is given: a box
+ * (half extents, default 0.5 each), a sphere (radius, default 0.5) or a capsule (radius 0.35 and half
+ * height 0.75 by default). `sensor: true` makes the collider report overlaps without pushing back.
+ */
 export interface A3DPhysicsBodyOptions {
   readonly type?: RigidBodyType;
   readonly position?: A3DVec3;
@@ -726,6 +996,10 @@ export interface A3DPhysicsBodyOptions {
   readonly sensor?: boolean;
 }
 
+/**
+ * Options of `A3DPhysicsScene.addConstraint`: the joint `type`, the two bodies, each body's anchor in its
+ * own local space, and for the types that use them a `restLength`, a `stiffness` and a world-space `axis`.
+ */
 export interface A3DPhysicsConstraintOptions {
   readonly type: ConstraintType;
   readonly bodyA: RigidBody;
@@ -737,11 +1011,19 @@ export interface A3DPhysicsConstraintOptions {
   readonly axis?: A3DVec3;
 }
 
+/**
+ * Options of `A3DPhysicsScene.step`: the time step `dt` in seconds (default the world's fixed step) and
+ * how many steps to run (default 1).
+ */
 export interface A3DPhysicsStepOptions {
   readonly dt?: number;
   readonly steps?: number;
 }
 
+/**
+ * The state of a physics scene: the world's snapshot (bodies, contacts and statistics) and a fixed set
+ * of capability flags.
+ */
 export interface A3DPhysicsSceneSnapshot {
   readonly world: PhysicsSnapshot;
   readonly parityTargets: Pick<typeof A3D_THREEJS_EXAMPLE_PARITY_TARGETS, "walkCycle">;
@@ -755,6 +1037,12 @@ export interface A3DPhysicsSceneSnapshot {
   };
 }
 
+/**
+ * A rigid-body world with shortcuts, created by `createPhysicsScene`. `createBody` adds a body and its
+ * collider, `createGroundPlane(height)` adds a static horizontal plane, `step` advances the simulation
+ * and returns the collision events of the last step run, and `raycast` and `sphereCast` query the
+ * colliders. `world` is the underlying physics world.
+ */
 export interface A3DPhysicsScene {
   readonly world: PhysicsWorld;
   createBody(options?: A3DPhysicsBodyOptions): RigidBody;
@@ -766,6 +1054,21 @@ export interface A3DPhysicsScene {
   snapshot(): A3DPhysicsSceneSnapshot;
 }
 
+/**
+ * Create a rigid-body physics world. It is not tied to a renderer or a scene graph: step it yourself
+ * and copy each body's `position` to whatever draws it.
+ *
+ * @example
+ * ```ts
+ * import { createPhysicsScene } from "@aura3d/engine/renderer";
+ *
+ * const physics = createPhysicsScene({ gravity: [0, -9.81, 0] });
+ * physics.createGroundPlane(0);
+ * const ball = physics.createBody({ type: "dynamic", position: [0, 2, 0], mass: 1, shape: { kind: "sphere", radius: 0.5 } });
+ * for (let frame = 0; frame < 120; frame += 1) physics.step(1 / 60);
+ * console.log(ball.position[1]); // about 0.5: the ball rests on the plane
+ * ```
+ */
 export function createPhysicsScene(options: A3DPhysicsSceneOptions = {}): A3DPhysicsScene {
   const world = new PhysicsWorld(options);
   const scene: A3DPhysicsScene = {
@@ -836,6 +1139,11 @@ export function createPhysicsScene(options: A3DPhysicsSceneOptions = {}): A3DPhy
   return scene;
 }
 
+/**
+ * Options of `loadGltfScene`: the `url`, an id and name for reports (the id defaults to the file name
+ * without its extension), a material variant, which glTF scene to load, and the viewport the default
+ * camera is framed for (1024 x 1024 by default).
+ */
 export interface A3DGltfSceneOptions {
   readonly url: string;
   readonly assetId?: string;
@@ -848,6 +1156,10 @@ export interface A3DGltfSceneOptions {
   readonly rendererInput?: GLTFRendererInputOptions;
 }
 
+/**
+ * Options of `A3DGltfScene.createRendererInput`: the `viewport` to frame for, and optionally an HDR
+ * environment, extra render items and lights, and shadow and post-processing settings for the source.
+ */
 export interface A3DGltfRendererInputOptions {
   readonly viewport: A3DViewport;
   readonly environment?: A3DHdrEnvironment;
@@ -858,6 +1170,26 @@ export interface A3DGltfRendererInputOptions {
   readonly postprocess?: RendererPostProcessOptions | boolean;
 }
 
+/**
+ * A loaded glTF model ready to render: `asset` is the parsed file, `resources` its geometries, materials,
+ * textures and bounds, and `metadata` a summary of what it contains. `createRendererInput` returns a
+ * render source, a camera framing the model and its bounds. Get one from `loadGltfScene`; `dispose()`
+ * frees the model's resources.
+ *
+ * @example
+ * ```ts
+ * import { loadGltfScene } from "@aura3d/engine/renderer";
+ * import type { Renderer } from "@aura3d/engine/renderer";
+ *
+ * async function drawChair(renderer: Renderer): Promise<void> {
+ *   const scene = await loadGltfScene("/models/chair.glb");
+ *   const { source, camera } = scene.createRendererInput({ viewport: { width: 1280, height: 720 } });
+ *   renderer.render(source, camera);
+ *   console.log(scene.metadata.meshCount, scene.metadata.materialCount);
+ *   scene.dispose();
+ * }
+ * ```
+ */
 export class A3DGltfScene {
   constructor(private readonly pipeline: ProductionGLTFRenderPipeline) {}
 
@@ -900,6 +1232,18 @@ export class A3DGltfScene {
   }
 }
 
+/**
+ * Fetch a glTF or GLB file and build its render resources. Takes a URL or an options object. Rejects
+ * when the file cannot be fetched or parsed. The caller owns the returned scene and must `dispose()` it.
+ *
+ * @example
+ * ```ts
+ * import { loadGltfScene } from "@aura3d/engine/renderer";
+ *
+ * const scene = await loadGltfScene({ url: "/models/shoe.glb", materialVariant: "midnight", viewport: { width: 1280, height: 720 } });
+ * console.log(scene.metadata.assetId, scene.metadata.hasAnimation); // "shoe" and whether it has clips
+ * ```
+ */
 export async function loadGltfScene(input: string | A3DGltfSceneOptions): Promise<A3DGltfScene> {
   const options = typeof input === "string" ? { url: input } : input;
   const viewport = options.viewport ?? { width: 1024, height: 1024 };
@@ -919,6 +1263,11 @@ export async function loadGltfScene(input: string | A3DGltfSceneOptions): Promis
   return new A3DGltfScene(pipeline);
 }
 
+/**
+ * Options of `loadHdrEnvironment`: the `url` of a Radiance `.hdr` file, or its bytes in `data` to skip
+ * the fetch; `intensity` (default 1) and `backgroundIntensity` (default 0.85); `rotation` about the
+ * vertical axis in turns, so 0.5 is half a turn (default 0); and tone-mapping settings.
+ */
 export interface A3DHdrEnvironmentOptions {
   readonly url: string;
   readonly id?: string;
@@ -934,6 +1283,23 @@ export interface A3DHdrEnvironmentOptions {
   };
 }
 
+/**
+ * A loaded HDR environment: the decoded image prepared for image-based lighting. `environmentLighting`
+ * is the value to pass as a source's `environmentLighting`. Get one from `loadHdrEnvironment`;
+ * `dispose()` frees its lighting textures.
+ *
+ * @example
+ * ```ts
+ * import { loadGltfScene, loadHdrEnvironment } from "@aura3d/engine/renderer";
+ * import type { Renderer } from "@aura3d/engine/renderer";
+ *
+ * async function drawLit(renderer: Renderer): Promise<void> {
+ *   const [scene, studio] = await Promise.all([loadGltfScene("/models/watch.glb"), loadHdrEnvironment("/hdr/studio.hdr")]);
+ *   const { source, camera } = scene.createRendererInput({ viewport: { width: 1280, height: 720 }, environment: studio });
+ *   renderer.render(source, camera);
+ * }
+ * ```
+ */
 export class A3DHdrEnvironment {
   readonly id: string;
   readonly label: string;
@@ -964,6 +1330,19 @@ export class A3DHdrEnvironment {
   }
 }
 
+/**
+ * Fetch a Radiance `.hdr` image and prefilter it for image-based lighting. Takes a URL or an options
+ * object. Rejects when the response is not OK, and where `fetch` does not exist unless `data` is given.
+ * The caller owns the result and must `dispose()` it.
+ *
+ * @example
+ * ```ts
+ * import { loadHdrEnvironment } from "@aura3d/engine/renderer";
+ *
+ * const studio = await loadHdrEnvironment({ url: "/hdr/studio.hdr", intensity: 1.2, rotation: 0.25 });
+ * console.log(studio.id, studio.environmentLighting.environmentMapIntensity); // "studio" and the intensity in use
+ * ```
+ */
 export async function loadHdrEnvironment(input: string | A3DHdrEnvironmentOptions): Promise<A3DHdrEnvironment> {
   const options = typeof input === "string" ? { url: input } : input;
   const data = options.data ?? await fetchArrayBuffer(options.url);
@@ -985,6 +1364,11 @@ export async function loadHdrEnvironment(input: string | A3DHdrEnvironmentOption
   });
 }
 
+/**
+ * Options of `createOrbitControls`, `createMapControls` and `createTrackballControls`: the starting
+ * `target` (default the origin) and `position` (default `[0, 0, 5]`), and switches that turn the whole
+ * control, or panning, zooming or rotating, off.
+ */
 export interface A3DOrbitControlsOptions {
   readonly enabled?: boolean;
   readonly enablePan?: boolean;
@@ -994,6 +1378,10 @@ export interface A3DOrbitControlsOptions {
   readonly position?: readonly [number, number, number];
 }
 
+/**
+ * The state of an orbit-style control: `target`, `position`, `rotation` as `[pitch, yaw]`, the `zoom`
+ * factor and whether the control is enabled. Each snapshot is a fresh copy.
+ */
 export interface A3DOrbitControlsSnapshot {
   readonly target: readonly [number, number, number];
   readonly position: readonly [number, number, number];
@@ -1002,6 +1390,11 @@ export interface A3DOrbitControlsSnapshot {
   readonly enabled: boolean;
 }
 
+/**
+ * Orbit state driven by method calls. `rotate(deltaX, deltaY)` adds `deltaX` to yaw and `deltaY` to
+ * pitch, `pan` moves the target in X and Y, `dolly(scale)` multiplies the zoom and the position's Z, and
+ * `reset` returns to the starting state. Every method returns the new snapshot.
+ */
 export interface A3DOrbitControls {
   rotate(deltaX: number, deltaY: number): A3DOrbitControlsSnapshot;
   pan(deltaX: number, deltaY: number): A3DOrbitControlsSnapshot;
@@ -1010,6 +1403,25 @@ export interface A3DOrbitControls {
   snapshot(): A3DOrbitControlsSnapshot;
 }
 
+/**
+ * Create orbit state: a target, a position, two angles and a zoom. It does not listen to pointer events
+ * and does not move a camera: call `rotate`, `pan` and `dolly` from your own input handlers and build
+ * the camera from `snapshot()`. A disabled control ignores every call.
+ *
+ * @example
+ * ```ts
+ * import { createCameraFrame, createOrbitControls } from "@aura3d/engine/renderer";
+ *
+ * const controls = createOrbitControls();
+ * const canvas = document.querySelector("canvas")!;
+ * canvas.addEventListener("pointermove", (event) => {
+ *   if (event.buttons === 1) controls.rotate(event.movementX * 0.01, event.movementY * 0.01);
+ * });
+ * const { rotation, zoom } = controls.snapshot();
+ * const bounds = { min: [-1, 0, -1], max: [1, 2, 1] } as const;
+ * const frame = createCameraFrame({ bounds, viewport: { width: 1280, height: 720 }, pitchRadians: rotation[0], yawRadians: rotation[1], zoom });
+ * ```
+ */
 export function createOrbitControls(options: A3DOrbitControlsOptions = {}): A3DOrbitControls {
   const initial: A3DOrbitControlsSnapshot = {
     target: options.target ?? [0, 0, 0],
@@ -1053,6 +1465,11 @@ export function createOrbitControls(options: A3DOrbitControlsOptions = {}): A3DO
   };
 }
 
+/**
+ * Options of `createFirstPersonControls` and `createPointerLockControls`: the starting `position` and
+ * `rotation` (both default to zeros), the `movementSpeed` multiplier (default 1), and whether the control
+ * starts enabled (default true) and locked (default false).
+ */
 export interface A3DNavigationControlsOptions {
   readonly enabled?: boolean;
   readonly locked?: boolean;
@@ -1061,6 +1478,10 @@ export interface A3DNavigationControlsOptions {
   readonly movementSpeed?: number;
 }
 
+/**
+ * The state of a first-person or pointer-lock control: `position`, `rotation` as `[pitch, yaw, roll]`,
+ * the movement speed and the enabled and locked flags. Each snapshot is a fresh copy.
+ */
 export interface A3DNavigationControlsSnapshot {
   readonly position: readonly [number, number, number];
   readonly rotation: readonly [number, number, number];
@@ -1069,6 +1490,11 @@ export interface A3DNavigationControlsSnapshot {
   readonly locked: boolean;
 }
 
+/**
+ * First-person state driven by method calls. `moveForward(distance)` moves the position along -Z and
+ * `strafe(distance)` along +X, each times `movementSpeed`; neither follows the look rotation.
+ * `look(deltaX, deltaY)` adds `deltaX` to yaw and `deltaY` to pitch.
+ */
 export interface A3DFirstPersonControls {
   moveForward(distance: number): A3DNavigationControlsSnapshot;
   strafe(distance: number): A3DNavigationControlsSnapshot;
@@ -1077,14 +1503,23 @@ export interface A3DFirstPersonControls {
   snapshot(): A3DNavigationControlsSnapshot;
 }
 
+/** Orbit controls plus `truck(deltaX, deltaZ)`, which slides the target across the ground plane (X and Z). */
 export interface A3DMapControls extends A3DOrbitControls {
   truck(deltaX: number, deltaZ: number): A3DOrbitControlsSnapshot;
 }
 
+/**
+ * Orbit controls plus `roll(delta)`, which accumulates an angle. Snapshots report it added to the second
+ * rotation component.
+ */
 export interface A3DTrackballControls extends A3DOrbitControls {
   roll(delta: number): A3DOrbitControlsSnapshot;
 }
 
+/**
+ * Look state gated by a lock flag: `look` changes the rotation only while locked. `lock()` and
+ * `unlock()` set the flag and do not request the browser's pointer lock.
+ */
 export interface A3DPointerLockControls {
   lock(): A3DNavigationControlsSnapshot;
   unlock(): A3DNavigationControlsSnapshot;
@@ -1093,6 +1528,20 @@ export interface A3DPointerLockControls {
   snapshot(): A3DNavigationControlsSnapshot;
 }
 
+/**
+ * Create first-person state: a position and a look rotation. It does not read the keyboard or pointer
+ * and does not move a camera: call its methods from your input handlers and apply `snapshot()` yourself.
+ *
+ * @example
+ * ```ts
+ * import { createFirstPersonControls } from "@aura3d/engine/renderer";
+ *
+ * const player = createFirstPersonControls({ movementSpeed: 2 });
+ * player.moveForward(1.5);
+ * player.look(0.1, 0);
+ * console.log(player.snapshot().position, player.snapshot().rotation); // [0, 0, -3] [0, 0.1, 0]
+ * ```
+ */
 export function createFirstPersonControls(options: A3DNavigationControlsOptions = {}): A3DFirstPersonControls {
   const initial = createNavigationSnapshot(options);
   let state = cloneNavigationSnapshot(initial);
@@ -1119,6 +1568,20 @@ export function createFirstPersonControls(options: A3DNavigationControlsOptions 
   };
 }
 
+/**
+ * Create orbit state with an extra `truck` move for map-style panning over the ground plane. Like the
+ * other controls here it holds state only and listens to no events.
+ *
+ * @example
+ * ```ts
+ * import { createMapControls } from "@aura3d/engine/renderer";
+ *
+ * const map = createMapControls({ target: [0, 0, 0] });
+ * map.truck(4, -2);
+ * map.dolly(0.5);
+ * console.log(map.snapshot().target, map.snapshot().zoom); // [4, 0, -2] 0.5
+ * ```
+ */
 export function createMapControls(options: A3DOrbitControlsOptions = {}): A3DMapControls {
   const initial: A3DOrbitControlsSnapshot = {
     target: options.target ?? [0, 0, 0],
@@ -1168,6 +1631,20 @@ export function createMapControls(options: A3DOrbitControlsOptions = {}): A3DMap
   };
 }
 
+/**
+ * Create orbit state with an extra `roll` move. It holds state only and listens to no events; `reset()`
+ * also clears the accumulated roll.
+ *
+ * @example
+ * ```ts
+ * import { createTrackballControls } from "@aura3d/engine/renderer";
+ *
+ * const trackball = createTrackballControls();
+ * trackball.rotate(0.2, 0.1);
+ * trackball.roll(0.5);
+ * console.log(trackball.snapshot().rotation); // [0.1, 0.7]: pitch, then yaw with the roll added
+ * ```
+ */
 export function createTrackballControls(options: A3DOrbitControlsOptions = {}): A3DTrackballControls {
   const orbit = createOrbitControls(options);
   let rollRadians = 0;
@@ -1203,6 +1680,23 @@ export function createTrackballControls(options: A3DOrbitControlsOptions = {}): 
   };
 }
 
+/**
+ * Create look state that only responds while locked. Call `lock()` and `unlock()` from your own
+ * `pointerlockchange` handler: this function does not touch the DOM.
+ *
+ * @example
+ * ```ts
+ * import { createPointerLockControls } from "@aura3d/engine/renderer";
+ *
+ * const look = createPointerLockControls();
+ * const canvas = document.querySelector("canvas")!;
+ * canvas.addEventListener("click", () => canvas.requestPointerLock());
+ * document.addEventListener("pointerlockchange", () => {
+ *   if (document.pointerLockElement === canvas) look.lock(); else look.unlock();
+ * });
+ * canvas.addEventListener("pointermove", (event) => look.look(event.movementX * 0.002, event.movementY * 0.002));
+ * ```
+ */
 export function createPointerLockControls(options: A3DNavigationControlsOptions = {}): A3DPointerLockControls {
   const initial = createNavigationSnapshot({ ...options, locked: options.locked ?? false });
   let state = cloneNavigationSnapshot(initial);
@@ -1231,6 +1725,12 @@ export function createPointerLockControls(options: A3DNavigationControlsOptions 
   };
 }
 
+/**
+ * Options of `createProductViewer`: the `canvas`, the loaded `asset` and `environment`, the back end, the
+ * drawing size (default the canvas's `width` and `height`), the camera preset and whether orbiting is
+ * enabled, and switches for image-based lighting, shadows and each post-processing effect (all on by
+ * default; tone mapping defaults to `"filmic"` at exposure 0.9).
+ */
 export interface A3DProductViewerOptions {
   readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   readonly asset: A3DGltfScene;
@@ -1256,6 +1756,12 @@ export interface A3DProductViewerOptions {
   };
 }
 
+/**
+ * The live look of a product viewer, read with `getSettings()` and changed with `setSettings()`:
+ * exposure, lighting and reflection intensity (each 0..4), environment rotation in turns (-1..1),
+ * background visibility and blur (0..1), shadows, the tone-mapping operator and the post-processing
+ * switches. Numbers outside their range are clamped.
+ */
 export interface A3DProductViewerSettings {
   readonly exposure: number;
   readonly iblIntensity: number;
@@ -1271,6 +1777,10 @@ export interface A3DProductViewerSettings {
   readonly colorGrade: boolean;
 }
 
+/**
+ * The camera a product viewer or `createCameraFrame` used: the preset, the final yaw and pitch in
+ * radians, the padding ratio, the camera's world position, the target offset and the zoom.
+ */
 export interface A3DProductViewerCameraDiagnostics {
   readonly preset: "product-hero" | "asset-inspection" | "material-inspection";
   readonly yawRadians: number;
@@ -1281,6 +1791,10 @@ export interface A3DProductViewerCameraDiagnostics {
   readonly zoom: number;
 }
 
+/**
+ * The grounding of a product viewer's last settings: whether the floor and shadows are on, how many
+ * stage items are drawn, the floor height, the shadow filtering in use and the contact-shadow report.
+ */
 export interface A3DProductViewerStageDiagnostics {
   readonly enabled: boolean;
   readonly itemCount: number;
@@ -1291,6 +1805,7 @@ export interface A3DProductViewerStageDiagnostics {
   readonly contactShadow: ContactShadowPassDiagnostics;
 }
 
+/** The background of a product viewer: whether the HDR skybox is drawn, its blur and its rotation. */
 export interface A3DProductViewerBackgroundDiagnostics {
   readonly enabled: boolean;
   readonly itemCount: number;
@@ -1299,6 +1814,12 @@ export interface A3DProductViewerBackgroundDiagnostics {
   readonly environmentRotation: number;
 }
 
+/**
+ * A studio-style viewer for one model, created by `createProductViewer`. `render()` draws a frame and
+ * returns its proof; `controls` is orbit state you drive from input and the next `render()` follows;
+ * `setSettings` and `setEnvironment` change the look; `captureScreenshot` returns a data URL (`undefined`
+ * on an `OffscreenCanvas`). `dispose()` frees the renderer and the stage, not the asset or environment.
+ */
 export interface A3DProductViewer {
   readonly renderer: A3DRenderer;
   readonly asset: A3DGltfScene;
@@ -1332,6 +1853,27 @@ export interface A3DProductViewer {
   dispose(): void;
 }
 
+/**
+ * Create a renderer on `canvas` and a viewer that shows `asset` on a floor with studio lights, the HDR
+ * environment as lighting and background, shadows and post-processing. Nothing is drawn until `render()`
+ * is called. Without `backend` it picks WebGPU where the browser has it; on a WebGPU renderer `render()`
+ * throws and `renderAsync()` rejects, so pass `backend: "webgl2"`.
+ *
+ * @example
+ * ```ts
+ * import { createProductViewer, loadGltfScene, loadHdrEnvironment } from "@aura3d/engine/renderer";
+ *
+ * const viewer = await createProductViewer({
+ *   canvas: document.querySelector("canvas")!,
+ *   backend: "webgl2",
+ *   asset: await loadGltfScene("/models/watch.glb"),
+ *   environment: await loadHdrEnvironment("/hdr/studio.hdr")
+ * });
+ * viewer.controls.rotate(0.3, 0);
+ * const { summary } = viewer.render();
+ * console.log(summary.pass, summary.drawCalls);
+ * ```
+ */
 export async function createProductViewer(options: A3DProductViewerOptions): Promise<A3DProductViewer> {
   const width = options.width ?? options.canvas.width;
   const height = options.height ?? options.canvas.height;

@@ -2,6 +2,11 @@ import type { OffscreenCanvasSize } from "./canvas.js";
 
 export type WorkerFrameFailureKind = "recoverable" | "terminal";
 
+/**
+ * One frame the worker is about to render, passed to the `onFrame` callback of `installWorkerRenderer`: its time in
+ * milliseconds, the seconds since the previous frame, whether the worker's own loop or a manual `step` produced it,
+ * and the latest input.
+ */
 export interface WorkerScheduledFrame<Input> {
   /** Bounded automatic render time in milliseconds, or the explicit manual-step time. */
   readonly time: number;

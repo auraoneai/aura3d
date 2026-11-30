@@ -1,5 +1,6 @@
 /** Opt-in interchange and format exporters. */
 export * from "./ExportContext.js";
+export * from "./RenderItemExport.js";
 export * from "./GLTFExporter.js";
 export * from "./OBJExporter.js";
 export * from "./PLYExporter.js";

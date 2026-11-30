@@ -2,6 +2,9 @@ import { IndexBuffer } from "./IndexBuffer";
 import { type PrimitiveTopology, type RenderBuffer, type RenderDevice } from "./RenderDevice";
 import { VertexBuffer } from "./VertexBuffer";
 import { VertexFormat, type VertexAttributeSemantic } from "./VertexFormat";
+import { GeometryAttribute, geometryAttributeSemantic, type GeometryAttributeSource } from "./geometry/GeometryAttribute";
+import * as ops from "./geometry/GeometryOps";
+import type { BoundingSphere3, GeometryInternals, GeometryJSON } from "./geometry/GeometryOps";
 
 export interface Bounds3 {
   readonly min: readonly [number, number, number];
@@ -166,6 +169,24 @@ function disposeUnownedGeometryBuffer(buffer: GeometryBuffer): void {
   }
 }
 
+/**
+ * The vertex and index data of a drawable: one primary `VertexBuffer`, an optional `IndexBuffer`, a
+ * topology (`"triangles"` by default) and local-space `bounds`, computed from the positions unless given.
+ * Static factories build common shapes: `cube` and `triangle` carry positions only, `litCube`, `litPlane`
+ * and `uvSphere` add normals, and `box` adds UVs and tangents. A geometry shares its buffers by
+ * reference count: `dispose()` releases its hold and frees a buffer when no other geometry uses it.
+ *
+ * @example
+ * ```ts
+ * import { Geometry } from "@aura3d/engine/renderer";
+ *
+ * const box = Geometry.box({ widthSegments: 2 });
+ * console.log(box.attributeNames);      // ["position", "normal", "tangent", "uv"]
+ * console.log(box.bounds.min, box.bounds.max); // [-0.5, -0.5, -0.5] [0.5, 0.5, 0.5]
+ * console.log(box.indexBuffer?.count);  // 60: ten quads of two triangles
+ * box.dispose();
+ * ```
+ */
 export class Geometry {
   public bounds: Bounds3;
   private primaryVertexBuffer: VertexBuffer | null;
@@ -396,6 +417,509 @@ export class Geometry {
       : this.lineVertexCount ?? this.vertexBuffer.vertexCount;
     this.bounds = computeBounds(this.getAttributeBuffer("position"), vertexCount);
     return this.bounds;
+  }
+
+  // ── Named attributes, index, groups, bounds and transforms ─────────────
+  // The implementation lives in geometry/GeometryOps.ts.
+
+  private get internals(): GeometryInternals {
+    return {
+      replaceVertexStreams: (streams) => this.replaceVertexStreams(streams),
+      create: (vertexBuffer, indexBuffer, topology, bounds, additional) => new Geometry(vertexBuffer, indexBuffer, topology, bounds, additional)
+    };
+  }
+
+  /** Swap every vertex stream for a re-laid-out set and retire the old ones that no other geometry owns. */
+  private replaceVertexStreams(streams: readonly VertexBuffer[]): void {
+    this.assertAlive();
+    const primary = streams.find((buffer) => buffer.bufferSlot === 0);
+    if (!primary) throw new Error("Geometry requires a vertex buffer for stream 0");
+    const extras = streams.filter((buffer) => buffer !== primary);
+    for (const buffer of streams) buffer.readBytes(0, 0);
+    const previousPrimary = this.primaryVertexBuffer!;
+    const previousExtras = this.extraVertexBuffers;
+    const retained: GeometryBuffer[] = [];
+    try {
+      for (const buffer of streams) { retainGeometryBuffer(buffer); retained.push(buffer); }
+      this.primaryVertexBuffer = primary;
+      this.extraVertexBuffers = Object.freeze([...extras]);
+      this.validateVertexStreams();
+    } catch (error) {
+      this.primaryVertexBuffer = previousPrimary;
+      this.extraVertexBuffers = previousExtras;
+      for (const buffer of retained) releaseGeometryBuffer(buffer, false);
+      throw error;
+    }
+    for (const buffer of [previousPrimary, ...previousExtras]) {
+      releaseGeometryBuffer(buffer, false);
+      this.retireUnownedBuffer(buffer);
+    }
+  }
+
+  /**
+   * Names of the vertex attributes this geometry stores, for example `["position", "normal", "uv"]`.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * console.log(Geometry.box().attributeNames); // ["position", "normal", "tangent", "uv", "uv1"]
+   * ```
+   */
+  get attributeNames(): readonly string[] {
+    this.assertAlive();
+    return ops.geometryAttributeNames(this);
+  }
+
+  /**
+   * True when the geometry stores an attribute with this name.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const geometry = Geometry.triangle();
+   * console.log(geometry.hasAttribute("position"), geometry.hasAttribute("color")); // true false
+   * ```
+   */
+  hasAttribute(name: string): boolean {
+    this.assertAlive();
+    return ops.geometryHasAttribute(this, name);
+  }
+
+  /**
+   * A view of one named attribute for reading and writing its values, or `undefined` when the geometry
+   * has no such attribute. Builtin names are `position`, `normal`, `uv`, `uv1`, `tangent`, `color`,
+   * `joints` and `weights`; any other name is a custom attribute a shader reads by that name.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const geometry = Geometry.triangle();
+   * const position = geometry.getAttribute("position")!;
+   * position.setXYZ(2, 0, 0.8, 0); // only these 12 bytes are uploaded on the next draw
+   * geometry.computeBoundingBox();
+   * ```
+   */
+  getAttribute(name: string): GeometryAttribute | undefined {
+    this.assertAlive();
+    return this.vertexBuffer.format.hasAttribute(geometryAttributeSemantic(name)) ? new GeometryAttribute(this, name) : undefined;
+  }
+
+  /**
+   * Add a named attribute, or replace one. Replacing an attribute with data of the same shape rewrites
+   * it in place and uploads only that attribute. A new attribute, or one with a different item size or
+   * type, lays the vertex data out again (the attributes share one interleaved buffer). Buffers shared
+   * with another geometry are copied first, so the other geometry is unaffected.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const geometry = Geometry.triangle();
+   * geometry.setAttribute("color", { data: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1]), itemSize: 4 });
+   * geometry.setAttribute("heat", { data: new Uint8Array([0, 128, 255]), itemSize: 1, normalized: true }); // custom, read as 0..1
+   * ```
+   */
+  setAttribute(name: string, source: GeometryAttributeSource): this {
+    this.assertAlive();
+    this.ensureWritableBuffers({ vertex: true });
+    ops.setGeometryAttribute(this, this.internals, name, source);
+    return this;
+  }
+
+  /**
+   * Remove a named attribute. Returns `false` when the geometry has no such attribute. `position` cannot
+   * be removed.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const geometry = Geometry.box();
+   * geometry.deleteAttribute("uv1"); // true
+   * ```
+   */
+  deleteAttribute(name: string): boolean {
+    this.assertAlive();
+    return ops.deleteGeometryAttribute(this, this.internals, name);
+  }
+
+  /**
+   * Replace the vertex positions with a list of points (`[x, y]` or `[x, y, z]`). When the point count
+   * differs from the current vertex count, the other per-vertex attributes, the index, groups, draw
+   * range and morph targets are dropped, because they describe the previous vertices.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const path = Geometry.lineSegments([[0, 0, 0], [1, 0, 0]]);
+   * path.setFromPoints([[0, 0, 0], [1, 1, 0], [2, 0, 0], [3, 1, 0]]);
+   * ```
+   */
+  setFromPoints(points: readonly (readonly number[])[]): this {
+    this.assertAlive();
+    ops.setGeometryFromPoints(this, this.internals, points);
+    return this;
+  }
+
+  /**
+   * The triangle (or line) indices, or `null` for a non-indexed geometry. The returned array is the live
+   * storage; change it with `setIndex`.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * console.log(Geometry.triangle().getIndex()); // Uint16Array [0, 1, 2]
+   * ```
+   */
+  getIndex(): Uint16Array | Uint32Array | null {
+    this.assertAlive();
+    return this.currentIndexBuffer?.data ?? null;
+  }
+
+  /**
+   * Set the indices, or pass `null` to make the geometry non-indexed. Indices of the same count are
+   * written in place and only those bytes are uploaded.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const geometry = Geometry.triangle();
+   * geometry.setIndex([2, 1, 0]); // reverse the winding
+   * ```
+   */
+  setIndex(indices: readonly number[] | Uint16Array | Uint32Array | null): this {
+    this.assertAlive();
+    ops.setGeometryIndex(this, indices);
+    return this;
+  }
+
+  /**
+   * Append a group: a run of indices (or of vertices, when non-indexed) drawn with material slot
+   * `materialIndex`.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const box = Geometry.box();
+   * box.clearGroups();
+   * box.addGroup(0, 18, 0);  // the first three faces
+   * box.addGroup(18, 18, 1); // the other three
+   * ```
+   */
+  addGroup(start: number, count: number, materialIndex = 0): this {
+    this.assertAlive();
+    ops.addGeometryGroup(this, start, count, materialIndex);
+    return this;
+  }
+
+  /**
+   * Remove every group.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const box = Geometry.box();
+   * box.clearGroups();
+   * ```
+   */
+  clearGroups(): this {
+    this.assertAlive();
+    this.groups = undefined;
+    return this;
+  }
+
+  /**
+   * Draw only `count` indices (or vertices) starting at `start`. The range is clamped to the geometry;
+   * `count` may be `Infinity` for "to the end".
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const box = Geometry.box();
+   * box.setDrawRange(0, 6); // one face
+   * ```
+   */
+  setDrawRange(start: number, count: number): this {
+    this.assertAlive();
+    ops.setGeometryDrawRange(this, start, count);
+    return this;
+  }
+
+  /**
+   * Recompute and return the local axis-aligned bounds from the positions. Call it after writing the
+   * `position` attribute; the same box is kept in `geometry.bounds`.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const box = Geometry.box().computeBoundingBox();
+   * console.log(box.min, box.max); // [-0.5, -0.5, -0.5] [0.5, 0.5, 0.5]
+   * ```
+   */
+  computeBoundingBox(): Bounds3 {
+    return this.refreshBounds();
+  }
+
+  /**
+   * Compute the local bounding sphere: centred on the middle of the bounding box, with the radius of the
+   * farthest vertex.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const sphere = Geometry.box().computeBoundingSphere();
+   * console.log(sphere.radius); // 0.866: half the diagonal of the unit box
+   * ```
+   */
+  computeBoundingSphere(): BoundingSphere3 {
+    this.assertAlive();
+    return ops.computeGeometryBoundingSphere(this);
+  }
+
+  /**
+   * Compute smooth vertex normals from the triangles (each face contributes in proportion to its area)
+   * and store them in the `normal` attribute, adding it when missing.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const geometry = Geometry.triangle();
+   * geometry.computeVertexNormals();
+   * console.log(geometry.getAttribute("normal")!.getZ(0)); // 1: the triangle faces +Z
+   * ```
+   */
+  computeVertexNormals(): this {
+    this.assertAlive();
+    this.ensureWritableBuffers({ vertex: true });
+    ops.computeGeometryVertexNormals(this, this.internals);
+    return this;
+  }
+
+  /**
+   * Compute per-vertex tangents from the positions, normals and UVs and store them in the `tangent`
+   * attribute (xyz plus a handedness sign in w), adding it when missing. Normal-mapped materials need it.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const plane = Geometry.litPlane({ textured: true });
+   * plane.computeTangents();
+   * console.log(plane.getAttribute("tangent")!.itemSize); // 4
+   * ```
+   */
+  computeTangents(): this {
+    this.assertAlive();
+    this.ensureWritableBuffers({ vertex: true });
+    ops.computeGeometryTangents(this, this.internals);
+    return this;
+  }
+
+  /**
+   * Transform the geometry in place by a column-major 4x4 matrix: positions by the matrix, normals by its
+   * inverse transpose, tangents and morph deltas by its linear part. Bounds are recomputed.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const box = Geometry.box();
+   * box.applyMatrix4([2, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  3, 0, 0, 1]); // twice as wide, moved 3 along X
+   * console.log(box.bounds.min[0], box.bounds.max[0]); // 2 4
+   * ```
+   */
+  applyMatrix4(matrix: ArrayLike<number>): this {
+    this.assertAlive();
+    ops.applyGeometryMatrix4(this, matrix);
+    return this;
+  }
+
+  /**
+   * Move every vertex by an offset.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const box = Geometry.box().translate(0, 0.5, 0); // rest it on the ground plane
+   * ```
+   */
+  translate(x: number, y: number, z: number): this {
+    return this.applyMatrix4(ops.translationMatrix(x, y, z));
+  }
+
+  /**
+   * Scale every vertex about the origin. Normals are corrected for a non-uniform scale.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const slab = Geometry.box().scale(4, 0.2, 4);
+   * ```
+   */
+  scale(x: number, y: number, z: number): this {
+    return this.applyMatrix4(ops.scaleMatrix(x, y, z));
+  }
+
+  /**
+   * Rotate the vertices about the X axis by `angle` radians.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const wall = Geometry.litPlane().rotateX(Math.PI / 2); // stand the ground plane upright
+   * ```
+   */
+  rotateX(angle: number): this {
+    return this.applyMatrix4(ops.axisRotationMatrix("x", angle));
+  }
+
+  /**
+   * Rotate the vertices about the Y axis by `angle` radians.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const turned = Geometry.box().rotateY(Math.PI / 4);
+   * ```
+   */
+  rotateY(angle: number): this {
+    return this.applyMatrix4(ops.axisRotationMatrix("y", angle));
+  }
+
+  /**
+   * Rotate the vertices about the Z axis by `angle` radians.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const tilted = Geometry.box().rotateZ(Math.PI / 6);
+   * ```
+   */
+  rotateZ(angle: number): this {
+    return this.applyMatrix4(ops.axisRotationMatrix("z", angle));
+  }
+
+  /**
+   * Move the geometry so the middle of its bounding box is at the origin. Returns the offset applied.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const box = Geometry.box().translate(5, 0, 0);
+   * console.log(box.center()); // [-5, -0, -0]
+   * ```
+   */
+  center(): readonly [number, number, number] {
+    this.assertAlive();
+    return ops.centerGeometry(this);
+  }
+
+  /**
+   * A new geometry with one vertex per index, in index order, and no index. Faces no longer share
+   * vertices, which flat shading and per-face attributes need. A non-indexed geometry is copied.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const flat = Geometry.cube().toNonIndexed();
+   * console.log(flat.vertexBuffer.vertexCount, flat.getIndex()); // 36 null
+   * ```
+   */
+  toNonIndexed(): Geometry {
+    this.assertAlive();
+    return ops.geometryToNonIndexed(this, this.internals);
+  }
+
+  /**
+   * A deep copy with its own buffers, so writing one geometry does not change the other.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const a = Geometry.box();
+   * const b = a.clone().scale(2, 2, 2); // `a` keeps its size
+   * ```
+   */
+  clone(): Geometry {
+    this.assertAlive();
+    return ops.cloneGeometry(this, this.internals);
+  }
+
+  /**
+   * The geometry as plain JSON-safe data: attributes, index, topology, groups, draw range and morph targets.
+   * `Geometry.fromJSON` builds an equal geometry from it. The format is Aura3D's own.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const text = JSON.stringify(Geometry.box().toJSON());
+   * const restored = Geometry.fromJSON(JSON.parse(text));
+   * ```
+   */
+  toJSON(): GeometryJSON {
+    this.assertAlive();
+    return ops.geometryToJSON(this);
+  }
+
+  /**
+   * Build a geometry from the data `geometry.toJSON()` produced.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const restored = Geometry.fromJSON(Geometry.triangle().toJSON());
+   * console.log(restored.attributeNames); // ["position"]
+   * ```
+   */
+  static fromJSON(json: GeometryJSON): Geometry {
+    const internals: GeometryInternals = {
+      replaceVertexStreams: () => { throw new Error("Geometry.fromJSON does not replace streams"); },
+      create: (vertexBuffer, indexBuffer, topology, bounds, additional) => new Geometry(vertexBuffer, indexBuffer, topology, bounds, additional)
+    };
+    return ops.geometryFromJSON(json, internals);
+  }
+
+  /**
+   * Concatenate geometries into a new one. They must share a topology and the same vertex attributes.
+   * With `useGroups`, each source becomes a group whose material slot is its position in the list.
+   *
+   * @example
+   * ```ts
+   * import { Geometry } from "@aura3d/engine/renderer";
+   *
+   * const left = Geometry.box().translate(-1, 0, 0);
+   * const right = Geometry.box().translate(1, 0, 0);
+   * const both = Geometry.merge([left, right], { useGroups: true }); // one draw, two material slots
+   * ```
+   */
+  static merge(geometries: readonly Geometry[], options: { readonly useGroups?: boolean } = {}): Geometry {
+    const internals: GeometryInternals = {
+      replaceVertexStreams: () => { throw new Error("Geometry.merge does not replace streams"); },
+      create: (vertexBuffer, indexBuffer, topology, bounds, additional) => new Geometry(vertexBuffer, indexBuffer, topology, bounds, additional)
+    };
+    return ops.mergeGeometries(geometries, internals, options.useGroups === true);
   }
 
   /**

@@ -145,6 +145,12 @@ export interface FocusResult {
   readonly accessibilityLabel: string;
 }
 
+/**
+ * Geometric checks on focus feedback for a selected object: that the selection ring is round, thin on the right axis
+ * and wider than the target, that no indicator axis is zero or negative, that the callout sits outside the target,
+ * and that the focus camera frames it. Each check carries a description and a measured `detail`; `passes` is true
+ * only when all of them pass.
+ */
 export interface FocusInvariantReport {
   readonly schema: "aura3d-focus-invariants/1.0";
   readonly checks: readonly {

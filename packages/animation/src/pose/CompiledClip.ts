@@ -38,6 +38,11 @@ export type CompiledTrack = {
   /** Per key: bit 0 authored interpolation; bit 1 incoming; bit 2 outgoing. */
   readonly authoredKeyframeFlags?: Uint8Array;
   readonly keyframeCount: number;
+  /**
+   * Set only for a track with a custom interpolant or Bezier control times: the source track's own
+   * `sample`, used for times between the first and the last keyframe so both mixers agree.
+   */
+  readonly sampleSource?: (time: number) => AnimationValue;
 };
 
 export type CompiledClip = {
@@ -126,7 +131,7 @@ export function compileTrack(track: AnimationTrack): CompiledTrack {
     }
   }
 
-  return {
+  const compiled: CompiledTrack = {
     target: track.target,
     valueType: track.valueType,
     times,
@@ -143,6 +148,12 @@ export function compileTrack(track: AnimationTrack): CompiledTrack {
     authoredKeyframeFlags,
     keyframeCount
   };
+  if (numeric && (track.interpolant !== undefined || keyframes.some(key => key.outTangentTime !== undefined || key.inTangentTime !== undefined))) {
+    // Not enumerable: a compiled clip is plain data that is copied to the retarget worker, and a
+    // function cannot be copied. In the worker such a track is sampled by its keyframe modes.
+    Object.defineProperty(compiled, "sampleSource", { value: (time: number) => track.sample(time), enumerable: false });
+  }
+  return compiled;
 }
 
 export function compileClip(clip: AnimationClip): CompiledClip {
@@ -215,6 +226,13 @@ export function sampleTrackInto(
     const base = (keyframeCount - 1) * stride;
     for (let k = 0; k < stride; k += 1) out[outOffset + k] = values[base + k]!;
     if (track.valueType === "quaternion") normalizeQuatFlat(out, outOffset);
+    return;
+  }
+
+  if (track.sampleSource !== undefined) {
+    const sampled = track.sampleSource(time);
+    if (typeof sampled === "number") out[outOffset] = sampled;
+    else for (let k = 0; k < stride; k += 1) out[outOffset + k] = (sampled as readonly number[])[k]!;
     return;
   }
 

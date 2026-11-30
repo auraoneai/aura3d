@@ -538,6 +538,10 @@ function material(
 
 export type AnimationMaterialTreatment = "preserve-pbr" | "soft-toon" | "cel" | "flat-readable";
 
+/**
+ * Overrides for `createAnimationMaterialStyle`. `treatment` picks the look (`"soft-toon"` by default);
+ * the other fields replace the defaults derived from it.
+ */
 export interface AnimationMaterialStyleOptions {
   readonly treatment?: AnimationMaterialTreatment | undefined;
   readonly outline?: boolean | undefined;
@@ -546,6 +550,12 @@ export interface AnimationMaterialStyleOptions {
   readonly roughnessFloor?: number | undefined;
 }
 
+/**
+ * A resolved material look for an animation render: the treatment, whether outlines are drawn, the
+ * number of shading ramp steps, a saturation boost and a roughness floor. `assetOverrideMetadata` lists
+ * the metadata keys an asset can carry to override the style. It is a description only; nothing is
+ * applied to materials.
+ */
 export interface AnimationMaterialStyle {
   readonly kind: "animation-material-style";
   readonly treatment: AnimationMaterialTreatment;
@@ -556,6 +566,21 @@ export interface AnimationMaterialStyle {
   readonly assetOverrideMetadata: readonly string[];
 }
 
+/**
+ * Fill in an animation material style. Defaults: treatment `"soft-toon"`, 7 ramp steps and no outline;
+ * the `"cel"` treatment switches to 4 steps with an outline. Saturation boost defaults to 0.08 and the
+ * roughness floor to 0.48. It returns a plain record and does not create or change any material.
+ *
+ * @example
+ * ```ts
+ * import { createAnimationMaterialStyle } from "@aura3d/engine/renderer";
+ *
+ * const cel = createAnimationMaterialStyle({ treatment: "cel" });
+ * console.log(cel.outline, cel.rampSteps); // true 4
+ * const soft = createAnimationMaterialStyle({ rampSteps: 5 });
+ * console.log(soft.treatment, soft.outline, soft.rampSteps); // "soft-toon" false 5
+ * ```
+ */
 export function createAnimationMaterialStyle(options: AnimationMaterialStyleOptions = {}): AnimationMaterialStyle {
   const treatment = options.treatment ?? "soft-toon";
   return {

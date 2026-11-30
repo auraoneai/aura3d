@@ -1,12 +1,39 @@
 import type { AuraDiagnostics } from "../agent-api/nodes/types.js";
 import type { AuraApp } from "../agent-api/nodes/types/runtime.js";
 
+/**
+ * Handle of the on-page diagnostics box made by `createAuraDiagnosticsOverlay`. The caller owns it: call `dispose()`
+ * when the app goes away.
+ */
 export interface AuraDiagnosticsOverlay {
+  /** The `<section class="aura-diagnostics-overlay">` appended to the host. */
   readonly element: HTMLElement;
+  /**
+   * Rewrites the box from the given diagnostics, or from a fresh `app.diagnostics()` when called with no argument.
+   */
   update(diagnostics?: AuraDiagnostics): void;
+  /** Removes the element from the page. The app itself is not touched. */
   dispose(): void;
 }
 
+/**
+ * Appends a small monospace box to `host` (default `document.body`) that lists the backend, FPS, draw calls, render
+ * size, asset count and error count of `app`. It is filled once on creation and does not refresh on its own: call
+ * `update()` from a timer or your frame callback. The box is absolutely positioned at the bottom right, so give a
+ * custom host `position: relative`. Needs a DOM.
+ *
+ * @example
+ * import { createAuraApp, scene } from "@aura3d/engine";
+ * import { createAuraDiagnosticsOverlay } from "@aura3d/engine/devtools";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * const overlay = createAuraDiagnosticsOverlay(app);
+ * const timer = setInterval(() => overlay.update(), 500);
+ * window.addEventListener("pagehide", () => {
+ *   clearInterval(timer);
+ *   overlay.dispose();
+ * });
+ */
 export function createAuraDiagnosticsOverlay(app: AuraApp, host: HTMLElement = document.body): AuraDiagnosticsOverlay {
   const element = document.createElement("section");
   element.className = "aura-diagnostics-overlay";

@@ -18,8 +18,47 @@ export interface PerspectiveCameraOptions {
   filmOffset?: number;
   depth?: ProjectionOptions;
   viewOffset?: CameraViewOffset;
+  /** Magnification of the picture: 2 shows half the width and height. Defaults to 1. */
+  zoom?: number;
+  /** Distance to the subject, used by stereo pairs and depth of field. Defaults to 10. */
+  focus?: number;
 }
 
+/**
+ * The visible rectangle of a perspective camera at some distance, in the camera's own space
+ * (x to the right, y up). Filled by {@link PerspectiveCamera.getViewBounds}.
+ *
+ * @example
+ * import { PerspectiveCamera, type PerspectiveViewBounds } from "@aura3d/engine/scene";
+ *
+ * declare const camera: PerspectiveCamera;
+ * const bounds: PerspectiveViewBounds = camera.getViewBounds(10);
+ * const width = bounds.max[0] - bounds.min[0];
+ */
+export interface PerspectiveViewBounds {
+  readonly min: readonly [number, number];
+  readonly max: readonly [number, number];
+}
+
+/**
+ * A camera with perspective projection that looks down its local -Z axis. Defaults: vertical field of
+ * view PI / 3 radians, aspect 1, near 0.1, far 1000, film gauge 35 mm. A `focalLength` in millimetres
+ * overrides the field of view. After assigning a field call `updateCameraMatrices()`; the renderer
+ * calls `resize` with the viewport size and then updates the matrices each time it draws with the
+ * camera. `setFocalLength`, `setFieldOfView` and `resize` apply at once and throw a `ValidationError`
+ * (restoring the old value) when the result is not a valid projection.
+ *
+ * @example
+ * ```ts
+ * import { PerspectiveCamera } from "@aura3d/engine/renderer";
+ *
+ * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 4, aspect: 16 / 9, near: 0.1, far: 200 });
+ * camera.transform.setPosition(0, 2, 6);
+ * camera.lookAt([0, 1, 0]);
+ * camera.updateCameraMatrices();
+ * console.log(camera.viewProjectionMatrix.length); // 16, column-major
+ * ```
+ */
 export class PerspectiveCamera extends Camera {
   private authoredFovYRadians: number;
   aspect: number;
@@ -28,6 +67,35 @@ export class PerspectiveCamera extends Camera {
   focalLength?: number;
   filmGauge: number;
   filmOffset: number;
+  /**
+   * Magnification of the picture. 2 shows half the width and height of the scene, so objects
+   * look twice as large; the field of view you set is not changed. Call `updateCameraMatrices()`
+   * after assigning it.
+   *
+   * @example
+   * ```ts
+   * import { PerspectiveCamera } from "@aura3d/engine/renderer";
+   *
+   * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 3 });
+   * camera.zoom = 2;
+   * camera.updateCameraMatrices();
+   * ```
+   */
+  zoom: number;
+  /**
+   * Distance from the camera to the subject. It does not change the projection; a stereo pair
+   * uses it as the distance where both eyes line up, and depth of field as the sharp distance.
+   *
+   * @example
+   * ```ts
+   * import { PerspectiveCamera } from "@aura3d/engine/renderer";
+   *
+   * const camera = new PerspectiveCamera();
+   * console.log(camera.focus); // 10, the default
+   * camera.focus = 4; // a stereo pair that follows this camera now converges 4 units ahead
+   * ```
+   */
+  focus: number;
 
   constructor(options: PerspectiveCameraOptions = {}) {
     super(options.name ?? "PerspectiveCamera", options.id, options.depth, options.viewOffset);
@@ -38,6 +106,8 @@ export class PerspectiveCamera extends Camera {
     this.focalLength = options.focalLength;
     this.filmGauge = options.filmGauge ?? 35;
     this.filmOffset = options.filmOffset ?? 0;
+    this.zoom = options.zoom ?? 1;
+    this.focus = options.focus ?? 10;
     this.updateCameraMatrices();
   }
 
@@ -78,7 +148,8 @@ export class PerspectiveCamera extends Camera {
     const aspect = this.projectionAspect();
     const fovYRadians = this.fovYRadians;
     validatePerspectiveProjection(fovYRadians, aspect, this.near, this.far, this.depth.mode);
-    const top = this.near * Math.tan(fovYRadians / 2);
+    if (!Number.isFinite(this.zoom) || !(this.zoom > 0)) throw new ValidationError("CAMERA_ZOOM", "Perspective zoom must be finite and positive.");
+    const top = this.near * Math.tan(fovYRadians / 2) / this.zoom;
     const halfWidth = top * aspect;
     // Lens shift is a fraction of the physical film width, scaled to the
     // width of the near-plane window (equivalently near * offset / focal).
@@ -106,6 +177,61 @@ export class PerspectiveCamera extends Camera {
     const previous = this.focalLength;
     this.focalLength = focalLength;
     try { this.updateCameraMatrices(); } catch (error) { this.focalLength = previous; throw error; }
+  }
+
+  /**
+   * The vertical field of view the picture really has, in radians: `fovYRadians` narrowed by `zoom`.
+   *
+   * @example
+   * ```ts
+   * import { PerspectiveCamera } from "@aura3d/engine/renderer";
+   *
+   * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, zoom: 2 });
+   * console.log(camera.getEffectiveFOV()); // 2 * atan(0.5), about 0.927 rad
+   * ```
+   */
+  getEffectiveFOV(): number {
+    return 2 * Math.atan(Math.tan(this.fovYRadians / 2) / this.zoom);
+  }
+
+  /**
+   * The rectangle of the scene visible at `distance` in front of the camera, in the camera's own
+   * space. It follows zoom, lens shift (`filmOffset`) and a view offset, so it is the rectangle
+   * the current projection matrix really shows.
+   *
+   * @example
+   * ```ts
+   * import { PerspectiveCamera } from "@aura3d/engine/renderer";
+   *
+   * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, aspect: 2 });
+   * console.log(camera.getViewBounds(5)); // { min: [-10, -5], max: [10, 5] }
+   * ```
+   */
+  getViewBounds(distance: number): PerspectiveViewBounds {
+    if (!Number.isFinite(distance)) throw new ValidationError("CAMERA_VIEW_DISTANCE", "View distance must be finite.");
+    const aspect = this.projectionAspect();
+    const top = Math.tan(this.fovYRadians / 2) / this.zoom;
+    const halfWidth = top * aspect;
+    const shift = 2 * halfWidth * this.filmOffset / this.getFilmWidth();
+    const [left, right, bottom, croppedTop] = applyCameraViewOffset(-halfWidth + shift, halfWidth + shift, -top, top, this.viewOffset);
+    return { min: [left * distance, bottom * distance], max: [right * distance, croppedTop * distance] };
+  }
+
+  /**
+   * Width and height of the rectangle visible at `distance` in front of the camera.
+   *
+   * @example
+   * ```ts
+   * import { PerspectiveCamera } from "@aura3d/engine/renderer";
+   *
+   * const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, aspect: 2 });
+   * const [width, height] = camera.getViewSize(5);
+   * console.log(width, height); // 20 10
+   * ```
+   */
+  getViewSize(distance: number): [number, number] {
+    const { min, max } = this.getViewBounds(distance);
+    return [max[0] - min[0], max[1] - min[1]];
   }
 
   /** Switch back to explicit vertical FOV, disabling the focal-length override. */

@@ -9,10 +9,27 @@ import { NativeLightingResourceEvents, type NativeLightingResourceChange } from 
  * pyramid and front-to-back compositing. It is an approximation, not a GPU
  * voxelizer, and exposes that distinction through `execution`.
  */
+/**
+ * Three numbers used by the voxel volume: a world-space position or direction, a cell index or per-axis
+ * resolution, or a linear RGB value.
+ */
 export type VoxelVector3 = readonly [number, number, number];
+/**
+ * The size tier of a voxel volume. It caps the cells per axis (16, 32 or 64), the triangles per
+ * collection and the steps per cone, and sets how many cones `sampleIndirect` traces (1, 5 or 9).
+ */
 export type VoxelLightingQuality = "low" | "medium" | "high";
+/**
+ * The back end requested for building a voxel volume. The volume is always built on the CPU; the request
+ * and the reason it was not honoured are reported in the volume's `execution` field.
+ */
 export type VoxelLightingBackend = "cpu" | "webgl2" | "webgpu";
 
+/**
+ * Constructor options of a voxel volume: the world-space box it covers, the quality tier (default
+ * `"medium"`), the number of cells per axis as one number or three (default the tier's maximum) and the
+ * requested back end (default `"cpu"`).
+ */
 export interface VoxelLightingOptions {
   readonly bounds: { readonly min: VoxelVector3; readonly max: VoxelVector3 };
   readonly quality?: VoxelLightingQuality;
@@ -22,17 +39,31 @@ export interface VoxelLightingOptions {
   readonly backend?: VoxelLightingBackend;
 }
 
+/**
+ * One lit surface triangle to write into a voxel volume: three world-space vertices, the linear RGB
+ * light it gives off (each channel 0 to 1,000,000) and how much it blocks light behind it (`opacity`,
+ * 0..1, default 1).
+ */
 export interface VoxelSurfaceTriangle {
   readonly vertices: readonly [VoxelVector3, VoxelVector3, VoxelVector3];
   readonly radiance: VoxelVector3;
   readonly opacity?: number;
 }
 
+/**
+ * The content of one voxel cell: the linear RGB light it gives off and its opacity (0 for empty, 1 for
+ * solid).
+ */
 export interface VoxelLightingValue {
   readonly radiance: VoxelVector3;
   readonly opacity: number;
 }
 
+/**
+ * One cone to trace through a voxel volume: where it starts and which way it points (the direction need
+ * not be normalized). `maxDistance` defaults to the volume's diagonal and may not exceed four diagonals;
+ * `startDistance` defaults to half the smallest cell.
+ */
 export interface VoxelConeTraceOptions {
   readonly origin: VoxelVector3;
   readonly direction: VoxelVector3;
@@ -43,6 +74,10 @@ export interface VoxelConeTraceOptions {
   readonly startDistance?: number;
 }
 
+/**
+ * What a cone gathered: the accumulated light, the fraction of light that passed through unblocked
+ * (`transmittance`, 1 when nothing was hit) and the number of samples taken.
+ */
 export interface VoxelConeTraceResult {
   readonly radiance: VoxelVector3;
   readonly transmittance: number;
@@ -51,6 +86,10 @@ export interface VoxelConeTraceResult {
   readonly truncated: boolean;
 }
 
+/**
+ * A copy of a voxel volume's cells taken by `snapshot()`: four floats per cell, with its bounds,
+ * resolution and revision.
+ */
 export interface VoxelVolumeSnapshot {
   readonly bounds: { readonly min: VoxelVector3; readonly max: VoxelVector3 };
   readonly resolution: VoxelVector3;
@@ -59,6 +98,10 @@ export interface VoxelVolumeSnapshot {
   readonly rgba: Float32Array;
 }
 
+/**
+ * One level of a voxel volume's filtered pyramid inside its flat texture: its size in cells, how many
+ * base cells one of its cells spans, and the index of its first texel.
+ */
 export interface VoxelRenderLevel {
   readonly dimensions: VoxelVector3;
   /** Number of base-level cells covered by a full cell on each axis. */
@@ -192,6 +235,25 @@ function overlapsCell(vertices: readonly [VoxelVector3, VoxelVector3, VoxelVecto
   return true;
 }
 
+/**
+ * A box of voxels holding the light that surfaces give off, used to estimate bounced light. Fill it
+ * with `collectTriangles` or `updateVoxel`, then query it with `traceCone` for one direction or
+ * `sampleIndirect` for a whole hemisphere above a surface. Everything runs on the CPU and is bounded by
+ * the quality tier. `dispose()` frees its storage and texture; later calls throw.
+ *
+ * @example
+ * ```ts
+ * import { VoxelIndirectLighting } from "@aura3d/engine/lighting";
+ *
+ * const volume = new VoxelIndirectLighting({ bounds: { min: [-2, 0, -2], max: [2, 4, 2] }, quality: "low", resolution: 8 });
+ * // A ceiling that gives off light: one triangle just under the top of the box.
+ * volume.collectTriangles([{ vertices: [[-2, 3.9, -2], [2, 3.9, -2], [0, 3.9, 2]], radiance: [4, 4, 4] }]);
+ * const up = volume.traceCone({ origin: [0, 0.5, 0], direction: [0, 1, 0] });
+ * console.log(up.radiance[0], up.transmittance); // about 0.97 and 0.76: part of the cone reached the ceiling
+ * console.log(volume.sampleIndirect([0, 0.5, 0], [0, 1, 0])); // about [0.73, 0.73, 0.73] bounced onto the floor
+ * volume.dispose();
+ * ```
+ */
 export class VoxelIndirectLighting {
   readonly quality: VoxelLightingQuality;
   readonly resolution: VoxelVector3;
@@ -519,6 +581,21 @@ export class VoxelIndirectLighting {
   }
 }
 
+/**
+ * Create a voxel volume for bounced light. Same as `new VoxelIndirectLighting(options)`: it throws a
+ * `RangeError` for bounds, a quality or a resolution outside the limits. The caller owns the volume and
+ * must `dispose()` it.
+ *
+ * @example
+ * ```ts
+ * import { createVoxelIndirectLighting } from "@aura3d/engine/lighting";
+ *
+ * const volume = createVoxelIndirectLighting({ bounds: { min: [0, 0, 0], max: [8, 4, 8] }, quality: "medium" });
+ * console.log(volume.resolution); // [32, 32, 32], the medium tier's maximum
+ * volume.updateVoxel([16, 31, 16], { radiance: [5, 5, 5], opacity: 1 }); // one bright cell at the top
+ * console.log(volume.revision); // 1
+ * ```
+ */
 export function createVoxelIndirectLighting(options: VoxelLightingOptions): VoxelIndirectLighting {
   return new VoxelIndirectLighting(options);
 }

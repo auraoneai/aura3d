@@ -866,9 +866,7 @@ export async function createGLTFRenderResources(
       mikkTSpaceWanted: options.materialsR185 === true && options.tangents !== "legacy"
     };
     for (const mesh of asset.meshes) {
-      const materials = [materialForMesh(asset, mesh, options.materialVariant),
-        ...(mesh.materialIndex === undefined ? [] : [asset.materials[mesh.materialIndex]]),
-        ...mesh.materialVariants.map((mapping) => asset.materials[mapping.materialIndex])];
+      const materials = selectableMaterialsForMesh(asset, mesh, options.materialVariant);
       const geometry = await createGeometry(mesh, materials, tangentGeneration, loadIssues);
       ownedGeometries.add(geometry);
       geometryLibrary.set(mesh.name, geometry);
@@ -1186,16 +1184,21 @@ function createGLTFMaterialFidelityDiagnostics(
     if (!mesh) continue;
     const material = materialForMesh(asset, mesh, materialVariant);
     if (!material) continue;
+    const uvSets = renderUvSetsForMaterials(selectableMaterialsForMesh(asset, mesh, materialVariant));
     for (const { slot, info, tangentSpace } of materialTextureInfosBySlot(material)) {
-      const renderedTexCoord = renderTexCoord(info.texCoord);
-      if (info.texCoord > 1) {
+      // The unlit shader reads its base colour from the first UV attribute; its other textures are never sampled and
+      // keep the report they always had.
+      const renderedTexCoord = material.unlit
+        ? slot === "baseColor" ? uvSets.primary : info.texCoord === 1 ? 1 : 0
+        : renderUvSlot(info) === 1 ? uvSets.secondary ?? uvSets.primary : uvSets.primary;
+      if (renderedTexCoord !== info.texCoord) {
         diagnostics.push({
           issue: "unsupported-texcoord-set",
           slot,
           texCoord: info.texCoord,
           renderedTexCoord,
           ...materialFidelityBindingFields(binding),
-          detail: `glTF ${slot} texture requests TEXCOORD_${info.texCoord}, but current WebGL render resources only bind TEXCOORD_0 and TEXCOORD_1; the shader samples TEXCOORD_${renderedTexCoord}.`
+          detail: `glTF ${slot} texture requests TEXCOORD_${info.texCoord}, but render geometry carries two texture-coordinate sets per mesh (here TEXCOORD_${uvSets.primary}${uvSets.secondary === undefined ? "" : ` and TEXCOORD_${uvSets.secondary}`}); the shader samples TEXCOORD_${renderedTexCoord}.`
         });
       }
       if (tangentSpace && mesh.tangents.length === 0 && info.texCoord > 0) {
@@ -1769,10 +1772,12 @@ async function createGeometry(
 ): Promise<Geometry> {
   // Variant switches reuse this geometry. Include every selectable material's
   // attribute needs, not only those of the material active during creation.
+  // Registers which UV attribute each texture reference samples; the set collection below reads it.
+  const uvSets = renderUvSetsForMaterials(materials);
   const usedTexCoordSets = new Set(materials.flatMap((material) => [...usedRenderTexCoordSets(material)]));
   const material = materials[0];
-  const texcoords = selectRenderTexcoords(mesh, material, 0);
-  const texcoords1 = usedTexCoordSets.has(1) ? selectRenderTexcoords(mesh, material, 1) : [];
+  const texcoords = selectRenderTexcoords(mesh, material, uvSets.primary);
+  const texcoords1 = usedTexCoordSets.has(1) && uvSets.secondary !== undefined ? selectRenderTexcoords(mesh, material, uvSets.secondary) : [];
   const needsUv = usedTexCoordSets.size > 0 || texcoords.length > 0;
   const needsUv1 = texcoords1.length > 0;
   const needsNormal = mesh.normals.length > 0 || needsUv || materials.some(materialNeedsNormals);
@@ -1787,7 +1792,7 @@ async function createGeometry(
   // (glTF 2.0 normalTextureInfo.texCoord). A TEXCOORD_1 normal map on a mesh
   // without TEXCOORD_0 must not derive tangents from the empty set 0.
   const tangentTexCoord = material?.normalTexture?.texCoord ?? material?.clearcoat?.normalTexture?.texCoord ?? 0;
-  const tangentTexcoords = tangentTexCoord === 1 && texcoords1.length > 0 ? texcoords1 : texcoords;
+  const tangentTexcoords = tangentTexCoord > 0 && tangentTexCoord === uvSets.secondary && texcoords1.length > 0 ? texcoords1 : texcoords;
   const renderTangents = needsTangent && mesh.tangents.length === 0
     ? await generateRenderTangents(mesh, tangentTexcoords, renderNormals, tangentGeneration)
     : mesh.tangents;
@@ -2017,11 +2022,70 @@ function selectRenderTexcoords(
 function usedRenderTexCoordSets(material: GLTFMaterialAsset | undefined): ReadonlySet<number> {
   const sets = new Set<number>();
   const infos = material ? materialTextureInfos(material) : [];
-  for (const info of infos) {
-    if (info.texCoord <= 1) sets.add(info.texCoord);
-  }
+  for (const info of infos) sets.add(renderUvSlot(info));
   if (sets.size === 0 && infos.length > 0) sets.add(0);
   return sets;
+}
+
+/** Every material a mesh can draw with: the selected one, its default and each variant mapping. */
+function selectableMaterialsForMesh(
+  asset: GLTFAsset,
+  mesh: GLTFMeshAsset,
+  materialVariant: string | undefined
+): readonly (GLTFMaterialAsset | undefined)[] {
+  return [materialForMesh(asset, mesh, materialVariant),
+    ...(mesh.materialIndex === undefined ? [] : [asset.materials[mesh.materialIndex]]),
+    ...mesh.materialVariants.map((mapping) => asset.materials[mapping.materialIndex])];
+}
+
+/**
+ * The further texture-coordinate set a material reads besides TEXCOORD_0: the lowest of TEXCOORD_1..n that any of its
+ * textures samples, or 1 when it samples none. Render geometry carries two UV attributes, so one further set per
+ * material can be drawn; a second further set reads TEXCOORD_0 and is reported as a fidelity diagnostic.
+ */
+function materialSecondaryTexCoord(material: GLTFMaterialAsset): number {
+  let lowest = Number.POSITIVE_INFINITY;
+  for (const info of materialTextureInfos(material)) {
+    if (info.texCoord > 0 && info.texCoord < lowest) lowest = info.texCoord;
+  }
+  return Number.isFinite(lowest) ? lowest : 1;
+}
+
+/** UV attribute (0 or 1) each texture reference of a loaded material samples. Filled once per material. */
+const renderUvSlotByInfo = new WeakMap<GLTFResolvedTextureInfo, number>();
+
+function registerRenderUvSlots(material: GLTFMaterialAsset): void {
+  const secondary = materialSecondaryTexCoord(material);
+  for (const info of materialTextureInfos(material)) {
+    renderUvSlotByInfo.set(info, info.texCoord > 0 && info.texCoord === secondary ? 1 : 0);
+  }
+}
+
+/** UV attribute a texture reference samples: 0 for the first attribute, 1 for the second. */
+function renderUvSlot(info: GLTFResolvedTextureInfo | undefined): number {
+  if (!info) return 0;
+  return renderUvSlotByInfo.get(info) ?? (info.texCoord === 1 ? 1 : 0);
+}
+
+/**
+ * The glTF texture-coordinate sets a mesh's two UV attributes carry.
+ *
+ * `primary` is TEXCOORD_0, except for a mesh whose textured materials are all `KHR_materials_unlit` and read their base
+ * colour from the same further set: the unlit shader samples only the first attribute, so that set goes there.
+ * `secondary` is the lowest further set the mesh's materials sample.
+ */
+function renderUvSetsForMaterials(materials: readonly (GLTFMaterialAsset | undefined)[]): { readonly primary: number; readonly secondary: number | undefined } {
+  const textured = materials.filter((material): material is GLTFMaterialAsset => material !== undefined && materialTextureInfos(material).length > 0);
+  for (const material of textured) registerRenderUvSlots(material);
+  const unlitSets = new Set(textured.map((material) => material.unlit && material.baseColorTexture ? material.baseColorTexture.texCoord : -1));
+  const onlySet = unlitSets.size === 1 ? [...unlitSets][0]! : -1;
+  let secondary: number | undefined;
+  for (const material of textured) {
+    if (!materialTextureInfos(material).some((info) => info.texCoord > 0)) continue;
+    const candidate = materialSecondaryTexCoord(material);
+    if (secondary === undefined || candidate < secondary) secondary = candidate;
+  }
+  return { primary: onlySet > 0 ? onlySet : 0, secondary };
 }
 
 function materialTextureInfos(material: GLTFMaterialAsset): readonly GLTFResolvedTextureInfo[] {
@@ -2144,6 +2208,7 @@ async function createMaterial(
   qrTransmission?: Omit<GLTFTransmissionQrContext, "materialsR185">,
   retainFailedMaterial?: (material: Material) => void
 ): Promise<Material> {
+  registerRenderUvSlots(material);
   const qr: GLTFTransmissionQrContext = { ...qrTransmission, materialsR185 };
   const renderState = renderStateForGLTFMaterial(material, renderStateOverrides, materialsR185, qrTransmission);
   // Extension bindings can fail after construction; release the partial material.
@@ -2245,10 +2310,10 @@ async function createMaterial(
       emissiveTexture,
       diffuseRoughness: material.diffuseRoughness?.factor ?? 0,
       diffuseRoughnessTexture,
-      diffuseRoughnessTextureTexCoord: renderTexCoord(material.diffuseRoughness?.texture?.texCoord ?? 0),
+      diffuseRoughnessTextureTexCoord: renderUvSlot(material.diffuseRoughness?.texture),
       bumpFactor: material.bump?.factor ?? 0,
       bumpTexture,
-      bumpTextureTexCoord: renderTexCoord(material.bump?.texture?.texCoord ?? 0),
+      bumpTextureTexCoord: renderUvSlot(material.bump?.texture),
       metallic: material.metallicFactor,
       roughness: material.roughnessFactor,
       emissiveColor: material.emissiveFactor,
@@ -2309,10 +2374,10 @@ async function createMaterial(
       emissiveStrength: material.emissiveStrength,
       diffuseRoughness: material.diffuseRoughness?.factor ?? 0,
       diffuseRoughnessTexture,
-      diffuseRoughnessTextureTexCoord: renderTexCoord(material.diffuseRoughness?.texture?.texCoord ?? 0),
+      diffuseRoughnessTextureTexCoord: renderUvSlot(material.diffuseRoughness?.texture),
       bumpFactor: material.bump?.factor ?? 0,
       bumpTexture,
-      bumpTextureTexCoord: renderTexCoord(material.bump?.texture?.texCoord ?? 0)
+      bumpTextureTexCoord: renderUvSlot(material.bump?.texture)
     });
     return finishMaterial(runtimeMaterial);
   }
@@ -2773,33 +2838,30 @@ function renderTransmissionFallbackEnergy(material: GLTFMaterialAsset, qr?: GLTF
 
 function pbrTextureTexCoords(material: GLTFMaterialAsset): Partial<Record<TexturedPBRTextureSlot, number>> {
   return {
-    ...(material.baseColorTexture ? { baseColor: renderTexCoord(material.baseColorTexture.texCoord) } : {}),
-    ...(material.normalTexture ? { normal: renderTexCoord(material.normalTexture.texCoord) } : {}),
-    ...(material.diffuseRoughness?.texture ? { diffuseRoughness: renderTexCoord(material.diffuseRoughness.texture.texCoord) } : {}),
-    ...(material.bump?.texture ? { bump: renderTexCoord(material.bump.texture.texCoord) } : {}),
-    ...(material.metallicRoughnessTexture ? { metallicRoughness: renderTexCoord(material.metallicRoughnessTexture.texCoord) } : {}),
-    ...(material.occlusionTexture ? { occlusion: renderTexCoord(material.occlusionTexture.texCoord) } : {}),
-    ...(material.emissiveTexture ? { emissive: renderTexCoord(material.emissiveTexture.texCoord) } : {}),
-    ...(material.clearcoat?.texture ? { clearcoat: renderTexCoord(material.clearcoat.texture.texCoord) } : {}),
-    ...(material.clearcoat?.roughnessTexture ? { clearcoatRoughness: renderTexCoord(material.clearcoat.roughnessTexture.texCoord) } : {}),
-    ...(material.clearcoat?.normalTexture ? { clearcoatNormal: renderTexCoord(material.clearcoat.normalTexture.texCoord) } : {}),
-    ...(material.transmission?.texture ? { transmission: renderTexCoord(material.transmission.texture.texCoord) } : {}),
-    ...(material.diffuseTransmission?.texture ? { diffuseTransmission: renderTexCoord(material.diffuseTransmission.texture.texCoord) } : {}),
-    ...(material.diffuseTransmission?.colorTexture ? { diffuseTransmissionColor: renderTexCoord(material.diffuseTransmission.colorTexture.texCoord) } : {}),
-    ...(material.volume?.thicknessTexture ? { volumeThickness: renderTexCoord(material.volume.thicknessTexture.texCoord) } : {}),
-    ...(material.specular?.texture ? { specular: renderTexCoord(material.specular.texture.texCoord) } : {}),
-    ...(material.specular?.colorTexture ? { specularColor: renderTexCoord(material.specular.colorTexture.texCoord) } : {}),
-    ...(material.sheen?.colorTexture ? { sheenColor: renderTexCoord(material.sheen.colorTexture.texCoord) } : {}),
-    ...(material.sheen?.roughnessTexture ? { sheenRoughness: renderTexCoord(material.sheen.roughnessTexture.texCoord) } : {}),
-    ...(material.anisotropy?.texture ? { anisotropy: renderTexCoord(material.anisotropy.texture.texCoord) } : {}),
-    ...(material.iridescence?.texture ? { iridescence: renderTexCoord(material.iridescence.texture.texCoord) } : {}),
-    ...(material.iridescence?.thicknessTexture ? { iridescenceThickness: renderTexCoord(material.iridescence.thicknessTexture.texCoord) } : {})
+    ...(material.baseColorTexture ? { baseColor: renderUvSlot(material.baseColorTexture) } : {}),
+    ...(material.normalTexture ? { normal: renderUvSlot(material.normalTexture) } : {}),
+    ...(material.diffuseRoughness?.texture ? { diffuseRoughness: renderUvSlot(material.diffuseRoughness.texture) } : {}),
+    ...(material.bump?.texture ? { bump: renderUvSlot(material.bump.texture) } : {}),
+    ...(material.metallicRoughnessTexture ? { metallicRoughness: renderUvSlot(material.metallicRoughnessTexture) } : {}),
+    ...(material.occlusionTexture ? { occlusion: renderUvSlot(material.occlusionTexture) } : {}),
+    ...(material.emissiveTexture ? { emissive: renderUvSlot(material.emissiveTexture) } : {}),
+    ...(material.clearcoat?.texture ? { clearcoat: renderUvSlot(material.clearcoat.texture) } : {}),
+    ...(material.clearcoat?.roughnessTexture ? { clearcoatRoughness: renderUvSlot(material.clearcoat.roughnessTexture) } : {}),
+    ...(material.clearcoat?.normalTexture ? { clearcoatNormal: renderUvSlot(material.clearcoat.normalTexture) } : {}),
+    ...(material.transmission?.texture ? { transmission: renderUvSlot(material.transmission.texture) } : {}),
+    ...(material.diffuseTransmission?.texture ? { diffuseTransmission: renderUvSlot(material.diffuseTransmission.texture) } : {}),
+    ...(material.diffuseTransmission?.colorTexture ? { diffuseTransmissionColor: renderUvSlot(material.diffuseTransmission.colorTexture) } : {}),
+    ...(material.volume?.thicknessTexture ? { volumeThickness: renderUvSlot(material.volume.thicknessTexture) } : {}),
+    ...(material.specular?.texture ? { specular: renderUvSlot(material.specular.texture) } : {}),
+    ...(material.specular?.colorTexture ? { specularColor: renderUvSlot(material.specular.colorTexture) } : {}),
+    ...(material.sheen?.colorTexture ? { sheenColor: renderUvSlot(material.sheen.colorTexture) } : {}),
+    ...(material.sheen?.roughnessTexture ? { sheenRoughness: renderUvSlot(material.sheen.roughnessTexture) } : {}),
+    ...(material.anisotropy?.texture ? { anisotropy: renderUvSlot(material.anisotropy.texture) } : {}),
+    ...(material.iridescence?.texture ? { iridescence: renderUvSlot(material.iridescence.texture) } : {}),
+    ...(material.iridescence?.thicknessTexture ? { iridescenceThickness: renderUvSlot(material.iridescence.thicknessTexture) } : {})
   };
 }
 
-function renderTexCoord(texCoord: number): number {
-  return texCoord === 1 ? 1 : 0;
-}
 
 async function applyPBRExtensionParameters(
   asset: GLTFAsset,
@@ -2923,7 +2985,7 @@ async function setTextureParameter(
   runtimeMaterial.setParameter(`${uniformName}Offset`, info.transform?.offset ?? [0, 0]);
   runtimeMaterial.setParameter(`${uniformName}Scale`, info.transform?.scale ?? [1, 1]);
   runtimeMaterial.setParameter(`${uniformName}Rotation`, info.transform?.rotation ?? 0);
-  runtimeMaterial.setParameter(`${uniformName}TexCoord`, renderTexCoord(info.texCoord));
+  runtimeMaterial.setParameter(`${uniformName}TexCoord`, renderUvSlot(info));
 }
 
 async function createTextureBinding(

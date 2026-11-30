@@ -14,6 +14,10 @@ import type {
   GameRuntimeSubsystemOwnership
 } from "./GameRuntimeCore.js";
 
+/**
+ * The part of an app that game-runtime evidence reads: the frame counter and clock of its runtime, and the ids of its
+ * runtime nodes. An `AuraApp` fits; a plain object with these fields is enough for a test.
+ */
 export interface GameRuntimeEvidenceApp {
   readonly runtime?: {
     readonly frame: number;
@@ -38,6 +42,12 @@ export type GameHudBindingDescriptor = Omit<GameHudBinding, "debugOnly" | "inter
   readonly interactive?: boolean;
 };
 
+/**
+ * The subsystems and facts to include in game-runtime evidence, each optional: live controllers (`input`, `combat`,
+ * `effects`, `camera`), kinematic bodies, a collision world or its snapshot, an event log, and plain facts about
+ * animation, renderer, audio, assets, stage, HUD and accessibility. Whatever is left out is reported as not
+ * configured.
+ */
 export interface GameRuntimeEvidenceOptions {
   readonly input?: GameInputController;
   readonly bodies?: readonly GameKinematicBody[] | Record<string, GameKinematicBody>;
@@ -81,6 +91,10 @@ export interface GameRuntimeEvidenceOptions {
   readonly accessibility?: readonly GameAccessibilitySource[];
   readonly ownership?: readonly GameRuntimeSubsystemOwnership[];
   readonly appState?: Record<string, unknown>;
+  /**
+   * How the evidence was gathered. `mode` defaults to `"mounted-runtime"`. `expectsGame` (default true) turns on the
+   * warnings about missing runtime nodes, HUD bindings and accessibility sources.
+   */
   readonly source?: {
     readonly mode?: "mounted-runtime" | "scene-source";
     readonly expectsGame?: boolean;
@@ -94,6 +108,10 @@ export interface GameRuntimeEvidenceError {
   readonly message: string;
 }
 
+/**
+ * Where a game-runtime evidence record came from, a mounted app or scene source alone, and which subsystems are owned
+ * by the engine, by the app, or by both.
+ */
 export interface GameRuntimeSourceEvidence {
   readonly kind: "aura-game-runtime-source-evidence";
   readonly mode: "mounted-runtime" | "scene-source";
@@ -104,6 +122,11 @@ export interface GameRuntimeSourceEvidence {
   readonly shared: readonly string[];
 }
 
+/**
+ * A full description of a game's runtime at one moment: the frame loop, runtime nodes, which systems are wired, and a
+ * section each for input, physics, movement, collision, events, animation, renderer, audio, effects, camera, assets,
+ * stage, HUD and accessibility, plus errors and warnings. Returned by `app.evidence()`.
+ */
 export interface GameRuntimeEvidence {
   readonly kind: "aura-game-runtime-evidence";
   readonly source: GameRuntimeSourceEvidence;
@@ -122,6 +145,10 @@ export interface GameRuntimeEvidence {
     readonly runtimeUpdatesReconstructScene: false;
     readonly sceneReconstructionRequired: false;
   };
+  /**
+   * One flag per system, true when it was passed in the options or, for `mutableNodes` and `frameLoop`, when the app
+   * has runtime nodes and has advanced at least one frame.
+   */
   readonly systems: {
     readonly mutableNodes: boolean;
     readonly frameLoop: boolean;
@@ -208,6 +235,10 @@ export interface GameRuntimeEvidence {
     readonly id?: string;
     readonly safeZones: boolean;
     readonly bounds?: unknown;
+    /**
+     * Readable notes about what a game is expected to have and lacks, followed by the asset, renderer and audio
+     * failures and the errors passed in.
+     */
     readonly warnings: readonly string[];
   };
   readonly hud: {

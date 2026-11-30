@@ -8,7 +8,17 @@
 /** Peak flash opacity when the player asked for reduced motion. */
 export const REDUCED_FLASH_CAP = 0.1;
 
-/** Flash strength after the reduced-motion cap ({@link REDUCED_FLASH_CAP}). */
+/**
+ * Flash strength after the reduced-motion cap ({@link REDUCED_FLASH_CAP}).
+ * @example
+ * ```ts
+ * import { flashStrength } from "@aura3d/engine/game";
+ *
+ * const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ * const strength = flashStrength(0.5, reducedMotion); // 0.5, or 0.1 under reduced motion
+ * console.log(strength);
+ * ```
+ */
 export function flashStrength(strength: number, reducedMotion: boolean): number {
   return reducedMotion ? Math.min(REDUCED_FLASH_CAP, strength) : strength;
 }
@@ -16,6 +26,16 @@ export function flashStrength(strength: number, reducedMotion: boolean): number 
 /**
  * Vignette opacity for a combo multiplier: 0 below x2, then a gentle 7 rad/s pulse that grows with the level up to
  * 0.5. `boost` treats the level as 4.
+ * `seconds` is any running clock; it only drives the pulse.
+ * @example
+ * ```ts
+ * import { vignetteOpacity } from "@aura3d/engine/game";
+ *
+ * const none = vignetteOpacity(1, false, 0); // 0: below x2 there is no vignette
+ * const combo = vignetteOpacity(3, false, 0); // 0.24 at x3
+ * const boosted = vignetteOpacity(1, true, 0); // 0.38: boost counts as x4
+ * console.log(none, combo, boosted);
+ * ```
  */
 export function vignetteOpacity(multiplier: number, boost: boolean, seconds: number): number {
   if (!boost && multiplier < 2) return 0;
@@ -25,11 +45,21 @@ export function vignetteOpacity(multiplier: number, boost: boolean, seconds: num
 
 /**
  * Three fixed, click-through DOM layers over the canvas: vignette (z 7), flash (z 8) and reveal (z 9).
+ * The layers are appended when it is constructed and there is no dispose method: keep one instance for the page.
  *
  * @example
+ * ```ts
+ * import { flashStrength, ScreenFx } from "@aura3d/engine/game";
+ *
  * const fx = new ScreenFx();
+ * const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ * const state = { multiplier: 3, boost: false };
  * fx.flash("#ffd36b", flashStrength(0.5, reducedMotion));
- * fx.vignette(state.multiplier, state.boost, "#ff3a8c", seconds, reducedMotion);
+ * function frame(seconds: number): void {
+ *   fx.vignette(state.multiplier, state.boost, "#ff3a8c", seconds, reducedMotion);
+ * }
+ * frame(performance.now() / 1000);
+ * ```
  */
 export class ScreenFx {
   private readonly flashEl: HTMLDivElement;

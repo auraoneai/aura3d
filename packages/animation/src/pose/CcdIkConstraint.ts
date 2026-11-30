@@ -11,6 +11,7 @@
 
 import type { PoseBuffer } from "./PoseBuffer.js";
 import type { SkeletonBinding } from "./SkeletonBinding.js";
+import { clampEulerXYZ, limitToHinge } from "../CcdIkSolver.js";
 
 export interface CcdIkConstraintSpec {
   /** Ordered joint names root→tip. */
@@ -23,6 +24,43 @@ export interface CcdIkConstraintSpec {
   readonly coneLimitDeg?: Readonly<Record<string, number>>;
   /** Blend of the solve into the pose (1 = full, 0 = no-op). */
   readonly weight?: number;
+  /**
+   * Raises the cap on `iterations`. Without it the cap is 8.
+   *
+   * @example
+   * import { type CcdIkConstraintSpec } from "@aura3d/animation/lanes";
+   *
+   * const spec: CcdIkConstraintSpec = { chain: ["hip", "knee", "foot"], iterations: 20, iterationCap: 20 };
+   */
+  readonly iterationCap?: number;
+  /**
+   * Hinge axis per bone name, in the bone's own space: the bone then only turns about this axis,
+   * like an elbow or a knee.
+   *
+   * @example
+   * import { type CcdIkConstraintSpec } from "@aura3d/animation/lanes";
+   *
+   * const spec: CcdIkConstraintSpec = { chain: ["hip", "knee", "foot"], hinges: { knee: [1, 0, 0] } };
+   */
+  readonly hinges?: Readonly<Record<string, readonly [number, number, number]>>;
+  /**
+   * Lowest allowed local rotation per bone name, as XYZ Euler angles in radians.
+   *
+   * @example
+   * import { type CcdIkConstraintSpec } from "@aura3d/animation/lanes";
+   *
+   * const spec: CcdIkConstraintSpec = { chain: ["hip", "knee", "foot"], rotationMin: { knee: [0, 0, 0] }, rotationMax: { knee: [2.4, 0, 0] } };
+   */
+  readonly rotationMin?: Readonly<Record<string, readonly [number, number, number]>>;
+  /**
+   * Highest allowed local rotation per bone name, as XYZ Euler angles in radians.
+   *
+   * @example
+   * import { type CcdIkConstraintSpec } from "@aura3d/animation/lanes";
+   *
+   * const spec: CcdIkConstraintSpec = { chain: ["neck", "head"], rotationMax: { head: [0.5, 1.2, 0.3] } };
+   */
+  readonly rotationMax?: Readonly<Record<string, readonly [number, number, number]>>;
 }
 
 type Vec3 = readonly [number, number, number];
@@ -146,7 +184,7 @@ export function solveCcdIk(
 ): CcdIkResult {
   const weight = spec.weight ?? 1;
   if (weight <= 0 || spec.chain.length === 0) return { iterations: 0, tipError: Infinity, reached: false };
-  const maxIterations = Math.min(8, spec.iterations ?? 8);
+  const maxIterations = Math.min(spec.iterationCap ?? 8, spec.iterations ?? 8);
   const tolerance = spec.tolerance ?? 0.001;
 
   const invModel = invertModelTRS(modelMatrix);
@@ -203,8 +241,16 @@ export function solveCcdIk(
       const parent = skeleton.parentIndices[joint] ?? -1;
       const parentRot: Quat = parent >= 0 ? snapshot[parent]!.rotation : [0, 0, 0, 1];
       const inv: Quat = [-parentRot[0], -parentRot[1], -parentRot[2], parentRot[3]];
-      const local = multiplyQuat(inv, worldNew);
+      let local = multiplyQuat(inv, worldNew);
       const ll = Math.hypot(local[0], local[1], local[2], local[3]) || 1;
+      const boneName = spec.chain[i]!;
+      const hinge = spec.hinges?.[boneName];
+      const lowest = spec.rotationMin?.[boneName], highest = spec.rotationMax?.[boneName];
+      if (hinge !== undefined || lowest !== undefined || highest !== undefined) {
+        local = [local[0] / ll, local[1] / ll, local[2] / ll, local[3] / ll];
+        if (hinge !== undefined) local = limitToHinge(local, hinge);
+        if (lowest !== undefined || highest !== undefined) local = clampEulerXYZ(local, lowest, highest);
+      }
       // Weight blends the CCD step with the current local rotation.
       const out = new Float32Array(4);
       slerpFlat(pose.rotations, joint * 4, local, weight, out);

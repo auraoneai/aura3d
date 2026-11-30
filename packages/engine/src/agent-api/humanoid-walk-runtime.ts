@@ -27,7 +27,7 @@ export interface HumanoidWalkOptions {
 export type HumanoidWalkScene = AuraSceneBuilder;
 export type HumanoidWalkSceneKit = AuraSceneKit;
 
-export const character = lazyNamespace(() => rootCharacter);
+export const character = /* @__PURE__ */ lazyNamespace(() => rootCharacter);
 
 export const sceneKits = {
   humanoidWalk(options: HumanoidWalkOptions = {}): HumanoidWalkSceneKit {

@@ -81,7 +81,8 @@ export const WORKER_PATCH_PROPERTY_SET = new Set<string>(WORKER_PATCH_PROPERTIES
 export const WORKER_HOST_READS = new Set<string>([
   "id", "kind", "name", "tags", "version", "position", "pivot", "rotation", "scale", "visible", "renderOrder", "frustumCulled",
   "layers", "userData", "bounds", "snapshot", "effects", "morphTargets", "animationPose", "importedAssetEvidence",
-  "getWorldPosition", "getWorldQuaternion", "getWorldScale", "toJSON", "then"
+  "getWorldPosition", "getWorldQuaternion", "getWorldScale", "toJSON", "then",
+  "getWorldDirection", "localToWorld", "worldToLocal"
 ]);
 
 const ownedPatchBuffers = new WeakSet<ArrayBuffer>();

@@ -9,17 +9,40 @@
  * TODO(WP-1): export through the public `@aura3d/engine/game` subpath once the game kit is published.
  */
 
+/** The `Storage` methods the binding store uses. `localStorage` fits. Without `setItem` bindings load but are not saved. */
 export interface BindingStorage { getItem(key: string): string | null; setItem?(key: string, value: string): void }
 
+/** One rebindable action: its id, the label shown to the player (also used in error messages), and an optional description. */
 export interface BindingActionDefinition { readonly id: string; readonly label: string; readonly description?: string }
 
+/** The keys for one action on a keyboard: a primary `KeyboardEvent.code` and an optional alternate (`null` for none). */
 export type KeyBinding = readonly [primary: string, alternate: string | null];
+/** The controller button index for one action (the standard gamepad mapping: 0 is the bottom face button). */
 export type ButtonBinding = number;
 
+/**
+ * One input device's rebindable actions, their default bindings and the rules for what may be assigned.
+ * @example
+ * ```ts
+ * import { createBindingStore, type BindingDeviceConfig } from "@aura3d/engine/game";
+ *
+ * const keyboard: BindingDeviceConfig = {
+ *   kind: "keys",
+ *   actions: [{ id: "jump", label: "Jump" }, { id: "fire", label: "Fire" }],
+ *   defaults: { jump: ["Space", null], fire: ["KeyF", "KeyJ"] },
+ *   namedKeys: { Space: "Space" },
+ *   reserved: { Escape: "Escape opens the pause menu." }
+ * };
+ * const store = createBindingStore({ devices: { keyboard }, storageKey: "arena:controls", version: 1 });
+ * console.log(store.labelFor("fire", "keyboard", { all: true })); // "F / J"
+ * ```
+ */
 export interface BindingDeviceConfig {
   /** `keys`: each action has `[primary, alternate | null]`; `buttons`: each action has one button index. */
   readonly kind: "keys" | "buttons";
+  /** Every rebindable action of this device. A profile must bind all of them and nothing else. */
   readonly actions: readonly BindingActionDefinition[];
+  /** The binding of each action before the player changes anything, keyed by action id. */
   readonly defaults: Readonly<Record<string, KeyBinding | ButtonBinding>>;
   /** Keys (or button indices as strings) that can never be assigned, with the message to show. */
   readonly reserved?: Readonly<Record<string, string>>;
@@ -33,38 +56,92 @@ export interface BindingDeviceConfig {
   readonly buttonNames?: Readonly<Record<string, readonly string[]>>;
 }
 
+/** One reason a profile was refused: the action and input concerned (or `null`) and a sentence to show the player. */
 export interface BindingError { readonly action: string | null; readonly input: string | number | null; readonly message: string }
+/** Result of `BindingStore.validate`: `valid` is true when `errors` is empty. */
 export interface BindingValidation { readonly valid: boolean; readonly errors: BindingError[] }
+/**
+ * Result of `BindingStore.apply`. `ok` says the profile was accepted and is in use; `saved` says it was also
+ * written to storage (false when storage is absent or refused the write).
+ */
 export interface BindingApplyResult { readonly ok: boolean; readonly saved: boolean; readonly errors: BindingError[] }
+/** A full set of bindings for one device: a key pair or a button index for every action id. */
 export type BindingProfile = Readonly<Record<string, KeyBinding | ButtonBinding>>;
+/** Called after every successful `apply` with the device, its new bindings and whether they were saved. */
 export type BindingListener = (event: { device: string; bindings: BindingProfile | null; saved: boolean }) => void;
 
+/** Options for {@link createBindingStore}. */
 export interface BindingStoreOptions {
+  /** The devices to manage, keyed by a name of your choice (`keyboard`, `pad`). */
   readonly devices: Readonly<Record<string, BindingDeviceConfig>>;
+  /** Key under which all devices' bindings are saved as one JSON value. */
   readonly storageKey: string;
+  /** Schema version of the saved data. Saved bindings with a different version are ignored and the defaults used. */
   readonly version: number;
+  /** Where bindings persist, normally `localStorage`. Without it they last for the session only. */
   readonly storage?: BindingStorage | null;
 }
 
+/** The rebindable controls of a game, made by {@link createBindingStore}. Every profile it returns is a copy. */
 export interface BindingStore {
+  /** The device names, in the order they were configured. */
   devices(): string[];
+  /** The device's actions, for building a controls screen. Empty for an unknown device. */
   actions(device: string): BindingActionDefinition[];
+  /** The device's default bindings, or `null` for an unknown device. */
   defaults(device: string): BindingProfile | null;
+  /** The bindings in use now, or `null` for an unknown device. */
   getBindings(device: string): BindingProfile | null;
+  /**
+   * Check a whole profile without applying it: every action bound, no unknown action, no reserved or unsupported
+   * input, and no input used twice.
+   */
   validate(device: string, profile: unknown): BindingValidation;
+  /**
+   * Validate a whole profile and, if valid, start using it, save it and notify subscribers. An invalid profile
+   * changes nothing and returns its errors.
+   */
   apply(device: string, profile: unknown): BindingApplyResult;
   /** Which action a key code triggers on a `keys` device (the first one by default). */
   actionForKey(code: unknown, device?: string): string | null;
+  /** Whether any key bound to `action` is held, given a map of `KeyboardEvent.code` to pressed state. */
   isDown(action: string, keys: { readonly [code: string]: boolean | undefined } | null | undefined, device?: string): boolean;
+  /** The controller button index bound to `action` on a `buttons` device (the first one by default), or `null`. */
   buttonFor(action: string, device?: string): number | null;
+  /**
+   * Display text for an action's binding, such as `"F"`. `all` joins primary and alternate (`"F / J"`); `variant`
+   * picks a `buttonNames` table. Returns `"Unassigned"` for an unknown action or device.
+   */
   labelFor(action: string, device?: string, options?: { all?: boolean; variant?: string }): string;
+  /** Display text for one key code or button index on a device (`"KeyF"` gives `"F"`, `null` gives `"Unassigned"`). */
   labelInput(input: unknown, device: string, options?: { variant?: string }): string;
+  /** Be told after each successful `apply`. Returns an unsubscribe function. */
   subscribe(listener: BindingListener): () => void;
 }
 
 const hasOwn = (target: object, key: PropertyKey): boolean => Object.prototype.hasOwnProperty.call(target, key);
 const DEFAULT_KEY = /^(Key[A-Z]|Digit[0-9]|Numpad[0-9])$/;
 
+/**
+ * Keeps a game's rebindable controls: keyboard keys (a primary and an optional alternate per action) and controller
+ * buttons. It loads saved bindings at creation, falling back to the defaults for any device whose saved data is
+ * missing, of another version or invalid, and it refuses reserved keys and duplicates with a message for the
+ * player. No DOM access: you feed it key state and it answers which action is down. Storage failures never throw.
+ * @example
+ * ```ts
+ * import { createBindingStore } from "@aura3d/engine/game";
+ *
+ * const store = createBindingStore({
+ *   storageKey: "arena:controls", version: 1, storage: localStorage,
+ *   devices: { keyboard: { kind: "keys", actions: [{ id: "jump", label: "Jump" }], defaults: { jump: ["Space", null] }, namedKeys: { Space: "Space" } } }
+ * });
+ * const keys: Record<string, boolean> = {};
+ * window.addEventListener("keydown", (ev) => { keys[ev.code] = true; });
+ * window.addEventListener("keyup", (ev) => { keys[ev.code] = false; });
+ * const result = store.apply("keyboard", { jump: ["KeyW", null] }); // { ok: true, saved: true, errors: [] }
+ * console.log(result.ok, store.labelFor("jump"), store.isDown("jump", keys)); // true, "W", false
+ * ```
+ */
 export function createBindingStore(options: BindingStoreOptions): BindingStore {
   const { devices: configs, storageKey, version, storage } = options;
   const known = (device: unknown): device is string => typeof device === "string" && hasOwn(configs, device);

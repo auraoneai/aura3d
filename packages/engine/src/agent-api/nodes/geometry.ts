@@ -1,6 +1,18 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
-import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
+import type { AuraCustomGeometrySpec, AuraRootVec3 } from "../RootGeometry.js";
+import {
+  addAuraGeometryGroup,
+  auraGeometryFromPoints,
+  centerAuraGeometry,
+  clearAuraGeometryGroups,
+  computeAuraGeometryBoundingSphere,
+  computeAuraGeometryTangents,
+  rotateAuraGeometry,
+  scaleAuraGeometry,
+  setAuraGeometryDrawRange,
+  translateAuraGeometry
+} from "../geometry/GeometrySpecOps.js";
 import type { AuraGroupNode, AuraPrimitiveOptions } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { group } from "./groups.js";
@@ -20,7 +32,7 @@ import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
-export const geometry = lazyNamespace(() => ({
+export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * Define a mesh. Named attributes accept packed or interleaved typed data:
    * `itemSize` is the component count, while `stride` and `offset` are in
@@ -178,7 +190,143 @@ export const geometry = lazyNamespace(() => ({
     });
     if (quaternion === undefined && rotationOrder === undefined) return builder;
     return new AuraNodeBuilder<AuraGroupNode>({ ...builder.toJSON(), ...(quaternion ? { quaternion } : {}), ...(rotationOrder ? { rotationOrder } : {}) });
-  }
+  },
+  /**
+   * Move every vertex by an offset. Returns a new geometry; the input is unchanged.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const tri = geometry.define({ positions: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], indices: [0, 1, 2] });
+   * const lifted = geometry.translate(tri, [0, 2, 0]);
+   * ```
+   */
+  translate: (source: AuraCustomGeometrySpec, offset: AuraRootVec3): AuraCustomGeometrySpec => translateAuraGeometry(source, offset),
+  /**
+   * Scale every vertex about the origin, by one factor or by a factor per axis. Normals stay perpendicular to the
+   * surface under a non-uniform scale.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const tri = geometry.define({ positions: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], indices: [0, 1, 2] });
+   * const wide = geometry.scale(tri, [4, 1, 1]);
+   * const big = geometry.scale(tri, 3);
+   * ```
+   */
+  scale: (source: AuraCustomGeometrySpec, factor: number | AuraRootVec3): AuraCustomGeometrySpec => scaleAuraGeometry(source, factor),
+  /**
+   * Rotate every vertex about the X, Y or Z axis by an angle in radians.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const tri = geometry.define({ positions: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], indices: [0, 1, 2] });
+   * const flat = geometry.rotate(tri, "x", -Math.PI / 2); // lay it on the ground plane
+   * ```
+   */
+  rotate: (source: AuraCustomGeometrySpec, axis: "x" | "y" | "z", angle: number): AuraCustomGeometrySpec => rotateAuraGeometry(source, axis, angle),
+  /**
+   * Move the geometry so the middle of its bounding box is at the origin.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const tri = geometry.define({ positions: [[10, 0, 0], [12, 0, 0], [10, 2, 0]], indices: [0, 1, 2] });
+   * const centred = geometry.center(tri); // spans -1..1 on X and Y
+   * ```
+   */
+  center: (source: AuraCustomGeometrySpec): AuraCustomGeometrySpec => centerAuraGeometry(source),
+  /**
+   * Bounding sphere in geometry-local coordinates: centred on the middle of the bounding box, with the radius of the
+   * farthest vertex.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const sphere = geometry.computeBoundingSphere({ positions: [[-1, 0, 0], [1, 0, 0], [0, 1, 0]] });
+   * console.log(sphere.center, sphere.radius); // [0, 0.5, 0] 1.118
+   * ```
+   */
+  computeBoundingSphere: computeAuraGeometryBoundingSphere,
+  /**
+   * Per-vertex tangents for a custom geometry, packed as xyzw (w is the handedness sign, -1 where the UVs are
+   * mirrored). Needs `uvs`; normals are computed when the geometry has none. Pass the result to a shader as a named
+   * attribute.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const quad = geometry.define({
+   *   positions: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]],
+   *   uvs: [[0, 0], [1, 0], [1, 1], [0, 1]],
+   *   indices: [0, 1, 2, 0, 2, 3]
+   * });
+   * const tangents = geometry.computeTangents(quad); // Float32Array: 1, 0, 0, 1 for each vertex
+   * const withTangents = geometry.define({ ...quad, attributes: { tangentFrame: { itemSize: 4, data: tangents } } });
+   * ```
+   */
+  computeTangents: (source: AuraCustomGeometrySpec): Float32Array => computeAuraGeometryTangents(source),
+  /**
+   * A geometry from a list of points (`[x, y]` or `[x, y, z]`): one vertex per point, no index. The default topology
+   * is `"points"`; `"lines"` reads consecutive pairs as segments.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const stars = geometry.fromPoints([[0, 0, 0], [1, 2, 0], [-1, 1, 3]]);
+   * const segments = geometry.fromPoints([[0, 0], [1, 0], [1, 0], [1, 1]], { topology: "lines" });
+   * ```
+   */
+  fromPoints: (points: readonly (readonly number[])[], options: { readonly topology?: "points" | "lines" | "triangles" } = {}): AuraCustomGeometrySpec =>
+    auraGeometryFromPoints(points, options),
+  /**
+   * Append a material group: `count` indices (or vertices, when non-indexed) starting at `start`, drawn with
+   * material slot `materialIndex`. Use the groups with `geometry.multiMaterial`.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const quad = geometry.define({ positions: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], indices: [0, 1, 2, 0, 2, 3] });
+   * const split = geometry.addGroup(geometry.addGroup(quad, 0, 3, 0), 3, 3, 1); // one triangle per material slot
+   * ```
+   */
+  addGroup: (source: AuraCustomGeometrySpec, start: number, count: number, materialIndex = 0): AuraCustomGeometrySpec =>
+    addAuraGeometryGroup(source, start, count, materialIndex),
+  /**
+   * Remove every material group.
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const quad = geometry.define({ positions: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], indices: [0, 1, 2, 0, 2, 3], groups: [{ start: 0, count: 6 }] });
+   * const plain = geometry.clearGroups(quad);
+   * ```
+   */
+  clearGroups: (source: AuraCustomGeometrySpec): AuraCustomGeometrySpec => clearAuraGeometryGroups(source),
+  /**
+   * Draw only `count` indices (or vertices) starting at `start`. The range is clamped to the geometry; `count` may be
+   * `Infinity` for "to the end".
+   *
+   * @example
+   * ```ts
+   * import { geometry } from "@aura3d/engine";
+   *
+   * const quad = geometry.define({ positions: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], indices: [0, 1, 2, 0, 2, 3] });
+   * const firstTriangle = geometry.setDrawRange(quad, 0, 3);
+   * ```
+   */
+  setDrawRange: (source: AuraCustomGeometrySpec, start: number, count: number): AuraCustomGeometrySpec =>
+    setAuraGeometryDrawRange(source, start, count)
 } as const));
 
 function splitAuraGeometryGroups(

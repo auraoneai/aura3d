@@ -214,6 +214,29 @@ function releaseProperty(owner: BeaconPropertyOwner): void {
 
 const FRAME_REFRESH_MS = 250; // <= 4 Hz
 
+/**
+ * Publishes `window.__AURA3D_GAME__`: a small frozen object (`route`, `state`, `frame`, `firstFrameAt`,
+ * `sessionStartedAt`) that test tools read to know a game is running; a page is ready when its `state` is
+ * `"playing"`. The object is replaced, never mutated: on `refresh()`, on `publishEvidence()` and about four times a
+ * second while the frame counter moves. `dispose()` stops the timer and restores whatever the global held before;
+ * outside a browser the whole call does nothing. `createGame` installs one for you; use this for a route that has no
+ * game session.
+ * @example
+ * ```ts
+ * import { installGameBeacon } from "@aura3d/engine/game";
+ *
+ * let frame = 0;
+ * let score = 0;
+ * const beacon = installGameBeacon({ route: location.pathname, getState: () => "playing", getFrame: () => frame });
+ * function tick(): void {
+ *   frame += 1;
+ *   score += 10;
+ *   beacon.publishEvidence({ score }); // window.__AURA3D_GAME__ now also carries score
+ * }
+ * tick();
+ * window.addEventListener("pagehide", () => beacon.dispose());
+ * ```
+ */
 export function installGameBeacon(options: BeaconOptions): BeaconHandle {
   const win: Record<string, unknown> | undefined =
     options.win ?? (typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : undefined);

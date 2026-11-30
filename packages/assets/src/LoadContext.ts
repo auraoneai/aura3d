@@ -3,8 +3,14 @@ import { AssetIntegrityError } from "./LoaderFetch";
 import type { AssetHandle } from "./AssetHandle";
 import type { AssetManager } from "./AssetManager";
 
+/**
+ * Construction settings for a {@link LoadContext}: the transport policy, the `baseUrl` relative URLs resolve
+ * against, a `signal` that cancels the whole scope, and the owning `manager` that `loadDependency` goes
+ * through. Loaders receive a ready-made context and rarely build one.
+ */
 export interface LoadContextOptions extends AssetRequestOptions {
   readonly baseUrl?: string;
+  /** Cancels every request made in this scope. */
   readonly signal?: AbortSignal;
   readonly dependencyChain?: readonly string[];
   /** Opaque manager-issued request keys; kept out of diagnostic chains. */
@@ -21,11 +27,27 @@ export interface LoadDependencyOptions extends AssetRequestOptions {
   readonly onProgress?: AssetLoadRequest["onProgress"];
 }
 
+/**
+ * The scope a loader runs in. It resolves relative URLs, carries the request policy and abort signal of the
+ * load, and loads sub-assets through the owning manager so they are released with their parent. A context
+ * built by hand without a manager can resolve URLs and merge signals but cannot load dependencies.
+ *
+ * @example
+ * import { LoadContext } from "@aura3d/engine/assets";
+ *
+ * const context = new LoadContext({ baseUrl: "https://cdn.example.com/models/", maxBytes: 16 * 1024 * 1024 });
+ * console.log(context.resolve("textures/albedo.png")); // "https://cdn.example.com/models/textures/albedo.png"
+ * console.log(context.resolve("../shared/env.hdr"));   // "https://cdn.example.com/shared/env.hdr"
+ * console.log(context.requestOptions.maxBytes);        // 16777216
+ */
 export class LoadContext {
+  /** Directory that relative URLs resolve against. Empty when there is none. */
   readonly baseUrl: string;
   readonly signal?: AbortSignal;
+  /** Resolved URLs of the documents that led to this scope, outermost first. Used in error reports. */
   readonly dependencyChain: readonly string[];
   readonly dependencyKeys: readonly string[];
+  /** The transport policy of this scope, copied at construction. */
   readonly requestOptions: AssetRequestOptions;
   /** Whether the enclosing loader acquisition owns handles returned by loadDependency. */
   readonly tracksDependencies: boolean;
@@ -45,6 +67,10 @@ export class LoadContext {
     this.requestOptions = mergeAssetRequestOptions({}, options);
   }
 
+  /**
+   * Turn a reference into the URL to request. Absolute, `data:` and `blob:` URLs pass through, and other
+   * references resolve against `baseUrl` with `.` and `..` segments collapsed. Never throws.
+   */
   resolve(url: string): string {
     if (url === this.documentUrl) return url;
     if (this.documentUrl && (url.startsWith("?") || url.startsWith("#") || url === "")) {
@@ -113,10 +139,12 @@ export class LoadContext {
     return controller.signal;
   }
 
+  /** Throws an {@link AssetLoadError} for `url` if this scope's signal has aborted. */
   throwIfAborted(url: string): void {
     if (this.signal?.aborted) throw new AssetLoadError("Asset load aborted", url, this.dependencyChain, this.signal.reason);
   }
 
+  /** A context for a document loaded from this one: its base is the directory of `url` and its dependency chain gains the resolved URL. */
   child(url: string, key?: string, options: AssetRequestOptions & { readonly signal?: AbortSignal } = {}): LoadContext {
     const resolved = this.resolve(url);
     const baseUrl = directoryOf(resolved, this.baseUrl);
@@ -132,6 +160,10 @@ export class LoadContext {
     });
   }
 
+  /**
+   * Load a sub-asset through the owning manager with this scope's policy and signal. The enclosing load owns
+   * the returned handle when `tracksDependencies` is true. Otherwise the caller must release it. Rejects when the context has no manager.
+   */
   async loadDependency<T = unknown>(
     url: string,
     type?: string,

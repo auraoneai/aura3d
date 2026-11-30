@@ -13,6 +13,7 @@ export const AUTOPLAY_FLAG_NAMES = Object.freeze(["autoplay", "autopilot", "demo
 /** A query string (`location.search`, with or without `?`) or anything with `URLSearchParams.get`. */
 export type AutoplayFlagSource = string | { get(name: string): string | null };
 
+/** Options for {@link readAutoplayFlag}. */
 export interface ReadAutoplayFlagOptions {
   /** Parameter names to read. Default {@link AUTOPLAY_FLAG_NAMES}. */
   readonly names?: readonly string[];
@@ -27,7 +28,10 @@ export interface ReadAutoplayFlagOptions {
  * @example
  * ```ts
  * import { readAutoplayFlag } from "@aura3d/engine/game";
- * let autopilot = readAutoplayFlag(location.search);
+ *
+ * const autopilot = readAutoplayFlag(location.search); // true for "?autoplay=1" or "?demo"
+ * const botOnly = readAutoplayFlag("?bot=1", { names: ["bot"] }); // true
+ * console.log(autopilot, botOnly);
  * ```
  */
 export function readAutoplayFlag(source?: AutoplayFlagSource, options: ReadAutoplayFlagOptions = {}): boolean {
@@ -47,6 +51,10 @@ export interface AutoplayBot<I> {
   step(dt: number): I;
 }
 
+/**
+ * Options for {@link createAutoplayHarness}: the bot, how to tell a run has finished, and what to do when the
+ * results hold ends.
+ */
 export interface AutoplayHarnessOptions<I> {
   /** The game's bot. Omit when the game only needs the restart loop (its own pilot feeds the input path). */
   readonly bot?: AutoplayBot<I>;
@@ -78,6 +86,10 @@ export interface AutoplayDiag {
   readonly restartDelay: number;
 }
 
+/**
+ * The hands-free loop returned by {@link createAutoplayHarness}. Call `step` in the fixed step for the bot's input
+ * and `tick` once per frame to run the results hold.
+ */
 export interface AutoplayHarness<I> {
   /** Toggle from the game's key (P or O); turning it off clears the hold. */
   enabled: boolean;
@@ -92,8 +104,11 @@ export interface AutoplayHarness<I> {
   tick(dt: number): boolean;
   /** Clear the hold (the game restarted or left the results by itself). */
   reset(): void;
+  /** Runs played so far: 1 for the first run, plus one per restart. */
   readonly runs: number;
+  /** Seconds the current results have been held (0 while a run is in play). */
   readonly holdSeconds: number;
+  /** A plain snapshot of the harness for QA scripts. */
   diag(): AutoplayDiag;
   /** Remove the `exposeAs` global, if any. */
   dispose(): void;
@@ -102,17 +117,22 @@ export interface AutoplayHarness<I> {
 /**
  * The hands-free loop every game repeats: feed the bot through the normal input path, and once a run is finished hold
  * the results for `restartDelay` seconds, then start the next run, forever. The bot stays in the game; the harness never
- * touches the simulation, so replays and determinism are unchanged.
+ * touches the simulation, so replays and determinism are unchanged. Throws a `RangeError` for a negative `restartDelay`.
  *
  * @example
  * ```ts
+ * import { createAutoplayHarness, readAutoplayFlag } from "@aura3d/engine/game";
+ *
+ * const race = { resultsOpen: false, steer: 0 };
  * const autoplay = createAutoplayHarness({
- *   bot: { step: () => botInput(race) },
+ *   bot: { step: () => ({ steer: 0.2 }) },
  *   isFinished: () => race.resultsOpen,
- *   onRestart: () => begin()
+ *   onRestart: () => { race.resultsOpen = false; },
+ *   enabled: readAutoplayFlag()
  * });
- * // fixed step: race.frame(STEP, autopilot ? autoplay.step(STEP)! : keys());
- * // frame: if (autopilot) autoplay.tick(frameDt);
+ * function fixedStep(dt: number): void { race.steer = autoplay.step(dt)?.steer ?? 0; }
+ * function frame(dt: number): void { fixedStep(1 / 60); autoplay.tick(dt); } // tick returns true on the restart frame
+ * frame(1 / 60);
  * ```
  */
 export function createAutoplayHarness<I = void>(options: AutoplayHarnessOptions<I>): AutoplayHarness<I> {

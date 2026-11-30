@@ -25,8 +25,18 @@ export interface FlipbookAtlasSpec {
  * white). Deterministic: the same arguments always give the same bytes.
  *
  * @example
+ * ```ts
+ * import { createAuraApp, effects, primitives, scene } from "@aura3d/engine";
+ * import { createFlipbookAtlas } from "@aura3d/engine/game";
+ *
  * const sparks = createFlipbookAtlas("sparks", [255, 200, 90]);
- * effects.flipbook({ texture: sparks.texture, spriteColumns: sparks.columns, spriteRows: sparks.rows });
+ * const app = createAuraApp(document.querySelector("canvas")!, {
+ *   scene: scene()
+ *     .add(primitives.box({ name: "anvil" }))
+ *     .add(effects.flipbook({ texture: sparks.texture, spriteColumns: sparks.columns, spriteRows: sparks.rows }))
+ * });
+ * console.log(app, sparks.frameCount); // 32 frames
+ * ```
  */
 
 export function createFlipbookAtlas(
@@ -127,8 +137,14 @@ export interface GradingLut {
  * an S-curve with a warm, crisp broadcast or neon cast. Deterministic.
  *
  * @example
+ * ```ts
+ * import { createGradingLut } from "@aura3d/engine/game";
+ *
  * const lut = createGradingLut("cinema-warm");
- * createAuraApp({ output: { lut: { texture: lut.texture, size: lut.size, intensity: 0.6 } } });
+ * console.log(lut.size); // 16: the strip texture is 256 x 16 texels
+ * const fine = createGradingLut("cyber-neon", 32); // a 1024 x 32 strip
+ * console.log(fine.texture.kind);
+ * ```
  */
 export function createGradingLut(preset: GradingLutPreset, size = 16): GradingLut {
   const width = size * size;

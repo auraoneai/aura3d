@@ -2,7 +2,7 @@
 
 import { attachPointStreamControls } from "../compiler/pointStream.js";
 import type { AuraAnimationSpec, AuraApp, AuraCustomMaterialSpec, AuraLayerMask, AuraMaterialSpec, AuraRuntimeNodeHandle, AuraRuntimeNodeImportedAssetEvidence, AuraRuntimeNodeRegistry, AuraRuntimeNodeSpec, AuraSceneNode, AuraSceneSnapshot, AuraTransformSpec, AuraUniformValue, AuraVec3 } from "../nodes/types.js";
-import { composeTRSInto, composeWorldMatrixWithLookAt, decomposeMatrix, eulerToQuaternion, identityMat4Into, localMatrixOf, multiplyMat4Into } from "../sceneGraph.js";
+import { composeTRSInto, composeWorldMatrixWithLookAt, decomposeMatrix, eulerToQuaternion, identityMat4Into, localMatrixOf, lookAtWorldQuaternion, multiplyMat4Into, quaternionConjugate, quaternionMultiply } from "../sceneGraph.js";
 import type { AuraQuat } from "../../contracts/sceneGraph.js";
 import type { AuraNodeBuilder } from "../nodes/builder.js";
 import { assertDepthPreviewTarget, assertDepthPreviewTargetTree } from "../nodes/depthPreviewTarget.js";
@@ -2323,6 +2323,80 @@ export function createRuntimeNodeHandle(node: MutableAuraRuntimeSceneNode, runti
     getWorldScale() {
       const t = decomposeMatrix(parityL7WorldMatrix(this, new Float32Array(16)));
       return [...t.scale] as AuraVec3;
+    },
+    getWorldDirection() {
+      const m = parityL7WorldMatrix(this, new Float32Array(16));
+      const length = Math.hypot(m[8]!, m[9]!, m[10]!);
+      return length > 0 ? [-m[8]! / length, -m[9]! / length, -m[10]! / length] : [0, 0, -1];
+    },
+    localToWorld(point) {
+      if (point.length !== 3 || !point.every(Number.isFinite)) throw new RangeError("Aura3D localToWorld requires a finite vec3.");
+      const m = parityL7WorldMatrix(this, new Float32Array(16));
+      return [
+        m[0]! * point[0] + m[4]! * point[1] + m[8]! * point[2] + m[12]!,
+        m[1]! * point[0] + m[5]! * point[1] + m[9]! * point[2] + m[13]!,
+        m[2]! * point[0] + m[6]! * point[1] + m[10]! * point[2] + m[14]!
+      ];
+    },
+    worldToLocal(point) {
+      if (point.length !== 3 || !point.every(Number.isFinite)) throw new RangeError("Aura3D worldToLocal requires a finite vec3.");
+      const m = parityL7InvertMat4(parityL7WorldMatrix(this, new Float32Array(16)), new Float32Array(16));
+      return [
+        m[0]! * point[0] + m[4]! * point[1] + m[8]! * point[2] + m[12]!,
+        m[1]! * point[0] + m[5]! * point[1] + m[9]! * point[2] + m[13]!,
+        m[2]! * point[0] + m[6]! * point[1] + m[10]! * point[2] + m[14]!
+      ];
+    },
+    lookAt(target, up = [0, 1, 0]) {
+      if (target.length !== 3 || !target.every(Number.isFinite)) throw new RangeError("Aura3D lookAt requires a finite vec3 target.");
+      if (up.length !== 3 || !up.every(Number.isFinite)) throw new RangeError("Aura3D lookAt requires a finite vec3 up vector.");
+      const world = parityL7WorldMatrix(this, new Float32Array(16));
+      const eye: AuraVec3 = [world[12]!, world[13]!, world[14]!];
+      // The node already sits on the target: there is no direction to face.
+      if (Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) < 1e-12) return this;
+      let rotation = lookAtWorldQuaternion(eye, [target[0], target[1], target[2]], [up[0], up[1], up[2]]);
+      const parent = parityL7Parents.get(this);
+      if (parent) {
+        const parentRotation = decomposeMatrix(parityL7WorldMatrix(parent, new Float32Array(16))).quaternion;
+        rotation = quaternionMultiply(quaternionConjugate(parentRotation), rotation);
+      }
+      // Written through the Euler rotation setter, so it obeys the same rules as any other rotation write.
+      const euler = runtimeEulerFromQuaternion(rotation, local().rotationOrder ?? "ZYX");
+      return this.setRotation(euler[0], euler[1], euler[2]);
+    },
+    getObjectByName(name) {
+      let found: AuraRuntimeNodeHandle | undefined;
+      this.traverse((candidate) => { if (candidate.name === name) { found = candidate; return false; } return undefined; });
+      return found;
+    },
+    getObjectById(id) {
+      let found: AuraRuntimeNodeHandle | undefined;
+      this.traverse((candidate) => { if (candidate.id === id) { found = candidate; return false; } return undefined; });
+      return found;
+    },
+    getObjectByProperty(name, value) {
+      let found: AuraRuntimeNodeHandle | undefined;
+      this.traverse((candidate) => {
+        const own = (candidate as unknown as Record<string, unknown>)[name];
+        const actual = own !== undefined && typeof own !== "function" ? own : candidate.userData[name];
+        if (actual === value) { found = candidate; return false; }
+        return undefined;
+      });
+      return found;
+    },
+    traverseVisible(callback) {
+      // `traverse` has no way to skip a branch, so hidden sub-trees are tracked by their root.
+      const hidden = new Set<AuraRuntimeNodeHandle>();
+      this.traverse((candidate) => {
+        const parent = parityL7Parents.get(candidate);
+        if (candidate.visible === false || (parent !== undefined && hidden.has(parent))) { hidden.add(candidate); return undefined; }
+        return callback(candidate);
+      });
+    },
+    traverseAncestors(callback) {
+      for (let parent = parityL7Parents.get(this); parent; parent = parityL7Parents.get(parent)) {
+        if (callback(parent) === false) return;
+      }
     },
     attach(child) {
       assertNoGeneratedInstanceLightMutation(child);

@@ -13,6 +13,7 @@
 import { SeededRandom } from "@aura3d/math";
 import type { GameFxKind, Vec3Like } from "./Juice.js";
 
+/** Particle budget level. It sets how many particles of each kind can be alive at once (see {@link fxKindCapacity}). */
 export type FxQualityTier = "low" | "medium" | "high" | "ultra";
 
 /** §17 live-instance budget per tier (global cap across kinds). */
@@ -23,21 +24,44 @@ export const FX_TIER_LIVE_CAP: Readonly<Record<FxQualityTier, number>> = Object.
   ultra: 512
 });
 
-/** Per-kind capacity = tier cap / number of kinds, clamped ≥ 8. */
+/**
+ * Per-kind capacity = tier cap / number of kinds, clamped ≥ 8.
+ * Returns 8 for `"low"`, 9 for `"medium"`, 25 for `"high"` and 51 for `"ultra"`.
+ * @example
+ * ```ts
+ * import { fxKindCapacity } from "@aura3d/engine/game";
+ *
+ * const perKind = fxKindCapacity("high"); // 25
+ * const burstSize = Math.min(40, perKind); // a burst never spawns more than this many of one kind
+ * console.log(burstSize);
+ * ```
+ */
 export function fxKindCapacity(tier: FxQualityTier): number {
   return Math.max(8, Math.floor(FX_TIER_LIVE_CAP[tier] / 10));
 }
 
+/** The mesh a particle kind is drawn with: a small sphere or a flat quad. */
 export type FxShape = "sphere" | "quad";
 
+/** The look and motion of one particle kind. Ranges are `[min, max]` and each particle draws a random value from them. */
 export interface FxPreset {
+  /** Mesh used for each particle. */
   readonly shape: FxShape;
+  /** Lifetime range in seconds. */
   readonly life: readonly [number, number]; // seconds range
+  /** Launch speed range in m/s. */
   readonly speed: readonly [number, number];
+  /** Downward acceleration in m/s². Negative makes particles rise (bubbles, pickups). */
   readonly gravity: number; // m/s² downward
+  /** Velocity damping rate per second: velocity is multiplied by `exp(-drag * dt)` each step. */
   readonly drag: number; // exponential per-second damping
+  /** Particle size range in world units, before the size-over-life envelope. */
   readonly scale: readonly [number, number];
+  /** Default colour as `#rrggbb`. A burst can override it. */
   readonly color: string;
+  /**
+   * How widely particles scatter around the burst normal: each direction is the normal plus a random sideways and upward offset of up to this much.
+   */
   readonly spread: number; // cone spread about `normal`, radians-ish
   /**
    * Size over life. "grow" (default) swells 35% → 100% (dust, rings);
@@ -47,6 +71,10 @@ export interface FxPreset {
   readonly envelope?: "grow" | "shrink";
 }
 
+/**
+ * The built-in preset for each {@link GameFxKind}: shape, lifetime, speed, gravity, drag, size, colour and spread.
+ * Frozen; read it to match your own effects to the built-in ones.
+ */
 export const FX_PRESETS: Readonly<Record<GameFxKind, FxPreset>> = Object.freeze({
   // Impact kinds use the "shrink" envelope: full size on the first frame,
   // burning down over life, so the opening burst is never subpixel.
@@ -68,8 +96,11 @@ export interface FxNodeSink {
   setVisible(visible: boolean): void;
 }
 
+/** Options for {@link FxPrimitivePool}. */
 export interface FxPrimitivePoolOptions {
+  /** Particle budget. Default `"high"`. */
   readonly tier?: FxQualityTier;
+  /** Seed of the pool's random stream, so the same bursts give the same particles. Default 1. */
   readonly seed?: number;
   /** Per-kind writer; when absent, matrices are computed but not written (headless/tests). */
   readonly sinkFor?: (kind: GameFxKind) => FxNodeSink | undefined;
@@ -97,6 +128,27 @@ function hexToRgb(hex: string): [number, number, number] {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+/**
+ * A CPU particle simulation with a fixed number of slots per {@link GameFxKind}. `burst` spawns particles, `tick`
+ * moves them and hands each kind's instance matrices and colours to a sink. Particle slots and buffers are
+ * allocated once, in the constructor, and it draws nothing itself; `createGame` owns one and writes it to hidden instanced nodes, so most games use
+ * `game.fx` and never construct this.
+ * @example
+ * ```ts
+ * import { FxPrimitivePool } from "@aura3d/engine/game";
+ *
+ * const pool = new FxPrimitivePool({
+ *   tier: "medium",
+ *   seed: 7,
+ *   sinkFor: (kind) => ({
+ *     setInstanceTransforms: (matrices, count) => console.log(kind, count, matrices.length),
+ *     setVisible: () => undefined
+ *   })
+ * });
+ * pool.burst("spark", [0, 1, 0], { count: 20 }); // capped at the per-kind capacity (9 on "medium")
+ * pool.tick(1 / 60);
+ * ```
+ */
 export class FxPrimitivePool {
   private readonly pools = new Map<GameFxKind, KindPool>();
   private readonly rng: SeededRandom;
@@ -120,16 +172,24 @@ export class FxPrimitivePool {
     }
   }
 
+  /** Particles alive across all kinds. */
   get liveCount(): number {
     let n = 0;
     for (const p of this.pools.values()) n += p.aliveCount;
     return n;
   }
 
+  /** Particles of one kind that are alive. */
   liveCountFor(kind: GameFxKind): number {
     return this.pools.get(kind)?.aliveCount ?? 0;
   }
 
+  /**
+   * Spawn up to `count` particles (default 12) of `kind` at `position`, into free slots only: when the kind is full
+   * the rest are dropped. `speed` (m/s) replaces the preset's range, `color` is `#rrggbb`, `normal` biases the spray
+   * direction (default up; particles always launch with some upward speed) and `seed` gives this burst its own
+   * repeatable random stream.
+   */
   burst(kind: GameFxKind, position: Vec3Like, options?: { count?: number; speed?: number; color?: string; normal?: Vec3Like; seed?: number }): void {
     const preset = FX_PRESETS[kind];
     const pool = this.pools.get(kind);
@@ -212,6 +272,16 @@ export class FxPrimitivePool {
  * Scene decorator (§6.7): appends one hidden instanced pool node per kind —
  * `castShadow:false`, `visible:false`, at [0,0,0] scale 1 — so routes never
  * call `nodes()` and parked nodes never inflate the shadow fit.
+ * It returns the nodes as plain records named `a3g-fx-<kind>` (one zero-scaled instance per slot of the tier) and
+ * adds nothing to a scene itself. `createGame` adds its own pool nodes and does not call this.
+ * @example
+ * ```ts
+ * import { fxPoolSceneNodes } from "@aura3d/engine/game";
+ *
+ * const nodes = fxPoolSceneNodes("medium");
+ * console.log(nodes.length); // 10: one per particle kind
+ * console.log(nodes[0]?.name); // "a3g-fx-spark"
+ * ```
  */
 export function fxPoolSceneNodes(tier: FxQualityTier = "high"): readonly Record<string, unknown>[] {
   const cap = fxKindCapacity(tier);

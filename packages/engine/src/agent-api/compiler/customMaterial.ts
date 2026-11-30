@@ -70,6 +70,7 @@ import {
 import type { BlendMode } from "@aura3d/rendering/contracts";
 import { shaderGraphGlslFieldNames } from "@aura3d/rendering/shader-graph";
 import { AuraRuntimeError } from "./errors.js";
+import { applyMaterialRenderOptions, lowerMaterialRenderOptions } from "./materialRenderState.js";
 import { parseAuraColorSrgb } from "../color.js";
 import { assertCustomAttributeName } from "../RootGeometry.js";
 import { auraTextureRefBackingStatus, auraTextureRefTexture } from "../nodes/texture.js";
@@ -234,6 +235,9 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
     if (isRecord(uniform) && uniform.value !== undefined) {
       normalizeCustomUniformValue(type as AuraCustomUniformType, uniform.value, name);
     }
+    if (isRecord(uniform) && uniform.colorSpace !== undefined && uniform.colorSpace !== "srgb" && uniform.colorSpace !== "linear") {
+      invalidSpec(owner, `uniform "${name}" colorSpace must be "srgb" or "linear"`);
+    }
   }
   const aliases = spec.uniformAliases ?? {};
   if (!isRecord(aliases)) invalidSpec(owner, "spec.uniformAliases must be a record of public names to declared uniform names");
@@ -259,10 +263,12 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
   if (spec.blending !== undefined && (typeof spec.blending !== "string" || !["normal", "additive", "subtractive", "multiply", "custom"].includes(spec.blending))) {
     invalidSpec(owner, `blending "${String(spec.blending)}" is unsupported`);
   }
-  if (spec.blending === "custom") {
-    invalidSpec(owner, "blending \"custom\" needs a blend-factor channel that does not exist yet — use normal/additive/subtractive/multiply");
+  if (spec.blending === "custom" && spec.blendEquation === undefined) {
+    invalidSpec(owner, "blending \"custom\" needs blendEquation: { equation, src, dst } — or use normal/additive/subtractive/multiply");
   }
-  const transparent = spec.transparent === true || (spec.blending !== undefined && spec.blending !== "normal");
+  // r187 parity (s04): depthFunc, polygonOffset, colorWrite, stencil and blendEquation are validated here, at the builder.
+  try { lowerMaterialRenderOptions(spec, owner); } catch (error) { invalidSpec(owner, error instanceof Error ? error.message.replace(`${owner}: `, "") : String(error)); }
+  const transparent = spec.transparent === true || (spec.blending !== undefined && spec.blending !== "normal") || spec.blendEquation !== undefined;
   if (transparent && spec.depthWrite === true) {
     invalidSpec(owner, "transparent/blended materials cannot keep depthWrite — pass depthWrite:false or omit it");
   }
@@ -651,6 +657,20 @@ function declaredGraphAttributes(vertexSource: string): readonly string[] {
   return attributes;
 }
 
+/**
+ * r187 parity (s12): engine vertex attributes a TSL vertex stage reads beyond position, normal and the first UV set
+ * (`a_uv1`, `a_color`). They become required attributes, so a geometry without them fails the draw with a named error
+ * on both back ends. Unlike the graph marker above, this one does not make the material a graph material.
+ */
+function declaredTslAttributes(vertexSource: string): readonly string[] {
+  const line = /^\s*\/\/ @aura3d-tsl-attributes:([A-Za-z0-9_,]+)\s*$/m.exec(vertexSource);
+  if (!line) return [];
+  const allowed = new Set(["a_uv1", "a_color"]);
+  const attributes = line[1]!.split(",");
+  if (attributes.some((name) => !allowed.has(name))) invalidSpec("material.node", "node material declares an unsupported geometry attribute");
+  return attributes;
+}
+
 const DEFAULT_GLSL_VERTEX = `void main() {
   gl_Position = u_modelViewProjection * vec4(position, 1.0);
 }`;
@@ -783,6 +803,57 @@ fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
 }
 `;
 
+/**
+ * r187 parity (s12): the default vertex stage with the raster depth remap every built-in WebGPU program applies (GL clip
+ * z in [-w, w] to WebGPU's [0, w]; passed through on zero-to-one reversed frames). `DEFAULT_WGSL_VERTEX` writes GL clip
+ * z unchanged, so a material on it sorts wrongly against other geometry on WebGPU. That stage is kept as it is for
+ * hand-authored `material.custom` specs, whose output must not change; node materials (`material.node`) use this one.
+ * It moves x, y and w exactly as the default does, so it keeps the position-only query certificate.
+ *
+ * @example
+ * import { material, tsl } from "@aura3d/engine";
+ *
+ * // A node material with no vertex work of its own is given this stage as `wgsl.vertex`.
+ * const spec = material.node({ colorNode: tsl.color("#ff0000") });
+ * console.log(spec.custom?.wgsl?.vertex);
+ */
+export const DEPTH_REMAPPED_WGSL_VERTEX = `${WGSL_MARKER}
+override a3dZeroToOneProjection: bool = false;
+@vertex
+fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
+  let clip = aura.u_modelViewProjection * vec4f(position, 1.0);
+  return vec4f(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+}
+`;
+
+/**
+ * r187 parity (s12): `DEPTH_REMAPPED_WGSL_VERTEX` that also hands the fragment stage the world position at
+ * `@location(0)`, for a node material whose only vertex need is scene fog (`fog: true`). Positions are moved exactly as
+ * the default stage moves them, so it keeps the position-only query certificate as well.
+ *
+ * @example
+ * import { material, tsl } from "@aura3d/engine";
+ *
+ * // A fogged node material with no vertex work of its own is given this stage as `wgsl.vertex`.
+ * const spec = material.node({ colorNode: tsl.color("#ff0000"), fog: true });
+ * console.log(spec.custom?.wgsl?.vertex);
+ */
+export const DEPTH_REMAPPED_WORLD_WGSL_VERTEX = `${WGSL_MARKER}
+override a3dZeroToOneProjection: bool = false;
+struct A3dWorldVertexOutput {
+  @builtin(position) position: vec4f,
+  @location(0) world: vec3f,
+};
+@vertex
+fn vs_main(@location(0) position: vec3f) -> A3dWorldVertexOutput {
+  let clip = aura.u_modelViewProjection * vec4f(position, 1.0);
+  var output: A3dWorldVertexOutput;
+  output.position = vec4f(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+  output.world = (aura.u_modelMatrix * vec4f(position, 1.0)).xyz;
+  return output;
+}
+`;
+
 function wgslStage(source: string | undefined, fallback: string, patch: Readonly<Record<string, string>> | undefined): string {
   const expanded = source === undefined ? fallback : expandWgslIncludes(source, patch);
   return expanded.includes(WGSL_MARKER) ? expanded : `${WGSL_MARKER}\n${expanded}`;
@@ -798,13 +869,14 @@ function customRenderState(spec: AuraCustomMaterialSpec): Partial<RenderState> {
     : spec.blending === "additive" ? "additive"
       : spec.blending === "multiply" ? "multiply"
         : "alpha"; // "normal"/"subtractive"→alpha (documented limit: no subtractive blend mode)
-  return {
+  // r187 parity (s04): the shared render-state options (and a custom blend equation) ride on top.
+  return applyMaterialRenderOptions({
     blend: transparent,
     blendMode,
     depthWrite: spec.depthWrite ?? !transparent,
     depthTest: spec.depthTest ?? true,
     cullMode: spec.side === "double" ? "none" : spec.side === "back" ? "front" : "back"
-  };
+  }, spec, "material.custom");
 }
 
 /** Deterministic JSON with sorted object keys — feeds the stable cache key. */
@@ -1003,7 +1075,8 @@ function positionOnlyProgram(spec: AuraCustomMaterialSpec, vertexSource: string,
   if (!POSITION_ONLY_VERTEX.test(vertexSource) || Object.keys(spec.defines ?? {}).length || Object.keys(spec.patch ?? {}).length
     || graphDepthOf(spec) || graphSkinningOf(spec) || graphStorageOf(spec)
     || uniforms.some((uniform) => POSITION_PROGRAM_IDENTIFIERS.has(uniform.publicName))
-    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX)) return false;
+    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX && sources.wgsl.vertex !== DEPTH_REMAPPED_WGSL_VERTEX
+      && sources.wgsl.vertex !== DEPTH_REMAPPED_WORLD_WGSL_VERTEX)) return false;
   // No authored directives/includes are admitted. Reconstruct the exact
   // preprocessor output and adapter-owned prelude; an injected define, patch,
   // or unexpected lowering cannot inherit the certificate.
@@ -1086,6 +1159,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     const vertexSource = modernizeVertexAttributes(spec.glsl.vertex ?? DEFAULT_GLSL_VERTEX);
     const customAttributes = declaredCustomAttributes(vertexSource);
     const graphAttributes = declaredGraphAttributes(vertexSource);
+    const tslAttributes = declaredTslAttributes(vertexSource);
     const glslVertex = injectPreamble(
       adapterPreprocessor.preprocess(vertexSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source,
       vertexPreamble(uniforms, vertexSource),
@@ -1118,7 +1192,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       sources,
       uniforms,
       renderState: customRenderState(spec),
-      requiredAttributes: [...new Set(["a_position", ...customAttributes, ...graphAttributes])],
+      requiredAttributes: [...new Set(["a_position", ...customAttributes, ...graphAttributes, ...tslAttributes])],
       ...(graphAttributes.length ? { graphMaterial: true } : {}),
       ...(graphAttributes.length && graphDepthOf(spec) ? { graphDisplaced: true } : {}),
       ...(graphStorage ? { graphStorage: { forward: graphStorage.forward, depth: graphStorage.depth } } : {}),
@@ -1463,7 +1537,24 @@ function acquireCustomDepthSource(shaderKey: string, glslVertex: string, graphPa
   return name;
 }
 
-/** Compile an `AuraCustomMaterialSpec` into a renderer-integrated portable material. */
+/**
+ * Compile an `AuraCustomMaterialSpec` into a renderer-integrated portable material.
+ *
+ * `name` becomes the prefix of the material's generated name. A uniform declared as `tint` is stored as
+ * the parameter `u_tint`.
+ *
+ * @example
+ * ```ts
+ * import { createCustomShaderMaterial } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * const material = createCustomShaderMaterial({
+ *   glsl: { fragment: "out vec4 outColor;\nvoid main() { outColor = vec4(tint, 1.0); }" },
+ *   uniforms: { tint: { type: "vec3", value: [1, 0.5, 0.2] } }
+ * }, "flat-tint");
+ * material.setParameter("u_tint", [0.2, 0.5, 1]);
+ * console.log(material.name.startsWith("flat-tint"), material.getParameter("u_tint")); // true [0.2, 0.5, 1]
+ * ```
+ */
 export function createCustomShaderMaterial(spec: AuraCustomMaterialSpec, name?: string): AuraCustomShaderMaterial {
   return new AuraCustomShaderMaterial(spec, { ...(name ? { name } : {}) });
 }

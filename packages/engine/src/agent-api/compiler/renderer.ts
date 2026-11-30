@@ -3,8 +3,8 @@
 import { webgpuCustomShaderGap } from "./webgpuCustomShaderGap.js";
 import type { AuraBackend, AuraCreateAppRendererOptions, AuraLightNode, AuraMaterialSpec, AuraModelNode, AuraRendererDiagnosticReport, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, WebGLSceneRenderer } from "../nodes/types.js";
 import { colorToAcesInputClearColor, colorToClearColor, colorToLinearRgb, colorToLinearRgba, colorToNeutralInputClearColor } from "../colorUtils.js";
-import { configureBloomFusionDevice, decodedModelDirectPathBlockers, isDirectRenderPath, isFusedBloomPasses, recordCanvasContextMsaa, recordDecodedDirectPathBlockers, resolveCanvasAntialias, type BloomFusionDevice } from "../app/renderPath.js";
-import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
+import { configureBloomFusionDevice, decodedModelDirectPathBlockers, plainLookMaterialBlockers, isAutoDirectRenderPath, isDirectRenderPath, isFusedBloomPasses, recordCanvasContextMsaa, recordDecodedDirectPathBlockers, resolveCanvasAntialias, type BloomFusionDevice } from "../app/renderPath.js";
+import { createAssetProvenance, formatSkippedInlineModelWarning, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { groups } from "../nodes/groups.js";
 import { AuraClipGroup } from "../nodes/clipping.js";
@@ -14,6 +14,7 @@ import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
 import { createRendererDiagnosticReport, rendererFrameTimingFromInspection } from "../rendererDiagnostics.js";
 import { clamp01, createViewProjection } from "../sceneMath.js";
 import { resolveCameraFrame } from "./camera.js";
+import { withLocalShadowLightBudget } from "./observations.js";
 import { createProductionRuntimeCollectedLights, createProductionRuntimePostprocessObservation, createProductionRuntimeShadowObservation, createProductionTexturesObservation, countContributorContentNodes, formatLightModulationWarning, isRenderableModelNode, unsupportedLightModulationDegradations } from "./observations.js";
 import { createProductionTextObservation } from "./text.js";
 import { getRootPerformanceQuality, getRootRenderSource } from "../RootRuntimeSupport.js";
@@ -40,6 +41,7 @@ import { qrCoreGeneratorOn } from "@aura3d/rendering";
 import { programCacheSlot } from "@aura3d/rendering/contracts";
 import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
 import { createProductionRuntimeShadowOptions, describeProductionSpotShadow } from "./shadows.js";
+import { seedRuntimeShadowAutoUpdate } from "./shadowUpdate.js";
 import { clearProductionPrimitiveTextureQueued, isPreparedProductionPrimitiveTextureWorkCurrent, noteProductionPrimitiveTextureQueued, texturePendingMs, prepareProductionPrimitiveTextureWork, upgradeProductionPrimitiveTextures, type PreparedProductionPrimitiveTextureWork } from "./textures.js";
 import { prepareCustomMaterialTextureWork, upgradeCustomMaterialTextures, type PreparedCustomMaterialTextureWork } from "./customTextures.js";
 import { createProductionRuntimeBackgroundImage } from "./backgroundImage.js";
@@ -65,7 +67,7 @@ import type { Prd07MountAuthority } from "../vfx/bridge.js";
 import type { TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import type { ProjectedSpotResource as RendererProjectedSpotResource } from "@aura3d/rendering";
 import { disposePrd02Probes, restartPrd02PartialProbeCaptures, prd02BeforeFrame, prd02BeforeFrameAsync, withPrd02ProbeFrameLock, type Prd02ProbeCaptureRenderer } from "@aura3d/rendering";
-import { postV2ModulesReady, rendererQrFlags, setDirectMultiscatterModel, setNeutralToneCurve, setRendererQrFlags } from "@aura3d/rendering";
+import { postV2ModulesReady, rendererQrFlags, setDirectMultiscatterModel, setDirectOutputTone, setNeutralToneCurve, setRendererQrFlags } from "@aura3d/rendering";
 import { isPlainDefaultOutput, usesKhronosNeutral } from "../looks/plainLook.js";
 import { assertPrd07RendererLeaseAvailable, assertPrd07RendererOperation, beginPrd07RendererOperation, bindPrd07RendererAuthority,
   endPrd07RendererOperation, withBorrowedPrd07RendererOperation, withPrd07RendererCanvasLock,
@@ -196,6 +198,8 @@ export interface ProductionRuntimeMountContext {
   readonly assetOptions?: import("../../contracts/assets.js").AuraAssetsOption;
   /** Internal app-owned handoff; staged until the managed frame route is complete. */
   readonly getPrd07MountAuthority?: () => Prd07MountAuthority | null | undefined;
+  /** The app's `lighting` options; `maxShadowedLights` sets the local shadow caster budget. */
+  readonly lighting?: import("../../contracts/lighting.js").AuraLightingOptions;
 }
 
 /** Discover only live authored controllers; JSON snapshots need no listener.
@@ -467,9 +471,7 @@ export async function createProductionRuntimeSceneRenderer(
   for (const node of renderableModelNodes) {
     assertFramePivotSupported(node, runtimeNodes, frameUsesLegacyModelMatrix(runtimeOwner));
   }
-  const modelNodes = flattened.filter(isMountableModelNode).filter((node) =>
-    createAssetProvenance(node.asset).source === "typed-aura-assets-manifest"
-  );
+  const modelNodes = flattened.filter(isMountableModelNode).filter((node) => isBridgeLoadableModelAsset(node.asset));
   const skippedInlineModelWarnings = renderableModelNodes
     .filter((node) => createAssetProvenance(node.asset).source === "inline-definition")
     .map((node) => formatSkippedInlineModelWarning(node));
@@ -682,6 +684,9 @@ export async function createProductionRuntimeSceneRenderer(
   // The same plain apps present "neutral" through Khronos PBR Neutral on the fused WebGL2 LDR route (the output pass
   // already does); the legacy per-channel curve mapped scene white to sRGB ~198 and greyed mid tones.
   setNeutralToneCurve(productionRenderer.device, khronosNeutral ? "khronos" : "legacy");
+  // Plain look on the direct path: the generated forward program encodes with the same Khronos PBR Neutral curve the
+  // output pass runs for it on the HDR target, so a plain scene draws the same picture on either route.
+  setDirectOutputTone(productionRenderer.device, isAutoDirectRenderPath(canvas) && isPlainDefaultOutput(requestedOutput) ? "neutral" : "aces");
   let photometricProfileAdmissionEnabled = false;
   // T4.2: a throwing mount (compile handler, HDRI upgrade, C-36 strict)
   // must not leak the created renderer or the HDRI environment.
@@ -1063,7 +1068,9 @@ export async function createProductionRuntimeSceneRenderer(
     // casters (low 0 / medium 1 / high 2 / ultra 4); auto/unset keeps the
     // shadow config's own resolution (medium on a coarse pointer, else high).
     const mountShadowTier = explicitMountQualityTier(rendererOptions);
-    const productionRuntimeLights = withPrd01ColorParsing(runtimeOwner, () => createProductionRuntimeCollectedLights(snapshot, flags, { hemisphereAsEnvironment: true, ...(mountShadowTier ? { shadowTier: mountShadowTier } : {}) }));
+    // `lighting.shadowAutoUpdate` seeds the app's shadow update mode (a runtime `setShadowAutoUpdate` call wins).
+    if (runtimeNodes) seedRuntimeShadowAutoUpdate(runtimeNodes, mountContext?.lighting?.shadowAutoUpdate);
+    const productionRuntimeLights = withPrd01ColorParsing(runtimeOwner, () => withLocalShadowLightBudget(mountContext?.lighting?.maxShadowedLights, () => createProductionRuntimeCollectedLights(snapshot, flags, { hemisphereAsEnvironment: true, ...(mountShadowTier ? { shadowTier: mountShadowTier } : {}) })));
     updateRuntimePhotometricLights(profileLightNodes, runtimeNodes, productionRuntimeLights, 0);
     // threejs-parity L7/SG-10: `scene().background({ texture | cube })` —
     // async decode like the C1/B3 upgrades; feeds `source.environmentBackground`
@@ -1197,7 +1204,14 @@ export async function createProductionRuntimeSceneRenderer(
     const currentActors = (): readonly ProductionRuntimeActorEntry[] =>
       compiled ? compiled.actorEntries as readonly ProductionRuntimeActorEntry[] : actorEntries;
     // RP-01 (lane E1): the GLBs are decoded now; tell the frame loop about BLEND/transmission materials the direct path cannot draw.
-    if (isDirectRenderPath(canvas)) recordDecodedDirectPathBlockers(canvas, decodedModelDirectPathBlockers(actorEntries));
+    if (isDirectRenderPath(canvas)) {
+      const plainOutput = isPlainDefaultOutput(requestedOutput) && isAutoDirectRenderPath(canvas);
+      recordDecodedDirectPathBlockers(canvas, [
+        ...decodedModelDirectPathBlockers(actorEntries, plainOutput),
+        // Plain look: a primitive drawn by a shader outside the generated set (it has no neutral encode) also needs the HDR target.
+        ...(plainOutput ? plainLookMaterialBlockers(currentPrimitives().flatMap((entry) => entry.resources.map((resource) => resource.material))) : [])
+      ]);
+    }
     const authoredLightNodes = flattened.filter((node): node is AuraLightNode => node.kind === "light");
     const authoredDirectLightNodes = authoredLightNodes.filter((node) => node.light !== "ambient");
     const authoredAmbientLightCount = authoredLightNodes.length - authoredDirectLightNodes.length;

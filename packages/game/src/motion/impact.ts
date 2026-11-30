@@ -1,7 +1,13 @@
 export type ImpactVec3 = [number, number, number];
 
+/**
+ * A static box obstacle for {@link createImpactWorld}: centre and half-extents in world metres, optionally rotated
+ * about Y. `restitution` and `friction` override the world defaults for this collider; `tag` is copied onto each
+ * `Impact` so a handler can tell a wall from a gate.
+ */
 export interface ImpactBoxCollider {
   readonly kind: "box";
+  /** Unique within the world. Adding a collider with an id already in use replaces the earlier one. */
   readonly id: string;
   readonly center: readonly [number, number, number];
   readonly half: readonly [number, number, number];
@@ -12,6 +18,10 @@ export interface ImpactBoxCollider {
   readonly friction?: number;
 }
 
+/**
+ * A static sphere obstacle for {@link createImpactWorld}: centre and radius in world metres. `restitution` and
+ * `friction` override the world defaults; `tag` is copied onto each `Impact`.
+ */
 export interface ImpactSphereCollider {
   readonly kind: "sphere";
   readonly id: string;
@@ -22,38 +32,59 @@ export interface ImpactSphereCollider {
   readonly friction?: number;
 }
 
+/** Any static obstacle an {@link ImpactWorld} tests against. Discriminate on `kind`. */
 export type ImpactCollider = ImpactBoxCollider | ImpactSphereCollider;
 
+/**
+ * The moving sphere stepped through an {@link ImpactWorld}. `step` writes `position` (metres) and `velocity`
+ * (metres per second) in place; `radius` is in metres. The body is yours: the world keeps no reference to it.
+ */
 export interface ImpactBody {
   position: ImpactVec3;
   velocity: ImpactVec3;
   radius: number;
 }
 
+/** One new contact between the body and a collider, reported by `ImpactWorld.step` and `onImpact`. */
 export interface Impact {
   readonly colliderId: string;
   readonly tag: string | undefined;
+  /** World position of the contact, on the surface of the body. */
   readonly point: ImpactVec3;
   /** Unit normal pointing out of the collider, towards the body. */
   readonly normal: ImpactVec3;
   /** Approach speed along the normal before the response, m/s. */
   readonly speed: number;
+  /** Change in normal speed caused by the bounce: `speed * (1 + restitution)`, in m/s (the body has no mass). */
   readonly impulse: number;
 }
 
+/** Options for {@link createImpactWorld}. */
 export interface ImpactWorldOptions {
+  /** The static obstacles to start with. More can be added and removed later with `add` and `remove`. */
   readonly colliders: readonly ImpactCollider[];
+  /** Bounciness for colliders that do not set their own: 0 stops dead, 1 keeps all normal speed. Default 0.2. */
   readonly restitution?: number;
+  /** Fraction of tangential speed removed at each contact for colliders that do not set their own. Default 0.1. */
   readonly friction?: number;
   /** Contacts slower than this resolve but do not emit an event (resting contact). Default 0.5 m/s. */
   readonly eventMinSpeed?: number;
+  /** Called synchronously inside `step` for every impact it returns. */
   readonly onImpact?: (impact: Impact) => void;
 }
 
+/** A set of static colliders that a moving sphere is swept against. Made by {@link createImpactWorld}. */
 export interface ImpactWorld {
+  /**
+   * Move `body` by its velocity over `dt` seconds, stopping and bouncing at up to four contacts. Mutates the body
+   * and returns the new impacts this step (empty when it only slid or touched nothing). Gravity is not applied.
+   */
   step(body: ImpactBody, dt: number): Impact[];
+  /** Add a collider, or replace the one with the same id. */
   add(collider: ImpactCollider): void;
+  /** Remove a collider by id. An unknown id is ignored. */
   remove(id: string): void;
+  /** Forget which colliders the body is touching, so the next contact reports an impact again. Colliders stay. */
   reset(): void;
 }
 
@@ -146,9 +177,23 @@ function sweepSphere(p: ImpactVec3, d: ImpactVec3, radius: number, s: ImpactSphe
 }
 
 /**
- * Swept-sphere collision against static boxes (optionally yawed) and spheres. A body moving fast cannot
- * tunnel through a wall or gate; each new contact emits one `Impact` (continuous sliding does not repeat).
- * Box corners are treated as sharp expanded boxes (slightly conservative at corners).
+ * Swept-sphere collision against static boxes (optionally yawed) and spheres. A body moving fast cannot tunnel
+ * through a wall or gate; each new contact emits one `Impact` (continuous sliding does not repeat). Box corners are
+ * treated as sharp expanded boxes (slightly conservative at corners). It tracks one body's contacts, so use one world
+ * per moving body, and each step tests every collider (no broad phase).
+ * @example
+ * ```ts
+ * import { createImpactWorld, type ImpactBody } from "@aura3d/engine/game";
+ *
+ * const world = createImpactWorld({
+ *   colliders: [{ kind: "box", id: "wall", center: [0, 1, 5], half: [4, 1, 0.25], tag: "wall" }],
+ *   restitution: 0.4
+ * });
+ * const ball: ImpactBody = { position: [0, 1, 4], velocity: [0, 0, 60], radius: 0.2 };
+ * for (const impact of world.step(ball, 1 / 60)) {
+ *   console.log(impact.colliderId, impact.speed); // "wall", 60: the ball would have passed through in this step
+ * }
+ * ```
  */
 export function createImpactWorld(options: ImpactWorldOptions): ImpactWorld {
   const colliders = new Map<string, ImpactCollider>();
@@ -223,14 +268,36 @@ export function createImpactWorld(options: ImpactWorldOptions): ImpactWorld {
   };
 }
 
+/** A short freeze of simulation time after a heavy hit. Made by {@link createHitStop}. */
 export interface HitStop {
+  /** Start a freeze of `ms` milliseconds. A freeze already running is extended to the longer of the two, not added to. */
   trigger(ms: number): void;
+  /** Count the freeze down. Pass real (unscaled) frame time in seconds, or the freeze would slow its own timer. */
   update(realDtSeconds: number): void;
   /** Multiply the simulation time step by this; 1 normally, near 0 during a hit-stop. */
   timeScale(): number;
+  /** True while a freeze is running. */
   readonly active: boolean;
 }
 
+/**
+ * A stand-alone hit-stop timer for games that run their own loop: multiply your simulation step by `timeScale()`.
+ * `frozenScale` is the scale returned during a freeze (default 0.02, so motion crawls instead of stopping dead).
+ * A game made with `createGame` has `game.session.hitStop` and does not need this.
+ * @example
+ * ```ts
+ * import { createHitStop } from "@aura3d/engine/game";
+ *
+ * const hitStop = createHitStop();
+ * function frame(realDt: number): void {
+ *   hitStop.update(realDt);
+ *   const simDt = realDt * hitStop.timeScale(); // 2% speed while a freeze is running
+ *   console.log(simDt);
+ * }
+ * hitStop.trigger(60); // freeze for 60 ms on a heavy hit
+ * frame(1 / 60);
+ * ```
+ */
 export function createHitStop(frozenScale = 0.02): HitStop {
   let remaining = 0;
   return {
@@ -249,13 +316,36 @@ export function createHitStop(frozenScale = 0.02): HitStop {
   };
 }
 
+/** A trauma-driven camera shake. Made by {@link createCameraShake}. */
 export interface CameraShake {
+  /** Add trauma (0 to 1). The total is capped at 1; negative amounts are ignored. */
   add(trauma: number): void;
+  /**
+   * Advance by `dt` seconds and return this frame's offset: `x` and `y` in world units to add to the camera
+   * position, `roll` in radians.
+   */
   update(dt: number): { readonly x: number; readonly y: number; readonly roll: number };
+  /** Current trauma, 0 to 1. */
   readonly trauma: number;
 }
 
-/** Trauma-based shake: offset scales with trauma squared, decays linearly, deterministic (no Math.random). */
+/**
+ * Trauma-based shake: offset scales with trauma squared, decays linearly, deterministic (no Math.random).
+ * Defaults: trauma decays by 1.6 per second, `maxOffset` 0.12 world units, `maxRoll` 0.04 rad. It returns offsets
+ * only; adding them to the camera is up to the caller.
+ * @example
+ * ```ts
+ * import { createCameraShake } from "@aura3d/engine/game";
+ *
+ * const shake = createCameraShake({ maxOffset: 0.2 });
+ * shake.add(0.6); // a solid hit
+ * function frame(dt: number, eye: [number, number, number]): [number, number, number] {
+ *   const offset = shake.update(dt);
+ *   return [eye[0] + offset.x, eye[1] + offset.y, eye[2]];
+ * }
+ * console.log(frame(1 / 60, [0, 3, -6]));
+ * ```
+ */
 export function createCameraShake(options: { readonly decayPerSecond?: number; readonly maxOffset?: number; readonly maxRoll?: number } = {}): CameraShake {
   const decay = options.decayPerSecond ?? 1.6;
   const maxOffset = options.maxOffset ?? 0.12;
@@ -282,6 +372,10 @@ export function createCameraShake(options: { readonly decayPerSecond?: number; r
   };
 }
 
+/**
+ * A request for impact particles handed to `ImpactFeedbackOptions.particles`: where to spawn them, the surface
+ * normal to spray along, how many, and their speed in m/s.
+ */
 export interface ParticleBurst {
   readonly point: ImpactVec3;
   readonly normal: ImpactVec3;
@@ -289,23 +383,36 @@ export interface ParticleBurst {
   readonly speed: number;
 }
 
+/**
+ * Where {@link createImpactFeedback} sends each part of the response. Every sink is optional; leave one out
+ * and that part is skipped.
+ */
 export interface ImpactFeedbackOptions {
+  /** Triggered for 30 to 80 ms (see `hitStopMs`) scaled by impact strength. */
   readonly hitStop?: HitStop;
+  /** Receives 0.2 to 1 trauma scaled by impact strength. */
   readonly shake?: CameraShake;
   /** Play a cue by name at a gain 0..1 (wire to a cue bank). */
   readonly cue?: (name: string, gain: number) => void;
+  /** Name passed to `cue`. Default `"impact"`. */
   readonly cueName?: string;
+  /** Spawn particles for the hit: 4 to 32 of them at 1 to 6 m/s, scaled by impact strength. */
   readonly particles?: (burst: ParticleBurst) => void;
+  /** Called with `damagePerSpeed * impact.speed` when that is above 0. */
   readonly onDamage?: (amount: number, impact: Impact) => void;
   /** Impact speed (m/s) that maps to full strength. Default 12. */
   readonly fullSpeed?: number;
   /** Hit-stop duration range in ms. Defaults 30 to 80. */
   readonly hitStopMs?: readonly [number, number];
+  /** Damage per m/s of impact speed. Default 0, which never calls `onDamage`. */
   readonly damagePerSpeed?: number;
+  /** Impacts slower than this (m/s) produce no feedback at all. Default 0.5. */
   readonly minSpeed?: number;
 }
 
+/** What {@link createImpactFeedback} did for one impact. All zero except `strength` when the impact was below `minSpeed`. */
 export interface ImpactFeedbackResult {
+  /** Impact speed divided by `fullSpeed`, clamped to 0..1. */
   readonly strength: number;
   readonly hitStopMs: number;
   readonly trauma: number;
@@ -313,7 +420,21 @@ export interface ImpactFeedbackResult {
   readonly particleCount: number;
 }
 
-/** The standard feedback bundle for a solid hit: hit-stop, camera shake, sound, particles and damage, scaled by speed. */
+/**
+ * The standard feedback bundle for a solid hit: hit-stop, camera shake, sound, particles and damage, scaled by speed.
+ * Call `handle(impact)` for each impact from an `ImpactWorld`; it calls the sinks synchronously and returns what it sent.
+ * @example
+ * ```ts
+ * import { createCameraShake, createHitStop, createImpactFeedback, type Impact } from "@aura3d/engine/game";
+ *
+ * const hitStop = createHitStop();
+ * const shake = createCameraShake();
+ * const feedback = createImpactFeedback({ hitStop, shake, damagePerSpeed: 2, onDamage: (amount) => console.log("damage", amount) });
+ * const impact: Impact = { colliderId: "wall", tag: "wall", point: [0, 1, 5], normal: [0, 0, -1], speed: 6, impulse: 8.4 };
+ * const result = feedback.handle(impact);
+ * console.log(result.strength, result.hitStopMs); // 0.5 and 55 with the default 12 m/s full speed
+ * ```
+ */
 export function createImpactFeedback(options: ImpactFeedbackOptions): { handle(impact: Impact): ImpactFeedbackResult } {
   const full = options.fullSpeed ?? 12;
   const [msLo, msHi] = options.hitStopMs ?? [30, 80];

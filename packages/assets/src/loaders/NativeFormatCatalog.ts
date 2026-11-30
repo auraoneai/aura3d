@@ -11,11 +11,10 @@
  */
 import type { AssetLoadRequest, AssetLoader } from "../AssetLoader.js";
 import { createDefaultFormatRegistry, createGLTFFormatAdapter, type FormatAdapter, FormatRegistry } from "../FormatRegistry.js";
-import { GLTFLoader, type GLTFAsset } from "../GLTFLoader.js";
+import type { GLTFAsset } from "../GLTFLoader.js";
 import { LoadContext } from "../LoadContext.js";
 import { OBJLoader } from "../OBJLoader.js";
 import { parseEXR } from "../EXRLoader.js";
-import { createGLTFRenderResources } from "../GLTFRenderResources.js";
 import { createMD2GLTFAsset, MD2Loader, parseBVH, parseMDD, type MD2Asset } from "./AnimationFormatLoaders.js";
 import { ColladaLoader } from "./ColladaLoader.js";
 import { parse3DLCube } from "./ColorLutLoaders.js";
@@ -24,6 +23,7 @@ import { parseImageFormat, type NativeImageFormat, type NativeImageOptions } fro
 import { AMFLoader, KMZLoader, LDrawLoader, TDSLoader, VRMLLoader } from "./LegacySceneLoaders.js";
 import { parseMaterialXDocument } from "./MaterialDocumentLoader.js";
 import { PLYLoader, STLLoader } from "./MeshFormatLoaders.js";
+import { ProjectedGLTFLoader, withSVGPaintOrder } from "./ProjectedGLTFLoader.js";
 import { Model3MFLoader } from "./Model3MFLoader.js";
 import { RhinoLoader, type RhinoDecoder } from "./RhinoLoader.js";
 import { createScalarVolumeFormatAdapter, inspectScalarVolume } from "./ScalarVolumeLoader.js";
@@ -238,35 +238,6 @@ function checkElements(format: string, summary: NativeFormatAdmissionSummary, li
   }
 }
 
-/** A loader that projects a non-glTF source into the native glTF scene path. */
-class ProjectedGLTFLoader<S> implements AssetLoader<GLTFAsset> {
-  private readonly sources = new WeakMap<GLTFAsset, S>();
-  constructor(readonly type: string, private readonly source: AssetLoader<S>, private readonly project: (value: S) => Promise<GLTFAsset>) {}
-  canLoad(request: AssetLoadRequest): boolean { return this.source.canLoad(request); }
-  async load(request: AssetLoadRequest, context: LoadContext): Promise<GLTFAsset> {
-    const value = await this.source.load(request, context);
-    let projected: GLTFAsset;
-    try { projected = await this.project(value); }
-    catch (error) { await this.source.dispose?.(value); throw error; }
-    const signal = context.signalFor(request.signal);
-    if (signal?.aborted) {
-      new GLTFLoader().dispose(projected);
-      await this.source.dispose?.(value);
-      throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
-    }
-    this.sources.set(projected, value);
-    return projected;
-  }
-  /** The typed source record (for example the SVG document or MD2 frames). */
-  sourceOf(asset: GLTFAsset): S | undefined { return this.sources.get(asset); }
-  async dispose(asset: GLTFAsset): Promise<void> {
-    const value = this.sources.get(asset);
-    this.sources.delete(asset);
-    new GLTFLoader().dispose(asset);
-    if (value !== undefined) await this.source.dispose?.(value);
-  }
-}
-
 function modelLoader(id: string, limits: NativeFormatLimits, codecs: NativeFormatCodecs | undefined): AssetLoader<GLTFAsset> {
   // Some parsers have hard upper bounds below the shared defaults; the
   // shared limit still applies, clamped to what each parser supports.
@@ -303,23 +274,7 @@ function modelLoader(id: string, limits: NativeFormatLimits, codecs: NativeForma
 function adapterFor(value: NativeFormatCatalogEntry, limits: NativeFormatLimits, codecs: NativeFormatCodecs | undefined): FormatAdapter<GLTFAsset> {
   if (value.id === "vox") return createVOXFormatAdapter({ maxFileBytes: limits.maxFileBytes, maxElements: limits.maxElements, maxOutputBytes: limits.maxDecodedBytes, maxVoxelCount: limits.maxElements });
   const base = createGLTFFormatAdapter(value.id, value.extensions, modelLoader(value.id, limits, codecs), value.mediaTypes.filter((type) => type !== "application/octet-stream" && type !== "text/plain"));
-  if (value.id !== "svg") return base;
-  return {
-    ...base,
-    // SVG paint uses the painter's order; keep it in root render resources.
-    async buildGLTFResources(asset, options) {
-      const resources = await createGLTFRenderResources(asset, options);
-      try {
-        resources.scene.traverse((node) => {
-          if (!node.renderable) return;
-          const order = /-(\d+)$/.exec(node.name);
-          if (order) node.renderOrder = Number(order[1]) + 1;
-          node.renderable.castShadow = false; node.renderable.receiveShadow = false;
-        });
-      } catch (error) { resources.dispose(); throw error; }
-      return resources;
-    }
-  };
+  return value.id === "svg" ? withSVGPaintOrder(base) : base;
 }
 
 export interface NativeFormatRegistryOptions extends Omit<NativeFormatAdmissionOptions, "signal"> {

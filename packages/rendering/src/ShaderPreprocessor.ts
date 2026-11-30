@@ -20,6 +20,28 @@ interface ExpandedShaderSource {
   readonly sourceMap: readonly ShaderSourceMapEntry[];
 }
 
+/**
+ * Expands shader source text before compilation: it inlines `#include <name>` lines from the `includes`
+ * map, evaluates `#if`, `#ifdef`, `#ifndef` and `#else` blocks against `defines`, and puts a `#define`
+ * line for each entry of `defines` at the top. The result carries the expanded `source`, the names
+ * included and a line map back to the original files. An include that is missing or includes itself
+ * throws, as does an unbalanced conditional.
+ *
+ * @example
+ * ```ts
+ * import { ShaderPreprocessor } from "@aura3d/engine/renderer";
+ *
+ * const result = new ShaderPreprocessor().preprocess(
+ *   "#include <common>\n#ifdef FOG\nfloat fog = 1.0;\n#endif\nvoid main() {}",
+ *   { defines: { FOG: true }, includes: new Map([["common", "precision highp float;"]]) }
+ * );
+ * console.log(result.source);
+ * // #define FOG 1
+ * // precision highp float;
+ * // float fog = 1.0;
+ * // void main() {}
+ * ```
+ */
 export class ShaderPreprocessor {
   preprocess(source: string, options: ShaderPreprocessOptions = {}): ShaderPreprocessResult {
     const included: string[] = [];

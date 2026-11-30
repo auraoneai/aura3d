@@ -42,6 +42,10 @@ const LEGITIMATE_KEYBOARD_OWNERS: Readonly<Record<string, string>> = {
     "Game session pause/resume keys (`pauseKeys`). Lifecycle control of the session itself, outside any action map; it only pauses or releases the session and never interprets gameplay actions.",
   "packages/input/src/InputSystem.ts":
     "Standalone device layer for consumers that are NOT a mounted app. `packages/controls` (Orbit/Map/Drag/FirstPerson/Fly/PointerLock) and the camera-control apps consume `InputSnapshot` as a DATA TYPE rather than as a competing service. Verified by measurement: no file in packages/, apps/ or examples/ imports both this and game.input().",
+  "packages/controls/src/OrbitControls.ts":
+    "Opt-in `listenToKeyEvents(element)` of the standalone orbit camera control (three.js r187 OrbitControls parity, step s06). Nothing is attached unless the developer calls it. It applies only the four `keys` codes as discrete pan or rotate steps of this one camera, never feeds an action map, and is removed by `stopListenToKeyEvents()` and `dispose()`. An app whose runtime input service maps the same keys must not call it.",
+  "packages/controls/src/FlyControls.ts":
+    "Opt-in element binding of the standalone fly, first-person and pointer-lock camera controls (three.js r187 FlyControls and FirstPersonControls parity, step s06b). Nothing is attached unless the developer passes `element` or calls `connect(element)`; `disconnect()` and `dispose()` remove it. It only records which movement keys are held for this one camera control's `update(deltaSeconds)` and feeds no action map, so it does not compete with the runtime input service of a mounted app.",
   "packages/editor-runtime/src/TimelineUI.ts":
     "Editor timeline scrubbing shortcuts. Editor chrome, not the hosted scene: the two must not share an action map or a spacebar would both play the timeline and jump the character.",
   "packages/create-aura3d/templates/character-controller/src/main.ts":
@@ -71,19 +75,50 @@ function walk(directory: string, out: string[] = []): string[] {
  */
 const ATTACH_PATTERN = /addEventListener\(\s*["'`]key(?:down|up)["'`]|\[\s*["'`]key(?:down|up)["'`]\s*,/;
 
+/**
+ * The source with its comment lines removed: lines that start with `*`, `/*` or `//`. A JSDoc `@example` that
+ * shows an app calling `window.addEventListener("keydown", ...)` attaches nothing, and six such examples made
+ * this test name files that own no listener. Only whole comment lines are dropped, so code is never hidden:
+ * a listener attached on a line that also carries a trailing comment is still seen.
+ */
+function withoutCommentLines(source: string): string {
+  return source.split("\n").filter((line) => !/^\s*(?:\*|\/\*|\/\/)/.test(line)).join("\n");
+}
+
+function attachesKeyboardListener(source: string): boolean {
+  return ATTACH_PATTERN.test(withoutCommentLines(source));
+}
+
 describe("input service ownership (WS-3.1)", () => {
   it("only enumerated owners attach a keyboard listener inside packages/", () => {
     const offenders: string[] = [];
     for (const file of walk(join(ROOT, "packages"))) {
       const relative = file.slice(ROOT.length + 1);
       const source = readFileSync(file, "utf8");
-      if (!ATTACH_PATTERN.test(source)) continue;
+      if (!attachesKeyboardListener(source)) continue;
       if (LEGITIMATE_KEYBOARD_OWNERS[relative] === undefined) offenders.push(relative);
     }
     expect(
       offenders,
       "a new keyboard listener must be justified in LEGITIMATE_KEYBOARD_OWNERS, or routed through the runtime input service"
     ).toEqual([]);
+  });
+
+  it("sees a listener in code and ignores one that appears only in a documentation comment", () => {
+    const example = [
+      "/**",
+      " * @example",
+      ' * window.addEventListener("keydown", (ev) => shell.keydown(ev));',
+      " */",
+      "export function mount(): void {}"
+    ].join("\n");
+    expect(attachesKeyboardListener(example)).toBe(false);
+    expect(attachesKeyboardListener('// window.addEventListener("keyup", stop);')).toBe(false);
+    // Code is still seen: a plain call, a call with a trailing comment, and the table-driven spelling.
+    expect(attachesKeyboardListener('window.addEventListener("keydown", onKey);')).toBe(true);
+    expect(attachesKeyboardListener('  target.addEventListener("keyup", onKey); // released')).toBe(true);
+    expect(attachesKeyboardListener('const table = [\n  ["keydown", onKey],\n];')).toBe(true);
+    expect(attachesKeyboardListener(`${example}\nwindow.addEventListener("keydown", onKey);`)).toBe(true);
   });
 
   it("every enumerated owner still exists and still attaches, so the list cannot rot", () => {
@@ -94,7 +129,7 @@ describe("input service ownership (WS-3.1)", () => {
      */
     for (const [relative, justification] of Object.entries(LEGITIMATE_KEYBOARD_OWNERS)) {
       const source = readFileSync(join(ROOT, relative), "utf8");
-      expect(ATTACH_PATTERN.test(source), `${relative} no longer attaches a keyboard listener; remove its entry`).toBe(true);
+      expect(attachesKeyboardListener(source), `${relative} no longer attaches a keyboard listener; remove its entry`).toBe(true);
       expect(justification.length, `${relative} needs a real justification`).toBeGreaterThan(40);
     }
   });

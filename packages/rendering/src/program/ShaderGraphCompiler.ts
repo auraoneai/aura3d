@@ -6,6 +6,7 @@
 import { deriveShaderDataLayout, writeShaderData, type ShaderDataLayout, type ShaderDataType, type ShaderDataValue } from "../webgpu/ShaderDataLayout";
 import { deriveUniformDataLayout, emitWgslStruct, type UniformBlockLayout } from "./UniformLayout";
 
+/** The shading language a graph is compiled to: `"glsl"` for the WebGL2 back end, `"wgsl"` for WebGPU. */
 export type ShaderGraphTarget = "glsl" | "wgsl";
 /**
  * Fixed arrays use `array:<length>:<element-type>`, recursively. Matrices use
@@ -13,9 +14,23 @@ export type ShaderGraphTarget = "glsl" | "wgsl";
  * Values are column-major; dimensions and array lengths are validated at runtime.
  */
 export type ShaderGraphValueType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "uvec3" | `mat${number}` | `mat${number}x${number}` | `struct:${string}` | `array:${number}:${string}`;
+/**
+ * The name of a built-in value an `input` node reads. Positions, normals and the camera position are
+ * `vec3`; `uv0`, `uv1` and `viewportUV` are `vec2`; `time` and `depth` are `f32`; the three invocation
+ * ids are `uvec3` and exist only in compute graphs.
+ */
 export type ShaderGraphBuiltin = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv0" | "uv1" | "time" | "cameraPosition" | "viewportUV" | "depth" | "globalInvocationId" | "localInvocationId" | "workgroupId";
+/**
+ * The operation a graph node performs: reading a value (`constant`, `input`, `uniform`, `textureSample`,
+ * `storageLoad`), building or taking apart a value (`construct`, `swizzle`, `structField`, `arrayIndex`),
+ * calling a graph function (`call`), or a math operation named after its GLSL counterpart.
+ */
 export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal";
 
+/**
+ * One node of a shader graph: an `id` other nodes refer to, the operation, the type of its result and,
+ * depending on the operation, the ids of its inputs, a constant `value`, a `name` or a `resource`.
+ */
 export interface ShaderGraphNode {
   readonly id: string;
   readonly op: ShaderGraphOperation;
@@ -48,18 +63,25 @@ export interface ShaderGraphNode {
   readonly resource?: string;
   readonly components?: string;
 }
+/** One field of a graph struct: its name and value type. */
 export interface ShaderGraphStructField {
   readonly name: string;
   readonly type: ShaderGraphValueType;
 }
+/** A named struct type a graph declares. Nodes and resources refer to it as `struct:<name>`. */
 export interface ShaderGraphStruct {
   readonly name: string;
   readonly fields: readonly ShaderGraphStructField[];
 }
+/** One parameter of a graph function: its name and value type. */
 export interface ShaderGraphFunctionParameter {
   readonly name: string;
   readonly type: ShaderGraphValueType;
 }
+/**
+ * A reusable function declared in a graph: its parameters, return type, its own nodes and the id of the
+ * node whose value it returns. A `call` node invokes it by name.
+ */
 export interface ShaderGraphFunction {
   readonly name: string;
   readonly parameters: readonly ShaderGraphFunctionParameter[];
@@ -67,6 +89,11 @@ export interface ShaderGraphFunction {
   readonly nodes: readonly ShaderGraphNode[];
   readonly output: string;
 }
+/**
+ * A value supplied from outside the graph: a uniform, a texture to sample, or a storage buffer or
+ * texture. `name` is the key used when values are bound; `type` is required for uniforms and storage
+ * buffers. `binding` and `group` are assigned by the compiler when left out.
+ */
 export interface ShaderGraphResource {
   readonly name: string;
   readonly kind: "uniform" | "texture2d" | "texture3d" | "depth2d" | "storage-buffer" | "storage-texture";
@@ -77,6 +104,12 @@ export interface ShaderGraphResource {
   readonly binding?: number;
   readonly group?: number;
 }
+/**
+ * An imperative step in a graph. Material graphs may use `setOutput`, `if` and `loop`; compute graphs
+ * also write resources with `store`, `atomicAdd` and `textureStore`. A `loop` runs `count` times (1 to
+ * 1024 in a material graph, 0 to 1024 in a compute graph). Fields such as `condition` and `value` hold
+ * node ids.
+ */
 export type ShaderGraphStatement =
   | { readonly op: "store" | "atomicAdd"; readonly resource: string; readonly index: string; readonly value: string }
   | { readonly op: "textureStore"; readonly resource: string; readonly coordinates: string; readonly value: string }
@@ -84,7 +117,34 @@ export type ShaderGraphStatement =
   | { readonly op: "setOutput"; readonly output: ShaderGraphMaterialOutput; readonly value: string }
   | { readonly op: "if"; readonly condition: string; readonly then: readonly ShaderGraphStatement[]; readonly otherwise?: readonly ShaderGraphStatement[] }
   | { readonly op: "loop"; readonly index: string; readonly count: number; readonly body: readonly ShaderGraphStatement[] };
+/**
+ * A surface channel a material graph can drive. `color` takes a `vec3` or `vec4`; `normal`, `emissive`
+ * and `position` take a `vec3`; `roughness`, `metalness` and `opacity` take an `f32`. `position` is
+ * evaluated per vertex, the others per pixel.
+ */
 export type ShaderGraphMaterialOutput = "color" | "normal" | "roughness" | "metalness" | "emissive" | "opacity" | "position";
+/**
+ * A whole shader graph as plain, serializable data: version 1, the stage it is for, its nodes and
+ * resources and, for a material graph, which node feeds each surface channel (`outputs`). It holds no
+ * shader source text. Start from `shaderGraph.create()` and add to it.
+ *
+ * @example
+ * ```ts
+ * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+ * import type { ShaderGraphDocument } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * const graph: ShaderGraphDocument = {
+ *   ...shaderGraph.create("material"),
+ *   resources: [{ name: "tint", kind: "uniform", type: "vec3" }],
+ *   nodes: [
+ *     { id: "tint", op: "uniform", type: "vec3", resource: "tint" },
+ *     { id: "rough", op: "constant", type: "f32", value: 0.4 }
+ *   ],
+ *   outputs: { color: "tint", roughness: "rough" }
+ * };
+ * console.log(shaderGraph.validate(graph).length); // 0
+ * ```
+ */
 export interface ShaderGraphDocument {
   readonly version: 1;
   readonly stage: "material" | "compute";
@@ -107,7 +167,26 @@ export interface ShaderGraphDocument {
   readonly statements?: readonly ShaderGraphStatement[];
   readonly workgroupSize?: readonly [number, number, number];
 }
+/**
+ * One problem found in a graph: a short `code` such as `"missing-node"`, a readable message and, when
+ * known, the id of the node and the path of the offending field (for example `nodes[0].inputs[1]`).
+ */
 export interface ShaderGraphDiagnostic { readonly code: string; readonly message: string; readonly nodeId?: string; readonly path?: string; }
+/**
+ * Thrown when a graph is not valid: by serializing, deserializing, compiling, and by building a material
+ * from it. `diagnostics` lists every problem found, and `message` joins them as `code: message` lines.
+ *
+ * @example
+ * ```ts
+ * import { shaderGraph, ShaderGraphError } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * try {
+ *   shaderGraph.deserialize("{not json");
+ * } catch (error) {
+ *   if (error instanceof ShaderGraphError) console.log(error.diagnostics[0]?.code); // "invalid-serialization"
+ * }
+ * ```
+ */
 export class ShaderGraphError extends Error {
   readonly diagnostics: readonly ShaderGraphDiagnostic[];
   constructor(diagnostics: readonly ShaderGraphDiagnostic[]) {
@@ -116,6 +195,10 @@ export class ShaderGraphError extends Error {
     this.diagnostics = diagnostics;
   }
 }
+/**
+ * A graph resource after compilation: the resource with its final `group` and `binding` numbers and the
+ * identifier it has in the generated shader (`shaderName`).
+ */
 export interface ShaderGraphBinding extends ShaderGraphResource {
   readonly binding: number;
   readonly group: number;
@@ -130,15 +213,28 @@ export interface ShaderGraphBinding extends ShaderGraphResource {
    */
   readonly dataType?: ShaderDataType;
 }
+/**
+ * The pieces a compiled material graph contributes to one shader stage: statement lines, the expression
+ * for each surface channel, and any declarations they need.
+ */
 export interface ShaderGraphStageData {
   readonly statements: readonly string[];
   readonly outputs: Readonly<Partial<Record<ShaderGraphMaterialOutput, string>>>;
   readonly declarations?: readonly string[];
 }
+/**
+ * Says which shader stages of a compiled material graph read a storage resource: the resource name and
+ * `"vertex"`, `"fragment"` or both.
+ */
 export interface ShaderGraphStorageStageBinding {
   readonly name: string;
   readonly visibility: "vertex" | "fragment" | "vertex-fragment";
 }
+/**
+ * What compiling a graph produces: the target and stage, a `key` that changes whenever the generated
+ * shader would, the resolved `bindings`, the shader source (`vertex` and `fragment` for a material
+ * graph, `compute` for a compute graph) and `nodeSources`, the generated expression of each node by id.
+ */
 export interface ShaderGraphCompileResult {
   readonly target: ShaderGraphTarget;
   readonly stage: "material" | "compute";

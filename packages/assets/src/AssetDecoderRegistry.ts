@@ -44,14 +44,20 @@ function markKtx2CspBlocked<T extends Error>(error: T): T {
 
 export type { KTX2BasisTargetFormat };
 
+/** The optional decoders a registry can load: `"meshopt"` and `"draco"` for compressed geometry, `"ktx2"` for Basis-compressed textures. */
 export type AssetDecoderId = "meshopt" | "draco" | "ktx2";
 
+/**
+ * The decoders returned by `registry.require(...)`, one field per decoder that was asked for. Pass `meshopt`
+ * and `draco` to a {@link GLTFLoader} and `imageDecoder` to {@link createGLTFRenderResources}.
+ */
 export interface AuraAssetDecoderSet {
   readonly meshopt?: ReturnType<typeof createMeshoptDecoder>;
   readonly draco?: ReturnType<typeof createDracoDecoder>;
   readonly imageDecoder?: GLTFImageDecoder;
 }
 
+/** What a decoder registry has loaded so far, which decoders failed and from which URL, and how far disposal has progressed. */
 export interface AssetDecoderRegistryDiagnostics {
   readonly loaded: readonly AssetDecoderId[];
   readonly failed: readonly { id: string; url: string }[];
@@ -65,6 +71,11 @@ export interface AssetDecoderRegistryDiagnostics {
   readonly pendingOperations?: number;
 }
 
+/**
+ * Loads the optional glTF decoders on demand and caches them. `require(ids)` resolves with the requested
+ * decoders, loading each at most once, and rejects with {@link AssetDecoderUnavailable} when a decoder still
+ * fails after one retry or the registry has been disposed.
+ */
 export interface AssetDecoderRegistry {
   require(decoders: readonly AssetDecoderId[]): Promise<AuraAssetDecoderSet>;
   diagnostics(): AssetDecoderRegistryDiagnostics;
@@ -79,6 +90,10 @@ export interface AssetDecoderRegistry {
 
 export { AssetDecoderUnavailable, AssetDecoderDisposeTimeout };
 
+/**
+ * Where the decoder files are served from and what the GPU supports. `capabilities` and `maxTextureSize`
+ * decide the format and largest mip level the KTX2 decoder produces, and `workerCount` sizes its worker pool.
+ */
 export interface AssetDecoderRegistryOptions {
   /** Same-origin decoder root, e.g. `/aura-decoders/` (trailing slash optional). */
   readonly basePath: string;
@@ -97,7 +112,19 @@ interface KTX2HeaderProbe {
   readonly colorSpace: "srgb" | "linear";
 }
 
-/** Reads the KTX2 container header (DFD colorModel/transfer/samples) with ktx-parse. */
+/**
+ * Reads the KTX2 container header (DFD colorModel/transfer/samples) with ktx-parse.
+ *
+ * `hasAlpha` is always true for UASTC. A buffer that is not a KTX2 container throws.
+ *
+ * @example
+ * import { probeKTX2Header, selectKTX2TargetFormat } from "@aura3d/engine/assets";
+ *
+ * const bytes = new Uint8Array(await (await fetch("/textures/rock.ktx2")).arrayBuffer());
+ * const { source, hasAlpha, colorSpace } = probeKTX2Header(bytes);
+ * const caps = { astc: true, bptc: false, etc2: true, s3tc: false, s3tcSrgb: false };
+ * console.log(selectKTX2TargetFormat(caps, source, hasAlpha, colorSpace)); // "astc-4x4-rgba-unorm" for UASTC
+ */
 export function probeKTX2Header(bytes: Uint8Array): KTX2HeaderProbe {
   const container = readKtx2Container(bytes);
   const dfd = container.dataFormatDescriptor?.[0];
@@ -108,6 +135,25 @@ export function probeKTX2Header(bytes: Uint8Array): KTX2HeaderProbe {
   return { source, hasAlpha, colorSpace: dfd?.transferFunction === KHR_DF_TRANSFER_SRGB ? "srgb" : "linear" };
 }
 
+/**
+ * Creates one decoder registry, normally one per app. Nothing is fetched until `require` is called. The
+ * decoder files are loaded from `basePath` on the same origin: `meshopt/`, `draco/` and `basis/` below it.
+ * Call `dispose()` (or await `disposeAsync()`) when done: it cancels pending loads and frees the decoders.
+ *
+ * @example
+ * import { createAssetDecoderRegistry, GLTFLoader } from "@aura3d/engine/assets";
+ *
+ * const registry = createAssetDecoderRegistry({
+ *   basePath: "/aura-decoders/",
+ *   capabilities: { astc: false, bptc: true, etc2: false, s3tc: true, s3tcSrgb: true },
+ *   maxTextureSize: 4096,
+ *   workerCount: 2
+ * });
+ * const decoders = await registry.require(["meshopt", "draco"]);
+ * const loader = new GLTFLoader({ meshoptDecoder: decoders.meshopt, dracoDecoder: decoders.draco });
+ * console.log(registry.diagnostics().loaded); // ["meshopt", "draco"]
+ * registry.dispose();
+ */
 export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions): AssetDecoderRegistry & { disposeAsync(): Promise<void> } {
   const basePath = normalizeDecoderBasePath(options.basePath);
   const workerAssets = options.workerAssets ? Object.freeze({
@@ -424,15 +470,26 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
 
 /**
  * meshopt resolves to the same-origin vendored ESM in browsers and to the
- * `meshoptimizer` npm package under Node/tests. Both specifiers are
- * deliberately non-static: they are runtime-optional loads and consumer
- * bundlers must not be forced to resolve them at build time (the engine
- * pack does not declare `meshoptimizer` as a hard dependency).
+ * `meshoptimizer` npm package under Node/tests. The deployed URL and the Node
+ * load use non-static specifiers, so a bundler never resolves them at build time.
+ * The browser's second attempt names `meshoptimizer/decoder` statically: it is a
+ * declared dependency of this package, and a bundler emits it as an on-demand chunk.
  */
 async function loadMeshoptModule(basePath: string, assets?: BundledWorkerDecoderAssets): Promise<Record<string, unknown>> {
   if (typeof document !== "undefined" || isDecoderWorkerScope()) {
     const moduleUrl = assets ? normalizeDecoderAssetUrl(assets.meshoptModule) : `${basePath}meshopt/meshopt_decoder.mjs`;
-    return (await import(/* @vite-ignore */ moduleUrl)) as Record<string, unknown>;
+    try {
+      return (await import(/* @vite-ignore */ moduleUrl)) as Record<string, unknown>;
+    } catch (deployedError) {
+      // No decoder file is deployed at that URL (no Vite plugin, no copied directory). `meshoptimizer` is a
+      // dependency of this package, so an application bundler emits its decoder as an on-demand chunk: a
+      // meshopt-compressed glTF then loads with no decoder configuration. A deployed file still wins.
+      try {
+        return (await import("meshoptimizer/decoder")) as Record<string, unknown>;
+      } catch {
+        throw deployedError;
+      }
+    }
   }
   const pkg = ["mesh", "optimizer"].join("");
   return (await import(pkg)) as Record<string, unknown>;

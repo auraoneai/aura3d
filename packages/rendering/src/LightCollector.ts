@@ -11,6 +11,26 @@ export interface CollectedPhotometricProfile {
   readonly rotation?: number;
 }
 
+/**
+ * A light reduced to world-space numbers for one frame. The renderer collects these from the `Light`
+ * nodes of a scene; a source without a scene can pass them in `RenderSource.collectedLights`. `direction`
+ * is the unit vector the light travels along, `range` is in world units (0 for a directional light),
+ * `spotAngle` is in radians, and `source` is the light node the entry was made from.
+ *
+ * @example
+ * ```ts
+ * import { DirectionalLight } from "@aura3d/engine/renderer";
+ * import type { CollectedLight, RenderItem, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * const sun: CollectedLight = {
+ *   kind: "directional", color: [1, 0.95, 0.9], intensity: 3, position: [0, 10, 0], direction: [0, -1, 0],
+ *   range: 0, spotAngle: 0, penumbra: 0, castsShadow: true, layerMask: 1, source: new DirectionalLight("sun")
+ * };
+ * function litBySun(items: readonly RenderItem[]): RenderSource {
+ *   return { renderItems: items, collectedLights: [sun] };
+ * }
+ * ```
+ */
 export interface CollectedLight {
   readonly kind: CollectedLightKind;
   readonly color: readonly [number, number, number];
@@ -44,6 +64,23 @@ export interface CollectedLight {
   readonly castsShadow: boolean;
   readonly layerMask: number;
   readonly source: Light;
+  /**
+   * Per-light shadow settings of a spot or point caster (three.js `light.shadow`). Present only when the app asked for
+   * per-light local shadows; the shadow bridge then plans one atlas block per light (`shadows/LocalShadowBlocks.ts`).
+   */
+  readonly localShadow?: CollectedLocalShadow;
+}
+
+/** Per-light shadow settings of a spot or point caster; see `CollectedLight.localShadow`. */
+export interface CollectedLocalShadow {
+  /** Edge of the spot's tile or of one cube face, in px. */
+  readonly mapSize?: number;
+  /** Shadow camera near plane, world units. */
+  readonly near?: number;
+  /** Shadow camera far plane, world units. */
+  readonly far?: number;
+  /** Spot lights: shadow camera field of view as a fraction of the cone, 0..1. */
+  readonly focus?: number;
 }
 
 export interface LightCollectorOptions {

@@ -60,6 +60,54 @@ export interface AuraModelMaterialOverride {
   readonly sheen?: number;
   readonly sheenColor?: AuraColor;
   readonly sheenRoughness?: number;
+  // three.js r187 parity (s04b): per-material render state on an imported material. The types and defaults are the
+  // ones of `AuraMaterialSpec` (`agent-api/nodes/materialRenderOptions.ts`). They take effect when the model loads:
+  // `handle.materials.setMaterialOverrides` changes scalars, not render state.
+  /**
+   * `false` draws the material without testing against the depth buffer (three.js `depthTest`).
+   *
+   * @example
+   * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+   *
+   * declare const robot: AuraAssetRef<"model">;
+   * // The robot's visor is drawn over everything in front of it.
+   * scene().add(model(robot, { materialOverrides: [{ target: "Visor", depthTest: false }] }));
+   */
+  readonly depthTest?: boolean;
+  /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
+  readonly depthFunc?: import("../agent-api/nodes/materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
+  /** `false` leaves the depth buffer untouched (three.js `depthWrite`). */
+  readonly depthWrite?: boolean;
+  /**
+   * Depth offset for coplanar surfaces (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`).
+   *
+   * @example
+   * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+   *
+   * declare const wall: AuraAssetRef<"model">;
+   * // The poster material lies in the plane of the wall: pull it toward the camera so it does not flicker.
+   * scene().add(model(wall, { materialOverrides: [{ target: "Poster", polygonOffset: { factor: -2, units: -2 } }] }));
+   */
+  readonly polygonOffset?: import("../agent-api/nodes/materialRenderOptions.js").AuraMaterialRenderOptions["polygonOffset"];
+  /** Colour channels the material writes: `false` for none, or `[red, green, blue, alpha]` (three.js `colorWrite`). */
+  readonly colorWrite?: import("../agent-api/nodes/materialRenderOptions.js").AuraMaterialRenderOptions["colorWrite"];
+  /** Stencil test and write state (three.js `stencilWrite`, `stencilFunc`, `stencilRef`, masks and operations). */
+  readonly stencil?: import("../agent-api/nodes/materialRenderOptions.js").AuraMaterialRenderOptions["stencil"];
+  /** Custom blend equation and factors (three.js `CustomBlending`). Makes the material blended. */
+  readonly blendEquation?: import("../agent-api/nodes/materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
+  /** Faces to draw (three.js `side`): `"front"`, `"back"` or `"double"`. Default: what the file says. */
+  readonly side?: "front" | "back" | "double";
+  /**
+   * `true` lights each triangle with its own face normal (three.js `flatShading`). Unlike the options above it can
+   * also be changed after load with `handle.materials.setMaterialOverrides`.
+   *
+   * @example
+   * import { model, scene, type AuraAssetRef } from "@aura3d/engine";
+   *
+   * declare const rock: AuraAssetRef<"model">;
+   * scene().add(model(rock, { materialOverrides: [{ flatShading: true }] }));
+   */
+  readonly flatShading?: boolean;
 }
 // AuraModelOptions additions: materialOverrides?: readonly AuraModelMaterialOverride[]; variant?: string
 export interface AuraResolvedMaterialInfo { readonly name: string; readonly featureKey: string; readonly baseColorFactor: readonly [number, number, number, number]; readonly enabledMaps: readonly string[]; readonly extensions: readonly string[]; readonly lightsEvaluated: "uniform-16" | "clustered"; readonly warnings: readonly string[]; }

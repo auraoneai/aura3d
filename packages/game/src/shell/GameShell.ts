@@ -19,78 +19,161 @@ import { createContextLostScreen } from "./screens/ContextLost.js";
 import { runTransition, type TransitionSpec, type TransitionDriver } from "./transition.js";
 import type { MenuKeyEvent } from "./screens/menu.js";
 
+/**
+ * Where a game is in its life: `booting` and `loading` before play, `title` at the start screen, `playing`,
+ * `paused`, `results` after a run, `transitioning` during a scene swap, `context-lost` while the graphics device
+ * is gone, and `disposed` at the end.
+ */
 export type GameSessionState =
   | "booting" | "loading" | "title" | "playing" | "paused" | "results"
   | "transitioning" | "context-lost" | "disposed";
 
+/**
+ * What the stand-alone shell shows around the game: loading, title, pause, settings, results and about screens.
+ * Pass `false` for `loading`, `title`, `results` or `about` to leave that screen out. Used by {@link createGameShell}.
+ */
 export interface GameShellOptions {
   readonly layout?: "full-bleed" | "letterbox-16x9" | "letterbox-4x3";
+  /** Loading screen. `minMs` (default 400) is the shortest time it stays up; the first entry of `tips` is shown under the bar. */
   readonly loading?: { readonly tips?: readonly string[]; readonly minMs?: number; readonly art?: string } | false;
+  /** Title screen text and image. `prompt` defaults to "Press any key / tap to start". */
   readonly title?: {
     readonly art?: string;
     readonly subtitle?: string;
     readonly prompt?: string;
     readonly attractCameraPose?: string;
   } | false;
+  /**
+   * Pause menu. `keys` are the `KeyboardEvent.key` values that open it (default `["Escape", "KeyP"]`); `items`
+   * replaces the default entries.
+   */
   readonly pause?: {
     readonly keys?: readonly string[];
     readonly autoOnHidden?: boolean;
     readonly autoOnBlur?: boolean;
     readonly items?: readonly PauseMenuItem[];
   };
+  /** The results screen's fields and buttons. Without it `showResults` rejects. */
   readonly results?: ResultsSpec | false;
+  /** Which sections the settings menu shows. Defaults: audio, accessibility and quality on. */
   readonly settings?: { audio?: boolean; accessibility?: boolean; controls?: boolean; quality?: boolean };
+  /** HTML shown in the About menu. It is inserted as markup, so pass only text you wrote. */
   readonly about?: { readonly html: string } | false;
   readonly strings?: Partial<Record<ShellStringKey, string>>;
 }
 
+/** Names of the shell's built-in labels, used as the keys of `GameShellOptions.strings`. */
 export type ShellStringKey =
   | "loading" | "titlePrompt" | "paused" | "resume" | "restart" | "settings"
   | "about" | "quitToTitle" | "results" | "retry" | "next" | "contextLost";
 
 export interface PauseMenuItemLike extends PauseMenuItem {}
 
+/**
+ * What {@link createGameShell} needs from the host: where to mount, the game's id and title, and callbacks for
+ * start, restart and quit.
+ */
 export interface GameShellDeps {
+  /** Element the menus are appended to. Its `data-state` attribute is kept equal to the shell state, for CSS. */
   readonly root: HudElement;           // `.a3g-root` element
+  /** The document used to create elements: `document` in a browser. */
   readonly doc: HudDocument;
+  /** Identifies the game in storage keys (`a3g:<gameId>:settings:v1`, `a3g:<gameId>:best:v1`). */
   readonly gameId: string;
+  /** Screen configuration. Default: every screen except results and about. */
   readonly options?: GameShellOptions;
+  /** Heading shown on the title screen. */
   readonly title: string;
   /** Called when the title gesture fires — unlock audio, then start play. */
   readonly onStart: () => void | Promise<void>;
+  /** Called by the pause menu's Restart entry and by the context-lost screen's Reload button. */
   readonly onRestart?: () => void;
+  /** Called by the pause menu's "Quit to title" entry. The shell does not change state for you. */
   readonly onQuitToTitle?: () => void;
+  /** Resolves once the play scene has drawn a frame; `finishLoading` waits for it before hiding the loading screen. */
   readonly firstPresentedFrame?: () => Promise<void>;
+  /** Fades an overlay during `transition`. Without it `transition` runs the callback with no fade. */
   readonly transitionDriver?: TransitionDriver;
+  /** Called when the player changes a setting, so the game can apply it. */
   readonly settings?: SettingsActions;
+  /** Where settings and the best score are kept, normally `localStorage`. Without it nothing persists. */
   readonly storage?: SettingsStorage;
+  /** Overrides `options.pause.keys`. */
   readonly pauseKeys?: readonly string[];
   readonly schedule?: HudScheduler;
   readonly now?: () => number;
+  /** Timer used for the minimum loading time and the context-lost screen's Reload delay. Default `setTimeout`. */
   readonly setTimer?: (cb: () => void, ms: number) => { cancel(): void };
 }
 
+/** A game's menu layer and state machine, made by {@link createGameShell}. */
 export interface GameShell {
+  /** The current state, mirrored to the root element's `data-state`. */
   readonly state: GameSessionState;
+  /**
+   * Show the results screen with these values and resolve with the button the player picks. Rejects when no results
+   * screen is configured or the shell is disposed. A second call while one is open returns the same promise. The
+   * state stays `"results"` afterwards; acting on the choice is up to the caller.
+   */
   showResults(values: Readonly<Record<string, number>>): Promise<"retry" | "title" | "next">;
+  /** Run `run` (usually a scene change) under a fade, with the state `"transitioning"` meanwhile, and resolve with its result. */
   transition<T>(run: () => T | Promise<T>, spec?: TransitionSpec): Promise<T>;
+  /** Open one menu, closing the others. Pauses when the state is `"playing"`. */
   openMenu(id: "pause" | "settings" | "about"): void;
+  /** Close the pause, settings and about menus and return to `"playing"` if paused. */
   closeMenus(): void;
+  /**
+   * Set the loading bar by hand to `fraction` (0..1) with an optional label. The bar shows the larger of this and the tracked progress.
+   */
   setLoadingProgress(fraction: number, label?: string): void;
+  /** Count a load toward the bar: progress is the settled weight divided by the total. A rejection counts as settled. */
   track(promise: Promise<unknown>, weight: number): void;
+  /**
+   * Route a key press to the visible screen or menu, or open the pause menu on a pause key. Returns true when it was
+   * used. The shell adds no key listener of its own: call this from your `keydown` handler.
+   */
   keydown(ev: MenuKeyEvent): boolean;
   /** Called by wiring on device lost/restored. */
   deviceLost(): void;
+  /** Leave `context-lost` for `paused`; the player resumes from there. */
   deviceRestored(): void;
   /** session 'context-lost' menu element (for `wireContextLoss`). */
   readonly contextLostScreen: ReturnType<typeof createContextLostScreen>;
+  /** Enter `"loading"` and show the loading screen. */
   beginLoading(): void;
+  /**
+   * Wait for the minimum loading time, every tracked promise and the first presented frame, then show the title
+   * screen (state `"title"`), or go straight to `"playing"` when there is none. Rejects if the shell is disposed meanwhile.
+   */
   finishLoading(): Promise<void>;
+  /** Remove every screen, reject a pending `showResults` and enter `"disposed"`. Later calls do nothing. */
   dispose(): void;
 }
 
 interface Tracked { promise: Promise<unknown>; weight: number; settled: boolean }
 
+/**
+ * Builds the menu layer of a game by hand: loading, title, pause, settings, about, results and context-lost
+ * screens under one element, with a state machine that decides which is visible. It creates the DOM at once but
+ * listens for no keys and starts no timers until used: forward `keydown` events to it, call `beginLoading` then
+ * `finishLoading`, and call `dispose` at the end. `createGame` has its own, simpler shell (`game.shell`); use this
+ * one for a route that does not use `createGame`.
+ * @example
+ * ```ts
+ * import { createGameShell, type HudDocument, type HudElement } from "@aura3d/engine/game";
+ *
+ * const shell = createGameShell({
+ *   root: document.querySelector<HTMLElement>("#game")! as unknown as HudElement,
+ *   doc: document as unknown as HudDocument,
+ *   gameId: "arena", title: "Arena",
+ *   options: { results: { fields: [{ id: "score", label: "Score" }], actions: ["retry", "title"] } },
+ *   onStart: () => console.log("start the run"), storage: localStorage
+ * });
+ * window.addEventListener("keydown", (ev) => shell.keydown(ev));
+ * shell.beginLoading();
+ * void shell.finishLoading().then(() => console.log(shell.state)); // "title"
+ * ```
+ */
 export function createGameShell(deps: GameShellDeps): GameShell {
   const { doc, root } = deps;
   const opts = deps.options ?? {};

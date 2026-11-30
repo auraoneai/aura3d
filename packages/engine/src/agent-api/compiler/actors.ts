@@ -150,6 +150,23 @@ export function applyProductionActorMorphTargets(
   }
 }
 
+/**
+ * Stores the imported-asset evidence of a loaded model actor on the model node's runtime node, so `app.nodes.get(id)`
+ * can report its skeleton, clips, morph targets and bounds. It does nothing when the node has no runtime id or the
+ * registry does not contain it. The engine calls this while mounting models on the production renderer; call it
+ * yourself only when you load actors with `createTypedGLBActor`.
+ *
+ * @example
+ * import type { AuraApp, TypedGLBActor } from "@aura3d/engine";
+ * import { attachProductionActorEvidence } from "@aura3d/engine/devtools";
+ *
+ * type ModelNode = Parameters<typeof attachProductionActorEvidence>[0];
+ * type RenderItems = Parameters<typeof attachProductionActorEvidence>[2];
+ *
+ * export function publishActorEvidence(app: AuraApp, node: ModelNode, actor: TypedGLBActor, items: RenderItems): void {
+ *   attachProductionActorEvidence(node, actor, items, app.nodes);
+ * }
+ */
 export function attachProductionActorEvidence(
   node: AuraModelNode,
   actor: TypedGLBActor,
@@ -458,6 +475,12 @@ const productionBoundsProbes = new Map<string, ProductionBoundsProbe>();
  * really occupies. This accessor exists so a disagreement with manifest metadata —
  * which `camera.frameAsset` must use, being synchronous — is observable instead of
  * silently producing mismatched framing.
+ *
+ * @example
+ * import { auraProductionBoundsProbes } from "@aura3d/engine/devtools";
+ *
+ * // Call after models have mounted: the list is empty until the production renderer has loaded one.
+ * for (const probe of auraProductionBoundsProbes()) console.log(JSON.stringify(probe));
  */
 export function auraProductionBoundsProbes(): readonly ProductionBoundsProbe[] {
   return [...productionBoundsProbes.values()];

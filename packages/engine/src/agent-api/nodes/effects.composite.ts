@@ -5,13 +5,15 @@ import { postEffectBuilders } from "./effects.post.js";
 import { vfxEffectBuilders } from "./effects.js";
 import { visualEffectBuilders } from "./effects.visual.js";
 import { toonEffectBuilders } from "./effects.toon.js";
+import { postChainBuilders } from "./effects.passes.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
-export const effects = lazyNamespace(() => ({
+export const effects = /* @__PURE__ */ lazyNamespace(() => ({
   ...vfxEffectBuilders,
   ...postEffectBuilders,
   ...toonEffectBuilders,
   ...lightingEffectBuilders,
-  ...visualEffectBuilders
+  ...visualEffectBuilders,
+  ...postChainBuilders
 } as const));

@@ -26,6 +26,8 @@ for (const [key, chunks] of parts) {
   if (have) {
     Object.assign(have.results, part.results);
     if (part.correctness) have.correctness = part.correctness;
+    // Present only when a group measured `three-msaa` next to other arms (group F, the local group L).
+    if (part.imageVsThreeMsaa && Object.keys(part.imageVsThreeMsaa).length) have.imageVsThreeMsaa = part.imageVsThreeMsaa;
   } else merged.scenes[part.scene] = part;
   merged.env ??= part.env;
   merged.installed ??= part.installed;

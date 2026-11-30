@@ -1,5 +1,6 @@
 import { mergeAssetRequestOptions, redactAssetUrl, validateAssetMaxBytes, type AssetIntegrity, type AssetRequestOptions } from "./AssetLoader";
 
+/** Byte progress of one download: `loaded` so far, and `total` when the server sent a usable `Content-Length`. */
 export interface AuraLoaderProgress {
   readonly loaded: number;
   readonly total?: number;
@@ -58,19 +59,73 @@ export function createAssetTransportTracker(): AssetTransportTracker {
   });
 }
 
+/**
+ * Thrown when downloaded bytes do not match the declared SHA-256 digest, the digest is malformed, or a
+ * required dependency digest is missing. A retry cannot fix it, so the manager does not retry.
+ *
+ * @example
+ * import { AssetIntegrityError, verifyAssetBytes } from "@aura3d/engine/assets";
+ *
+ * const bytes = new TextEncoder().encode("tampered").buffer;
+ * try {
+ *   await verifyAssetBytes(bytes, { version: 1, digest: "0".repeat(64) }, "/models/robot.glb");
+ * } catch (error) {
+ *   if (error instanceof AssetIntegrityError) console.warn(error.message); // "SHA-256 integrity mismatch for /models/robot.glb"
+ * }
+ */
 export class AssetIntegrityError extends Error {
   constructor(message: string) { super(message); this.name = "AssetIntegrityError"; }
 }
 
+/**
+ * Thrown when a request breaks its own transport policy: an origin outside `allowedOrigins`, a redirect that
+ * lands somewhere other than `expectedUrl`, or a size limit that cannot be enforced. The manager does not retry it.
+ *
+ * @example
+ * import { AssetPolicyError, fetchBytes } from "@aura3d/engine/assets";
+ *
+ * try {
+ *   await fetchBytes("https://other.example.net/model.glb", undefined, undefined, { allowedOrigins: ["https://cdn.example.com"] });
+ * } catch (error) {
+ *   if (error instanceof AssetPolicyError) console.warn("blocked by origin policy:", error.message);
+ * }
+ */
 export class AssetPolicyError extends Error {
   constructor(message: string) { super(message); this.name = "AssetPolicyError"; }
 }
 
+/**
+ * Thrown when a response is larger than the request's `maxBytes`, from the `Content-Length` header or as soon
+ * as the streamed bytes pass the limit. The manager does not retry it.
+ *
+ * @example
+ * import { AssetSizeError, fetchBytes } from "@aura3d/engine/assets";
+ *
+ * try {
+ *   await fetchBytes("/models/city.glb", undefined, undefined, { maxBytes: 4 * 1024 * 1024 });
+ * } catch (error) {
+ *   if (error instanceof AssetSizeError) console.warn("model is over 4 MiB");
+ * }
+ */
 export class AssetSizeError extends Error {
   constructor(message: string) { super(message); this.name = "AssetSizeError"; }
 }
 
-/** These failures cannot be repaired by retrying the same request. */
+/**
+ * These failures cannot be repaired by retrying the same request.
+ *
+ * @example
+ * import { fetchBytes, isNonRetryableAssetError } from "@aura3d/engine/assets";
+ *
+ * async function fetchWithOneRetry(url: string): Promise<ArrayBuffer> {
+ *   try {
+ *     return await fetchBytes(url, undefined);
+ *   } catch (error) {
+ *     if (isNonRetryableAssetError(error)) throw error; // HTTP status, integrity, policy or size failure
+ *     return fetchBytes(url, undefined);
+ *   }
+ * }
+ */
 export function isNonRetryableAssetError(error: unknown): boolean {
   let current = error;
   for (let depth = 0; depth < 4 && typeof current === "object" && current !== null; depth += 1) {
@@ -82,7 +137,21 @@ export function isNonRetryableAssetError(error: unknown): boolean {
   return false;
 }
 
-/** Fetch an asset while enforcing the same policy before bytes reach a parser or cache. */
+/**
+ * Fetch an asset while enforcing the same policy before bytes reach a parser or cache.
+ *
+ * @example
+ * import { fetchBytes } from "@aura3d/engine/assets";
+ *
+ * const controller = new AbortController();
+ * const bytes = await fetchBytes(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   controller.signal,
+ *   (progress) => console.log(progress.loaded, progress.total),
+ *   { credentials: "omit", maxBytes: 32 * 1024 * 1024, allowedOrigins: ["https://cdn.example.com"] }
+ * );
+ * console.log(bytes.byteLength);
+ */
 export async function fetchBytes(
   url: string,
   signal: AbortSignal | undefined,
@@ -252,7 +321,16 @@ async function fetchBytesTracked(
   return buffer;
 }
 
-/** Verify a declared digest, including data-URI or already-loaded bytes. */
+/**
+ * Verify a declared digest, including data-URI or already-loaded bytes.
+ *
+ * @example
+ * import { verifyAssetBytes } from "@aura3d/engine/assets";
+ *
+ * const bytes = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * // Resolves when the SHA-256 of the bytes matches; rejects with AssetIntegrityError otherwise.
+ * await verifyAssetBytes(bytes, { version: 1, digest: "sha256-" + "ab".repeat(32) }, "/models/robot.glb");
+ */
 export async function verifyAssetBytes(bytes: ArrayBuffer, integrity: AssetIntegrity | undefined, url: string): Promise<void> {
   if (!integrity) return;
   if (integrity.version !== 1 || !/^(?:sha256-)?[a-f0-9]{64}$/i.test(integrity.digest)) {

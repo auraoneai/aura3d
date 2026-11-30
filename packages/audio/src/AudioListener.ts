@@ -14,6 +14,16 @@ export interface AudioListenerOptions {
    * driver. Without a context the pose is stored only (headless-safe).
    */
   readonly context?: AudioContextLike;
+  /**
+   * Initial master volume, a linear gain applied to everything routed through `getInput()`.
+   *
+   * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context, masterVolume: 0.8 });
+   */
+  readonly masterVolume?: number;
 }
 
 /**
@@ -29,9 +39,184 @@ export class AudioListener {
   up: Vec3Like = { x: 0, y: 1, z: 0 };
 
   private readonly context?: AudioContextLike;
+  private masterGain?: GainNode;
+  private masterVolumeRef = 1;
+  private masterFilter?: AudioNode;
+  private lastTransformTime?: number;
+  private timeDeltaRef = 0;
 
   constructor(options: AudioListenerOptions = {}) {
     this.context = options.context;
+    if (options.masterVolume !== undefined) this.masterVolumeRef = validateMasterVolume(options.masterVolume);
+  }
+
+  /**
+   * The master input: connect sounds here (or pass `listener` to `AudioSource`
+   * / `PositionalEmitter`) so the master volume and master filter apply to
+   * them. The path is input gain, then the optional filter, then the context
+   * destination. Created on first use; needs a bound context.
+   *
+   * @example
+   * import { AudioSource, AudioClip, AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
+   * const listener = new AudioListener({ context });
+   * const source = new AudioSource({ context, clip, destination: listener.getInput() });
+   */
+  getInput(): GainNode {
+    if (!this.masterGain) {
+      if (!this.context) throw new Error("AudioListener needs a context to create its master input");
+      const gain = this.context.createGain();
+      gain.gain.value = this.masterVolumeRef;
+      gain.connect(this.context.destination);
+      this.masterGain = gain;
+    }
+    return this.masterGain;
+  }
+
+  /**
+   * Master volume as a linear gain; 1 is unchanged, 0 is silent.
+   *
+   * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
+   * listener.setMasterVolume(0.25);
+   * listener.getMasterVolume(); // 0.25
+   */
+  getMasterVolume(): number {
+    return this.masterVolumeRef;
+  }
+
+  /**
+   * Set the master volume. With `rampSeconds` the gain approaches the value
+   * smoothly (time constant `rampSeconds / 3`) to avoid a click; without it
+   * the change is immediate. The value is stored even before a context is bound.
+   *
+   * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
+   * listener.setMasterVolume(0, 0.3); // fade everything out over about 0.3 s
+   */
+  setMasterVolume(value: number, rampSeconds = 0): void {
+    validateMasterVolume(value);
+    if (!Number.isFinite(rampSeconds) || rampSeconds < 0) throw new RangeError("Audio listener volume ramp must be a non-negative finite number");
+    this.masterVolumeRef = value;
+    if (!this.context) return;
+    const param = this.getInput().gain;
+    const now = this.context.currentTime;
+    if (rampSeconds > 0 && typeof param.setTargetAtTime === "function") {
+      param.setTargetAtTime(value, now, rampSeconds / 3);
+    } else if (typeof param.setValueAtTime === "function") {
+      // A plain value write does not replace an earlier scheduled ramp.
+      param.cancelScheduledValues?.(now);
+      param.setValueAtTime(value, now);
+    } else {
+      param.value = value;
+    }
+  }
+
+  /**
+   * The master filter, or undefined when the master input feeds the destination directly.
+   *
+   * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
+   * listener.getFilter(); // undefined until setFilter is called
+   */
+  getFilter(): AudioNode | undefined {
+    return this.masterFilter;
+  }
+
+  /**
+   * Insert one filter between the master input and the destination, replacing
+   * any earlier one. The node is borrowed and is not disposed by the listener.
+   *
+   * @example
+   * import { AudioListener, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
+   * listener.setFilter(createAudioFilter(context, { type: "lowpass", frequency: 500 })); // underwater
+   */
+  setFilter(filter: AudioNode): void {
+    if (!filter || typeof filter.connect !== "function" || typeof filter.disconnect !== "function") {
+      throw new TypeError("Audio listener filter must be an audio node");
+    }
+    if (!this.context) throw new Error("AudioListener needs a context to route a filter");
+    const input = this.getInput();
+    if (this.masterFilter === filter) return;
+    if (this.masterFilter) {
+      input.disconnect(this.masterFilter);
+      this.masterFilter.disconnect(this.context.destination);
+    } else {
+      input.disconnect(this.context.destination);
+    }
+    this.masterFilter = filter;
+    input.connect(filter);
+    filter.connect(this.context.destination);
+  }
+
+  /**
+   * Remove the master filter and reconnect the master input to the destination.
+   *
+   * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
+   * listener.removeFilter();
+   */
+  removeFilter(): void {
+    if (!this.masterFilter || !this.context || !this.masterGain) return;
+    this.masterGain.disconnect(this.masterFilter);
+    this.masterFilter.disconnect(this.context.destination);
+    this.masterFilter = undefined;
+    this.masterGain.connect(this.context.destination);
+  }
+
+  /**
+   * Seconds on the context clock between the two most recent `setTransform`
+   * calls; 0 before the second call or without a context. Useful for deriving
+   * a listener velocity or matching a smoothing time to the frame interval.
+   *
+   * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
+   * const camera = { position: { x: 0, y: 1.6, z: 0 } };
+   * listener.setTransform(camera.position);
+   * const frameSeconds = listener.timeDelta;
+   */
+  get timeDelta(): number {
+    return this.timeDeltaRef;
+  }
+
+  /**
+   * Disconnect the master input and filter. The context and the filter node are borrowed and left alone.
+   *
+   * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
+   * listener.dispose();
+   */
+  dispose(): void {
+    if (this.masterGain) {
+      this.masterGain.disconnect();
+      if (this.masterFilter && this.context) this.masterFilter.disconnect(this.context.destination);
+    }
+    this.masterGain = undefined;
+    this.masterFilter = undefined;
   }
 
   /** The native `ctx.listener` this pose writes into, when a context is bound. */
@@ -45,6 +230,11 @@ export class AudioListener {
     this.position = { ...position };
     this.forward = { ...forward };
     this.up = { ...up };
+    const now = this.context?.currentTime;
+    if (now !== undefined) {
+      this.timeDeltaRef = this.lastTransformTime === undefined ? 0 : Math.max(0, now - this.lastTransformTime);
+      this.lastTransformTime = now;
+    }
     this.sync();
   }
 
@@ -62,4 +252,9 @@ export class AudioListener {
       up: this.up
     });
   }
+}
+
+function validateMasterVolume(value: number): number {
+  if (!Number.isFinite(value) || value < 0) throw new RangeError("Audio listener master volume must be a non-negative finite number");
+  return value;
 }

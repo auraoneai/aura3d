@@ -8,8 +8,8 @@
 import type { AuraMaterialSpec, AuraModelNode } from "../nodes/types.js";
 import type { AuraModelMaterialOverride } from "../../contracts/materials.js";
 import { PortableShaderMaterial, type Material } from "@aura3d/rendering";
-import { lowerModelMaterialOverrides, modelOpacityIsTranslucent } from "../../production-runtime/ModelMaterialOverrides.js";
-import type { GLTFMaterialRenderStateOverride } from "@aura3d/assets/browser";
+import { lowerModelMaterialOverrides } from "../../production-runtime/ModelMaterialOverrides.js";
+import { MODEL_RENDER_STATE_KEYS, modelRenderStateOverrides } from "./modelRenderState.js";
 import { assertAuraCustomMaterialSpec, createCustomShaderMaterial } from "./customMaterial.js";
 import { createModelCustomMaterialTextureWork, hasCustomMaterialTextureAssets, type ModelCustomMaterialTextureOptions, type ModelCustomMaterialTextureWork } from "./customTextures.js";
 
@@ -57,14 +57,18 @@ const UNSUPPORTED_MODEL_TEXTURE_OPTIONS: readonly (keyof AuraMaterialSpec)[] = [
 const MODEL_OVERRIDE_KEYS = new Set([
   "target", "color", "colorMode", "replaceTextures", "roughness", "metallic", "emissive",
   "emissiveIntensity", "clearcoat", "clearcoatRoughness", "envMapIntensity", "opacity", "rim",
-  "transmission", "iridescence", "sheen", "sheenColor", "sheenRoughness"
+  "transmission", "iridescence", "sheen", "sheenColor", "sheenRoughness",
+  // r187 parity (s04b): per-material render state and flat shading on imported materials.
+  ...MODEL_RENDER_STATE_KEYS, "flatShading"
 ]);
 
 const CUSTOM_MODEL_SHADER_KEYS = new Set([
   "glsl", "wgsl", "uniforms", "uniformAliases", "defines", "transparent", "depthWrite",
   "depthTest", "side", "blending", "fog", "patch", "receiveShadow", "castShadow",
   // The graph adapter supplies these paired programs internally.
-  "graphDepth", "graphSkinning", "graphStorage"
+  "graphDepth", "graphSkinning", "graphStorage",
+  // r187 parity (s04): per-material render state.
+  "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation"
 ]);
 
 /**
@@ -132,37 +136,8 @@ function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly Au
         : override.colorMode === "replace" ? { baseColorMultiply: undefined } : { baseColorReplace: undefined })
     };
   }
-  return [...lowered, ...modelOpacityRenderStateOverrides(material, overrides)];
-}
-
-/** The alpha-blended state a see-through override needs: blend on, no depth write (sorted back to front). */
-const TRANSLUCENT_MODEL_RENDER_STATE = { blend: true, depthWrite: false } as const;
-const EVERY_MATERIAL = /^/;
-
-/**
- * `opacity < 1` on `model(..., { material })` or a `materialOverrides` entry scaled the alpha but kept the glTF
- * material's opaque render state, so the copy drew solid. Render state is fixed when the loader creates the materials:
- * emit load-time overrides that switch the matching materials to alpha blending. The loader takes the first match, so
- * later entries (which win for the scalar fields too) come first and the whole-model spec comes last.
- */
-function modelOpacityRenderStateOverrides(
-  material: AuraMaterialSpec | undefined,
-  overrides: readonly AuraModelMaterialOverride[] | undefined
-): GLTFMaterialRenderStateOverride[] {
-  const states: GLTFMaterialRenderStateOverride[] = [];
-  const reason = "model opacity < 1";
-  for (const override of [...(overrides ?? [])].reverse()) {
-    if (!modelOpacityIsTranslucent(override.opacity)) continue;
-    const targets: readonly unknown[] = override.target === undefined ? [EVERY_MATERIAL]
-      : Array.isArray(override.target) ? override.target : [override.target];
-    for (const target of targets) {
-      const materialName = target === "*" ? EVERY_MATERIAL : typeof target === "string" ? target
-        : target instanceof RegExp ? new RegExp(target.source, target.flags.replace(/[gy]/g, "")) : undefined;
-      if (materialName !== undefined) states.push({ materialName, renderState: TRANSLUCENT_MODEL_RENDER_STATE, reason });
-    }
-  }
-  if (modelOpacityIsTranslucent(material?.opacity)) states.push({ materialName: EVERY_MATERIAL, renderState: TRANSLUCENT_MODEL_RENDER_STATE, reason });
-  return states;
+  // r187 parity (s04b): `opacity < 1` and the render-state options become load-time render-state overrides.
+  return [...lowered, ...modelRenderStateOverrides(material, overrides, `model(${node.name ?? node.asset.id})`)];
 }
 
 function customModelMaterialFactory(materialSpec: AuraMaterialSpec, name: string, slot: boolean) {

@@ -27,7 +27,48 @@ export interface PostPassDescriptor extends RegistryEntry {
    */
   readonly order?: number;
   readonly gpuOnly: true;                      // CPU passes are rejected: POSTPROCESS_PASS_NOT_GPU:<id>
+  /**
+   * App-supplied textures, keyed by the sampler uniform that reads each one (`uniform sampler2D u_noise;` or
+   * `sampler3D`). Sampled with linear filtering and clamp-to-edge on both back ends. A disposed texture skips the
+   * pass for the frame with `POSTPROCESS_INPUT_UNAVAILABLE:<id>:texture:<name>`.
+   */
+  readonly textures?: (frame: FrameContributorContext) => Readonly<Record<string, import("../Texture").Texture | null | undefined>>;
+  /**
+   * Keep this pass's output for later passes of the same anchor in this frame, under a name they list in `reads`
+   * (three's SavePass, and the write side of an explicit read and write buffer).
+   */
+  readonly saveAs?: string | readonly string[];
+  /**
+   * Read this saved output as `u_color` instead of the chain's current colour (an explicit read buffer). With
+   * `saveAs` and `swap: false` a group of passes can run entirely in side buffers and leave the frame untouched.
+   * A name no earlier pass saved this frame skips the pass with `POSTPROCESS_INPUT_UNAVAILABLE:<id>:buffer:<name>`.
+   */
+  readonly source?: string;
+  /**
+   * `false`: the output does not become the next pass's input (three's `needsSwap = false`); the next pass still
+   * reads what this pass read. Use it with `saveAs`. Default `true`.
+   */
+  readonly swap?: boolean;
+  /**
+   * Saved outputs this pass samples: sampler uniform name to the `saveAs` name of an earlier pass. A name no earlier
+   * pass saved this frame skips the pass with `POSTPROCESS_INPUT_UNAVAILABLE:<id>:buffer:<name>`.
+   */
+  readonly reads?: Readonly<Record<string, string>>;
+  /**
+   * Size of this pass's target as a fraction of the frame (0.0625 to 1, default 1). Later passes return to the
+   * frame size unless they set their own scale.
+   */
+  readonly scale?: number;
+  /**
+   * Extra colour outputs (multiple render targets). The fragment declares one `layout(location = N) out vec4 x;`
+   * per entry, in this order from location 1. Every output of such a pass is a side buffer: location 0 is saved
+   * under `saveAs`, each entry under its own name, and the chain's colour is left as it was. Up to 3 entries.
+   */
+  readonly outputs?: readonly PostPassOutput[];
 }
+
+/** One extra colour output of a pass: a name, or a name with a format (default: the format of the pass's space). */
+export type PostPassOutput = string | { readonly name: string; readonly format?: "rgba8" | "rgba16f" };
 
 /**
  * §6.1 space rule: every insertion anchor before `after-tonemap` is

@@ -530,6 +530,10 @@ export interface SpatialInvariantReport {
   readonly passes: boolean;
 }
 
+/**
+ * A statement about where a helper element, such as a selection ring, a label or a control panel, is meant to sit
+ * relative to its subject, for `checkSpatialInvariants` to verify against the subject's bounds.
+ */
 export interface HelperPlacementClaim {
   readonly id: string;
   readonly position: Vec3;

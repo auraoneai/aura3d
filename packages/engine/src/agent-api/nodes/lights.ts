@@ -64,8 +64,38 @@ export const lights = {
    * threejs-parity AD-15 (P2): three's `Lensflare` — additive flare sprites
    * placed along the line from `position`/`light` through the screen centre.
    * See `nodes/lensFlare.ts` for placement rules and the occlusion caveat.
+   *
+   * Returns a node builder. Give either a world `position` or the `name` of a light node as `light`. Sizes are in
+   * device pixels. Throws `AuraRuntimeError` (`invalid-lens-flare`) for an empty `elements` list or more than 64.
+   *
+   * @example
+   * ```ts
+   * import { lights, scene } from "@aura3d/engine";
+   *
+   * const sun = lights.directional({ name: "sun", position: [20, 30, -40], intensity: 3 });
+   * const flare = lights.lensFlare({
+   *   light: "sun",
+   *   elements: [{ size: 500, distance: 0 }, { size: 80, distance: 0.6, color: "#ffd9b0" }]
+   * });
+   * const world = scene().addMany([sun, flare]);
+   * ```
    */
   lensFlare: createLensFlareNode,
+  /**
+   * Uniform light that reaches every surface equally, from no direction, and casts no shadow. `intensity` defaults
+   * to 0.28 and `color` to white. Several ambient lights add up: their intensities are summed and their colours
+   * averaged by intensity. An invalid `color` throws `AuraColorParseError`.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(lights.ambient({ intensity: 0.4, color: "#dbe7ff" }))
+   *   .add(lights.key())
+   *   .add(primitives.sphere({ position: [0, 0.5, 0] }));
+   * ```
+   */
   ambient: (options: { readonly name?: string; readonly intensity?: number; readonly color?: AuraColor } = {}) =>
     new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
@@ -76,6 +106,22 @@ export const lights = {
       intensity: options.intensity ?? 0.28,
       color: options.color ?? "#ffffff"
     }),
+  /**
+   * Sky-and-ground fill light: surfaces facing up take `skyColor` (default `#bcd7ff`), surfaces facing down take
+   * `groundColor` (default `#352f28`), blended in between. `position` is the up direction of the gradient, not a
+   * place in the world (default `[0, 1, 0]`). `intensity` defaults to 1. It casts no shadow.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const sky = lights.hemisphere({ skyColor: "#9cc7ff", groundColor: "#4a3b2a", intensity: 0.8 });
+   * const world = scene()
+   *   .add(sky)
+   *   .add(lights.key({ intensity: 2 }))
+   *   .add(primitives.plane({ size: [20, 20] }));
+   * ```
+   */
   hemisphere: (options: { readonly name?: string; readonly skyColor?: AuraColor; readonly groundColor?: AuraColor; readonly intensity?: number; readonly position?: AuraVec3; /** three.js-style alias of `skyColor`; `skyColor` wins. */ readonly color?: AuraColor } = {}) =>
     new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
@@ -105,6 +151,27 @@ export const lights = {
       ...(options.groundColor !== undefined ? { groundColor: options.groundColor } : {}),
       ...(options.sh !== undefined ? { sh: options.sh } : {})
     } as AuraLightNode),
+  /**
+   * Parallel light from far away, such as the sun. Only the direction from `position` (default `[3, 4, 3]`) to
+   * `target` matters; without a `target` it points at the world origin. `intensity` defaults to 1.5. `shadow: true`
+   * (or the alias `castShadow: true`) requests a shadow map and an options object tunes it. When no directional light
+   * sets `shadow`, the brightest one casts a shadow anyway; `shadow: false` turns that off.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const sun = lights.directional({
+   *   name: "sun",
+   *   position: [10, 14, 6],
+   *   target: [0, 0, 0],
+   *   intensity: 2.5,
+   *   color: "#fff1d6",
+   *   shadow: { mapSize: 2048, softness: 2 }
+   * });
+   * const world = scene().add(sun).add(primitives.plane({ size: [30, 30] }));
+   * ```
+   */
   directional: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly shadow?: boolean | AuraDirectionalShadowOptions; /** three.js `castShadow`: alias of `shadow: true`. */ readonly castShadow?: boolean } = {}) =>
     new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
@@ -126,6 +193,20 @@ export const lights = {
    * receive shadows by default, so a ground plane under the subject shows it.
    * Every option of `lights.directional` is accepted; `shadow: false` turns the
    * shadow off and a `shadow` object replaces the default one.
+   *
+   * Defaults: `intensity` 3, position 3 units to the side, 5 above and 3.5 in front of `target`.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * // Light a subject standing at x = 4 and let it cast a shadow on the ground.
+   * const key = lights.key({ target: [4, 0, 0], intensity: 2.5, color: "#ffe9c9" });
+   * const world = scene()
+   *   .add(key)
+   *   .add(primitives.box({ position: [4, 0.5, 0] }))
+   *   .add(primitives.plane({ size: [20, 20] }));
+   * ```
    */
   key: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly shadow?: boolean | AuraDirectionalShadowOptions } = {}) => {
     const target = options.target ?? [0, 0, 0];
@@ -138,6 +219,21 @@ export const lights = {
       shadow: options.shadow === undefined || options.shadow === true ? KEY_SHADOW : options.shadow
     });
   },
+  /**
+   * Light that shines in every direction from `position` (default `[2, 2.5, 1.5]`), such as a bulb. `intensity` is
+   * in candela (default 8); `power` in lumens replaces it (`intensity = power / (4 * PI)`). Brightness falls off with
+   * distance by `decay` (default 2, inverse square) and is cut to zero at `distance` (unset or 0: no cut-off).
+   * `shadow: true` or an options object requests a cube shadow map.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const lamp = lights.point({ name: "lamp", position: [0, 2.4, 0], power: 800, distance: 12, color: "#ffd9a0" });
+   * const candle = lights.point({ position: [2, 1, 1], intensity: 2, shadow: true });
+   * const world = scene().addMany([lamp, candle, primitives.plane({ size: [12, 12] })]);
+   * ```
+   */
   point: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly power?: number; readonly distance?: number; readonly decay?: number; readonly color?: AuraColor; readonly shadow?: boolean | AuraLocalShadowOptions; /** three.js `castShadow`: alias of `shadow: true`. */ readonly castShadow?: boolean; readonly photometricProfile?: AuraPhotometricProfile } = {}) => {
     validateProfile(options.photometricProfile);
     return new AuraNodeBuilder<AuraLightNode>({
@@ -157,6 +253,28 @@ export const lights = {
       color: options.color ?? "#ffffff"
     });
   },
+  /**
+   * A cone of light from `position` (default `[0, 4, 0]`) toward `target`. `angle` is the half-angle of the cone in
+   * radians (default `PI / 6`) and `penumbra` the soft fraction of its edge, 0 to 1 (default 0.4). `intensity` is in
+   * candela (default 30); `power` in lumens replaces it (`intensity = power / PI`). `distance` (default 12) is the
+   * reach and `decay` (default 2) the falloff. `shadow: true` or an options object requests a shadow map.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const stage = lights.spot({
+   *   name: "stage spot",
+   *   position: [0, 6, 2],
+   *   target: [0, 0, 0],
+   *   angle: Math.PI / 8,
+   *   penumbra: 0.6,
+   *   intensity: 60,
+   *   shadow: { mapSize: 1024 }
+   * });
+   * const world = scene().add(stage).add(primitives.plane({ size: [16, 16] }));
+   * ```
+   */
   spot: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly angle?: number; readonly penumbra?: number; readonly distance?: number; readonly decay?: number; readonly intensity?: number; readonly power?: number; readonly color?: AuraColor; readonly shadow?: boolean | AuraLocalShadowOptions; /** three.js `castShadow`: alias of `shadow: true`. */ readonly castShadow?: boolean; readonly photometricProfile?: AuraPhotometricProfile; readonly projectedImage?: AuraProjectedLightImage } = {}) => {
     validateProfile(options.photometricProfile);
     validateProjection(options.projectedImage);
@@ -180,6 +298,20 @@ export const lights = {
       shadow: resolveShadow(options.shadow, options.castShadow)
     });
   },
+  /**
+   * A ready-made white directional light from above and in front of the subject (position `[0, 3, 4]`, aimed at
+   * the world origin). Only `intensity` can be set (default 1). Use `lights.directional` when you need to place it.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(lights.studio({ intensity: 1.4 }))
+   *   .add(lights.ambient({ intensity: 0.2 }))
+   *   .add(primitives.sphere({ position: [0, 0.5, 0] }));
+   * ```
+   */
   studio: (options: { readonly intensity?: number } = {}) =>
     new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
@@ -189,6 +321,27 @@ export const lights = {
       color: "#ffffff",
       position: [0, 3, 4]
     }),
+  /**
+   * A rectangular area light, such as a window or a light panel: `width` by `height` in world units (default 2.2 by
+   * 1.2), at `position` (default `[0, 2.6, 1.8]`), facing `target` (the world origin when unset). `intensity`
+   * defaults to 1.4. It lights one side unless `twoSided: true`. A non-boolean `twoSided` throws `TypeError`.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const panel = lights.rect({
+   *   name: "window",
+   *   position: [-3, 2, 0],
+   *   target: [0, 1, 0],
+   *   width: 2,
+   *   height: 3,
+   *   intensity: 4,
+   *   color: "#dcebff"
+   * });
+   * const world = scene().add(panel).add(primitives.box({ position: [0, 0.5, 0] }));
+   * ```
+   */
   rect: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly width?: number; readonly height?: number; readonly twoSided?: boolean } = {}) => {
     validateTwoSided(options.twoSided);
     return new AuraNodeBuilder<AuraLightNode>({
@@ -207,9 +360,33 @@ export const lights = {
   /**
    * threejs-parity L7/AD-16 (P2): three's `RectAreaLight` — an alias over the
    * `rect` area light (width × height, position + target, twoSided).
+   *
+   * Same options, defaults and result as `lights.rect`.
+   *
+   * @example
+   * ```ts
+   * import { lights, scene } from "@aura3d/engine";
+   *
+   * const strip = lights.rectArea({ position: [0, 3, 0], target: [0, 0, 0], width: 4, height: 0.3, intensity: 6 });
+   * const world = scene().add(strip);
+   * ```
    */
   rectArea: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly width?: number; readonly height?: number; readonly twoSided?: boolean } = {}) =>
     lights.rect(options),
+  /**
+   * A rectangular area light with the defaults of a photographer's softbox: 2.4 by 1.6, cool white (`#f7fbff`),
+   * `intensity` 1.75, placed up and to the left of the subject at `[-2.2, 2.4, 2.2]`. It takes the same options as
+   * `lights.rect`.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const main = lights.softbox({ target: [0, 0.5, 0] });
+   * const fill = lights.softbox({ name: "fill", position: [2.5, 1.6, 2], target: [0, 0.5, 0], intensity: 0.6 });
+   * const world = scene().addMany([main, fill, primitives.sphere({ position: [0, 0.5, 0] })]);
+   * ```
+   */
   softbox: (options: { readonly name?: string; readonly position?: AuraVec3; readonly target?: AuraVec3; readonly intensity?: number; readonly color?: AuraColor; readonly width?: number; readonly height?: number; readonly twoSided?: boolean } = {}) => {
     validateTwoSided(options.twoSided);
     return new AuraNodeBuilder<AuraLightNode>({
@@ -225,6 +402,19 @@ export const lights = {
       ...(options.twoSided !== undefined ? { twoSided: options.twoSided } : {})
     });
   },
+  /**
+   * A fixed softbox for product shots: 2.5 by 1.6, cool white, at `[-2.25, 2.45, 2.35]`, facing the world origin.
+   * Only `intensity` can be set (default 1.7). Use `lights.softbox` when you need to move or resize it.
+   *
+   * @example
+   * ```ts
+   * import { lights, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(lights.productStudio({ intensity: 2 }))
+   *   .add(primitives.roundedBox({ position: [0, 0.5, 0] }));
+   * ```
+   */
   productStudio: (options: { readonly intensity?: number } = {}) =>
     new AuraNodeBuilder<AuraLightNode>({
       kind: "light",
@@ -236,6 +426,20 @@ export const lights = {
       width: 2.5,
       height: 1.6
     }),
+  /**
+   * A fixed wide softbox above and in front of the subject for comparing materials: 3.2 by 1.2, white, at
+   * `[0, 2.55, 1.8]`, facing the world origin. Only `intensity` can be set (default 1.9).
+   *
+   * @example
+   * ```ts
+   * import { lights, material, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(lights.materialLab())
+   *   .add(primitives.sphere({ position: [-0.7, 0.5, 0], material: material.pbr({ metalness: 1, roughness: 0.2 }) }))
+   *   .add(primitives.sphere({ position: [0.7, 0.5, 0], material: material.pbr({ roughness: 0.9 }) }));
+   * ```
+   */
   materialLab: (options: { readonly intensity?: number } = {}) =>
     new AuraNodeBuilder<AuraLightNode>({
       kind: "light",

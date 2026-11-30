@@ -74,6 +74,9 @@ registerBatchedGeometryResolver((input) => {
   if (typeof input === "string") {
     return createProductionPrimitiveGeometry({ kind: "primitive", primitive: input } as AuraPrimitiveNode);
   }
+  if ("primitive" in input) {
+    return createProductionPrimitiveGeometry({ kind: "primitive", primitive: input.primitive, ...(input.params ? { params: input.params } : {}) } as AuraPrimitiveNode);
+  }
   return createProductionPrimitiveGeometry({ kind: "primitive", primitive: "custom", geometry: input } as AuraPrimitiveNode);
 });
 registerBatchedColorConverter(colorToRgba);
@@ -213,7 +216,7 @@ export function resolveBatchedMode(state: BatchedMeshState, node: AuraBatchedNod
   // An explicitly requested loop keeps one logical item per member. The
   // compiled bridge owns its frame lease; each pass may independently use
   // packed storage only when its device and draw inputs support it.
-  if (requested === "loop" && !state.instanced && state.geometries.length > 1 &&
+  if (requested === "loop" && !state.instanced && state.geometryCount > 1 &&
       (ctx as SceneCompileContext & { readonly auraBatchFrameOwnership?: boolean }).auraBatchFrameOwnership === true) {
     return { mode: "loop" };
   }
@@ -224,14 +227,14 @@ export function resolveBatchedMode(state: BatchedMeshState, node: AuraBatchedNod
   if (materialClipping || sceneClipping) {
     // A capable renderer can retain individual members while clipping or a
     // later material resolver is active. No packed shader is needed here.
-    if (requested !== "instanced" && !state.instanced && state.geometries.length > 1 &&
+    if (requested !== "instanced" && !state.instanced && state.geometryCount > 1 &&
         (ctx as SceneCompileContext & { readonly auraBatchFrameOwnership?: boolean }).auraBatchFrameOwnership === true &&
         packedBatchedExecutionAvailable(ctx)) {
       return { mode: "loop", fallbackReason: materialClipping ? "material-clipping" : "scene-clipping" };
     }
     return { mode: "instanced", ...(requested !== "instanced" ? { fallbackReason: materialClipping ? "material-clipping" : "scene-clipping" } : {}) };
   }
-  const single = state.geometries.length <= 1;
+  const single = state.geometryCount <= 1;
   if (requested === "instanced" || single) {
     return { mode: "instanced", ...(requested !== "instanced" && single ? { fallbackReason: "single-geometry" } : {}) };
   }
@@ -339,13 +342,13 @@ function emitBatchedItems(
   const mode = resolved.mode !== "instanced" && !readLiveNodeWorld ? "instanced" : resolved.mode;
   const fallbackReason = mode !== resolved.mode ? "runtime-node-unavailable" : resolved.fallbackReason;
   if (node.visible === false) {
-    return { mode, geometries: state.geometries.length, instances: 0, draws: 0, ...(fallbackReason ? { fallbackReason } : {}) };
+    return { mode, geometries: state.geometryCount, instances: 0, draws: 0, ...(fallbackReason ? { fallbackReason } : {}) };
   }
   const slots = state.liveSlots();
   // A batched/instanced mesh with no live members draws nothing; it must never throw
   // (pooling an empty geometry set, or a zero-length instance upload, blanks the canvas).
   if (slots.length === 0) {
-    return { mode, geometries: state.geometries.length, instances: 0, draws: 0, ...(fallbackReason ? { fallbackReason } : {}) };
+    return { mode, geometries: state.geometryCount, instances: 0, draws: 0, ...(fallbackReason ? { fallbackReason } : {}) };
   }
   const bounds = state.boundingBox();
   const nodeModel = worldMatrix ?? batchedNodeModelMatrix(node, bounds, time);
@@ -373,7 +376,7 @@ function emitBatchedItems(
         colors.set(state.colors.subarray(slot * 4, slot * 4 + 4), i * 4);
       });
       const scalarMaterial = state.materialFor(materialKey, () => createProductionPrimitiveMaterial(pseudo));
-      const material = batchedTexturedMaterial(state, node, state.geometries[0], scalarMaterial);
+      const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial);
       const item = {
         geometry,
         material: material as RenderItem["material"],
@@ -395,7 +398,7 @@ function emitBatchedItems(
   // The compiled frame owns this lease until consumers finish or discard it.
   const pseudo = pseudoNodeFor(node, undefined);
   const scalarMaterial = state.materialFor(node.material ?? SHARED_DEFAULT_MATERIAL, () => createProductionPrimitiveMaterial(pseudo));
-  const material = batchedTexturedMaterial(state, node, state.geometries[0], scalarMaterial) as RenderItem["material"];
+  const material = batchedTexturedMaterial(state, node, state.firstGeometry, scalarMaterial) as RenderItem["material"];
   const prepared = createBatchedLoopItems(state, node, nodeModel, material, mountOwner, readLiveNodeWorld, true, mode);
   // Each public marker retains one logical member. It is expanded before
   // culling or observers and does not itself authorize a native draw.
@@ -406,7 +409,7 @@ function emitBatchedItems(
     return Object.freeze(carrier);
   }) : prepared.items;
   try { out.addItems(emitted); } catch (error) { prepared.release(); throw error; }
-  return { mode, geometries: state.geometries.length, instances: prepared.items.length, draws: prepared.items.length, ...(fallbackReason ? { fallbackReason } : {}) };
+  return { mode, geometries: state.geometryCount, instances: prepared.items.length, draws: prepared.items.length, ...(fallbackReason ? { fallbackReason } : {}) };
 }
 
 const L5_FLAG = "A3D_PARITY_BATCHING" as const;
@@ -544,6 +547,96 @@ export class AuraBatchedMeshHandle extends AuraNodeBuilder<AuraBatchedNode> {
   }
 
   /**
+   * Replace the geometry registered under an id. Every instance that uses the id draws the new geometry
+   * from the next frame and keeps its matrix, colour and visibility.
+   *
+   * @example
+   * ```ts
+   * import { batched } from "@aura3d/engine";
+   *
+   * const props = batched.mesh({ maxInstances: 100 });
+   * const crate = props.addGeometry("box");
+   * props.addInstance(crate);
+   * props.setGeometryAt(crate, "sphere"); // the instance is a sphere now
+   * ```
+   */
+  setGeometryAt(geometryId: number, geometry: AuraBatchedGeometryInput): this {
+    this.state.setGeometryAt(geometryId, geometry);
+    return this;
+  }
+
+  /**
+   * Remove a geometry and every instance that uses it. The id is free for a later `addGeometry`, which
+   * reuses the lowest free id first.
+   *
+   * @example
+   * ```ts
+   * import { batched } from "@aura3d/engine";
+   *
+   * const props = batched.mesh({ maxInstances: 100 });
+   * const crate = props.addGeometry("box");
+   * const barrel = props.addGeometry("cylinder");
+   * props.addInstance(crate);
+   * props.addInstance(barrel);
+   * props.deleteGeometry(crate);
+   * console.log(props.count, props.geometryCount); // 1 1
+   * ```
+   */
+  deleteGeometry(geometryId: number): this {
+    this.state.deleteGeometry(geometryId);
+    return this;
+  }
+
+  /**
+   * Where a geometry sits in the shared vertex and index data the batch draws from: `vertexStart` /
+   * `vertexCount`, `indexStart` / `indexCount` (`indexStart` is -1 for a geometry without an index), and
+   * `start` / `count`, the draw range (in indices when indexed, else in vertices). Geometries are packed in
+   * id order, so a range moves when a geometry with a lower id is added, replaced or deleted.
+   *
+   * @example
+   * ```ts
+   * import { batched } from "@aura3d/engine";
+   *
+   * const props = batched.mesh({ maxInstances: 100 });
+   * const crate = props.addGeometry("box");
+   * const barrel = props.addGeometry("cylinder");
+   * const range = props.getGeometryRangeAt(barrel);
+   * console.log(range.vertexStart === props.getGeometryRangeAt(crate).vertexCount); // true
+   * ```
+   */
+  getGeometryRangeAt(geometryId: number): ReturnType<BatchedMeshState["getGeometryRangeAt"]> {
+    return this.state.getGeometryRangeAt(geometryId);
+  }
+
+  /** How many geometries are registered. Deleted ones are not counted. */
+  get geometryCount(): number {
+    return this.state.geometryCount;
+  }
+
+  /**
+   * Drop the data of deleted geometries from the shared vertex and index data now and report the resulting
+   * sizes. The batch repacks by itself before the next draw after any geometry change, so this is only for
+   * paying that cost at a moment you choose, such as a loading screen. `packed` is false when the
+   * geometries cannot share one buffer (different vertex layouts, topology or indexing) and are drawn
+   * separately.
+   *
+   * @example
+   * ```ts
+   * import { batched } from "@aura3d/engine";
+   *
+   * const props = batched.mesh({ maxInstances: 100 });
+   * const crate = props.addGeometry("box");
+   * props.addGeometry("cylinder");
+   * props.deleteGeometry(crate);
+   * const { geometries, vertices, indices } = props.optimize();
+   * console.log(geometries); // 1
+   * ```
+   */
+  optimize(): ReturnType<BatchedMeshState["optimize"]> {
+    return this.state.optimize();
+  }
+
+  /**
    * Allocate a slot and return its public instance index. A deleted index may
    * be returned again for a new member; query hits carry a never-reused
    * lifetime `batchMemberId` (resolve it with getSlotForMemberId).
@@ -662,6 +755,6 @@ function batchedMesh(options: AuraBatchedMeshOptions): AuraBatchedMeshHandle {
 }
 
 /** `batched` namespace — parity-L5 multi-geometry instancing (SG-02). */
-export const batched = lazyNamespace(() => ({
+export const batched = /* @__PURE__ */ lazyNamespace(() => ({
   mesh: batchedMesh
 } as const));

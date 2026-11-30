@@ -1,15 +1,25 @@
 export { OrbitControls } from "./OrbitControls";
 export type { OrbitCameraLike, OrbitControlsOptions } from "./OrbitControls";
+export type {
+  OrbitControlsBindingOptions, OrbitControlsEventType, OrbitKeyModifiers, OrbitKeys, OrbitMouseButtons, OrbitPanMode,
+  OrbitPointerAction, OrbitTouches
+} from "./OrbitControls";
+export { Controls } from "./Controls";
+export type { ControlsElementLike, ControlsEvent } from "./Controls";
 export { ArcballControls } from "./ArcballControls";
 export type { ArcballCameraLike, ArcballControlsOptions, ArcballViewport, ArcballRay, ArcballPointer } from "./ArcballControls";
+export type { ArcballControlsEventType } from "./ArcballControls";
 export { TrackballControls } from "./TrackballControls";
 export { FlyControls } from "./FlyControls";
 export type { FlyCameraLike, FlyControlsOptions } from "./FlyControls";
+export type { FlyControlsEventType } from "./FlyControls";
 export { FirstPersonControls } from "./FirstPersonControls";
 export type { FirstPersonControlsOptions } from "./FirstPersonControls";
+export type { FirstPersonControlsBindingOptions } from "./FirstPersonControls";
 export { MapControls } from "./MapControls";
 export { PointerLockControls } from "./PointerLockControls";
 export type { PointerLockControlsOptions } from "./PointerLockControls";
+export type { PointerLockControlsEventType } from "./PointerLockControls";
 export { DRAG_CONTROLS_DEPRECATION, DragControls } from "./DragControls";
 export type { DragControlsDeprecation, DragControlsOptions, DragObject, DragRay, DragHit, DragEventType, DragEvent, DragListener } from "./DragControls";
 export { TransformControls } from "./TransformControls";
@@ -24,6 +34,7 @@ export type {
   TransformControlSpace,
   TransformControlsOptions
 } from "./TransformControls";
+export type { TransformControlsEventType } from "./TransformControls";
 export { SelectionManager } from "./SelectionManager";
 export type { SelectionManagerChange, SelectionManagerListener } from "./SelectionManager";
 export { SelectionBox } from "./SelectionBox";

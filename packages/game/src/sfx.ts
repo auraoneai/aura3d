@@ -232,6 +232,10 @@ export const sfx = {
   },
 } as const;
 
+/**
+ * Every sound id in the shared `game-sfx-core` pack (276 of them), as a flat list. An id names one recording, for
+ * example `"ui.click.00"`; the same ids are grouped by category in `sfx`.
+ */
 export const SFX_IDS = [
   "ambience.city-day",
   "ambience.city-night",
@@ -510,14 +514,28 @@ export const SFX_IDS = [
   "whoosh.swing-light.01",
   "whoosh.swing-light.02"
 ] as const;
+/** One sound id of the shared `game-sfx-core` pack, such as `"ui.click.00"`. */
 export type SfxId = (typeof SFX_IDS)[number];
+/** The shape of `sfx`: categories (`ui`, `impact`, `vehicle`, ...) down to lists of variant ids. */
 export type SfxPack = typeof sfx;
 
 /** Base route for the shared pack, served by the public/packs symlink. */
 export const SFX_PACK_BASE = "/packs/game-sfx-core";
 
-/** URL for a pack id in a given encoding (`opus.webm` | `m4a`), or with the
- * `{format}` placeholder the GameSoundEngine resolves via its format probe. */
+/**
+ * URL for a pack id in a given encoding (`opus.webm` | `m4a`), or with the
+ * `{format}` token the GameSoundEngine resolves via its format probe.
+ * The path is site-relative, under `/packs/game-sfx-core/`.
+ * @example
+ * ```ts
+ * import { sfx, sfxUrl } from "@aura3d/engine/game";
+ *
+ * const [click] = sfx.ui.click; // "ui.click.00"
+ * const m4a = sfxUrl(click, "m4a"); // "/packs/game-sfx-core/ui.click.00.m4a"
+ * const probed = sfxUrl(click); // "/packs/game-sfx-core/ui.click.00.{format}"
+ * console.log(m4a, probed);
+ * ```
+ */
 export const sfxUrl = (id: SfxId | string, ext: "opus.webm" | "m4a" | "{format}" = "{format}"): string =>
   `${SFX_PACK_BASE}/${id}.${ext}`;
 

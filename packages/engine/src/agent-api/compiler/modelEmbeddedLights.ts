@@ -1,0 +1,91 @@
+// Lights authored inside a model file (glTF `KHR_lights_punctual`), collected for one frame when the model node opts in
+// with `embeddedLights: true`. Kept apart from the authored `lights.*` path: these lights belong to the model and follow
+// its transform, its animation and its visibility.
+
+import { DirectionalLight, PointLight, SpotLight, type Light } from "@aura3d/scene";
+import type { CollectedLight } from "@aura3d/rendering";
+
+/** The part of an actor this module reads: its scene graph of imported nodes. */
+export interface EmbeddedLightSource {
+  readonly pipeline: { readonly resources: { readonly scene: { collectLights(): Light[]; updateWorldTransforms(): void } } };
+}
+
+const hidden = (light: Light): boolean => {
+  for (let node: { visible?: boolean; parent?: unknown } | null | undefined = light; node; node = node.parent as typeof node) {
+    if (node.visible === false) return true;
+  }
+  return false;
+};
+
+/** Linear RGB of a scene light, whose colour is stored as a tuple or as a vector object. */
+function colorOf(light: Light): readonly [number, number, number] {
+  const value: unknown = light.color;
+  if (Array.isArray(value)) return [Number(value[0] ?? 1), Number(value[1] ?? 1), Number(value[2] ?? 1)];
+  const vector = value as { readonly x?: number; readonly y?: number; readonly z?: number };
+  return [vector.x ?? 1, vector.y ?? 1, vector.z ?? 1];
+}
+
+/** Transforms a point by a column-major 4 x 4 matrix. */
+function transformPoint(m: ArrayLike<number>, x: number, y: number, z: number): [number, number, number] {
+  return [m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!];
+}
+
+/** Transforms a direction by the upper 3 x 3 of a column-major matrix and normalizes it. */
+function transformDirection(m: ArrayLike<number>, x: number, y: number, z: number): [number, number, number] {
+  const out: [number, number, number] = [m[0]! * x + m[4]! * y + m[8]! * z, m[1]! * x + m[5]! * y + m[9]! * z, m[2]! * x + m[6]! * y + m[10]! * z];
+  const length = Math.hypot(out[0], out[1], out[2]);
+  return length > 0 ? [out[0] / length, out[1] / length, out[2] / length] : [0, 0, -1];
+}
+
+/** Length of the first column of a matrix: the scale the model's placement applies along x. */
+function uniformScale(m: ArrayLike<number>): number {
+  return Math.hypot(m[0]!, m[1]!, m[2]!);
+}
+
+/**
+ * The lights of one loaded model, in world space, for this frame.
+ *
+ * `modelMatrix` is the matrix the model is drawn with (placement, fit and parents), so a light moves, turns and scales
+ * with its model. Per the specification a light shines down its node's local -z axis, a spot cone is measured from that
+ * axis, and a point or spot light without `range` reaches to infinity (range 0 here). A range and a position scale with
+ * the model; an intensity does not. A hidden light node, or one under a hidden node, is skipped. None casts a shadow.
+ *
+ * The file's intensity is used as it is written, the way three.js `GLTFLoader` uses it: the number a file gives a
+ * directional light is the irradiance on a surface facing it, and the number it gives a point or spot light is divided
+ * by the squared distance. These are the units `lights.directional` and the renderer's point lights already use.
+ */
+export function collectEmbeddedModelLights(actor: EmbeddedLightSource, modelMatrix: ArrayLike<number>): CollectedLight[] {
+  const scene = actor.pipeline.resources.scene;
+  const lights = scene.collectLights();
+  if (lights.length === 0) return [];
+  scene.updateWorldTransforms();
+  const scale = uniformScale(modelMatrix);
+  const collected: CollectedLight[] = [];
+  for (const light of lights) {
+    if (hidden(light)) continue;
+    const kind = light instanceof DirectionalLight ? "directional" : light instanceof SpotLight ? "spot" : light instanceof PointLight ? "point" : undefined;
+    if (!kind) continue;
+    const local = light.transform.worldMatrix as ArrayLike<number>;
+    const position = transformPoint(modelMatrix, local[12]!, local[13]!, local[14]!);
+    const localForward = transformDirection(local, 0, 0, -1);
+    const direction = transformDirection(modelMatrix, localForward[0], localForward[1], localForward[2]);
+    const authoredRange = light.userData.gltfLightRange;
+    const range = light instanceof PointLight || light instanceof SpotLight
+      ? (typeof authoredRange === "number" && authoredRange > 0 ? authoredRange * scale : 0)
+      : 0;
+    collected.push({
+      kind,
+      color: colorOf(light),
+      intensity: light.intensity,
+      position,
+      direction,
+      range,
+      spotAngle: light instanceof SpotLight ? light.angle : 0,
+      penumbra: light instanceof SpotLight ? light.penumbra : 0,
+      castsShadow: false,
+      layerMask: light.layerMask,
+      source: light
+    });
+  }
+  return collected;
+}

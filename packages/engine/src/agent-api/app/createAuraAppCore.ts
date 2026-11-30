@@ -25,7 +25,7 @@ import { clearAdvancedLightingScene } from "./advancedLightingState.js";
 import { AuraRuntimeError } from "./errors.js";
 import { AuraMigrationError } from "../compiler/errors.js";
 import { createFrameRateMeter, startProductionRender } from "./frameLoop.js";
-import { isDirectRenderPath, vetoDirectPath } from "./renderPath.js";
+import { isAutoDirectRenderPath, isDirectRenderPath, LEAVE_DIRECT_PATH, materialNeedsHdrTarget, vetoDirectPath } from "./renderPath.js";
 import { clearPageEvidenceWithoutPublishers, registerAuraApp, unregisterAuraApp } from "./liveApps.js";
 import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidenceRegistration } from "../compiler/compileEvidence.js";
 import type { MutableDiagnostics } from "../diagnostics.js";
@@ -43,13 +43,14 @@ import { createOnDemandPhysicsFacade, type OnDemandPhysicsFacade } from "../phys
 import { normalizeCreateAppRendererOptions, rendererQualityWarnings } from "./rendererOptions.js";
 import { qrFlagsWithAnimationMixer, qrFlagsWithStudioGlass, resolveQrFlags } from "../../contracts/flags.js";
 import { clearTypedGLBActorQrFlags, setTypedGLBActorQrFlags } from "../../production-runtime/actor/extensions.js";
+import { ownerUsesBuiltinModelFormats } from "../../production-runtime/actor/builtinModelFormats.js";
 import { bindActorAnimationContext, createActorAnimationContext, disposeActorAnimationContext } from "./actorAnimationHandle.js";
 import { setWorldBuilderFlags } from "../world/flags.js";
 import { appExtensionsAll } from "../../contracts/app.js";
 import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import { diagnosticsSectionsAll } from "../../contracts/diagnostics.js";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
-import { bindShaderFailureStore, createShaderFailureStore, RenderDeviceError, setShaderFailureMode } from "@aura3d/rendering";
+import { bindShaderFailureStore, createShaderFailureStore, onShaderFailure, RenderDeviceError, setShaderFailureMode } from "@aura3d/rendering";
 import { createAuraRuntimeNodeRegistry, prepareRuntimeNodeWorldPose, runtimeNodeHandleForSceneNode, runtimeNodeParentedTransform } from "./runtimeNodes.js";
 import { setPrd01ModelMatrixCache } from "../compiler/renderInput.js";
 import { createModelMatrixCache, decomposeMatrix } from "../sceneGraph.js";
@@ -58,6 +59,7 @@ import { flattenTaggingMountedRoots } from "../compiler/mountedRoots.js";
 import { setPrd01ColorParsing } from "../compiler/color.js";
 import { lookupOwnedCanvasContext } from "../compiler/ownedCanvasContext.js";
 import { collectGeneratedCodeWarnings } from "../looks/generatedCodeWarnings.js";
+import { bindAppLoading, createAppLoading } from "../loading/appLoading.js";
 import { material } from "../nodes/material.js";
 import { assets } from "../AssetDecoders.js";
 import { bindAppAssetEventScope, createAppAssetEventScope, unbindAppAssetEventScope } from "../assetEvents.js";
@@ -70,7 +72,7 @@ import type { AuraXRDeviceBridge } from "../xr/types.js";
 import { createWorkerRootApp } from "./workerRootApp.js";
 import { workerCanvasTransferAttempted } from "./workerRuntime.js";
 import { coldStartLookApplies, withColdStartLook } from "../looks/coldStartLook.js";
-import { coldStartPlainOutput, plainLookForNextScene, resolvePlainLook } from "../looks/plainLook.js";
+import { coldStartPlainOutput, isPlainDefaultOutput, plainLookForNextScene, resolvePlainLook } from "../looks/plainLook.js";
 
 type ReadinessStage = "renderer" | "first-frame";
 type ReadyBackend = "webgl2" | "webgpu";
@@ -939,6 +941,9 @@ export function createAuraAppWithPhysicsWorldAccess(
   // The initial mount starts before the public app object exists. Bind its
   // unique runtime owner now so model requests capture the right channel.
   bindAppAssetEventScope(runtimeOwner, assetEventScope);
+  // The loading manager counts and rewrites loads on this same channel; it stops when the scope closes.
+  const appLoading = createAppLoading(options.loading, assetEventScope.signal);
+  bindAppLoading(assetEventScope, appLoading);
   let animationHandle = 0;
   let productionController: WebGLRenderController | undefined;
   let activeRendererBackend: ReadyBackend | undefined;
@@ -1039,9 +1044,9 @@ export function createAuraAppWithPhysicsWorldAccess(
   const releaseCanvasIfRetired = (): void => {
     if (!canvasAdmission || !disposed || disposingApp || canvasAdmissionQuarantined || pendingAsyncSteps ||
         mountTasks.size || teardownTasks.size || retainedRetirements.size) return;
-    if ((canvasAdmissionExclusive || formatRegistry) && !canvasAdmissionDrainDone) {
+    if ((canvasAdmissionExclusive || formatRegistry || ownerUsesBuiltinModelFormats(runtimeOwner)) && !canvasAdmissionDrainDone) {
       if (!canvasAdmissionDrain) {
-        canvasAdmissionDrain = import("../../production-runtime/TypedGLBActor.js")
+        canvasAdmissionDrain = import("../../production-runtime/actor/TypedGLBActorSeams.js")
           .then(({ awaitTypedGLBActorDisposals }) => awaitTypedGLBActorDisposals(runtimeOwner));
         void canvasAdmissionDrain.then(() => {
           canvasAdmissionDrainDone = true;
@@ -2274,6 +2279,22 @@ export function createAuraAppWithPhysicsWorldAccess(
   };
   // Re-apply deferred overrides the moment a renderer appears.
   void productionMountSettled.then(() => { if (!disposed) parityL7AuraRenderer(); }, () => undefined);
+  // r187 parity (s11): forced context loss and restore go to the mounted renderer; before it mounts there is nothing to lose.
+  type ContextLossRenderer = { forceContextLoss?(): boolean; forceContextRestore?(): boolean; contextLossSupport?(): import("@aura3d/rendering").ContextLossSupport };
+  const contextLossRenderer = (): ContextLossRenderer | undefined => {
+    if (disposed) return undefined;
+    const renderer = productionController?.auraRenderer as ContextLossRenderer | undefined;
+    return renderer && typeof renderer.forceContextLoss === "function" && typeof renderer.forceContextRestore === "function" ? renderer : undefined;
+  };
+  const contextLossCall = (code: "context-loss-unsupported" | "context-restore-unsupported", call: () => boolean): boolean => {
+    try { return call(); } catch (error) {
+      const deviceCode = (error as { readonly code?: unknown } | null)?.code;
+      if (deviceCode === "CONTEXT_LOSS_UNSUPPORTED" || deviceCode === "CONTEXT_RESTORE_UNSUPPORTED" || deviceCode === "CONTEXT_RESTORE_NOT_FORCED") {
+        throw new AuraRuntimeError(code, error instanceof Error ? error.message : String(error));
+      }
+      throw error;
+    }
+  };
   // SC-04: `app.xr`. Frames render through the lane renderer's device; with no
   // setExternalFramebuffer/setViewport on it, `xr.enter()` refuses to start.
   let xrFrameMountRevision = mountRevision;
@@ -2499,6 +2520,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         animationHandle = requestAnimationFrame(render);
       }
     },
+    loading: appLoading.api,
     ready() {
       // Resolves when the in-flight mount settles; immediate when there is none. See AuraApp.ready.
       // watchReadyStall only logs an AURA_READY_STALLED hint if this stays pending with no asset activity
@@ -2507,6 +2529,8 @@ export function createAuraAppWithPhysicsWorldAccess(
         await productionMountSettled;
         // On-demand physics only: also wait for a backend load in flight (its failure is reported in diagnostics).
         if (physicsLoad) await physicsLoad.catch(() => undefined);
+        // Custom post passes added so far: on WebGPU a GLSL-only pass draws only once its generated WGSL is checked.
+        await (app as { post?: { whenReady?: () => Promise<void> } }).post?.whenReady?.();
       })(), {
         subscribeActivity: (onActivity) => assetEventScope.subscribe({ onAssetProgress: onActivity, onAssetError: onActivity })
       });
@@ -2556,6 +2580,25 @@ export function createAuraAppWithPhysicsWorldAccess(
     },
     deviceLost() {
       return pendingWebGPURecovery !== undefined || (productionController?.deviceLost?.() ?? false);
+    },
+    onShaderError(listener) {
+      // The store belongs to this app and outlives a remount, so a callback registered before the renderer mounts,
+      // or kept across setScene, keeps receiving failures.
+      return onShaderFailure(listener, shaderFailures);
+    },
+    forceContextLoss() {
+      const renderer = contextLossRenderer();
+      if (!renderer) return false;
+      if (pendingWebGPURecovery !== undefined) return false;
+      return contextLossCall("context-loss-unsupported", () => renderer.forceContextLoss!());
+    },
+    forceContextRestore() {
+      const renderer = contextLossRenderer();
+      if (!renderer) return false;
+      return contextLossCall("context-restore-unsupported", () => renderer.forceContextRestore!());
+    },
+    contextLossSupport() {
+      return contextLossRenderer()?.contextLossSupport?.() ?? { loss: false, restore: false, method: "none" };
     },
     advance(dt = 1 / 60) {
       if (deferWhileAutoAsyncFrame(dt, false)) return;
@@ -2690,8 +2733,8 @@ export function createAuraAppWithPhysicsWorldAccess(
           for (const result of results) if (result.status === "rejected") failures.push(result.reason);
         }
         failures.push(...appCleanupFailures);
-        if (formatRegistry || canvasAdmissionExclusive) {
-          const { awaitTypedGLBActorDisposals } = await import("../../production-runtime/TypedGLBActor.js");
+        if (formatRegistry || canvasAdmissionExclusive || ownerUsesBuiltinModelFormats(runtimeOwner)) {
+          const { awaitTypedGLBActorDisposals } = await import("../../production-runtime/actor/TypedGLBActorSeams.js");
           try { await awaitTypedGLBActorDisposals(runtimeOwner); }
           catch (error) {
             // A retried disposal can surface the same actor failure through
@@ -2978,6 +3021,18 @@ export function createAuraAppWithPhysicsWorldAccess(
   // app on the same canvas off the direct path for a pass that no longer existed).
   if (postSurface?.addPostPass && canvas) {
     const addPostPass = postSurface.addPostPass.bind(postSurface);
+    // A pass added on a direct-path canvas remounts the scene (below), possibly after frames in flight. `whenReady`
+    // waits for that remount and the mount it starts before it waits for the passes' programs.
+    let directPathRemount: Promise<unknown> = Promise.resolve();
+    const readySurface = postSurface as { whenReady?: () => Promise<void> };
+    const surfaceWhenReady = readySurface.whenReady?.bind(postSurface);
+    if (surfaceWhenReady) {
+      readySurface.whenReady = async () => {
+        await directPathRemount.catch(() => undefined);
+        await productionMountSettled.catch(() => undefined);
+        await surfaceWhenReady();
+      };
+    }
     postSurface.addPostPass = (pass) => {
       const release = addPostPass(pass);
       const vetoRelease = vetoDirectPath(canvas, `custom post pass "${pass.name}"`);
@@ -2990,11 +3045,62 @@ export function createAuraAppWithPhysicsWorldAccess(
           // After setScene: the remount resets the warning list.
           diagnosticsState.warnings.push(`DIRECT_PATH_REMOUNT: custom post pass "${pass.name}" needs the HDR target; the scene was remounted so it runs.`);
         };
-        if (pendingAsyncSteps > 0 || productionController?.busy?.()) void asyncSteps.then(() => productionController?.whenIdle?.()).then(remount);
-        else remount();
+        if (pendingAsyncSteps > 0 || productionController?.busy?.()) {
+          directPathRemount = asyncSteps.then(() => productionController?.whenIdle?.()).then(remount);
+          void directPathRemount.catch(() => undefined);
+        } else remount();
       }
       return () => { releaseVeto(); release(); };
     };
+  }
+  /*
+   * Plain look on the direct path: the scene's own picture is the same on both routes, but an output change, an output
+   * overlay, a runtime effect (particles, trails, decals) or a transparent material set at runtime is drawn by the
+   * output pass or blended in linear light on the HDR target. The first such request keeps this canvas off the direct
+   * path for the rest of the app's life and mounts the current scene again there. Runtime node handles, physics and the
+   * clock are kept (the same remount a restored context takes). Apps on the direct path for any other reason are
+   * unchanged.
+   */
+  if (canvas) {
+    let leftDirectPath = false;
+    (app as unknown as Record<symbol, unknown>)[LEAVE_DIRECT_PATH] = (what: string): boolean => {
+      if (disposed) return false;
+      // Already leaving (the remount is queued or running) or left: the request is honoured on the HDR target.
+      if (leftDirectPath) return true;
+      // Quality `auto` only: `safe-basic` always draws direct, so a remount could not change its route.
+      if (!isAutoDirectRenderPath(canvas)) return false;
+      if (!isPlainDefaultOutput(options.output) || options.renderer?.output !== undefined) return false;
+      leftDirectPath = true;
+      const vetoRelease = vetoDirectPath(canvas, `plain look: ${what}`);
+      const releaseVeto = (): void => { liveVetoReleases.delete(releaseVeto); vetoRelease(); };
+      liveVetoReleases.add(releaseVeto);
+      const revisionAtRequest = mountRevision;
+      const remount = (): void => {
+        // A setScene or a restore since the request already mounted again; that mount read the veto.
+        if (disposed || mountRevision !== revisionAtRequest || !isAutoDirectRenderPath(canvas)) return;
+        try {
+          const current = runtimeNodes.sceneWithRuntimeAdditions() ?? snapshot;
+          renderSnapshot = flattenForRender(current, qrFlags.on("A3D_QR_CORE"));
+          mountCurrentScene();
+          diagnosticsState.warnings.push(`DIRECT_PATH_REMOUNT: ${what} needs the HDR target; the scene was mounted again so it renders.`);
+        } catch (error) {
+          if (diagnosticsState.errors.length >= 128) diagnosticsState.errors.shift();
+          diagnosticsState.errors.push(`DIRECT_PATH_REMOUNT_FAILED: ${productionRenderErrorMessage(error)}`);
+        }
+      };
+      // After the frame (or the frame callback) that asked: never swap the renderer under a running frame.
+      queueMicrotask(() => {
+        if (pendingAsyncSteps > 0 || productionController?.busy?.()) void asyncSteps.then(() => productionController?.whenIdle?.()).then(remount, remount);
+        else remount();
+      });
+      return true;
+    };
+    runtimeNodes.onMaterialChange((change) => {
+      if (leftDirectPath || !isAutoDirectRenderPath(canvas) || !isPlainDefaultOutput(options.output)) return;
+      if (materialNeedsHdrTarget((change.handle.snapshot() as { readonly material?: unknown }).material)) {
+        (app as unknown as Record<symbol, (what: string) => boolean>)[LEAVE_DIRECT_PATH]!(`material set on runtime node "${change.handle.id}" (transparent, transmissive or custom)`);
+      }
+    });
   }
   (app as { addPostPass?: (p: import("../../contracts/post.js").AuraCustomPostPass) => () => void }).addPostPass =
     (p) => postSurface?.addPostPass?.(p) ?? (() => { /* stub */ });

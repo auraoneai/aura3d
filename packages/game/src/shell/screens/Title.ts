@@ -5,6 +5,24 @@
 import type { HudDocument } from "../../hud/dom.js";
 import { BaseScreen } from "./menu.js";
 
+/**
+ * Builds a hidden title layer with a heading, optional subtitle and image, and a prompt (default "Press any key /
+ * tap to start"). While visible, a click or pointer press on it calls `onStart`; for keys, call its `keydown()` from
+ * your own listener. It does not hide itself, and one tap raises both a pointer press and a click, so hide it in
+ * `onStart` to be called once. Append `el`, then `show()`.
+ * @example
+ * ```ts
+ * import { createTitleScreen, type HudDocument } from "@aura3d/engine/game";
+ *
+ * const title = createTitleScreen(document as unknown as HudDocument, {
+ *   title: "Arena", subtitle: "Survive ten waves",
+ *   onStart: () => { title.hide(); console.log("start the run"); }
+ * });
+ * document.body.appendChild(title.el as unknown as HTMLElement);
+ * window.addEventListener("keydown", () => title.keydown());
+ * title.show();
+ * ```
+ */
 export function createTitleScreen(
   doc: HudDocument,
   opts: {

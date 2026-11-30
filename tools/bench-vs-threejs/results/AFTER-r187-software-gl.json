@@ -1,0 +1,4530 @@
+{
+ "label": "AFTER-interim-7973e4b10",
+ "collectedUtc": "2026-11-30T16:53:17.489Z",
+ "renderer": "software",
+ "env": {
+  "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "vendor": "Google Inc. (Google)",
+  "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+  "hardwareConcurrency": 64
+ },
+ "installed": {
+  "vite": "7.3.2",
+  "aura": "workspace 5.7.2 (sources, vite alias build)",
+  "three": "0.187.0",
+  "gitSha": "7973e4b10168800145f621a7b8cb157d458d91f2"
+ },
+ "cpuCount": 64,
+ "scenes": {
+  "baseline": {
+   "scene": "baseline",
+   "generatedUtc": "2026-11-30T16:47:19.543Z",
+   "frames": 60,
+   "coldLoads": 3,
+   "plan": {
+    "loads": 3,
+    "warmA": 19,
+    "gapB": 59,
+    "measure": 60
+   },
+   "env": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+    "hardwareConcurrency": 64
+   },
+   "cpuCount": 64,
+   "installed": {
+    "vite": "7.3.2",
+    "aura": "workspace 5.7.2 (sources, vite alias build)",
+    "three": "0.187.0",
+    "gitSha": "7973e4b10168800145f621a7b8cb157d458d91f2"
+   },
+   "correctness": {
+    "jsdFrame25": 0.03990022456363595,
+    "jsdFrame85": 0.04646491865639647,
+    "meanLuma": {
+     "three": [
+      2.8583275060762223,
+      3.3259425260412243
+     ],
+     "aura": [
+      2.508400158853999,
+      2.924694690972293
+     ]
+    },
+    "meanLumaDeltaFrame25": 0.3499273472222235,
+    "meanLumaDeltaFrame85": 0.40124783506893147,
+    "std": {
+     "three": [
+      14.01213269159009,
+      15.072295170784399
+     ],
+     "aura": [
+      12.248066654203534,
+      13.184007030223272
+     ]
+    },
+    "meanAbsLumaDiffFrame25": 0.37322916666666667,
+    "gainMatched": {
+     "gain": 1.1395022026238801,
+     "jsdFrame25": 0.00447420477121625,
+     "meanAbsLumaDiffFrame25": 0.033893229166666664
+    }
+   },
+   "imageVsThreeMsaa": {
+    "three": {
+     "rmseA": 0.0038718164139771747,
+     "rmseB": 0.003968147151214265,
+     "meanLuma": [
+      2.8583275060762223,
+      3.3259425260412243
+     ],
+     "threeMsaaMeanLuma": [
+      2.8553391215276256,
+      3.3274588958329083
+     ]
+    },
+    "aura-auto": {
+     "rmseA": 0.012397617615656432,
+     "rmseB": 0.013382930676424076,
+     "meanLuma": [
+      2.508400158853999,
+      2.924694690972293
+     ],
+     "threeMsaaMeanLuma": [
+      2.8553391215276256,
+      3.3274588958329083
+     ]
+    },
+    "aura-production": {
+     "rmseA": 0.01255081374474874,
+     "rmseB": 0.013538502038892937,
+     "meanLuma": [
+      2.5206310390623443,
+      2.9377514088542442
+     ],
+     "threeMsaaMeanLuma": [
+      2.8553391215276256,
+      3.3274588958329083
+     ]
+    }
+   },
+   "results": {
+    "three": {
+     "perFrame": {
+      "draws": 1,
+      "tris": 12,
+      "instances": 1,
+      "programs": 1,
+      "blits": 0,
+      "viewports": [],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 0.7598177083333333,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.036666666716337205,
+      "median": 0,
+      "p95": 0.10000000149011612,
+      "min": 0,
+      "max": 0.30000000447034836
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 0.28999999997516474,
+      "median": 0.29999999701976776,
+      "p95": 0.3999999985098839,
+      "min": 0.19999999552965164,
+      "max": 0.5
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 2.58,
+      "heapMbAfterFramesAndGc": 2.61,
+      "garbageKbPerFrame": 7.6,
+      "rawKbPerFrame": 9,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 0,
+      "windowKbPerFrame": 9.7,
+      "usedBytes": {
+       "afterGc": 2705672,
+       "beforeFrames": 2706088,
+       "afterFrames": 3300936,
+       "afterSecondGc": 2733432
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 520226,
+      "gzipBytes": 129555
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 520226,
+      "gzipBytes": 129555
+     },
+     "replay": null,
+     "state": null,
+     "console": [
+      {
+       "type": "warning",
+       "text": "[.WebGL-0x34b400125a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+       "type": "warning",
+       "text": "[.WebGL-0x34b400125a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+       "type": "warning",
+       "text": "[.WebGL-0x34b400125a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+      },
+      {
+       "type": "warning",
+       "text": "[.WebGL-0x34b400125a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+      }
+     ],
+     "wallMs": 1851,
+     "ttffMs": {
+      "samples": [
+       75.89999999850988,
+       56.5,
+       60.79999999701977
+      ],
+      "median": 60.79999999701977
+     },
+     "build": {
+      "scene": "baseline",
+      "lib": "three",
+      "buildMs": 772,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 520226,
+       "gzip": 129555,
+       "brotli": 106943,
+       "largestChunk": {
+        "path": "assets/index-MYFLv4OE.js",
+        "raw": 520226,
+        "gzip": 129555,
+        "brotli": 106943
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 271
+       }
+      ],
+      "assetBytes": 0,
+      "outDir": "/tmp/bench-after/work/dist/baseline/three"
+     },
+     "requestCount": 2,
+     "requestBytes": 520497
+    },
+    "three-msaa": {
+     "perFrame": {
+      "draws": 1,
+      "tris": 12,
+      "instances": 1,
+      "programs": 1,
+      "blits": 0,
+      "viewports": [],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 0.7648350694444445,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.040000000471870106,
+      "median": 0,
+      "p95": 0.10000000149011612,
+      "min": 0,
+      "max": 0.10000000149011612
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 0.598333333308498,
+      "median": 0.6000000014901161,
+      "p95": 0.7000000029802322,
+      "min": 0.3999999985098839,
+      "max": 0.8000000044703484
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 2.58,
+      "heapMbAfterFramesAndGc": 2.61,
+      "garbageKbPerFrame": 7.6,
+      "rawKbPerFrame": 9,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 0,
+      "windowKbPerFrame": 9.7,
+      "usedBytes": {
+       "afterGc": 2704744,
+       "beforeFrames": 2705160,
+       "afterFrames": 3300008,
+       "afterSecondGc": 2732504
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 520244,
+      "gzipBytes": 129567
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 520244,
+      "gzipBytes": 129567
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 1635,
+     "ttffMs": {
+      "samples": [
+       68,
+       68.39999999850988,
+       65.5
+      ],
+      "median": 68
+     },
+     "build": {
+      "scene": "baseline",
+      "lib": "three-msaa",
+      "buildMs": 802,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 520244,
+       "gzip": 129567,
+       "brotli": 106919,
+       "largestChunk": {
+        "path": "assets/index-eZW5G34x.js",
+        "raw": 520244,
+        "gzip": 129567,
+        "brotli": 106919
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 276
+       }
+      ],
+      "assetBytes": 0,
+      "outDir": "/tmp/bench-after/work/dist/baseline/three-msaa"
+     },
+     "requestCount": 2,
+     "requestBytes": 520520
+    },
+    "aura-auto": {
+     "perFrame": {
+      "draws": 1,
+      "tris": 12,
+      "instances": 1,
+      "programs": 1,
+      "blits": 0,
+      "viewports": [
+       "640x360"
+      ],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 0.6704817708333334,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.9766666668156783,
+      "median": 0.8999999985098839,
+      "p95": 1.6999999955296516,
+      "min": 0.6999999955296516,
+      "max": 2
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 3.433333333581686,
+      "median": 3.399999998509884,
+      "p95": 4.299999997019768,
+      "min": 2.600000001490116,
+      "max": 4.799999997019768
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 15.26,
+      "heapMbAfterFramesAndGc": 15.44,
+      "garbageKbPerFrame": 208.8,
+      "rawKbPerFrame": 210.2,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 12,
+      "windowKbPerFrame": 34.9,
+      "usedBytes": {
+       "afterGc": 15998684,
+       "beforeFrames": 15999420,
+       "afterFrames": 18145280,
+       "afterSecondGc": 16186792
+      }
+     },
+     "firstLoadJs": {
+      "files": 60,
+      "rawBytes": 8899137,
+      "gzipBytes": 2844414
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 9025395,
+      "gzipBytes": 2936526
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 3807,
+     "ttffMs": {
+      "samples": [
+       502.3999999985099,
+       451.1000000014901,
+       470
+      ],
+      "median": 470
+     },
+     "build": {
+      "scene": "baseline",
+      "lib": "aura-auto",
+      "buildMs": 7886,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11855223,
+       "gzip": 3818631,
+       "brotli": 3112098,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4727
+       }
+      ],
+      "assetBytes": 3194736,
+      "outDir": "/tmp/bench-after/work/dist/baseline/aura-auto"
+     },
+     "requestCount": 62,
+     "requestBytes": 9030122
+    },
+    "aura-production": {
+     "perFrame": {
+      "draws": 2,
+      "tris": 13,
+      "instances": 2,
+      "programs": 2,
+      "blits": 1,
+      "viewports": [
+       "640x360"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 0.6739930555555556,
+     "cpuMs": {
+      "n": 60,
+      "mean": 1.8533333336313567,
+      "median": 1.8999999985098839,
+      "p95": 2.5,
+      "min": 1.1000000014901161,
+      "max": 3
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 22.858333333209156,
+      "median": 22.700000002980232,
+      "p95": 25,
+      "min": 21.5,
+      "max": 25.30000000447035
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 16.22,
+      "heapMbAfterFramesAndGc": 16.43,
+      "garbageKbPerFrame": 252.6,
+      "rawKbPerFrame": 254.1,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 9,
+      "windowKbPerFrame": 43,
+      "usedBytes": {
+       "afterGc": 17012088,
+       "beforeFrames": 17012840,
+       "afterFrames": 19656404,
+       "afterSecondGc": 17224628
+      }
+     },
+     "firstLoadJs": {
+      "files": 60,
+      "rawBytes": 8899158,
+      "gzipBytes": 2844420
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 9025416,
+      "gzipBytes": 2936532
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 8386,
+     "ttffMs": {
+      "samples": [
+       544.6000000014901,
+       527.5,
+       531.8000000044703
+      ],
+      "median": 531.8000000044703
+     },
+     "build": {
+      "scene": "baseline",
+      "lib": "aura-production",
+      "buildMs": 7471,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11855244,
+       "gzip": 3818637,
+       "brotli": 3111997,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4727
+       }
+      ],
+      "assetBytes": 3194736,
+      "outDir": "/tmp/bench-after/work/dist/baseline/aura-production"
+     },
+     "requestCount": 62,
+     "requestBytes": 9030143
+    }
+   }
+  },
+  "pbr-viewer": {
+   "scene": "pbr-viewer",
+   "generatedUtc": "2026-11-30T16:48:37.886Z",
+   "frames": 60,
+   "coldLoads": 3,
+   "plan": {
+    "loads": 3,
+    "warmA": 19,
+    "gapB": 59,
+    "measure": 60
+   },
+   "env": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+    "hardwareConcurrency": 64
+   },
+   "cpuCount": 64,
+   "installed": {
+    "vite": "7.3.2",
+    "aura": "workspace 5.7.2 (sources, vite alias build)",
+    "three": "0.187.0",
+    "gitSha": "7973e4b10168800145f621a7b8cb157d458d91f2"
+   },
+   "correctness": {
+    "jsdFrame25": 0.44656115307164873,
+    "jsdFrame85": 0.44656115307164873,
+    "meanLuma": {
+     "three": [
+      60.809063303673284,
+      60.809063303673284
+     ],
+     "aura": [
+      59.71777560227962,
+      59.71777560227962
+     ]
+    },
+    "meanLumaDeltaFrame25": 1.0912877013936608,
+    "meanLumaDeltaFrame85": 1.0912877013936608,
+    "std": {
+     "three": [
+      54.898541675970975,
+      54.898541675970975
+     ],
+     "aura": [
+      49.02829685987684,
+      49.02829685987684
+     ]
+    },
+    "meanAbsLumaDiffFrame25": 12.05,
+    "gainMatched": {
+     "gain": 1.018274084899974,
+     "jsdFrame25": 0.4620252543524489,
+     "meanAbsLumaDiffFrame25": 12.223732638888889
+    }
+   },
+   "imageVsThreeMsaa": {
+    "three": {
+     "rmseA": 0.013099639505113597,
+     "rmseB": 0.013099639505113597,
+     "meanLuma": [
+      60.809063303673284,
+      60.809063303673284
+     ],
+     "threeMsaaMeanLuma": [
+      60.816467616173554,
+      60.816467616173554
+     ]
+    },
+    "aura-auto": {
+     "rmseA": 0.07482257181610723,
+     "rmseB": 0.07482257181610723,
+     "meanLuma": [
+      59.71777560227962,
+      59.71777560227962
+     ],
+     "threeMsaaMeanLuma": [
+      60.816467616173554,
+      60.816467616173554
+     ]
+    },
+    "aura-production": {
+     "rmseA": 0.07482269120625261,
+     "rmseB": 0.07482269120625261,
+     "meanLuma": [
+      59.71777154585602,
+      59.71777154585602
+     ],
+     "threeMsaaMeanLuma": [
+      60.816467616173554,
+      60.816467616173554
+     ]
+    }
+   },
+   "results": {
+    "three": {
+     "perFrame": {
+      "draws": 25,
+      "tris": 7264,
+      "instances": 25,
+      "programs": 15,
+      "blits": 0,
+      "viewports": [
+       "1024x1024",
+       "640x360",
+       "320x180",
+       "160x90",
+       "80x45",
+       "40x23",
+       "20x12"
+      ],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 0,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.19333333348234494,
+      "median": 0.20000000298023224,
+      "p95": 0.30000000447034836,
+      "min": 0.09999999403953552,
+      "max": 0.30000000447034836
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 22.919999999925494,
+      "median": 22.899999998509884,
+      "p95": 24.299999997019768,
+      "min": 21.799999997019768,
+      "max": 24.899999998509884
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 4.07,
+      "heapMbAfterFramesAndGc": 4.1,
+      "garbageKbPerFrame": 14.7,
+      "rawKbPerFrame": 16.2,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 1,
+      "windowKbPerFrame": 4.9,
+      "usedBytes": {
+       "afterGc": 4265204,
+       "beforeFrames": 4265628,
+       "afterFrames": 4565232,
+       "afterSecondGc": 4302208
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 674087,
+      "gzipBytes": 169885
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 674087,
+      "gzipBytes": 169885
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 8989,
+     "ttffMs": {
+      "samples": [
+       863.7000000029802,
+       918.3000000044703,
+       911.2999999970198
+      ],
+      "median": 911.2999999970198
+     },
+     "build": {
+      "scene": "pbr-viewer",
+      "lib": "three",
+      "buildMs": 1000,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 674087,
+       "gzip": 169885,
+       "brotli": 139554,
+       "largestChunk": {
+        "path": "assets/index-B3tFJYt3.js",
+        "raw": 674087,
+        "gzip": 169885,
+        "brotli": 139554
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "env.hdr",
+        "size": 1508872
+       },
+       {
+        "path": "index.html",
+        "size": 273
+       },
+       {
+        "path": "model.glb",
+        "size": 369980
+       }
+      ],
+      "assetBytes": 1878852,
+      "outDir": "/tmp/bench-after/work/dist/pbr-viewer/three"
+     },
+     "requestCount": 5,
+     "requestBytes": 2772191
+    },
+    "three-msaa": {
+     "perFrame": {
+      "draws": 25,
+      "tris": 7264,
+      "instances": 25,
+      "programs": 15,
+      "blits": 2,
+      "viewports": [
+       "1024x1024",
+       "640x360",
+       "320x180",
+       "160x90",
+       "80x45",
+       "40x23",
+       "20x12"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 33190 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 0,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.4766666665673256,
+      "median": 0.5,
+      "p95": 0.7000000029802322,
+      "min": 0.19999999552965164,
+      "max": 0.7999999970197678
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 50.53333333370586,
+      "median": 50.100000001490116,
+      "p95": 56.19999999552965,
+      "min": 46.100000001490116,
+      "max": 59.20000000298023
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 4.08,
+      "heapMbAfterFramesAndGc": 4.11,
+      "garbageKbPerFrame": 14.9,
+      "rawKbPerFrame": 16.3,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 1,
+      "windowKbPerFrame": 5.2,
+      "usedBytes": {
+       "afterGc": 4276828,
+       "beforeFrames": 4277252,
+       "afterFrames": 4596220,
+       "afterSecondGc": 4314452
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 674128,
+      "gzipBytes": 169906
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 674128,
+      "gzipBytes": 169906
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 15888,
+     "ttffMs": {
+      "samples": [
+       1306.6000000014901,
+       1415.7000000029802,
+       962.2000000029802
+      ],
+      "median": 1306.6000000014901
+     },
+     "build": {
+      "scene": "pbr-viewer",
+      "lib": "three-msaa",
+      "buildMs": 979,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 674128,
+       "gzip": 169906,
+       "brotli": 139436,
+       "largestChunk": {
+        "path": "assets/index-t3bS5qFL.js",
+        "raw": 674128,
+        "gzip": 169906,
+        "brotli": 139436
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "env.hdr",
+        "size": 1508872
+       },
+       {
+        "path": "index.html",
+        "size": 278
+       },
+       {
+        "path": "model.glb",
+        "size": 369980
+       }
+      ],
+      "assetBytes": 1878852,
+      "outDir": "/tmp/bench-after/work/dist/pbr-viewer/three-msaa"
+     },
+     "requestCount": 5,
+     "requestBytes": 2772237
+    },
+    "aura-auto": {
+     "perFrame": {
+      "draws": 27,
+      "tris": 7266,
+      "instances": 27,
+      "programs": 13,
+      "blits": 1,
+      "viewports": [
+       "640x360",
+       "1024x1024",
+       "320x180",
+       "160x90",
+       "80x45",
+       "40x23",
+       "20x12"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 0,
+     "cpuMs": {
+      "n": 60,
+      "mean": 3.706666666517655,
+      "median": 3.399999998509884,
+      "p95": 5.5,
+      "min": 2.7999999970197678,
+      "max": 7.799999997019768
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 60.76166666671634,
+      "median": 59.70000000298023,
+      "p95": 66,
+      "min": 56.600000001490116,
+      "max": 85.30000000447035
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 21.68,
+      "heapMbAfterFramesAndGc": 21.85,
+      "garbageKbPerFrame": 631.8,
+      "rawKbPerFrame": 633.3,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 17,
+      "windowKbPerFrame": 74.5,
+      "usedBytes": {
+       "afterGc": 22731800,
+       "beforeFrames": 22732568,
+       "afterFrames": 27309520,
+       "afterSecondGc": 22913068
+      }
+     },
+     "firstLoadJs": {
+      "files": 61,
+      "rawBytes": 8930690,
+      "gzipBytes": 2856771
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 8930690,
+      "gzipBytes": 2856771
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 25818,
+     "ttffMs": {
+      "samples": [
+       3236.10000000149,
+       3178.5,
+       3255.10000000149
+      ],
+      "median": 3236.10000000149
+     },
+     "build": {
+      "scene": "pbr-viewer",
+      "lib": "aura-auto",
+      "buildMs": 8209,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11864326,
+       "gzip": 3822064,
+       "brotli": 3114321,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "env.hdr",
+        "size": 1508872
+       },
+       {
+        "path": "index.html",
+        "size": 4729
+       },
+       {
+        "path": "model.glb",
+        "size": 369980
+       }
+      ],
+      "assetBytes": 5073588,
+      "outDir": "/tmp/bench-after/work/dist/pbr-viewer/aura-auto"
+     },
+     "requestCount": 66,
+     "requestBytes": 12693123
+    },
+    "aura-production": {
+     "perFrame": {
+      "draws": 35,
+      "tris": 7274,
+      "instances": 35,
+      "programs": 10,
+      "blits": 1,
+      "viewports": [
+       "640x360",
+       "1024x1024",
+       "320x180",
+       "160x90",
+       "80x45",
+       "40x23",
+       "20x12"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 0,
+     "cpuMs": {
+      "n": 60,
+      "mean": 3.1016666665673256,
+      "median": 3.100000001490116,
+      "p95": 4.300000004470348,
+      "min": 1.8999999985098839,
+      "max": 5.299999997019768
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 66.1516666666915,
+      "median": 65.80000000447035,
+      "p95": 73.39999999850988,
+      "min": 61.399999998509884,
+      "max": 78.20000000298023
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 21.68,
+      "heapMbAfterFramesAndGc": 21.85,
+      "garbageKbPerFrame": 630.8,
+      "rawKbPerFrame": 632.3,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 17,
+      "windowKbPerFrame": 74.1,
+      "usedBytes": {
+       "afterGc": 22731212,
+       "beforeFrames": 22731980,
+       "afterFrames": 27287244,
+       "afterSecondGc": 22910676
+      }
+     },
+     "firstLoadJs": {
+      "files": 61,
+      "rawBytes": 8930711,
+      "gzipBytes": 2856777
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 8930711,
+      "gzipBytes": 2856777
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 27616,
+     "ttffMs": {
+      "samples": [
+       3388,
+       3350.2000000029802,
+       3239
+      ],
+      "median": 3350.2000000029802
+     },
+     "build": {
+      "scene": "pbr-viewer",
+      "lib": "aura-production",
+      "buildMs": 8160,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11864347,
+       "gzip": 3822070,
+       "brotli": 3114475,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "env.hdr",
+        "size": 1508872
+       },
+       {
+        "path": "index.html",
+        "size": 4729
+       },
+       {
+        "path": "model.glb",
+        "size": 369980
+       }
+      ],
+      "assetBytes": 5073588,
+      "outDir": "/tmp/bench-after/work/dist/pbr-viewer/aura-production"
+     },
+     "requestCount": 66,
+     "requestBytes": 12693144
+    }
+   }
+  },
+  "forest": {
+   "scene": "forest",
+   "generatedUtc": "2026-11-30T16:50:56.086Z",
+   "frames": 12,
+   "coldLoads": 1,
+   "plan": {
+    "loads": 1,
+    "warmA": 4,
+    "gapB": 10,
+    "measure": 12
+   },
+   "env": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+    "hardwareConcurrency": 64
+   },
+   "cpuCount": 64,
+   "installed": {
+    "vite": "7.3.2",
+    "aura": "workspace 5.7.2 (sources, vite alias build)",
+    "three": "0.187.0",
+    "gitSha": "7973e4b10168800145f621a7b8cb157d458d91f2"
+   },
+   "correctness": {
+    "jsdFrame25": 0.36496095464743283,
+    "jsdFrame85": 0.3651558320828197,
+    "meanLuma": {
+     "three": [
+      146.96892521267912,
+      147.13254920313307
+     ],
+     "aura": [
+      154.54334510594765,
+      154.66653531601702
+     ]
+    },
+    "meanLumaDeltaFrame25": 7.5744198932685265,
+    "meanLumaDeltaFrame85": 7.533986112883952,
+    "std": {
+     "three": [
+      38.24577664052136,
+      38.03662514682193
+     ],
+     "aura": [
+      36.81246651015519,
+      36.668049688219355
+     ]
+    },
+    "meanAbsLumaDiffFrame25": 9.195034722222223,
+    "gainMatched": {
+     "gain": 0.9509883787744088,
+     "jsdFrame25": 0.3576872335312871,
+     "meanAbsLumaDiffFrame25": 5.703897569444444
+    }
+   },
+   "imageVsThreeMsaa": {
+    "three": {
+     "rmseA": 0.01664269095479827,
+     "rmseB": 0.01667231724773614,
+     "meanLuma": [
+      146.96892521267912,
+      147.13254920313307
+     ],
+     "threeMsaaMeanLuma": [
+      147.01099842535248,
+      147.16977546268424
+     ]
+    },
+    "aura-auto": {
+     "rmseA": 0.05531370849959198,
+     "rmseB": 0.0550945210887254,
+     "meanLuma": [
+      154.54334510594765,
+      154.66653531601702
+     ],
+     "threeMsaaMeanLuma": [
+      147.01099842535248,
+      147.16977546268424
+     ]
+    },
+    "aura-production": {
+     "rmseA": 0.05531370849959198,
+     "rmseB": 0.0550945210887254,
+     "meanLuma": [
+      154.54334510594765,
+      154.66653531601702
+     ],
+     "threeMsaaMeanLuma": [
+      147.01099842535248,
+      147.16977546268424
+     ]
+    }
+   },
+   "results": {
+    "three": {
+     "perFrame": {
+      "draws": 7,
+      "tris": 1168002,
+      "instances": 36001,
+      "programs": 7,
+      "blits": 0,
+      "viewports": [
+       "2048x2048",
+       "640x360"
+      ],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 9.310256076388889,
+     "cpuMs": {
+      "n": 12,
+      "mean": 0.591666666790843,
+      "median": 0.6000000014901161,
+      "p95": 0.7000000029802322,
+      "min": 0.5,
+      "max": 0.7000000029802322
+     },
+     "totalMs": {
+      "n": 12,
+      "mean": 425.74166666654247,
+      "median": 426.1000000014901,
+      "p95": 453,
+      "min": 398.6000000014901,
+      "max": 453
+     },
+     "memory": {
+      "frames": 12,
+      "heapMbAfterGc": 3.1,
+      "heapMbAfterFramesAndGc": 3.12,
+      "garbageKbPerFrame": 41.6,
+      "rawKbPerFrame": 43,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 0,
+      "windowKbPerFrame": 42.3,
+      "usedBytes": {
+       "afterGc": 3246000,
+       "beforeFrames": 3252532,
+       "afterFrames": 3772668,
+       "afterSecondGc": 3271460
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 531040,
+      "gzipBytes": 132755
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 531040,
+      "gzipBytes": 132755
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 24824,
+     "ttffMs": {
+      "samples": [
+       578.7999999970198
+      ],
+      "median": 578.7999999970198
+     },
+     "build": {
+      "scene": "forest",
+      "lib": "three",
+      "buildMs": 804,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 531040,
+       "gzip": 132755,
+       "brotli": 109470,
+       "largestChunk": {
+        "path": "assets/index-De3BG8mT.js",
+        "raw": 531040,
+        "gzip": 132755,
+        "brotli": 109470
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 269
+       }
+      ],
+      "assetBytes": 0,
+      "outDir": "/tmp/bench-after/work/dist/forest/three"
+     },
+     "requestCount": 2,
+     "requestBytes": 531309
+    },
+    "three-msaa": {
+     "perFrame": {
+      "draws": 7,
+      "tris": 1168002,
+      "instances": 36001,
+      "programs": 7,
+      "blits": 0,
+      "viewports": [
+       "2048x2048",
+       "640x360"
+      ],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 8.7860546875,
+     "cpuMs": {
+      "n": 12,
+      "mean": 0.5500000007450581,
+      "median": 0.6000000014901161,
+      "p95": 0.6000000014901161,
+      "min": 0.5,
+      "max": 0.6000000014901161
+     },
+     "totalMs": {
+      "n": 12,
+      "mean": 473.24166666654247,
+      "median": 476.1000000014901,
+      "p95": 498.79999999701977,
+      "min": 446.3999999985099,
+      "max": 498.79999999701977
+     },
+     "memory": {
+      "frames": 12,
+      "heapMbAfterGc": 3.09,
+      "heapMbAfterFramesAndGc": 3.12,
+      "garbageKbPerFrame": 41.6,
+      "rawKbPerFrame": 43,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 0,
+      "windowKbPerFrame": 42.4,
+      "usedBytes": {
+       "afterGc": 3245288,
+       "beforeFrames": 3251820,
+       "afterFrames": 3772508,
+       "afterSecondGc": 3270748
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 531058,
+      "gzipBytes": 132767
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 531058,
+      "gzipBytes": 132767
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 27813,
+     "ttffMs": {
+      "samples": [
+       668.7000000029802
+      ],
+      "median": 668.7000000029802
+     },
+     "build": {
+      "scene": "forest",
+      "lib": "three-msaa",
+      "buildMs": 835,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 531058,
+       "gzip": 132767,
+       "brotli": 109482,
+       "largestChunk": {
+        "path": "assets/index-rVneo5cD.js",
+        "raw": 531058,
+        "gzip": 132767,
+        "brotli": 109482
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 274
+       }
+      ],
+      "assetBytes": 0,
+      "outDir": "/tmp/bench-after/work/dist/forest/three-msaa"
+     },
+     "requestCount": 2,
+     "requestBytes": 531332
+    },
+    "aura-auto": {
+     "perFrame": {
+      "draws": 287,
+      "tris": 894121,
+      "instances": 25793,
+      "programs": 7,
+      "blits": 1,
+      "viewports": [
+       "640x360",
+       "2048x2048"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 8.316484375,
+     "cpuMs": {
+      "n": 12,
+      "mean": 11.533333333830038,
+      "median": 10.899999998509884,
+      "p95": 16.200000002980232,
+      "min": 10,
+      "max": 16.200000002980232
+     },
+     "totalMs": {
+      "n": 12,
+      "mean": 693.3583333330849,
+      "median": 697.2999999970198,
+      "p95": 709.1000000014901,
+      "min": 679.8999999985099,
+      "max": 709.1000000014901
+     },
+     "memory": {
+      "frames": 12,
+      "heapMbAfterGc": 21.76,
+      "heapMbAfterFramesAndGc": 18.8,
+      "garbageKbPerFrame": 1072.1,
+      "rawKbPerFrame": 1073.5,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 5,
+      "windowKbPerFrame": 188.8,
+      "usedBytes": {
+       "afterGc": 22821748,
+       "beforeFrames": 22822252,
+       "afterFrames": 25142556,
+       "afterSecondGc": 19717280
+      }
+     },
+     "firstLoadJs": {
+      "files": 60,
+      "rawBytes": 8917422,
+      "gzipBytes": 2850944
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 9043680,
+      "gzipBytes": 2943056
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 42974,
+     "ttffMs": {
+      "samples": [
+       2867.2999999970198
+      ],
+      "median": 2867.2999999970198
+     },
+     "build": {
+      "scene": "forest",
+      "lib": "aura-auto",
+      "buildMs": 8277,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11873508,
+       "gzip": 3825161,
+       "brotli": 3116790,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4725
+       }
+      ],
+      "assetBytes": 3194736,
+      "outDir": "/tmp/bench-after/work/dist/forest/aura-auto"
+     },
+     "requestCount": 62,
+     "requestBytes": 9048405
+    },
+    "aura-production": {
+     "perFrame": {
+      "draws": 287,
+      "tris": 894121,
+      "instances": 25793,
+      "programs": 7,
+      "blits": 1,
+      "viewports": [
+       "640x360",
+       "2048x2048"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 8.316484375,
+     "cpuMs": {
+      "n": 12,
+      "mean": 11.441666667039195,
+      "median": 10.699999995529652,
+      "p95": 16.30000000447035,
+      "min": 9.5,
+      "max": 16.30000000447035
+     },
+     "totalMs": {
+      "n": 12,
+      "mean": 676.4416666670392,
+      "median": 676.3999999985099,
+      "p95": 696.3999999985099,
+      "min": 664.1000000014901,
+      "max": 696.3999999985099
+     },
+     "memory": {
+      "frames": 12,
+      "heapMbAfterGc": 21.75,
+      "heapMbAfterFramesAndGc": 21.89,
+      "garbageKbPerFrame": 1086.1,
+      "rawKbPerFrame": 1087.5,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 6,
+      "windowKbPerFrame": 165.7,
+      "usedBytes": {
+       "afterGc": 22810196,
+       "beforeFrames": 22810700,
+       "afterFrames": 24846804,
+       "afterSecondGc": 22955444
+      }
+     },
+     "firstLoadJs": {
+      "files": 60,
+      "rawBytes": 8917443,
+      "gzipBytes": 2850951
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 9043701,
+      "gzipBytes": 2943063
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 42552,
+     "ttffMs": {
+      "samples": [
+       2788.1999999955297
+      ],
+      "median": 2788.1999999955297
+     },
+     "build": {
+      "scene": "forest",
+      "lib": "aura-production",
+      "buildMs": 7917,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11873529,
+       "gzip": 3825168,
+       "brotli": 3116650,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4725
+       }
+      ],
+      "assetBytes": 3194736,
+      "outDir": "/tmp/bench-after/work/dist/forest/aura-production"
+     },
+     "requestCount": 62,
+     "requestBytes": 9048426
+    }
+   }
+  },
+  "skinned-character": {
+   "scene": "skinned-character",
+   "generatedUtc": "2026-11-30T16:52:03.798Z",
+   "frames": 60,
+   "coldLoads": 3,
+   "plan": {
+    "loads": 3,
+    "warmA": 19,
+    "gapB": 254,
+    "measure": 60
+   },
+   "env": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+    "hardwareConcurrency": 64
+   },
+   "cpuCount": 64,
+   "installed": {
+    "vite": "7.3.2",
+    "aura": "workspace 5.7.2 (sources, vite alias build)",
+    "three": "0.187.0",
+    "gitSha": "7973e4b10168800145f621a7b8cb157d458d91f2"
+   },
+   "correctness": {
+    "jsdFrame25": 0.732641011896594,
+    "jsdFrame85": 0.734967097258147,
+    "meanLuma": {
+     "three": [
+      141.8989450992661,
+      143.48098436413935
+     ],
+     "aura": [
+      141.88824722878806,
+      143.38798155253673
+     ]
+    },
+    "meanLumaDeltaFrame25": 0.010697870478026061,
+    "meanLumaDeltaFrame85": 0.09300281160261648,
+    "std": {
+     "three": [
+      23.045417774350195,
+      22.53000062973507
+     ],
+     "aura": [
+      27.008992695470663,
+      27.106407693773033
+     ]
+    },
+    "meanAbsLumaDiffFrame25": 6.989327256944445,
+    "gainMatched": {
+     "gain": 1.000075396452398,
+     "jsdFrame25": 0.732641011896594,
+     "meanAbsLumaDiffFrame25": 6.989327256944445
+    }
+   },
+   "imageVsThreeMsaa": {
+    "three": {
+     "rmseA": 0.007143018289376802,
+     "rmseB": 0.00714100738448866,
+     "meanLuma": [
+      141.8989450992661,
+      143.48098436413935
+     ],
+     "threeMsaaMeanLuma": [
+      141.89811914353686,
+      143.4830490585837
+     ]
+    },
+    "aura-auto": {
+     "rmseA": 0.033778868863388434,
+     "rmseB": 0.03472997894917531,
+     "meanLuma": [
+      141.88824722878806,
+      143.38798155253673
+     ],
+     "threeMsaaMeanLuma": [
+      141.89811914353686,
+      143.4830490585837
+     ]
+    },
+    "aura-production": {
+     "rmseA": 0.033778868863388434,
+     "rmseB": 0.03472997894917531,
+     "meanLuma": [
+      141.88824722878806,
+      143.38798155253673
+     ],
+     "threeMsaaMeanLuma": [
+      141.89811914353686,
+      143.4830490585837
+     ]
+    }
+   },
+   "results": {
+    "three": {
+     "perFrame": {
+      "draws": 5,
+      "tris": 22754,
+      "instances": 5,
+      "programs": 3,
+      "blits": 0,
+      "viewports": [
+       "1024x1024",
+       "640x360"
+      ],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 2.6376302083333334,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.09666666636864345,
+      "median": 0.10000000149011612,
+      "p95": 0.20000000298023224,
+      "min": 0,
+      "max": 0.29999999701976776
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 4.9966666666169965,
+      "median": 4.9000000059604645,
+      "p95": 5.9000000059604645,
+      "min": 4.199999995529652,
+      "max": 6.100000001490116
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 4.62,
+      "heapMbAfterFramesAndGc": 4.62,
+      "garbageKbPerFrame": 12.6,
+      "rawKbPerFrame": 14,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 1,
+      "windowKbPerFrame": 3.3,
+      "usedBytes": {
+       "afterGc": 4842552,
+       "beforeFrames": 4842992,
+       "afterFrames": 5048128,
+       "afterSecondGc": 4842376
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 641958,
+      "gzipBytes": 162617
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 641958,
+      "gzipBytes": 162617
+     },
+     "replay": null,
+     "state": {
+      "running": false,
+      "angle": 1.6,
+      "clips": [
+       "Idle",
+       "Run",
+       "TPose",
+       "Walk"
+      ]
+     },
+     "console": [],
+     "wallMs": 4426,
+     "ttffMs": {
+      "samples": [
+       324,
+       298.5,
+       329.70000000298023
+      ],
+      "median": 324
+     },
+     "build": {
+      "scene": "skinned-character",
+      "lib": "three",
+      "buildMs": 890,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 641958,
+       "gzip": 162617,
+       "brotli": 133971,
+       "largestChunk": {
+        "path": "assets/index-CACbY-ts.js",
+        "raw": 641958,
+        "gzip": 162617,
+        "brotli": 133971
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 280
+       },
+       {
+        "path": "model.glb",
+        "size": 2160468
+       }
+      ],
+      "assetBytes": 2160468,
+      "outDir": "/tmp/bench-after/work/dist/skinned-character/three"
+     },
+     "requestCount": 5,
+     "requestBytes": 3465288
+    },
+    "three-msaa": {
+     "perFrame": {
+      "draws": 5,
+      "tris": 22754,
+      "instances": 5,
+      "programs": 3,
+      "blits": 0,
+      "viewports": [
+       "1024x1024",
+       "640x360"
+      ],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 2.6041493055555556,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.583333333581686,
+      "median": 0.20000000298023224,
+      "p95": 0.30000000447034836,
+      "min": 0,
+      "max": 23.5
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 8.711666666716336,
+      "median": 8.300000004470348,
+      "p95": 8.899999998509884,
+      "min": 7.5,
+      "max": 31.700000002980232
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 4.62,
+      "heapMbAfterFramesAndGc": 4.62,
+      "garbageKbPerFrame": 12.6,
+      "rawKbPerFrame": 14,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 1,
+      "windowKbPerFrame": 3.3,
+      "usedBytes": {
+       "afterGc": 4840740,
+       "beforeFrames": 4841188,
+       "afterFrames": 5045596,
+       "afterSecondGc": 4840620
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 641976,
+      "gzipBytes": 162630
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 641976,
+      "gzipBytes": 162630
+     },
+     "replay": null,
+     "state": {
+      "running": false,
+      "angle": 1.6,
+      "clips": [
+       "Idle",
+       "Run",
+       "TPose",
+       "Walk"
+      ]
+     },
+     "console": [],
+     "wallMs": 5815,
+     "ttffMs": {
+      "samples": [
+       327.3999999985099,
+       319,
+       309.20000000298023
+      ],
+      "median": 319
+     },
+     "build": {
+      "scene": "skinned-character",
+      "lib": "three-msaa",
+      "buildMs": 901,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 641976,
+       "gzip": 162630,
+       "brotli": 133931,
+       "largestChunk": {
+        "path": "assets/index-C41JxFzV.js",
+        "raw": 641976,
+        "gzip": 162630,
+        "brotli": 133931
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 285
+       },
+       {
+        "path": "model.glb",
+        "size": 2160468
+       }
+      ],
+      "assetBytes": 2160468,
+      "outDir": "/tmp/bench-after/work/dist/skinned-character/three-msaa"
+     },
+     "requestCount": 5,
+     "requestBytes": 3465311
+    },
+    "aura-auto": {
+     "perFrame": {
+      "draws": 6,
+      "tris": 22755,
+      "instances": 6,
+      "programs": 8,
+      "blits": 1,
+      "viewports": [
+       "640x360",
+       "2048x2048"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 4.404301215277778,
+     "cpuMs": {
+      "n": 60,
+      "mean": 3.7666666670391957,
+      "median": 3.7000000029802322,
+      "p95": 5.100000001490116,
+      "min": 2.7000000029802322,
+      "max": 6
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 51.941666666790844,
+      "median": 51.79999999701977,
+      "p95": 55.399999998509884,
+      "min": 47.900000005960464,
+      "max": 58.100000001490116
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 34.65,
+      "heapMbAfterFramesAndGc": 34.83,
+      "garbageKbPerFrame": 1047.2,
+      "rawKbPerFrame": 1048.6,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 26,
+      "windowKbPerFrame": 68.1,
+      "usedBytes": {
+       "afterGc": 36328804,
+       "beforeFrames": 36326024,
+       "afterFrames": 40510080,
+       "afterSecondGc": 36521120
+      }
+     },
+     "firstLoadJs": {
+      "files": 65,
+      "rawBytes": 8957425,
+      "gzipBytes": 2867335
+     },
+     "sessionJs": {
+      "files": 66,
+      "rawBytes": 9083683,
+      "gzipBytes": 2959447
+     },
+     "replay": null,
+     "state": {
+      "running": false,
+      "angle": 1.6,
+      "clips": [
+       "Idle",
+       "Run",
+       "TPose",
+       "Walk"
+      ]
+     },
+     "console": [],
+     "wallMs": 27743,
+     "ttffMs": {
+      "samples": [
+       1215.3999999985099,
+       1136.1000000014901,
+       1172.2999999970198
+      ],
+      "median": 1172.2999999970198
+     },
+     "build": {
+      "scene": "skinned-character",
+      "lib": "aura-auto",
+      "buildMs": 8187,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11863201,
+       "gzip": 3821878,
+       "brotli": 3114250,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4736
+       },
+       {
+        "path": "model.glb",
+        "size": 2160468
+       }
+      ],
+      "assetBytes": 5355204,
+      "outDir": "/tmp/bench-after/work/dist/skinned-character/aura-auto"
+     },
+     "requestCount": 69,
+     "requestBytes": 13409355
+    },
+    "aura-production": {
+     "perFrame": {
+      "draws": 10,
+      "tris": 45507,
+      "instances": 10,
+      "programs": 8,
+      "blits": 1,
+      "viewports": [
+       "640x360",
+       "2048x2048"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 4.404301215277778,
+     "cpuMs": {
+      "n": 60,
+      "mean": 4.145000000298023,
+      "median": 4,
+      "p95": 5.600000001490116,
+      "min": 3.2000000029802322,
+      "max": 6
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 58.41500000009934,
+      "median": 58,
+      "p95": 61.600000001490116,
+      "min": 56.100000001490116,
+      "max": 65.5
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 34.71,
+      "heapMbAfterFramesAndGc": 34.9,
+      "garbageKbPerFrame": 1103.9,
+      "rawKbPerFrame": 1105.3,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 28,
+      "windowKbPerFrame": 69.8,
+      "usedBytes": {
+       "afterGc": 36400948,
+       "beforeFrames": 36398160,
+       "afterFrames": 40685988,
+       "afterSecondGc": 36593532
+      }
+     },
+     "firstLoadJs": {
+      "files": 65,
+      "rawBytes": 8957446,
+      "gzipBytes": 2867341
+     },
+     "sessionJs": {
+      "files": 66,
+      "rawBytes": 9083704,
+      "gzipBytes": 2959453
+     },
+     "replay": null,
+     "state": {
+      "running": false,
+      "angle": 1.6,
+      "clips": [
+       "Idle",
+       "Run",
+       "TPose",
+       "Walk"
+      ]
+     },
+     "console": [],
+     "wallMs": 29686,
+     "ttffMs": {
+      "samples": [
+       1279.2999999970198,
+       1116.5999999940395,
+       1125.1000000014901
+      ],
+      "median": 1125.1000000014901
+     },
+     "build": {
+      "scene": "skinned-character",
+      "lib": "aura-production",
+      "buildMs": 8169,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11863222,
+       "gzip": 3821884,
+       "brotli": 3114114,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4736
+       },
+       {
+        "path": "model.glb",
+        "size": 2160468
+       }
+      ],
+      "assetBytes": 5355204,
+      "outDir": "/tmp/bench-after/work/dist/skinned-character/aura-production"
+     },
+     "requestCount": 69,
+     "requestBytes": 13409376
+    }
+   }
+  },
+  "game-loop": {
+   "scene": "game-loop",
+   "generatedUtc": "2026-11-30T16:52:34.105Z",
+   "frames": 60,
+   "coldLoads": 3,
+   "plan": {
+    "loads": 3,
+    "warmA": 19,
+    "gapB": 59,
+    "measure": 60
+   },
+   "env": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+    "hardwareConcurrency": 64
+   },
+   "cpuCount": 64,
+   "installed": {
+    "vite": "7.3.2",
+    "aura": "workspace 5.7.2 (sources, vite alias build)",
+    "three": "0.187.0",
+    "gitSha": "7973e4b10168800145f621a7b8cb157d458d91f2"
+   },
+   "correctness": {
+    "jsdFrame25": 0.4677262375270635,
+    "jsdFrame85": 0.4674668499283138,
+    "meanLuma": {
+     "three": [
+      58.746137750010035,
+      58.74621765278778
+     ],
+     "aura": [
+      63.51794900518079,
+      63.51760571438219
+     ]
+    },
+    "meanLumaDeltaFrame25": 4.771811255170753,
+    "meanLumaDeltaFrame85": 4.771388061594415,
+    "std": {
+     "three": [
+      29.277761702069615,
+      29.276983815296084
+     ],
+     "aura": [
+      34.09896963699421,
+      34.09900463906117
+     ]
+    },
+    "meanAbsLumaDiffFrame25": 5.106896701388889,
+    "gainMatched": {
+     "gain": 0.9248746011181572,
+     "jsdFrame25": 0.17053685120935574,
+     "meanAbsLumaDiffFrame25": 2.846193576388889
+    }
+   },
+   "imageVsThreeMsaa": {
+    "three": {
+     "rmseA": 0.0073109275372552265,
+     "rmseB": 0.007327968364599547,
+     "meanLuma": [
+      58.746137750010035,
+      58.74621765278778
+     ],
+     "threeMsaaMeanLuma": [
+      58.77275679601705,
+      58.77251677691984
+     ]
+    },
+    "aura-auto": {
+     "rmseA": 0.03588133540528807,
+     "rmseB": 0.03588323403821385,
+     "meanLuma": [
+      63.51794900518079,
+      63.51760571438219
+     ],
+     "threeMsaaMeanLuma": [
+      58.77275679601705,
+      58.77251677691984
+     ]
+    },
+    "aura-production": {
+     "rmseA": 0.03588133540528807,
+     "rmseB": 0.03588323403821385,
+     "meanLuma": [
+      63.51794900518079,
+      63.51760571438219
+     ],
+     "threeMsaaMeanLuma": [
+      58.77275679601705,
+      58.77251677691984
+     ]
+    }
+   },
+   "results": {
+    "three": {
+     "perFrame": {
+      "draws": 19,
+      "tris": 1050,
+      "instances": 19,
+      "programs": 2,
+      "blits": 0,
+      "viewports": [
+       "1024x1024",
+       "640x360"
+      ],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 0.005915798611111111,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.12833333313465117,
+      "median": 0.10000000149011612,
+      "p95": 0.20000000298023224,
+      "min": 0,
+      "max": 0.3999999985098839
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 2.3283333332588274,
+      "median": 2.2000000029802322,
+      "p95": 3,
+      "min": 1.8999999985098839,
+      "max": 3
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 3.05,
+      "heapMbAfterFramesAndGc": 3.11,
+      "garbageKbPerFrame": 9.7,
+      "rawKbPerFrame": 11.1,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 0,
+      "windowKbPerFrame": 13.7,
+      "usedBytes": {
+       "afterGc": 3203172,
+       "beforeFrames": 3209704,
+       "afterFrames": 4049980,
+       "afterSecondGc": 3262120
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 527977,
+      "gzipBytes": 132445
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 527977,
+      "gzipBytes": 132445
+     },
+     "replay": {
+      "first": "lost:60:1800:9b693d58",
+      "second": "lost:60:1800:9b693d58",
+      "short": "playing:30:600:321a662f"
+     },
+     "state": "playing:30:600:321a662f",
+     "console": [],
+     "wallMs": 2199,
+     "ttffMs": {
+      "samples": [
+       96.80000000447035,
+       97.09999999403954,
+       93.29999999701977
+      ],
+      "median": 96.80000000447035
+     },
+     "build": {
+      "scene": "game-loop",
+      "lib": "three",
+      "buildMs": 877,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 527977,
+       "gzip": 132445,
+       "brotli": 109402,
+       "largestChunk": {
+        "path": "assets/index-C0IzB0TR.js",
+        "raw": 527977,
+        "gzip": 132445,
+        "brotli": 109402
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 272
+       }
+      ],
+      "assetBytes": 0,
+      "outDir": "/tmp/bench-after/work/dist/game-loop/three"
+     },
+     "requestCount": 2,
+     "requestBytes": 528249
+    },
+    "three-msaa": {
+     "perFrame": {
+      "draws": 19,
+      "tris": 1050,
+      "instances": 19,
+      "programs": 2,
+      "blits": 0,
+      "viewports": [
+       "1024x1024",
+       "640x360"
+      ],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 0.006323784722222222,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.11000000027318796,
+      "median": 0.10000000149011612,
+      "p95": 0.20000000298023224,
+      "min": 0,
+      "max": 0.5
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 2.975,
+      "median": 2.8000000044703484,
+      "p95": 3.7999999970197678,
+      "min": 2.5,
+      "max": 4.200000002980232
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 3.05,
+      "heapMbAfterFramesAndGc": 3.11,
+      "garbageKbPerFrame": 9.7,
+      "rawKbPerFrame": 11.1,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 0,
+      "windowKbPerFrame": 13.7,
+      "usedBytes": {
+       "afterGc": 3202952,
+       "beforeFrames": 3209492,
+       "afterFrames": 4050320,
+       "afterSecondGc": 3262100
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 527995,
+      "gzipBytes": 132457
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 527995,
+      "gzipBytes": 132457
+     },
+     "replay": {
+      "first": "lost:60:1800:9b693d58",
+      "second": "lost:60:1800:9b693d58",
+      "short": "playing:30:600:321a662f"
+     },
+     "state": "playing:30:600:321a662f",
+     "console": [],
+     "wallMs": 2335,
+     "ttffMs": {
+      "samples": [
+       99.19999999552965,
+       94.20000000298023,
+       98.20000000298023
+      ],
+      "median": 98.20000000298023
+     },
+     "build": {
+      "scene": "game-loop",
+      "lib": "three-msaa",
+      "buildMs": 837,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 527995,
+       "gzip": 132457,
+       "brotli": 109298,
+       "largestChunk": {
+        "path": "assets/index-BbO8jYzi.js",
+        "raw": 527995,
+        "gzip": 132457,
+        "brotli": 109298
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 277
+       }
+      ],
+      "assetBytes": 0,
+      "outDir": "/tmp/bench-after/work/dist/game-loop/three-msaa"
+     },
+     "requestCount": 2,
+     "requestBytes": 528272
+    },
+    "aura-auto": {
+     "perFrame": {
+      "draws": 20,
+      "tris": 3099,
+      "instances": 20,
+      "programs": 4,
+      "blits": 1,
+      "viewports": [
+       "640x360",
+       "2048x2048"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 0.002868923611111111,
+     "cpuMs": {
+      "n": 60,
+      "mean": 1.8250000004967053,
+      "median": 1.7999999970197678,
+      "p95": 2.6999999955296516,
+      "min": 1.5999999940395355,
+      "max": 2.899999998509884
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 37.25166666681568,
+      "median": 36.399999998509884,
+      "p95": 46.29999999701977,
+      "min": 35.20000000298023,
+      "max": 46.5
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 19.16,
+      "heapMbAfterFramesAndGc": 19.34,
+      "garbageKbPerFrame": 1066.1,
+      "rawKbPerFrame": 1067.5,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 24,
+      "windowKbPerFrame": 72.4,
+      "usedBytes": {
+       "afterGc": 20093388,
+       "beforeFrames": 20094124,
+       "afterFrames": 24543960,
+       "afterSecondGc": 20282332
+      }
+     },
+     "firstLoadJs": {
+      "files": 60,
+      "rawBytes": 8908592,
+      "gzipBytes": 2848542
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 9034850,
+      "gzipBytes": 2940654
+     },
+     "replay": {
+      "first": "lost:60:1800:9b693d58",
+      "second": "lost:60:1800:9b693d58",
+      "short": "playing:30:600:321a662f"
+     },
+     "state": "playing:30:600:321a662f",
+     "console": [],
+     "wallMs": 12861,
+     "ttffMs": {
+      "samples": [
+       877.6999999955297,
+       816.6000000014901,
+       835.8000000044703
+      ],
+      "median": 835.8000000044703
+     },
+     "build": {
+      "scene": "game-loop",
+      "lib": "aura-auto",
+      "buildMs": 8107,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11864678,
+       "gzip": 3822759,
+       "brotli": 3115402,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4728
+       }
+      ],
+      "assetBytes": 3194736,
+      "outDir": "/tmp/bench-after/work/dist/game-loop/aura-auto"
+     },
+     "requestCount": 62,
+     "requestBytes": 9039578
+    },
+    "aura-production": {
+     "perFrame": {
+      "draws": 20,
+      "tris": 3099,
+      "instances": 20,
+      "programs": 4,
+      "blits": 1,
+      "viewports": [
+       "640x360",
+       "2048x2048"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 0.002868923611111111,
+     "cpuMs": {
+      "n": 60,
+      "mean": 2.556666667262713,
+      "median": 2.5,
+      "p95": 3.5999999940395355,
+      "min": 1.6999999955296516,
+      "max": 7.100000001490116
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 40.3733333333085,
+      "median": 38.899999998509884,
+      "p95": 50,
+      "min": 36.900000005960464,
+      "max": 50.600000001490116
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 19.15,
+      "heapMbAfterFramesAndGc": 19.33,
+      "garbageKbPerFrame": 1063.3,
+      "rawKbPerFrame": 1064.7,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 24,
+      "windowKbPerFrame": 26.8,
+      "usedBytes": {
+       "afterGc": 20080100,
+       "beforeFrames": 20080836,
+       "afterFrames": 21727992,
+       "afterSecondGc": 20268308
+      }
+     },
+     "firstLoadJs": {
+      "files": 60,
+      "rawBytes": 8908613,
+      "gzipBytes": 2848548
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 9034871,
+      "gzipBytes": 2940660
+     },
+     "replay": {
+      "first": "lost:60:1800:9b693d58",
+      "second": "lost:60:1800:9b693d58",
+      "short": "playing:30:600:321a662f"
+     },
+     "state": "playing:30:600:321a662f",
+     "console": [],
+     "wallMs": 12886,
+     "ttffMs": {
+      "samples": [
+       836.8999999985099,
+       846.4000000059605,
+       838.1999999955297
+      ],
+      "median": 838.1999999955297
+     },
+     "build": {
+      "scene": "game-loop",
+      "lib": "aura-production",
+      "buildMs": 8623,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11864699,
+       "gzip": 3822765,
+       "brotli": 3115304,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4728
+       }
+      ],
+      "assetBytes": 3194736,
+      "outDir": "/tmp/bench-after/work/dist/game-loop/aura-production"
+     },
+     "requestCount": 62,
+     "requestBytes": 9039599
+    }
+   }
+  },
+  "shader-water": {
+   "scene": "shader-water",
+   "generatedUtc": "2026-11-30T16:53:07.119Z",
+   "frames": 60,
+   "coldLoads": 3,
+   "plan": {
+    "loads": 3,
+    "warmA": 19,
+    "gapB": 59,
+    "measure": 60
+   },
+   "env": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "vendor": "Google Inc. (Google)",
+    "ua": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/147.0.7727.15 Safari/537.36",
+    "hardwareConcurrency": 64
+   },
+   "cpuCount": 64,
+   "installed": {
+    "vite": "7.3.2",
+    "aura": "workspace 5.7.2 (sources, vite alias build)",
+    "three": "0.187.0",
+    "gitSha": "7973e4b10168800145f621a7b8cb157d458d91f2"
+   },
+   "correctness": {
+    "jsdFrame25": 0.07989017269198331,
+    "jsdFrame85": 0.08581833525707344,
+    "meanLuma": {
+     "three": [
+      175.15956973165376,
+      174.80413194864397
+     ],
+     "aura": [
+      160.0325193237217,
+      159.47218778551317
+     ]
+    },
+    "meanLumaDeltaFrame25": 15.127050407932074,
+    "meanLumaDeltaFrame85": 15.3319441631308,
+    "std": {
+     "three": [
+      39.483253219050226,
+      38.944258323224744
+     ],
+     "aura": [
+      46.032641599855225,
+      45.66837341922084
+     ]
+    },
+    "meanAbsLumaDiffFrame25": 16.510060763888887,
+    "gainMatched": {
+     "gain": 1.0945248532726797,
+     "jsdFrame25": 0.07893656030227547,
+     "meanAbsLumaDiffFrame25": 10.937708333333333
+    }
+   },
+   "imageVsThreeMsaa": {
+    "three": {
+     "rmseA": 0.0044312312599176455,
+     "rmseB": 0.004407708132589619,
+     "meanLuma": [
+      175.15956973165376,
+      174.80413194864397
+     ],
+     "threeMsaaMeanLuma": [
+      175.17373413443158,
+      174.8309884660047
+     ]
+    },
+    "aura-auto": {
+     "rmseA": 0.07255574553831523,
+     "rmseB": 0.07311393876247235,
+     "meanLuma": [
+      160.0325193237217,
+      159.47218778551317
+     ],
+     "threeMsaaMeanLuma": [
+      175.17373413443158,
+      174.8309884660047
+     ]
+    },
+    "aura-production": {
+     "rmseA": 0.07255574553831523,
+     "rmseB": 0.07311393876247235,
+     "meanLuma": [
+      160.0325193237217,
+      159.47218778551317
+     ],
+     "threeMsaaMeanLuma": [
+      175.17373413443158,
+      174.8309884660047
+     ]
+    }
+   },
+   "results": {
+    "three": {
+     "perFrame": {
+      "draws": 4,
+      "tris": 19394,
+      "instances": 4,
+      "programs": 4,
+      "blits": 0,
+      "viewports": [],
+      "msaaTargets": []
+     },
+     "temporalDiffMeanLuma": 10.751176215277777,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.08166666676600774,
+      "median": 0.10000000149011612,
+      "p95": 0.19999999552965164,
+      "min": 0,
+      "max": 0.5
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 12.471666666616995,
+      "median": 12.399999998509884,
+      "p95": 13.100000001490116,
+      "min": 11.799999997019768,
+      "max": 13.399999998509884
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 2.92,
+      "heapMbAfterFramesAndGc": 3.01,
+      "garbageKbPerFrame": 1.5,
+      "rawKbPerFrame": 3,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 0,
+      "windowKbPerFrame": 6.9,
+      "usedBytes": {
+       "afterGc": 3063148,
+       "beforeFrames": 3063572,
+       "afterFrames": 3486576,
+       "afterSecondGc": 3151660
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 532941,
+      "gzipBytes": 133421
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 532941,
+      "gzipBytes": 133421
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 4360,
+     "ttffMs": {
+      "samples": [
+       139.19999999552965,
+       123.90000000596046,
+       129.09999999403954
+      ],
+      "median": 129.09999999403954
+     },
+     "build": {
+      "scene": "shader-water",
+      "lib": "three",
+      "buildMs": 846,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 532941,
+       "gzip": 133421,
+       "brotli": 109866,
+       "largestChunk": {
+        "path": "assets/index-fUUVyiFN.js",
+        "raw": 532941,
+        "gzip": 133421,
+        "brotli": 109866
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 275
+       }
+      ],
+      "assetBytes": 0,
+      "outDir": "/tmp/bench-after/work/dist/shader-water/three"
+     },
+     "requestCount": 2,
+     "requestBytes": 533216
+    },
+    "three-msaa": {
+     "perFrame": {
+      "draws": 4,
+      "tris": 19394,
+      "instances": 4,
+      "programs": 4,
+      "blits": 2,
+      "viewports": [],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 33190 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 10.71033420138889,
+     "cpuMs": {
+      "n": 60,
+      "mean": 0.09166666654249032,
+      "median": 0.10000000149011612,
+      "p95": 0.20000000298023224,
+      "min": 0,
+      "max": 0.5
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 42.956666666517656,
+      "median": 41.899999998509884,
+      "p95": 49.599999994039536,
+      "min": 41.100000001490116,
+      "max": 71.39999999850988
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 2.93,
+      "heapMbAfterFramesAndGc": 3.02,
+      "garbageKbPerFrame": 1.7,
+      "rawKbPerFrame": 3.1,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 0,
+      "windowKbPerFrame": 7.1,
+      "usedBytes": {
+       "afterGc": 3068560,
+       "beforeFrames": 3068984,
+       "afterFrames": 3505292,
+       "afterSecondGc": 3163032
+      }
+     },
+     "firstLoadJs": {
+      "files": 1,
+      "rawBytes": 532982,
+      "gzipBytes": 133437
+     },
+     "sessionJs": {
+      "files": 1,
+      "rawBytes": 532982,
+      "gzipBytes": 133437
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 11079,
+     "ttffMs": {
+      "samples": [
+       203.5,
+       192.10000000149012,
+       184.5
+      ],
+      "median": 192.10000000149012
+     },
+     "build": {
+      "scene": "shader-water",
+      "lib": "three-msaa",
+      "buildMs": 838,
+      "bundle": {
+       "jsFiles": 1,
+       "raw": 532982,
+       "gzip": 133437,
+       "brotli": 109885,
+       "largestChunk": {
+        "path": "assets/index-BI_Y_d9o.js",
+        "raw": 532982,
+        "gzip": 133437,
+        "brotli": 109885
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "index.html",
+        "size": 280
+       }
+      ],
+      "assetBytes": 0,
+      "outDir": "/tmp/bench-after/work/dist/shader-water/three-msaa"
+     },
+     "requestCount": 2,
+     "requestBytes": 533262
+    },
+    "aura-auto": {
+     "perFrame": {
+      "draws": 4,
+      "tris": 19458,
+      "instances": 4,
+      "programs": 4,
+      "blits": 1,
+      "viewports": [
+       "640x360"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 12.207677951388888,
+     "cpuMs": {
+      "n": 60,
+      "mean": 1.341666666418314,
+      "median": 1.2000000029802322,
+      "p95": 2.100000001490116,
+      "min": 1,
+      "max": 2.7000000029802322
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 27.234999999776484,
+      "median": 26.299999997019768,
+      "p95": 36.100000001490116,
+      "min": 24.899999998509884,
+      "max": 47.5
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 16.42,
+      "heapMbAfterFramesAndGc": 16.74,
+      "garbageKbPerFrame": 270.7,
+      "rawKbPerFrame": 272.2,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 11,
+      "windowKbPerFrame": 23.3,
+      "usedBytes": {
+       "afterGc": 17216124,
+       "beforeFrames": 17216844,
+       "afterFrames": 18650444,
+       "afterSecondGc": 17551344
+      }
+     },
+     "firstLoadJs": {
+      "files": 60,
+      "rawBytes": 8902307,
+      "gzipBytes": 2845803
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 9133145,
+      "gzipBytes": 3018586
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 8837,
+     "ttffMs": {
+      "samples": [
+       460.19999999552965,
+       454.29999999701977,
+       444.79999999701977
+      ],
+      "median": 454.29999999701977
+     },
+     "build": {
+      "scene": "shader-water",
+      "lib": "aura-auto",
+      "buildMs": 8240,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11858365,
+       "gzip": 3820020,
+       "brotli": 3112819,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4731
+       }
+      ],
+      "assetBytes": 3194736,
+      "outDir": "/tmp/bench-after/work/dist/shader-water/aura-auto"
+     },
+     "requestCount": 62,
+     "requestBytes": 9137876
+    },
+    "aura-production": {
+     "perFrame": {
+      "draws": 4,
+      "tris": 19458,
+      "instances": 4,
+      "programs": 4,
+      "blits": 1,
+      "viewports": [
+       "640x360"
+      ],
+      "msaaTargets": [
+       "4x 34842 640x360",
+       "4x 35056 640x360"
+      ]
+     },
+     "temporalDiffMeanLuma": 12.207677951388888,
+     "cpuMs": {
+      "n": 60,
+      "mean": 1.125,
+      "median": 1.1000000014901161,
+      "p95": 1.4000000059604645,
+      "min": 0.8999999985098839,
+      "max": 2.0999999940395355
+     },
+     "totalMs": {
+      "n": 60,
+      "mean": 26.185000000024836,
+      "median": 26.19999999552965,
+      "p95": 27.299999997019768,
+      "min": 24.100000001490116,
+      "max": 28.100000001490116
+     },
+     "memory": {
+      "frames": 60,
+      "heapMbAfterGc": 16.41,
+      "heapMbAfterFramesAndGc": 16.73,
+      "garbageKbPerFrame": 269.9,
+      "rawKbPerFrame": 271.3,
+      "harnessKbPerCall": 1.4,
+      "collectionsDuringRun": 15,
+      "windowKbPerFrame": 36.1,
+      "usedBytes": {
+       "afterGc": 17208224,
+       "beforeFrames": 17208944,
+       "afterFrames": 19429092,
+       "afterSecondGc": 17543316
+      }
+     },
+     "firstLoadJs": {
+      "files": 60,
+      "rawBytes": 8902328,
+      "gzipBytes": 2845811
+     },
+     "sessionJs": {
+      "files": 61,
+      "rawBytes": 9133166,
+      "gzipBytes": 3018594
+     },
+     "replay": null,
+     "state": null,
+     "console": [],
+     "wallMs": 8711,
+     "ttffMs": {
+      "samples": [
+       458.80000000447035,
+       444.59999999403954,
+       451
+      ],
+      "median": 451
+     },
+     "build": {
+      "scene": "shader-water",
+      "lib": "aura-production",
+      "buildMs": 8282,
+      "bundle": {
+       "jsFiles": 108,
+       "raw": 11858386,
+       "gzip": 3820028,
+       "brotli": 3112957,
+       "largestChunk": {
+        "path": "assets/rapier-D-C8NsC4.js",
+        "raw": 2855116,
+        "gzip": 1077405,
+        "brotli": 796053
+       }
+      },
+      "nonJsFiles": [
+       {
+        "path": "assets/LICENSE-BD3GYSR2.txt",
+        "size": 11357
+       },
+       {
+        "path": "assets/LICENSE-BTMXvUiy.txt",
+        "size": 13898
+       },
+       {
+        "path": "assets/aura-vfx-1k-DBnuM0MQ.png",
+        "size": 262110
+       },
+       {
+        "path": "assets/aura-vfx-2k-qgjwMrRl.png",
+        "size": 772158
+       },
+       {
+        "path": "assets/basis_transcoder-VXdx5NbI.wasm",
+        "size": 527333
+       },
+       {
+        "path": "assets/draco_decoder-Z1_iN-Ht.wasm",
+        "size": 192420
+       },
+       {
+        "path": "assets/humanoid-fixture-CNkOLTHg.glb",
+        "size": 2160468
+       },
+       {
+        "path": "assets/meshopt_decoder-dIc9jWvm.cjs",
+        "size": 29400
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE-zstd.txt",
+        "size": 1530
+       },
+       {
+        "path": "aura-decoders/basis/LICENSE.txt",
+        "size": 11357
+       },
+       {
+        "path": "aura-decoders/basis/README.md",
+        "size": 1980
+       },
+       {
+        "path": "aura-decoders/basis/basis_transcoder.wasm",
+        "size": 527333
+       },
+       {
+        "path": "aura-decoders/draco/LICENSE.txt",
+        "size": 13898
+       },
+       {
+        "path": "aura-decoders/draco/README.md",
+        "size": 1933
+       },
+       {
+        "path": "aura-decoders/draco/draco_decoder.wasm",
+        "size": 192420
+       },
+       {
+        "path": "aura-decoders/meshopt/LICENSE.txt",
+        "size": 1079
+       },
+       {
+        "path": "aura-decoders/meshopt/README.md",
+        "size": 1960
+       },
+       {
+        "path": "aura-decoders/meshopt/meshopt_decoder.cjs",
+        "size": 29400
+       },
+       {
+        "path": "index.html",
+        "size": 4731
+       }
+      ],
+      "assetBytes": 3194736,
+      "outDir": "/tmp/bench-after/work/dist/shader-water/aura-production"
+     },
+     "requestCount": 62,
+     "requestBytes": 9137897
+    }
+   }
+  }
+ },
+ "rows": [
+  {
+   "scene": "baseline",
+   "arm": "three",
+   "frameMs": 0.29999999701976776,
+   "frameP95Ms": 0.3999999985098839,
+   "cpuMs": 0,
+   "firstFrameMs": 60.79999999701977,
+   "draws": 1,
+   "triangles": 12,
+   "heapMbAfterGc": 2.58,
+   "garbageKbPerFrame": 7.6,
+   "windowKbPerFrame": 9.7,
+   "firstLoadJsGzipBytes": 129555,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 129555,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.0038718164139771747,
+    0.003968147151214265
+   ],
+   "meanLuma": [
+    2.8583275060762223,
+    3.3259425260412243
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "baseline",
+   "arm": "three-msaa",
+   "frameMs": 0.6000000014901161,
+   "frameP95Ms": 0.7000000029802322,
+   "cpuMs": 0,
+   "firstFrameMs": 68,
+   "draws": 1,
+   "triangles": 12,
+   "heapMbAfterGc": 2.58,
+   "garbageKbPerFrame": 7.6,
+   "windowKbPerFrame": 9.7,
+   "firstLoadJsGzipBytes": 129567,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 129567,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    2.8553391215276256,
+    3.3274588958329083
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "baseline",
+   "arm": "aura-auto",
+   "frameMs": 3.399999998509884,
+   "frameP95Ms": 4.299999997019768,
+   "cpuMs": 0.8999999985098839,
+   "firstFrameMs": 470,
+   "draws": 1,
+   "triangles": 12,
+   "heapMbAfterGc": 15.26,
+   "garbageKbPerFrame": 208.8,
+   "windowKbPerFrame": 34.9,
+   "firstLoadJsGzipBytes": 2844414,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 2936526,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.012397617615656432,
+    0.013382930676424076
+   ],
+   "meanLuma": [
+    2.508400158853999,
+    2.924694690972293
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "baseline",
+   "arm": "aura-production",
+   "frameMs": 22.700000002980232,
+   "frameP95Ms": 25,
+   "cpuMs": 1.8999999985098839,
+   "firstFrameMs": 531.8000000044703,
+   "draws": 2,
+   "triangles": 13,
+   "heapMbAfterGc": 16.22,
+   "garbageKbPerFrame": 252.6,
+   "windowKbPerFrame": 43,
+   "firstLoadJsGzipBytes": 2844420,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 2936532,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.01255081374474874,
+    0.013538502038892937
+   ],
+   "meanLuma": [
+    2.5206310390623443,
+    2.9377514088542442
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "pbr-viewer",
+   "arm": "three",
+   "frameMs": 22.899999998509884,
+   "frameP95Ms": 24.299999997019768,
+   "cpuMs": 0.20000000298023224,
+   "firstFrameMs": 911.2999999970198,
+   "draws": 25,
+   "triangles": 7264,
+   "heapMbAfterGc": 4.07,
+   "garbageKbPerFrame": 14.7,
+   "windowKbPerFrame": 4.9,
+   "firstLoadJsGzipBytes": 169885,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 169885,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.013099639505113597,
+    0.013099639505113597
+   ],
+   "meanLuma": [
+    60.809063303673284,
+    60.809063303673284
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "pbr-viewer",
+   "arm": "three-msaa",
+   "frameMs": 50.100000001490116,
+   "frameP95Ms": 56.19999999552965,
+   "cpuMs": 0.5,
+   "firstFrameMs": 1306.6000000014901,
+   "draws": 25,
+   "triangles": 7264,
+   "heapMbAfterGc": 4.08,
+   "garbageKbPerFrame": 14.9,
+   "windowKbPerFrame": 5.2,
+   "firstLoadJsGzipBytes": 169906,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 169906,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    60.816467616173554,
+    60.816467616173554
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "pbr-viewer",
+   "arm": "aura-auto",
+   "frameMs": 59.70000000298023,
+   "frameP95Ms": 66,
+   "cpuMs": 3.399999998509884,
+   "firstFrameMs": 3236.10000000149,
+   "draws": 27,
+   "triangles": 7266,
+   "heapMbAfterGc": 21.68,
+   "garbageKbPerFrame": 631.8,
+   "windowKbPerFrame": 74.5,
+   "firstLoadJsGzipBytes": 2856771,
+   "firstLoadJsFiles": 61,
+   "sessionJsGzipBytes": 2856771,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.07482257181610723,
+    0.07482257181610723
+   ],
+   "meanLuma": [
+    59.71777560227962,
+    59.71777560227962
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "pbr-viewer",
+   "arm": "aura-production",
+   "frameMs": 65.80000000447035,
+   "frameP95Ms": 73.39999999850988,
+   "cpuMs": 3.100000001490116,
+   "firstFrameMs": 3350.2000000029802,
+   "draws": 35,
+   "triangles": 7274,
+   "heapMbAfterGc": 21.68,
+   "garbageKbPerFrame": 630.8,
+   "windowKbPerFrame": 74.1,
+   "firstLoadJsGzipBytes": 2856777,
+   "firstLoadJsFiles": 61,
+   "sessionJsGzipBytes": 2856777,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.07482269120625261,
+    0.07482269120625261
+   ],
+   "meanLuma": [
+    59.71777154585602,
+    59.71777154585602
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "forest",
+   "arm": "three",
+   "frameMs": 426.1000000014901,
+   "frameP95Ms": 453,
+   "cpuMs": 0.6000000014901161,
+   "firstFrameMs": 578.7999999970198,
+   "draws": 7,
+   "triangles": 1168002,
+   "heapMbAfterGc": 3.1,
+   "garbageKbPerFrame": 41.6,
+   "windowKbPerFrame": 42.3,
+   "firstLoadJsGzipBytes": 132755,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 132755,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.01664269095479827,
+    0.01667231724773614
+   ],
+   "meanLuma": [
+    146.96892521267912,
+    147.13254920313307
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "forest",
+   "arm": "three-msaa",
+   "frameMs": 476.1000000014901,
+   "frameP95Ms": 498.79999999701977,
+   "cpuMs": 0.6000000014901161,
+   "firstFrameMs": 668.7000000029802,
+   "draws": 7,
+   "triangles": 1168002,
+   "heapMbAfterGc": 3.09,
+   "garbageKbPerFrame": 41.6,
+   "windowKbPerFrame": 42.4,
+   "firstLoadJsGzipBytes": 132767,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 132767,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    147.01099842535248,
+    147.16977546268424
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "forest",
+   "arm": "aura-auto",
+   "frameMs": 697.2999999970198,
+   "frameP95Ms": 709.1000000014901,
+   "cpuMs": 10.899999998509884,
+   "firstFrameMs": 2867.2999999970198,
+   "draws": 287,
+   "triangles": 894121,
+   "heapMbAfterGc": 21.76,
+   "garbageKbPerFrame": 1072.1,
+   "windowKbPerFrame": 188.8,
+   "firstLoadJsGzipBytes": 2850944,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 2943056,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.05531370849959198,
+    0.0550945210887254
+   ],
+   "meanLuma": [
+    154.54334510594765,
+    154.66653531601702
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "forest",
+   "arm": "aura-production",
+   "frameMs": 676.3999999985099,
+   "frameP95Ms": 696.3999999985099,
+   "cpuMs": 10.699999995529652,
+   "firstFrameMs": 2788.1999999955297,
+   "draws": 287,
+   "triangles": 894121,
+   "heapMbAfterGc": 21.75,
+   "garbageKbPerFrame": 1086.1,
+   "windowKbPerFrame": 165.7,
+   "firstLoadJsGzipBytes": 2850951,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 2943063,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.05531370849959198,
+    0.0550945210887254
+   ],
+   "meanLuma": [
+    154.54334510594765,
+    154.66653531601702
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "skinned-character",
+   "arm": "three",
+   "frameMs": 4.9000000059604645,
+   "frameP95Ms": 5.9000000059604645,
+   "cpuMs": 0.10000000149011612,
+   "firstFrameMs": 324,
+   "draws": 5,
+   "triangles": 22754,
+   "heapMbAfterGc": 4.62,
+   "garbageKbPerFrame": 12.6,
+   "windowKbPerFrame": 3.3,
+   "firstLoadJsGzipBytes": 162617,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 162617,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.007143018289376802,
+    0.00714100738448866
+   ],
+   "meanLuma": [
+    141.8989450992661,
+    143.48098436413935
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "skinned-character",
+   "arm": "three-msaa",
+   "frameMs": 8.300000004470348,
+   "frameP95Ms": 8.899999998509884,
+   "cpuMs": 0.20000000298023224,
+   "firstFrameMs": 319,
+   "draws": 5,
+   "triangles": 22754,
+   "heapMbAfterGc": 4.62,
+   "garbageKbPerFrame": 12.6,
+   "windowKbPerFrame": 3.3,
+   "firstLoadJsGzipBytes": 162630,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 162630,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    141.89811914353686,
+    143.4830490585837
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "skinned-character",
+   "arm": "aura-auto",
+   "frameMs": 51.79999999701977,
+   "frameP95Ms": 55.399999998509884,
+   "cpuMs": 3.7000000029802322,
+   "firstFrameMs": 1172.2999999970198,
+   "draws": 6,
+   "triangles": 22755,
+   "heapMbAfterGc": 34.65,
+   "garbageKbPerFrame": 1047.2,
+   "windowKbPerFrame": 68.1,
+   "firstLoadJsGzipBytes": 2867335,
+   "firstLoadJsFiles": 65,
+   "sessionJsGzipBytes": 2959447,
+   "sessionJsFiles": 66,
+   "rmseVsThreeMsaa": [
+    0.033778868863388434,
+    0.03472997894917531
+   ],
+   "meanLuma": [
+    141.88824722878806,
+    143.38798155253673
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "skinned-character",
+   "arm": "aura-production",
+   "frameMs": 58,
+   "frameP95Ms": 61.600000001490116,
+   "cpuMs": 4,
+   "firstFrameMs": 1125.1000000014901,
+   "draws": 10,
+   "triangles": 45507,
+   "heapMbAfterGc": 34.71,
+   "garbageKbPerFrame": 1103.9,
+   "windowKbPerFrame": 69.8,
+   "firstLoadJsGzipBytes": 2867341,
+   "firstLoadJsFiles": 65,
+   "sessionJsGzipBytes": 2959453,
+   "sessionJsFiles": 66,
+   "rmseVsThreeMsaa": [
+    0.033778868863388434,
+    0.03472997894917531
+   ],
+   "meanLuma": [
+    141.88824722878806,
+    143.38798155253673
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "game-loop",
+   "arm": "three",
+   "frameMs": 2.2000000029802322,
+   "frameP95Ms": 3,
+   "cpuMs": 0.10000000149011612,
+   "firstFrameMs": 96.80000000447035,
+   "draws": 19,
+   "triangles": 1050,
+   "heapMbAfterGc": 3.05,
+   "garbageKbPerFrame": 9.7,
+   "windowKbPerFrame": 13.7,
+   "firstLoadJsGzipBytes": 132445,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 132445,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.0073109275372552265,
+    0.007327968364599547
+   ],
+   "meanLuma": [
+    58.746137750010035,
+    58.74621765278778
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "game-loop",
+   "arm": "three-msaa",
+   "frameMs": 2.8000000044703484,
+   "frameP95Ms": 3.7999999970197678,
+   "cpuMs": 0.10000000149011612,
+   "firstFrameMs": 98.20000000298023,
+   "draws": 19,
+   "triangles": 1050,
+   "heapMbAfterGc": 3.05,
+   "garbageKbPerFrame": 9.7,
+   "windowKbPerFrame": 13.7,
+   "firstLoadJsGzipBytes": 132457,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 132457,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    58.77275679601705,
+    58.77251677691984
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "game-loop",
+   "arm": "aura-auto",
+   "frameMs": 36.399999998509884,
+   "frameP95Ms": 46.29999999701977,
+   "cpuMs": 1.7999999970197678,
+   "firstFrameMs": 835.8000000044703,
+   "draws": 20,
+   "triangles": 3099,
+   "heapMbAfterGc": 19.16,
+   "garbageKbPerFrame": 1066.1,
+   "windowKbPerFrame": 72.4,
+   "firstLoadJsGzipBytes": 2848542,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 2940654,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.03588133540528807,
+    0.03588323403821385
+   ],
+   "meanLuma": [
+    63.51794900518079,
+    63.51760571438219
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "game-loop",
+   "arm": "aura-production",
+   "frameMs": 38.899999998509884,
+   "frameP95Ms": 50,
+   "cpuMs": 2.5,
+   "firstFrameMs": 838.1999999955297,
+   "draws": 20,
+   "triangles": 3099,
+   "heapMbAfterGc": 19.15,
+   "garbageKbPerFrame": 1063.3,
+   "windowKbPerFrame": 26.8,
+   "firstLoadJsGzipBytes": 2848548,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 2940660,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.03588133540528807,
+    0.03588323403821385
+   ],
+   "meanLuma": [
+    63.51794900518079,
+    63.51760571438219
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "shader-water",
+   "arm": "three",
+   "frameMs": 12.399999998509884,
+   "frameP95Ms": 13.100000001490116,
+   "cpuMs": 0.10000000149011612,
+   "firstFrameMs": 129.09999999403954,
+   "draws": 4,
+   "triangles": 19394,
+   "heapMbAfterGc": 2.92,
+   "garbageKbPerFrame": 1.5,
+   "windowKbPerFrame": 6.9,
+   "firstLoadJsGzipBytes": 133421,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 133421,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": [
+    0.0044312312599176455,
+    0.004407708132589619
+   ],
+   "meanLuma": [
+    175.15956973165376,
+    174.80413194864397
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "shader-water",
+   "arm": "three-msaa",
+   "frameMs": 41.899999998509884,
+   "frameP95Ms": 49.599999994039536,
+   "cpuMs": 0.10000000149011612,
+   "firstFrameMs": 192.10000000149012,
+   "draws": 4,
+   "triangles": 19394,
+   "heapMbAfterGc": 2.93,
+   "garbageKbPerFrame": 1.7,
+   "windowKbPerFrame": 7.1,
+   "firstLoadJsGzipBytes": 133437,
+   "firstLoadJsFiles": 1,
+   "sessionJsGzipBytes": 133437,
+   "sessionJsFiles": 1,
+   "rmseVsThreeMsaa": null,
+   "meanLuma": [
+    175.17373413443158,
+    174.8309884660047
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "shader-water",
+   "arm": "aura-auto",
+   "frameMs": 26.299999997019768,
+   "frameP95Ms": 36.100000001490116,
+   "cpuMs": 1.2000000029802322,
+   "firstFrameMs": 454.29999999701977,
+   "draws": 4,
+   "triangles": 19458,
+   "heapMbAfterGc": 16.42,
+   "garbageKbPerFrame": 270.7,
+   "windowKbPerFrame": 23.3,
+   "firstLoadJsGzipBytes": 2845803,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 3018586,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.07255574553831523,
+    0.07311393876247235
+   ],
+   "meanLuma": [
+    160.0325193237217,
+    159.47218778551317
+   ],
+   "consoleMessages": 0
+  },
+  {
+   "scene": "shader-water",
+   "arm": "aura-production",
+   "frameMs": 26.19999999552965,
+   "frameP95Ms": 27.299999997019768,
+   "cpuMs": 1.1000000014901161,
+   "firstFrameMs": 451,
+   "draws": 4,
+   "triangles": 19458,
+   "heapMbAfterGc": 16.41,
+   "garbageKbPerFrame": 269.9,
+   "windowKbPerFrame": 36.1,
+   "firstLoadJsGzipBytes": 2845811,
+   "firstLoadJsFiles": 60,
+   "sessionJsGzipBytes": 3018594,
+   "sessionJsFiles": 61,
+   "rmseVsThreeMsaa": [
+    0.07255574553831523,
+    0.07311393876247235
+   ],
+   "meanLuma": [
+    160.0325193237217,
+    159.47218778551317
+   ],
+   "consoleMessages": 0
+  }
+ ]
+}
