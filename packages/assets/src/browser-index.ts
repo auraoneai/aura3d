@@ -262,3 +262,5 @@ export type {
 } from "./GLTFCompressionDecoders";
 export { GLTFSharedTextureCache } from "./GLTFSharedTextureCache.js";
 export type { GLTFSharedTextureLease } from "./GLTFSharedTextureCache.js";
+// URL and text helpers for custom loaders (three.js LoaderUtils); see docs/api/parity-loading.md.
+export { loaderUtils } from "./LoaderUtils";

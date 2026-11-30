@@ -349,3 +349,5 @@ export { exportSTL } from "./exporters/STLExporter.js";
 export type { STLExportOptions } from "./exporters/STLExporter.js";
 export { FormatRegistry, createDefaultFormatRegistry, createGLTFFormatAdapter } from "./FormatRegistry.js";
 export type { FormatAdapter, RegisteredFormatAsset, FormatMetadata, FormatSelection } from "./FormatRegistry.js";
+// URL and text helpers for custom loaders (three.js LoaderUtils); see docs/api/parity-loading.md.
+export { loaderUtils } from "./LoaderUtils";

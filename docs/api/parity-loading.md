@@ -311,3 +311,31 @@ Supported layout: `FORMAT=32-bit_rle_rgbe` with a `-Y height +X width` resolutio
 - Unit: `tests/unit/loading/hdr-texture-url.test.ts` (10 tests): half-float encoding against an independent decoder; decode of a 2x2 file to the exact linear values (including 4, 2, 1) with the bottom row first; rejection of non-Radiance bytes; `texture.load` of a `.hdr` URL; the URL form of `environments.hdri`, its format rules, the reflection URL, and the unchanged typed form.
 - Rendered, software WebGL2: `tests/browser/parity-loading-hdr.spec.ts` (2 tests). A `.hdr` URL holding the uniform colour (4, 2, 1) loads to an `rgba16f` texture; uploaded to the GPU and read back through a float framebuffer, the pixel is exactly (4, 2, 1, 1). A white rough sphere lit only by `environments.hdri({ url })` takes the colour of the image: centre pixel (248, 75, 65) under a red image and (68, 54, 228) under a blue one, with `hdriStatus: "ready"` and `iblPixelBacked: true`.
 - Not verified: WebGPU; a real GPU; an `.exr` URL through `environments.hdri({ url })` in a browser; a `-Y`/`-X` flipped or XYZE Radiance file (rejected, not decoded).
+
+## URL and text helpers for custom loaders: `loaderUtils`
+
+three.js: `LoaderUtils.extractUrlBase`, `LoaderUtils.resolveURL`, `LoaderUtils.decodeText`.
+
+Pure functions for code that writes its own loader. They do no fetching and hold no state.
+
+```ts
+import { loaderUtils } from "@aura3d/assets";
+
+const documentUrl = "https://cdn.example.com/models/robot.gltf?v=2";
+const base = loaderUtils.extractUrlBase(documentUrl);            // "https://cdn.example.com/models/"
+const bufferUrl = loaderUtils.resolveUrl("robot.bin", base);     // "https://cdn.example.com/models/robot.bin"
+const sharedUrl = loaderUtils.resolveUrl("/shared/env.hdr", base); // "https://cdn.example.com/shared/env.hdr"
+
+const response = await fetch(documentUrl);
+const json = JSON.parse(loaderUtils.decodeText(await response.arrayBuffer()));
+```
+
+| Function | Behaviour |
+| --- | --- |
+| `extractUrlBase(url)` | Everything up to and including the last `/` of the path. A query string or fragment is ignored. A URL with no `/` gives `"./"`. |
+| `resolveUrl(url, basePath)` | Absolute (`https://`, `//host`), `data:` and `blob:` URLs are returned unchanged. A root-relative URL is joined to the origin of an http(s) `basePath`. Anything else is appended to `basePath`. An empty URL gives `""`. |
+| `decodeText(bytes)` | UTF-8 decode of an `ArrayBuffer` or any typed-array or `DataView` window. A byte-order mark is dropped; invalid bytes become U+FFFD. |
+
+One difference from three.js: with a `basePath` that is not an http(s) URL, a root-relative URL is returned as it is (`"/shared/env.hdr"`). three.js prepends the base path there and produces `"/models//shared/env.hdr"`.
+
+Verified by `tests/unit/loading/loader-utils.test.ts` (8 tests). No rendering is involved.
