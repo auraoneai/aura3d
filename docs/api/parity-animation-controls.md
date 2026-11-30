@@ -290,6 +290,51 @@ import { MapControls } from "@aura3d/controls";
 const map = new MapControls(createSceneCameraControlAdapter(camera), { element: canvas });
 ```
 
+## Cameras
+
+### Zoom and view helpers on the perspective camera
+
+`zoom` magnifies the picture without changing the field of view you set. The helpers report what
+the current projection really shows, including zoom, lens shift and a view offset.
+
+```ts
+import { PerspectiveCamera } from "@aura3d/scene";
+
+const lens = new PerspectiveCamera({ fovYRadians: Math.PI / 2, aspect: 2, zoom: 2 });
+
+lens.getEffectiveFOV();               // 2 * atan(0.5): the field of view after zoom
+const [width, height] = lens.getViewSize(5);   // size of the visible rectangle 5 units ahead
+const { min, max } = lens.getViewBounds(5);    // its corners, in the camera's own space
+
+lens.zoom = 1;                        // change it later, then refresh the matrices
+lens.updateCameraMatrices();
+```
+
+Film gauge, focal length, lens shift and view offsets are unchanged: `getFilmWidth()`,
+`getFilmHeight()`, `getFocalLength()`, `setFocalLength(mm)`, `setViewOffset(...)`,
+`clearViewOffset()`. The orthographic camera already had `zoom`.
+
+### Frame a rectangle (portals, mirrors, screens)
+
+`frameCorners` aims a camera so its picture is exactly a world-space rectangle seen from the
+camera's position. The camera turns to face the rectangle and gets an off-axis projection.
+
+```ts
+import { createCornerFramedCamera, frameCorners } from "@aura3d/scene";
+
+const portalCamera = createCornerFramedCamera({ near: 0.05, far: 100 });
+portalCamera.transform.setPosition(0.7, 1.6, 3);
+
+// Bottom-left, bottom-right and top-left corners of the portal, in world space.
+frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0]);
+
+// Pass true to put the near plane on the rectangle, so nothing in front of the portal is drawn.
+frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], true);
+```
+
+Call it again whenever the viewer or the rectangle moves. The corners must wind
+counter-clockwise as seen from the camera.
+
 ## Writing a control
 
 `Controls` is the base class: the controlled `object`, the `domElement`, an `enabled` switch,

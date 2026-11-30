@@ -88,3 +88,31 @@ Defaults that differ from three.js are kept so existing scenes do not move: the 
 is `0.37 * Math.PI` (three.js: `Math.PI`), the default pan plane is world XY (three.js: the screen
 plane, here `panMode: "screen"`), and `MapControls` uses two fingers to dolly and pan (three.js:
 dolly and rotate, here `touches.two = "dolly-rotate"`).
+
+## Perspective camera zoom and view helpers
+
+`PerspectiveCamera` from `@aura3d/scene` has a `zoom` option and property (default 1, so existing
+cameras are unchanged), and `getEffectiveFOV()`, `getViewBounds(distance)` and
+`getViewSize(distance)`. Before, a zoom had to be expressed by narrowing `fovYRadians`.
+
+```ts
+// before
+camera.setFieldOfView(2 * Math.atan(Math.tan(fov / 2) / 2));
+
+// after
+camera.zoom = 2;
+camera.updateCameraMatrices();
+```
+
+A serialized scene stores `zoom` only when it is not 1, so existing scene files are byte-identical.
+
+## Portal and mirror cameras
+
+`createCornerFramedCamera()` and `frameCorners(camera, bottomLeft, bottomRight, topLeft)` from
+`@aura3d/scene` aim a camera through a world-space rectangle with an off-axis projection. Before,
+the off-axis frustum had to be built by hand.
+
+## Tracks that animate nothing are now reported
+
+A mixer created with `{ root }` lists every track that matches no node or property under that
+root in `mixer.snapshot().applyErrors`. Mixers without a `root` are unchanged.
