@@ -6,6 +6,7 @@ import type {
   GLTFMeshoptDecoder
 } from "./GLTFLoader";
 
+/** The part of the `meshoptimizer` package's `MeshoptDecoder` that {@link createMeshoptDecoder} uses. */
 export interface GLTFMeshoptDecoderModule {
   readonly supported?: boolean;
   readonly ready?: PromiseLike<void>;
@@ -19,29 +20,35 @@ export interface GLTFMeshoptDecoderModule {
   ): void;
 }
 
+/** The status object the Draco decoder returns from a decode call. */
 export interface GLTFDracoStatus {
   ok(): boolean;
   error_msg(): string;
 }
 
+/** The Draco module's input buffer object. */
 export interface GLTFDracoDecoderBuffer {
   Init(data: Uint8Array, byteLength: number): void;
 }
 
+/** The Draco module's decoded mesh object. */
 export interface GLTFDracoMesh {
   num_points(): number;
   num_faces(): number;
 }
 
+/** One attribute of a decoded Draco mesh. */
 export interface GLTFDracoAttribute {
   num_components(): number;
 }
 
+/** The Draco module's typed array wrapper (`DracoFloat32Array`, `DracoInt32Array`). */
 export interface GLTFDracoNumericArray {
   size(): number;
   GetValue(index: number): number;
 }
 
+/** The methods of the Draco module's `Decoder` class that {@link createDracoDecoder} calls. */
 export interface GLTFDracoDecoderInstance {
   GetEncodedGeometryType(buffer: GLTFDracoDecoderBuffer): number;
   DecodeBufferToMesh(buffer: GLTFDracoDecoderBuffer, mesh: GLTFDracoMesh): GLTFDracoStatus;
@@ -50,6 +57,10 @@ export interface GLTFDracoDecoderInstance {
   GetFaceFromMesh(mesh: GLTFDracoMesh, faceIndex: number, out: GLTFDracoNumericArray): boolean;
 }
 
+/**
+ * The part of the Google Draco decoder module (the object `DracoDecoderModule()` resolves with) that
+ * {@link createDracoDecoder} uses. When `destroy` is present it is called on every temporary object after each decode.
+ */
 export interface GLTFDracoDecoderModule {
   readonly TRIANGULAR_MESH: number;
   readonly Decoder: new () => GLTFDracoDecoderInstance;
@@ -60,6 +71,18 @@ export interface GLTFDracoDecoderModule {
   destroy?(object: unknown): void;
 }
 
+/**
+ * Adapts a meshoptimizer decoder module to the callback {@link GLTFLoader} calls for buffer views compressed
+ * with `EXT_meshopt_compression` or `KHR_meshopt_compression`. The callback awaits `module.ready`, decodes into a new `Uint8Array` of
+ * `count * byteStride` bytes, and throws an error naming the buffer view when decoding fails.
+ *
+ * @example
+ * import { createMeshoptDecoder, GLTFLoader, type GLTFMeshoptDecoderModule } from "@aura3d/engine/assets";
+ *
+ * // `MeshoptDecoder` from the `meshoptimizer` package has this shape.
+ * declare const MeshoptDecoder: GLTFMeshoptDecoderModule;
+ * const loader = new GLTFLoader({ meshoptDecoder: createMeshoptDecoder(MeshoptDecoder) });
+ */
 export function createMeshoptDecoder(module: GLTFMeshoptDecoderModule): GLTFMeshoptDecoder {
   return async (source, descriptor) => {
     const label = `glTF Meshopt bufferView ${descriptor.bufferViewIndex}`;
@@ -82,6 +105,19 @@ export function createMeshoptDecoder(module: GLTFMeshoptDecoderModule): GLTFMesh
   };
 }
 
+/**
+ * Adapts a Draco decoder module to the callback {@link GLTFLoader} calls for primitives compressed with
+ * `KHR_draco_mesh_compression`. Only triangle meshes are accepted, and a point cloud or a failed decode
+ * throws. Every attribute is read as floats. Decoding is synchronous and the temporary Draco objects are
+ * destroyed before the callback returns.
+ *
+ * @example
+ * import { createDracoDecoder, GLTFLoader, type GLTFDracoDecoderModule } from "@aura3d/engine/assets";
+ *
+ * // The object that `DracoDecoderModule()` from draco_decoder.js resolves with has this shape.
+ * declare const draco: GLTFDracoDecoderModule;
+ * const loader = new GLTFLoader({ dracoDecoder: createDracoDecoder(draco) });
+ */
 export function createDracoDecoder(module: GLTFDracoDecoderModule): GLTFDracoDecoder {
   return (source, descriptor) => {
     const allocated: unknown[] = [];
