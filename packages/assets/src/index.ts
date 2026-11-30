@@ -353,3 +353,5 @@ export { createBuiltinFormatRegistry } from "./BuiltinFormatRegistry.js";
 export type { BuiltinFormatLimits, BuiltinFormatRegistryOptions } from "./BuiltinFormatRegistry.js";
 export { BUILTIN_MODEL_FORMATS, assertBuiltinModelFormatMetadata, findBuiltinModelFormat, isBuiltinModelFormat, resolveBuiltinModelFormat } from "./BuiltinModelFormats.js";
 export type { BuiltinModelFormat } from "./BuiltinModelFormats.js";
+// URL and text helpers for custom loaders (three.js LoaderUtils); see docs/api/parity-loading.md.
+export { loaderUtils } from "./LoaderUtils";
