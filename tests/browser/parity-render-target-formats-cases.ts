@@ -32,6 +32,7 @@ export interface FormatsResult {
   readonly targetSampling: readonly { readonly id: string; readonly result: Attempt<{ readonly pixel: readonly number[]; readonly dimension: string }> }[];
   readonly edges: readonly { readonly sampleCount: number; readonly result: Attempt<{ readonly sampleCount: number; readonly partial: number; readonly full: number; readonly empty: number; readonly levels: readonly number[] }> }[];
   readonly mips: { readonly r8: Attempt<{ readonly levels: number }>; readonly r32ui: Attempt<{ readonly created: boolean }> };
+  readonly partial: readonly { readonly format: string; readonly result: Attempt<{ readonly before: readonly number[]; readonly after: readonly number[] }> }[];
   readonly availability: {
     readonly webgl2: boolean; readonly webgpu: boolean; readonly webgpuAdapter: boolean; readonly webgl2After20: boolean;
     readonly messages: readonly { readonly tag: string; readonly id: string; readonly role: string | null; readonly text: string | null; readonly link: string | null }[];
@@ -233,6 +234,20 @@ export function assertFormats(result: FormatsResult, backend: "webgl2" | "webgpu
   expect(edge(4).partial, "4x edge: the 16 pixels on the diagonal are partly covered").toBe(16);
   expect(edge(4).levels.some((level) => level > 0 && level < 255), "4x edge: an intermediate coverage level exists").toBe(true);
   expect(edge(4).full, "4x edge: interior pixels are unchanged").toBe(edge(1).full);
+
+  // Partial updates: the rectangle (columns 1 and 2 of row 1) holds the new texels, every other texel is unchanged.
+  const partial = new Map(result.partial.map((entry) => [entry.format, entry.result]));
+  const red = (pixels: readonly number[]): number[] => pixels.filter((_, index) => index % 4 === 0);
+  const r8Update = ok(partial.get("r8")!, `${backend} partial r8`);
+  close(red(r8Update.before), [10, 20, 30, 40, 50, 60].map((value) => value / 255), "r8 before the update");
+  close(red(r8Update.after), [10, 20, 30, 40, 200, 250].map((value) => value / 255), "r8 after the update");
+  const halfUpdate = ok(partial.get("rg16f")!, `${backend} partial rg16f`);
+  const redGreen = (pixels: readonly number[]): number[] => pixels.filter((_, index) => index % 4 < 2);
+  expect(redGreen(halfUpdate.before), "rg16f before the update").toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  expect(redGreen(halfUpdate.after), "rg16f after the update").toEqual([1, 2, 3, 4, 5, 6, 7, 8, 100, -100, 200, -200]);
+  const integerUpdate = ok(partial.get("r32ui")!, `${backend} partial r32ui`);
+  expect(red(integerUpdate.before), "r32ui before the update").toEqual([1, 2, 3, 4, 5, 6]);
+  expect(red(integerUpdate.after), "r32ui after the update (exact)").toEqual([1, 2, 3, 4, 4000000000, 7]);
 
   // Stand-alone availability checks in a real browser, and the message elements a page shows when one is false.
   expect([result.availability.webgl2, result.availability.webgl2After20], "isWebGL2Available, also after 20 calls").toEqual([true, true]);

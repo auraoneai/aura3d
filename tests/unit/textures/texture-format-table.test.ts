@@ -157,3 +157,32 @@ describe("Texture accepts the table formats", () => {
     expect(() => texture.update(new Uint16Array([7, 8]), { x: 1, y: 0, width: 1, height: 1 })).toThrow(/Int16Array/);
   });
 });
+
+describe("region updates on a texture created without data", () => {
+  it("retains a full-size copy in the format's own typed array", () => {
+    const cases: readonly [string, new (length: number) => { readonly length: number; readonly byteLength: number }, ArrayBufferView, number][] = [
+      ["rg8", Uint8Array, new Uint8Array([7, 8]), 2 * 2 * 2],
+      ["rg16f", Uint16Array, new Uint16Array([toHalfFloat(4.5), toHalfFloat(-1)]), 2 * 2 * 4],
+      ["r32ui", Uint32Array, new Uint32Array([4000000000]), 2 * 2 * 4],
+      ["rgba16i", Int16Array, new Int16Array([1, -2, 3, -4]), 2 * 2 * 8],
+      ["r8", Uint8Array, new Uint8Array([9]), 2 * 2 * 1],
+      // The four earlier formats keep working the same way.
+      ["rgba8", Uint8Array, new Uint8Array([1, 2, 3, 4]), 2 * 2 * 4],
+      ["rgba16f", Uint16Array, new Uint16Array(4), 2 * 2 * 8],
+      ["rgba32f", Float32Array, new Float32Array(4), 2 * 2 * 16],
+      ["r32f", Float32Array, new Float32Array([1.5]), 2 * 2 * 4]
+    ];
+    for (const [format, arrayType, texel, bytes] of cases) {
+      const texture = new Texture({ width: 2, height: 2, format: format as never, dynamic: true, generateMipmaps: false });
+      texture.update(texel as never, { x: 1, y: 1, width: 1, height: 1 });
+      const retained = texture.getMipLevel(0)!.data;
+      expect(retained, format).toBeInstanceOf(arrayType);
+      expect(retained.byteLength, format).toBe(bytes);
+      // The updated texel is the last one; everything before it is still zero.
+      const elements = Array.from(retained as unknown as ArrayLike<number>);
+      const perTexel = elements.length / 4;
+      expect(elements.slice(-perTexel), format).toEqual(Array.from(texel as unknown as ArrayLike<number>));
+      expect(elements.slice(0, -perTexel).every((value) => value === 0), format).toBe(true);
+    }
+  });
+});
