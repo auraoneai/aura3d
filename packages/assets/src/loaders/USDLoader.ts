@@ -552,7 +552,7 @@ async function convertStage(parsed: ParsedUSD, limits: Limits, interpolation: "l
       const geometry = buildMesh(prim, currentMaterial, materialIndices, materials, doubleSidedMaterials, buffer, limits, diagnostics);
       vertexBudget += geometry.vertices; indexBudget += geometry.indices;
       checkSize(vertexBudget, limits.maxVertices, "USD_VERTEX_LIMIT"); checkSize(indexBudget, limits.maxFaceIndices * 3, "USD_INDEX_LIMIT");
-      node.mesh = meshes.length; meshes.push({ ...geometry.mesh, name: uniqueMeshName(geometry.mesh.name) });
+      node.mesh = meshes.length; meshes.push({ ...geometry.mesh, name: uniqueMeshName(prim.name) });
     } else if (prim.type === "Camera") {
       const projection = stringValue(prim.properties.get("projection")) ?? "perspective";
       const horizontal = numberValue(prim.properties.get("horizontalAperture"), 20.955), vertical = numberValue(prim.properties.get("verticalAperture"), 20.955);
