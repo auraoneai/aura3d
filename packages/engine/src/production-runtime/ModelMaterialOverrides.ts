@@ -68,6 +68,20 @@ export interface TypedGLBActorMaterialOverride {
   readonly sheenColor?: readonly [number, number, number];
   /** GU47 pass 4: `u_sheenRoughnessFactor`, on materials that carry it. */
   readonly sheenRoughness?: number;
+  /** r187 parity (s04b): the flat-normal program variant (`u_flatShading`), on lit generated-program materials. */
+  readonly flatShading?: boolean;
+}
+
+/** The material parameter the program generator reads to select the flat-normal variant. */
+const MATERIAL_FLAT_SHADING_PARAM = "u_flatShading";
+
+/**
+ * Writes the flat-shading flag, like the rim it is written outside the authored key set and cleared again when no
+ * override carries it. Custom-shader materials compute their own normal and are left alone.
+ */
+function setMaterialFlatShading(material: Material, flat: boolean): void {
+  if (!acceptsPbrExtras(material)) return;
+  if ((material.getParameter(MATERIAL_FLAT_SHADING_PARAM) === 1) !== flat) material.setParameter(MATERIAL_FLAT_SHADING_PARAM, flat ? 1 : 0);
 }
 
 const clampRange = (value: number | undefined, fallback: number, min: number, max: number): number =>
@@ -267,6 +281,7 @@ export function applyMaterialOverrides(
     // GU47 E-D: rim is the one field written outside the authored key set, so it is also cleared explicitly
     // (intensity 0: the rim feature stops selecting) when no override for this material carries it.
     setMaterialRimParameters(material, resolved?.rim);
+    setMaterialFlatShading(material, resolved?.flatShading === true);
     if (!resolved) continue;
 
     // P2-1: writes are filtered to the parameters the authored snapshot actually captured.
@@ -417,6 +432,8 @@ export function lowerModelMaterialOverrides(
     ...(thicknessMaximum !== undefined ? { iridescenceThicknessMaximum: thicknessMaximum } : {})
   };
   if (Object.keys(surface).length > 0) lowered.push(surface);
+  // r187 parity (s04b): `model(asset, { material: material.pbr({ flatShading }) })`.
+  if (spec?.flatShading !== undefined && authored("flatShading")) lowered.push({ flatShading: spec.flatShading === true });
   // GU47 E-D: `model(asset, { material: { rim } })`.
   const specRim = authored("rim") ? lowerMaterialRim(spec?.rim) : undefined;
   if (specRim) lowered.push({ rim: specRim });
@@ -445,7 +462,8 @@ export function lowerModelMaterialOverrides(
       ...(override.transmission !== undefined ? { transmission: override.transmission } : {}),
       ...(override.iridescence !== undefined ? { iridescence: override.iridescence } : {}),
       ...(override.sheen !== undefined || override.sheenColor !== undefined ? { sheenColor: lowerSheenColor(override.sheen, override.sheenColor) } : {}),
-      ...(override.sheenRoughness !== undefined ? { sheenRoughness: override.sheenRoughness } : {})
+      ...(override.sheenRoughness !== undefined ? { sheenRoughness: override.sheenRoughness } : {}),
+      ...(override.flatShading !== undefined ? { flatShading: override.flatShading === true } : {})
     });
   }
   return lowered;

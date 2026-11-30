@@ -47,7 +47,7 @@ export async function runHarness(page: Page, origin: string, backend: "webgl2" |
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   if (result.status !== "ready") throw new Error("harness did not finish");
-  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(prefix ? 1 : 66);
+  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(prefix ? 1 : 75);
 
   const out = process.env.PARITY_S04_OUT;
   if (out && !prefix) {
@@ -249,6 +249,53 @@ export function assertBuilderCases(cases: readonly CaseResult[], backend: string
   const noRed = at("builder-depth-color-write-no-red").probes.center;
   expect(preview[0], `${backend} material.depth control is grey [${preview.join(", ")}]`).toBeGreaterThan(40);
   expectColor(noRed, [0, preview[1], preview[2]], `${backend} material.depth colorWrite without red`, 4);
+}
+
+/**
+ * Imported models (s04b): the options on materials the glTF loader created, per material name and for the whole
+ * model. The file has a far red quad (material "Far") and a nearer green quad ("Near"); a second file has two
+ * coplanar quads ("A" red, "B" green); a third a coarse lit sphere.
+ */
+export function assertModelCases(cases: readonly CaseResult[], backend: string): void {
+  const byId = new Map(cases.map((entry) => [entry.id, entry]));
+  const at = (id: string): CaseResult => {
+    const entry = byId.get(id);
+    if (!entry) throw new Error(`harness did not report case ${id}`);
+    expect(entry.failure ?? "", `${backend} ${id}: the model must load, mount and draw`).toBe("");
+    expect(entry.errors, `${backend} ${id}: renderer errors`).toEqual([]);
+    expect(entry.shaderFailures, `${backend} ${id}: shader failures`).toEqual([]);
+    expect(entry.backend, `${backend} ${id}: back end`).toBe(backend);
+    expect(entry.drawCalls, `${backend} ${id}: draw calls`).toBeGreaterThan(0);
+    return entry;
+  };
+  const label = (id: string, where: string) => `${backend} ${id} ${where}`;
+  // Control: the nearer green quad covers the middle of the far red quad.
+  expectColor(at("model-control").probes.center, GREEN, label("model-control", "center"), 12);
+  expectColor(at("model-control").probes.ring, RED, label("model-control", "ring"), 12);
+  expectColor(at("model-control").probes.outer, BLACK, label("model-control", "outer"), 12);
+  // depthFunc "never" and side "back" on the material named "Near": that quad is gone, the far one shows.
+  for (const id of ["model-named-depth-func-never", "model-named-side-back"]) {
+    expectColor(at(id).probes.center, RED, label(id, "center"), 12);
+    expectColor(at(id).probes.ring, RED, label(id, "ring"), 12);
+  }
+  // colorWrite without green on "Near" only: the middle is black, the far quad keeps its red.
+  expectColor(at("model-named-color-write").probes.center, BLACK, label("model-named-color-write", "center"), 12);
+  expectColor(at("model-named-color-write").probes.ring, RED, label("model-named-color-write", "ring"), 12);
+  // colorWrite without red on every material: the far red quad draws nothing visible, the green one is unchanged.
+  expectColor(at("model-all-color-write").probes.center, GREEN, label("model-all-color-write", "center"), 12);
+  expectColor(at("model-all-color-write").probes.ring, BLACK, label("model-all-color-write", "ring"), 12);
+  // polygonOffset decides between two coplanar materials: the one pulled toward the camera wins everywhere.
+  expectColor(at("model-polygon-offset-a").probes.center, RED, label("model-polygon-offset-a", "center"), 12);
+  expect(at("model-polygon-offset-a").redShare, label("model-polygon-offset-a", "red share")).toBeGreaterThan(0.95);
+  expectColor(at("model-polygon-offset-b").probes.center, GREEN, label("model-polygon-offset-b", "center"), 12);
+  expect(at("model-polygon-offset-b").redShare, label("model-polygon-offset-b", "red share")).toBe(0);
+  // flatShading on a loaded material: the coarse sphere shows hard steps between facets.
+  const smooth = at("model-shading-smooth").facets;
+  const flat = at("model-shading-flat").facets;
+  expect(smooth.surfacePixels, label("model-shading-smooth", "surface pixels")).toBeGreaterThan(50);
+  expect(smooth.largestStep, label("model-shading-smooth", "largest brightness step")).toBeLessThan(30);
+  expect(flat.largestStep, label("model-shading-flat", "largest brightness step")).toBeGreaterThan(50);
+  expect(flat.largestStep, label("model-shading-flat", "step against smooth")).toBeGreaterThan(smooth.largestStep * 2);
 }
 
 /**
