@@ -118,6 +118,11 @@ export function queryTerrainHeight(
   return sampleTerrainHeightfield(fixture, u, v).height;
 }
 
+/**
+ * Input of `planScatterInstances`. `instanceBudget` is the most instances allowed (a positive integer);
+ * `densityMapMean`, `windStrength` (default 0.35) and `shadowCasterFraction` (default 0.25) are 0..1;
+ * `cullDistance` is in world units (default 120).
+ */
 export interface ScatterPlanOptions {
   readonly instanceBudget: number;
   readonly densityMapMean: number;
@@ -133,6 +138,11 @@ export interface ScatterPlanOptions {
   readonly candidateInstances?: number;
 }
 
+/**
+ * The result of `planScatterInstances`: how many candidate instances were admitted and how many were
+ * dropped, the split of the admitted ones into full meshes (40%) and impostors, how many meshes cast
+ * shadows, the wind strength and a one-line `diagnostic`.
+ */
 export interface ScatterPlan {
   readonly admittedInstances: number;
   readonly culledInstances: number;
@@ -223,6 +233,10 @@ export function scatterWindOffset(
   };
 }
 
+/**
+ * Input of `enforceFrameBudget`: this frame's draw, triangle and texture counts, and the most allowed
+ * of each.
+ */
 export interface FrameBudgetInput {
   readonly draws: number;
   readonly triangles: number;
@@ -232,6 +246,21 @@ export interface FrameBudgetInput {
   readonly maxTextures: number;
 }
 
+/**
+ * The result of `enforceFrameBudget`. `overBudget` is true when any count exceeds its maximum; `lodBias`
+ * then rises from 0 toward 1 (reached at three times the budget) and `shedDraws` is the number of draws
+ * to drop to get back inside it.
+ *
+ * @example
+ * ```ts
+ * import { enforceFrameBudget } from "@aura3d/engine";
+ * import type { FrameBudgetDecision, FrameBudgetInput } from "@aura3d/engine/renderer";
+ *
+ * const frame: FrameBudgetInput = { draws: 2000, triangles: 400_000, textures: 60, maxDraws: 1000, maxTriangles: 1_000_000, maxTextures: 128 };
+ * const decision: FrameBudgetDecision = enforceFrameBudget(frame);
+ * console.log(decision.overBudget, decision.lodBias, decision.shedDraws); // true 0.5 1000
+ * ```
+ */
 export interface FrameBudgetDecision {
   /** 0 = full quality .. 1 = minimum quality; applied as LOD bias. */
   readonly lodBias: number;
