@@ -598,9 +598,8 @@ export function evalOp(name: TslOpName, args: readonly TslValue[], resultType: T
     case "greaterThan": return [values[0]![0]! > values[1]![0]! ? 1 : 0];
     case "lessThanEqual": return [values[0]![0]! <= values[1]![0]! ? 1 : 0];
     case "greaterThanEqual": return [values[0]![0]! >= values[1]![0]! ? 1 : 0];
-    // Two vectors are equal when every component is, as `==` means in GLSL and as the WGSL emitter writes it.
-    case "equal": return [values[0]!.every((component, index) => component === at(values[1]!, index)) ? 1 : 0];
-    case "notEqual": return [values[0]!.some((component, index) => component !== at(values[1]!, index)) ? 1 : 0];
+    case "equal": return [values[0]![0]! === values[1]![0]! ? 1 : 0];
+    case "notEqual": return [values[0]![0]! !== values[1]![0]! ? 1 : 0];
     case "and": return [values[0]![0]! && values[1]![0]! ? 1 : 0];
     case "or": return [values[0]![0]! || values[1]![0]! ? 1 : 0];
     case "not": return [values[0]![0]! ? 0 : 1];
