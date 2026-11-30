@@ -70,6 +70,31 @@ describe("tsl to WGSL lowering", () => {
     }
   });
 
+  it("backend: \"wgsl\" lowers every accessor and function, through the graph adapter or the direct emitter", () => {
+    const u = tsl.uv().x;
+    const trees: Record<string, Options["colorNode"]> = {
+      vertexColor: tsl.vertexColor().rgb,
+      screenUV: tsl.vec3(tsl.screenUV, 0),
+      screenSize: tsl.vec3(tsl.screenSize.div(1024), 0),
+      frontFacing: tsl.select(tsl.frontFacing, tsl.vec3(1, 0, 0), tsl.vec3(0, 1, 0)),
+      secondUv: tsl.vec3(tsl.uv(1), 0),
+      matrices: tsl.modelWorldMatrix.mul(tsl.vec4(1, 0, 0, 1)).xyz,
+      varying: tsl.vec3(tsl.varying(u), 0, 0),
+      math: tsl.vec3(tsl.asin(u), tsl.noise(tsl.uv()), tsl.hash(u)),
+      tangents: tsl.normalMap(tsl.vec3(0.5, 0.5, 1)),
+      subset: tsl.vec3(tsl.uv(), 0)
+    };
+    for (const [name, colorNode] of Object.entries(trees)) {
+      const spec = material.node({ backend: "wgsl", colorNode });
+      expect(spec.kind, name).toBe("custom");
+      expect(spec.custom?.wgsl?.fragment, name).toContain("@fragment");
+      expect(spec.custom?.glsl.fragment, name).toContain("void main()");
+      const instance = createCustomShaderMaterial(spec.custom!);
+      expect(instance.compile(new MockRenderDevice()).ok, name).toBe(true);
+      instance.dispose();
+    }
+  });
+
   it("a graph with no vertex work uses a default vertex stage that remaps clip depth, and stays position-certified", () => {
     const spec = material.node({ colorNode: tsl.color("#ff0000") });
     expect(spec.custom?.glsl.vertex).toBeUndefined();

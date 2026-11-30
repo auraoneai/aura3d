@@ -296,6 +296,48 @@ test.describe("parity: TSL node materials draw the same picture on WebGL2 and We
     }
   });
 
+  test("normalNode, roughnessNode and metalnessNode light a node material the same way on both back ends", async ({ page }) => {
+    // Lit frames have a sphere silhouette (antialiased differently by the two rasterizers) and dark regions, where
+    // WebGL2 stores the linear colour in 8 bits before encoding it and WebGPU does not: both raise the numbers.
+    const { webgl2, webgpu } = await both(page, server.origin, "litSlots", { rmse: 4, frameRmse: 5 });
+    /** Pixels of the sphere (those that differ from the background), their mean colour and their brightest luma. */
+    const stats = (frame: Buffer): { readonly pixels: number; readonly mean: Rgb; readonly brightest: number } => {
+      const background = px(frame, 1, 1);
+      const sum = [0, 0, 0];
+      let pixels = 0;
+      let brightest = 0;
+      for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+        const value = px(frame, x, y);
+        if (Math.abs(value[0] - background[0]) + Math.abs(value[1] - background[1]) + Math.abs(value[2] - background[2]) < 12) continue;
+        pixels += 1;
+        for (let c = 0; c < 3; c += 1) sum[c]! += value[c]!;
+        brightest = Math.max(brightest, (value[0] + value[1] + value[2]) / 3);
+      }
+      return { pixels, mean: [sum[0]! / pixels, sum[1]! / pixels, sum[2]! / pixels], brightest };
+    };
+    for (const [backend, frames] of [["webgl2", webgl2.frames], ["webgpu", webgpu.frames]] as const) {
+      const of = (name: string) => stats(frames[name]!);
+      // Roughness: a smooth surface has a saturated highlight, a rough one has none.
+      expect(of("smooth").brightest, `${backend} smooth highlight`).toBeGreaterThan(250);
+      expect(of("rough").brightest, `${backend} rough highlight`).toBeLessThan(200);
+      // Metalness: a metal has no diffuse reflection, so the sphere is far darker, and it keeps its highlight.
+      expect(of("metal").mean[0], `${backend} metal mean`).toBeLessThan(of("smooth").mean[0] * 0.4);
+      expect(of("metal").brightest, `${backend} metal highlight`).toBeGreaterThan(250);
+      // Normal: pulled away from the light, the surface darkens.
+      expect(of("normal").mean[0], `${backend} tilted normal mean`).toBeLessThan(of("rough").mean[0] * 0.4);
+      // Emissive adds green everywhere and leaves red alone.
+      expect(of("emissive").mean[1] - of("rough").mean[1], `${backend} emissive green`).toBeGreaterThan(60);
+      expect(Math.abs(of("emissive").mean[0] - of("rough").mean[0]), `${backend} emissive red`).toBeLessThan(3);
+      // Position: scaled to 0.6, the sphere covers 0.36 of the area.
+      const ratio = of("displaced").pixels / of("rough").pixels;
+      expect(ratio, `${backend} displaced area ratio`).toBeGreaterThan(0.31);
+      expect(ratio, `${backend} displaced area ratio`).toBeLessThan(0.41);
+      // A uniform drives a lit slot, and a runtime write changes it: 0.25 is the smooth frame, 0.95 the rough one.
+      expect(of("uniform").brightest, `${backend} uniform roughness before`).toBeGreaterThan(250);
+      expect(of("uniformAfter").brightest, `${backend} uniform roughness after`).toBeLessThan(200);
+    }
+  });
+
   test("Fn, If, Loop and local variables run the same on both back ends", async ({ page }) => {
     await both(page, server.origin, "controlFlow");
   });
