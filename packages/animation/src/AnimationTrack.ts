@@ -1,5 +1,10 @@
 import { AnimationValidationError, cloneAnimationValue, deserializeKeyframe, lerpNumber, lerpVec3, normalizeQuat, serializeKeyframe, slerpQuat, smoothKeyframeTangent, validateKeyframes, type AnimationCurveEndings, type AnimationValue, type InterpolationMode, type Keyframe, type NumberArray, type Quat, type SerializedKeyframe, type Vec3 } from "./Keyframe.js";
 
+import {
+  cloneTrack, getTrackInterpolation, getTrackTimes, getTrackValues, optimizeTrack, scaleTrack, setTrackInterpolation,
+  shiftTrack, trimTrack, validateTrack
+} from "./trackEditing.js";
+
 /**
  * SM-03: `color` is a first-class track channel (three's `ColorKeyframeTrack`),
  * sampled as an `[r, g, b]` tuple and interpolated like `vector3`.
@@ -98,6 +103,86 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
       keyframes: this.keyframes.map((keyframe) => serializeKeyframe(keyframe))
     };
   }
+
+  /**
+   * A new track with every keyframe moved by `offset` seconds.
+   *
+   * @example
+   * const later = track.shift(0.5);
+   */
+  shift(offset: number): AnimationTrack<T> { return shiftTrack(this, offset); }
+
+  /**
+   * A new track with every keyframe time multiplied by `factor` (2 is half speed).
+   *
+   * @example
+   * const slower = track.scale(2);
+   */
+  scale(factor: number): AnimationTrack<T> { return scaleTrack(this, factor); }
+
+  /**
+   * A new track holding only the keyframes from `startTime` to `endTime`.
+   *
+   * @example
+   * const middle = track.trim(1, 2);
+   */
+  trim(startTime: number, endTime: number): AnimationTrack<T> { return trimTrack(this, startTime, endTime); }
+
+  /**
+   * True when the keyframe data can be sampled.
+   *
+   * @example
+   * if (!track.validate()) console.warn(track.target);
+   */
+  validate(): boolean { return validateTrack(this); }
+
+  /**
+   * A new track without the keyframes that do not change the sampled curve.
+   *
+   * @example
+   * const lean = track.optimize();
+   */
+  optimize(): AnimationTrack<T> { return optimizeTrack(this); }
+
+  /**
+   * A new track with every segment set to `interpolation`.
+   *
+   * @example
+   * const stepped = track.setInterpolation("step");
+   */
+  setInterpolation(interpolation: InterpolationMode): AnimationTrack<T> { return setTrackInterpolation(this, interpolation); }
+
+  /**
+   * The interpolation the segments share, or `"mixed"`.
+   *
+   * @example
+   * track.getInterpolation(); // "linear"
+   */
+  getInterpolation(): InterpolationMode | "mixed" { return getTrackInterpolation(this); }
+
+  /**
+   * A copy that shares no keyframe data with this track.
+   *
+   * @example
+   * const copy = track.clone();
+   */
+  clone(): AnimationTrack<T> { return cloneTrack(this); }
+
+  /**
+   * The keyframe times in seconds.
+   *
+   * @example
+   * track.times; // [0, 0.5, 1]
+   */
+  get times(): number[] { return getTrackTimes(this); }
+
+  /**
+   * The keyframe values as one flat array, `valueSize` numbers per keyframe.
+   *
+   * @example
+   * track.values; // [0, 0, 0, 1, 2, 3]
+   */
+  get values(): (number | boolean | string)[] { return getTrackValues(this); }
 
   static fromJSON<T extends AnimationValue = AnimationValue>(serialized: SerializedAnimationTrack<T>): AnimationTrack<T> {
     return new AnimationTrack({

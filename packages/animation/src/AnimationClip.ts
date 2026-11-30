@@ -1,5 +1,9 @@
 import type { AnimationEventMarker } from "./AnimationEvents.js";
 import { AnimationTrack, type SerializedAnimationTrack } from "./AnimationTrack.js";
+import {
+  cloneClip, createClipFromMorphTargetSequence, createClipsFromMorphTargetSequences, findClipByName, optimizeClip,
+  resetClipDuration, trimClipTracks, validateClip, type MorphTargetSequenceEntry
+} from "./clipHelpers.js";
 
 export type AnimationClipDescriptor = {
   readonly name: string;
@@ -50,6 +54,84 @@ export class AnimationClip {
       tracks: this.tracks.map((track) => track.toJSON()),
       events: this.events.map((event) => ({ ...event }))
     };
+  }
+
+  /**
+   * A copy that shares no track data with this clip.
+   *
+   * @example
+   * const copy = clip.clone();
+   */
+  clone(): AnimationClip { return cloneClip(this); }
+
+  /**
+   * A clip without the keyframes that do not change its curves.
+   *
+   * @example
+   * const lean = clip.optimize();
+   */
+  optimize(): AnimationClip { return optimizeClip(this); }
+
+  /**
+   * True when every track can be sampled.
+   *
+   * @example
+   * if (!clip.validate()) console.warn(clip.name);
+   */
+  validate(): boolean { return validateClip(this); }
+
+  /**
+   * A clip whose tracks keep only the keyframes inside its duration.
+   *
+   * @example
+   * const trimmed = clip.trim();
+   */
+  trim(): AnimationClip { return trimClipTracks(this); }
+
+  /**
+   * A clip whose duration is exactly the end of its last keyframe.
+   *
+   * @example
+   * const tight = clip.resetDuration();
+   */
+  resetDuration(): AnimationClip { return resetClipDuration(this); }
+
+  /**
+   * Finds a clip by name in a list of clips or in an object's `animations`.
+   *
+   * @example
+   * const walk = AnimationClip.findByName(model.animations, "Walk");
+   */
+  static findByName(source: readonly AnimationClip[] | { readonly animations?: readonly AnimationClip[] }, name: string): AnimationClip | undefined {
+    return findClipByName(source, name);
+  }
+
+  /**
+   * Builds a clip from serialized clip data. Same as `fromJSON`.
+   *
+   * @example
+   * const clip = AnimationClip.parse(JSON.parse(text));
+   */
+  static parse(serialized: SerializedAnimationClip): AnimationClip { return AnimationClip.fromJSON(serialized); }
+
+  /**
+   * Builds a clip that plays morph targets one after another. See `createClipFromMorphTargetSequence`.
+   *
+   * @example
+   * const blink = AnimationClip.createFromMorphTargetSequence("blink", [{ name: "open" }, { name: "shut" }], 12);
+   */
+  static createFromMorphTargetSequence(name: string, sequence: readonly MorphTargetSequenceEntry[], fps: number, noLoop = false): AnimationClip {
+    return createClipFromMorphTargetSequence(name, sequence, fps, noLoop);
+  }
+
+  /**
+   * Builds one clip per numbered group of morph targets. See `createClipsFromMorphTargetSequences`.
+   *
+   * @example
+   * const clips = AnimationClip.createClipsFromMorphTargetSequences(mesh.morphTargets, 24);
+   */
+  static createClipsFromMorphTargetSequences(morphTargets: readonly MorphTargetSequenceEntry[], fps: number, noLoop = false): AnimationClip[] {
+    return createClipsFromMorphTargetSequences(morphTargets, fps, noLoop);
   }
 
   static fromJSON(serialized: SerializedAnimationClip): AnimationClip {

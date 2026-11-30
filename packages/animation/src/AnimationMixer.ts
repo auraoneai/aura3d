@@ -8,7 +8,7 @@ import { applyRootMotion, extractRootMotion, type RootMotionSample, type RootMot
 import { additiveContributionValue, blendBaseValue } from "./pose/blendKernels.js";
 import { poseMixerBlendEnabled } from "./pose/poseMixerFlags.js";
 import { actionOwnership, type AnimationActionRoot } from "./actionOwnership.js";
-import { PropertyBinding, type PropertyBindingLike } from "./PropertyBinding.js";
+import { PropertyBinding, type AnimationObjectGroupLike, type PropertyBindingLike, type PropertyBindingNode } from "./PropertyBinding.js";
 import type { AnimationBlendMode } from "./AnimationAction.js";
 
 export type { AnimationActionRoot } from "./actionOwnership.js";
@@ -353,7 +353,7 @@ export class AnimationMixer {
       for (const [path, accumulator] of accumulators) {
         let entry = bindings.get(path);
         if (!entry) {
-          entry = { binding: PropertyBinding.create(root, path), original: undefined, active: false };
+          entry = { binding: PropertyBinding.create(root as PropertyBindingNode | AnimationObjectGroupLike, path), original: undefined, active: false };
           bindings.set(path, entry);
         }
         if (!entry.active) {

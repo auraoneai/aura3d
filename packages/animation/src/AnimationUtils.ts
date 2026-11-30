@@ -3,6 +3,7 @@ import { AnimationTrack } from "./AnimationTrack.js";
 import type { AnimationEventMarker } from "./AnimationEvents.js";
 import { cloneAnimationValue, smoothKeyframeTangent, type AnimationValue, type Keyframe } from "./Keyframe.js";
 import { isClipAdditive, makeClipAdditive, type AdditiveReference } from "./pose/makeClipAdditive.js";
+import { flattenJSON } from "./clipHelpers.js";
 
 export { isClipAdditive, makeClipAdditive, type AdditiveReference };
 
@@ -248,5 +249,6 @@ export const AnimationUtils = {
   optimize,
   merge,
   makeClipAdditive,
-  isClipAdditive
+  isClipAdditive,
+  flattenJSON
 } as const;

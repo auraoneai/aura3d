@@ -37,6 +37,15 @@ export {
   type AdditiveReference
 } from "./AnimationUtils.js";
 export * from "./ECSAnimationBridge.js";
+export {
+  AnimationClipCreator, cloneClip, createClipFromMorphTargetSequence, createClipsFromMorphTargetSequences, findClipByName,
+  flattenJSON, optimizeClip, resetClipDuration, trimClipTracks, validateClip
+} from "./clipHelpers.js";
+export type { FlatKeyframeSource, MorphTargetSequenceEntry } from "./clipHelpers.js";
+export {
+  cloneTrack, getTrackInterpolation, getTrackTimes, getTrackValues, optimizeTrack, scaleTrack, setTrackInterpolation,
+  shiftTrack, trimTrack, validateTrack
+} from "./trackEditing.js";
 export * from "./IK.js";
 export * from "./FootIk.js";
 export * from "./SpringBones.js";
