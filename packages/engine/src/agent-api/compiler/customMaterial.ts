@@ -808,7 +808,11 @@ fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
  * It moves x, y and w exactly as the default does, so it keeps the position-only query certificate.
  *
  * @example
- * const spec = { glsl: { fragment }, wgsl: { vertex: DEPTH_REMAPPED_WGSL_VERTEX, fragment: wgslFragment } };
+ * import { material, tsl } from "@aura3d/engine";
+ *
+ * // A node material with no vertex work of its own is given this stage as `wgsl.vertex`.
+ * const spec = material.node({ colorNode: tsl.color("#ff0000") });
+ * console.log(spec.custom?.wgsl?.vertex);
  */
 export const DEPTH_REMAPPED_WGSL_VERTEX = `${WGSL_MARKER}
 override a3dZeroToOneProjection: bool = false;
@@ -825,7 +829,11 @@ fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
  * the default stage moves them, so it keeps the position-only query certificate as well.
  *
  * @example
- * const spec = { glsl: { fragment }, wgsl: { vertex: DEPTH_REMAPPED_WORLD_WGSL_VERTEX, fragment: wgslFragment }, fog: true };
+ * import { material, tsl } from "@aura3d/engine";
+ *
+ * // A fogged node material with no vertex work of its own is given this stage as `wgsl.vertex`.
+ * const spec = material.node({ colorNode: tsl.color("#ff0000"), fog: true });
+ * console.log(spec.custom?.wgsl?.vertex);
  */
 export const DEPTH_REMAPPED_WORLD_WGSL_VERTEX = `${WGSL_MARKER}
 override a3dZeroToOneProjection: bool = false;

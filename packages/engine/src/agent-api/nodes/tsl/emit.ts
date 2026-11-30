@@ -60,6 +60,8 @@ export interface TslCompileResult {
    * vertex work (the material then keeps the default vertex stage).
    *
    * @example
+   * import { tsl } from "@aura3d/engine";
+   *
    * const { wgsl } = tsl.compile({ colorNode: tsl.vec3(tsl.uv(), 0) });
    * console.log(wgsl.fragment); // "@fragment fn fs_main(input: TslVaryings) -> @location(0) vec4<f32> { ... }"
    */
