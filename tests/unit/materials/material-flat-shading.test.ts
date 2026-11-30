@@ -24,8 +24,9 @@ import type { AuraMaterialSpec, AuraPrimitiveNode } from "../../../packages/engi
 import { createTrustedQrFlags } from "../../../packages/rendering/src/contracts/core";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
-import type { RenderItem } from "../../../packages/rendering/src/RenderItem";
+import type { RenderItem } from "../../../packages/rendering/src/contracts/renderItem";
 import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
+import { Material } from "../../../packages/rendering/src/Material";
 
 const flags = createTrustedQrFlags({ A3D_QR_CORE: true, A3D_QR_CORE_GENERATOR: true, A3D_QR_MATERIALS: true });
 /** The context a pass hands a material when it asks for its program features. */
@@ -44,7 +45,12 @@ function submittedItem(node: AuraPrimitiveNode): { item: RenderItem; dispose(): 
 
 const flatFeature = (node: AuraPrimitiveNode): boolean => {
   const { item, dispose } = submittedItem(node);
-  try { return item.material!.programFeatures(featureContext).flatShading; } finally { dispose(); }
+  try {
+    const drawn = item.material;
+    // Primitive nodes submit the material itself (never a per-draw instance); assert it so the feature read is typed.
+    if (!(drawn instanceof Material)) throw new TypeError("expected the primitive to be drawn with a Material");
+    return drawn.programFeatures(featureContext).flatShading;
+  } finally { dispose(); }
 };
 
 describe("material flatShading: spec to program feature", () => {
@@ -105,12 +111,12 @@ describe("material flatShading: spec to program feature", () => {
 });
 
 describe("material flatShading: both program generators have the variant", () => {
-  const lit = (target: "glsl" | "wgsl", flatShading: boolean) =>
+  const lit = (target: "glsl300es" | "wgsl", flatShading: boolean) =>
     generateProgramImpl(normalizeProgramFeatures({ target, lighting: "lit", flatShading }), { flags });
 
   it("GLSL (WebGL2): the flat variant derives the normal from screen-space derivatives of the world position", () => {
-    const flat = lit("glsl", true);
-    const smooth = lit("glsl", false);
+    const flat = lit("glsl300es", true);
+    const smooth = lit("glsl300es", false);
     expect(flat.key).not.toBe(smooth.key);
     expect(flat.fragment).toContain("a3dFlatNormal(v_worldPosition)");
     expect(smooth.fragment).not.toContain("geometryNormal = a3dFlatNormal(");
