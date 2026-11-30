@@ -209,6 +209,23 @@ test.describe("parity: TSL node materials draw the same picture on WebGL2 and We
     await both(page, server.origin, "subsetMath");
   });
 
+  test("the added math functions match the CPU value on both back ends", async ({ page }) => {
+    const { webgl2, webgpu } = await both(page, server.origin, "mathFunctions");
+    for (const [backend, frames] of [["webgl2", webgl2.frames], ["webgpu", webgpu.frames]] as const) {
+      // The quad is 100.04 px wide: u and v change by 1 / 100.04 per pixel, so 50 times the derivative is 0.4998.
+      // dFdy is positive on both back ends: v grows upward on screen, whichever way the framebuffer's y axis runs.
+      const derivatives = mean(frames.derivatives!, 64, 64);
+      for (let c = 0; c < 3; c += 1) {
+        expect(Math.abs(derivatives[c]! - srgb8(0.5)), `${backend} derivative channel ${c}: ${derivatives}`).toBeLessThan(3);
+      }
+      // The hash channel of the noise field is a 16 x 16 grid of unrelated values: neighbouring cells differ.
+      const field = frames.noiseField!;
+      const cells = new Set<number>();
+      for (let cell = 0; cell < 14; cell += 1) cells.add(px(field, 18 + Math.round(cell * 6.25), 64)[2]);
+      expect(cells.size, `${backend} distinct hash cells in one row`).toBeGreaterThan(10);
+    }
+  });
+
   test("position, normal and camera accessors match on both back ends", async ({ page }) => {
     // The sphere's silhouette is antialiased differently by the two rasterizers, which shows in the whole-frame number.
     const { webgl2, webgpu } = await both(page, server.origin, "subsetAccessors", { frameRmse: 4 });

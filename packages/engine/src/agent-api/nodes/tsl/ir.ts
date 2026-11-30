@@ -25,11 +25,15 @@ export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
 
 export type TslUnaryOp =
   | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil"
-  | "normalize" | "saturate" | "oneMinus" | "negate" | "length" | "not" | "toFloat" | "toInt";
+  | "normalize" | "saturate" | "oneMinus" | "negate" | "length" | "not" | "toFloat" | "toInt"
+  // r187 parity (s12): native in GLSL ES 3.00 and in WGSL.
+  | "asin" | "acos" | "atan" | "sinh" | "cosh" | "tanh" | "asinh" | "acosh" | "atanh" | "exp2" | "log2" | "inverseSqrt"
+  | "trunc" | "round" | "degrees" | "radians" | "dFdx" | "dFdy" | "fwidth" | "hash" | "bitNot";
 export type TslBinaryOp =
   | "add" | "sub" | "mul" | "div" | "mod" | "pow" | "min" | "max" | "step" | "dot" | "cross" | "distance" | "atan2"
-  | "lessThan" | "greaterThan" | "lessThanEqual" | "greaterThanEqual" | "equal" | "notEqual" | "and" | "or";
-export type TslTernaryOp = "mix" | "smoothstep" | "clamp" | "select";
+  | "lessThan" | "greaterThan" | "lessThanEqual" | "greaterThanEqual" | "equal" | "notEqual" | "and" | "or"
+  | "reflect" | "bitAnd" | "bitOr" | "bitXor" | "shiftLeft" | "shiftRight";
+export type TslTernaryOp = "mix" | "smoothstep" | "clamp" | "select" | "refract" | "faceForward";
 export type TslOpName = TslUnaryOp | TslBinaryOp | TslTernaryOp;
 
 export type TslBlock = TslStatement[];
@@ -114,6 +118,24 @@ export class TslNode {
   mix(other: TslInput, t: TslInput): TslNode { return op("mix", this, other, t); }
   clamp(lo: TslInput = 0, hi: TslInput = 1): TslNode { return op("clamp", this, lo, hi); }
   smoothstep(edge0: TslInput, edge1: TslInput): TslNode { return op("smoothstep", edge0, edge1, this); }
+  asin(): TslNode { return op("asin", this); }
+  acos(): TslNode { return op("acos", this); }
+  atan(): TslNode { return op("atan", this); }
+  sinh(): TslNode { return op("sinh", this); }
+  cosh(): TslNode { return op("cosh", this); }
+  tanh(): TslNode { return op("tanh", this); }
+  exp2(): TslNode { return op("exp2", this); }
+  log2(): TslNode { return op("log2", this); }
+  inverseSqrt(): TslNode { return op("inverseSqrt", this); }
+  trunc(): TslNode { return op("trunc", this); }
+  round(): TslNode { return op("round", this); }
+  degrees(): TslNode { return op("degrees", this); }
+  radians(): TslNode { return op("radians", this); }
+  dFdx(): TslNode { return op("dFdx", this); }
+  dFdy(): TslNode { return op("dFdy", this); }
+  fwidth(): TslNode { return op("fwidth", this); }
+  reflect(normal: TslInput): TslNode { return op("reflect", this, normal); }
+  refract(normal: TslInput, eta: TslInput): TslNode { return op("refract", this, normal, eta); }
   /** Local variable declaration (valid only inside `Fn`). */
   toVar(): TslNode {
     if (this.type === "sampler2D") tslError("tsl-type-mismatch", "a texture sampler cannot be stored in a variable");
@@ -305,6 +327,29 @@ export function opResultType(name: TslOpName, args: readonly TslNode[]): TslType
       return promoteGen(name, types, false);
     case "abs": case "sign": case "negate": case "oneMinus":
       return promoteGen(name, types, name === "abs" || name === "negate");
+    case "asin": case "acos": case "atan": case "sinh": case "cosh": case "tanh": case "asinh": case "acosh": case "atanh":
+    case "exp2": case "log2": case "inverseSqrt": case "trunc": case "round": case "degrees": case "radians":
+    case "dFdx": case "dFdy": case "fwidth":
+      return promoteGen(name, types, false);
+    case "hash":
+      if (!isNumericScalar(types[0]!)) tslError("tsl-type-mismatch", "hash() takes a float seed; combine a vector into one number first (for example with dot)");
+      return "float";
+    case "bitNot":
+      if (types[0] !== "int") tslError("tsl-type-mismatch", "bitNot() needs an int operand");
+      return "int";
+    case "bitAnd": case "bitOr": case "bitXor": case "shiftLeft": case "shiftRight":
+      if (types[0] !== "int" || types[1] !== "int") tslError("tsl-type-mismatch", `${name}() needs two int operands (convert with int())`);
+      return "int";
+    case "reflect": case "faceForward": {
+      const type = promoteGen(name, types, false);
+      if (!isVec(type) || types.some((entry) => entry !== type)) tslError("tsl-type-mismatch", `${name}() needs vectors of one size`);
+      return type;
+    }
+    case "refract": {
+      if (!isVec(types[0]!) || types[0] !== types[1]) tslError("tsl-type-mismatch", "refract() needs an incident and a normal vector of one size");
+      if (!isNumericScalar(types[2]!)) tslError("tsl-type-mismatch", "refract() takes a scalar ratio of indices of refraction");
+      return types[0]!;
+    }
     case "normalize": {
       const type = promoteGen(name, types, false);
       if (!isVec(type)) tslError("tsl-type-mismatch", "normalize() needs a vec2, vec3 or vec4");
@@ -346,7 +391,11 @@ const ARITY: Readonly<Record<TslOpName, number>> = {
   saturate: 1, oneMinus: 1, negate: 1, length: 1, not: 1, toFloat: 1, toInt: 1,
   add: 2, sub: 2, mul: 2, div: 2, mod: 2, pow: 2, min: 2, max: 2, step: 2, dot: 2, cross: 2, distance: 2, atan2: 2,
   lessThan: 2, greaterThan: 2, lessThanEqual: 2, greaterThanEqual: 2, equal: 2, notEqual: 2, and: 2, or: 2,
-  mix: 3, smoothstep: 3, clamp: 3, select: 3
+  mix: 3, smoothstep: 3, clamp: 3, select: 3,
+  asin: 1, acos: 1, atan: 1, sinh: 1, cosh: 1, tanh: 1, asinh: 1, acosh: 1, atanh: 1, exp2: 1, log2: 1, inverseSqrt: 1,
+  trunc: 1, round: 1, degrees: 1, radians: 1, dFdx: 1, dFdy: 1, fwidth: 1, hash: 1, bitNot: 1,
+  reflect: 2, bitAnd: 2, bitOr: 2, bitXor: 2, shiftLeft: 2, shiftRight: 2,
+  refract: 3, faceForward: 3
 };
 
 /** Build an op node, folding it to a constant when every argument is a constant. */
@@ -375,6 +424,36 @@ const smooth = (e0: number, e1: number, x: number): number => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
+
+/** Round half to even, the rule WGSL `round` and GLSL `roundEven` share. */
+const roundEven = (x: number): number => {
+  const floor = Math.floor(x);
+  const diff = x - floor;
+  if (diff < 0.5) return floor;
+  if (diff > 0.5) return floor + 1;
+  return floor % 2 === 0 ? floor : floor + 1;
+};
+
+const hashScratch = new DataView(new ArrayBuffer(4));
+/**
+ * `hash(seed)`: the bits of the 32-bit float seed, plus 0x9e3779b9 (so a zero seed is not a fixed point), through an
+ * integer mixer (xor-shift 16, multiply 0x7feb352d, xor-shift 15, multiply 0x846ca68b, xor-shift 16), the top 24 bits
+ * scaled to 0..1. Both shader languages run the same wrapping 32-bit steps, so a seed gives the same value on the CPU,
+ * in GLSL and in WGSL.
+ */
+export function tslHashValue(seed: number): number {
+  const single = Math.fround(seed);
+  hashScratch.setFloat32(0, single === 0 ? 0 : single);
+  let h = (hashScratch.getUint32(0) + 0x9e3779b9) >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x7feb352d) >>> 0;
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x846ca68b) >>> 0;
+  h ^= h >>> 16;
+  return (h >>> 8) / 16777216;
+}
+
+const dotOf = (a: readonly number[], b: readonly number[]): number => a.reduce((sum, value, index) => sum + value * b[index]!, 0);
 
 export function evalOp(name: TslOpName, args: readonly TslValue[], resultType: TslType): number[] {
   const n = dimOf(resultType);
@@ -442,11 +521,57 @@ export function evalOp(name: TslOpName, args: readonly TslValue[], resultType: T
     case "greaterThan": return [values[0]![0]! > values[1]![0]! ? 1 : 0];
     case "lessThanEqual": return [values[0]![0]! <= values[1]![0]! ? 1 : 0];
     case "greaterThanEqual": return [values[0]![0]! >= values[1]![0]! ? 1 : 0];
-    case "equal": return [values[0]![0]! === values[1]![0]! ? 1 : 0];
-    case "notEqual": return [values[0]![0]! !== values[1]![0]! ? 1 : 0];
+    // Two vectors are equal when every component is, as `==` means in GLSL and as the WGSL emitter writes it.
+    case "equal": return [values[0]!.every((component, index) => component === at(values[1]!, index)) ? 1 : 0];
+    case "notEqual": return [values[0]!.some((component, index) => component !== at(values[1]!, index)) ? 1 : 0];
     case "and": return [values[0]![0]! && values[1]![0]! ? 1 : 0];
     case "or": return [values[0]![0]! || values[1]![0]! ? 1 : 0];
     case "not": return [values[0]![0]! ? 0 : 1];
+    case "asin": return cw((a) => Math.asin(a!));
+    case "acos": return cw((a) => Math.acos(a!));
+    case "atan": return cw((a) => Math.atan(a!));
+    case "sinh": return cw((a) => Math.sinh(a!));
+    case "cosh": return cw((a) => Math.cosh(a!));
+    case "tanh": return cw((a) => Math.tanh(a!));
+    case "asinh": return cw((a) => Math.asinh(a!));
+    case "acosh": return cw((a) => Math.acosh(a!));
+    case "atanh": return cw((a) => Math.atanh(a!));
+    case "exp2": return cw((a) => Math.pow(2, a!));
+    case "log2": return cw((a) => Math.log2(a!));
+    case "inverseSqrt": return cw((a) => 1 / Math.sqrt(a!));
+    case "trunc": return cw((a) => Math.trunc(a!));
+    case "round": return cw((a) => roundEven(a!));
+    case "degrees": return cw((a) => a! * (180 / Math.PI));
+    case "radians": return cw((a) => a! * (Math.PI / 180));
+    // A constant does not change from one pixel to the next. Non-constant derivatives never reach here (see interpret.ts).
+    case "dFdx": case "dFdy": case "fwidth": return cw(() => 0);
+    case "hash": return [tslHashValue(values[0]![0]!)];
+    case "bitNot": return [~values[0]![0]!];
+    case "bitAnd": return [values[0]![0]! & values[1]![0]!];
+    case "bitOr": return [values[0]![0]! | values[1]![0]!];
+    case "bitXor": return [values[0]![0]! ^ values[1]![0]!];
+    case "shiftLeft": return [values[0]![0]! << values[1]![0]!];
+    case "shiftRight": return [values[0]![0]! >> values[1]![0]!];
+    case "reflect": {
+      // I - 2 * dot(N, I) * N
+      const [incident, normal] = values as [readonly number[], readonly number[]];
+      const d = dotOf(normal, incident);
+      return incident.map((component, index) => component - 2 * d * normal[index]!);
+    }
+    case "refract": {
+      // k = 1 - eta^2 * (1 - dot(N, I)^2); zero vector when k < 0 (total internal reflection)
+      const [incident, normal] = values as [readonly number[], readonly number[]];
+      const eta = values[2]![0]!;
+      const d = dotOf(normal, incident);
+      const k = 1 - eta * eta * (1 - d * d);
+      if (k < 0) return incident.map(() => 0);
+      return incident.map((component, index) => eta * component - (eta * d + Math.sqrt(k)) * normal[index]!);
+    }
+    case "faceForward": {
+      // N when dot(Nref, I) < 0, else -N
+      const [normal, incident, reference] = values as [readonly number[], readonly number[], readonly number[]];
+      return dotOf(reference, incident) < 0 ? [...normal] : normal.map((component) => -component);
+    }
     default: return tslError("tsl-unsupported-node", `unsupported op ${String(name)}`);
   }
 }
