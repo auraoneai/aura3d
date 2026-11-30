@@ -563,6 +563,8 @@ export interface AuraApp {
   lookSignature?(): Promise<string>;
   lookManifest?(): unknown /* AuraLookManifest (prd09) */;
   onRender?(cb: (f: { readonly alpha: number; readonly realDt: number; readonly simTime: number }) => void): () => void;
+  /** Loading manager: item counts and start / progress / load / error events across this app's assets. */
+  readonly loading?: import("../../loading/appLoading.js").AuraAppLoading;
 }
 
 export interface AuraCreateAppOptions {
@@ -669,6 +671,8 @@ export interface AuraCreateAppOptions {
   // ── threejs-parity (§5.0, task B-01) — ST-06 (L4): asset load progress/error callbacks over AssetManager.
   readonly onAssetProgress?: (event: AuraAssetProgressEvent) => void;
   readonly onAssetError?: (event: AuraAssetErrorEvent) => void;
+  /** Loading manager: URL modifier, base path, request defaults and item events for this app's assets (`app.loading`). */
+  readonly loading?: import("../../loading/appLoading.js").AuraLoadingOptions;
 }
 
 /** ST-06 (L4): per-item asset load progress (three's LoadingManager onProgress). */

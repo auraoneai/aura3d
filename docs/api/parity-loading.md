@@ -159,3 +159,87 @@ A stock `vite build` of an app that imports `@aura3d/engine` succeeds against th
 - Rendered, software WebGL2: `tests/browser/parity-loading-decoders.spec.ts` (3 tests). With every request under `/aura-decoders/` answered 404, `meshopt-spheres.glb` renders an orange sphere (more than 400 subject pixels of 9216) and reports no error. Under the same condition `draco-spheres.glb` draws nothing and reports the named error. With the decoder directory served, `draco-spheres.glb` and `ktx2-spheres.glb` both render.
 - A stock Vite 7.3.2 production build of a one-file app (no plugin, no stubs, built against `dist`) rendered `meshopt-spheres.glb` on software WebGL2 (1707 subject pixels, no errors). This check was run by hand and is not a repository test.
 - Not verified: WebGPU; a real GPU; `KHR_meshopt_compression` (no fixture with that extension name is in the repository); a Basis-compressed KTX2 texture in a browser (`ktx2-spheres.glb` holds an uncompressed RGBA KTX2 image).
+
+## Loading manager: `createAuraApp({ loading })` and `app.loading`
+
+three.js: `LoadingManager` (`onStart`, `onProgress`, `onLoad`, `onError`, `itemsLoaded`, `itemsTotal`, `setURLModifier`) and the `Loader` settings `setPath`, `setCrossOrigin`, `setRequestHeader`, `setWithCredentials`.
+
+The manager is part of the app, not a separate system. It sits on the app's asset-event channel, the one that already feeds `onAssetProgress`, `onAssetError` and the `app.ready()` stall watcher, and it stops when the app is disposed. `onAssetProgress` (byte progress per file) and `onAssetError` are unchanged and keep working next to it.
+
+```ts
+import { createAuraApp, model, scene } from "@aura3d/engine";
+
+const app = createAuraApp(document.querySelector("canvas")!, {
+  scene: scene()
+    .add(model(model.unverifiedUrl("robot.glb"), { name: "robot" }))
+    .add(model(model.unverifiedUrl("props/crate.glb"), { name: "crate" })),
+  loading: {
+    baseUrl: "https://cdn.example.com/models",
+    urlModifier: (url) => url.replace("cdn.example.com", "cdn-eu.example.com"),
+    crossOrigin: "anonymous",
+    headers: { "X-Client": "viewer" },
+    onStart: (url, loaded, total) => console.log(`start ${url} (${loaded}/${total})`),
+    onProgress: (url, loaded, total) => console.log(`loaded ${url} (${loaded}/${total})`),
+    onLoad: () => console.log("nothing left in flight"),
+    onError: (url, message) => console.warn(`failed ${url}: ${message}`)
+  }
+});
+
+await app.ready();
+console.log(app.loading!.itemsLoaded, app.loading!.itemsTotal, app.loading!.itemsFailed);
+```
+
+### Options (`createAuraApp({ loading })`)
+
+| Option | three.js | Meaning |
+| --- | --- | --- |
+| `baseUrl` | `setPath` | Prefix for relative model URLs. Absolute, root-relative (`/x`), `data:` and `blob:` URLs are left alone. |
+| `urlModifier` | `setURLModifier` | Rewrites each model URL before it is fetched. Runs after `baseUrl`. Must return a non-empty string, or the load fails with `LOADING_URL_MODIFIER_INVALID`. |
+| `crossOrigin` | `setCrossOrigin` | `"anonymous"`: CORS request. `"use-credentials"`: CORS request with credentials. |
+| `headers` | `setRequestHeader` | Headers sent with each model request and its dependencies. |
+| `credentials` | `setWithCredentials` | Fetch credentials mode. Wins over `crossOrigin`. |
+| `onStart`, `onProgress`, `onLoad`, `onError` | same names | Item events, described below. |
+
+A model's own `request` settings win over these defaults. A typed asset keeps its SHA-256 check: the digest is compared with the bytes that arrive from the rewritten URL.
+
+### `app.loading`
+
+| Member | Meaning |
+| --- | --- |
+| `itemsLoaded`, `itemsTotal`, `itemsFailed` | Counts so far. `itemsTotal` counts every item started, in any state. |
+| `loading` | True while at least one item is in flight. |
+| `items()` | Snapshot of every item: `url`, `assetId`, `status` (`loading`, `loaded`, `error`, `cancelled`) and `message` for a failure. |
+| `subscribe(handlers)` | Adds callbacks; returns a function that removes them. |
+| `resolveUrl(url)` | Applies the base path and URL modifier to a URL. |
+| `setUrlModifier(fn)` | Replaces the modifier for loads that start from now on; `undefined` removes it. |
+| `track(url, promise)` | Counts a load the app started itself in the same totals and events. Returns the same promise. |
+
+```ts
+import { createAuraApp, scene, texture } from "@aura3d/engine";
+
+const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+const wood = await app.loading!.track("/textures/wood.png", texture.load("/textures/wood.png", { app }));
+```
+
+### Events
+
+- `onStart(url, itemsLoaded, itemsTotal)` fires for every item when it starts. three.js fires it only for the first item of a batch; compare `itemsTotal === 1` if you need that.
+- `onProgress(url, itemsLoaded, itemsTotal)` fires when an item finishes loading.
+- `onError(url, message)` fires when an item fails.
+- `onLoad()` fires when nothing is in flight any more, once per batch, also when some items failed. It fires again for a later batch (a `setScene` that adds models).
+
+URLs and failure text in events and in `items()` have their query string, fragment and credentials removed, so a signed URL is not exposed to a progress display.
+
+A load that is cancelled because the app was disposed or the scene was replaced has status `cancelled` and does not fire `onError`.
+
+### Limits
+
+- Scene models are counted and rewritten automatically. Textures, environment maps and audio are not: count them with `app.loading.track(...)`, and note that `baseUrl`, `urlModifier` and the request defaults are not applied to them.
+- three.js `addHandler` / `getHandler` (a loader per file pattern) has no counterpart on this object. Use `createAuraApp({ formatRegistry })` to install a loader per model format.
+- An app that renders in a worker (`createWorkerRenderer`) does not apply the `loading` option.
+
+### Verified
+
+- Unit: `tests/unit/loading/app-loading-manager.test.ts` (14 tests): counts and event order, one `onLoad` per batch, cancelled items, base path and modifier rules, redaction, request defaults, the model request rewrite with the asset's own settings and hash preserved, listener isolation, silence after the app closes, `track`, and `app.loading` on a real `createAuraApp`.
+- Rendered, software WebGL2: `tests/browser/parity-loading-manager.spec.ts` (2 tests). Two models declared as `first.glb` and `props/second.glb` are fetched from `/fixtures/parity-loading/manager/...?rev=7` with the configured header on every request, the counts end at 2 of 2 with one `onLoad`, and the models draw (more than 600 red pixels of 9216). With one URL answering 404, that item ends as `error`, `onError` names it and `onLoad` still fires.
+- Not verified: WebGPU; the worker renderer.

@@ -24,6 +24,7 @@ import type { ModelCustomMaterialTextureWork } from "../agent-api/compiler/custo
 import { syncCustomTextureRefs } from "../agent-api/compiler/customMaterial.js";
 import { sanitizeDiagnosticText } from "../agent-api/sanitizeDiagnostics.js";
 import { assetEventScopeForApp } from "../agent-api/assetEvents.js";
+import { applyAppLoadingToModel, beginAppLoadingItem } from "../agent-api/loading/appLoading.js";
 import type { AuraResolvedMaterialInfo } from "../contracts/materials";
 import {
   applyMaterialOverrides,
@@ -736,11 +737,13 @@ export async function createTypedGLBActor(options: TypedGLBActorOptions): Promis
   // that scope and mount signal per request, never a process-wide listener.
   const scope = options.runtimeOwner ? assetEventScopeForApp(options.runtimeOwner) : undefined;
   if (!scope) return createTypedGLBActorOwned(options);
+  options = applyAppLoadingToModel(scope, options);
   const signal = options.request?.signal;
   const onProgress = options.request?.onProgress;
   const assetId = options.asset.id ?? options.id;
   const url = options.asset.url;
   if (scope.signal.aborted) throw actorLoadCancelled();
+  const loadingItem = beginAppLoadingItem(scope, url, assetId);
   // The owning app's closure cancels this model and its dependencies even when
   // the caller's request carries no signal or a signal the app does not own.
   const owned = linkOwnerAbortSignal(signal, scope.signal);
@@ -765,11 +768,13 @@ export async function createTypedGLBActor(options: TypedGLBActorOptions): Promis
       }
     });
   } catch (error) {
+    loadingItem?.fail(error, Boolean(signal?.aborted || scope.signal.aborted));
     if (!signal?.aborted && !scope.signal.aborted) scope.emitError({ url, assetId, error });
     // A failure that settles after the owner closed belongs to no caller.
     if (scope.signal.aborted && !signal?.aborted) throw actorLoadCancelled();
     throw error;
   } finally {
+    loadingItem?.done();
     owned.dispose();
   }
 }

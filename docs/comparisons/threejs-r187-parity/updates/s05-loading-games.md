@@ -60,3 +60,27 @@ export default defineConfig({
 ```
 
 Configs with an absolute base are unaffected.
+
+## A loading manager is available on every app
+
+New, optional: `createAuraApp({ loading })` sets a base path, a URL modifier, request headers, credentials and cross-origin mode for the app's models, and reports item events. `app.loading` exposes `itemsLoaded`, `itemsTotal`, `itemsFailed`, `loading`, `items()`, `subscribe`, `resolveUrl`, `setUrlModifier` and `track`.
+
+Before, an app that wanted "3 of 7 assets loaded" had to count `onAssetProgress` events itself, and could not rewrite a model URL (to switch CDN host or add a version) without rebuilding its asset refs.
+
+Before:
+
+```ts
+let done = 0;
+createAuraApp(canvas, { scene, onAssetProgress: (event) => { if (event.loaded === event.total) done += 1; } });
+```
+
+After:
+
+```ts
+const app = createAuraApp(canvas, {
+  scene,
+  loading: { onProgress: (url, loaded, total) => progressBar.set(loaded / total), onLoad: () => progressBar.hide() }
+});
+```
+
+`onAssetProgress` and `onAssetError` are unchanged. An app that does not pass `loading` behaves as before: no URL is rewritten and no request setting is added. `app.loading` is present on every main-thread app and reports its model loads.
