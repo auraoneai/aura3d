@@ -246,6 +246,19 @@ export function raycastSceneTargetsAll(
  * The query a route asks most often, and the one that was previously answered by a frozen
  * constant. Returns the surface height under a point, or `undefined` when nothing is below
  * it -- which is a meaningful answer, not a reason to substitute zero.
+ *
+ * @example
+ * import { placedBounds } from "@aura3d/engine";
+ * import type { SceneQueryTarget } from "@aura3d/engine";
+ * import { groundProbe } from "@aura3d/engine/devtools";
+ *
+ * const targets: SceneQueryTarget[] = [
+ *   { nodeName: "floor", bounds: placedBounds({ position: [0, 0, 0], size: [20, 0.2, 20] }) },
+ *   { nodeName: "crate", bounds: placedBounds({ position: [2, 0.2, 0], size: [1, 1, 1] }) }
+ * ];
+ * const ground = groundProbe(targets, 2, 0);
+ * console.log(ground?.nodeName, ground?.height.toFixed(2)); // "crate" "1.20"
+ * console.log(groundProbe(targets, 50, 0)); // undefined: nothing is below that point
  */
 export function groundProbe(
   targets: readonly SceneQueryTarget[],

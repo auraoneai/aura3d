@@ -49,6 +49,11 @@ function qrCameraSpecOn(options: QrCameraSpecGate | undefined): boolean {
   return (options?.flags ?? resolveQrFlags({})).on("A3D_QR_CAMERA");
 }
 
+/**
+ * The record a racing camera spec carries about how its mode was chosen: the selected mode, `"chase"` or
+ * `"top-down"`, and the path of the composition report it came from, empty when none was given. `source`, `check` and
+ * `verdict` are fixed labels and do not show that a check was run.
+ */
 export interface GameRacingCameraSelectionEvidence {
   readonly source: "asset-pair-composition";
   readonly report: string;

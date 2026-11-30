@@ -66,6 +66,28 @@ export interface BlenderExportCompatibilityResult extends AssetLoaderCompatibili
   readonly loader: "blender-export";
 }
 
+/**
+ * Builds a loader compatibility report from a glTF corpus manifest. For each asset it records the expected Aura3D
+ * status from the manifest, and for three.js, Babylon.js and Blender export either the result you pass in the options
+ * or a `"not-run"` entry; it runs no loader itself. Throws an `Error` when the manifest is invalid, for example a
+ * source that is not pinned to a 40-character commit or a hash that is not 64 hex characters. `generatedAt` defaults
+ * to the current time.
+ *
+ * @example
+ * import { createAssetCompatibilityReport } from "@aura3d/engine/devtools";
+ *
+ * const repository = "https://github.com/KhronosGroup/glTF-Sample-Assets";
+ * const revision = "0123456789abcdef0123456789abcdef01234567";
+ * const report = createAssetCompatibilityReport({
+ *   schemaVersion: "gltf-corpus",
+ *   generatedFrom: { name: "glTF Sample Assets", repository, revision },
+ *   assets: [{
+ *     id: "box-textured", name: "Box Textured", format: "glb", tags: ["core", "texture"], license: "CC-BY-4.0", expectedStatus: "pass",
+ *     source: { repository, revision, path: "Models/BoxTextured/glTF-Binary/BoxTextured.glb", uri: `${repository}/raw/${revision}/Models/BoxTextured/glTF-Binary/BoxTextured.glb`, sha256: "ab".repeat(32) }
+ *   }]
+ * }, { generatedAt: "2026-11-30T12:00:00Z" });
+ * console.log(report.summary.aura3d.pass, report.summary.threejs["not-run"]); // 1 1
+ */
 export function createAssetCompatibilityReport(
   manifest: GLTFCorpusManifest,
   options: AssetCompatibilityReportOptions = {}

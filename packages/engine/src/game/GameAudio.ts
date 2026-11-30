@@ -103,11 +103,20 @@ export interface GameAudioBusLevel {
   readonly level: number;
 }
 
+/**
+ * The state of a game audio controller at one moment, read from its `evidence` property: whether audio is enabled,
+ * muted and unlocked, the audio context state, cue and bus counts, how many cues played and how many were suppressed,
+ * the last cue, errors, bus volumes and levels, the listener position and the nodes now playing.
+ */
 export interface GameAudioEvidence<TCue extends string = string> {
   readonly kind: "aura-game-audio-evidence";
+  /** True while the controller is not disposed and has an audio context. */
   readonly enabled: boolean;
   readonly muted: boolean;
   readonly unlocked: boolean;
+  /**
+   * State of the Web Audio context, such as `"running"` or `"suspended"`. A fixed word is used when there is none.
+   */
   readonly contextState: string;
   readonly cueCount: number;
   readonly busCount: number;

@@ -26,6 +26,11 @@ export interface ShotCompositionRuleOptions {
   readonly safeAreaMargin?: number | undefined;
 }
 
+/**
+ * The result of `evaluateShotComposition` for the subjects of one shot: the issues found against rule of thirds,
+ * headroom, safe area and leading room, a `score` from 0 to 1 that drops with each issue, and `overlays`, the guide
+ * lines and margins used, for drawing over the frame.
+ */
 export interface ShotCompositionReport {
   readonly subjectCount: number;
   readonly score: number;

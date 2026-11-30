@@ -35,6 +35,20 @@ export function markAuraLazySystemLoaded(system: AuraSceneKitLazySystemId, loadM
   if (Number.isFinite(loadMs)) entry.lastLoadMs = loadMs;
 }
 
+/**
+ * Reports, for each of the four subsystems the engine loads on demand (`physics-backend`, `product-gltf-loader`,
+ * `postprocess`, `character-rig`), whether it was requested and loaded, how many times, the last reason and the last
+ * load time. The counters are shared by the whole page and not kept per app. Always returns four entries in that
+ * order.
+ *
+ * @example
+ * import { collectAuraLazySystemEvidence } from "@aura3d/engine/devtools";
+ *
+ * for (const entry of collectAuraLazySystemEvidence()) {
+ *   const state = entry.loaded ? `loaded in ${entry.lastLoadMs ?? "?"} ms` : entry.requested ? "requested" : "not used";
+ *   console.log(entry.system, state, entry.lastReason ?? "");
+ * }
+ */
 export function collectAuraLazySystemEvidence(): readonly AuraLazySystemEvidence[] {
   return ([
     "physics-backend",
