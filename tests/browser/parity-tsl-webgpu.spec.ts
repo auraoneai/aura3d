@@ -359,6 +359,44 @@ test.describe("parity: TSL node materials draw the same picture on WebGL2 and We
     expect(report["litFunctions/lit"]!.referenceMaxError, "lit frame checked against the CPU value").toBeDefined();
   });
 
+  test("a displaced node material casts the shadow of its displaced shape with castShadow, on both back ends", async ({ page }) => {
+    /** The rows a shadow covers: floor pixels (bright in the `floor` frame) that are darker and not the orange caster. */
+    const shadowRows = (floor: Buffer, frame: Buffer): { readonly height: number; readonly pixels: number } => {
+      let top = SIZE;
+      let bottom = -1;
+      let pixels = 0;
+      for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+        const before = px(floor, x, y);
+        const now = px(frame, x, y);
+        if (before[0] < 150 || now[0] > now[2] + 40 || before[0] - now[0] <= 60) continue;
+        pixels += 1;
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      return { height: bottom - top + 1, pixels };
+    };
+    // Seen from straight above with the light from the left, the shadow falls to the right of the sphere. Its height
+    // on screen is the sphere's diameter: 24 px undisplaced, 1.6 times that (38 px) when the sphere is scaled by 1.6.
+    for (const backend of ["webgl2", "webgpu"] as const) {
+      const { frames } = await run(page, server.origin, "shadows", backend);
+      const of = (name: string) => shadowRows(frames.floor!, frames[name]!);
+      const plain = of("plain");
+      expect(plain.pixels, `${backend} plain node material casts a shadow`).toBeGreaterThan(300);
+      // A built-in material of the same shape casts a shadow of the same height.
+      expect(Math.abs(plain.height - of("builtIn").height), `${backend} node shadow ${plain.height} against built-in ${of("builtIn").height}`).toBeLessThanOrEqual(3);
+      // Default: the shadow keeps the undisplaced size (the behaviour before the option existed).
+      expect(Math.abs(of("displacedDefault").height - plain.height), `${backend} default displaced shadow height ${of("displacedDefault").height}`).toBeLessThanOrEqual(2);
+      // castShadow: true: the shadow grows with the displaced sphere, by the displacement factor.
+      const casting = of("displacedCasting");
+      expect(casting.height / plain.height, `${backend} displaced shadow ${casting.height} px against ${plain.height} px`).toBeGreaterThan(1.45);
+      expect(casting.height / plain.height, `${backend} displaced shadow ${casting.height} px against ${plain.height} px`).toBeLessThan(1.75);
+      expect(casting.pixels, `${backend} displaced shadow area`).toBeGreaterThan(plain.pixels * 1.4);
+      // A lit node material already cast its displaced shadow.
+      expect(of("litDisplaced").height / plain.height, `${backend} lit displaced shadow ${of("litDisplaced").height} px`).toBeGreaterThan(1.45);
+      report[`shadows/${backend} shadow height in px`] = { rmse: plain.height, maxDiff: of("displacedDefault").height, pixels: casting.height, frameRmse: of("litDisplaced").height };
+    }
+  });
+
   test("a node material on an instanced mesh draws every instance on both back ends", async ({ page }) => {
     // The shrunk boxes are three 22 x 22 px squares: about 1060 interior pixels.
     const { webgl2, webgpu } = await both(page, server.origin, "instancing", { frameRmse: 2.5, minPixels: 900 });

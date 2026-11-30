@@ -31,6 +31,7 @@ The spec renders each case on both back ends at 128 x 128 with tone mapping off,
 | lit slots (`normalNode`, `roughnessNode`, `metalnessNode`) | 8 | 3.48 | no CPU value |
 | a lit material using the rewritten functions (emissive slot) | 3 | 1.00 | 1.00 |
 | a node material on an instanced mesh (3 instances) | 3 | 0.82 | instance positions checked |
+| shadow of a displaced node material (`castShadow`) | 6 | not compared between back ends | shadow height checked on each back end |
 | depth against other geometry | 4 | pixel assertions decide | no CPU value |
 
 The lit frames differ more because they contain dark regions, and on WebGL2 the renderer stores a material's linear colour in 8 bits before it encodes it to sRGB, while on WebGPU it does not. That is a difference in the renderer's output path, not in the node material.
@@ -125,6 +126,23 @@ scene()
   .add(primitives.box({ material: material.node({ colorNode: tsl.vec3(1, 0, 0), fog: true }) }));
 ```
 
+## Shadows from a displaced node material
+
+A node material casts a shadow like any other material when its object has `castShadow: true`. By default the shadow is that of the geometry as stored, so a `positionNode` moves the surface and not its shadow. Pass `castShadow: true` to `material.node` and the shadow pass runs the material's own vertex stage, so the shadow follows the displacement, on both back ends.
+
+```ts
+import { material, primitives, tsl } from "@aura3d/engine";
+
+const swollen = material.node({
+  colorNode: tsl.vec3(1, 0.4, 0.1),
+  positionNode: tsl.positionLocal.mul(1.6),
+  castShadow: true
+});
+const ball = primitives.sphere({ material: swollen, castShadow: true });
+```
+
+A rendered check measures the shadow of a sphere scaled by 1.6 through `positionNode`: 24 px tall by default (the undisplaced size) and 38 px with `castShadow: true`, on WebGL2 and on software WebGPU. The option is off by default so that the shadow of an existing displaced node material does not change. A lit node material, and one built with `backend: "wgsl"` from a tree the shader graph accepts, already cast their displaced shadow and ignore the option.
+
 ## Supported names
 
 `tsl.supportedNames` lists every name (181 in total). The lists below are generated from that export. Reading a name that is not in the list throws `tsl-unsupported-node` at authoring time, so a ported graph fails loudly and never resolves to `undefined`.
@@ -180,7 +198,7 @@ These three.js TSL names and behaviours are not available. Reading one of the `t
 | Area | Not supported |
 |---|---|
 | Lit node materials | A lit material (`normalNode`, `roughnessNode` or `metalnessNode` set) rejects, with a `ShaderGraphError` that names the operation: `If` / `Loop` / `Switch` and an `Fn` with statements, `hash` and `noise`, the derivatives and so `normalMap` and the tangent frame, the bitwise functions and `int` conversions, matrices, `varying`, and the added accessors other than `uv(1)`. Unlit node materials accept everything on this page. |
-| Slots | `clearcoatNode`, `sheenNode`, `iridescenceNode`, `transmissionNode`, `aoNode`, `envNode`, `lightsNode`, `shadowNode`, `outputNode`, `fragmentNode`, `vertexNode`, `backdropNode`, `depthNode`. These do not throw: passing one to `material.node` is a TypeScript error, and at run time the option is ignored and the material is built without it. The slots that exist are `colorNode`, `emissiveNode`, `opacityNode`, `positionNode`, `normalNode`, `roughnessNode`, `metalnessNode` and `alphaTest`. |
+| Slots | `clearcoatNode`, `sheenNode`, `iridescenceNode`, `transmissionNode`, `aoNode`, `envNode`, `lightsNode`, `shadowNode`, `outputNode`, `fragmentNode`, `vertexNode`, `backdropNode`, `depthNode`. These do not throw: passing one to `material.node` is a TypeScript error, and at run time the option is ignored and the material is built without it. The slots that exist are `colorNode`, `emissiveNode`, `opacityNode`, `positionNode`, `normalNode`, `roughnessNode`, `metalnessNode` and `alphaTest`; `castShadow` is an option, not a slot. |
 | Accessors | Instance accessors (`instanceIndex`, per-instance matrix and colour), skinning and morph accessors, a tangent or bitangent read from a geometry attribute, `reflectVector` and environment accessors, material property accessors (`materialColor`, `materialRoughness` ...), `cameraNear` / `cameraFar`, depth accessors (`depth`, `linearDepth`, `viewportDepthTexture`), `viewportTexture`, buffer and storage accessors, UV sets beyond the second. |
 | Core nodes | `property`, `context`, `bypass`, `cache`, `overloadingFn`, `struct`, `code` / `wgslFn` / `glslFn` (raw shader text), ivec / uvec / bvec vector types, non-square matrices, `mat` uniforms. |
 | Textures | `cubeTexture`, `texture3D`, `triplanarTexture`, `pmremTexture`, explicit level or bias on `texture`, `textureSize`, `textureLoad`. |
@@ -197,4 +215,3 @@ On WebGPU, a texture sampled inside an `If` or `Loop` body reads mip level 0, be
 - WebGPU on a real GPU. Every WebGPU result here is from the SwiftShader software adapter.
 - Device loss and recovery of a node material on WebGPU, and node materials in XR.
 - Node materials on skinned meshes on WebGPU. (An unlit node material on an instanced mesh is checked: every instance is drawn at its own position on both back ends. Per-instance colour is not readable from a node material.)
-- Shadow casting by a displaced (`positionNode`) node material on WebGPU.

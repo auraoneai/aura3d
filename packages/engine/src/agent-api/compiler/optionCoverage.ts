@@ -978,7 +978,8 @@ registerOptionCoverage(S10_POST_ROWS);
  * `material.custom` program with paired GLSL and WGSL stages. Each row names what the option changes on that compiled
  * material: the generated shader text of one stage (`nodeMaterial.glsl.fragment`, `nodeMaterial.glsl.vertex`,
  * `nodeMaterial.wgsl.fragment`) or render state (`nodeMaterial.blend`, `nodeMaterial.blendMode`,
- * `nodeMaterial.depthWrite`, `nodeMaterial.depthTest`, `nodeMaterial.cullMode`). The probe values are plain numbers
+ * `nodeMaterial.depthWrite`, `nodeMaterial.depthTest`, `nodeMaterial.cullMode`), or whether the material registered a
+ * shadow depth program of its own (`nodeMaterial.customDepthProgram`). The probe values are plain numbers
  * and arrays, which a node slot accepts as constants. tests/unit/parity/tsl-option-probes.test.ts exercises every row
  * against that consumer.
  */
@@ -1003,7 +1004,19 @@ export const NODE_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
   nodeMaterialOption("material.node", "blending", "additive", "multiply", "nodeMaterial.blendMode"),
   // Scene fog is mixed in by a wrapper in GLSL and by a function in WGSL; the row observes the WGSL stage.
   nodeMaterialOption("material.node", "fog", false, true, "nodeMaterial.wgsl.fragment"),
-  nodeMaterialOption("material.node", "defines", { A3D_NODE_PROBE: 1 }, { A3D_NODE_PROBE: 2 }, "nodeMaterial.glsl.fragment")
+  nodeMaterialOption("material.node", "defines", { A3D_NODE_PROBE: 1 }, { A3D_NODE_PROBE: 2 }, "nodeMaterial.glsl.fragment"),
+  // With `true` the material registers a depth program that runs its own vertex stage in the shadow pass.
+  nodeMaterialOption("material.node", "castShadow", false, true, "nodeMaterial.customDepthProgram")
 ];
 
 registerOptionCoverage(NODE_MATERIAL_OPTION_ROWS);
+
+// docs/api/parity-tsl-webgpu.md shows a sphere that casts the shadow of its displaced node material. The sphere's own
+// `castShadow` reaches its render item, as the plane's and the box's do. The row is appended to the main list so the
+// generic consumer test in tests/unit/agent-api/option-coverage.test.ts exercises it.
+// A literal row, like the other `primitives.sphere` rows: the typed helper would enrol every primitive option for the sphere.
+const NODE_MATERIAL_DOC_PRIMITIVE_ROWS: OptionCoverageRow[] = [
+  { builder: "primitives.sphere", field: "castShadow", probeValueA: false, probeValueB: true, ownerPrd: 19, disposition: "runtime", observation: "primitive.castShadow" }
+];
+OPTION_COVERAGE_ROWS.push(...NODE_MATERIAL_DOC_PRIMITIVE_ROWS);
+registerOptionCoverage(NODE_MATERIAL_DOC_PRIMITIVE_ROWS);

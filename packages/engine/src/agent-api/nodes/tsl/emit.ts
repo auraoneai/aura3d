@@ -48,6 +48,24 @@ export interface TslMaterialNodeOptions {
   readonly fog?: boolean;
   /** Preprocessor defines for the GLSL stages. WGSL has no preprocessor, so they have no effect on the WebGPU back end. */
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * Cast the shadow of the displaced shape. With `true`, the shadow pass runs this material's own vertex stage, so a
+   * `positionNode` moves the shadow as well as the surface, on both back ends. Absent or `false` (the default, and
+   * the behaviour before this option existed): the shadow is that of the undisplaced geometry. Whether the object
+   * casts a shadow at all is still its own `castShadow`. A lit node material (`normalNode`, `roughnessNode` or
+   * `metalnessNode` set) already casts its displaced shadow and ignores this option.
+   *
+   * @example
+   * import { material, primitives, tsl } from "@aura3d/engine";
+   *
+   * const swollen = material.node({
+   *   colorNode: tsl.vec3(1, 0.4, 0.1),
+   *   positionNode: tsl.positionLocal.mul(1.6),
+   *   castShadow: true
+   * });
+   * primitives.sphere({ material: swollen, castShadow: true });
+   */
+  readonly castShadow?: boolean;
 }
 
 export interface TslCompiledUniform { readonly name: string; readonly type: TslType; readonly specType: string; }
@@ -499,7 +517,8 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
     ...(options.depthTest !== undefined ? { depthTest: options.depthTest } : {}),
     ...(options.side !== undefined ? { side: options.side } : {}),
     ...(options.blending !== undefined ? { blending: options.blending } : {}),
-    ...(options.fog !== undefined ? { fog: options.fog } : {})
+    ...(options.fog !== undefined ? { fog: options.fog } : {}),
+    ...(options.castShadow !== undefined ? { castShadow: options.castShadow } : {})
   };
   return { spec, vertex, fragment, uniforms: compiled, wgsl: { vertex: wgsl.vertex, fragment: wgsl.fragment } };
 }
