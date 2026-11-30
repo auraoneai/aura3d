@@ -86,8 +86,22 @@ async function run(page: Page, origin: string, id: string, backend: Backend): Pr
   return { frames, m: result.measurements as Record<string, any> };
 }
 
+interface GizmoStart {
+  readonly click: readonly [number, number];
+  readonly gizmoRect: readonly [number, number, number, number];
+  readonly canvasRect: readonly [number, number, number, number];
+  readonly before: Frame;
+}
 declare global {
-  interface Window { __S07B_HELPERS__?: { readonly cases: readonly string[]; run(id: string, backend: "webgl2" | "webgpu"): Promise<CaseResult> } }
+  interface Window {
+    __S07B_HELPERS__?: {
+      readonly cases: readonly string[];
+      run(id: string, backend: "webgl2" | "webgpu"): Promise<CaseResult>;
+      gizmoStart(backend: "webgl2" | "webgpu"): Promise<GizmoStart>;
+      gizmoSettle(): Promise<void>;
+      gizmoFinish(): Promise<CaseResult>;
+    };
+  }
 }
 
 /** Registers every rendered check for one backend. */
@@ -171,6 +185,64 @@ export function defineHelperTests(backend: Backend): void {
       // Following the sources created no GPU buffer; disposing the three helpers released theirs.
       expect(m.moved).toBe(m.mounted);
       expect(m.after).toBeLessThan(m.mounted);
+    });
+
+    test("the view gizmo shows the camera's orientation and a click on an axis turns the camera", async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+      await page.goto(`${server.origin}/tests/browser/parity-helpers-harness.html?a3d-cold-start-look=0`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__S07B_HELPERS__ !== undefined, undefined, { timeout: 120_000 });
+      const start = await page.evaluate((requested) => window.__S07B_HELPERS__!.gizmoStart(requested as "webgl2" | "webgpu"), backend);
+      mkdirSync(SHOTS, { recursive: true });
+      await page.screenshot({ path: join(SHOTS, `${backend}-gizmo-page-before.png`) });
+      // The gizmo sits in the canvas's bottom-right corner, whatever the page layout around it.
+      const [gx, gy, gw, gh] = start.gizmoRect, [cx, cy, cw, ch] = start.canvasRect;
+      expect(gw).toBe(128);
+      expect(gh).toBe(128);
+      expect(Math.abs(gx + gw - (cx + cw))).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(gy + gh - (cy + ch))).toBeLessThanOrEqual(0.5);
+      // A real pointer click on the +X disc.
+      await page.mouse.click(start.click[0], start.click[1]);
+      await page.evaluate(() => window.__S07B_HELPERS__!.gizmoSettle());
+      await page.screenshot({ path: join(SHOTS, `${backend}-gizmo-page-after.png`) });
+      const result = await page.evaluate(() => window.__S07B_HELPERS__!.gizmoFinish()) as CaseResult;
+      const m = result.measurements as Record<string, any>;
+      writeFileSync(join(SHOTS, `${backend}-gizmo.json`), `${JSON.stringify(m, null, 2)}\n`);
+      expect([...result.errors, ...errors], `${backend} gizmo`).toEqual([]);
+      expect(result.backend).toBe(backend);
+      const before = Buffer.from(start.before.rgba, "base64"), after = Buffer.from(result.frames.after!.rgba, "base64");
+      writeFileSync(join(SHOTS, `${backend}-gizmo-before.png`), Buffer.from(start.before.png.split(",")[1]!, "base64"));
+      writeFileSync(join(SHOTS, `${backend}-gizmo-after.png`), Buffer.from(result.frames.after!.png.split(",")[1]!, "base64"));
+
+      // Drawn in three's axis colours (x #ff3653, y #8adb00, z #2c8fff), transparent outside the discs.
+      // An axis at right angles to the view is drawn at 78% opacity; one pointing at the camera is opaque.
+      const near = (rgba: number[], rgb: Rgb) => rgba[3]! > 150 && Math.abs(rgba[0]! - rgb[0]) < 40 && Math.abs(rgba[1]! - rgb[1]) < 40 && Math.abs(rgba[2]! - rgb[2]) < 40;
+      expect(near(m.xDisc, [255, 54, 83]), JSON.stringify(m.xDisc)).toBe(true);
+      expect(near(m.yDisc, [138, 219, 0]), JSON.stringify(m.yDisc)).toBe(true);
+      expect(near(m.zDisc, [44, 143, 255]), JSON.stringify(m.zDisc)).toBe(true);
+      expect(m.corner[3]).toBe(0);
+      expect(m.zDisc[3]).toBe(255);
+      expect(m.xDisc[3]).toBeLessThan(m.zDisc[3]);
+      // Camera on +Z: the +X disc is on the gizmo's right at mid height.
+      expect(m.xAt[0]).toBeGreaterThan(100);
+      expect(m.xAt[1]).toBeCloseTo(64, 3);
+
+      // The click started a snap; 30 frames later the camera looks along -X from the same distance.
+      expect(m.animatingAfterClick).toBe(true);
+      expect(m.animatingAtEnd).toBe(false);
+      expect(m.cameraBefore).toEqual([0, 0, 8]);
+      expect(m.cameraAfter).toEqual([8, 0, 0]);
+      // The gizmo redrew for the new view: +X now points at the camera (centre), +Z points left.
+      expect(m.xAtAfter).toEqual([64, 64]);
+      expect(m.zAtAfter[0]).toBeLessThan(28);
+      expect(near(m.zDiscAfter, [44, 143, 255]), JSON.stringify(m.zDiscAfter)).toBe(true);
+      // The scene is drawn from the new viewpoint: the red box at x = 2 was right of centre, now it is centred and nearer.
+      const boxBefore = extent(before, red)!, boxAfter = extent(after, red)!;
+      expect(boxBefore.x0).toBeGreaterThan(100);
+      expect(Math.abs((boxAfter.x0 + boxAfter.x1) / 2 - 79.5)).toBeLessThanOrEqual(2);
+      expect(boxAfter.x1 - boxAfter.x0).toBeGreaterThan(boxBefore.x1 - boxBefore.x0 + 3);
+      expect(m.removedFromDocument).toBe(true);
     });
 
     test("a skeleton helper follows a skinned, animated glTF model", async ({ page }) => {

@@ -20,6 +20,7 @@ import {
 import type { DebugRenderLine } from "@aura3d/debug";
 import { audioConeGlyph, cameraGlyph, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, type CameraGlyphPose } from "./helperGlyphs.js";
 import { boxOf, cameraOf, lightOf, live, skeletonOf } from "./liveHelpers.js";
+import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
 import { primitive } from "./primitives.js";
 
@@ -705,7 +706,10 @@ export const helpers = {
   skeletonOf,
   boxOf,
   lightOf,
-  cameraOf
+  cameraOf,
+  viewGizmo,
+  viewGizmoController: createViewGizmoController
 } as const;
 
 export type { AuraBoxHelperOptions, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./liveHelpers.js";
+export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "./viewGizmo.js";

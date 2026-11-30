@@ -29,6 +29,7 @@ export { SPATIAL_DOM_LABEL_CAPABILITY } from "../agent-api/index.js";
 export type { AuraDynamicHelper, AuraDynamicHelperOptions } from "../agent-api/index.js";
 // three.js r187 parity, helpers: live helpers bound to a scene object (docs/api/parity-geometry-addons-helpers.md).
 export type { AuraBoxHelperOptions, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "../agent-api/index.js";
+export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "../agent-api/index.js";
 export { bindOrbitPointer, createOrbitRig } from "../agent-api/index.js";
 export { bindPointerInteractions } from "../agent-api/index.js";
 export type { AuraPointerInteractionApp, AuraPointerInteractionBindOptions, AuraPointerInteractionEvent, AuraPointerInteractionPhase } from "../agent-api/index.js";

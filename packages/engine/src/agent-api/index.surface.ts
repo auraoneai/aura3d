@@ -112,6 +112,7 @@ export { group, distanceLod, groups, findGroupNode } from "./nodes/groups.js";
 export { helpers } from "./nodes/helpers.js";
 export type { AuraHelperBaseOptions, AuraDynamicHelper, AuraDynamicHelperOptions } from "./nodes/helpers.js";
 export type { AuraBoxHelperOptions, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./nodes/helpers.js";
+export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "./nodes/helpers.js";
 export { bindPointerInteractions } from "./nodes/pointerInteraction.js";
 export type { AuraPointerInteractionApp, AuraPointerInteractionBindOptions, AuraPointerInteractionEvent, AuraPointerInteractionPhase } from "./nodes/pointerInteraction.js";
 export { PointCloudIndex, InstanceIndex, pixelTolerance } from "./spatialIndex.js";
