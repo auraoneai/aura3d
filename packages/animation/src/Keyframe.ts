@@ -33,6 +33,28 @@ export type Keyframe<T extends AnimationValue = AnimationValue> = {
   readonly interpolation?: InterpolationMode;
   readonly inTangent?: T;
   readonly outTangent?: T;
+  /**
+   * Where the `outTangent` control point of a `bezier` segment sits in time, as a fraction of the
+   * segment that starts at this keyframe (0 is this keyframe, 1 is the next). One number for every
+   * component or one per component. Without it the control sits at one third.
+   *
+   * @example
+   * import { type Keyframe } from "@aura3d/engine/animation";
+   *
+   * const key: Keyframe<number> = { time: 0, value: 0, interpolation: "bezier", outTangent: 0, outTangentTime: 0.8 };
+   */
+  readonly outTangentTime?: number | readonly number[];
+  /**
+   * Where the `inTangent` control point of a `bezier` segment sits in time, as a fraction of the
+   * segment that ends at this keyframe (0 is the previous keyframe, 1 is this one). Without it the
+   * control sits at two thirds.
+   *
+   * @example
+   * import { type Keyframe } from "@aura3d/engine/animation";
+   *
+   * const key: Keyframe<number> = { time: 1, value: 10, inTangent: 10, inTangentTime: 0.2 };
+   */
+  readonly inTangentTime?: number | readonly number[];
 };
 
 export type SerializedKeyframe<T extends AnimationValue = AnimationValue> = {
@@ -41,6 +63,8 @@ export type SerializedKeyframe<T extends AnimationValue = AnimationValue> = {
   readonly interpolation?: InterpolationMode;
   readonly inTangent?: T;
   readonly outTangent?: T;
+  readonly outTangentTime?: number | readonly number[];
+  readonly inTangentTime?: number | readonly number[];
 };
 
 export function validateKeyframes<T extends AnimationValue>(keyframes: readonly Keyframe<T>[]): void {
@@ -70,6 +94,8 @@ export function validateKeyframes<T extends AnimationValue>(keyframes: readonly 
  *   last keys hold the same value.
  *
  * @example
+ * import { type AnimationCurveEnding } from "@aura3d/engine/animation";
+ *
  * const ending: AnimationCurveEnding = "zero-slope";
  */
 export type AnimationCurveEnding = "zero-curvature" | "zero-slope" | "wrap-around";
@@ -79,6 +105,8 @@ export type AnimationCurveEnding = "zero-curvature" | "zero-slope" | "wrap-aroun
  * that `AnimationTrack.sample(time)` uses without this argument.
  *
  * @example
+ * import { type AnimationCurveEndings } from "@aura3d/engine/animation";
+ *
  * const endings: AnimationCurveEndings = { start: "zero-slope", end: "wrap-around" };
  */
 export interface AnimationCurveEndings {
@@ -144,7 +172,9 @@ export function serializeKeyframe<T extends AnimationValue>(keyframe: Keyframe<T
     value: cloneAnimationValue(keyframe.value),
     ...(keyframe.interpolation ? { interpolation: keyframe.interpolation } : {}),
     ...(keyframe.inTangent !== undefined ? { inTangent: cloneAnimationValue(keyframe.inTangent) } : {}),
-    ...(keyframe.outTangent !== undefined ? { outTangent: cloneAnimationValue(keyframe.outTangent) } : {})
+    ...(keyframe.outTangent !== undefined ? { outTangent: cloneAnimationValue(keyframe.outTangent) } : {}),
+    ...(keyframe.outTangentTime !== undefined ? { outTangentTime: cloneAnimationValue(keyframe.outTangentTime) } : {}),
+    ...(keyframe.inTangentTime !== undefined ? { inTangentTime: cloneAnimationValue(keyframe.inTangentTime) } : {})
   };
 }
 

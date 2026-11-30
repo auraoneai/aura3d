@@ -1,6 +1,25 @@
 import { ValidationError } from "@aura3d/core";
 import { Light } from "./Light.js";
 
+/**
+ * A cone of light shining along the node's local -Z axis. `angle` is measured in radians from that axis
+ * to the edge of the cone and must lie strictly between 0 and PI / 2 (default PI / 4); `penumbra` is the
+ * share of the cone, 0 to 1, over which the edge fades (default 0, a hard edge); `range` is the reach in
+ * world units (default 10). Each setter throws a `ValidationError` for a value outside its range.
+ *
+ * @example
+ * ```ts
+ * import { SpotLight } from "@aura3d/engine/renderer";
+ *
+ * const spot = new SpotLight("stage-spot");
+ * spot.transform.setPosition(0, 5, 2);
+ * spot.lookAt([0, 0, 0]);
+ * spot.angle = Math.PI / 8;
+ * spot.penumbra = 0.3;
+ * spot.range = 12;
+ * spot.castsShadow = true;
+ * ```
+ */
 export class SpotLight extends Light {
   private currentAngle = Math.PI / 4;
   private currentPenumbra = 0;

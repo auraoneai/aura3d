@@ -14,6 +14,12 @@ export type PublicGameGeometrySource =
 
 export type PublicGameGeometryCategory = "racing" | "platformer";
 
+/**
+ * The stored proof a public game geometry manifest must carry: the path and SHA-256 of its main screenshot, the path
+ * of its geometry report, the manifest hash, the visual review verdict and whether the asset pair check passed.
+ * Validation needs both hashes to be SHA-256 values, `visualReview: "pass"`, `assetPairPass: true` and an empty
+ * `blockers` list.
+ */
 export interface PublicGameRetainedProof {
   readonly routePrimaryScreenshot: string;
   readonly routePrimaryScreenshotSha256: string;

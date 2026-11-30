@@ -20,12 +20,21 @@ import type {
 } from "@aura3d/rendering";
 import { DirectionalLight, PointLight, SpotLight, type Light, type Mat4 } from "@aura3d/scene";
 
+/**
+ * The resources an ECS world's `MeshComponent`s refer to by key: geometries, materials and, optionally,
+ * morph targets. An entity whose geometry key is missing from `geometry` is skipped; one whose material
+ * key is missing is drawn with the renderer's default material.
+ */
 export interface ECSRenderLibraries {
   geometry: Map<string, Geometry>;
   material: Map<string, RenderMaterial>;
   morphTarget?: Map<string, readonly MorphTargetDelta[]>;
 }
 
+/**
+ * Options of `createECSRenderSource`: the ECS `world` to read each frame, the resource `libraries`, the
+ * entity whose world position is reported as the camera position, and whether to frustum-cull.
+ */
 export interface ECSRenderSourceOptions {
   world: World;
   libraries: ECSRenderLibraries;

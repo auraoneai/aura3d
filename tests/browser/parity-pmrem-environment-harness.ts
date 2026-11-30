@@ -1,0 +1,184 @@
+/**
+ * three.js r187 parity (s11) harness: a metal sphere lit only by a prefiltered environment built with
+ * `environments.pmrem()` and bound with `environments.prefiltered(...)`, on the back end named in the query string
+ * (`?backend=webgl2` or `?backend=webgpu`).
+ *
+ * The environment is one bright strip light on a dark sky, so a mirror-smooth sphere shows a thin sharp reflection of
+ * it and a rough sphere shows a wide soft one. There are no other lights: with no environment the sphere is black.
+ */
+import { camera, createAuraApp, environments, material, primitives, scene, type AuraSceneBuilder } from "@aura3d/engine";
+import { Geometry, PBRMaterial, Renderer, createPmremGenerator, type PrefilteredEnvironment } from "@aura3d/engine/renderer";
+
+const SIZE = 128;
+
+interface CaseResult {
+  readonly id: string; readonly backend: string; readonly errors: readonly string[]; readonly warnings: readonly string[];
+  /** Luminance (0..255) of the centre column, top to bottom. */
+  readonly column: readonly number[];
+  /** Mean luminance over the sphere's central disc. */
+  readonly mean: number; readonly peak: number;
+  /** Rows of the centre column brighter than half of the peak: the height of the reflected light. */
+  readonly brightRows: number;
+  /** Brightest and darkest luminance on the centre column inside the sphere (the outer 15% of its radius is left out). */
+  readonly inner: { readonly max: number; readonly min: number };
+  readonly dataUrl: string; readonly failure?: string;
+}
+
+declare global {
+  interface Window { __PARITY_S11_PMREM__?: Record<string, unknown> }
+}
+
+const requested = new URLSearchParams(location.search).get("backend") === "webgpu" ? "webgpu" : "webgl2";
+
+/**
+ * Dim sky (0.05) with one horizontal strip (0.9) a little above the horizon. Both values stay below 1 so nothing
+ * clips with tone mapping off, and the sky is bright enough to survive an 8-bit linear frame.
+ */
+function stripEquirect(): { width: number; height: number; data: Float32Array } {
+  const width = 256, height = 128;
+  const data = new Float32Array(width * height * 3).fill(0.05);
+  for (let y = 44; y < 50; y += 1) for (let x = 0; x < width; x += 1) data.set([0.9, 0.9, 0.9], (y * width + x) * 3);
+  return { width, height, data };
+}
+
+/**
+ * `fromScene` / `fromSceneAsync` through a renderer: one emissive box on the +X axis is captured into six faces. The
+ * +X face then holds the box's radiance (above 1: the capture is half float), the other faces hold none of it.
+ */
+async function sceneCapture(): Promise<Record<string, unknown>> {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 32;
+  document.body.append(canvas);
+  const renderer = await Renderer.create({ backend: requested, canvas, width: 32, height: 32, clearColor: [0, 0, 0, 1] });
+  const geometry = Geometry.litCube(2);
+  const emissive = new PBRMaterial({ baseColor: [0, 0, 0, 1], roughness: 1, metallic: 0, emissiveColor: [1, 0.5, 0.25], emissiveStrength: 3, renderState: { cullMode: "none" } });
+  const items = [{ geometry, material: emissive, modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 4, 0, 0, 1], label: "emissive-box" }];
+  const pmrem = createPmremGenerator({ faceSize: 64 });
+  const centre = (environment: PrefilteredEnvironment, level: number, face: number): number[] => {
+    const mip = environment.readMip(level);
+    const offset = ((mip.faceSize >> 1) * mip.faceSize + (mip.faceSize >> 1)) * 4;
+    return Array.from(mip.faces[face]!.slice(offset, offset + 3));
+  };
+  const summarize = (environment: PrefilteredEnvironment) => ({
+    source: environment.source, faceSize: environment.faceSize, mipCount: environment.mipCount,
+    sharp: [0, 1, 2, 3, 4, 5].map((face) => centre(environment, 0, face)),
+    rough: [0, 1, 2, 3, 4, 5].map((face) => centre(environment, environment.mipCount - 1, face))
+  });
+  const out: Record<string, unknown> = { backend: renderer.device.kind };
+  try {
+    const later = await pmrem.fromSceneAsync(renderer, items, { near: 0.1, far: 50 });
+    out.async = summarize(later);
+    later.dispose();
+  } catch (error) { out.asyncError = error instanceof Error ? `${(error as { code?: string }).code ?? ""} ${error.message}` : String(error); }
+  try {
+    const now = pmrem.fromScene(renderer, items, { near: 0.1, far: 50 });
+    out.sync = summarize(now);
+    now.dispose();
+  } catch (error) { out.syncError = (error as { code?: string }).code ?? String(error); }
+  out.targetsAlive = (renderer.device.getDiagnostics() as { renderTargets?: number }).renderTargets ?? null;
+  pmrem.dispose();
+  renderer.dispose();
+  canvas.remove();
+  return out;
+}
+
+const base = (): AuraSceneBuilder => scene()
+  .background("#000000")
+  .camera(camera.perspective({ position: [0, 0, 3.2], target: [0, 0, 0], fov: 40, near: 0.1, far: 20 }));
+
+const sphere = (roughness: number) => primitives.sphere({ name: "ball", radius: 1, material: material.pbr({ color: "#ffffff", metallic: 1, roughness }) });
+
+async function readPresented(app: { screenshotAsync(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }) {
+  const shot = await app.screenshotAsync();
+  const image = new Image();
+  image.src = shot.dataUrl;
+  await image.decode();
+  const copy = document.createElement("canvas");
+  copy.width = shot.width;
+  copy.height = shot.height;
+  const context = copy.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("2D context is required to read the presented frame");
+  context.drawImage(image, 0, 0);
+  return { data: context.getImageData(0, 0, shot.width, shot.height).data, width: shot.width, height: shot.height, dataUrl: shot.dataUrl };
+}
+
+async function renderCase(id: string, build: () => AuraSceneBuilder): Promise<CaseResult> {
+  const stage = document.createElement("canvas");
+  stage.width = SIZE;
+  stage.height = SIZE;
+  Object.assign(stage.style, { width: `${SIZE}px`, height: `${SIZE}px`, display: "block" });
+  document.body.append(stage);
+  const app = createAuraApp(stage, {
+    scene: build(), autoStart: false, pixelRatio: 1, resize: false, preserveDrawingBuffer: true,
+    renderer: {
+      qualityProfile: "production",
+      ...(requested === "webgpu" ? { backend: "webgpu" as const, allowFallback: false } : {}),
+      output: { toneMapping: "none", exposure: 1, dither: false }
+    }
+  });
+  try {
+    await app.ready();
+    for (let frame = 0; frame < 4; frame += 1) await app.stepAsync(1 / 60);
+    const frame = await readPresented(app);
+    const luminance = (x: number, y: number): number => {
+      const offset = (y * frame.width + x) * 4;
+      return 0.2126 * frame.data[offset]! + 0.7152 * frame.data[offset + 1]! + 0.0722 * frame.data[offset + 2]!;
+    };
+    const cx = frame.width >> 1;
+    const column = Array.from({ length: frame.height }, (_, y) => Math.round(luminance(cx, y)));
+    let sum = 0, count = 0, peak = 0;
+    const radius = frame.width * 0.3;
+    for (let y = 0; y < frame.height; y += 1) for (let x = 0; x < frame.width; x += 1) {
+      if (Math.hypot(x - cx, y - (frame.height >> 1)) > radius) continue;
+      const value = luminance(x, y);
+      sum += value; count += 1; peak = Math.max(peak, value);
+    }
+    const columnPeak = Math.max(...column);
+    // Sphere radius 1 at distance 3.2 with a 40 degree field of view covers about 0.46 of the half height.
+    const half = frame.height / 2, reach = half * 0.46 * 0.85;
+    const interior = column.filter((_, y) => Math.abs(y + 0.5 - half) < reach);
+    const diagnostics = app.diagnostics();
+    return {
+      id, backend: String(app.backend), errors: [...diagnostics.errors], warnings: [...diagnostics.warnings], column, mean: sum / count, peak,
+      brightRows: columnPeak > 8 ? column.filter((value) => value >= columnPeak / 2).length : 0,
+      inner: { max: Math.max(...interior), min: Math.min(...interior) }, dataUrl: frame.dataUrl
+    };
+  } finally {
+    await app.disposeAsync();
+    stage.remove();
+  }
+}
+
+async function main(): Promise<void> {
+  const pmrem = environments.pmrem({ faceSize: 128 });
+  const strip: PrefilteredEnvironment = pmrem.fromEquirectangular(stripEquirect());
+  const flatHalf = pmrem.fromEquirectangular({ width: 8, height: 4, data: new Float32Array(8 * 4 * 3).fill(0.5) });
+  pmrem.dispose();
+  const environment = { faceSize: strip.faceSize, mipCount: strip.mipCount, roughness: Array.from({ length: strip.mipCount }, (_, level) => strip.roughnessOfMip(level)) };
+
+  const cases: CaseResult[] = [];
+  const run = async (id: string, build: () => AuraSceneBuilder): Promise<void> => {
+    try { cases.push(await renderCase(id, build)); }
+    catch (error) { cases.push({ id, backend: requested, errors: [], warnings: [], column: [], mean: 0, peak: 0, brightRows: 0, inner: { max: 0, min: 0 }, dataUrl: "", failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) }); }
+  };
+  // No environment at all: the metal sphere has nothing to reflect.
+  await run("none", () => base().add(environments.none()).add(sphere(0.05)));
+  await run("smooth", () => base().add(environments.prefiltered(strip)).add(sphere(0.05)));
+  await run("medium", () => base().add(environments.prefiltered(strip)).add(sphere(0.45)));
+  await run("rough", () => base().add(environments.prefiltered(strip)).add(sphere(1)));
+  await run("smooth-half-intensity", () => base().add(environments.prefiltered(strip, { intensity: 0.5 })).add(sphere(0.05)));
+  await run("flat", () => base().add(environments.prefiltered(flatHalf)).add(sphere(0.3)));
+  // The environment as the visible background: the strip appears behind the sphere.
+  await run("background", () => base().add(environments.prefiltered(strip, { background: true })).add(sphere(0.05)));
+  // Disposed while a scene still names it: the scene falls back to the neutral room and reports no error.
+  strip.dispose();
+  await run("disposed", () => base().add(environments.prefiltered(strip)).add(sphere(0.05)));
+  flatHalf.dispose();
+  let capture: Record<string, unknown>;
+  try { capture = await sceneCapture(); } catch (error) { capture = { failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) }; }
+  window.__PARITY_S11_PMREM__ = { status: "ready", requested, backend: cases[0]?.backend ?? "none", environment, cases, capture, disposed: [strip.disposed, strip.texture.disposed] };
+}
+
+void main().catch((error: unknown) => {
+  window.__PARITY_S11_PMREM__ = { status: "error", error: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) };
+});

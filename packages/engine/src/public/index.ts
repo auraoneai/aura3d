@@ -31,6 +31,9 @@ export { AURA_SPEC_CONSTRUCTIBLE_SHAPES, createPhysicsRuntime } from "../agent-a
 export type { AuraWorldTextOptions, FontAsset, FontAssetMetadata, FontLoadOptions, FontLoaderPlatform, LoadedFont, TextDirection } from "../agent-api/index.js";
 export { SPATIAL_DOM_LABEL_CAPABILITY } from "../agent-api/index.js";
 export type { AuraDynamicHelper, AuraDynamicHelperOptions } from "../agent-api/index.js";
+// three.js r187 parity, helpers: live helpers bound to a scene object (docs/api/parity-geometry-addons-helpers.md).
+export type { AuraBoxHelperOptions, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "../agent-api/index.js";
+export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "../agent-api/index.js";
 export { bindOrbitPointer, createOrbitRig } from "../agent-api/index.js";
 export { bindPointerInteractions } from "../agent-api/index.js";
 export type { AuraPointerInteractionApp, AuraPointerInteractionBindOptions, AuraPointerInteractionEvent, AuraPointerInteractionPhase } from "../agent-api/index.js";
@@ -178,6 +181,10 @@ export type { AuraLightPatch, AuraLightTransitionOptions } from "../agent-api/no
 export type { AuraEnvironmentSwapOptions, AuraSetFogOptions, AuraSetFogSpec } from "../agent-api/index.js";
 // GU47 E-C (WP-3): colour-grade options (white balance, lift/gamma/gain, `.cube` LUT).
 export type { AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "../agent-api/nodes/effects.post.js";
+export type { AuraPostChain, AuraPostChainEntry, AuraPostChainHandle, AuraPostChainOptions, AuraPostChainPosition } from "../agent-api/post/postChain.js";
+export type { AuraBloomPassOptions, AuraBlurPassOptions, AuraColorCorrectionPassOptions, AuraEdgePassOptions, AuraFilterPassOptions, AuraPostPassCommonOptions } from "../agent-api/nodes/effects.passes.js";
+export type { AuraShaderPassOptions } from "../agent-api/nodes/effects.post.js";
+export type { AuraPostPassMask } from "../contracts/post.js";
 // GU47 E-D (WP-4): material rim, `material.toon`, `material.custom` and instance colour targets.
 export type { AuraCustomMaterialSpec, AuraInstanceColorTarget, AuraMaterialRimSpec, AuraToonMaterialOptions } from "../agent-api/nodes/types.js";
 // GU47 E-F (WP-6): runtime VFX (atlas sprites, trails, burst options, genre variants) and the
@@ -227,3 +234,4 @@ export type { AuraCameraClearanceBox, AuraCameraClearanceCircle, AuraCameraClear
 export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOptions } from "../agent-api/nodes/effects.visual.js";
 export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
 export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";
+export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "../agent-api/xr/XRInputRig.js";

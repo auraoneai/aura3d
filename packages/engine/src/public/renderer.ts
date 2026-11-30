@@ -15,6 +15,12 @@ export { Scene, SceneNode, Object3D, Group, Mesh, SkinnedMesh, InstancedMesh, Pe
 export type { MeshOptions, Object3DOptions, RenderableDescriptor } from "@aura3d/scene";
 export { Geometry, Material, PBRMaterial, UnlitMaterial, TexturedPBRMaterial, TexturedUnlitMaterial, SkinnedLitMaterial, InstancedPBRMaterial, TextureBinding } from "@aura3d/rendering";
 export type { RenderMaterial } from "@aura3d/rendering";
+// Named vertex attributes on Geometry: the attribute view, its source description and the upload statistics.
+export { GeometryAttribute } from "@aura3d/rendering";
+export type { BoundingSphere3, BufferUploadStats, BufferUsageHint, GeometryAttributeData, GeometryAttributeSource, GeometryJSON } from "@aura3d/rendering";
+// The buffers a Geometry is built from, and the in-memory device used to check uploads without a GPU.
+export { BufferUploadCounter, IndexBuffer, MockRenderDevice, VertexBuffer, VertexFormat } from "@aura3d/rendering";
+export type { SceneNodeJSON } from "@aura3d/scene";
 
 // threejs-parity SH-02/SH-10 (docs/workflows/threejs-parity-gaps.md §5.0, lane
 // L1): `material.custom(spec)` compiles to `PortableShaderMaterial`; the public
@@ -29,6 +35,18 @@ export type { RenderTarget, RenderTargetDescriptor } from "@aura3d/rendering";
 export { Texture, Sampler } from "@aura3d/rendering";
 // SH-06 (R-06): value-level render-target factory; `render({ target })` is the consumer.
 export { createRenderTarget } from "./renderTarget.js";
+// r187 parity (s11): every colour format of the shared table as a render-target format, the typed
+// not-renderable error, the per-device support query, typed readback and resize.
+export { getRenderTargetFormatSupport, readRenderTargetPixels, readRenderTargetPixelsSync, resizeRenderTarget } from "./renderTarget.js";
+export type { RenderTargetHost } from "./renderTarget.js";
+export { RenderTargetFormatError, listColorTextureFormats, textureFormatInfo, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "@aura3d/rendering";
+// r187 parity (s11): stand-alone availability checks (three's capabilities/WebGL.js and WebGPU.js).
+export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWebGL2ErrorMessage, getWebGPUErrorMessage, WEBGL2_ERROR_TEXT, WEBGPU_ERROR_TEXT } from "@aura3d/rendering";
+export type { ContextLossSupport } from "@aura3d/rendering";
+// r187 parity (s11): the PMREM generator; `environments.pmrem()` / `environments.prefiltered()` on the root entry use it.
+export { createPmremGenerator, pmremMipCount } from "@aura3d/rendering";
+export type { PmremCubeSource, PmremEquirectSource, PmremFaceSize, PmremGenerator, PmremMipLevel, PmremOptions, PmremSceneOptions, PmremSceneRenderer, PrefilteredEnvironment } from "@aura3d/rendering";
+export type { ColorTextureFormat, RenderTargetColorFormat, RenderTargetDepthFormat, RenderTargetFormatSupport, RenderTargetPixelReadOptions, RenderTargetPixels, TextureFormatInfo, TextureFormatKind } from "@aura3d/rendering";
 
 /** @deprecated 3.1.0, removed 4.0.0. Alias of Renderer. */
 export { Renderer as A3DRenderer } from "@aura3d/rendering";

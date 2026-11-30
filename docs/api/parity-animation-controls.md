@@ -172,7 +172,7 @@ track.times;                       // [0, 1, 2, 3]
 track.values;                      // [0, 0, 0, 90]
 track.shift(0.5);                  // every key 0.5 s later
 track.scale(2);                    // half speed; spline tangents are rescaled to keep the shape
-track.trim(1, 3);                  // keys from 1 s to 3 s
+track.trim(1, 3);                  // keys from 1 s to 3 s; a range with no key keeps the last key before it
 track.optimize();                  // drops keys that do not change the curve: keys at 0, 2, 3
 track.setInterpolation("step");    // "step", "linear", "smooth", "cubicspline" or "bezier"
 track.getInterpolation();          // "linear"
@@ -192,6 +192,131 @@ AnimationClip.parse(clip.toJSON());
 The same operations are exported as functions: `shiftTrack`, `scaleTrack`, `trimTrack`,
 `optimizeTrack`, `setTrackInterpolation`, `validateTrack`, `cloneTrack`, `findClipByName`,
 `optimizeClip`, `validateClip`, `resetClipDuration`, `trimClipTracks`, `cloneClip`.
+
+### Interpolation modes by name
+
+Every place that takes an interpolation mode takes the string or the named constant; they are the
+same value.
+
+```ts
+import { InterpolateDiscrete, InterpolateLinear, InterpolateSmooth, InterpolateBezier, InterpolationModes } from "@aura3d/animation";
+import { NumberKeyframeTrack, interpolationModeFromCode, interpolationModeToCode } from "@aura3d/animation";
+
+const held = NumberKeyframeTrack("lamp.on", [0, 1], [0, 1], InterpolateDiscrete);       // "step"
+const line = NumberKeyframeTrack("door.angle", [0, 1], [0, 90], InterpolateLinear);     // "linear"
+const curve = NumberKeyframeTrack("door.angle", [0, 1, 2], [0, 90, 0], InterpolateSmooth);
+InterpolateBezier;                 // "bezier"
+InterpolationModes.CubicSpline;    // "cubicspline", the glTF spline
+
+interpolationModeFromCode(2301);   // "linear": reads the numeric constants three.js clip JSON stores
+interpolationModeToCode("smooth"); // 2302
+```
+
+### A custom curve between keyframes
+
+`track.withInterpolant(fn)` returns a track whose values between keyframes come from `fn` and not
+from the keyframes' modes. `fn` receives the two keyframes around the sample time, the position
+`t` between them (0 to 1), the sample time, the segment index and the whole track. At keyframes and
+beyond the ends the keyframe value is returned unchanged.
+
+```ts
+import { NumberKeyframeTrack, averagedSlopeInterpolant, type TrackInterpolant } from "@aura3d/animation";
+
+const easeIn: TrackInterpolant<number> = ({ from, to, t }) => from.value + (to.value - from.value) * t * t;
+const door = NumberKeyframeTrack("door.angle", [0, 2], [0, 8]).withInterpolant(easeIn);
+door.sample(0.5);                  // 0.5: t is 0.25, squared is 0.0625, times 8
+door.interpolant === easeIn;       // true
+door.withInterpolant(undefined);   // back to the keyframes' modes
+
+// Ready-made: the cubic curve three.js draws for InterpolateSmooth, also on uneven keyframes.
+const lift = NumberKeyframeTrack("lift.height", [0, 1, 3], [0, 2, 3]).withInterpolant(averagedSlopeInterpolant());
+lift.sample(2);                    // 2.6875
+// End shapes use the same names as track.sample(time, endings).
+const flatEnds = lift.withInterpolant(averagedSlopeInterpolant({ start: "zero-slope", end: "zero-slope" }));
+```
+
+The built-in `"smooth"` mode and `averagedSlopeInterpolant()` give the same curve between evenly
+spaced keyframes. On unevenly spaced keyframes `"smooth"` weights the slopes on the two sides of a
+keyframe by their duration, and `averagedSlopeInterpolant()` weights them equally, which is the
+three.js curve. With no ending given, both leave an end keyframe at the slope of the straight line
+to its neighbour (three.js calls that default `ZeroCurvatureEnding`). `"zero-slope"` here is flat at
+both ends; three.js r187 is flat at the start only and reaches the last keyframe at half the slope
+of the last straight line.
+
+`shift`, `scale`, `trim`, `optimize`, `clone`, `subclip`, `trimClip`, `merge` and `makeClipAdditive`
+keep the interpolant; `setInterpolation` replaces it with the chosen mode. Both mixers (the
+`AnimationMixer` and the pose mixer behind `AnimationController`) sample through it. A function has
+no JSON form: `track.toJSON()` leaves it out, and `action.serialize()` / `mixer.serialize()` throw
+for a clip that holds such a track instead of saving a state that would restore a different curve.
+A compiled clip sent to the retarget worker is sampled there by its keyframe modes.
+
+### Bezier keyframes with control points in time and value
+
+Animation tools export Bezier curves whose control points have a time as well as a value. Give
+them as `time, value` pairs per keyframe and component; the value at a time is found by solving the
+curve for that time.
+
+```ts
+import { AnimationTrack, BezierKeyframeTrack } from "@aura3d/animation";
+
+// Keys (0 s, 0) and (1 s, 8). Control points: (0.5 s, 0) leaving the first key, (0.5 s, 0) arriving at the second.
+const eased = BezierKeyframeTrack("door.angle", [0, 1], [0, 8], {
+  inTangents: [0, 0, 0.5, 0],      // the first pair is not used
+  outTangents: [0.5, 0, 1, 8]      // the last pair is not used
+});
+eased.sample(0.5);                 // 1
+
+// The same data on keyframes: control times are fractions of their segment.
+const sameCurve = new AnimationTrack<number>({ target: "door.angle", valueType: "scalar", keyframes: [
+  { time: 0, value: 0, interpolation: "bezier", outTangent: 0, outTangentTime: 0.5 },
+  { time: 1, value: 8, inTangent: 0, inTangentTime: 0.5 }
+] });
+```
+
+A `bezier` keyframe without control times keeps its earlier meaning: the control values are blended
+at the plain fraction of the segment.
+
+### Morph target influences on a mesh
+
+A scene `Mesh` holds one weight per morph target. `updateMorphTargets` declares the targets;
+`morphTargetInfluences` is the array the renderer reads, `morphTargetDictionary` maps names to
+indices, and each mesh (and each clone) has its own weights.
+
+```ts
+import { AnimationClip, AnimationMixer, NumberKeyframeTrack } from "@aura3d/animation";
+import { Mesh } from "@aura3d/scene";
+
+const face = new Mesh({ name: "face", renderable: { geometry: "face-geometry", material: "skin" } });
+face.updateMorphTargets(["smile", "blink"]);     // names in geometry order
+face.morphTargetDictionary;                      // { smile: 0, blink: 1 }
+face.setMorphTargetInfluence("smile", 0.8);
+face.morphTargetInfluences;                      // [0.8, 0]
+face.morphTargetInfluences![1] = 1;              // by index
+
+// A clip drives one influence by name or index, or all of them with a "weights" track.
+const mixer = new AnimationMixer(undefined, { root: face });
+const blink = new AnimationClip({ name: "blink", tracks: [
+  NumberKeyframeTrack("face.morphTargetInfluences[blink]", [0, 0.1, 0.2], [0, 1, 0])
+] });
+mixer.clipAction(blink).play();
+mixer.update(0.05);                              // face.morphTargetInfluences[1] === 0.5
+```
+
+Geometry morph targets are offsets from the base shape. Targets authored as complete shapes are
+converted once with `morphTargetsToRelative`; `morphTargetsToAbsolute` goes the other way.
+
+```ts
+import { morphTargetsToRelative } from "@aura3d/rendering";
+
+const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+const wideShape = { name: "wide", positions: [0, 0, 0, 3, 0, 0, 0, 1, 0] };
+const [wide] = morphTargetsToRelative({ positions }, [wideShape]);
+wide!.positions;                                 // [0, 0, 0, 2, 0, 0, 0, 0, 0]
+```
+
+On a model loaded with `model(assets.x)` the same weights are set by name on the runtime node:
+`node.morphInfluence("smile", 0.8)`, `node.setMorphTargets({ smile: 0.8 })`,
+`node.morphTargetDictionary()`.
 
 ### Clips from morph targets
 
@@ -259,6 +384,108 @@ skeleton.pose();                              // ...and return to the bind pose
 const { data, size } = skeleton.computeBoneTexture(); // palette as RGBA float texels, size x size
 const twin = skeleton.clone();                // an independent copy in the same pose
 ```
+
+### Retarget a pose or a clip to another skeleton
+
+`retargetPose` copies a pose between skeletons with different proportions: each matched bone takes
+the source bone's orientation, so joint angles are kept, and the target keeps its own bone lengths.
+`retargetClip` does the same for every sample of a clip and returns a new clip for the target.
+
+```ts
+import { AnimationClip, Skeleton, retargetClip, retargetPose, poseSkeletonFromClip } from "@aura3d/animation";
+
+declare const soldier: Skeleton;                 // bones named "mixamorig:Hips", "mixamorig:LeftArm", ...
+declare const robot: Skeleton;                   // bones named "Hips", "LeftArm", ...
+declare const walk: AnimationClip;               // tracks "mixamorig:Hips.rotation", ...
+
+const options = {
+  getBoneName: (bone: { name: string }) => `mixamorig:${bone.name}`, // or names: { Hips: "mixamorig:Hips", ... }
+  hip: "mixamorig:Hips",                         // the source bone whose position is copied
+  scale: 0.01                                    // the soldier is in centimetres, the robot in metres
+};
+
+retargetPose(robot, soldier, options);           // the robot stands the way the soldier stands now
+const robotWalk = retargetClip(robot, soldier, walk, options); // tracks "Hips.translation", "Hips.rotation", ...
+poseSkeletonFromClip(robot, robotWalk, 0.4);     // put the robot in the clip's pose at 0.4 s
+```
+
+Other options: `hipInfluence` (per-axis factor on the hip position, `[1, 0, 1]` drops vertical
+motion), `hipPosition` (an offset), `preserveBonePositions: false` (copy the source's bone offsets
+too), `localOffsets` (an extra rotation per target bone, for rigs whose bones point along different
+axes at rest), and for clips `fps`, `trim: [start, end]` and `useFirstFramePosition`. A target bone
+without a match keeps its local transform and follows its parent.
+
+`retargetClip` samples the clip. By default it takes as many samples as the clip's densest track
+has keyframes, which puts them on the keyframes of an evenly keyed clip; the result is then exact
+between samples too. With an explicit `fps` that does not land on the keyframes the result is exact
+at its own samples and cuts the corner at each keyframe of the source.
+
+### Clone a skinned hierarchy
+
+`cloneSkinnedHierarchy` copies a hierarchy and gives every skinned node of the copy its own
+skeleton, so the copy can be posed without moving the original. Scene nodes are cloned with their
+own `clone()`; plain objects are copied. `parallelTraverse` visits a hierarchy and its copy together.
+
+```ts
+import { Skeleton, cloneSkinnedHierarchy, parallelTraverse } from "@aura3d/animation";
+
+const skeleton = new Skeleton([{ name: "root", parentIndex: -1 }, { name: "head", parentIndex: 0, translation: [0, 1, 0] }]);
+const character = { name: "character", children: [{ name: "body", skeleton }] };
+
+const twin = cloneSkinnedHierarchy(character);
+twin.children[0]!.skeleton.bones[1]!.translation = [0, 2, 0]; // the original's head stays at 1
+parallelTraverse(character, twin, (original, copy) => console.log(original.name, "->", copy.name));
+```
+
+The same four functions are grouped as `SkeletonUtils.clone`, `.retarget`, `.retargetClip` and
+`.parallelTraverse`. For characters loaded through `model(assets.x)`, `cloneSkinned` on
+`@aura3d/engine` remains the way to make independent copies that share GPU resources.
+
+### Inverse kinematics on a skeleton
+
+`CcdIkSolver` turns the joints of a chain so that one bone (the effector) reaches a target. Each
+pass visits the links from the one nearest the effector towards the root. Only `bone.rotation` of
+the links is written, so bone lengths never change.
+
+```ts
+import { CcdIkSolver, Skeleton } from "@aura3d/animation";
+
+const skeleton = new Skeleton([
+  { name: "upperArm", parentIndex: -1 },
+  { name: "forearm", parentIndex: 0, translation: [0, 1, 0] },
+  { name: "hand", parentIndex: 1, translation: [0, 1, 0] },
+  { name: "goal", parentIndex: -1, translation: [1.1, 0.8, 0.4] }
+]);
+
+const solver = new CcdIkSolver(skeleton, [{
+  effector: "hand",
+  target: "goal",                                  // a bone, or a point such as [1.1, 0.8, 0.4]
+  links: [
+    { bone: "forearm", hinge: [1, 0, 0] },         // an elbow: turns about its own X axis only
+    { bone: "upperArm", rotationMin: [-1.5, -1.5, -1.5], rotationMax: [1.5, 1.5, 1.5] }
+  ],
+  iterations: 20,                                  // passes per update (default 1)
+  maxAngle: 0.5,                                   // largest turn of one joint in one pass, radians
+  tolerance: 0.001                                 // stop once the hand is this close
+}]);
+
+const [result] = solver.update();                  // call after the animation mixer, before skinning
+result.reached;                                    // true when the hand is within the tolerance
+result.distance;                                   // how far it still is
+solver.chains[0]!.target = [0.2, 1.5, 0];          // move the target, then update again
+solver.update(0.5);                                // half-way between the current pose and the solved pose
+solver.describe();                                 // joints, effectors, targets and segments, for drawing the chain
+```
+
+Positions are in the skeleton's own space, the space `skeleton.boneWorldPositions()` reports. A
+target outside the chain's reach leaves the chain stretched straight at it and `reached` false.
+Limits are per link: `hinge` (the joint keeps its angle and takes this axis), `rotationMin` and
+`rotationMax` (XYZ Euler angles in radians; a range may cross plus or minus PI) and `enabled: false`
+(stop at this link). `minAngle`, `maxAngle` and `blendFactor` are per chain.
+
+On a typed GLB actor the pose-space solver takes the same limits by bone name:
+`{ kind: "ccd", chain: ["hip", "knee", "foot"], hinges: { knee: [1, 0, 0] }, rotationMin: { knee: [0, 0, 0] }, rotationMax: { knee: [2.4, 0, 0] }, iterations: 20, iterationCap: 20 }`.
+Without `iterationCap` it runs at most 8 passes, as before.
 
 ### Stop, jump and release
 

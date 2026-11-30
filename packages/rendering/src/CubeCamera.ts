@@ -8,6 +8,8 @@ import type { Texture } from "./Texture";
  * Options of {@link createCubeCamera}.
  *
  * @example
+ * import { type CubeCameraOptions } from "@aura3d/rendering";
+ *
  * const options: CubeCameraOptions = { position: [0, 1, 0], resolution: 256, near: 0.1, far: 100 };
  */
 export interface CubeCameraOptions {
@@ -39,6 +41,9 @@ interface CubeCameraRenderer {
  * Six cameras at one point that render the scene into a cube texture. See {@link createCubeCamera}.
  *
  * @example
+ * import { createCubeCamera, type CubeCamera, Renderer } from "@aura3d/rendering";
+ *
+ * declare const renderer: Renderer;
  * const probe: CubeCamera = createCubeCamera(renderer, { position: [0, 1, 0] });
  */
 export interface CubeCamera {
@@ -73,6 +78,11 @@ export interface CubeCamera {
  * surroundings for a reflective object, or read the texture yourself.
  *
  * @example
+ * import { createCubeCamera, Renderer, type RenderItem } from "@aura3d/rendering";
+ *
+ * declare const renderer: Renderer;
+ * declare const surroundingItems: RenderItem[];
+ * declare const mirrorBall: RenderItem;
  * const probe = createCubeCamera(renderer, { position: [0, 1, 0], resolution: 256 });
  * probe.update(surroundingItems);                    // six renders into the cube
  * renderer.render({ renderItems: [mirrorBall], environmentLighting: probe.environmentLighting, cameraPolicy: "auto-frame" });

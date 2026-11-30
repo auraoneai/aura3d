@@ -42,6 +42,12 @@ export const NATIVE_LIGHTMAP_UV_FEATURE = "a3d.nativeLightmapUv";
 export const LEGACY_POINT_SHADOW_FEATURE = "a3d.legacyPointShadow";
 export const LEGACY_SPOT_SHADOW_FEATURE = "a3d.legacySpotShadow";
 
+/**
+ * Contact-hardening (PCSS) sun shadow: the draw's shadow map carries `pcss` values, so its program adds the blocker
+ * search (`shadow_contact_hardening` chunk, `generatedForwardShadowPcss`). Never set for a map without them.
+ */
+export const SHADOW_CONTACT_HARDENING_FEATURE = "a3d.shadowContactHardening";
+
 /** Per-selected-light measured Type-C candela profiles, supplied by a frame-owned atlas. */
 export const PHOTOMETRIC_PROFILE_FEATURE = "a3d.photometricProfile";
 

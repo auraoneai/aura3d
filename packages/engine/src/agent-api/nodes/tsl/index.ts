@@ -1,7 +1,8 @@
 /**
  * SH-01 / L1-11 — public TSL-subset surface: `tsl.*` node factories and
- * `material.node(...)` (see `emit.ts`). GLSL only; three.js TSL names outside
- * the subset throw `tsl-unsupported-node` instead of resolving to `undefined`.
+ * `material.node(...)` (see `emit.ts`). One tree lowers to GLSL 300 es (WebGL2)
+ * and to WGSL (WebGPU, `emitWgsl.ts`); three.js TSL names outside the subset
+ * throw `tsl-unsupported-node` instead of resolving to `undefined`.
  */
 
 import type { AuraMaterialSpec } from "../types.js";
@@ -29,6 +30,10 @@ import { compileTslMaterial, type TslCompileResult, type TslMaterialNodeOptions 
 export { Fn, If, Loop, TslNode, compileTslMaterial };
 export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
+import { TSL_MATH_NAMES, tslMath } from "./math.js";
+import { TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
+import { TSL_UTIL_NAMES, tslUtils } from "./utils.js";
+export type { TslSwitchChain, TslToneOperator } from "./utils.js";
 export { evaluateTsl };
 export type { TslEvalContext } from "./interpret.js";
 
@@ -84,11 +89,6 @@ function texture(handle: unknown, uvNode?: TslInput, options: { readonly name?: 
   return new TslNode("vec4", { k: "texture", sampler, uv });
 }
 
-function uvNode(index = 0): TslNode {
-  if (index !== 0) tslError("tsl-unsupported-node", `tsl.uv(${index}): only the first UV set is supported`);
-  return builtin("uv");
-}
-
 function float(value: TslInput): TslNode {
   const node = toNode(value);
   if (node.type === "float") return node;
@@ -128,7 +128,11 @@ export const TSL_SUPPORTED_NAMES = [
   "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log",
   "step", "atan2", "saturate", "oneMinus", "negate", "select",
   "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not",
-  "Fn", "If", "Loop"
+  "Fn", "If", "Loop",
+  // r187 parity (s12)
+  ...TSL_MATH_NAMES,
+  ...TSL_ACCESSOR_NAMES,
+  ...TSL_UTIL_NAMES
 ] as const;
 
 const tslCore = {
@@ -138,7 +142,14 @@ const tslCore = {
   normalWorld: builtin("normalWorld"),
   time: builtin("time"),
   cameraPosition: builtin("cameraPosition"),
-  uv: uvNode,
+  /**
+   * `uv(index)`: the geometry's first UV set, or the second with `uv(1)`.
+   * @example
+   * import { material, tsl } from "@aura3d/engine";
+   *
+   * material.node({ colorNode: tsl.vec3(tsl.uv(), tsl.uv(1).x) });
+   */
+  uv: tslUv,
   uniform,
   uniformArray,
   texture,
@@ -166,7 +177,7 @@ const tslCore = {
   Fn,
   If,
   Loop,
-  /** `tsl.compile(options)`: the generated GLSL, uniform list and `material.custom` spec for a node material. */
+  /** `tsl.compile(options)`: the generated GLSL and WGSL, uniform list and `material.custom` spec for a node material. */
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */
   evaluate: evaluateTsl,
@@ -177,19 +188,33 @@ const PROBES: ReadonlySet<string> = new Set([
   "then", "toJSON", "constructor", "asymmetricMatch", "$$typeof", "nodeType", "inspect", "toString", "valueOf", "__esModule", "prototype", "length", "name", "tagName"
 ]);
 
+type TslCoreMembers = typeof tslCore;
+type TslMathMembers = typeof tslMath;
+type TslAccessorMembers = typeof tslAccessors;
+type TslUtilMembers = typeof tslUtils;
+
 /**
- * The `tsl` namespace. Reading a name that is not part of the supported subset
- * (for example `triplanarTexture`, `viewportUV`, `storage`) throws
+ * The type of the `tsl` namespace: the original subset plus the math, accessor and utility members. It is an
+ * interface that extends the four parts, and not one object built with spreads, so that each member keeps its
+ * description and example in the published declarations. It is local to this module: read it as `typeof tsl`.
+ */
+interface TslNamespace extends TslCoreMembers, TslMathMembers, TslAccessorMembers, TslUtilMembers {}
+
+const tslAll: TslNamespace = { ...tslCore, ...tslMath, ...tslAccessors, ...tslUtils };
+
+/**
+ * The `tsl` namespace. Reading a name that is not part of the supported set
+ * (for example `triplanarTexture`, `pmremTexture`, `storage`) throws
  * `tsl-unsupported-node` so a ported graph fails loudly at authoring time.
  */
-export const tsl: typeof tslCore = new Proxy(tslCore, {
+export const tsl: TslNamespace = new Proxy(tslAll, {
   get(target, property, receiver) {
     if (typeof property === "symbol" || property in target || PROBES.has(property)) return Reflect.get(target, property, receiver);
     return tslError("tsl-unsupported-node", `tsl.${property} is not part of the supported TSL subset (supported: ${TSL_SUPPORTED_NAMES.join(", ")})`);
   }
 });
 
-/** `material.node({ colorNode, emissiveNode, opacityNode, positionNode, ... })` → a `material.custom` spec. */
+/** `material.node({ colorNode, emissiveNode, opacityNode, positionNode, ... })` → a `material.custom` spec with paired GLSL and WGSL stages. */
 export function materialNode(options: TslMaterialNodeOptions): AuraMaterialSpec {
   const { spec } = compileTslMaterial(options);
   assertAuraCustomMaterialSpec(spec, "material.node");

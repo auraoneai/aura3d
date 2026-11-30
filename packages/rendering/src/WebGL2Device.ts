@@ -23,6 +23,8 @@ import { invertSsrProjection } from "./ProjectionMath";
 import type { TemporalGpuBindings } from "./TemporalHistory";
 import {
   type BufferUsage,
+  type BufferUsageHint,
+  type BufferUploadStats,
   type DrawCommand,
   type GpuTargetInventoryEntry,
   type InstanceVertexAttribute,
@@ -40,6 +42,8 @@ import {
   type RenderShaderProgram,
   type RenderTarget,
   type RenderTargetDescriptor,
+  type RenderTargetColorFormat,
+  type RenderTargetPixelReadOptions,
   type ShaderReflection,
   type ShaderSources,
   resolveGpuTargetOwner,
@@ -49,7 +53,7 @@ import {
   validateRenderAttachmentAccess,
   validateRenderTargetDescriptor,
 } from "./RenderDevice";
-import { Texture, claimRenderTargetTextureOwner, getRenderTargetTextureOwner, isCompressedTextureFormat, isFloatColorTextureFormat, type TextureCompressedFormat, type TextureCubeFace, type TextureFormat, type TexturePixelData } from "./Texture";
+import { Texture, bytesPerPixel, claimRenderTargetTextureOwner, getRenderTargetTextureOwner, isCompressedTextureFormat, isFloatColorTextureFormat, type TextureCompressedFormat, type TextureCubeFace, type TextureFormat, type TexturePixelData } from "./Texture";
 import { isTextureBinding, TextureBinding } from "./TextureBinding";
 import type { Sampler, TextureMagFilter, TextureMinFilter } from "./Sampler";
 import { type VertexAttribute, type VertexFormat } from "./VertexFormat";
@@ -88,6 +92,8 @@ import { WebGL2ReadbackProbe } from "./webgl2/Probe";
 import { WebGL2LegacyPostPipeline } from "./webgl2/LegacyPost";
 import { DEFAULT_BLOOM_FUSION, type BloomFusionConfig } from "./webgl2/BloomFusion";
 import { cubeFaceTarget, rgba8TextureInternalFormat, textureUploadFormat, resolveRenderTargetFormat, renderTargetSampleFilter, resolveCompressedTextureFormat, magFilter, minFilter, addressMode } from "./webgl2/TextureFormats";
+import { beginWebGL2TargetPixelRead, readWebGL2TargetPixels, webgl2FormatMaxSamples, webgl2NamedDepthStorage, webgl2RenderTargetFormatSupport, type WebGL2TargetRead } from "./webgl2/ColorFormats";
+import type { RenderTargetFormatSupport, RenderTargetPixels } from "./textures/TextureFormatInfo";
 import { disposeNativePostEffectsForHost, registerNativePostEffectLifecycle, releaseNativePostEffectScopeForHost, releaseNativePostEffectViewForHost } from "./renderer/postSkipped";
 import { reflectShaderSources } from "./ShaderReflection";
 import { WebGL2GaussianSplatColorAdapter } from "./webgl2/GaussianSplatSurface";
@@ -471,7 +477,7 @@ export function renderTargetStorageFormat(gl: Pick<WebGL2RenderingContext, "RGBA
  * Attachment-0 color format of a single-attachment 2d target: an explicit
  * `colorAttachments[0].format` wins over the legacy `format` field.
  */
-export function renderTargetColorFormat(descriptor: Pick<RenderTargetDescriptor, "format" | "colorAttachments">): Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f"> {
+export function renderTargetColorFormat(descriptor: Pick<RenderTargetDescriptor, "format" | "colorAttachments">): RenderTargetColorFormat {
   return descriptor.colorAttachments?.[0]?.format ?? descriptor.format ?? "rgba8";
 }
 
@@ -488,7 +494,7 @@ function renderTargetTextureBytes(descriptor: RenderTargetDescriptor): number {
   const depthTexelBytes = descriptor.depthPrecision === "float" && descriptor.stencil !== false ? 8 : 4;
   let total = depthTexture ? descriptor.width * descriptor.height * planes * depthTexelBytes : 0;
   for (const format of colors) {
-    const pixelBytes = format === "rgba8" ? 4 : format === "rgba16f" ? 8 : 16;
+    const pixelBytes = format === "rgba8" ? 4 : format === "rgba16f" ? 8 : format === "rgba32f" ? 16 : bytesPerPixel(format);
     for (let level = 0; level < (descriptor.mipLevelCount ?? 1); level += 1) {
       total += Math.max(1, Math.floor(descriptor.width / 2 ** level)) * Math.max(1, Math.floor(descriptor.height / 2 ** level)) * planes * pixelBytes;
     }
@@ -1738,6 +1744,86 @@ export class WebGL2Device implements RenderDevice {
     return this.host.probe.readDepthPixels(x, y, width, height);
   }
 
+  /** A format added by the shared table must name a sample count the context supports for it. */
+  private assertFormatSampleCount(format: RenderTargetColorFormat, internalFormat: GLenum, sampleCount: number, label?: string): void {
+    if (sampleCount <= 1 || format === "rgba8" || format === "rgba16f" || format === "rgba32f") return;
+    const maxSamples = webgl2FormatMaxSamples(this.gl, internalFormat);
+    if (sampleCount > maxSamples) {
+      throw new RenderDeviceError("WebGL2 cannot multisample this render-target color format at the requested sample count", "INVALID_RENDER_TARGET_SAMPLE_COUNT", {
+        format, sampleCount, maxSamples, label
+      });
+    }
+  }
+
+  getRenderTargetFormatSupport(format: string): RenderTargetFormatSupport {
+    this.host.lifecycle.assertAlive();
+    return webgl2RenderTargetFormatSupport(this.gl, format);
+  }
+
+  /** Validate a typed readback request and resolve the multisample image it reads. */
+  private prepareTargetPixelRead(options: RenderTargetPixelReadOptions): WebGL2TargetRead {
+    this.host.lifecycle.assertAlive();
+    if (this.host.lifecycle.isDeviceLost()) throw new RenderDeviceError("Render context is lost", "CONTEXT_LOST");
+    const target = this.requireTransferTarget(options.target);
+    const attachment = options.attachment ?? 0;
+    const identity = getRenderAttachmentIdentity(target, "color", attachment);
+    if (target.layerTargets?.length) {
+      throw new RenderDeviceError("Select a concrete render-target layer before readback", "INVALID_RESOURCE_READBACK");
+    }
+    const x = options.x ?? 0, y = options.y ?? 0;
+    const width = options.width ?? target.width - x, height = options.height ?? target.height - y;
+    if (![x, y, width, height].every(Number.isSafeInteger) || x < 0 || y < 0 || width <= 0 || height <= 0) {
+      throw new RenderDeviceError("Readback rectangle must be positive and in bounds", "INVALID_READBACK_RECT", { x, y, width, height });
+    }
+    if (width > target.width - x || height > target.height - y) {
+      throw new RenderDeviceError("Readback rectangle exceeds framebuffer bounds", "READBACK_OUT_OF_BOUNDS", { x, y, width, height, boundsWidth: target.width, boundsHeight: target.height });
+    }
+    this.host.resolveMultisampleTarget(target);
+    return { framebuffer: target.framebuffer, attachment, format: identity.format, x, y, width, height };
+  }
+
+  private finishTargetPixelRead<T>(run: () => T): T {
+    try {
+      const result = run();
+      const error = this.host.lifecycle.readError();
+      if (error || this.host.lifecycle.isDeviceLost()) {
+        this.host.lifecycle.lastError = error;
+        throw new RenderDeviceError("WebGL2 render-target readback failed", "WEBGL_READBACK_FAILED", { error });
+      }
+      this.host.counters.readbacks += 1;
+      return result;
+    } finally {
+      this.stateCache.invalidate();
+    }
+  }
+
+  readRenderTargetPixelsSync(options: RenderTargetPixelReadOptions): RenderTargetPixels {
+    const read = this.prepareTargetPixelRead(options);
+    return this.finishTargetPixelRead(() => readWebGL2TargetPixels(this.gl, read));
+  }
+
+  async readRenderTargetPixels(options: RenderTargetPixelReadOptions): Promise<RenderTargetPixels> {
+    throwIfWebGLResourceTransferAborted(options.signal);
+    const read = this.prepareTargetPixelRead(options);
+    // The copy into a pixel-pack buffer is queued now; the bytes are fetched
+    // after the GPU has finished it, so the caller's frame is never blocked.
+    let pending: ReturnType<typeof beginWebGL2TargetPixelRead>;
+    try {
+      pending = beginWebGL2TargetPixelRead(this.gl, read);
+    } finally {
+      this.stateCache.invalidate();
+    }
+    try {
+      await this.waitForSubmittedWork();
+      throwIfWebGLResourceTransferAborted(options.signal);
+      this.host.lifecycle.assertAlive();
+    } catch (error) {
+      try { pending.cancel(); } catch { /* Keep the wait failure as the reported error. */ }
+      throw error;
+    }
+    return this.finishTargetPixelRead(() => pending.finish());
+  }
+
   writeRenderTargetPixels(target: RenderTarget, pixels: Uint8Array): void {
     this.host.probe.writeRenderTargetPixels(target, pixels);
   }
@@ -2429,7 +2515,7 @@ export class WebGL2Device implements RenderDevice {
     return submitted ? "submitted" : "declined";
   }
 
-  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView): RenderBuffer {
+  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, usageHint?: BufferUsageHint): RenderBuffer {
     this.host.lifecycle.assertAlive();
     if (usage === "storage") {
       throw new RenderDeviceError("Storage buffers are unavailable on WebGL2", "UNSUPPORTED_BUFFER_USAGE", { usage });
@@ -2477,7 +2563,7 @@ export class WebGL2Device implements RenderDevice {
     try {
       this.host.drawBinder.bindNoVertexArray();
       this.stateCache.bindBuffer(target, handle, () => this.gl.bindBuffer(target, handle));
-      this.gl.bufferData(target, byteLength, this.gl.DYNAMIC_DRAW);
+      this.gl.bufferData(target, byteLength, usageHint === "static" ? this.gl.STATIC_DRAW : usageHint === "stream" ? this.gl.STREAM_DRAW : this.gl.DYNAMIC_DRAW);
       if (initialData) this.gl.bufferSubData(target, 0, initialData);
     } catch (error) {
       this.gl.deleteBuffer(handle);
@@ -2571,6 +2657,11 @@ export class WebGL2Device implements RenderDevice {
       this.staticGeneratedUniformMirrorBytes += copied.byteLength;
     }
     this.host.counters.bufferUpdateCount += 1;
+    this.host.counters.bufferUploads.record(webglBuffer.usage, data.byteLength);
+  }
+
+  getBufferUploadStats(): BufferUploadStats {
+    return this.host.counters.bufferUploads.stats();
   }
 
   bindUniformBuffer(buffer: RenderBuffer, binding: number): void {
@@ -2782,6 +2873,9 @@ export class WebGL2Device implements RenderDevice {
       if (format === "rgba32f" && !this.gl.getExtension("OES_texture_float_linear")) {
         throw new RenderDeviceError("RGBA32F render-target mipmaps require OES_texture_float_linear", "RENDER_TARGET_MIPMAP_UNSUPPORTED");
       }
+      if (format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f" && !webgl2RenderTargetFormatSupport(this.gl, format).filterable) {
+        throw new RenderDeviceError("Render-target mipmaps require a filterable color format", "RENDER_TARGET_MIPMAP_UNSUPPORTED", { format });
+      }
     }
     if (
       (descriptor.dimension !== undefined && descriptor.dimension !== "2d") ||
@@ -2816,12 +2910,14 @@ export class WebGL2Device implements RenderDevice {
     const sampleCount = requestedSampleCount;
     const format = renderTargetColorFormat(descriptor);
     const textureFormat = resolveRenderTargetFormat(this.gl, format);
+    this.assertFormatSampleCount(format, textureFormat.internalFormat, sampleCount, descriptor.label);
     const depthMode = descriptor.depth === "texture" ? "texture" : descriptor.depth === false ? "none" : "renderbuffer";
     // Fixed targets keep one packed DEPTH24_STENCIL8 so depth copies stay
     // compatible; a float request uses DEPTH32F_STENCIL8 (or DEPTH_COMPONENT32F
     // when the caller declares no stencil need).
-    const floatDepth = descriptor.depthPrecision === "float" && depthMode !== "none";
-    const depthStorage = webgl2DepthStorageFormat(this.gl, floatDepth, !floatDepth || descriptor.stencil !== false);
+    const namedDepth = descriptor.depthFormat !== undefined && depthMode !== "none" ? webgl2NamedDepthStorage(this.gl, descriptor.depthFormat) : undefined;
+    const floatDepth = namedDepth ? namedDepth.float : descriptor.depthPrecision === "float" && depthMode !== "none";
+    const depthStorage = namedDepth ?? webgl2DepthStorageFormat(this.gl, floatDepth, !floatDepth || descriptor.stencil !== false);
     const { colorHandle, framebuffer, drawFramebuffer, multisampleColorHandle, depthHandle, multisampleDepthHandle, depthTextureHandle } = (() => {
       let colorHandle: WebGLTexture | null = null, framebuffer: WebGLFramebuffer | null = null, drawFramebuffer: WebGLFramebuffer | null = null;
       let multisampleColorHandle: WebGLRenderbuffer | null = null, depthHandle: WebGLRenderbuffer | null = null, multisampleDepthHandle: WebGLRenderbuffer | null = null;
@@ -2907,7 +3003,7 @@ export class WebGL2Device implements RenderDevice {
           Math.max(1, Math.floor(descriptor.width / 2 ** level)),
           Math.max(1, Math.floor(descriptor.height / 2 ** level)),
           0,
-          this.gl.RGBA,
+          textureFormat.format,
           textureFormat.type,
           null
         );
@@ -2983,7 +3079,8 @@ export class WebGL2Device implements RenderDevice {
       descriptor.width,
       descriptor.height,
       descriptor.label ?? "render-target",
-      new Texture({ width: descriptor.width, height: descriptor.height, format, mipLevelCount, label: descriptor.label ?? "render-target-color", renderAttachment: true }),
+      new Texture({ width: descriptor.width, height: descriptor.height, format, mipLevelCount, label: descriptor.label ?? "render-target-color", renderAttachment: true,
+        ...(format === "rgba8-srgb" ? { colorSpace: "srgb" as const } : {}) }),
       depthTexture,
       framebuffer,
       colorHandle,
@@ -3023,6 +3120,9 @@ export class WebGL2Device implements RenderDevice {
     }
     if (target.colorTexture.format === "rgba32f" && !this.gl.getExtension("OES_texture_float_linear")) {
       throw new RenderDeviceError("RGBA32F render-target mipmaps require OES_texture_float_linear", "RENDER_TARGET_MIPMAP_UNSUPPORTED");
+    }
+    if (!["rgba8", "rgba16f", "rgba32f"].includes(target.colorTexture.format) && !webgl2RenderTargetFormatSupport(this.gl, target.colorTexture.format).filterable) {
+      throw new RenderDeviceError("Render-target mipmaps require a filterable color format", "RENDER_TARGET_MIPMAP_UNSUPPORTED", { format: target.colorTexture.format });
     }
     const gl = this.gl;
     const previousActiveTexture = gl.getParameter(gl.ACTIVE_TEXTURE) as GLenum;
@@ -3126,11 +3226,12 @@ export class WebGL2Device implements RenderDevice {
     // component remains sampleable as the public depth24 texture. A float
     // request (reversed-Z scene depth) uses DEPTH32F_STENCIL8 instead, or
     // DEPTH_COMPONENT32F when the caller declares no stencil need.
-    const floatDepth = descriptor.depthPrecision === "float" && depthMode !== "none";
-    const depthStorage = webgl2DepthStorageFormat(gl, floatDepth, !floatDepth || descriptor.stencil !== false);
+    const namedDepth = descriptor.depthFormat !== undefined && depthMode !== "none" ? webgl2NamedDepthStorage(gl, descriptor.depthFormat) : undefined;
+    const floatDepth = namedDepth ? namedDepth.float : descriptor.depthPrecision === "float" && depthMode !== "none";
+    const depthStorage = namedDepth ?? webgl2DepthStorageFormat(gl, floatDepth, !floatDepth || descriptor.stencil !== false);
     const hasStencil = depthMode !== "none" && depthStorage.stencil;
 
-    const colorFormats: Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f">[] = depthOnly
+    const colorFormats: RenderTargetColorFormat[] = depthOnly
       ? []
       : colorAttachmentCount === 1 && !descriptor.colorAttachments
         ? [descriptor.format ?? "rgba8"]
@@ -3180,6 +3281,7 @@ export class WebGL2Device implements RenderDevice {
       for (let attachment = 0; attachment < colorFormats.length; attachment += 1) {
         const format = colorFormats[attachment];
         const textureFormat = resolveRenderTargetFormat(gl, format);
+        this.assertFormatSampleCount(format, textureFormat.internalFormat, sampleCount, label);
         const handle = gl.createTexture();
         if (!handle) {
           throw new RenderDeviceError("Failed to allocate WebGL render target", "WEBGL_ALLOCATION_FAILED", { label });
@@ -3187,7 +3289,8 @@ export class WebGL2Device implements RenderDevice {
         colorHandles.push(handle);
         colorTextures.push(
           new Texture({ width: descriptor.width, height: descriptor.height, format, label: colorAttachmentCount > 1 ? `${label}-color-${attachment}` : descriptor.label ?? "render-target-color", dimension,
-            ...(dimension === "3d" ? { depth: layerCount } : { layers: dimension === "2d" ? undefined : layerCount }), renderAttachment: true })
+            ...(dimension === "3d" ? { depth: layerCount } : { layers: dimension === "2d" ? undefined : layerCount }), renderAttachment: true,
+            ...(format === "rgba8-srgb" ? { colorSpace: "srgb" as const } : {}) })
         );
         gl.bindTexture(textureTarget, handle);
         const colorFilter = renderTargetSampleFilter(gl, format);
@@ -3198,7 +3301,7 @@ export class WebGL2Device implements RenderDevice {
         if (dimension === "3d") gl.texParameteri(textureTarget, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
         submittedStorage = true;
         if (dimension === "2d") {
-          gl.texImage2D(textureTarget, 0, textureFormat.internalFormat, descriptor.width, descriptor.height, 0, gl.RGBA, textureFormat.type, null);
+          gl.texImage2D(textureTarget, 0, textureFormat.internalFormat, descriptor.width, descriptor.height, 0, textureFormat.format, textureFormat.type, null);
         } else if (dimension === "cube") {
           gl.texStorage2D(textureTarget, 1, renderTargetStorageFormat(gl, textureFormat.internalFormat), descriptor.width, descriptor.height);
         } else {
@@ -3230,9 +3333,10 @@ export class WebGL2Device implements RenderDevice {
           gl.texParameteri(textureTarget, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
           gl.texParameteri(textureTarget, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
         }
-        const internalFormat = floatDepth ? depthStorage.internalFormat : hasStencil ? gl.DEPTH24_STENCIL8 : gl.DEPTH_COMPONENT24;
-        const pixelFormat = floatDepth ? depthStorage.format : hasStencil ? gl.DEPTH_STENCIL : gl.DEPTH_COMPONENT;
-        const pixelType = floatDepth ? depthStorage.type : hasStencil ? gl.UNSIGNED_INT_24_8 : gl.UNSIGNED_INT;
+        const exactDepth = floatDepth || namedDepth !== undefined;
+        const internalFormat = exactDepth ? depthStorage.internalFormat : hasStencil ? gl.DEPTH24_STENCIL8 : gl.DEPTH_COMPONENT24;
+        const pixelFormat = exactDepth ? depthStorage.format : hasStencil ? gl.DEPTH_STENCIL : gl.DEPTH_COMPONENT;
+        const pixelType = exactDepth ? depthStorage.type : hasStencil ? gl.UNSIGNED_INT_24_8 : gl.UNSIGNED_INT;
         submittedStorage = true;
         if (dimension === "2d-array") {
           gl.texImage3D(textureTarget, 0, internalFormat, descriptor.width, descriptor.height, layerCount, 0, pixelFormat, pixelType, null);

@@ -6,12 +6,15 @@
 //      `material.custom`: the option must be on `material.renderState`, which is what both devices consume.
 //   3. The WebGPU pipeline identity (`resolveNativeRenderState`): each fixed option must change the pipeline key,
 //      and the two dynamic values (stencil reference, blend constant) must not.
+//   4. The clear colour of the scene target a WebGPU frame without a tone operator draws into (s04b).
 // Rendered pixels on both back ends are in tests/browser/parity-material-render-state.spec.ts.
 import { describe, expect, it } from "vitest";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { instances } from "../../../packages/engine/src/agent-api/nodes/instances";
 import { geometry } from "../../../packages/engine/src/agent-api/nodes/geometry";
+import { texture, type TextureHandle } from "../../../packages/engine/src/agent-api/nodes/texture";
+import { tsl } from "../../../packages/engine/src/agent-api/nodes/tsl/index";
 import { materialIgnoredOptions } from "../../../packages/engine/src/agent-api/nodes/optionDiagnostics";
 import {
   applyMaterialRenderOptions, lowerMaterialRenderOptions, materialCullMode, materialQuerySide
@@ -21,7 +24,11 @@ import {
 } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { assertAuraCustomMaterialSpec, createCustomShaderMaterial, customMaterialCacheKey } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import type { AuraCustomMaterialSpec, AuraMaterialSpec, AuraPrimitiveNode } from "../../../packages/engine/src/agent-api/nodes/types";
-import type { RenderCommandState } from "../../../packages/rendering/src/RenderDevice";
+import type { RenderCommandState, RenderDevice, RenderShaderProgram } from "../../../packages/rendering/src/RenderDevice";
+import { identityInstanceAttributes, readsInstanceMatrix } from "../../../packages/rendering/src/forward/IdentityInstanceBinding";
+import type { RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
+import { resolvePostprocessTargetFormat } from "../../../packages/rendering/src/renderer/PostprocessExecution";
+import { postprocessSceneClearColor, postprocessTargetPromotedToLinearHdr } from "../../../packages/rendering/src/renderer/postprocessClearColor";
 import { DEFAULT_RENDER_STATE, type RenderState } from "../../../packages/rendering/src/Material";
 import { resolveNativeRenderState, type NativeRenderStateInput } from "../../../packages/rendering/src/webgpu/NativeRenderState";
 import { renderPipelineStateKey } from "../../../packages/rendering/src/contracts/blend";
@@ -315,5 +322,195 @@ describe("material render-state options: WebGPU pipeline identity", () => {
     const keys = [key({}), key({ depthTest: false }), key({ depthFunc: "always" }), key({ polygonOffset: { factor: -1, units: -1 } }),
       key({ colorWrite: false }), key({ stencil: { zPass: "replace" } }), key({ blendEquation: { equation: "max" } }), key({ side: "back" })];
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("transparent materials over the background colour: the scene clear on WebGPU", () => {
+  // The mount-time clear is the background pre-inverted through the ACES curve: "#0000ff" clears to about 3.93 blue.
+  const preInvertedBlue = [0, 0, 3.926907384446637, 1] as const;
+  const device = (kind: "webgl2" | "webgpu", hdr = true): RenderDevice => ({
+    kind, info: { capabilities: hdr ? ["hdr-render-targets"] : [] }, presentLdrPostprocess: () => undefined
+  }) as unknown as RenderDevice;
+  // What the engine sends for `output: { toneMapping: "none" }`: a v2 chain with no tone operator.
+  const untoned = { toneMapping: false, v2: true } as RendererPostProcessOptions;
+
+  it("clamps the clear to 0..1 on the float target WebGPU promotes from rgba8, as the rgba8 target stores it", () => {
+    expect(resolvePostprocessTargetFormat(device("webgpu"), untoned)).toBe("rgba16f");
+    expect(resolvePostprocessTargetFormat(device("webgl2"), untoned)).toBe("rgba8");
+    expect(postprocessTargetPromotedToLinearHdr(device("webgpu"), untoned)).toBe(true);
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue)).toEqual([0, 0, 1, 1]);
+    // A blended draw at alpha 0.5 over that background keeps half of 1, not half of 3.93 (which presents as full blue).
+    const kept = postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue)[2] * 0.5;
+    expect(kept).toBe(0.5);
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, [-0.5, 51 / 255, 2, 1.5])).toEqual([0, 51 / 255, 1, 1]);
+  });
+
+  it("returns the same array for the same clear, so a steady frame allocates nothing", () => {
+    const first = postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue);
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue)).toBe(first);
+    const exact = [0, 51 / 255, 1, 1] as const;
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, exact)).toBe(exact);
+  });
+
+  it("rounds the clear to the 256 steps the rgba8 target stores, so a black background presents as black", () => {
+    // "#000000" pre-inverted through the ACES toe is 0.00195: rgba8 stores 0, a float target presented it as sRGB 6.
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, [0.0019518155420882827, 0.0019518155420882822, 0.0019518155420882822, 1])).toEqual([0, 0, 0, 1]);
+    const stored = postprocessSceneClearColor(device("webgpu"), untoned, [0.1, 0.2, 0.3, 1]);
+    expect(stored.map((value) => value * 255)).toEqual([26, 51, 77, 255].map((value) => expect.closeTo(value, 9)));
+  });
+
+  it("leaves every other frame's clear alone", () => {
+    // WebGL2 draws into rgba8, which clamps by itself.
+    expect(postprocessSceneClearColor(device("webgl2"), untoned, preInvertedBlue)).toBe(preInvertedBlue);
+    // A tone-mapped frame needs the pre-inverted value: the tone curve maps it back to the authored colour.
+    const toned = { toneMapping: { operator: "aces" }, v2: true } as unknown as RendererPostProcessOptions;
+    expect(postprocessTargetPromotedToLinearHdr(device("webgpu"), toned)).toBe(false);
+    expect(postprocessSceneClearColor(device("webgpu"), toned, preInvertedBlue)).toBe(preInvertedBlue);
+    // An app that asked for a float target explicitly keeps its unclamped clear.
+    const explicitFloat = { ...untoned, targetFormat: "rgba16f" } as RendererPostProcessOptions;
+    expect(postprocessSceneClearColor(device("webgpu"), explicitFloat, preInvertedBlue)).toBe(preInvertedBlue);
+    // The legacy (non-v2) chain and the CPU chain are not promoted.
+    expect(postprocessSceneClearColor(device("webgpu"), { toneMapping: false } as RendererPostProcessOptions, preInvertedBlue)).toBe(preInvertedBlue);
+    expect(postprocessSceneClearColor(device("webgpu"), { ...untoned, execution: "cpu-deterministic" } as RendererPostProcessOptions, preInvertedBlue)).toBe(preInvertedBlue);
+    expect(postprocessSceneClearColor(device("webgpu", false), untoned, preInvertedBlue)).toBe(preInvertedBlue);
+    expect(postprocessSceneClearColor(device("webgpu"), undefined, preInvertedBlue)).toBe(preInvertedBlue);
+  });
+});
+
+describe("render-state options on the builders with their own option types (s04b)", () => {
+  const matcapMap = (): TextureHandle => texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+  const options = { depthFunc: "always", polygonOffset: { factor: -1, units: -2 }, colorWrite: [true, false, true, true], stencil: { func: "equal", ref: 3 } } as const;
+  /** Every builder that lowers to a custom-shader program, called with `extra` on top of what it needs. */
+  const builders: Readonly<Record<string, (extra: Record<string, unknown>) => AuraMaterialSpec>> = {
+    toon: (extra) => material.toon({ color: "#ffb347", ...extra }),
+    "toon (gradient map)": (extra) => material.toon({ color: "#ffb347", gradientMap: matcapMap(), ...extra } as never),
+    matcap: (extra) => material.matcap({ map: matcapMap(), ...extra }),
+    normal: (extra) => material.normal(extra),
+    distance: (extra) => material.distance({ near: 0, far: 10, ...extra }),
+    shadow: (extra) => material.shadow({ opacity: 0.5, ...extra }),
+    strata: (extra) => material.strata({ bands: 4, ...extra }),
+    caustics: (extra) => material.caustics({ strength: 1, ...extra }),
+    lightBeam: (extra) => material.lightBeam({ intensity: 1, ...extra }),
+    node: (extra) => material.node({ colorNode: tsl.vec3(1, 0, 0), ...extra }),
+    basic: (extra) => material.basic({ color: "#ffffff", ...extra }),
+    lambert: (extra) => material.lambert({ color: "#ffffff", ...extra }),
+    phong: (extra) => material.phong({ color: "#ffffff", ...extra })
+  };
+  const built = (spec: AuraMaterialSpec): RenderState => {
+    const compiled = createProductionPrimitiveMaterial(boxNode(spec));
+    try { return compiled.renderState; } finally { compiled.dispose(); }
+  };
+
+  it.each(Object.keys(builders))("material.%s carries depthFunc, polygonOffset, colorWrite and stencil to the compiled material", (name) => {
+    const state = built(builders[name]!(options));
+    expect(state.depthCompareV2).toBe("always");
+    expect(state.polygonOffset).toEqual({ factor: -1, units: -2 });
+    expect(state.colorWrite).toEqual([true, false, true, true]);
+    expect(state.stencil).toMatchObject({ compare: "equal", reference: 3 });
+    expect(native(state).pipelineKey).not.toBe(native(built(builders[name]!({}))).pipelineKey);
+  });
+
+  it.each(Object.keys(builders))("material.%s without an option builds the spec and the render state it built before", (name) => {
+    const spec = builders[name]!({});
+    for (const key of ["depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation"]) expect(spec.custom, `${name} ${key}`).not.toHaveProperty(key);
+    const state = built(spec);
+    expect(state.depthCompareV2).toBeUndefined();
+    expect(state.polygonOffset ?? null).toBeNull();
+    expect(state.colorWrite).toEqual([true, true, true, true]);
+    expect(state.stencil ?? null).toBeNull();
+  });
+
+  it("carries depthTest, depthWrite and a custom blend equation", () => {
+    for (const name of ["toon", "matcap", "normal", "distance", "strata", "caustics", "basic", "lambert", "phong"]) {
+      expect(built(builders[name]!({ depthTest: false })).depthTest, `${name} depthTest`).toBe(false);
+      expect(built(builders[name]!({ depthWrite: false })).depthWrite, `${name} depthWrite`).toBe(false);
+      const blended = built(builders[name]!({ blendEquation: { src: "one", dst: "one" } }));
+      expect(blended.blendMode, `${name} blendEquation`).toEqual({ kind: "custom", color: { equation: "add", src: "one", dst: "one" }, alpha: { equation: "add", src: "one", dst: "one" } });
+      expect(blended.depthWrite, `${name} blended depth write`).toBe(false);
+    }
+  });
+
+  it("carries shadowSide with the other options, so a wrapped builder does not drop it", () => {
+    // The option itself is lowered by the shadow pass (s09); here only that the builders hand it on.
+    for (const name of Object.keys(builders)) expect(builders[name]!({ shadowSide: "back" }).custom, name).toMatchObject({ shadowSide: "back" });
+    expect(() => material.depth({ shadowSide: "back" } as never)).toThrow(/material\.depth: shadowSide is not supported on this material/);
+  });
+
+  it("gives material.toon a side, which its banded form did not have", () => {
+    expect(built(material.toon({ color: "#ffb347" })).cullMode).toBe("back");
+    expect(built(material.toon({ color: "#ffb347", side: "back" })).cullMode).toBe("front");
+    expect(built(material.toon({ color: "#ffb347", side: "double" })).cullMode).toBe("none");
+  });
+
+  it("validates the options at the builder and names it", () => {
+    expect(() => material.toon({ depthFunc: "sometimes" as never })).toThrow(/material\.toon.*depthFunc must be one of/);
+    expect(() => material.strata({ stencil: { ref: 300 } })).toThrow(/material\.strata.*stencil\.ref/);
+    expect(() => material.normal({ polygonOffset: { factor: Number.NaN } })).toThrow(/material\.normal.*polygonOffset/);
+    // A blended material cannot keep its depth write, as on material.custom.
+    expect(() => material.matcap({ map: matcapMap(), blendEquation: { src: "one", dst: "one" }, depthWrite: true })).toThrow(/material\.matcap.*depthWrite/);
+    // Options the builder never had are still refused.
+    expect(() => material.normal({ opacity: 0.5 } as never)).toThrow(/material\.normal.*unsupported option/i);
+  });
+
+  it("material.depth carries the options that leave its depth state alone and refuses the others with the reason", () => {
+    const spec = material.depth({ near: 1, far: 5, polygonOffset: { factor: -1, units: -2 }, colorWrite: [true, false, true, true], stencil: { func: "equal", ref: 3 } });
+    expect(spec).toMatchObject({ kind: "depth-preview", depthPreview: { near: 1, far: 5, side: "front" } });
+    expect(Object.isFrozen(spec)).toBe(true);
+    const state = built(spec);
+    expect(state.polygonOffset).toEqual({ factor: -1, units: -2 });
+    expect(state.colorWrite).toEqual([true, false, true, true]);
+    expect(state.stencil).toMatchObject({ compare: "equal", reference: 3 });
+    // The depth state the preview is drawn with is unchanged.
+    expect(state).toMatchObject({ blend: false, depthTest: true, depthWrite: true, cullMode: "back" });
+    expect(material.depth({ near: 1, far: 5 })).toEqual({ kind: "depth-preview", depthPreview: { near: 1, far: 5, side: "front" } });
+    expect(() => material.depth({ depthFunc: "always" } as never)).toThrow(/material\.depth: depthFunc is not supported on this material: a depth preview is drawn with the "less-equal" depth function/);
+    expect(() => material.depth({ depthTest: false } as never)).toThrow(/material\.depth: depthTest is not supported on this material/);
+    expect(() => material.depth({ blendEquation: { src: "one", dst: "one" } } as never)).toThrow(/material\.depth: blendEquation is not supported on this material: a depth preview is opaque/);
+    expect(() => material.depth({ stencil: { ref: 999 } })).toThrow(/material\.depth.*stencil\.ref/);
+  });
+
+  it("keeps a graph material certified: the options are not part of its program", () => {
+    const plain = material.node({ colorNode: tsl.vec3(1, 0, 0), backend: "wgsl" });
+    const offset = material.node({ colorNode: tsl.vec3(1, 0, 0), backend: "wgsl", polygonOffset: { factor: -1, units: -2 }, depthFunc: "always" });
+    expect(offset.custom?.wgsl).toEqual(plain.custom?.wgsl);
+    const state = built(offset);
+    expect(state.polygonOffset).toEqual({ factor: -1, units: -2 });
+    expect(state.depthCompareV2).toBe("always");
+  });
+});
+
+describe("a plain mesh whose WebGPU vertex stage reads the instance matrix (material.toon, strata, caustics)", () => {
+  const program = (attributes: readonly string[]): RenderShaderProgram =>
+    ({ reflection: { attributes: new Map(attributes.map((name, index) => [name, index])), uniforms: new Map() } }) as unknown as RenderShaderProgram;
+  const matrixInputs = ["a_instanceMatrix0", "a_instanceMatrix1", "a_instanceMatrix2", "a_instanceMatrix3"];
+  const fakeDevice = (kind: "webgl2" | "webgpu") => {
+    const created: { usage: string; data: Float32Array }[] = [];
+    const device = {
+      kind,
+      createBuffer(usage: string, byteLength: number, data: Float32Array) { created.push({ usage, data: new Float32Array(data) }); return { id: created.length, usage, byteLength, disposed: false, dispose() {} }; }
+    } as unknown as RenderDevice;
+    return { device, created };
+  };
+
+  it("binds one identity instance on WebGPU, so the pipeline has a buffer for every declared input", () => {
+    const { device, created } = fakeDevice("webgpu");
+    const attributes = identityInstanceAttributes(device, program(["a_position", "a_normal", ...matrixInputs]), 1)!;
+    expect(attributes.map((attribute) => [attribute.shaderName, attribute.components, attribute.offset, attribute.stride, attribute.divisor]))
+      .toEqual(matrixInputs.map((name, column) => [name, 4, column * 16, 64, 1]));
+    expect(created).toHaveLength(1);
+    expect(created[0]!.usage).toBe("vertex");
+    expect([...created[0]!.data]).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    // One buffer and one attribute list per device, however many draws use it.
+    expect(identityInstanceAttributes(device, program(matrixInputs), 1)).toBe(attributes);
+    expect(created).toHaveLength(1);
+  });
+
+  it("binds nothing where it is not needed", () => {
+    expect(identityInstanceAttributes(fakeDevice("webgl2").device, program(matrixInputs), 1)).toBeUndefined();
+    expect(identityInstanceAttributes(fakeDevice("webgpu").device, program(["a_position", "a_normal"]), 1)).toBeUndefined();
+    expect(identityInstanceAttributes(fakeDevice("webgpu").device, program(matrixInputs.slice(0, 3)), 1)).toBeUndefined();
+    expect(identityInstanceAttributes(fakeDevice("webgpu").device, program(matrixInputs), 4)).toBeUndefined();
+    expect(readsInstanceMatrix(program(matrixInputs))).toBe(true);
+    expect(readsInstanceMatrix(program(["a_position"]))).toBe(false);
   });
 });

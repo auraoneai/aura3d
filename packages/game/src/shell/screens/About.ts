@@ -2,6 +2,21 @@
 import type { HudDocument } from "../../hud/dom.js";
 import { createMenu, type MenuHandle } from "./menu.js";
 
+/**
+ * A menu titled "About" with one Back button and a body filled from `html`. The string is inserted as markup
+ * without sanitising, so pass only text you wrote, never user input. Back and Escape call `onClose`.
+ * @example
+ * ```ts
+ * import { createAboutMenu, type HudDocument } from "@aura3d/engine/game";
+ *
+ * const about = createAboutMenu(document as unknown as HudDocument, {
+ *   html: "<p>Arena, version 1.2. Music by the Aura house band.</p>",
+ *   onClose: () => about.hide()
+ * });
+ * document.body.appendChild(about.el as unknown as HTMLElement);
+ * about.show();
+ * ```
+ */
 export function createAboutMenu(
   doc: HudDocument,
   opts: { html: string; onClose?: () => void }

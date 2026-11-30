@@ -281,6 +281,64 @@ export interface ProductionRuntimeCollectedLightsOptions {
    * pointer, else "high").
    */
   readonly shadowTier?: AuraQualityTier;
+  /**
+   * `lighting.maxShadowedLights` of the app: the most spot and point lights that cast a shadow at once (1 to 6),
+   * replacing the tier's `localShadowLights`. Setting it also gives each of those lights its own atlas block with its
+   * own `shadow.mapSize` and `shadow.camera` (`CollectedLight.localShadow`). Unset keeps the tier cap and shared tiles.
+   */
+  readonly maxLocalShadowLights?: number;
+}
+
+let scopedLocalShadowLightBudget: number | undefined;
+
+/**
+ * Runs `collect` with `budget` as the `maxLocalShadowLights` of every `createProductionRuntimeCollectedLights` call
+ * inside it that does not name its own (the app's `lighting.maxShadowedLights` at mount). `undefined` changes nothing.
+ */
+export function withLocalShadowLightBudget<T>(budget: number | undefined, collect: () => T): T {
+  const previous = scopedLocalShadowLightBudget;
+  scopedLocalShadowLightBudget = budget;
+  try {
+    return collect();
+  } finally {
+    scopedLocalShadowLightBudget = previous;
+  }
+}
+
+/** Most local (spot / point) shadow casters a frame samples: the receivers bind six local shadow slots. */
+export const MAX_LOCAL_SHADOW_LIGHTS = 6;
+
+/** `lighting.maxShadowedLights` validated: unset stays unset, an integer 1..6 passes, anything else throws. */
+export function resolveMaxLocalShadowLights(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > MAX_LOCAL_SHADOW_LIGHTS) {
+    throw new RangeError(`MAX_SHADOWED_LIGHTS_INVALID: lighting.maxShadowedLights must be an integer from 1 to ${MAX_LOCAL_SHADOW_LIGHTS}, got ${String(value)}`);
+  }
+  return value;
+}
+
+/** The per-light shadow settings of a spot / point descriptor, validated (`SHADOW_CAMERA_INVALID`). */
+export function resolveLocalShadowSettings(options: { readonly mapSize?: unknown; readonly camera?: unknown } | undefined): { readonly mapSize?: number; readonly near?: number; readonly far?: number; readonly focus?: number } {
+  const camera = options?.camera as { readonly near?: unknown; readonly far?: unknown; readonly focus?: unknown } | undefined;
+  const positive = (value: unknown, name: string): number | undefined => {
+    if (value === undefined) return undefined;
+    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+      throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.${name} must be a finite number > 0, got ${String(value)}`);
+    }
+    return value;
+  };
+  if (camera !== undefined && (camera === null || typeof camera !== "object")) {
+    throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera must be { near?, far? }, got ${String(camera)}`);
+  }
+  const near = positive(camera?.near, "near");
+  const far = positive(camera?.far, "far");
+  if (near !== undefined && far !== undefined && near >= far) {
+    throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.near (${near}) must be less than far (${far})`);
+  }
+  const focus = positive(camera?.focus, "focus");
+  if (focus !== undefined && focus > 1) throw new RangeError(`SHADOW_CAMERA_INVALID: shadow.camera.focus must be in (0, 1], got ${focus}`);
+  const mapSize = typeof options?.mapSize === "number" && Number.isFinite(options.mapSize) && options.mapSize > 0 ? options.mapSize : undefined;
+  return { ...(mapSize !== undefined ? { mapSize } : {}), ...(near !== undefined ? { near } : {}), ...(far !== undefined ? { far } : {}), ...(focus !== undefined ? { focus } : {}) };
 }
 
 /** The tier `createPrd02ShadowOptions` resolves when none is given (compiler/shadows.ts `prd02ResolveTier`). */
@@ -334,14 +392,19 @@ export function createProductionRuntimeCollectedLights(
     if (physical.length === 0) return createProductionRuntimeFallbackLights(flags);
     // GU47 E-B: the PRD-02 shadow system renders the sun plus local tiles, so the physical path selects the single
     // legacy caster plus up to the tier's `localShadowLights` explicitly shadowed spot / point lights.
-    const localShadowLights = QUALITY_TIERS[options?.shadowTier ?? defaultShadowTier()].shadow.localShadowLights;
+    const perLightShadows = resolveMaxLocalShadowLights(options?.maxLocalShadowLights ?? scopedLocalShadowLightBudget);
+    const localShadowLights = perLightShadows ?? QUALITY_TIERS[options?.shadowTier ?? defaultShadowTier()].shadow.localShadowLights;
     const shadowCandidates = physical.map((descriptor, index) => ({ descriptor, index }))
       .filter(({ descriptor }) => descriptor.kind !== "rect-area" || descriptor.twoSided !== true);
     const casters = new Set(resolveProductionShadowCasterIndices(
       shadowCandidates.map(({ descriptor }) => descriptor), localShadowLights
     ).map((index) => shadowCandidates[index]!.index));
     return physical.map((descriptor, index) => {
-      const light = createProductionRuntimeCollectedLight(descriptor, casters.has(index));
+      const collected = createProductionRuntimeCollectedLight(descriptor, casters.has(index));
+      // Per-light local shadows: a casting spot / point light carries its own map size and camera planes.
+      const light = perLightShadows !== undefined && collected.castsShadow && (collected.kind === "spot" || collected.kind === "point")
+        ? { ...collected, localShadow: resolveLocalShadowSettings(descriptor.shadowOptions as { readonly mapSize?: unknown; readonly camera?: unknown } | undefined) }
+        : collected;
       // GU47 E-B: the per-frame light update drives this light from the node's runtime handle.
       const node = prd02DescriptorNode(descriptor);
       return node ? bindAuthoredLight(light, node, 0, (position) => productionRuntimeLightDirection(node, position)) : light;

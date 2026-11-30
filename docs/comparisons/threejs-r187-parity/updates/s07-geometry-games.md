@@ -101,3 +101,117 @@ const id = mesh.addGeometry("cone");
 // after: any generator parameter
 const id = mesh.addGeometry({ primitive: "cone", params: { radius: 0.3, height: 2, radialSegments: 6 } });
 ```
+
+## New: named vertex attributes and partial uploads on `Geometry`
+
+Nothing changes for existing apps: every method below is new, and existing geometry, buffers and
+uploads behave as before (a plain `VertexBuffer` write still uploads one range from the first changed
+byte to the last).
+
+What is now possible without a workaround, on the `Geometry` object from `@aura3d/engine/renderer`:
+
+```ts
+// before: rebuild the vertex buffer, or write bytes by hand with offsets you computed yourself
+const vertices = geometry.vertexBuffer;
+vertices.setAttribute(2, "position", [0, 0.8, 0]);
+
+// after: named attributes, with only the changed bytes uploaded
+const position = geometry.getAttribute("position")!;
+position.setXYZ(2, 0, 0.8, 0);                 // uploads 12 bytes
+geometry.setAttribute("heat", { data: new Float32Array(count), itemSize: 1 }); // add an attribute later
+geometry.deleteAttribute("heat");
+geometry.computeVertexNormals().computeTangents();
+geometry.translate(0, 1, 0).rotateY(0.5).scale(2, 2, 2);
+const merged = Geometry.merge([a, b], { useGroups: true });
+```
+
+Two writes far apart in one buffer now upload as two small ranges when they go through an attribute
+(`setXYZ`, `set`, `addUpdateRange`). Before, the only tracking was one range per buffer, so moving the
+first and the last vertex of a 1000-vertex buffer uploaded all 12,000 bytes; it now uploads 24.
+
+For scenes built from geometry descriptions, the `geometry` namespace gained `translate`, `scale`,
+`rotate`, `center`, `computeBoundingSphere`, `computeTangents`, `fromPoints`, `addGroup`,
+`clearGroups` and `setDrawRange`:
+
+```ts
+// before
+const moved = geometry.applyMatrix4(spec, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 2, 0, 1]);
+
+// after
+const moved = geometry.translate(spec, [0, 2, 0]);
+```
+
+`geometry.applyMatrix4` still works.
+
+## New: scene-graph queries on nodes
+
+Nothing changes for existing apps. Every method is new, and no existing default or behaviour moved.
+
+On a mounted node (`app.nodes.require(id)`), these are now available without hand-written matrix code:
+
+```ts
+// before: aim a node by computing Euler angles yourself
+const dx = target[0] - node.position[0], dz = target[2] - node.position[2];
+node.setRotation(0, Math.atan2(-dx, -dz), 0);   // yaw only, and wrong under a rotated parent
+
+// after
+node.lookAt?.(target);                           // any direction, parent rotation accounted for
+const facing = node.getWorldDirection?.();
+const tip = node.localToWorld?.([0, 0, -1]);
+const wheel = car.getObjectByName?.("wheel");    // search one sub-tree, not the whole scene
+const exit = level.getObjectByProperty?.("role", "exit");
+car.traverseVisible?.((child) => { /* hidden sub-trees are skipped */ });
+```
+
+The new handle methods are optional members (`lookAt?.(...)`), like the other optional handle
+members, so code that builds its own handle objects keeps compiling.
+
+`node.lookAt` on a handle points the node's local -Z at the target. That is the same axis the existing
+`lookAt` node option uses, so `primitives.cone({ lookAt: p })` and `handle.lookAt(p)` agree.
+
+For code that uses the scene-node classes directly (`Group`, `Mesh`, cameras, lights from
+`@aura3d/engine/renderer`), the nodes gained `lookAt`, `getObjectByName`, `getObjectById`,
+`getObjectByProperty`, `getObjectsByProperty`, `traverseVisible`, `traverseAncestors`,
+`getWorldPosition`, `getWorldQuaternion`, `getWorldScale`, `getWorldDirection`, `localToWorld`,
+`worldToLocal`, `rotateX` / `rotateY` / `rotateZ` / `rotateOnAxis`, `translateX` / `translateY` /
+`translateZ` / `translateOnAxis`, `detach`, `copy`, `toJSON` and the `onAfterRender` hook.
+
+One thing to know if you subclass `SceneNode`: a subclass that already defines a member with one of
+those names now overrides the new method. None of the classes in this repository does.
+
+`@aura3d/engine/renderer` also exports `VertexBuffer`, `VertexFormat`, `IndexBuffer` and
+`MockRenderDevice` now, so a geometry can be built from buffers and its uploads checked without
+importing `@aura3d/rendering`.
+
+## New: picking lines, points and sprites
+
+Nothing changes for existing apps. `raycast` returns exactly what it did unless one of three new
+options is passed, and each of them only adds hits.
+
+```ts
+// before: lines, points and sprites could not be picked; a game kept its own list of segment
+// endpoints and did the distance maths by hand.
+
+// after
+const hits = raycast({ camera: view, ndc }, {
+  handles,                    // or nodes: [...]
+  mode: "mesh",
+  lineThreshold: 0.05,        // world units; lines are tested only when this is set
+  pointsThreshold: 0.05,      // world units; points are tested only when this is set
+  spriteCamera: view          // the camera the frame was drawn with; sprites are tested only when set
+});
+// hit.index: the segment or point; hit.distanceToRay; hit.pointOnObject; hit.uv for a sprite
+```
+
+To make a threshold feel like a pixel distance, multiply the pixel count by
+`2 * depth * tan(fov / 2) / viewportHeight`.
+
+`SceneQueryHit` gained three optional fields (`index`, `distanceToRay`, `pointOnObject`). Code that
+builds `SceneQueryHit` objects by hand keeps compiling.
+
+## Fixed spec: `tests/browser/parity-lines.spec.ts`
+
+No engine change. Worth knowing if a game draws large attenuated points: since commit `87e19574e`
+(2026-10-26) an attenuated point is capped at 12% of the render-target height, so `points({ size, sizeAttenuation: true })` with
+a size that asks for more than that draws every such point at the cap, near or far. Use a smaller
+`size`, or `sizeAttenuation: false` for a fixed pixel size (capped at 256 px).

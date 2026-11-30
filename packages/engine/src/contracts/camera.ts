@@ -25,6 +25,12 @@ export interface AuraCameraSubject {
    */
   readonly telemetry?: { readonly lateralG?: number; readonly vLong?: number };
 }
+/**
+ * The collision queries a camera rig may ask of the scene, supplied to rigs as `ctx.probe`. `sphereCast` sweeps a
+ * sphere of the given radius from one point to another and reports whether it hit, the distance to the hit and the
+ * node hit; `occluders` lists the nodes between two points. Implement it to give a custom rig its own collision
+ * source.
+ */
 export interface AuraCameraProbe { sphereCast(from: AuraVec3, to: AuraVec3, radius: number): { readonly hit: boolean; readonly distance: number; readonly node?: string }; occluders(from: AuraVec3, to: AuraVec3): readonly string[]; }
 export interface AuraCameraRigContext { readonly dt: number; readonly time: number; readonly aspect: number; readonly previous: AuraCameraPose; subject(ref: string | AuraRuntimeNodeHandle): AuraCameraSubject | undefined; readonly probe: AuraCameraProbe; }
 export interface AuraCameraRig {
@@ -46,6 +52,12 @@ export interface AuraFovKickLayer extends AuraCameraLayer { set(channel: string,
 export interface AuraCameraShot { readonly rig: AuraCameraRig; readonly duration: number; readonly blendIn?: number; readonly bars?: boolean; }
 export interface AuraCameraSequence { readonly id: string; readonly shots: readonly AuraCameraShot[]; readonly onEnd?: "hold" | "return"; }
 export interface AuraCameraSequencePlayback { readonly done: Promise<void>; skip(): void; readonly progress: number; }
+/**
+ * A record of the camera as it was presented for the current frame, returned by `app.camera.evidence()`: the id of
+ * the active rig, the final pose after camera layers, the view-projection matrix, each layer with its current energy,
+ * and whether a cut happened during this update. When the camera controller feature is off the record is a fixed one
+ * with an empty matrix and no layers.
+ */
 export interface AuraCameraEvidence { readonly kind: "aura-camera-presented"; readonly rig: string; readonly pose: AuraCameraPose; readonly viewProjection: readonly number[]; readonly layers: readonly { readonly id: string; readonly energy: number }[]; readonly subjectScreenHeightFraction?: number; readonly cutThisFrame: boolean; }
 export interface AuraCameraController {
   presented(): AuraCameraPose;

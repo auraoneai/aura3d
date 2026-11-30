@@ -10,6 +10,7 @@ export interface HudClassList {
   contains(name: string): boolean;
 }
 
+/** A rectangle in CSS pixels, as `getBoundingClientRect` returns it (only the four fields the HUD reads). */
 export interface HudRect {
   readonly left: number;
   readonly top: number;
@@ -17,6 +18,11 @@ export interface HudRect {
   readonly height: number;
 }
 
+/**
+ * The subset of `HTMLElement` the HUD, menus and touch controls use. Real elements work at run time; because
+ * `style` is typed as a plain string record, pass one with a cast (`el as unknown as HudElement`). Tests supply a
+ * small fake.
+ */
 export interface HudElement {
   tagName: string;
   className: string;
@@ -36,6 +42,10 @@ export interface HudElement {
   getBoundingClientRect(): HudRect;
 }
 
+/**
+ * The subset of `Document` the HUD, menus and touch controls use to create elements. Pass
+ * `document as unknown as HudDocument` in a browser.
+ */
 export interface HudDocument {
   createElement(tag: string): HudElement;
   createTextNode(text: string): HudElement;

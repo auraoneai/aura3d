@@ -150,6 +150,26 @@ export class VertexAttribute {
   }
 }
 
+/**
+ * The layout of one vertex: which attributes it has, how many components each takes, and their byte
+ * offsets. `stride` is the size of one vertex in bytes for buffer slot 0, taken from the attributes when
+ * not given. Ready-made layouts are static: `P3` (position, 12 bytes), `P3N3` (plus normal, 24),
+ * `P3N3T2` (plus UV, 32) and `P3N3T4T2` (plus tangent, 48). `getAttribute` throws for a semantic the
+ * format lacks; test with `hasAttribute` first.
+ *
+ * @example
+ * ```ts
+ * import { VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
+ *
+ * const format = new VertexFormat([
+ *   { semantic: "position", components: 3, offset: 0 },
+ *   { semantic: "color", components: 4, offset: 12 }
+ * ]);
+ * console.log(format.stride, format.hasAttribute("uv")); // 28 false
+ * const vertices = new VertexBuffer(format, 3);
+ * vertices.setAttribute(0, "color", [1, 0, 0, 1]);
+ * ```
+ */
 export class VertexFormat {
   public readonly attributes: readonly VertexAttribute[];
   public readonly streams: readonly VertexStream[];

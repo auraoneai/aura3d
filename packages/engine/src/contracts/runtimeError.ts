@@ -49,6 +49,9 @@ export class AuraRuntimeError extends Error {
     | "POST_FIELD_UNSUPPORTED"
     // A native post effect requires a live, compatible texture input.
     | "POSTPROCESS_INPUT_UNAVAILABLE"
+    // r187 parity (s11): `app.forceContextLoss` / `app.forceContextRestore` on a renderer that cannot do it.
+    | "context-loss-unsupported"
+    | "context-restore-unsupported"
     // T4.1 (PRD-15): strict degrade() throws the C-36 degradation codes,
     // including "renderer-mount-failed" from the T4.2 mount path.
     | import("./compiler.js").AuraDegradationCode;

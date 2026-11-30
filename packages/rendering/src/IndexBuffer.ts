@@ -16,6 +16,21 @@ interface DeviceIndexBuffer {
   dirtyEnd: number;
 }
 
+/**
+ * The index list of an indexed geometry. Indices are stored as 16-bit numbers, or 32-bit when one exceeds
+ * 65535 or `type` asks for it. Passing `vertexCount` checks every index against it and throws a
+ * `RangeError` for one that is out of range. `setIndices` rewrites part of the list and `upload(device)`
+ * then sends only the changed range.
+ *
+ * @example
+ * ```ts
+ * import { IndexBuffer } from "@aura3d/engine/renderer";
+ *
+ * const quad = new IndexBuffer([0, 1, 2, 0, 2, 3], 4);
+ * console.log(quad.count, quad.type, quad.byteLength); // 6 "uint16" 12
+ * quad.setIndices(3, [2, 1, 3]); // re-triangulate the second half
+ * ```
+ */
 export class IndexBuffer {
   public readonly type: IndexType;
   public readonly data: Uint16Array | Uint32Array;

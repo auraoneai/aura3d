@@ -42,7 +42,30 @@ export interface GameSessionOptions {
   readonly timeAdvancedBy?: "session" | "driver";
 }
 
+/**
+ * The session behind `game.session`: the game's state (`booting` through `disposed`), a stack of pause reasons, and
+ * time control (time scale, slow motion, global and per-actor hit-stop). Illegal state changes throw
+ * `GAME_SESSION_ILLEGAL_TRANSITION`. It has no clock: its owner calls `tick(realDt)` once per frame and passes 0
+ * while paused, because `tick` advances time regardless of the pause; `createGame` does both for you. Construct one
+ * yourself only to run game logic without a game shell, such as in a test.
+ * @example
+ * ```ts
+ * import { GameSessionImpl } from "@aura3d/engine/game";
+ *
+ * const session = new GameSessionImpl({ seed: 7 });
+ * session.transition("loading");
+ * session.transition("playing");
+ * session.on("pause", () => console.log("paused because", session.pauseReasons));
+ * session.hitStop(0.1); // freeze for 0.1 s of real time
+ * function frame(realDt: number): void {
+ *   const simDt = session.tick(realDt); // 0 during the freeze, realDt * timeScale otherwise
+ *   console.log(simDt, session.simTime);
+ * }
+ * frame(1 / 60);
+ * ```
+ */
 export class GameSessionImpl implements GameSession {
+  /** Current state. Change it with `transition`, `pause` and `resume`: assigning it directly skips the checks and the events. */
   public state: GameSessionState = "booting";
   private pauseStack: PauseReason[] = [];
   private readonly listeners = new Map<SessionEvent, Set<(s: GameSession) => void>>();
@@ -52,6 +75,7 @@ export class GameSessionImpl implements GameSession {
   private readonly hitStopOwner = {};
   /** Scaled dt produced by the last tick — feeds scaledDt()/simTime accounting. */
   private lastScaledDt = 0;
+  /** Seed for the game's random streams, fixed at construction. */
   public readonly seed: number;
   private accessibility?: { readonly values: { reducedMotion: boolean; reducedFlash: boolean; highContrast: boolean } };
 
@@ -93,11 +117,13 @@ export class GameSessionImpl implements GameSession {
     return this.lastScaledDt;
   }
 
+  /** Replace the reduced-motion, reduced-flash and high-contrast flags and notify `settings` listeners. */
   public setAccessibility(values: { reducedMotion: boolean; reducedFlash: boolean; highContrast: boolean }): void {
     this.accessibility = { values };
     this.emit("settings");
   }
 
+  /** True while the state is `paused`. */
   public get paused(): boolean {
     return this.state === "paused";
   }
@@ -107,6 +133,9 @@ export class GameSessionImpl implements GameSession {
     return this.controller.hitStopRemaining > 0 ? 0 : this.controller.scale;
   }
 
+  /**
+   * Simulated seconds so far, as the time controller reports them: scaled by the time scale and held during a global hit-stop.
+   */
   public get simTime(): number {
     return this.controller.simTime;
   }
@@ -121,6 +150,10 @@ export class GameSessionImpl implements GameSession {
     return this.accessibility?.values.highContrast ?? false;
   }
 
+  /**
+   * Move to another state and notify `state` listeners. A move the state machine does not allow throws
+   * `GAME_SESSION_ILLEGAL_TRANSITION:<from>-><to>`; moving to the current state does nothing.
+   */
   public transition(to: GameSessionState): void {
     if (this.state === to) return;
     if (!LEGAL[this.state].includes(to)) {
@@ -131,6 +164,10 @@ export class GameSessionImpl implements GameSession {
     this.emit("state");
   }
 
+  /**
+   * Add a pause reason and, when playing or at the title, enter `paused`. Reasons stack: the session resumes only
+   * when every reason has been released.
+   */
   public pause(reason: PauseReason = "user"): void {
     this.pauseStack.push(reason);
     if (this.state === "playing" || this.state === "title") {
@@ -140,6 +177,7 @@ export class GameSessionImpl implements GameSession {
     }
   }
 
+  /** Drop every pause reason and return to `playing`. */
   public resume(): void {
     this.pauseStack = [];
     if (this.state === "paused") {
@@ -149,6 +187,7 @@ export class GameSessionImpl implements GameSession {
     }
   }
 
+  /** Remove one pause reason; the session returns to `playing` when none is left. */
   public releasePause(reason: PauseReason): void {
     this.pauseStack = this.pauseStack.filter((r) => r !== reason);
     if (this.state === "paused" && this.pauseStack.length === 0) {
@@ -158,6 +197,10 @@ export class GameSessionImpl implements GameSession {
     }
   }
 
+  /**
+   * Set the simulation speed, clamped to 0..4 (1 is normal). `rampMs` eases to it over that many milliseconds.
+   * Throws `GAME_TIMESCALE_NAN` for a value that is not finite.
+   */
   public setTimeScale(scale: number, o?: { rampMs?: number }): void {
     if (!Number.isFinite(scale)) {
       throw new Error(`GAME_TIMESCALE_NAN: setTimeScale(${String(scale)}) requires a finite number.`);
@@ -170,6 +213,10 @@ export class GameSessionImpl implements GameSession {
     }
   }
 
+  /**
+   * Freeze the simulation for `seconds` of real time. With `actors`, only those actor ids freeze (read through
+   * `scaledDt(dt, id)` and `isFrozen(id)`) and the rest of the game carries on.
+   */
   public hitStop(seconds: number, o?: { actors?: readonly string[] }): void {
     if (o?.actors !== undefined && o.actors.length > 0) {
       for (const actor of o.actors) {
@@ -187,17 +234,20 @@ export class GameSessionImpl implements GameSession {
     }
   }
 
+  /** Run at `scale` of normal speed for `ms` milliseconds, then ease back. */
   public slowMo(scale: number, ms: number, o?: { ease?: string }): void {
     const easeOut = o?.ease === undefined || o.ease === "linear" ? 0.1 : Math.min(ms / 1000, 0.35);
     this.controller.slowMo(scale, ms / 1000, { easeOut });
   }
 
+  /** The time step to simulate with: `rawDt` times the time scale, or 0 during a hit-stop or while `actorId` is frozen. */
   public scaledDt(rawDt: number, actorId?: string): number {
     if (actorId !== undefined && this.actorFreezes.has(actorId)) return 0;
     if (this.controller.hitStopRemaining > 0) return 0;
     return rawDt * this.controller.scale;
   }
 
+  /** With an id: whether that actor is in a per-actor freeze. Without: whether the session is paused or in a global hit-stop. */
   public isFrozen(actorId?: string): boolean {
     if (actorId !== undefined) return this.actorFreezes.has(actorId);
     return this.paused || this.controller.hitStopRemaining > 0;
@@ -210,10 +260,12 @@ export class GameSessionImpl implements GameSession {
     this.lastScaledDt = 0;
   }
 
+  /** The pause reasons currently held, in the order they were added. */
   public get pauseReasons(): readonly PauseReason[] {
     return this.pauseStack;
   }
 
+  /** Listen for `state`, `pause`, `resume` or `settings` (accessibility changed). Returns an unsubscribe function. */
   public on(event: SessionEvent, cb: (s: GameSession) => void): () => void {
     const set = this.listeners.get(event) ?? new Set();
     set.add(cb);
@@ -221,6 +273,7 @@ export class GameSessionImpl implements GameSession {
     return () => set.delete(cb);
   }
 
+  /** Call every listener of `event` with this session. The session calls it itself on each change. */
   public emit(event: SessionEvent): void {
     for (const cb of [...(this.listeners.get(event) ?? [])]) cb(this);
   }

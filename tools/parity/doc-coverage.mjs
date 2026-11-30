@@ -65,6 +65,9 @@ function builderMembers(resolved) {
   if (!(resolved.flags & ts.SymbolFlags.Variable) || !resolved.valueDeclaration) return [];
   const type = checker.getTypeOfSymbolAtLocation(resolved, resolved.valueDeclaration);
   if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return [];
+  // A string, number or array constant is data, not a builder: its callable members are the built-in
+  // methods of String or Array, which no Aura3D author can document.
+  if (!(type.flags & ts.TypeFlags.Object) || checker.isArrayType(type) || checker.isTupleType(type)) return [];
   const members = type.getProperties().filter((member) => {
     const declaration = member.valueDeclaration ?? member.declarations?.[0];
     if (!declaration) return false;

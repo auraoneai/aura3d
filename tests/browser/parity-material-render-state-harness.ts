@@ -6,7 +6,7 @@
  * down -Z, and no post effects, so a pixel is the material colour or the background and the assertions in
  * `parity-material-render-state.spec.ts` can be exact about which surface won.
  */
-import { camera, createAuraApp, lights, material, primitives, scene, type AuraMaterialSpec, type AuraSceneBuilder } from "@aura3d/engine";
+import { camera, createAuraApp, environments, lights, material, primitives, scene, texture, tsl, type AuraMaterialSpec, type AuraSceneBuilder } from "@aura3d/engine";
 
 const SIZE = 96;
 type Rgba = readonly [number, number, number, number];
@@ -37,7 +37,7 @@ interface CaseResult {
 
 declare global {
   interface Window {
-    __PARITY_S04__?: { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[] } | { readonly status: "error"; readonly error: string };
+    __PARITY_S04__?: { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[]; readonly builders: readonly string[] } | { readonly status: "error"; readonly error: string };
   }
 }
 
@@ -72,18 +72,61 @@ const CUSTOM_RED = {
   }
 } as const;
 
+/**
+ * The builders with their own option types (s04b). Each draws a 1.6 quad; `extra` is spread into its options, so the
+ * same call proves an option on every one of them. `material.shadow` is left out: it draws nothing without a shadow.
+ */
+const whitePixel = () => texture.data({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) });
+const BUILDERS: Readonly<Record<string, (extra: Record<string, unknown>) => AuraMaterialSpec>> = {
+  toon: (extra) => material.toon({ color: "#ffb347", ...extra }),
+  matcap: (extra) => material.matcap({ map: whitePixel(), ...extra }),
+  normal: (extra) => material.normal(extra),
+  depth: (extra) => material.depth({ near: 0.1, far: 10, ...extra }),
+  distance: (extra) => material.distance({ near: 0, far: 4, ...extra }),
+  strata: (extra) => material.strata({ bands: 4, ...extra }),
+  caustics: (extra) => material.caustics({ strength: 1, ...extra }),
+  node: (extra) => material.node({ colorNode: tsl.vec3(1, 0, 0), backend: "wgsl", ...extra }),
+  basic: (extra) => material.basic({ color: "#ffffff", ...extra }),
+  lambert: (extra) => material.lambert({ color: "#ffffff", ...extra }),
+  phong: (extra) => material.phong({ color: "#ffffff", ...extra })
+};
+/** A lit scene with the builder's quad, and (with `masked`) a stencil mask in the middle that the quad must avoid. */
+const builderScene = (name: string, masked: boolean): AuraSceneBuilder => {
+  const lit = base().add(lights.directional({ name: "key", color: "#ffffff", intensity: 3 }).position(1, 2, 4));
+  if (!masked) return lit.add(quad("surface", BUILDERS[name]!({}), 0, 1.6));
+  return lit
+    .add(quad("mask", flat(WHITE, { colorWrite: false, depthWrite: false, stencil: { ref: 1, zPass: "replace" } }), 1, 0.7, { renderOrder: 1 }))
+    .add(quad("surface", BUILDERS[name]!({ stencil: { func: "not-equal", ref: 1 } }), 0, 1.6, { renderOrder: 2 }));
+};
+
+/** The colours of the tone-curve cases, and the unlit box they are drawn on (its front face fills the middle). */
+const TONE_COLOURS: readonly (readonly [string, string])[] = [["red", RED], ["white", WHITE], ["grey", "#808080"]];
+const toneBox = (color: string) => primitives.box({ name: "tone-box", size: [1.2, 1.2, 1.2], material: flat(color) });
+
+/** A custom shader that paints red at alpha 0.5 (see `CUSTOM_RED` for the WGSL vertex stage). */
+const CUSTOM_HALF_RED = {
+  glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(1.0, 0.0, 0.0, 0.5); }" },
+  wgsl: { vertex: CUSTOM_RED.wgsl.vertex, fragment: "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0, 0.0, 0.0, 0.5); }" }
+} as const;
+
 /** A low-polygon lit sphere (8 x 6 segments, smooth vertex normals), key light up and to the right. */
 const litSphere = (extra: AuraMaterialSpec): AuraSceneBuilder => base()
   .add(lights.directional({ name: "key", color: "#ffffff", intensity: 3 }).position(3, 2, 4))
   .add(primitives.sphere({ name: "ball", size: 1.6, params: { widthSegments: 8, heightSegments: 6 },
     material: material.pbr({ color: "#ff0000", roughness: 1, metallic: 0, envMapIntensity: 0, ...extra }) }));
 
-const base = (): AuraSceneBuilder => scene()
-  .background("#000000")
+const base = (background = "#000000"): AuraSceneBuilder => scene()
+  .background(background)
   .camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1, near: 0.1, far: 20 }));
 
 /** Each case: the scene, and the point of the option under test in one line. */
-const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuilder }[] = [
+/**
+ * `output`: the renderer output of the case. Left out, the case draws with tone mapping off, so a pixel is a pure
+ * material colour. `"plain"` passes no output at all (an app with no authored look or output, which presents through
+ * Khronos PBR Neutral); an object is passed through as the authored output.
+ */
+type CaseOutput = "plain" | { readonly toneMapping: "neutral" | "aces" | "none"; readonly exposure: number; readonly dither: boolean };
+const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuilder; readonly settle?: boolean; readonly output?: CaseOutput }[] = [
   // Reference: a near green quad over a far red quad. Depth testing shows green in the middle.
   { id: "depth-default", build: () => base().add(quad("far-red", flat(RED), 0, 1.2, { renderOrder: 2 })).add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) },
   // depthFunc "always": the far red quad is drawn last and passes the depth test anyway, so it covers green.
@@ -151,8 +194,45 @@ const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuil
     .add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) },
   { id: "custom-depth-func-always", build: () => base()
     .add(quad("far-red", material.custom({ ...CUSTOM_RED, depthFunc: "always" }), 0, 1.2, { renderOrder: 2 }))
-    .add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) }
+    .add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) },
+  // A blended draw attenuates what is behind it, whatever that is. Over the background colour: red at opacity 0.5
+  // over blue leaves half of each in linear light. (WebGPU kept the pre-inverted background colour unclamped in its
+  // float scene target, so the blue half stayed above 1 and the draw looked additive.)
+  { id: "alpha-over-background", build: () => base(BLUE).add(quad("half-red", flat(RED, { opacity: 0.5 }), 1, 0.7)) },
+  { id: "alpha-black-over-white-background", build: () => base(WHITE).add(quad("half-black", flat("#000000", { opacity: 0.5 }), 1, 0.7)) },
+  { id: "alpha-black-over-orange-background", build: () => base("#ff8000").add(quad("half-black", flat("#000000", { opacity: 0.5 }), 1, 0.7)) },
+  { id: "alpha-premultiplied-over-background", build: () => base(BLUE).add(quad("half-red", flat(RED, { opacity: 0.5, blend: "premultiplied" }), 1, 0.7)) },
+  { id: "alpha-custom-over-background", build: () => base(BLUE).add(quad("half-red", material.custom({ ...CUSTOM_HALF_RED, transparent: true }), 1, 0.7)) },
+  // The same draw over opaque geometry (the background, green, is covered by the blue quad).
+  { id: "alpha-over-opaque", build: () => base(GREEN).add(quad("blue", flat(BLUE), 0, 1.2, { renderOrder: 1 })).add(quad("half-red", flat(RED, { opacity: 0.5 }), 1, 0.7, { renderOrder: 2 })) },
+  // Over an environment drawn as the background: black at opacity 0.5 halves the environment behind it.
+  // `settle`: the environment arrives a few frames after mount (a plain white background is drawn until then), so
+  // these cases are read once the frame has stopped changing.
+  { id: "alpha-over-environment", settle: true, build: () => base().add(environments.preset("outdoor")).add(quad("half-black", flat("#000000", { opacity: 0.5 }), 1, 0.7)) },
+  { id: "alpha-red-over-environment", settle: true, build: () => base().add(environments.preset("softbox")).add(quad("half-red", flat(RED, { opacity: 0.5 }), 1, 0.7)) },
+  // The neutral tone curve. A plain app (no authored look or output) presents through Khronos PBR Neutral on both
+  // back ends: an unlit colour keeps its brightness (white near 238) and the background shows as authored.
+  ...TONE_COLOURS.map(([name, colour]) => ({ id: `tone-plain-${name}`, output: "plain" as const, build: () => base().add(toneBox(colour)) })),
+  { id: "tone-plain-background", output: "plain", build: () => base("#404080").add(quad("grey", flat("#808080"), 0, 0.4)) },
+  // An authored `toneMapping: "neutral"` keeps the per-channel curve it always had (white near 196), on both back ends.
+  ...TONE_COLOURS.map(([name, colour]) => ({ id: `tone-neutral-${name}`, output: { toneMapping: "neutral", exposure: 1, dither: false } as const, build: () => base().add(toneBox(colour)) })),
+  // The builders with their own option types carry the options too. Control: the builder's surface fills the middle.
+  // With `stencil: { func: "not-equal", ref: 1 }` the same surface leaves a hole where the mask wrote 1.
+  ...Object.keys(BUILDERS).flatMap((name) => [
+    { id: `builder-${name}-control`, build: () => builderScene(name, false) },
+    { id: `builder-${name}-stencil`, build: () => builderScene(name, true) }
+  ]),
+  // depthFunc on a cel-shaded surface: drawn last and far, it covers the nearer green quad.
+  { id: "builder-toon-depth-func-always", build: () => base()
+    .add(lights.directional({ name: "key", color: "#ffffff", intensity: 3 }).position(1, 2, 4))
+    .add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 }))
+    .add(quad("far-toon", material.toon({ color: "#ff0000", shadowColor: "#ff0000", depthFunc: "always" }), 0, 1.2, { renderOrder: 2 })) },
+  // colorWrite on the depth preview: the grey preview loses its red channel.
+  { id: "builder-depth-color-write-no-red", build: () => base().add(quad("preview", material.depth({ near: 0.1, far: 10, colorWrite: [false, true, true, true] }), 0, 1.6)) }
 ];
+
+/** The builder names of the `builder-*` cases, read by the spec through the result. */
+const BUILDER_NAMES = Object.keys(BUILDERS);
 
 async function readPresented(app: { screenshotAsync?(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }): Promise<{ data: Uint8ClampedArray; width: number; height: number; dataUrl: string }> {
   if (!app.screenshotAsync) throw new Error("app.screenshotAsync is required to read the presented frame");
@@ -218,6 +298,26 @@ function facets(frame: { data: Uint8ClampedArray; width: number; height: number 
   return { plateaus, largestStep, surfacePixels: row.length };
 }
 
+/**
+ * Steps until the presented frame has been identical for three samples in a row, after at least 600 ms of wall time
+ * (asynchronous resources such as an environment are time-bound, not frame-bound). Gives up after 6 seconds and lets
+ * the assertions report what was drawn.
+ */
+async function settle(app: { stepAsync(delta: number): Promise<unknown>; screenshotAsync?(): Promise<{ readonly dataUrl: string }> }): Promise<void> {
+  if (!app.screenshotAsync) return;
+  const started = performance.now();
+  let previous = "";
+  let same = 0;
+  while (performance.now() - started < 6000) {
+    await app.stepAsync(1 / 60);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const current = (await app.screenshotAsync()).dataUrl;
+    same = current === previous ? same + 1 : 0;
+    previous = current;
+    if (same >= 2 && performance.now() - started >= 600) return;
+  }
+}
+
 async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
   // An explicit square canvas: the app must not pick its own size, the probe points assume a 2x2 unit view.
   const stage = document.createElement("canvas");
@@ -230,12 +330,13 @@ async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
     renderer: {
       qualityProfile: "production",
       ...(requested === "webgpu" ? { backend: "webgpu" as const, allowFallback: false } : {}),
-      output: { toneMapping: "none", exposure: 1, dither: false }
+      ...(entry.output === "plain" ? {} : { output: entry.output ?? { toneMapping: "none" as const, exposure: 1, dither: false } })
     }
   });
   try {
     await app.ready();
     for (let frame = 0; frame < 3; frame += 1) await app.stepAsync(1 / 60);
+    if (entry.settle) await settle(app);
     const frame = await readPresented(app);
     const diagnostics = app.diagnostics();
     return {
@@ -269,9 +370,12 @@ async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
 
 async function main(): Promise<void> {
   const only = new URLSearchParams(location.search).get("case");
+  // `?prefix=tone-` runs the cases whose id starts with the prefix.
+  const prefix = new URLSearchParams(location.search).get("prefix");
   const cases: CaseResult[] = [];
   for (const entry of CASES) {
     if (only && entry.id !== only) continue;
+    if (prefix && !entry.id.startsWith(prefix)) continue;
     try {
       cases.push(await renderCase(entry));
     } catch (error) {
@@ -283,7 +387,7 @@ async function main(): Promise<void> {
       });
     }
   }
-  window.__PARITY_S04__ = { status: "ready", backend: cases[0]?.backend ?? "none", requested, cases };
+  window.__PARITY_S04__ = { status: "ready", backend: cases[0]?.backend ?? "none", requested, cases, builders: BUILDER_NAMES };
 }
 
 void main().catch((error: unknown) => {

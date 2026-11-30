@@ -127,17 +127,17 @@ Namespace objects list their members (builder functions) in the last column.
 | `distanceLod` | function |  |
 | `editor` | namespace | `undo` `redo` `gizmo` `playMode` `outliner` `capabilityLabel` |
 | `effects` | namespace | `godRays` `volumetricBeam` `contactShadows` `toon` `pixelation` `halftone` `dotScreen` `glitch` `transition` `lensDirt` `mask` `clearMask` `afterimage` `bloom` `neonBloom` `ambientOcclusion` `contactOcclusion` `colorGrade` `antiAlias` `vignette` `filmGrain` `chromaticAberration` `shaderPass` `fog` (+17) |
-| `environments` | namespace | `outdoor` `room` `space` `underwater` `preset` `neutral` `none` `capture` `hdri` `studio` `materialLab` `productHero` `nightCinematic` `metalStudio` `glassStudio` `presets` `forMaterial` |
+| `environments` | namespace | `pmrem` `prefiltered` `outdoor` `room` `space` `underwater` `preset` `neutral` `none` `capture` `hdri` `studio` `materialLab` `productHero` `nightCinematic` `metalStudio` `glassStudio` `presets` `forMaterial` |
 | `fat` | function |  |
 | `game` | namespace | `createRuntime` `rules` `loop` `frameLoop` `runtimeNode` `input` `inputReplay` `exportReplay` `importReplay` `inputReplayDriver` `inputReplayEventsAt` `simulation` `runSimulation` `inspector` `locomotion` `assetBoundPlatformerLevel` `platformerSurfaceQuery` `platformerSceneBinding` `platformerPresentationCamera` `platformerPresentationSurfaces` `publicPlatformerPresentation` `platformerGroundMesh` `platformerPlatformMesh` `platformerHazard` (+48) |
 | `gameFeel` | namespace | `create` `hitStopDefaults` |
 | `games` | namespace | `miniGolf` `miniGolfHole` `miniGolfCourse` `createMiniGolfState` `miniGolfPointerShot` `fighting` `createFightingGameKit` `miniGolfScene` |
 | `gaussianSplat` | function |  |
 | `gaussianSplatBackendDiagnostic` | function |  |
-| `geometry` | namespace | `define` `custom` `dynamic` `computeBounds` `computeNormals` `applyMatrix4` `buildUVAtlas` `edges` `wireframe` `convex` `toNonIndexed` `merge` `splitGroups` `multiMaterial` |
+| `geometry` | namespace | `define` `custom` `dynamic` `computeBounds` `computeNormals` `applyMatrix4` `buildUVAtlas` `edges` `wireframe` `convex` `toNonIndexed` `merge` `splitGroups` `multiMaterial` `translate` `scale` `rotate` `center` `computeBoundingSphere` `computeTangents` `fromPoints` `addGroup` `clearGroups` `setDrawRange` |
 | `group` | function |  |
 | `groups` | namespace | `create` `lod` `flatten` |
-| `helpers` | namespace | `axes` `grid` `polarGrid` `box` `box3` `arrow` `camera` `directionalLight` `spotLight` `pointLight` `skeleton` `animationPath` `audioOrientation` `probe` `probeGrid` `octree` `collider` `areaLight` `texture` `vertexNormals` `tangents` `dynamic` |
+| `helpers` | namespace | `axes` `grid` `polarGrid` `box` `box3` `arrow` `camera` `directionalLight` `spotLight` `pointLight` `skeleton` `animationPath` `audioOrientation` `probe` `probeGrid` `octree` `collider` `areaLight` `texture` `vertexNormals` `tangents` `dynamic` `hemisphereLight` `plane` (+10) |
 | `instances` | namespace | `box` `sphere` `plane` `cylinder` `capsule` `torus` `cone` `circle` `ring` `tube` `lathe` `extrude` `shape` `torusKnot` `polyhedron` `roundedBox` `mesh` `custom` `model` |
 | `interactions` | namespace | `orbit` `pointer` `keyboard` `hover` `raycastHover` `highlight` `dragVector` `clickImpulse` |
 | `labels` | namespace | `billboard` `anchor` `axisTick` `callout` `hud` |
@@ -145,7 +145,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `line` | function |  |
 | `lines` | namespace | `line` `loop` `segments` `fat` |
 | `loop` | function |  |
-| `material` | namespace | `custom` `toon` `strata` `caustics` `lightBeam` `matcap` `depth` `normal` `distance` `shadow` `node` `pbr` `standard` `physical` `emissive` `metal` `rubber` `glass` `clearcoat` `neon` `reflectiveFloor` `solarSun` `solarCorona` `fabric` (+27) |
+| `material` | namespace | `custom` `toon` `strata` `caustics` `lightBeam` `matcap` `depth` `normal` `distance` `shadow` `node` `pbr` `standard` `physical` `emissive` `metal` `rubber` `glass` `clearcoat` `neon` `reflectiveFloor` `solarSun` `solarCorona` `fabric` (+30) |
 | `mergeStatic` | function |  |
 | `mergeStaticByKey` | function |  |
 | `model` | function |  |
@@ -174,10 +174,10 @@ Namespace objects list their members (builder functions) in the last column.
 | `sprites` | namespace | `sprite` |
 | `surfaces` | namespace | `mirror` `glass` |
 | `text3D` | function |  |
-| `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` |
+| `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` `loadCube` `contain` `cover` `fill` `byteLength` `toHalfFloat` `fromHalfFloat` `toDataURL` `srgbToLinear` `linearToSrgb` |
 | `TextureHandle` | class |  |
 | `timeline` | namespace | `loop` `once` |
-| `tsl` | namespace | `positionLocal` `positionWorld` `normalLocal` `normalWorld` `time` `cameraPosition` `uv` `uniform` `uniformArray` `texture` `color` `float` `int` `bool` `vec2` `vec3` `vec4` `add` `sub` `mul` `div` `mod` `pow` `min` (+41) |
+| `tsl` | namespace | `compile` `evaluate` `supportedNames` `remap` `remapClamp` `rotate` `rotateUV` `oscSine` `oscSquare` `oscTriangle` `oscSawtooth` `checker` `matcapUV` `spritesheetUV` `posterize` `array` `Switch` `luminance` `grayscale` `saturation` `vibrance` `hue` `sRGBTransferOETF` `sRGBTransferEOTF` (+160) |
 | `ui` | namespace | `root` `text` `button` `html` `setText` `setPressed` `onClick` `range` `onInput` `scoreCounter` `powerMeter` `slider` `resetButton` `hoverReadout` `toggle` |
 | `water` | namespace | `surface` `buoyancy` |
 | `weather` | namespace | `precipitation` `wetGround` `lightning` |
@@ -458,7 +458,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `SPATIAL_DOM_LABEL_CAPABILITY` | constant |  |
 | `world` | namespace | `terrain` `water` `scatter` `grass` `spline` `extrude` `kits` `placeAlong` `placeGrid` `placePoisson` `room` `street` `biome` `biomes` `timeOfDay` `wind` `useAppFlags` `withAppFlags` |
 | `worldToCss` | function |  |
-| `xr` | namespace | `button` `createRuntime` `createSceneHelpers` `attachSceneHelpers` |
+| `xr` | namespace | `button` `createRuntime` `createSceneHelpers` `attachSceneHelpers` `inputRig` `handJointNames` |
 
 ## Deprecated (4)
 

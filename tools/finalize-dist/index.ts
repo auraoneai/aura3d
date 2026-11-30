@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { assertWorkerPackageLayout } from "./worker-layout.mjs";
 import { emitPackagedWorker } from "./worker-bundle.mjs";
-import { directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, specifierPattern } from "./specifiers.ts";
+import { declarationCommentRanges, directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, offsetInRanges, specifierPattern } from "./specifiers.ts";
 
 const root = process.cwd();
 const packageRoot = join(root, "packages");
@@ -259,9 +259,12 @@ function walkStaticRuntimeAssets(dir: string, out: string[] = []): string[] {
 function rewriteJavaScriptSpecifiers(dir: string, distRoot: string, rewriteWorkspacePackages: boolean): void {
   for (const file of walkFiles(dir)) {
     const source = readFileSync(file, "utf8");
+    // Comments in a declaration file are documentation: an `@example` keeps the public specifier a consumer imports.
+    const comments = file.endsWith(".d.ts") ? declarationCommentRanges(source) : [];
     const rewritten = source.replace(
       specifierPattern(),
-      (full, prefix: string, specifier: string, suffix: string) => {
+      (full, prefix: string, specifier: string, suffix: string, offset: number) => {
+        if (comments.length > 0 && offsetInRanges(offset, comments)) return full;
         const nextSpecifier = rewriteSpecifier(file, distRoot, specifier, rewriteWorkspacePackages);
         return nextSpecifier === specifier ? full : `${prefix}${nextSpecifier}${suffix}`;
       }

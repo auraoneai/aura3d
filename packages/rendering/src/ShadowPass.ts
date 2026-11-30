@@ -155,7 +155,8 @@ export class ShadowPass {
         cameraPosition: this.options.cameraPosition,
         timeSeconds: this.options.timeSeconds,
         depthConvention: this.options.depthConvention,
-        checkedSubmission: context.device.kind === "webgpu"
+        checkedSubmission: context.device.kind === "webgpu",
+        shadowCasterSide: true
       });
       if (context.device.activeFrameToken === undefined) {
         // Third-party devices without frame identity keep the legacy immediate

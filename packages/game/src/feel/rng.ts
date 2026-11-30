@@ -6,8 +6,13 @@ import { createCountedRng, type QaCountedRng } from "@aura3d/engine/v5/internal"
  * so replays stay in lock-step; compare `count` between runs to catch an extra draw.
  *
  * @example
+ * ```ts
+ * import { GameRng } from "@aura3d/engine/game";
+ *
  * const rng = new GameRng(20261101);
- * const lane = Math.floor(rng.next() * 3);
+ * const lane = Math.floor(rng.next() * 3); // 0, 1 or 2, the same for this seed on every run
+ * console.log(lane, rng.count); // count is 1 after one draw
+ * ```
  */
 export class GameRng {
   private readonly stream: QaCountedRng;

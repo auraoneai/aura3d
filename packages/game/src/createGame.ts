@@ -15,6 +15,22 @@ export type { GameAppWithPhysicsWorldAccess, GameImplementationBindings, GamePhy
 
 const bindings = { normalizeSceneSnapshot, StubTimeController, createGameAudio, bindFeelSound };
 
+/**
+ * The real game runtime behind `createGame`, called directly: no feature-flag check and no fallback. Same options
+ * and same returned game. Prefer `createGame`; use this in a test or tool that must not depend on flag state.
+ * @example
+ * ```ts
+ * import { primitives, scene } from "@aura3d/engine";
+ * import { createGameImpl } from "@aura3d/engine/game";
+ *
+ * const game = createGameImpl({
+ *   id: "arena", target: document.querySelector("canvas")!,
+ *   scene: () => scene().add(primitives.box({ name: "player" }))
+ * });
+ * game.start();
+ * void game.ready().then(() => console.log(game.session.state)); // "playing"
+ * ```
+ */
 export function createGameImpl<TCue extends string, TEvent extends string>(options: Prd09CreateGameOptions<TCue, TEvent>): Prd09Game<TCue, TEvent> {
   return createGameImplWithGameApp(createGameApp, bindings, options);
 }

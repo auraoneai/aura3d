@@ -119,7 +119,13 @@ export interface A3DXRHitTestResultLike {
   readonly normal?: A3DXRPointLike;
   getPose?(baseSpace: unknown): A3DXRPoseLike | null | undefined;
 }
-export interface A3DXRPoseLike { readonly transform?: A3DXRTransformLike }
+export interface A3DXRPoseLike {
+  readonly transform?: A3DXRTransformLike;
+  /** Metres per second in the base space; present only when the device reports it. */
+  readonly linearVelocity?: A3DXRPointLike | null;
+  /** Radians per second about each axis of the base space; present only when the device reports it. */
+  readonly angularVelocity?: A3DXRPointLike | null;
+}
 export interface A3DXRPlaneLike {
   readonly planeSpace: unknown;
   readonly polygon?: Iterable<A3DXRPointLike>;
@@ -164,6 +170,55 @@ export interface WebXRControllerSample {
   readonly targetRayMatrix: readonly number[] | null;
   readonly gripMatrix: readonly number[] | null;
   readonly hapticActuatorCount: number;
+  /**
+   * Velocity of the target-ray pose in metres per second. The four velocity
+   * fields are present only when the device reports that velocity.
+   *
+   * @example
+   * import { WebXRSessionController } from "@aura3d/engine/input";
+   *
+   * const controller = new WebXRSessionController({ mode: "immersive-vr" });
+   * await controller.start();
+   * const sample = controller.sampleFrame();
+   * const speed = Math.hypot(...(sample.controllers[0]?.targetRayLinearVelocity ?? [0, 0, 0]));
+   */
+  readonly targetRayLinearVelocity?: readonly [number, number, number];
+  /**
+   * Angular velocity of the target-ray pose in radians per second.
+   *
+   * @example
+   * import { WebXRSessionController } from "@aura3d/engine/input";
+   *
+   * const controller = new WebXRSessionController({ mode: "immersive-vr" });
+   * await controller.start();
+   * const sample = controller.sampleFrame();
+   * const spin = sample.controllers[0]?.targetRayAngularVelocity; // undefined when the device does not report it
+   */
+  readonly targetRayAngularVelocity?: readonly [number, number, number];
+  /**
+   * Velocity of the grip pose in metres per second, for example to throw a held object.
+   *
+   * @example
+   * import { WebXRSessionController } from "@aura3d/engine/input";
+   *
+   * const controller = new WebXRSessionController({ mode: "immersive-vr" });
+   * await controller.start();
+   * const sample = controller.sampleFrame();
+   * const throwVelocity = sample.controllers[0]?.gripLinearVelocity ?? [0, 0, 0];
+   */
+  readonly gripLinearVelocity?: readonly [number, number, number];
+  /**
+   * Angular velocity of the grip pose in radians per second.
+   *
+   * @example
+   * import { WebXRSessionController } from "@aura3d/engine/input";
+   *
+   * const controller = new WebXRSessionController({ mode: "immersive-vr" });
+   * await controller.start();
+   * const sample = controller.sampleFrame();
+   * const spin = sample.controllers[0]?.gripAngularVelocity; // undefined when the device does not report it
+   */
+  readonly gripAngularVelocity?: readonly [number, number, number];
 }
 export interface WebXRHitTestSample { readonly position: readonly [number, number, number]; readonly normal: readonly [number, number, number] }
 export interface WebXRJointSample {
@@ -277,6 +332,28 @@ export class WebXRSessionController {
     this.referenceSpaceType = options.referenceSpace ?? (this.mode === "immersive-ar" ? "viewer" : "local-floor");
     this.explicitReferenceSpace = options.referenceSpace !== undefined;
     this.activeReferenceSpaceType = this.referenceSpaceType;
+  }
+  /**
+   * The stable number that identifies an input source in this controller's
+   * samples: `WebXRControllerSample.id` and `WebXRHandSample.id`. The same
+   * source object always gets the same number, so a `select` event's
+   * `inputSource` can be matched to its sampled controller.
+   *
+   * @example
+   * import { WebXRSessionController } from "@aura3d/engine/input";
+   *
+   * const controller = new WebXRSessionController({ mode: "immersive-vr" });
+   * await controller.start();
+   * controller.xrSession?.addEventListener?.("select", (event) => {
+   *   const id = event.inputSource ? controller.inputSourceId(event.inputSource) : undefined;
+   *   const sampled = controller.sampleFrame().controllers.find((candidate) => candidate.id === id);
+   *   console.log("select from", sampled?.handedness);
+   * });
+   */
+  inputSourceId(source: object): number {
+    let value = this.sourceIds.get(source);
+    if (value === undefined) { value = this.nextSourceId++; this.sourceIds.set(source, value); }
+    return value;
   }
   get active(): boolean { return this.session !== null && this.referenceSpace !== null; }
   get xrSession(): A3DXRSessionLike | null { return this.session; }
@@ -433,11 +510,7 @@ export class WebXRSessionController {
   ): WebXRFrameSample {
     const referenceSpace = this.referenceSpace ?? { type: this.activeReferenceSpaceType };
     const sources = Array.from(this.session?.inputSources ?? []);
-    const id = (source: A3DXRInputSourceLike): number => {
-      let value = this.sourceIds.get(source);
-      if (value === undefined) { value = this.nextSourceId++; this.sourceIds.set(source, value); }
-      return value;
-    };
+    const id = (source: A3DXRInputSourceLike): number => this.inputSourceId(source);
     const controllers = sources.map((source) => sampleInputSource(id(source), source, frame, referenceSpace));
     const hands = sources.filter((source) => source.hand != null).map((source) => sampleHand(id(source), source.handedness ?? "none", source.hand, frame, referenceSpace));
     const source = hitTestSource ?? this.hitTestSource;
@@ -566,12 +639,24 @@ export class WebXRSessionController {
 
 function sampleInputSource(id: number, source: A3DXRInputSourceLike, frame: A3DXRFrameLike | undefined, space: A3DXRReferenceSpaceLike): WebXRControllerSample {
   const trigger = source.gamepad?.buttons?.[0];
+  // One getPose call per space, in the same order as before: target ray, then grip.
+  const targetRay = samplePose(frame, source.targetRaySpace, space);
+  const grip = samplePose(frame, source.gripSpace, space);
+  const targetRayLinear = vector3(targetRay?.linearVelocity ?? undefined), targetRayAngular = vector3(targetRay?.angularVelocity ?? undefined);
+  const gripLinear = vector3(grip?.linearVelocity ?? undefined), gripAngular = vector3(grip?.angularVelocity ?? undefined);
   return {
     id, handedness: source.handedness ?? "none", targetRayMode: source.targetRayMode ?? "tracked-pointer", profiles: source.profiles ?? [],
     triggerPressed: Boolean(trigger?.pressed), squeezePressed: Boolean(source.gamepad?.buttons?.[1]?.pressed), primaryValue: finiteOrZero(trigger?.value),
-    axes: (source.gamepad?.axes ?? []).map(finiteOrZero), targetRayMatrix: samplePoseMatrix(frame, source.targetRaySpace, space),
-    gripMatrix: samplePoseMatrix(frame, source.gripSpace, space), hapticActuatorCount: source.gamepad?.hapticActuators?.length ?? 0
+    axes: (source.gamepad?.axes ?? []).map(finiteOrZero), targetRayMatrix: matrix(safe(() => targetRay?.transform?.matrix, undefined)),
+    gripMatrix: matrix(safe(() => grip?.transform?.matrix, undefined)), hapticActuatorCount: source.gamepad?.hapticActuators?.length ?? 0,
+    ...(targetRayLinear ? { targetRayLinearVelocity: targetRayLinear } : {}),
+    ...(targetRayAngular ? { targetRayAngularVelocity: targetRayAngular } : {}),
+    ...(gripLinear ? { gripLinearVelocity: gripLinear } : {}),
+    ...(gripAngular ? { gripAngularVelocity: gripAngular } : {})
   };
+}
+function samplePose(frame: A3DXRFrameLike | undefined, target: unknown, base: A3DXRReferenceSpaceLike): A3DXRPoseLike | null | undefined {
+  return target && frame?.getPose ? safe(() => frame.getPose!(target, base), undefined) : undefined;
 }
 function samplePoseMatrix(frame: A3DXRFrameLike | undefined, target: unknown, base: A3DXRReferenceSpaceLike): readonly number[] | null {
   return target && frame?.getPose ? matrix(safe(() => frame.getPose!(target, base)?.transform?.matrix, undefined)) : null;

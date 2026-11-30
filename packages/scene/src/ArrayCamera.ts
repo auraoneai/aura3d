@@ -6,6 +6,8 @@ import type { Camera } from "./Camera.js";
  * (0 to 1, origin bottom-left) and `width` and `height` the extent.
  *
  * @example
+ * import { type ArrayCameraViewport } from "@aura3d/engine/scene";
+ *
  * const topRight: ArrayCameraViewport = { x: 0.5, y: 0.5, width: 0.5, height: 0.5 };
  */
 export interface ArrayCameraViewport {
@@ -19,6 +21,9 @@ export interface ArrayCameraViewport {
  * One camera of an {@link ArrayCamera} and the part of the picture it fills.
  *
  * @example
+ * import { type ArrayCameraEntry, PerspectiveCamera } from "@aura3d/engine/scene";
+ *
+ * declare const mapCamera: PerspectiveCamera;
  * const entry: ArrayCameraEntry = { camera: mapCamera, viewport: { x: 0.75, y: 0.75, width: 0.25, height: 0.25 } };
  */
 export interface ArrayCameraEntry {
@@ -32,6 +37,9 @@ export interface ArrayCameraEntry {
  * One view in pixels, ready for a renderer that takes a list of views.
  *
  * @example
+ * import { type ArrayCamera, type ArrayCameraView } from "@aura3d/engine/scene";
+ *
+ * declare const grid: ArrayCamera;
  * const [first]: ArrayCameraView[] = grid.views(1280, 720);
  */
 export interface ArrayCameraView {
@@ -45,6 +53,9 @@ export interface ArrayCameraView {
  * picture-in-picture, a grid of viewpoints. See {@link createArrayCamera}.
  *
  * @example
+ * import { type ArrayCamera, createArrayCamera, PerspectiveCamera } from "@aura3d/engine/scene";
+ *
+ * declare const camera: PerspectiveCamera;
  * const grid: ArrayCamera = createArrayCamera([{ camera, viewport: { x: 0, y: 0, width: 1, height: 1 } }]);
  */
 export interface ArrayCamera {
@@ -64,6 +75,14 @@ const edge = (fraction: number, size: number): number => Math.round(fraction * s
  * Creates an array camera from a list of cameras and the rectangles they fill.
  *
  * @example
+ * import { Renderer, type RenderItem } from "@aura3d/engine/renderer";
+ * import { createArrayCamera, PerspectiveCamera } from "@aura3d/engine/scene";
+ *
+ * declare const cameraA: PerspectiveCamera;
+ * declare const cameraB: PerspectiveCamera;
+ * declare const renderer: Renderer;
+ * declare const items: RenderItem[];
+ * const canvas = document.querySelector("canvas")!;
  * const split = createArrayCamera([
  *   { id: "player-1", camera: cameraA, viewport: { x: 0, y: 0, width: 0.5, height: 1 } },
  *   { id: "player-2", camera: cameraB, viewport: { x: 0.5, y: 0, width: 0.5, height: 1 } }

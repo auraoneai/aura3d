@@ -2279,6 +2279,22 @@ export function createAuraAppWithPhysicsWorldAccess(
   };
   // Re-apply deferred overrides the moment a renderer appears.
   void productionMountSettled.then(() => { if (!disposed) parityL7AuraRenderer(); }, () => undefined);
+  // r187 parity (s11): forced context loss and restore go to the mounted renderer; before it mounts there is nothing to lose.
+  type ContextLossRenderer = { forceContextLoss?(): boolean; forceContextRestore?(): boolean; contextLossSupport?(): import("@aura3d/rendering").ContextLossSupport };
+  const contextLossRenderer = (): ContextLossRenderer | undefined => {
+    if (disposed) return undefined;
+    const renderer = productionController?.auraRenderer as ContextLossRenderer | undefined;
+    return renderer && typeof renderer.forceContextLoss === "function" && typeof renderer.forceContextRestore === "function" ? renderer : undefined;
+  };
+  const contextLossCall = (code: "context-loss-unsupported" | "context-restore-unsupported", call: () => boolean): boolean => {
+    try { return call(); } catch (error) {
+      const deviceCode = (error as { readonly code?: unknown } | null)?.code;
+      if (deviceCode === "CONTEXT_LOSS_UNSUPPORTED" || deviceCode === "CONTEXT_RESTORE_UNSUPPORTED" || deviceCode === "CONTEXT_RESTORE_NOT_FORCED") {
+        throw new AuraRuntimeError(code, error instanceof Error ? error.message : String(error));
+      }
+      throw error;
+    }
+  };
   // SC-04: `app.xr`. Frames render through the lane renderer's device; with no
   // setExternalFramebuffer/setViewport on it, `xr.enter()` refuses to start.
   let xrFrameMountRevision = mountRevision;
@@ -2513,6 +2529,8 @@ export function createAuraAppWithPhysicsWorldAccess(
         await productionMountSettled;
         // On-demand physics only: also wait for a backend load in flight (its failure is reported in diagnostics).
         if (physicsLoad) await physicsLoad.catch(() => undefined);
+        // Custom post passes added so far: on WebGPU a GLSL-only pass draws only once its generated WGSL is checked.
+        await (app as { post?: { whenReady?: () => Promise<void> } }).post?.whenReady?.();
       })(), {
         subscribeActivity: (onActivity) => assetEventScope.subscribe({ onAssetProgress: onActivity, onAssetError: onActivity })
       });
@@ -2562,6 +2580,20 @@ export function createAuraAppWithPhysicsWorldAccess(
     },
     deviceLost() {
       return pendingWebGPURecovery !== undefined || (productionController?.deviceLost?.() ?? false);
+    },
+    forceContextLoss() {
+      const renderer = contextLossRenderer();
+      if (!renderer) return false;
+      if (pendingWebGPURecovery !== undefined) return false;
+      return contextLossCall("context-loss-unsupported", () => renderer.forceContextLoss!());
+    },
+    forceContextRestore() {
+      const renderer = contextLossRenderer();
+      if (!renderer) return false;
+      return contextLossCall("context-restore-unsupported", () => renderer.forceContextRestore!());
+    },
+    contextLossSupport() {
+      return contextLossRenderer()?.contextLossSupport?.() ?? { loss: false, restore: false, method: "none" };
     },
     advance(dt = 1 / 60) {
       if (deferWhileAutoAsyncFrame(dt, false)) return;
@@ -2984,6 +3016,18 @@ export function createAuraAppWithPhysicsWorldAccess(
   // app on the same canvas off the direct path for a pass that no longer existed).
   if (postSurface?.addPostPass && canvas) {
     const addPostPass = postSurface.addPostPass.bind(postSurface);
+    // A pass added on a direct-path canvas remounts the scene (below), possibly after frames in flight. `whenReady`
+    // waits for that remount and the mount it starts before it waits for the passes' programs.
+    let directPathRemount: Promise<unknown> = Promise.resolve();
+    const readySurface = postSurface as { whenReady?: () => Promise<void> };
+    const surfaceWhenReady = readySurface.whenReady?.bind(postSurface);
+    if (surfaceWhenReady) {
+      readySurface.whenReady = async () => {
+        await directPathRemount.catch(() => undefined);
+        await productionMountSettled.catch(() => undefined);
+        await surfaceWhenReady();
+      };
+    }
     postSurface.addPostPass = (pass) => {
       const release = addPostPass(pass);
       const vetoRelease = vetoDirectPath(canvas, `custom post pass "${pass.name}"`);
@@ -2996,8 +3040,10 @@ export function createAuraAppWithPhysicsWorldAccess(
           // After setScene: the remount resets the warning list.
           diagnosticsState.warnings.push(`DIRECT_PATH_REMOUNT: custom post pass "${pass.name}" needs the HDR target; the scene was remounted so it runs.`);
         };
-        if (pendingAsyncSteps > 0 || productionController?.busy?.()) void asyncSteps.then(() => productionController?.whenIdle?.()).then(remount);
-        else remount();
+        if (pendingAsyncSteps > 0 || productionController?.busy?.()) {
+          directPathRemount = asyncSteps.then(() => productionController?.whenIdle?.()).then(remount);
+          void directPathRemount.catch(() => undefined);
+        } else remount();
       }
       return () => { releaseVeto(); release(); };
     };

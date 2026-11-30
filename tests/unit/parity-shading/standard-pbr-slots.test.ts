@@ -186,7 +186,7 @@ describe("standard PBR texture slots: WGSL program", () => {
     expect(native.fragment).toContain("@group(0) @binding(81) var u_alphaMapTextureTexture: texture_2d<f32>;");
     expect(native.fragment).toContain("@group(0) @binding(83) var u_lightMapTextureTexture: texture_2d<f32>;");
     expect(native.fragment).toContain("generatedStdSlotUv(input.uv, material.anisotropy.zw, material.logDepthRange.zw, material.rimParams.y)).g)");
-    expect(native.fragment).toContain("generatedStdSlotUv(input.uv1, material.localShadowTexel.zw, material.advancedIntensity.zw, material.rimParams.z)).rgb");
+    expect(native.fragment).toContain("generatedStdSlotUv(input.uv1, material.controls.zw, material.advancedIntensity.zw, material.rimParams.z)).rgb");
     expect(native.fragment).toContain("stdLightMapTexel * material.rimParams.w");
     expect(native.requiredVertexLocations).toEqual([0, 1, 2, 7]);
     // The light map needs the DFG table even when nothing else in the program does.
@@ -207,7 +207,7 @@ describe("standard PBR texture slots: WebGPU material block", () => {
   const at = (data: Float32Array, member: string, component: number): number => data[GENERATED_PBR_MATERIAL_OFFSETS[member]! / 4 + component]!;
   const SPARE: readonly (readonly [string, number])[] = [
     ["detailControls", 2], ["detailControls", 3], ["normalControls", 2], ["normalControls", 3], ["anisotropy", 2], ["anisotropy", 3],
-    ["localShadowTexel", 2], ["localShadowTexel", 3], ["advancedIntensity", 2], ["advancedIntensity", 3], ["logDepthRange", 2], ["logDepthRange", 3],
+    ["controls", 2], ["controls", 3], ["advancedIntensity", 2], ["advancedIntensity", 3], ["logDepthRange", 2], ["logDepthRange", 3],
     ["windParams", 1], ["windParams", 2], ["windParams", 3], ["rimParams", 1], ["rimParams", 2], ["rimParams", 3]
   ];
 
@@ -236,7 +236,7 @@ describe("standard PBR texture slots: WebGPU material block", () => {
     expect([at(data, "windParams", 1), at(data, "windParams", 2), at(data, "windParams", 3)]).toEqual([0.5, 0.75, -0.125]);
     expect([at(data, "anisotropy", 2), at(data, "anisotropy", 3)]).toEqual([0.5, 0.625]);
     expect([at(data, "logDepthRange", 2), at(data, "logDepthRange", 3)]).toEqual([3, 5]);
-    expect([at(data, "localShadowTexel", 2), at(data, "localShadowTexel", 3)]).toEqual([0.75, 0.875]);
+    expect([at(data, "controls", 2), at(data, "controls", 3)]).toEqual([0.75, 0.875]);
     expect([at(data, "advancedIntensity", 2), at(data, "advancedIntensity", 3)]).toEqual([6, 7]);
     expect([at(data, "rimParams", 1), at(data, "rimParams", 2), at(data, "rimParams", 3)]).toEqual([1.5, 2.5, 1.25]);
     // The members' own values are untouched.

@@ -1,6 +1,20 @@
 import { edgeNormals, finishGeometry } from "./finish.js";
 import { assertFinite, assertInt, newBuffers, type ProceduralGeometry, type ProceduralVec2 } from "./types.js";
 
+/**
+ * Input for `latheGeometry`: the profile to revolve and how far around to take it. Only `profile` is required.
+ *
+ * @example
+ * import { latheGeometry, type LatheOptions } from "@aura3d/engine/procedural";
+ *
+ * // Half of a column, for placing against a wall: a 180-degree sweep on the +X side.
+ * const options: LatheOptions = {
+ *   profile: [[0.3, 0], [0.3, 3]],
+ *   segments: 12,
+ *   phiLength: Math.PI
+ * };
+ * const halfColumn = latheGeometry(options);
+ */
 export interface LatheOptions {
   /** Profile polyline as [radius, y] pairs, ordered bottom to top for outward-facing normals. Radius 0 sits on the axis. */
   readonly profile: readonly ProceduralVec2[];
@@ -17,9 +31,23 @@ export interface LatheOptions {
 }
 
 /**
- * Surface of revolution (three.js LatheGeometry equivalent) with analytic normals: smooth across gentle profile
- * turns, hard across sharp ones, correct poles on the axis, and UVs (u around, v along the profile length).
- * A profile that starts and ends on the axis (radius 0) produces a watertight solid.
+ * Revolves a 2D profile of `[radius, y]` points around the Y axis (the three.js `LatheGeometry` equivalent)
+ * and returns the surface with normals and UVs (`u` around the axis, `v` along the profile). Gentle bends
+ * in the profile shade smoothly and bends sharper than `creaseAngle` stay as hard edges. A profile that
+ * starts and ends at radius 0 makes a closed solid; a partial sweep (`phiLength` under a full turn) is left
+ * open at the cut. Throws a `RangeError` for fewer than two points, a negative or non-finite radius, two
+ * identical neighbouring points, or `segments` below 3.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { latheGeometry, path2d } from "@aura3d/engine/procedural";
+ *
+ * // A solid chess pawn: the profile starts and ends on the axis, listed bottom to top.
+ * const pawn = latheGeometry({
+ *   profile: path2d().moveTo(0, 0).lineTo(0.5, 0).quadTo(0.5, 0.2, 0.2, 0.3).lineTo(0.15, 0.9).cubicTo(0.5, 0.9, 0.35, 1.35, 0, 1.35).points(),
+ *   segments: 48
+ * });
+ * const node = geometry.custom(pawn, { name: "pawn", material: material.pbr({ color: "#e8e2d0", roughness: 0.35 }) });
  */
 export function latheGeometry(options: LatheOptions): ProceduralGeometry {
   const segments = options.segments ?? 32;

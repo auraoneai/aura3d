@@ -1,5 +1,7 @@
 export type {
   BufferUsage,
+  BufferUsageHint,
+  BufferUploadStats,
   DrawCommand,
   IndexType,
   NativeShaderStages,
@@ -33,7 +35,7 @@ export type {
   ShaderDataType,
   ShaderDataValue
 } from "./webgpu/ShaderDataLayout";
-export { MockRenderBuffer, MockRenderDevice, MockRenderTarget, MockShaderProgram, RenderDeviceError, getRenderAttachmentIdentity, validateRenderAttachmentAccess, validateRenderTargetDescriptor } from "./RenderDevice";
+export { BufferUploadCounter, MockRenderBuffer, MockRenderDevice, MockRenderTarget, MockShaderProgram, RenderDeviceError, getRenderAttachmentIdentity, validateRenderAttachmentAccess, validateRenderTargetDescriptor } from "./RenderDevice";
 export type { RenderAttachmentIdentity, RenderResourceCopyOptions, RenderResourceReadbackOptions, RenderOutputColorSpace, RenderOutputColorSpaceNegotiation, NativeStorageBinding } from "./RenderDevice";
 export {
   buildGpuTargetInventory,
@@ -84,6 +86,9 @@ export { CUSTOM_ATTRIBUTE_LOCATION_POOL, assignCustomAttributeLocations, customA
 export { VertexBuffer } from "./VertexBuffer";
 export { IndexBuffer } from "./IndexBuffer";
 export { Geometry, computeBounds } from "./Geometry";
+export { GeometryAttribute } from "./geometry/GeometryAttribute";
+export type { GeometryAttributeData, GeometryAttributeSource } from "./geometry/GeometryAttribute";
+export type { BoundingSphere3, GeometryJSON } from "./geometry/GeometryOps";
 export type { Bounds3, BoxGeometryOptions, CapsuleGeometryOptions, CylinderGeometryOptions, GeometryDrawRange, GeometryGroup, GeometryMorphTarget, PlaneGeometryOptions, ScreenSpaceLineSegment, TorusGeometryOptions, UVSphereGeometryOptions } from "./Geometry";
 export { createPrimitiveGeometry, clearPrimitiveGeometryCache, primitiveGeometryCacheSize } from "./geometry/Primitives";
 export type { AuraPrimitiveKind, AuraParityPrimitiveParams } from "./geometry/Primitives";
@@ -150,6 +155,8 @@ export { resolveCanvasPixelRatio, resolveCanvasContextAttributes, watchDevicePix
 export type { AuraResolutionOptions, AuraCanvasContextAttributes } from "./renderer/PixelRatio";
 export { applyMorphTargets, computeMorphTargetEnvelopeBounds, computeMorphTargetWeightedBounds } from "./MorphTarget";
 export type { MorphTargetDelta } from "./MorphTarget";
+export { morphTargetsToAbsolute, morphTargetsToRelative } from "./MorphTargetModes";
+export type { MorphTargetBase } from "./MorphTargetModes";
 export { computeAnimatedSkinnedBoundsUnion, computeSkinnedGeometryBounds, computeSkinnedMorphTargetEnvelopeBounds, computeSkinnedMorphTargetWeightedBounds } from "./SkinningBounds";
 export type { SkinningBoundsPalette } from "./SkinningBounds";
 export { Texture, bytesPerPixel, compressedBlockByteLength, compressedTextureByteLength, isCompressedTextureFormat } from "./Texture";
@@ -409,6 +416,7 @@ export type { ExternalParityColorGradePreset } from "./postprocess/ColorGradingP
 export { PostProcessComposer, createPostProcessCapabilityReport } from "./postprocess/EffectComposer";
 export type { PostGraphReport, PostInsertAt, PostPassDescriptor, PostPipelineOptions, PostSpace } from "./contracts/post";
 export type { NativePostEffect } from "./post/NativeEffectShaders";
+export { customPostPassProgramsSettled, prepareCustomPostPassPrograms } from "./post/CustomPassReadiness";
 export {
   bloomPyramidCompositeGain,
   normalizeBloomQualityPreset,
@@ -1478,3 +1486,15 @@ export { registerBatchedDrawShader } from "./batching/shaders/ParityBatchDraw.js
 export type { PackedLoopMemberInput, PackedLoopMember, PackedLoopProducerSnapshot } from "./batching/BatchMembers.js";
 export type { PackedGeometryLease } from "./batching/BatchedGeometryPool.js";
 export type { WeightedTransparencyPhase, WeightedTransparencyViewId, WeightedTransparencyDepth, WeightedTransparencyRect, WeightedTransparencyView, WeightedTransparencySupport, WeightedTransparencyBindings, WeightedTransparencyRequest, WeightedTransparencyResult, WeightedTransparencyAccumulator, WeightedTransparencyFragment } from "./transparency/WeightedTransparency";
+// r187 parity (s11): shared colour format table, typed readback and the typed not-renderable error.
+export { RenderTargetFormatError } from "./textures/RenderTargetFormatError";
+export { textureFormatInfo, listColorTextureFormats, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "./textures/TextureFormatInfo";
+export type { ColorTextureFormat, ExtendedColorTextureFormat, LegacyColorTextureFormat, RenderTargetFormatSupport, RenderTargetPixels, TextureFormatArray, TextureFormatInfo, TextureFormatKind, TextureFormatRenderability } from "./textures/TextureFormatInfo";
+export type { RenderTargetColorFormat, RenderTargetDepthFormat, RenderTargetPixelReadOptions } from "./RenderDevice";
+// r187 parity (s11): the public PMREM generator (prefiltered environment from an equirect, a cube map or a scene).
+export { createPmremGenerator, pmremMipCount } from "./environment/PmremGenerator.js";
+export type { PmremCubeSource, PmremEquirectSource, PmremFaceSize, PmremGenerator, PmremMipLevel, PmremOptions, PmremSceneOptions, PmremSceneRenderer, PrefilteredEnvironment } from "./environment/PmremGenerator.js";
+// r187 parity (s11): forced context loss and restore for testing recovery code.
+export type { ContextLossSupport } from "./renderer/ContextLossControl";
+// r187 parity (s11): stand-alone availability checks with a ready-made message element.
+export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWebGL2ErrorMessage, getWebGPUErrorMessage, WEBGL2_ERROR_TEXT, WEBGPU_ERROR_TEXT } from "./capabilities/Availability";

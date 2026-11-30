@@ -25,6 +25,21 @@ export const renderer = {
     createRendererDiagnosticReport(flattenSceneSnapshot(normalizeSceneSnapshot(sceneValue)), undefined, options)
 } as const;
 
+/**
+ * Builds the renderer report for a scene snapshot: scene category, exposure, tone mapping, bloom, shadows, occlusion,
+ * fog, post-process passes, environment, text, texture budget and warnings. Called with only a snapshot it describes
+ * what the scene requests, with `runtime.mounted` false and `runtime.backend` `"scene-plan"`; the engine passes its
+ * own runtime observation to fill in what was actually rendered, which is what `app.diagnostics().renderer` returns.
+ *
+ * @example
+ * import { primitives, scene } from "@aura3d/engine";
+ * import { createRendererDiagnosticReport } from "@aura3d/engine/devtools";
+ *
+ * const snapshot = scene().add(primitives.box({ name: "crate" })).toJSON();
+ * const report = createRendererDiagnosticReport(snapshot);
+ * console.log(report.rendererMode, report.runtime.mounted, report.postprocess.runtimeStatus); // "production" false "disabled"
+ * for (const warning of report.warnings) console.warn(warning);
+ */
 export function createRendererDiagnosticReport(
   snapshot: AuraSceneSnapshot,
   runtime?: AuraRendererRuntimeObservation,

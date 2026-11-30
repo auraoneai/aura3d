@@ -33,6 +33,24 @@ export interface LifecycleOptions {
 
 const DEFAULT_PAUSE_KEYS = ["Escape", "KeyP"] as const;
 
+/**
+ * Connects a session to the page: it pauses with reason `visibility` when the tab is hidden and releases that when
+ * it returns, toggles a `user` pause on the pause keys (default Escape and P, matched by `KeyboardEvent.code`) and
+ * on gamepad button 9 (Start), suspends the sound when the page is hidden and disposes it when the page unloads,
+ * and pauses with reason `menu` when the page comes back from the back-forward cache. Returns a function that
+ * removes every listener. `createGame` attaches this for you; outside a browser it attaches nothing.
+ * @example
+ * ```ts
+ * import { attachSessionLifecycle, GameSessionImpl } from "@aura3d/engine/game";
+ *
+ * const session = new GameSessionImpl({ seed: 1 });
+ * session.transition("loading");
+ * session.transition("playing");
+ * const detach = attachSessionLifecycle({ session, pauseKeys: ["Escape", "KeyP", "Pause"] });
+ * session.on("pause", () => console.log("paused:", session.pauseReasons));
+ * window.addEventListener("pagehide", () => detach());
+ * ```
+ */
 export function attachSessionLifecycle(options: LifecycleOptions): () => void {
   const { session, sound } = options;
   const doc = options.doc ?? (typeof document !== "undefined" ? document : undefined);

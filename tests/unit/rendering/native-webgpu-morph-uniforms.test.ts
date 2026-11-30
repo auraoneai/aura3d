@@ -130,8 +130,11 @@ function expectPacked(draw: NativeDraw, weights: readonly number[], count: numbe
 function expectMorphShader(draw: NativeDraw): void {
   expect(draw.shader).toMatch(/@builtin\s*\(\s*vertex_index\s*\)/);
   expect(draw.shader).toMatch(/array\s*<\s*vec4(?:\s*<\s*f32\s*>|f)\s*,\s*256/);
-  expect(draw.shader).toMatch(/target\s*\*\s*64u?\s*\+\s*vertexIndex/);
-  expect(draw.shader).toMatch(/weights\s*\[\s*target\s*\]/);
+  // The loop variable is `morphIndex`: `target` is a reserved word in WGSL, and a shader that
+  // declares it is rejected by a real WebGPU compiler (tests/browser/parity-morph-influences-webgpu.spec.ts).
+  expect(draw.shader).toMatch(/morphIndex\s*\*\s*64u?\s*\+\s*vertexIndex/);
+  expect(draw.shader).toMatch(/weights\s*\[\s*morphIndex\s*\]/);
+  expect(draw.shader).not.toMatch(/\b(var|let|const)\s+target\b/);
 }
 
 async function rendererHarness() {

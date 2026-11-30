@@ -68,6 +68,9 @@ export class FlyControls {
    * roll keys off. Fly controls only.
    *
    * @example
+   * import { type FlyCameraLike, FlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: FlyCameraLike;
    * const fly = new FlyControls(camera, { rollSpeed: 0.5 });
    * fly.rollSpeed = 1;
    */
@@ -79,6 +82,9 @@ export class FlyControls {
    * every pointer movement turns the view. Fly controls only.
    *
    * @example
+   * import { FlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const fly: FlyControls;
    * fly.dragToLook = false;
    */
   get dragToLook(): boolean { return this.delegate.dragToLook ?? true; }
@@ -88,6 +94,9 @@ export class FlyControls {
    * Move forward all the time, as if the forward key were held. Holding the back key stops it.
    *
    * @example
+   * import { FlyControls } from "@aura3d/engine/controls";
+   *
+   * declare const fly: FlyControls;
    * fly.autoForward = true;
    */
   get autoForward(): boolean { return this.delegate.autoForward ?? false; }

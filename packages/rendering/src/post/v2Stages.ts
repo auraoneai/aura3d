@@ -43,6 +43,8 @@ import { getRenderTargetTextureOwner, type Texture } from "../Texture";
 import { assertExpectedPreviousDepthBindingsCurrent, type TemporalGpuBindings } from "../TemporalHistory";
 import { temporalCanAccumulate } from "../TemporalMath";
 import { rendererQrFlags } from "../renderer/FrameGraph";
+import { postBufferSkipReason, postPassReadNames, postPassSaveNames, postPassTargetSize, resolvePostPassReads, savedPostBuffers } from "./PostChainBuffers";
+import { bindCustomPassGlTextures, collectCustomPassTextures, releaseCustomPassGlTextures, setCustomPassGlUniform, type CustomPassGlTexture } from "./CustomPassTextures";
 import { beginPostStageTrace, clearPostSkipped, markTaaHistoryWritten, recordPostSkipped, recordPostStage, registerNativePostEffectLifecycle, type NativePostEffectLifecycle } from "../renderer/postSkipped";
 import type { PostDiagnosticToken } from "../renderer/PostDiagnosticsScope";
 import { PostResources, type PostTargetLease } from "./PostResources";
@@ -721,6 +723,7 @@ function bloomMipsTag(bloom: unknown): string {
 export function customPassFragmentSource(glsl: string, reactive = false, normal = false): string {
   return `#version 300 es
 precision highp float;
+precision highp sampler3D;
 uniform sampler2D u_color;
 uniform sampler2D u_depthLinear;
 uniform sampler2D u_velocity;
@@ -963,6 +966,9 @@ export interface PostColorInput {
 }
 
 /** Returns `null` when the pass's `enabled()` declines this frame (input passes through untouched). */
+/** Saved outputs written with `swap: false`: never the chain's current colour, so safe to release when replaced. */
+const sideOnlyLeases = new WeakSet<PostTargetLease>();
+
 function runCustomPassOnTexture(
   host: WebGL2DeviceHost,
   state: PostV2State,
@@ -988,10 +994,28 @@ function runCustomPassOnTexture(
   const wantsReactive = pass.inputs.includes("reactive");
   const wantsNormal = pass.inputs.includes("normal");
   if (wantsReactive) assertCustomReactiveInput(host, aux.reactive, pass.id);
+  // App textures are resolved (and uploaded) before any unit of this draw is bound; a dead one skips the pass.
+  const appTextures = collectCustomPassTextures(pass, frame, bag?.diagnosticToken);
+  if (appTextures === null) return null;
+  const appGlTextures: CustomPassGlTexture[] = appTextures.map(({ name, texture }) => ({
+    name, handle: host.textureRegistry.getTextureHandle(texture), target: texture.dimension === "3d" ? gl.TEXTURE_3D : gl.TEXTURE_2D
+  }));
+  // Saved outputs of earlier passes of this anchor (`reads`), bound like app textures.
+  const savedBuffers = savedPostBuffers<PostTargetLease>(scratch);
+  const chainReads = resolvePostPassReads(pass, savedBuffers);
+  if ("missing" in chainReads) {
+    recordPostSkipped(postBufferSkipReason(pass.id, chainReads.missing), bag?.diagnosticToken);
+    return null;
+  }
+  for (const name of postPassReadNames(pass)) clearPostSkipped(postBufferSkipReason(pass.id, name), bag?.diagnosticToken);
+  for (const [uniform, saved] of chainReads.buffers) appGlTextures.push({ name: uniform, handle: asGlTarget(saved.target).colorHandle, target: gl.TEXTURE_2D });
+  const targetSize = postPassTargetSize(scratch, input.width, input.height, pass.scale);
+  // `source`: read a saved output as u_color instead of the chain's current colour.
+  if (chainReads.source) input = asGlTarget(chainReads.source.target);
   recordPostStage(`custom:${pass.id}@${pass.insertAt}`, bag?.diagnosticToken);
   const lease = scratch.acquire({
-    width: input.width,
-    height: input.height,
+    width: targetSize.width,
+    height: targetSize.height,
     format: pass.space === "display" ? "rgba8" : "rgba16f",
     samples: 1,
     depth: false
@@ -1010,7 +1034,10 @@ function runCustomPassOnTexture(
     if (wantsReactive) textures.push(aux.reactive!.handle);
     const normalUnit = textures.length;
     if (wantsNormal) textures.push(asGlTarget(aux.normal!).colorHandle);
+    const appTextureUnit = textures.length;
+    try {
     draw(host, state, prog, asGlTarget(target), textures, (g) => {
+      bindCustomPassGlTextures(g, prog, state, appGlTextures, appTextureUnit);
       g.uniform1i(g.getUniformLocation(prog, "u_color"), 0);
       g.uniform1i(g.getUniformLocation(prog, "u_depthLinear"), 1);
       g.uniform1i(g.getUniformLocation(prog, "u_velocity"), 2);
@@ -1021,24 +1048,32 @@ function runCustomPassOnTexture(
       const declared = pass.uniforms?.(frame);
       assertPostStateCurrent(host, state, asGlTarget(target));
       if (declared) {
-        for (const [name, value] of Object.entries(declared)) {
-          const loc = g.getUniformLocation(prog, name);
-          if (!loc) continue;
-          const arr = Array.isArray(value) ? value as readonly number[] : null;
-          if (arr) {
-            if (arr.length === 2) g.uniform2f(loc, arr[0]!, arr[1]!);
-            else if (arr.length === 3) g.uniform3f(loc, arr[0]!, arr[1]!, arr[2]!);
-            else if (arr.length >= 4) g.uniform4f(loc, arr[0]!, arr[1]!, arr[2]!, arr[3]!);
-            else g.uniform1f(loc, arr[0] ?? 0);
-          } else {
-            g.uniform1f(loc, value as number);
-          }
-        }
+        for (const [name, value] of Object.entries(declared)) setCustomPassGlUniform(g, prog, name, value);
       }
     }, wantsReactive ? () => {
       if (!pass.inputs.includes("reactive")) throw new Error(`POSTPROCESS_INPUT_UNAVAILABLE:${pass.id}:reactive:changed-pass`);
       assertCustomReactiveInput(host, aux.reactive, pass.id, target);
     } : undefined);
+    } finally {
+      releaseCustomPassGlTextures(gl, appGlTextures, appTextureUnit);
+    }
+    const saveNames = postPassSaveNames(pass);
+    for (const name of saveNames) {
+      const previous = savedBuffers.get(name);
+      savedBuffers.set(name, lease);
+      // A side buffer nothing names any more goes back to the pool; one that is the chain's colour stays leased.
+      if (previous && previous !== lease && ![...savedBuffers.values()].includes(previous)) {
+        scratch.unretain(previous);
+        if (sideOnlyLeases.has(previous)) scratch.release(previous);
+      }
+    }
+    if (saveNames.length) scratch.retain(lease);
+    // `swap: false`: the output stays a side buffer and the next pass reads what this one read.
+    if (pass.swap === false) {
+      if (saveNames.length) sideOnlyLeases.add(lease);
+      else scratch.release(lease);
+      return null;
+    }
     return lease;
   } catch (error) {
     try { scratch.release(lease); } catch { /* Preserve the pass failure. */ }

@@ -1,3 +1,8 @@
+/**
+ * A rig-independent name for a common bone. {@link resolveBone} and {@link attachToBone} map a role to the
+ * actual bone name of a Mixamo, Rigify, Unreal, VRM, Ready Player Me or 3ds Max Biped skeleton.
+ * `rightForearm` and `rightLowerArm` (and the left pair) name the same bone.
+ */
 export type BoneRole =
   | "rightHand" | "leftHand" | "head" | "hips" | "spine" | "rightFoot" | "leftFoot"
   | "rightForearm" | "leftForearm" | "rightLowerArm" | "leftLowerArm"
@@ -84,7 +89,17 @@ function roleNormals(role: BoneRole): Set<string> {
   return out;
 }
 
-/** Candidate bone names to probe for a role, ordered from most to least common rig naming. */
+/**
+ * Candidate bone names to probe for a role, ordered from most to least common rig naming.
+ * The list holds a few dozen spellings (67 for `"rightHand"`), exotic casings last.
+ * @example
+ * ```ts
+ * import { boneAliases } from "@aura3d/engine/game";
+ *
+ * const names = boneAliases("rightHand");
+ * console.log(names[0], names[5]); // "mixamorig:RightHand", "RightHand"
+ * ```
+ */
 export function boneAliases(role: BoneRole): readonly string[] {
   const { side, part } = ROLE_PARTS[role];
   const forms = sideForms(side);
@@ -120,7 +135,19 @@ export function boneAliases(role: BoneRole): readonly string[] {
   return out;
 }
 
-/** Resolve a role or exact bone name against a skeleton's bone names; case-, punctuation- and rig-prefix-insensitive. */
+/**
+ * Resolve a role or exact bone name against a skeleton's bone names; case-, punctuation- and rig-prefix-insensitive.
+ * Returns the matching name exactly as the skeleton spells it, or `undefined` when nothing matches.
+ * @example
+ * ```ts
+ * import { resolveBone } from "@aura3d/engine/game";
+ *
+ * const mixamo = resolveBone(["mixamorig:Hips", "mixamorig:RightHand"], "rightHand"); // "mixamorig:RightHand"
+ * const rigify = resolveBone(["hand.R", "hand.L"], "leftHand"); // "hand.L"
+ * const missing = resolveBone(["spine_01"], "rightHand"); // undefined
+ * console.log(mixamo, rigify, missing);
+ * ```
+ */
 export function resolveBone(boneNames: readonly string[], roleOrName: BoneRole | string): string | undefined {
   const exact = boneNames.find((b) => b === roleOrName);
   if (exact !== undefined) return exact;
@@ -129,11 +156,20 @@ export function resolveBone(boneNames: readonly string[], roleOrName: BoneRole |
   return boneNames.find((b) => wanted.has(normalize(b)));
 }
 
+/**
+ * The part of an engine bone socket the attach helpers read: whether the bone exists, and its world matrix
+ * (16 numbers, column-major, translation at indices 12 to 14).
+ */
 export interface SocketLike {
   readonly valid: boolean;
   worldMatrix(out?: Float32Array): Float32Array;
 }
 
+/**
+ * The two methods of a rigged model's animation interface that {@link attachToBone} needs. The engine's
+ * `AuraActorAnimationApi` (the `animation` member of a loaded model's node handle) satisfies it, and so does a
+ * test double.
+ */
 export interface AttachableActor {
   socket(bone: string): SocketLike;
   attach(spec: {
@@ -145,9 +181,11 @@ export interface AttachableActor {
   }): () => void;
 }
 
+/** What to pin and where, for {@link attachToBone}. */
 export interface AttachToBoneOptions {
   /** A role (for example "rightHand") or an exact bone name. */
   readonly bone: BoneRole | string;
+  /** The node to pin: its name, or its runtime handle. */
   readonly target: string | object;
   /** Skeleton bone names if known; otherwise aliases are probed with `socket(name).valid`. */
   readonly boneNames?: readonly string[];
@@ -155,15 +193,37 @@ export interface AttachToBoneOptions {
   readonly position?: readonly [number, number, number];
   /** XYZ Euler radians in bone space. */
   readonly rotation?: readonly [number, number, number];
+  /** Uniform scale applied to the attached node. */
   readonly scale?: number;
 }
 
+/** A live attachment returned by {@link attachToBone}. */
 export interface BoneAttachment {
+  /** The bone name that was matched, as the skeleton spells it. */
   readonly bone: string;
+  /** Release the node from the bone. */
   detach(): void;
 }
 
-/** Pin a node to a bone (bat to hand, club to hand, ball to hand) with bone-name resolution and a loud failure. */
+/**
+ * Pin a node to a bone (bat to hand, club to hand, ball to hand) with bone-name resolution and a loud failure.
+ * Throws `ATTACH_BONE_NOT_FOUND`, listing the names tried, when no bone matches. Call it after the model has loaded:
+ * without `boneNames` it probes the actor's sockets, which are valid only once the skeleton exists.
+ * @example
+ * ```ts
+ * import { createAuraApp, defineModelAssets, model, primitives, scene, type AuraActorAnimationApi } from "@aura3d/engine";
+ * import { attachToBone } from "@aura3d/engine/game";
+ *
+ * const assets = defineModelAssets({ hero: { url: "/models/hero.glb", sha256: "ab".repeat(32) } });
+ * const app = createAuraApp(document.querySelector("canvas")!, {
+ *   scene: scene().add(model(assets.refs.hero, { name: "hero" })).add(primitives.box({ name: "sword" }))
+ * });
+ * void app.ready().then(() => {
+ *   const actor = (app.nodes.get("hero") as { readonly animation?: AuraActorAnimationApi } | undefined)?.animation;
+ *   if (actor) console.log(attachToBone(actor, { bone: "rightHand", target: "sword", position: [0, 0.05, 0] }).bone);
+ * });
+ * ```
+ */
 export function attachToBone(actor: AttachableActor, options: AttachToBoneOptions): BoneAttachment {
   let bone: string | undefined;
   let tried: readonly string[] = [];
@@ -194,13 +254,38 @@ export function attachToBone(actor: AttachableActor, options: AttachToBoneOption
   return { bone, detach };
 }
 
-/** World position of a bone (translation of its world matrix). */
+/**
+ * World position of a bone (translation of its world matrix).
+ * Reads the socket's matrix without checking that the bone exists, so resolve the bone name first.
+ * @example
+ * ```ts
+ * import { boneWorldPosition, type AttachableActor } from "@aura3d/engine/game";
+ *
+ * function handPosition(actor: AttachableActor): [number, number, number] {
+ *   return boneWorldPosition(actor, "mixamorig:RightHand");
+ * }
+ * const matrix = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.4, 1.2, 0, 1]);
+ * const actor: AttachableActor = { socket: () => ({ valid: true, worldMatrix: () => matrix }), attach: () => () => undefined };
+ * console.log(handPosition(actor)); // about [0.4, 1.2, 0]
+ * ```
+ */
 export function boneWorldPosition(actor: Pick<AttachableActor, "socket">, bone: string): [number, number, number] {
   const m = actor.socket(bone).worldMatrix();
   return [m[12]!, m[13]!, m[14]!];
 }
 
-/** Distance in metres between an attached node and its bone (accounts for no offset: pass the expected offset-free node position). */
+/**
+ * Distance in metres between an attached node and its bone (accounts for no offset: pass the expected offset-free node position).
+ * @example
+ * ```ts
+ * import { attachmentDistance } from "@aura3d/engine/game";
+ *
+ * const batGrip: [number, number, number] = [0.42, 1.21, 0.03];
+ * const rightHand: [number, number, number] = [0.4, 1.2, 0];
+ * const gap = attachmentDistance(batGrip, rightHand); // about 0.037 m
+ * if (gap > 0.05) console.warn(`bat is ${gap.toFixed(2)} m from the hand`);
+ * ```
+ */
 export function attachmentDistance(nodePosition: readonly [number, number, number], bonePosition: readonly [number, number, number]): number {
   return Math.hypot(nodePosition[0] - bonePosition[0], nodePosition[1] - bonePosition[1], nodePosition[2] - bonePosition[2]);
 }

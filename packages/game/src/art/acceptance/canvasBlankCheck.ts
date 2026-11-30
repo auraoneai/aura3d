@@ -8,6 +8,10 @@
  * `maxDarkFraction 0.9`, `minDistinctColors 2000`.
  */
 
+/**
+ * A rectangle of the captured image to leave out of {@link canvasBlankCheck}, in pixels from the top-left corner.
+ * Use one per HUD element so interface pixels do not make a black frame look populated.
+ */
 export interface CanvasMaskRect {
   readonly x: number;
   readonly y: number;
@@ -15,11 +19,19 @@ export interface CanvasMaskRect {
   readonly h: number;
 }
 
+/**
+ * The thresholds of {@link canvasBlankCheck}: the largest share of dark pixels allowed (0 to 1) and the fewest
+ * distinct colours required.
+ */
 export interface CanvasBlankCheckLimits {
   readonly maxDarkFraction: number;
   readonly minDistinctColors: number;
 }
 
+/**
+ * What {@link canvasBlankCheck} measured: the share of dark pixels, the number of distinct colours, and whether
+ * both are within the limits.
+ */
 export interface CanvasBlankCheckResult {
   readonly pass: boolean;
   readonly darkFraction: number;
@@ -31,6 +43,23 @@ const DARK_LUMA_THRESHOLD = 10;
 /**
  * `rgba` is the sRGB RGBA8 pixel buffer of the canvas rect; `mask` lists HUD
  * rects (pixel coordinates, clamped to the canvas) excluded from both counts.
+ * A pixel is dark when its luma is below 10 of 255. Colours are counted after reducing each channel to 5 bits, so
+ * near-identical shades count once. When the mask covers everything, `darkFraction` is 1 and the check fails.
+ * @example
+ * ```ts
+ * import { canvasBlankCheck } from "@aura3d/engine/game/art";
+ *
+ * const shot = document.querySelector("canvas")!;
+ * const copy = document.createElement("canvas");
+ * copy.width = shot.width;
+ * copy.height = shot.height;
+ * const ctx = copy.getContext("2d")!;
+ * ctx.drawImage(shot, 0, 0);
+ * const pixels = ctx.getImageData(0, 0, copy.width, copy.height).data;
+ * const hud = [{ x: 0, y: 0, w: copy.width, h: 48 }]; // the top bar
+ * const result = canvasBlankCheck(pixels, copy.width, copy.height, hud, { maxDarkFraction: 0.9, minDistinctColors: 2000 });
+ * if (!result.pass) console.warn(`frame looks blank: ${(result.darkFraction * 100).toFixed(0)}% dark, ${result.distinctColors} colours`);
+ * ```
  */
 export function canvasBlankCheck(
   rgba: Uint8ClampedArray,

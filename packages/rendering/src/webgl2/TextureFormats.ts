@@ -3,6 +3,8 @@
 import { RenderDeviceError } from "../RenderDevice";
 import type { TextureMagFilter, TextureMinFilter } from "../Sampler";
 import { Texture, type TextureCompressedFormat, type TextureCubeFace } from "../Texture";
+import { textureFormatInfo, type ColorTextureFormat } from "../textures/TextureFormatInfo";
+import { assertWebGL2Renderable, webgl2ColorStorage } from "./ColorFormats";
 
 export function cubeFaceTarget(gl: WebGL2RenderingContext, face: TextureCubeFace): GLenum {
     switch (face) {
@@ -23,6 +25,8 @@ export function textureUploadFormat(gl: WebGL2RenderingContext, texture: Texture
     if (texture.format === "rgba8") {
       return { internalFormat: rgba8TextureInternalFormat(gl, texture), format: gl.RGBA, type: gl.UNSIGNED_BYTE };
     }
+    const tableFormat = texture.format === "rgba16f" || texture.format === "rgba32f" || texture.format === "r32f" ? undefined : textureFormatInfo(texture.format);
+    if (tableFormat) return webgl2ColorStorage(gl, tableFormat);
     if (texture.colorSpace === "srgb") {
       throw new RenderDeviceError("Floating-point texture uploads must use linear colorSpace", "UNSUPPORTED_TEXTURE_FORMAT", {
         label: texture.label,
@@ -57,17 +61,17 @@ export function textureStorageInternalFormat(gl: WebGL2RenderingContext, texture
   return textureUploadFormat(gl, texture).internalFormat;
 }
 
-export function resolveRenderTargetFormat(gl: WebGL2RenderingContext, format: "rgba8" | "rgba16f" | "rgba32f"): { readonly internalFormat: GLenum; readonly type: GLenum } {
+export function resolveRenderTargetFormat(gl: WebGL2RenderingContext, format: ColorTextureFormat): { readonly internalFormat: GLenum; readonly type: GLenum; readonly format: GLenum } {
     if (format === "rgba8") {
-      return { internalFormat: gl.RGBA, type: gl.UNSIGNED_BYTE };
+      return { internalFormat: gl.RGBA, type: gl.UNSIGNED_BYTE, format: gl.RGBA };
     }
-    if (!gl.getExtension("EXT_color_buffer_float")) {
-      throw new RenderDeviceError("Floating-point color render targets require EXT_color_buffer_float", "HDR_RENDER_TARGET_UNSUPPORTED", { format });
-    }
+    // Throws RenderTargetFormatError when this context cannot render into the format.
+    const info = assertWebGL2Renderable(gl, format);
     if (format === "rgba16f") {
-      return { internalFormat: gl.RGBA16F, type: gl.HALF_FLOAT };
+      return { internalFormat: gl.RGBA16F, type: gl.HALF_FLOAT, format: gl.RGBA };
     }
-    return { internalFormat: gl.RGBA32F, type: gl.FLOAT };
+    if (format === "rgba32f") return { internalFormat: gl.RGBA32F, type: gl.FLOAT, format: gl.RGBA };
+    return webgl2ColorStorage(gl, info);
   }
 
 /**
@@ -83,9 +87,15 @@ export function resolveRenderTargetFormat(gl: WebGL2RenderingContext, format: "r
  */
 export function renderTargetSampleFilter(
   gl: Pick<WebGL2RenderingContext, "LINEAR" | "NEAREST" | "getExtension">,
-  format: "rgba8" | "rgba16f" | "rgba32f"
+  format: ColorTextureFormat
 ): GLenum {
-  if (format !== "rgba32f") return gl.LINEAR;
+  if (format === "rgba8" || format === "rgba16f") return gl.LINEAR;
+  if (format !== "rgba32f") {
+    // Integer attachments are never filterable; 32-bit float ones need the same extension as rgba32f.
+    const info = textureFormatInfo(format);
+    if (info?.filterable) return gl.LINEAR;
+    if (info?.kind !== "float") return gl.NEAREST;
+  }
   return gl.getExtension("OES_texture_float_linear") ? gl.LINEAR : gl.NEAREST;
 }
 

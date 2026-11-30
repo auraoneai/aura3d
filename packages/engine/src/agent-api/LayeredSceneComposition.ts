@@ -118,10 +118,16 @@ export interface ScenePropPlacement {
   readonly atmosphere: number;
 }
 
+/**
+ * What the layered composition planner did for one depth layer: how many props it wanted, how many it placed, how
+ * many candidates it rejected for spacing and for protected zones, and the layer's depth and atmosphere.
+ */
 export interface SceneCompositionLayerReport {
   readonly role: SceneDepthLayerRole;
   readonly depth: number;
+  /** Props wanted for the layer: span width times density, rounded. */
   readonly requested: number;
+  /** Props actually placed. Lower than `requested` when the spacing and protected zones left no room. */
   readonly placed: number;
   readonly rejectedForSpacing: number;
   readonly rejectedForProtectedZone: number;

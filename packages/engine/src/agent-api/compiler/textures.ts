@@ -18,6 +18,7 @@ import type { AssetRequestOptions } from "@aura3d/assets/browser";
 import { AuraRuntimeError } from "./errors.js";
 import { colorToLinearRgb, colorToLinearRgba } from "../colorUtils.js";
 import { createProductionPrimitiveMaterial, productionPrimitiveAlphaCutoff, productionPrimitiveMaterialLabel, productionPrimitiveRenderState, productionPrimitiveSpecularOptions, resolveProductionPrimitiveScalars } from "../compiler/primitives.js";
+import { primitiveCarriesSheen } from "./sheenOptions.js";
 import { primitive } from "../nodes/primitives.js";
 import { assertSdfTextMaterialSupported, rootSdfFontAtlas, text3D } from "../nodes/text3d.js";
 import { compileSdfTextSnapshot } from "./text.js";
@@ -1506,8 +1507,8 @@ export async function upgradeProductionPrimitiveResource(
       clearcoatRoughnessFactor: clamp01(spec?.clearcoatRoughness ?? 0.34),
       clearcoatNormalScale: Math.max(0, spec?.clearcoatNormalScale ?? 1),
       ...extensionOptions,
-      sheenColorFactor: [scalars.sheenColor[0], scalars.sheenColor[1], scalars.sheenColor[2]],
-      sheenRoughnessFactor: clamp01(spec?.sheenRoughness ?? 0.3),
+      // No authored sheen: no sheen factors, so the program carries no sheen lobe (a sheen map still selects it).
+      ...(primitiveCarriesSheen(scalars.sheenColor, spec?.sheenRoughness) ? { sheenColorFactor: [scalars.sheenColor[0], scalars.sheenColor[1], scalars.sheenColor[2]], sheenRoughnessFactor: clamp01(spec?.sheenRoughness ?? 0.3) } : {}),
       anisotropyStrength: scalars.anisotropy,
       anisotropyRotation: spec?.anisotropyRotation ?? 0,
       iridescenceFactor: scalars.iridescence,

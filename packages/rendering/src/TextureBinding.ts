@@ -30,6 +30,25 @@ export interface TextureBindingValidation {
 const fallbackWarnings = new WeakMap<object, string>();
 const VALID_TEXTURE_BINDING: TextureBindingValidation = Object.freeze({ ok: true, diagnostics: Object.freeze([]) as readonly string[], warnings: Object.freeze([]) as readonly string[] });
 
+/**
+ * A texture together with how it is sampled: the uniform `name` it binds to, a `Sampler` (linear and
+ * clamped by default) and a UV transform. It is immutable; to change a setting, build a new binding.
+ * `validate()` reports a missing required texture, a disposed texture or a colour-space or dimension
+ * mismatch without throwing. `transformUV` applies scale, then rotation, then offset.
+ *
+ * @example
+ * ```ts
+ * import { PBRMaterial, Sampler, TextureBinding } from "@aura3d/engine/renderer";
+ * import type { Texture } from "@aura3d/engine/renderer";
+ *
+ * function withBump(bump: Texture): PBRMaterial {
+ *   const tiled = new Sampler({ addressU: "repeat", addressV: "repeat" });
+ *   const binding = new TextureBinding({ name: "u_bumpTexture", texture: bump, sampler: tiled, transform: { scale: [4, 4] } });
+ *   console.log(binding.validate().ok, binding.transformUV([0.25, 0.5])); // true [1, 2]
+ *   return new PBRMaterial({ bumpTexture: binding, bumpFactor: 0.5 });
+ * }
+ * ```
+ */
 export class TextureBinding {
   public readonly [TEXTURE_BINDING_BRAND] = true;
   public readonly name: string;

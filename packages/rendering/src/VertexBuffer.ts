@@ -1,4 +1,4 @@
-import { type RenderBuffer, type RenderDevice, RenderDeviceError } from "./RenderDevice";
+import { type BufferUsageHint, type RenderBuffer, type RenderDevice, RenderDeviceError } from "./RenderDevice";
 import { type VertexAttribute, type VertexAttributeSemantic, type VertexAttributeType, VertexFormat, vertexAttributeComponentBytes } from "./VertexFormat";
 import type { WebGL2Buffer } from "./WebGL2Device";
 import { webgl2DeviceHost } from "./webgl2/Counters";
@@ -15,7 +15,49 @@ interface DeviceVertexBuffer {
   readonly generation: number | undefined;
   dirtyStart: number;
   dirtyEnd: number;
+  /** Byte ranges added through `markUpdateRange`, when every write since the last upload was one. */
+  ranges?: [number, number][];
+  /** True when a write that is not a discrete range happened; the bounding range is uploaded then. */
+  coalesced?: boolean;
 }
+
+/** Most separate ranges uploaded for one buffer in one upload; more than this uploads the bounding range. */
+const MAX_UPDATE_RANGES = 32;
+
+/** Insert `[start, end)` into sorted, non-overlapping `ranges`, merging ranges that touch. */
+function addByteRange(ranges: [number, number][], start: number, end: number): void {
+  let index = 0;
+  while (index < ranges.length && ranges[index]![1] < start) index += 1;
+  let mergedStart = start;
+  let mergedEnd = end;
+  let remove = 0;
+  while (index + remove < ranges.length && ranges[index + remove]![0] <= mergedEnd) {
+    mergedStart = Math.min(mergedStart, ranges[index + remove]![0]);
+    mergedEnd = Math.max(mergedEnd, ranges[index + remove]![1]);
+    remove += 1;
+  }
+  ranges.splice(index, remove, [mergedStart, mergedEnd]);
+}
+/**
+ * CPU-side vertex data in one `VertexFormat`, with room for `vertexCount` vertices, all zero at first.
+ * `setAttribute` writes one attribute of one vertex and marks those bytes changed; `upload(device)`
+ * creates the GPU buffer on first use and afterwards sends only the changed range. Each device gets its
+ * own GPU buffer. `dispose()` frees them on every device; reading or writing afterwards throws.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, IndexBuffer, VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
+ *
+ * const vertices = new VertexBuffer(VertexFormat.P3N3, 3);
+ * const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+ * corners.forEach((corner, index) => {
+ *   vertices.setAttribute(index, "position", corner);
+ *   vertices.setAttribute(index, "normal", [0, 0, 1]);
+ * });
+ * const triangle = new Geometry(vertices, new IndexBuffer([0, 1, 2], 3));
+ * console.log(vertices.byteLength, triangle.bounds.max); // 72 [1, 1, 0]
+ * ```
+ */
 export class VertexBuffer {
   public readonly data: ArrayBuffer;
   /** Legacy float view over complete 4-byte words. Use attribute access for typed layouts. */
@@ -36,6 +78,12 @@ export class VertexBuffer {
   private disposing = false;
   private disposalComplete = false;
   #uploadAttempted = false;
+
+  /**
+   * How often this buffer's bytes are expected to change. It is passed to the device when the buffer is
+   * next allocated there; a buffer already on a device keeps the allocation it has.
+   */
+  public usageHint?: BufferUsageHint;
 
   constructor(
     public readonly format: VertexFormat,
@@ -143,6 +191,41 @@ export class VertexBuffer {
     if (byteLength > 0) this.markDirty(byteOffset, byteLength);
   }
 
+  /**
+   * Mark a byte range for upload as its own range. `markDirtyRange` and the write methods grow one
+   * bounding range, so two writes far apart upload everything between them; ranges marked here upload
+   * separately (up to 32 per upload, then the bounding range), so only the changed bytes are sent.
+   *
+   * @example
+   * ```ts
+   * import { VertexBuffer, VertexFormat } from "@aura3d/rendering";
+   *
+   * const vertices = new VertexBuffer(VertexFormat.P3, 1000);
+   * vertices.floats[0] = 1;       // first vertex, x
+   * vertices.floats[2997] = 1;    // last vertex, x
+   * vertices.markUpdateRange(0, 4);
+   * vertices.markUpdateRange(11988, 4); // the next upload sends 8 bytes in two writes
+   * ```
+   */
+  markUpdateRange(byteOffset: number, byteLength: number): void {
+    this.assertAlive();
+    this.assertByteRange(byteOffset, byteLength);
+    if (byteLength <= 0) return;
+    const end = byteOffset + byteLength;
+    this.mutationRevision += 1;
+    this.dirtyStart = Math.min(this.dirtyStart, byteOffset);
+    this.dirtyEnd = Math.max(this.dirtyEnd, end);
+    for (const resource of this.deviceBuffers.values()) {
+      const clean = !(resource.dirtyStart < resource.dirtyEnd);
+      if (clean) { resource.ranges = []; resource.coalesced = false; }
+      resource.dirtyStart = Math.min(resource.dirtyStart, byteOffset);
+      resource.dirtyEnd = Math.max(resource.dirtyEnd, end);
+      if (resource.coalesced || !resource.ranges) continue;
+      addByteRange(resource.ranges, byteOffset, end);
+      if (resource.ranges.length > MAX_UPDATE_RANGES) { resource.ranges = undefined; resource.coalesced = true; }
+    }
+  }
+
   upload(device: RenderDevice): RenderBuffer {
     this.#uploadAttempted = true;
     this.assertAlive();
@@ -156,7 +239,9 @@ export class VertexBuffer {
         // Allocate first: on failure the previous resource and dirty state remain
         // available for a retry. Each device receives its own buffer and snapshot.
         const generation = device.generation;
-        const buffer = device.createBuffer("vertex", this.byteLength, new Uint8Array(this.data));
+        const buffer = this.usageHint === undefined
+          ? device.createBuffer("vertex", this.byteLength, new Uint8Array(this.data))
+          : device.createBuffer("vertex", this.byteLength, new Uint8Array(this.data), this.usageHint);
         const host = webgl2DeviceHost(device);
         if (host && !host.buffers.has(buffer as WebGL2Buffer)) {
           // An unverified allocation could belong to another device. Do not
@@ -190,10 +275,21 @@ export class VertexBuffer {
         const end = resource.dirtyEnd;
         // The device owns any backend-specific alignment. Keep the precise range
         // here so unrelated bytes, including native-written neighbors, are intact.
-        device.updateBuffer(resource.buffer, start, new Uint8Array(this.data, start, end - start));
-        this.assertUploadedResource(device, resource);
+        const ranges = resource.coalesced || !resource.ranges?.length ? undefined : resource.ranges;
+        if (ranges) {
+          // Discrete ranges: send each one, so bytes between them are not uploaded.
+          for (const [from, to] of ranges) {
+            device.updateBuffer(resource.buffer, from, new Uint8Array(this.data, from, to - from));
+            this.assertUploadedResource(device, resource);
+          }
+        } else {
+          device.updateBuffer(resource.buffer, start, new Uint8Array(this.data, start, end - start));
+          this.assertUploadedResource(device, resource);
+        }
         resource.dirtyStart = Number.POSITIVE_INFINITY;
         resource.dirtyEnd = 0;
+        resource.ranges = undefined;
+        resource.coalesced = false;
       }
       this.assertUploadedResource(device, resource);
       this.clearDirty();
@@ -321,6 +417,8 @@ export class VertexBuffer {
     for (const resource of this.deviceBuffers.values()) {
       resource.dirtyStart = Math.min(resource.dirtyStart, start);
       resource.dirtyEnd = Math.max(resource.dirtyEnd, start + byteLength);
+      // A plain write is not a discrete range: this upload sends the bounding range, as before.
+      resource.coalesced = true;
     }
   }
 

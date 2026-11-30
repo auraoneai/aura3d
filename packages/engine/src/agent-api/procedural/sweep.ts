@@ -2,6 +2,22 @@ import { catmullRomCurve, sampleCurve, type ProceduralCurve3 } from "./curves.js
 import { edgeNormals, finishGeometry, normalize3 } from "./finish.js";
 import { assertFinite, assertInt, newBuffers, type ProceduralGeometry, type ProceduralVec2, type ProceduralVec3 } from "./types.js";
 
+/**
+ * Input for `sweepGeometry`: the path to follow and the cross-section to carry along it. Only `path` is
+ * required; the default cross-section is a circle of radius 1 scaled by `radius`.
+ *
+ * @example
+ * import { sweepGeometry, type SweepOptions } from "@aura3d/engine/procedural";
+ *
+ * // A rope that thins from 0.24 to 0.04 along a sagging path.
+ * const options: SweepOptions = {
+ *   path: [[0, 2, 0], [2, 1.2, 0], [4, 2, 1]],
+ *   steps: 48,
+ *   radius: (t) => 0.04 + 0.2 * (1 - t),
+ *   radialSegments: 10
+ * };
+ * const rope = sweepGeometry(options);
+ */
 export interface SweepOptions {
   /** A curve, or control points (threaded by a centripetal Catmull-Rom spline). */
   readonly path: ProceduralCurve3 | readonly ProceduralVec3[];
@@ -35,9 +51,24 @@ function rotateAbout(v: V3, axis: V3, angle: number): V3 {
 }
 
 /**
- * Sweep a profile along a spline with rotation-minimising frames (no flipping, optional twist), variable radius,
- * smooth/hard profile normals, UVs (u around the profile, v along the path) and optional flat end caps.
- * Closed curves wrap the frames so the seam matches. Use it for pipes, ropes, rails, planks, roots and rings.
+ * Carries a 2D cross-section along a 3D path and returns the resulting tube or bar with normals and UVs
+ * (`u` around the cross-section, `v` along the path). Rotation-minimising frames keep the cross-section
+ * from spinning as the path bends: on a path that is not vertical its first axis starts out pointing up
+ * (+Y), and `twist` adds a deliberate turn. Open paths get flat end caps unless `caps` is `false`, and a
+ * closed curve joins up with no seam. Throws a `RangeError` for a path of fewer than two points or no
+ * length, a profile of fewer than three points, a negative or non-finite radius, or `steps` below 1.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { catmullRomCurve, sweepGeometry } from "@aura3d/engine/procedural";
+ *
+ * // A round pipe through three points.
+ * const pipe = sweepGeometry({ path: [[0, 0, 0], [2, 1, 0], [4, 0, 1]], steps: 48, radius: 0.15 });
+ * // A plank 2 long, 0.06 thick (Y) and 0.2 wide (Z): a rectangle along a straight path needs one step.
+ * const plank = sweepGeometry({ path: [[-1, 0, 0], [1, 0, 0]], steps: 1, profile: [[-0.03, -0.1], [0.03, -0.1], [0.03, 0.1], [-0.03, 0.1]] });
+ * // A closed hoop.
+ * const hoop = sweepGeometry({ path: catmullRomCurve([[2, 0, 0], [0, 0, 2], [-2, 0, 0], [0, 0, -2]], { closed: true }), steps: 72, radius: 0.1 });
+ * const node = geometry.custom(pipe, { material: material.metal({ color: "#b87333", roughness: 0.4 }) });
  */
 export function sweepGeometry(options: SweepOptions): ProceduralGeometry {
   const curve: ProceduralCurve3 = Array.isArray(options.path) ? catmullRomCurve(options.path as readonly ProceduralVec3[]) : (options.path as ProceduralCurve3);

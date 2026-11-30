@@ -5,6 +5,7 @@
  */
 import type { HudDocument, HudElement } from "../dom.js";
 
+/** One of the nine slots of the HUD's 3 by 3 grid. Widgets in the same slot stack vertically. */
 export type HudAnchor =
   | "top-left"
   | "top"
@@ -16,10 +17,18 @@ export type HudAnchor =
   | "bottom"
   | "bottom-right";
 
+/** The fields every HUD widget spec has. */
 export interface HudWidgetBase {
+  /** Unique name; `hud.set(id, value)` addresses the widget by it. */
   readonly id: string;
+  /** Slot the widget sits in on desktop layouts. */
   readonly anchor: HudAnchor;
+  /**
+   * Slot to move to on small screens (portrait up to 480 px wide, or landscape up to 500 px tall), or `"hidden"` to
+   * drop the widget there.
+   */
   readonly mobileAnchor?: HudAnchor | "hidden";
+  /** Small caption shown above the value. */
   readonly label?: string;
 }
 
@@ -30,6 +39,12 @@ export type HudTextSpec = HudWidgetBase & { readonly kind: "combo" | "lives" | "
 export type HudMinimapSpec = HudWidgetBase & { readonly kind: "minimap"; readonly size: number; readonly bounds: readonly [number, number, number, number] };
 export type HudIndicatorSpec = HudWidgetBase & { readonly kind: "indicator"; readonly target: () => readonly [number, number] | null };
 
+/**
+ * A HUD widget description; `kind` selects the widget and its extra fields. `score` rolls a number up over `rollMs`
+ * (default 300); `timer` shows `m:ss.t` from a value in seconds; `meter` is a bar from 0 to `max` (default 1) with
+ * an optional trailing ghost; `combo`, `lives`, `objective`, `speedometer` and `prompt` take no extra fields;
+ * `minimap` needs `size` (pixels) and world `bounds`; `indicator` needs a `target` function.
+ */
 export type HudWidgetSpec =
   | HudScoreSpec
   | HudTimerSpec
@@ -38,10 +53,18 @@ export type HudWidgetSpec =
   | HudMinimapSpec
   | HudIndicatorSpec;
 
+/**
+ * What `hud.set` accepts: a number for scores, timers (seconds), meters, combos, lives and speed; a string for
+ * text widgets (and to show a score verbatim); `false` or `""` to hide a text widget; an `[x, y]` pair for a minimap
+ * (world X and Z) or an indicator (normalised screen position, 0..1).
+ */
 export type HudValue = number | string | boolean | readonly [number, number];
 
+/** One built widget: its element and the functions the HUD calls to update it. Returned by {@link createWidget}. */
 export interface HudWidgetInstance {
+  /** The spec the widget was built from. */
   readonly spec: HudWidgetSpec;
+  /** The widget's root element. Not attached to the page until you append it. */
   readonly el: HudElement;
   /** Apply a new target value immediately (queues into the write phase). */
   apply(value: HudValue): void;
@@ -76,6 +99,23 @@ function fmtClock(seconds: number, mode: "countdown" | "stopwatch"): string {
   return `${m}:${Math.floor(rest).toString().padStart(2, "0")}.${tenth}`;
 }
 
+/**
+ * Builds the DOM for one HUD widget and returns it with its update functions. The element is not attached
+ * anywhere. `mountHud` calls this for each spec; call it yourself to place a single widget in your own layout,
+ * then call `apply(value)` to set it and `tick(dt)` each frame to run its animation. Throws for an unsupported `kind`.
+ * @example
+ * ```ts
+ * import { createWidget, type HudDocument } from "@aura3d/engine/game";
+ *
+ * const widget = createWidget({ id: "score", kind: "score", anchor: "top-left", label: "Score", rollMs: 400 }, document as unknown as HudDocument);
+ * document.body.appendChild(widget.el as unknown as HTMLElement);
+ * widget.apply(2500);
+ * function frame(dt: number): void {
+ *   widget.tick(dt); // rolls the shown number toward 2500
+ * }
+ * frame(1 / 60);
+ * ```
+ */
 export function createWidget(spec: HudWidgetSpec, doc: HudDocument): HudWidgetInstance {
   switch (spec.kind) {
     case "score": return scoreWidget(spec, doc);

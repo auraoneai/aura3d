@@ -50,25 +50,42 @@ export interface AnimationMotionQualityThresholds {
   readonly maxGlobalOnlyFrameRatio: number;
 }
 
+/**
+ * The motion analysis of one segment of an episode: how many sampled frames it has, how often the frame hash changed,
+ * which region kinds and characters moved, and whether the motion is only whole-frame motion.
+ */
 export interface AnimationMotionSegmentReport {
   readonly id: PromptAnimationId;
   readonly shotId?: PromptAnimationId | undefined;
   readonly kind: AnimationMotionSegmentKind;
   readonly startFrame: number;
   readonly endFrame: number;
+  /** Sampled frames whose frame number lies in `startFrame..endFrame`, both inclusive. */
   readonly frameCount: number;
+  /** How many times `frameHash` differs between consecutive sampled frames of the segment. */
   readonly frameHashChanges: number;
   readonly averageGlobalDelta: number;
   readonly averageLocalRegionDelta: number;
+  /** Kinds of visible regions whose `delta` reached `minRegionDelta` in some frame, sorted. */
   readonly movingRegionKinds: readonly AnimationMotionRegionKind[];
   readonly movingCharacterIds: readonly PromptAnimationId[];
+  /** Characters with a visible mouth region whose `mouthDelta` (or `delta`) reached `minMouthDelta`. */
   readonly mouthMotionCharacterIds: readonly PromptAnimationId[];
+  /**
+   * Share of the segment's frames (0 to 1) where the whole frame changed but no visible region did. 1 when the
+   * segment has no frames.
+   */
   readonly globalOnlyFrameRatio: number;
   readonly cameraMoveExpected: boolean;
+  /** True when the segment raised no error issue. */
   readonly pass: boolean;
   readonly issues: readonly PromptAnimationValidationIssue[];
 }
 
+/**
+ * The result of `createAnimationMotionQualityReport`: whether the sampled frames of an episode show independent
+ * character or object motion and not a still image that is only panned or zoomed.
+ */
 export interface AnimationMotionQualityReport {
   readonly artifact: "animation-motion-quality";
   readonly schemaVersion: typeof animationMotionQualitySchemaVersion;
@@ -78,19 +95,37 @@ export interface AnimationMotionQualityReport {
   readonly frameRate: PromptAnimationFrameRate;
   readonly frameCount: number;
   readonly status: AnimationMotionQualityStatus;
+  /** The thresholds used, after merging the input overrides into the defaults. */
   readonly thresholds: AnimationMotionQualityThresholds;
   readonly frameHashChanges: number;
+  /** True when every segment exceeds `maxGlobalOnlyFrameRatio`, which fails the report. */
   readonly globalOnlyMotion: boolean;
   readonly segments: readonly AnimationMotionSegmentReport[];
   readonly issues: readonly PromptAnimationValidationIssue[];
 }
 
+/**
+ * Input of `createAnimationMotionQualityReport`: frame samples you measured from rendered frames, and the timeline
+ * segments to judge them by.
+ */
 export interface CreateAnimationMotionQualityReportInput {
   readonly episodeId: PromptAnimationId;
   readonly frameRate: PromptAnimationFrameRate;
+  /**
+   * One sample per captured frame, in any order. `globalDelta` and the region `delta` values are change amounts you
+   * measured against the previous frame; they are compared with the thresholds as given.
+   */
   readonly frames: readonly AnimationMotionFrameSample[];
+  /**
+   * Frame ranges to judge. A `"dialogue"` segment needs mouth motion; `"dialogue"` and `"action"` segments need at
+   * least two moving region kinds.
+   */
   readonly segments: readonly AnimationMotionSegmentInput[];
   readonly generatedAt?: string | undefined;
+  /**
+   * Overrides for single thresholds. Defaults: 2 frame-hash changes, global delta 0.01, region delta 0.025, mouth
+   * delta 0.015, 2 independent region kinds, global-only frame ratio at most 0.6.
+   */
   readonly thresholds?: Partial<AnimationMotionQualityThresholds> | undefined;
 }
 
@@ -103,6 +138,25 @@ export const defaultAnimationMotionQualityThresholds: AnimationMotionQualityThre
   maxGlobalOnlyFrameRatio: 0.6
 };
 
+/**
+ * Judges frame samples of a rendered episode for real motion. It fails when there are no frames or segments, when too
+ * few frame hashes change, when a dialogue segment has no mouth motion, when an action or dialogue segment has fewer
+ * than two kinds of moving regions, or when the motion is only whole-frame motion. It reads the numbers you pass and
+ * does not look at pixels. Pure and synchronous.
+ *
+ * @example
+ * import { createAnimationMotionQualityReport } from "@aura3d/engine/devtools";
+ *
+ * const region = (kind: "arm" | "mouth", delta: number) => ({ id: `pip-${kind}`, kind, characterId: "pip", visible: true, delta });
+ * const sample = (frame: number, frameHash: string, arm: number, mouth: number) =>
+ *   ({ frame, time: frame / 30, frameHash, globalDelta: 0.02, regions: [region("arm", arm), region("mouth", mouth)] });
+ * const report = createAnimationMotionQualityReport({
+ *   episodeId: "moon-garden-01", frameRate: 30,
+ *   frames: [sample(0, "a1", 0.08, 0.04), sample(1, "b2", 0.06, 0.03), sample(2, "c3", 0.07, 0.05)],
+ *   segments: [{ id: "shot-1-dialogue", kind: "dialogue", startFrame: 0, endFrame: 2 }]
+ * });
+ * console.log(report.status, report.segments[0]?.movingRegionKinds); // "pass" ["arm", "mouth"]
+ */
 export function createAnimationMotionQualityReport(
   input: CreateAnimationMotionQualityReportInput
 ): AnimationMotionQualityReport {

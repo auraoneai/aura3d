@@ -4,7 +4,7 @@
  * check numeric results of the exact graph the GLSL emitter lowers.
  */
 
-import { TSL_MAX_STATIC_LOOP, TslNode, dimOf, evalOp, parseHexColor, tslError, type TslBlock, type TslBuiltinName, type TslType, type TslValue } from "./ir.js";
+import { TSL_BUILTIN_TYPES, TSL_MAX_STATIC_LOOP, TslNode, componentCount, dimOf, evalOp, isMat, matrixComponents, parseHexColor, tslError, type TslBlock, type TslBuiltinName, type TslType, type TslValue } from "./ir.js";
 
 export interface TslEvalContext {
   readonly positionLocal?: readonly number[];
@@ -18,9 +18,82 @@ export interface TslEvalContext {
   readonly uniforms?: ReadonlyMap<TslNode, number | boolean | readonly number[]>;
   /** Texture sampler for `texture(handle, uv)` nodes (default: opaque white). */
   readonly textures?: (handle: unknown, uv: readonly number[]) => readonly number[];
+  /**
+   * Model-to-world matrix, 16 numbers in column-major order.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.modelWorldMatrix.mul(tsl.vec4(1, 0, 0, 1)), { modelWorldMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1] });
+   */
+  readonly modelWorldMatrix?: readonly number[];
+  /**
+   * Normal matrix of the model (inverse transpose of its upper-left 3 x 3), 9 numbers in column-major order.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.modelNormalMatrix.mul(tsl.vec3(0, 1, 0)), { modelNormalMatrix: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
+   */
+  readonly modelNormalMatrix?: readonly number[];
+  /**
+   * World-to-view matrix of the camera, 16 numbers in column-major order.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.cameraViewMatrix.mul(tsl.vec4(0, 0, 0, 1)), { cameraViewMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -4, 1] });
+   */
+  readonly cameraViewMatrix?: readonly number[];
+  /**
+   * Projection matrix of the camera, 16 numbers in column-major order.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.cameraProjectionMatrix.determinant(), { cameraProjectionMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] });
+   */
+  readonly cameraProjectionMatrix?: readonly number[];
+  /**
+   * Second UV set at the evaluation point.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.uv(1), { uv1: [0.25, 0.75] });
+   */
+  readonly uv1?: readonly number[];
+  /**
+   * Vertex colour (red, green, blue, alpha) at the evaluation point.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.vertexColor().rgb, { vertexColor: [1, 0.5, 0, 1] });
+   */
+  readonly vertexColor?: readonly number[];
+  /**
+   * Position of the fragment in pixels from the top-left corner of the frame (y down), at the pixel centre.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.screenUV, { screenCoordinate: [32, 96], screenSize: [128, 128] });
+   */
+  readonly screenCoordinate?: readonly number[];
+  /**
+   * Size of the frame in pixels.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.screenSize, { screenSize: [1280, 720] });
+   */
+  readonly screenSize?: readonly number[];
+  /**
+   * Whether the fragment belongs to a front-facing triangle.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.evaluate(tsl.faceDirection, { frontFacing: false });
+   */
+  readonly frontFacing?: boolean;
 }
 
 const MAX_STEPS = 200_000;
+const builtinType = (name: TslBuiltinName): TslType => TSL_BUILTIN_TYPES[name];
 
 function uniformValue(node: TslNode, override: number | boolean | readonly number[] | undefined): readonly number[] {
   const raw = override ?? (node.data.k === "uniform" ? node.data.value : undefined);
@@ -38,7 +111,12 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
   const builtin = (name: TslBuiltinName): readonly number[] => {
     const value = context[name];
     if (value === undefined) return tslError("invalid-tsl-graph", `evaluateTsl context is missing "${name}"`);
-    return typeof value === "number" ? [value] : value;
+    const list = typeof value === "number" ? [value] : typeof value === "boolean" ? [value ? 1 : 0] : value;
+    // A matrix of the wrong size would silently read the wrong cells.
+    if (isMat(builtinType(name)) && list.length !== componentCount(builtinType(name))) {
+      return tslError("invalid-tsl-graph", `evaluateTsl context "${name}" needs ${componentCount(builtinType(name))} number(s), got ${list.length}`);
+    }
+    return list;
   };
 
   const run = (block: TslBlock): void => {
@@ -84,7 +162,11 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
       case "const": return { type: n.type, value: d.value };
       case "builtin": return { type: n.type, value: builtin(d.name) };
       case "uniform": return { type: n.type, value: uniformValue(n, context.uniforms?.get(n)) };
-      case "op": return { type: n.type, value: evalOp(d.op, d.args.map(value), n.type) };
+      case "op":
+        if (d.op === "dFdx" || d.op === "dFdy" || d.op === "fwidth") {
+          return tslError("invalid-tsl-graph", `${d.op}() is a screen-space derivative: it depends on neighbouring pixels and has no value at a single evaluation point`);
+        }
+        return { type: n.type, value: evalOp(d.op, d.args.map(value), n.type) };
       case "swizzle": {
         const src = value(d.src).value;
         return { type: n.type, value: [...d.comps].map((c) => src[("xyzw").indexOf(c)]!) };
@@ -94,6 +176,8 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
         const need = dimOf(n.type);
         return { type: n.type, value: flat.length === 1 && need > 1 ? Array.from({ length: need }, () => flat[0]!) : flat };
       }
+      case "matrix": return { type: n.type, value: matrixComponents(n.type, d.form, d.args.map(value)) };
+      case "varying": return value(d.src);
       case "texture": {
         const handle = d.sampler.data.k === "uniform" ? d.sampler.data.value : undefined;
         const sample = context.textures?.(handle, value(d.uv).value) ?? [1, 1, 1, 1];

@@ -1,0 +1,600 @@
+import type {
+  A3DXRHandedness, A3DXRInputSourceLike, WebXRControllerSample, WebXRFrameSample, WebXRHandSample
+} from "@aura3d/input";
+import type { AuraQuat } from "../../contracts/sceneGraph.js";
+import { group } from "../nodes/groups.js";
+import { primitives } from "../nodes/primitives.js";
+import type { AuraNodeBuilder } from "../nodes/builder.js";
+import type { AuraColor, AuraRuntimeNodeHandle, AuraSceneNode } from "../nodes/types.js";
+import type { AuraXRRuntime } from "./types.js";
+
+/**
+ * The 25 hand joints of the WebXR Hand Input specification, in specification order.
+ * Also available as `xr.handJointNames`.
+ *
+ * @example
+ * import { xr } from "@aura3d/engine";
+ *
+ * console.log(xr.handJointNames.length, xr.handJointNames[0]); // 25 "wrist"
+ */
+export const XR_HAND_JOINT_NAMES = [
+  "wrist",
+  "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip",
+  "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip",
+  "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip",
+  "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip",
+  "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"
+] as const;
+
+/**
+ * One of the 25 WebXR hand joint names, for example `"index-finger-tip"`.
+ *
+ * @example
+ * import type { AuraXRHandJointName } from "@aura3d/engine";
+ *
+ * const fingertips: AuraXRHandJointName[] = ["thumb-tip", "index-finger-tip", "middle-finger-tip", "ring-finger-tip", "pinky-finger-tip"];
+ */
+export type AuraXRHandJointName = typeof XR_HAND_JOINT_NAMES[number];
+
+/**
+ * The part of a node registry the rig needs. `app.nodes` satisfies it.
+ *
+ * @example
+ * import { createAuraApp, scene, type AuraXRNodeRegistryLike } from "@aura3d/engine";
+ *
+ * const registry: AuraXRNodeRegistryLike = createAuraApp(document.querySelector("canvas")!, { scene: scene() }).nodes;
+ */
+export interface AuraXRNodeRegistryLike {
+  add?(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): AuraRuntimeNodeHandle;
+  remove?(idOrHandle: string | AuraRuntimeNodeHandle): boolean;
+}
+
+/**
+ * What an input slot reports when its source connects, disconnects, or presses.
+ *
+ * @example
+ * import { createAuraApp, scene, xr } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * xr.inputRig({ nodes: app.nodes, runtime: app.xr }).slot(0).on("selectstart", (event) => {
+ *   console.log(event.index, event.handedness, event.controller?.primaryValue);
+ * });
+ */
+export interface AuraXRInputEvent {
+  /** Slot index: the position of the input source in the session's list. */
+  readonly index: number;
+  readonly handedness: A3DXRHandedness;
+  /** The latest sampled controller of this slot; undefined when the event arrives before any frame sampled it. */
+  readonly controller?: WebXRControllerSample;
+  /** The browser's XRInputSource, when the event came from the session. */
+  readonly inputSource?: A3DXRInputSourceLike;
+}
+
+/**
+ * Events of one input slot. `select` and `squeeze` events are the session's
+ * own; `pinchstart` and `pinchend` are derived from the hand joints.
+ *
+ * @example
+ * import { createAuraApp, scene, xr } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * const slot = xr.inputRig({ nodes: app.nodes, runtime: app.xr }).slot(0);
+ * slot.on("connected", ({ handedness }) => console.log("connected", handedness));
+ * slot.on("squeezestart", () => console.log("grab"));
+ * slot.on("pinchend", () => console.log("release"));
+ */
+export interface AuraXRInputSlotEventMap {
+  readonly connected: AuraXRInputEvent;
+  readonly disconnected: AuraXRInputEvent;
+  readonly select: AuraXRInputEvent;
+  readonly selectstart: AuraXRInputEvent;
+  readonly selectend: AuraXRInputEvent;
+  readonly squeeze: AuraXRInputEvent;
+  readonly squeezestart: AuraXRInputEvent;
+  readonly squeezeend: AuraXRInputEvent;
+  /** Thumb tip and index finger tip came within the pinch distance. */
+  readonly pinchstart: AuraXRInputEvent;
+  /** Thumb tip and index finger tip moved apart again. */
+  readonly pinchend: AuraXRInputEvent;
+}
+
+/**
+ * Choices for the default controller model.
+ *
+ * @example
+ * import { createAuraApp, scene, xr } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * xr.inputRig({ nodes: app.nodes, runtime: app.xr, controllerModels: { color: "#3b82f6" } });
+ */
+export interface AuraXRControllerModelOptions {
+  readonly color?: AuraColor;
+}
+
+/**
+ * Choices for the default pointer ray.
+ *
+ * @example
+ * import { createAuraApp, scene, xr } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * xr.inputRig({ nodes: app.nodes, runtime: app.xr, pointers: { length: 2, color: "#22d3ee" } });
+ */
+export interface AuraXRPointerOptions {
+  /** Length in metres. Defaults to 5. */
+  readonly length?: number;
+  readonly color?: AuraColor;
+}
+
+/**
+ * Choices for the default hand model.
+ *
+ * @example
+ * import { createAuraApp, scene, xr } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * xr.inputRig({ nodes: app.nodes, runtime: app.xr, handModels: { color: "#f5d0b5", fallbackJointRadius: 0.01 } });
+ */
+export interface AuraXRHandModelOptions {
+  readonly color?: AuraColor;
+  /** Sphere radius used for a joint whose radius the device does not report. Defaults to 0.008 metres. */
+  readonly fallbackJointRadius?: number;
+}
+
+/**
+ * Options of `createXRInputRig` (`xr.inputRig`).
+ *
+ * @example
+ * import { createAuraApp, scene, xr, type AuraXRInputRigOptions } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * const options: AuraXRInputRigOptions = { nodes: app.nodes, runtime: app.xr, slots: 2, pointers: true, pinchDistance: 0.02 };
+ * xr.inputRig(options);
+ */
+export interface AuraXRInputRigOptions {
+  /** Where the nodes are created. Pass `app.nodes`. */
+  readonly nodes: AuraXRNodeRegistryLike;
+  /** Subscribe to this runtime's frames and input events. Pass `app.xr`. Without it, call `update(sample)` yourself. */
+  readonly runtime?: AuraXRRuntime;
+  /** Prefix of every node id the rig creates. Defaults to `"xr-input"`; use distinct prefixes for two rigs on one registry. */
+  readonly idPrefix?: string;
+  /** Number of input slots created up front. Defaults to 2; more are added when the session reports more sources. */
+  readonly slots?: number;
+  /**
+   * Put a procedural controller model (handle, head and trigger, built from
+   * primitives) under each grip node. It is a generic shape, not the model of
+   * the user's actual device. Defaults to false.
+   */
+  readonly controllerModels?: boolean | AuraXRControllerModelOptions;
+  /** Put a thin ray along -Z under each target-ray node. Defaults to false. */
+  readonly pointers?: boolean | AuraXRPointerOptions;
+  /** Put a sphere on every hand joint, sized by the joint's reported radius. Defaults to false. */
+  readonly handModels?: boolean | AuraXRHandModelOptions;
+  /** Distance in metres between thumb tip and index finger tip below which a pinch starts. Defaults to 0.015. */
+  readonly pinchDistance?: number;
+}
+
+/**
+ * One tracked input: a controller, a hand, or both. Its nodes are ordinary
+ * runtime node handles, so anything can be parented to them.
+ *
+ * @example
+ * import { createAuraApp, scene, xr } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * const slot = xr.inputRig({ nodes: app.nodes, runtime: app.xr }).slot(0);
+ * app.onFrame(() => {
+ *   if (slot.targetRayTracked) console.log("pointing from", slot.targetRay.getWorldPosition());
+ *   if (slot.handTracked) console.log("index tip at", slot.joint("index-finger-tip").getWorldPosition());
+ * });
+ */
+export interface AuraXRInputSlot {
+  readonly index: number;
+  /** True while an input source occupies this slot. */
+  readonly connected: boolean;
+  readonly handedness: A3DXRHandedness;
+  /** The latest sampled controller of this slot. */
+  readonly controller: WebXRControllerSample | undefined;
+  /** Follows the grip pose: where the user holds the controller. Parent held objects here. Hidden while untracked. */
+  readonly grip: AuraRuntimeNodeHandle;
+  /** Follows the target-ray pose: origin at the pointing origin, pointing along local -Z. Hidden while untracked. */
+  readonly targetRay: AuraRuntimeNodeHandle;
+  /** Parent of the 25 joint nodes of this slot's hand. Hidden while no hand is tracked. */
+  readonly hand: AuraRuntimeNodeHandle;
+  /** True while the grip node shows a pose from the current frame. */
+  readonly gripTracked: boolean;
+  /** True while the target-ray node shows a pose from the current frame. */
+  readonly targetRayTracked: boolean;
+  /** True while the hand of this slot is tracked. */
+  readonly handTracked: boolean;
+  /** True between `pinchstart` and `pinchend`. */
+  readonly pinching: boolean;
+  /** The node that follows one hand joint. Its local scale is 1; `jointRadius` gives the joint's size. */
+  joint(name: AuraXRHandJointName): AuraRuntimeNodeHandle;
+  /** The radius in metres the device reported for a joint, or 0 when unknown. */
+  jointRadius(name: AuraXRHandJointName): number;
+  /** Listen to this slot. Returns a function that removes the listener. */
+  on<K extends keyof AuraXRInputSlotEventMap>(event: K, listener: (payload: AuraXRInputSlotEventMap[K]) => void): () => void;
+}
+
+/**
+ * Returned by `createXRInputRig` (`xr.inputRig`).
+ *
+ * @example
+ * import { createAuraApp, scene, xr } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * const rig = xr.inputRig({ nodes: app.nodes, runtime: app.xr });
+ * const right = rig.byHandedness("right"); // undefined until a right-hand source connects
+ * console.log(rig.slots.length, right?.connected);
+ * rig.dispose(); // removes the rig's nodes
+ */
+export interface AuraXRInputRig {
+  /** Every slot, connected or not. */
+  readonly slots: readonly AuraXRInputSlot[];
+  /** The slot at `index`, created on demand. */
+  slot(index: number): AuraXRInputSlot;
+  /** The connected slot of the left or right hand, if any. */
+  byHandedness(handedness: "left" | "right"): AuraXRInputSlot | undefined;
+  /** Move the nodes to the poses of a frame sample. Called for you when `runtime` was given. */
+  update(sample: WebXRFrameSample): void;
+  /** Disconnect every slot and hide its nodes; the nodes stay in the scene for the next session. */
+  clear(): void;
+  /** Remove the rig's nodes from the registry and stop listening. */
+  dispose(): void;
+}
+
+type SlotListener = (payload: AuraXRInputEvent) => void;
+
+interface SlotState {
+  readonly index: number;
+  readonly grip: AuraRuntimeNodeHandle;
+  readonly targetRay: AuraRuntimeNodeHandle;
+  readonly hand: AuraRuntimeNodeHandle;
+  readonly joints: Map<AuraXRHandJointName, AuraRuntimeNodeHandle>;
+  readonly jointRadii: Map<AuraXRHandJointName, number>;
+  readonly jointMeshes: Map<AuraXRHandJointName, AuraRuntimeNodeHandle>;
+  readonly gripExtras: AuraRuntimeNodeHandle[];
+  readonly rayExtras: AuraRuntimeNodeHandle[];
+  readonly listeners: Map<string, Set<SlotListener>>;
+  sourceId: number | undefined;
+  handedness: A3DXRHandedness;
+  controller: WebXRControllerSample | undefined;
+  gripTracked: boolean;
+  targetRayTracked: boolean;
+  handTracked: boolean;
+  pinching: boolean;
+  readonly api: AuraXRInputSlot;
+}
+
+const SESSION_EVENTS = ["select", "selectstart", "selectend", "squeeze", "squeezestart", "squeezeend"] as const;
+
+/**
+ * Create scene nodes that follow the XR input sources: for each controller a
+ * grip node and a target-ray node, and for each tracked hand 25 joint nodes.
+ * This is what three.js exposes as `renderer.xr.getControllerGrip(i)`,
+ * `getController(i)` and `getHand(i)`.
+ *
+ * The nodes are created once and reused. A slot's nodes are hidden while its
+ * source is absent or untracked, so a model parented to a grip disappears
+ * when the controller is put down and reappears when it is picked up.
+ * Positions are in metres in the session's reference space, which the scene
+ * treats as world space.
+ *
+ * Tested with a simulated session that feeds poses; not verified on a headset.
+ *
+ * @example
+ * import { createAuraApp, primitives, scene, xr } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+ * const rig = xr.inputRig({ nodes: app.nodes, runtime: app.xr, controllerModels: true, pointers: true, handModels: true });
+ *
+ * // Hold a sword in the right hand: parent it to that slot's grip node.
+ * app.nodes.add?.(primitives.box({ name: "sword", scale: [0.03, 0.03, 0.8] }).runtime({ id: "sword" }), { parent: rig.slot(1).grip.id });
+ *
+ * rig.slot(1).on("selectstart", ({ controller }) => console.log("trigger pressed", controller?.handedness));
+ * rig.slot(0).on("pinchstart", () => console.log("left hand pinched"));
+ * await app.xr?.enter("immersive-vr", { optionalFeatures: ["hand-tracking"] });
+ */
+export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig {
+  const registry = options.nodes;
+  if (!registry || typeof registry.add !== "function") {
+    throw new TypeError("createXRInputRig needs a node registry that can add nodes; pass app.nodes.");
+  }
+  const add = registry.add.bind(registry);
+  const prefix = options.idPrefix ?? "xr-input";
+  const pinchDistance = options.pinchDistance ?? 0.015;
+  if (!Number.isFinite(pinchDistance) || pinchDistance <= 0) throw new RangeError("XR pinch distance must be a positive number of metres.");
+  const initialSlots = options.slots ?? 2;
+  if (!Number.isInteger(initialSlots) || initialSlots < 0) throw new RangeError("XR input rig slot count must be a non-negative integer.");
+  const controllerModel = options.controllerModels === true ? {} : options.controllerModels || undefined;
+  const pointer = options.pointers === true ? {} : options.pointers || undefined;
+  const handModel = options.handModels === true ? {} : options.handModels || undefined;
+  const fallbackRadius = handModel?.fallbackJointRadius ?? 0.008;
+
+  const slots: SlotState[] = [];
+  const rootIds: string[] = [];
+  let disposed = false;
+
+  const hidden = (id: string, name: string, parent?: string): AuraRuntimeNodeHandle => {
+    const handle = add(group(name, []).runtime({ id }), parent ? { parent } : undefined);
+    handle.setVisible(false);
+    return handle;
+  };
+
+  const createSlot = (index: number): SlotState => {
+    const base = `${prefix}/${index}`;
+    const grip = hidden(`${base}/grip`, `xr grip ${index}`);
+    const targetRay = hidden(`${base}/target-ray`, `xr target ray ${index}`);
+    const hand = hidden(`${base}/hand`, `xr hand ${index}`);
+    rootIds.push(grip.id, targetRay.id, hand.id);
+    const joints = new Map<AuraXRHandJointName, AuraRuntimeNodeHandle>();
+    const jointMeshes = new Map<AuraXRHandJointName, AuraRuntimeNodeHandle>();
+    for (const name of XR_HAND_JOINT_NAMES) {
+      const joint = hidden(`${base}/hand/${name}`, `xr ${name} ${index}`, hand.id);
+      joints.set(name, joint);
+      if (handModel) {
+        const mesh = add(primitives.sphere({
+          name: `xr ${name} model ${index}`, scale: fallbackRadius * 2, castShadow: false,
+          material: { color: handModel.color ?? "#e8c4a8", roughness: 0.7 }
+        }).runtime({ id: `${base}/hand/${name}/model` }), { parent: joint.id });
+        mesh.setVisible(false);
+        jointMeshes.set(name, mesh);
+      }
+    }
+    const gripExtras: AuraRuntimeNodeHandle[] = [];
+    if (controllerModel) {
+      const material = { color: controllerModel.color ?? "#2c2f36", roughness: 0.6 };
+      // A generic controller in grip space: the handle lies along the grip axis, the head and trigger sit in front (-Z).
+      gripExtras.push(
+        add(primitives.cylinder({ name: `xr controller handle ${index}`, scale: [0.034, 0.1, 0.034], rotation: [Math.PI / 2, 0, 0], position: [0, 0, 0.03], castShadow: false, material })
+          .runtime({ id: `${base}/grip/model/handle` }), { parent: grip.id }),
+        add(primitives.sphere({ name: `xr controller head ${index}`, scale: [0.05, 0.036, 0.05], position: [0, 0.01, -0.035], castShadow: false, material })
+          .runtime({ id: `${base}/grip/model/head` }), { parent: grip.id }),
+        add(primitives.box({ name: `xr controller trigger ${index}`, scale: [0.012, 0.022, 0.02], position: [0, -0.016, -0.045], castShadow: false, material })
+          .runtime({ id: `${base}/grip/model/trigger` }), { parent: grip.id })
+      );
+      for (const extra of gripExtras) extra.setVisible(false);
+    }
+    const rayExtras: AuraRuntimeNodeHandle[] = [];
+    if (pointer) {
+      const length = pointer.length ?? 5;
+      if (!Number.isFinite(length) || length <= 0) throw new RangeError("XR pointer length must be a positive number of metres.");
+      // A unit box spans -0.5 to 0.5: scaled to `length` and moved half its length forward, it runs from the origin along -Z.
+      const ray = add(primitives.box({
+        name: `xr pointer ${index}`, scale: [0.002, 0.002, length], position: [0, 0, -length / 2], castShadow: false, receiveShadow: false,
+        material: { color: pointer.color ?? "#ffffff", emissive: pointer.color ?? "#ffffff", emissiveIntensity: 1 }
+      }).runtime({ id: `${base}/target-ray/pointer` }), { parent: targetRay.id });
+      ray.setVisible(false);
+      rayExtras.push(ray);
+    }
+    const state: SlotState = {
+      index, grip, targetRay, hand, joints, jointRadii: new Map(), jointMeshes, gripExtras, rayExtras, listeners: new Map(),
+      sourceId: undefined, handedness: "none", controller: undefined,
+      gripTracked: false, targetRayTracked: false, handTracked: false, pinching: false,
+      api: undefined as unknown as AuraXRInputSlot
+    };
+    (state as { api: AuraXRInputSlot }).api = {
+      index,
+      get connected() { return state.sourceId !== undefined; },
+      get handedness() { return state.handedness; },
+      get controller() { return state.controller; },
+      grip, targetRay, hand,
+      get gripTracked() { return state.gripTracked; },
+      get targetRayTracked() { return state.targetRayTracked; },
+      get handTracked() { return state.handTracked; },
+      get pinching() { return state.pinching; },
+      joint(name) {
+        const joint = joints.get(name);
+        if (!joint) throw new RangeError(`Unknown XR hand joint "${String(name)}".`);
+        return joint;
+      },
+      jointRadius(name) { return state.jointRadii.get(name) ?? 0; },
+      on(event, listener) {
+        const set = state.listeners.get(event) ?? new Set<SlotListener>();
+        set.add(listener as SlotListener);
+        state.listeners.set(event, set);
+        return () => { set.delete(listener as SlotListener); };
+      }
+    };
+    return state;
+  };
+
+  const ensureSlot = (index: number): SlotState => {
+    if (!Number.isInteger(index) || index < 0) throw new RangeError("XR input slot index must be a non-negative integer.");
+    if (disposed) throw new Error("The XR input rig was disposed.");
+    while (slots.length <= index) slots.push(createSlot(slots.length));
+    return slots[index]!;
+  };
+
+  const emit = (slot: SlotState, event: string, inputSource?: A3DXRInputSourceLike): void => {
+    const payload: AuraXRInputEvent = {
+      index: slot.index, handedness: slot.handedness,
+      ...(slot.controller ? { controller: slot.controller } : {}),
+      ...(inputSource ? { inputSource } : {})
+    };
+    for (const listener of [...(slot.listeners.get(event) ?? [])]) {
+      try { listener(payload); } catch { /* one listener must not stop the others or the frame */ }
+    }
+  };
+
+  const show = (handles: readonly AuraRuntimeNodeHandle[], visible: boolean): void => {
+    for (const handle of handles) if (handle.visible !== visible) handle.setVisible(visible);
+  };
+
+  /** Write a rigid pose given as a column-major 4x4 matrix onto a node. Returns false when the matrix is unusable. */
+  const applyMatrix = (handle: AuraRuntimeNodeHandle, matrix: readonly number[] | null): boolean => {
+    if (!matrix) return false;
+    const rotation = quaternionToEulerZYX(quaternionFromRotationMatrix(matrix));
+    handle.setTransform({ position: [matrix[12]!, matrix[13]!, matrix[14]!], rotation });
+    return true;
+  };
+
+  const hideSlot = (slot: SlotState): void => {
+    slot.gripTracked = false;
+    slot.targetRayTracked = false;
+    slot.handTracked = false;
+    show([slot.grip, slot.targetRay, slot.hand, ...slot.gripExtras, ...slot.rayExtras, ...slot.joints.values(), ...slot.jointMeshes.values()], false);
+  };
+
+  const disconnect = (slot: SlotState): void => {
+    if (slot.sourceId === undefined) return;
+    if (slot.pinching) { slot.pinching = false; emit(slot, "pinchend"); }
+    hideSlot(slot);
+    emit(slot, "disconnected");
+    slot.sourceId = undefined;
+    slot.controller = undefined;
+    slot.handedness = "none";
+    slot.jointRadii.clear();
+  };
+
+  const updateHand = (slot: SlotState, hand: WebXRHandSample | undefined): void => {
+    const tracked = hand !== undefined && hand.tracked;
+    slot.handTracked = tracked;
+    show([slot.hand], tracked);
+    for (const name of XR_HAND_JOINT_NAMES) {
+      const node = slot.joints.get(name)!;
+      const mesh = slot.jointMeshes.get(name);
+      const sample = tracked ? hand.joints[name] : undefined;
+      if (!sample || !sample.position) {
+        show(mesh ? [node, mesh] : [node], false);
+        slot.jointRadii.delete(name);
+        continue;
+      }
+      node.setTransform({
+        position: sample.position,
+        ...(sample.orientation ? { rotation: quaternionToEulerZYX(normalizedQuaternion(sample.orientation)) } : {})
+      });
+      slot.jointRadii.set(name, sample.radius);
+      show([node], true);
+      if (mesh) {
+        // A unit sphere has radius 0.5, so a scale of two radii gives the joint's size.
+        mesh.setScale((sample.radius > 0 ? sample.radius : fallbackRadius) * 2);
+        show([mesh], true);
+      }
+    }
+    const thumb = tracked ? hand.joints["thumb-tip"]?.position : undefined;
+    const index = tracked ? hand.joints["index-finger-tip"]?.position : undefined;
+    if (thumb && index) {
+      const distance = Math.hypot(thumb[0] - index[0], thumb[1] - index[1], thumb[2] - index[2]);
+      // Release at a slightly larger distance than the press, so a pinch held at the limit does not flicker.
+      if (!slot.pinching && distance <= pinchDistance) { slot.pinching = true; emit(slot, "pinchstart"); }
+      else if (slot.pinching && distance > pinchDistance * 1.5) { slot.pinching = false; emit(slot, "pinchend"); }
+    } else if (slot.pinching) {
+      slot.pinching = false;
+      emit(slot, "pinchend");
+    }
+  };
+
+  const update = (sample: WebXRFrameSample): void => {
+    if (disposed) return;
+    const hands = new Map<number, WebXRHandSample>();
+    for (const hand of sample.hands) hands.set(hand.id, hand);
+    sample.controllers.forEach((controller, index) => {
+      const slot = ensureSlot(index);
+      // The same slot index can be handed to a different source, for example when hands replace controllers.
+      if (slot.sourceId !== undefined && slot.sourceId !== controller.id) disconnect(slot);
+      const connecting = slot.sourceId === undefined;
+      slot.sourceId = controller.id;
+      slot.handedness = controller.handedness;
+      slot.controller = controller;
+      if (connecting) emit(slot, "connected");
+      slot.gripTracked = applyMatrix(slot.grip, controller.gripMatrix);
+      show([slot.grip, ...slot.gripExtras], slot.gripTracked);
+      slot.targetRayTracked = applyMatrix(slot.targetRay, controller.targetRayMatrix);
+      show([slot.targetRay, ...slot.rayExtras], slot.targetRayTracked);
+      updateHand(slot, hands.get(controller.id));
+    });
+    for (let index = sample.controllers.length; index < slots.length; index += 1) disconnect(slots[index]!);
+  };
+
+  const clear = (): void => {
+    for (const slot of slots) {
+      disconnect(slot);
+      hideSlot(slot);
+    }
+  };
+
+  const removers: (() => void)[] = [];
+  const runtime = options.runtime;
+  if (runtime) {
+    removers.push(runtime.on("frame", ({ sample }) => update(sample)));
+    removers.push(runtime.on("sessionend", () => clear()));
+    // After a reference-space reset every pose is stale until the next frame.
+    removers.push(runtime.on("reset", () => { for (const slot of slots) hideSlot(slot); }));
+    for (const name of SESSION_EVENTS) {
+      removers.push(runtime.on(name, ({ inputSource }) => {
+        if (!inputSource) return;
+        const id = runtime.inputSourceId?.(inputSource);
+        const slot = id === undefined ? undefined : slots.find((candidate) => candidate.sourceId === id);
+        if (slot) emit(slot, name, inputSource);
+      }));
+    }
+  }
+
+  for (let index = 0; index < initialSlots; index += 1) ensureSlot(index);
+
+  return {
+    get slots() { return slots.map((slot) => slot.api); },
+    slot: (index) => ensureSlot(index).api,
+    byHandedness: (handedness) => slots.find((slot) => slot.sourceId !== undefined && slot.handedness === handedness)?.api,
+    update,
+    clear,
+    dispose() {
+      if (disposed) return;
+      clear();
+      disposed = true;
+      for (const remove of removers) remove();
+      for (const slot of slots) slot.listeners.clear();
+      // Removing a root also removes everything parented under it.
+      for (const id of rootIds) registry.remove?.(id);
+      slots.length = 0;
+    }
+  };
+}
+
+/** Rotation of a column-major 4x4 rigid transform as a unit quaternion (x, y, z, w). */
+function quaternionFromRotationMatrix(m: readonly number[]): AuraQuat {
+  const m00 = m[0]!, m10 = m[1]!, m20 = m[2]!;
+  const m01 = m[4]!, m11 = m[5]!, m21 = m[6]!;
+  const m02 = m[8]!, m12 = m[9]!, m22 = m[10]!;
+  const trace = m00 + m11 + m22;
+  let x: number, y: number, z: number, w: number;
+  // Branch on the largest diagonal term so the divisor stays well away from zero.
+  if (trace > 0) {
+    const s = Math.sqrt(trace + 1) * 2;
+    w = s / 4; x = (m21 - m12) / s; y = (m02 - m20) / s; z = (m10 - m01) / s;
+  } else if (m00 > m11 && m00 > m22) {
+    const s = Math.sqrt(1 + m00 - m11 - m22) * 2;
+    w = (m21 - m12) / s; x = s / 4; y = (m01 + m10) / s; z = (m02 + m20) / s;
+  } else if (m11 > m22) {
+    const s = Math.sqrt(1 + m11 - m00 - m22) * 2;
+    w = (m02 - m20) / s; x = (m01 + m10) / s; y = s / 4; z = (m12 + m21) / s;
+  } else {
+    const s = Math.sqrt(1 + m22 - m00 - m11) * 2;
+    w = (m10 - m01) / s; x = (m02 + m20) / s; y = (m12 + m21) / s; z = s / 4;
+  }
+  return normalizedQuaternion([x, y, z, w]);
+}
+
+/**
+ * Euler angles (x, y, z) of a unit quaternion in the engine's default "ZYX"
+ * order, R = Rz * Ry * Rx, which is what a node's `rotation` means. Kept local
+ * so the XR entry does not import the scene compiler for one conversion.
+ */
+function quaternionToEulerZYX(q: AuraQuat): [number, number, number] {
+  const [x, y, z, w] = q;
+  // Entries of the rotation matrix, named row then column.
+  const m11 = 1 - 2 * (y * y + z * z), m12 = 2 * (x * y - z * w);
+  const m21 = 2 * (x * y + z * w), m22 = 1 - 2 * (x * x + z * z);
+  const m31 = 2 * (x * z - y * w), m32 = 2 * (y * z + x * w), m33 = 1 - 2 * (x * x + y * y);
+  const pitch = Math.asin(-Math.min(1, Math.max(-1, m31)));
+  // At +-90 degrees of pitch, x and z turn about the same axis: put the whole turn in z.
+  if (Math.abs(m31) < 0.9999999) return [Math.atan2(m32, m33), pitch, Math.atan2(m21, m11)];
+  return [0, pitch, Math.atan2(-m12, m22)];
+}
+
+function normalizedQuaternion(q: readonly [number, number, number, number]): AuraQuat {
+  const length = Math.hypot(q[0], q[1], q[2], q[3]);
+  return length > 0 && Number.isFinite(length) ? [q[0] / length, q[1] / length, q[2] / length, q[3] / length] : [0, 0, 0, 1];
+}

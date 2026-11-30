@@ -9,8 +9,19 @@ import { cross3, dot3, fbm3, lerp3, norm3, sub3, type RawMesh, type TransformOpt
 // ---------------------------------------------------------------------------
 
 /**
- * Rigid + non-uniform transform (`pos`, Euler XYZ `rot` in radians, `scale`)
- * with inverse-transpose normal transform and automatic negative-determinant winding flip.
+ * Returns a transformed copy of `src`: scaled, then rotated about X, Y and Z (radians), then moved by `pos`.
+ * Normals are corrected for non-uniform scale and renormalised. A mirroring scale (negative determinant)
+ * also reverses the triangle winding so faces keep pointing the same way. `src` is not modified.
+ *
+ * @example
+ * import { bevelBoxMesh, mergeRawMeshesToRaw, transformMesh } from "@aura3d/engine/sculpt";
+ *
+ * const post = bevelBoxMesh(0.2, 2, 0.2);
+ * // Two posts 3 m apart, the right one leaning 5 degrees inward.
+ * const gate = mergeRawMeshesToRaw([
+ *   transformMesh(post, { pos: [-1.5, 1, 0] }),
+ *   transformMesh(post, { pos: [1.5, 1, 0], rot: [0, 0, (5 * Math.PI) / 180] })
+ * ]);
  */
 export function transformMesh(src: RawMesh, opts: TransformOpts = {}): RawMesh {
   const px = opts.pos?.[0] ?? 0;
@@ -75,7 +86,17 @@ export function transformMesh(src: RawMesh, opts: TransformOpts = {}): RawMesh {
   };
 }
 
-/** Splits shared vertices into crisp per-triangle flat normals. */
+/**
+ * Rebuilds the mesh with three unshared vertices per triangle and one face normal per triangle, which gives
+ * hard-edged, faceted shading. The result has `triangleCount * 3` vertices; UVs and vertex colours are copied,
+ * and the `analyticNormals` flag is dropped.
+ *
+ * @example
+ * import { icosphereSmoothMesh, toFlatShaded } from "@aura3d/engine/sculpt";
+ *
+ * const smooth = icosphereSmoothMesh(0.5, 1, 0); // 42 shared vertices, 80 triangles
+ * const lowPolyRock = toFlatShaded(smooth); // 240 vertices, 80 triangles
+ */
 export function toFlatShaded(src: RawMesh): RawMesh {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -139,7 +160,18 @@ function pushTriCCW(out: RawMesh, p0: V3, p1: V3, p2: V3): void {
 // Core Curved, Bevelled, Revolved, Swept & Lofted Surface Builders
 // ---------------------------------------------------------------------------
 
-/** Chamfered 3D box (`wx * wy * wz` centered at origin) with 45-degree specular bevels. */
+/**
+ * Box of size `wx` by `wy` by `wz` centred on the origin, with every edge and corner cut by a flat 45-degree
+ * chamfer of width `bevel` (default `0.03`, clamped to 42% of the smallest half-extent). Faces are flat-shaded.
+ * A `bevel` of `0` returns a plain 12-triangle box; otherwise the box has 44 triangles.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { bevelBoxMesh, mergeRawMeshes } from "@aura3d/engine/sculpt";
+ *
+ * const crate = bevelBoxMesh(1, 0.8, 1.2, 0.04);
+ * const node = geometry.custom(mergeRawMeshes([crate]), { material: material.pbr({ color: "#9c6b3f", roughness: 0.8 }) });
+ */
 export function bevelBoxMesh(wx: number, wy: number, wz: number, bevel = 0.03): RawMesh {
   const hx = Math.max(1e-4, wx * 0.5);
   const hy = Math.max(1e-4, wy * 0.5);
@@ -193,7 +225,19 @@ export function bevelBoxMesh(wx: number, wy: number, wz: number, bevel = 0.03): 
   return out;
 }
 
-/** Revolved lathe surface around `+Y` from bottom-to-top profile `[radius, y][]`. */
+/**
+ * Revolves a profile of `[radius, y]` points around the Y axis in `radialSegments` steps (default `16`,
+ * minimum `3`). List the points from bottom to top so the surface faces outward. A point with radius `0`
+ * closes the surface on the axis; the function adds no caps of its own. Fewer than two points returns an
+ * empty mesh.
+ *
+ * @example
+ * import { latheMesh, taubinSmoothMesh } from "@aura3d/engine/sculpt";
+ *
+ * // A vase 1 unit tall: closed base on the axis, open rim at the top.
+ * const vase = latheMesh([[0, 0], [0.3, 0.05], [0.22, 0.6], [0.28, 0.9], [0.26, 1]], 32);
+ * const softened = taubinSmoothMesh(vase, 2);
+ */
 export function latheMesh(
   profile: readonly V2[],
   radialSegments = 16,
@@ -249,7 +293,22 @@ export function latheMesh(
   return flatShaded ? toFlatShaded(raw) : raw;
 }
 
-/** Swept 3D tube along spine `[x, y, z, radius][]` with parallel-transport frames and end caps. */
+/**
+ * Sweeps a circular tube along a spine of `[x, y, z, radius]` points with parallel-transport frames, so the
+ * radius can change along the length and the ring does not twist; `radialSegments` defaults to `8` (minimum
+ * `3`). Each end gets a flat cap unless its radius is `0.0001` or less, which makes a point. Fewer than two
+ * spine points returns an empty mesh. Unlike the other builders here, the triangles are ordered clockwise
+ * when seen from outside: smooth normals still point outward, but `flatShaded` normals follow the triangle
+ * order and point inward.
+ *
+ * @example
+ * import { catmullRomSpline3, tubeSweepMesh, type V4 } from "@aura3d/engine/sculpt";
+ *
+ * // A tapering branch: sample a curve, then give each sample a radius.
+ * const path = catmullRomSpline3([[0, 0, 0], [0.2, 0.8, 0], [0.7, 1.4, 0.2]], 6);
+ * const spine = path.map((p, i): V4 => [p[0], p[1], p[2], 0.08 * (1 - (0.7 * i) / (path.length - 1))]);
+ * const branch = tubeSweepMesh(spine, 10);
+ */
 export function tubeSweepMesh(
   spine: readonly V4[],
   radialSegments = 8,
@@ -421,8 +480,17 @@ function insetRing2D(ring: readonly V2[], bevel: number): V2[] {
 }
 
 /**
- * Extrudes a 2D polygon (`ccwRing` in XY, convex or concave) across `Z in [-height/2, +height/2]`
- * with optional 45-degree front/back specular bevels.
+ * Extrudes a 2D outline in the XY plane into a solid of thickness `height`, centred on `z = 0`. The outline
+ * may be convex or concave and listed in either direction, but must not cross itself and cannot contain holes.
+ * `bevel` (default `0`, at most 21% of `height`) chamfers the front and back rims. Fewer than three distinct
+ * points returns an empty mesh.
+ *
+ * @example
+ * import { extrudePolygonMesh, transformMesh } from "@aura3d/engine/sculpt";
+ *
+ * // An L-shaped bracket, 0.1 thick, laid flat on the ground.
+ * const outline = [[0, 0], [1, 0], [1, 0.3], [0.3, 0.3], [0.3, 1], [0, 1]] as const;
+ * const bracket = transformMesh(extrudePolygonMesh(outline, 0.1, 0.01), { rot: [-Math.PI / 2, 0, 0] });
  */
 export function extrudePolygonMesh(
   ccwRing: readonly V2[],
@@ -488,8 +556,18 @@ export function extrudePolygonMesh(
 }
 
 /**
- * Lofts an ordered list of equal-count 3D cross-section rings (`sections`) into a smooth
- * hull (fuselages, car bodies, boat hulls, stadium bowls, wings) with automatic outward winding.
+ * Skins a surface through an ordered list of 3D cross-section rings and gives it smooth normals. Every ring
+ * must have as many points as the first, in matching order; a shorter ring throws a `TypeError`. Triangles
+ * are wound to face away from the ring centres whichever way the rings are listed. `capEnds` (default `true`)
+ * closes both ends with a fan; fewer than two rings, or rings of fewer than three points, return an empty mesh.
+ *
+ * @example
+ * import { loftSectionsMesh, type V3 } from "@aura3d/engine/sculpt";
+ *
+ * // A bottle: 16-point circles of changing radius stacked along Y.
+ * const circle = (y: number, r: number): V3[] =>
+ *   Array.from({ length: 16 }, (_, i) => [Math.cos((i / 16) * Math.PI * 2) * r, y, Math.sin((i / 16) * Math.PI * 2) * r]);
+ * const bottle = loftSectionsMesh([circle(0, 0.3), circle(0.6, 0.3), circle(0.8, 0.1), circle(1, 0.1)]);
  */
 export function loftSectionsMesh(
   sections: readonly (readonly V3[])[],
@@ -617,7 +695,19 @@ export function loftSectionsMesh(
   return flatShaded ? toFlatShaded(raw) : raw;
 }
 
-/** Subdivided faceted icosphere with optional deterministic `fbm3` displacement. */
+/**
+ * Flat-shaded sphere made by subdividing an icosahedron: `detail` 0, 1 or 2 gives 20, 80 or 320 triangles
+ * (default `1`). `noiseAmp` above `0` pushes each vertex in or out by up to that fraction of `radius`, using
+ * `fbm3` with `seed`, which turns the sphere into a rock. The same arguments always give the same mesh.
+ *
+ * @example
+ * import { icosphereFacetMesh, transformMesh } from "@aura3d/engine/sculpt";
+ *
+ * // Three different boulders from three seeds.
+ * const boulders = [3, 8, 21].map((seed, i) =>
+ *   transformMesh(icosphereFacetMesh(0.6, 1, 0.25, seed), { pos: [i * 1.5, 0.4, 0], scale: [1, 0.7, 1] })
+ * );
+ */
 export function icosphereFacetMesh(
   radius: number,
   detail: 0 | 1 | 2 = 1,
@@ -676,7 +766,19 @@ export function icosphereFacetMesh(
   return toFlatShaded({ positions, normals, uvs, indices });
 }
 
-/** Smooth-shaded organic icosphere with area-weighted vertex normals and optional upward botanical normal bias. */
+/**
+ * Smooth-shaded sphere with shared vertices: `detail` 0, 1 or 2 gives 12, 42 or 162 vertices (default `2`).
+ * `noiseAmp` (default `0.08`) displaces each vertex by up to that fraction of `radius` using `fbm3` with
+ * `seed`; pass `0` for an exact sphere. `upwardNormalBias` (default `0`) is added to the Y component of every
+ * normal before renormalising, which makes foliage catch more light from above.
+ *
+ * @example
+ * import { icosphereSmoothMesh, paintMeshColors } from "@aura3d/engine/sculpt";
+ *
+ * const pebble = icosphereSmoothMesh(0.12, 2, 0.15, 5);
+ * // A leaf puff: lumpy, lit as if facing the sky, tinted green.
+ * const puff = paintMeshColors(icosphereSmoothMesh(0.8, 1, 0.1, 9, 0.35), "#4f8f3a");
+ */
 export function icosphereSmoothMesh(
   radius: number,
   detail: 0 | 1 | 2 = 2,
@@ -753,6 +855,20 @@ export function icosphereSmoothMesh(
   return { positions, normals, uvs, indices };
 }
 
+/**
+ * Concatenates meshes into one `RawMesh`, offsetting each part's indices; vertices are not welded and nothing
+ * is transformed. If any part has colours, parts without them are filled with opaque white, and the result is
+ * flagged `analyticNormals` when any part is. Use `mergeRawMeshes` when you want a geometry spec for the
+ * scene, and this function when you still need to sculpt, paint or transform the combined mesh.
+ *
+ * @example
+ * import { bevelBoxMesh, latheMesh, mergeRawMeshesToRaw, taubinSmoothMesh, transformMesh } from "@aura3d/engine/sculpt";
+ *
+ * const base = bevelBoxMesh(0.6, 0.1, 0.6);
+ * const stem = transformMesh(latheMesh([[0.05, 0], [0.05, 0.8], [0, 0.8]], 12), { pos: [0, 0.05, 0] });
+ * const lamp = mergeRawMeshesToRaw([base, stem]);
+ * const softened = taubinSmoothMesh(lamp, 1); // still a RawMesh, so it can be processed further
+ */
 export function mergeRawMeshesToRaw(meshes: readonly RawMesh[]): RawMesh {
   const positions: number[] = [];
   const normals: number[] = [];

@@ -30,6 +30,11 @@ export interface CameraProjectionMetadata extends Required<ProjectionOptions> {
 }
 
 export abstract class Camera extends SceneNode {
+  /** A camera looks down its local -Z axis, so `lookAt` and `getWorldDirection` use that axis. */
+  protected override lookAtForward(): "+z" | "-z" {
+    return "-z";
+  }
+
   viewport: CameraViewport = { x: 0, y: 0, width: 1, height: 1 };
   readonly frustumPlanes: PlaneTuple[] = [];
   frustum: Frustum = Frustum.fromMatrix(toMathMat4(identityMat4()));

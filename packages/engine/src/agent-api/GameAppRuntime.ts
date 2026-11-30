@@ -39,10 +39,16 @@ export interface GameAppRuntimeResize {
   readonly pixelRatio: number;
 }
 
+/**
+ * The state of a game app runtime at one moment, read from its `evidence` property and returned by its `start`,
+ * `pause` and `resume` methods: the status, the app's frame counter and accumulated time, how often each lifecycle
+ * method ran, the input controllers it owns, the frame-loop snapshot and the app's own game-runtime evidence.
+ */
 export interface GameAppRuntimeEvidence {
   readonly kind: "aura-game-app-runtime-evidence";
   readonly status: GameAppRuntimeStatus;
   readonly running: boolean;
+  /** True when the runtime is paused or the underlying app reports itself paused. */
   readonly paused: boolean;
   readonly disposed: boolean;
   readonly started: boolean;
@@ -56,6 +62,7 @@ export interface GameAppRuntimeEvidence {
   readonly resizeCount: number;
   readonly disposeCount: number;
   readonly inputControllers: number;
+  /** Input controllers still owned by the runtime; 0 once it is disposed. */
   readonly activeInputControllers: number;
   readonly lastResize?: GameAppRuntimeResize;
   readonly loop: FrameLoopSnapshot;

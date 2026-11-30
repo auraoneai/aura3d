@@ -10,6 +10,8 @@ import { ControlVector3 } from "./NativeControlTypes";
  * when the view direction changed.
  *
  * @example
+ * import { type PointerLockControlsEventType } from "@aura3d/engine/controls";
+ *
  * const type: PointerLockControlsEventType = "lock";
  */
 export type PointerLockControlsEventType = "lock" | "unlock" | "change";
@@ -41,6 +43,10 @@ export class PointerLockControls extends FirstPersonControls {
    * True while the pointer is locked to these controls. Same value as `locked`.
    *
    * @example
+   * import { PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
+   * declare const overlay: { show(): void };
    * if (!controls.isLocked) overlay.show();
    */
   get isLocked(): boolean {
@@ -51,6 +57,9 @@ export class PointerLockControls extends FirstPersonControls {
    * Multiplier on pointer movement: 2 turns twice as far for the same mouse travel. Default 1.
    *
    * @example
+   * import { PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
    * controls.pointerSpeed = 0.5;
    */
   get pointerSpeed(): number { return this.pointerLockDelegate.pointerSpeed; }
@@ -61,6 +70,9 @@ export class PointerLockControls extends FirstPersonControls {
    * look straight up; `Math.PI / 2` stops at the horizon.
    *
    * @example
+   * import { PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
    * controls.minPolarAngle = Math.PI / 4;
    */
   get minPolarAngle(): number { return Math.PI / 2 - this.pointerLockDelegate.maxPitch; }
@@ -71,6 +83,9 @@ export class PointerLockControls extends FirstPersonControls {
    * camera look straight down.
    *
    * @example
+   * import { PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
    * controls.maxPolarAngle = Math.PI * 0.75;
    */
   get maxPolarAngle(): number { return Math.PI / 2 - this.pointerLockDelegate.minPitch; }
@@ -80,6 +95,9 @@ export class PointerLockControls extends FirstPersonControls {
    * The unit vector the camera looks along, in world space.
    *
    * @example
+   * import { PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
    * const aim = controls.getDirection(); // { x: 0, y: 0, z: -1 } before any look
    */
   getDirection(): ControlVector3 {
@@ -93,6 +111,9 @@ export class PointerLockControls extends FirstPersonControls {
    * Moves the camera sideways on the ground plane: positive is to the camera's right.
    *
    * @example
+   * import { PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
    * controls.moveRight(0.5);
    */
   moveRight(distance: number): void {
@@ -103,6 +124,10 @@ export class PointerLockControls extends FirstPersonControls {
    * Subscribes to `lock`, `unlock` or `change`. Returns a function that removes the listener.
    *
    * @example
+   * import { PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
+   * declare const menu: { show(): void };
    * controls.addEventListener("unlock", () => menu.show());
    */
   addEventListener(type: PointerLockControlsEventType, listener: (event: { readonly type: PointerLockControlsEventType }) => void): () => void {
@@ -119,6 +144,10 @@ export class PointerLockControls extends FirstPersonControls {
    * Removes a listener added with `addEventListener`.
    *
    * @example
+   * import { PointerLockControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: PointerLockControls;
+   * declare const onChange: () => void;
    * controls.removeEventListener("change", onChange);
    */
   removeEventListener(type: PointerLockControlsEventType, listener: (event: { readonly type: PointerLockControlsEventType }) => void): void {

@@ -20,9 +20,14 @@ export type { OrbitControlsEventType, OrbitKeyModifiers, OrbitKeys, OrbitMouseBu
  * touch and context-menu listeners themselves; without it, drive them with `applyInput`.
  *
  * @example
+ * import { type OrbitCameraLike, OrbitControls } from "@aura3d/engine/controls";
+ *
+ * declare const camera: OrbitCameraLike;
+ * const canvas = document.querySelector("canvas")!;
  * const controls = new OrbitControls(camera, { element: canvas, enableDamping: true, autoRotate: true });
  */
 export interface OrbitControlsBindingOptions extends OrbitControlsOptions {
+  /** The element to listen on, usually the canvas. Same as calling `connect(element)` afterwards. */
   readonly element?: ControlsElementLike;
 }
 
@@ -102,6 +107,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Pixels of pan per key press (`handleKeyDown`, `listenToKeyEvents`).
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.keyPanSpeed = 20;
    */
   keyPanSpeed = 7;
@@ -135,6 +143,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * `"auto"` (the default) leaves the cursor alone.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.cursorStyle = "grab";
    */
   get cursorStyle(): "auto" | "grab" {
@@ -184,6 +195,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * When `false` the controls ignore input and `update` does nothing. Same flag as `state.enabled`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.enabled = false;
    */
   override get enabled(): boolean {
@@ -198,6 +212,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Orbit around the target while the user is not interacting. Call `update(deltaSeconds)` every frame.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.autoRotate = true;
    * controls.autoRotateSpeed = 4; // one orbit every 15 seconds
    */
@@ -208,6 +225,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Auto-rotate rate: 2 is one orbit every 30 seconds, a negative value reverses the direction.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.autoRotateSpeed = -2;
    */
   get autoRotateSpeed(): number { return this.tuning.autoRotateSpeed; }
@@ -217,6 +237,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Lower horizontal limit in radians, within [-2 PI, 2 PI]. `-Infinity` (default) is no limit.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.minAzimuthAngle = -Math.PI / 4;
    * controls.maxAzimuthAngle = Math.PI / 4;
    */
@@ -227,6 +250,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Upper horizontal limit in radians, within [-2 PI, 2 PI]. `Infinity` (default) is no limit.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.maxAzimuthAngle = Math.PI / 2;
    */
   get maxAzimuthAngle(): number { return this.tuning.maxAzimuthAngle; }
@@ -236,6 +262,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Smallest polar angle in radians, measured from straight above the target.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.minPolarAngle = Math.PI / 6;
    */
   get minPolarAngle(): number { return this.tuning.minPolar; }
@@ -245,6 +274,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Largest polar angle in radians. `Math.PI / 2` stops at the horizon.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.maxPolarAngle = Math.PI / 2;
    */
   get maxPolarAngle(): number { return this.tuning.maxPolar; }
@@ -254,6 +286,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Closest the camera may come to the target (perspective cameras).
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.minDistance = 2;
    */
   get minDistance(): number { return this.tuning.minDistance; }
@@ -263,6 +298,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Farthest the camera may be from the target (perspective cameras).
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.maxDistance = 40;
    */
   get maxDistance(): number { return this.tuning.maxDistance; }
@@ -272,6 +310,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Smallest zoom of an orthographic camera.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.minZoom = 0.5;
    */
   get minZoom(): number { return this.tuning.minZoom; }
@@ -281,6 +322,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Largest zoom of an orthographic camera.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.maxZoom = 8;
    */
   get maxZoom(): number { return this.tuning.maxZoom; }
@@ -290,6 +334,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Radians of rotation per pixel of drag.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.rotateSpeed = 0.01;
    */
   get rotateSpeed(): number { return this.tuning.rotateSpeed; }
@@ -299,6 +346,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Wheel and pinch sensitivity.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.zoomSpeed = 2;
    */
   get zoomSpeed(): number { return this.tuning.zoomSpeed; }
@@ -308,6 +358,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Pan distance per pixel of drag, as a fraction of the camera distance.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.panSpeed = 0.004;
    */
   get panSpeed(): number { return this.tuning.panSpeed; }
@@ -317,6 +370,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Rotation per key press with Ctrl, Meta or Shift held, as a multiple of a one-pixel drag.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.keyRotateSpeed = 10;
    */
   get keyRotateSpeed(): number { return this.tuning.keyRotateSpeed; }
@@ -327,6 +383,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * camera's right and up axes).
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.panMode = "screen";
    */
   get panMode(): OrbitPanMode { return this.tuning.panMode; }
@@ -336,6 +395,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Smallest distance the target may be from `cursor`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.minTargetRadius = 1;
    */
   get minTargetRadius(): number { return this.tuning.minTargetRadius; }
@@ -345,6 +407,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Largest distance the target may be from `cursor`, so a pan cannot lose the scene.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.maxTargetRadius = 10;
    */
   get maxTargetRadius(): number { return this.tuning.maxTargetRadius; }
@@ -354,6 +419,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * What each mouse button does. Assign a field to remap a button; `null` turns it off.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.mouseButtons.left = "pan";
    * controls.mouseButtons.right = "rotate";
    */
@@ -363,6 +431,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * What one and two fingers do.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.touches.one = "pan";
    * controls.touches.two = "dolly-rotate";
    */
@@ -372,6 +443,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Key codes for the four pan directions, used by `listenToKeyEvents` and `handleKeyDown`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * Object.assign(controls.keys, { left: "KeyA", up: "KeyW", right: "KeyD", bottom: "KeyS" });
    */
   get keys(): OrbitKeys { return this.tuning.keys; }
@@ -380,6 +454,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * The point the camera orbits. Mutate it, then call `update()` to move the camera.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.target.y = 1.2;
    * controls.update();
    */
@@ -389,6 +466,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Centre of the sphere that `minTargetRadius` and `maxTargetRadius` keep the target inside.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.cursor.x = 2;
    */
   get cursor(): Vector3Like { return this.tuning.cursor; }
@@ -397,6 +477,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * The target `reset()` returns to: as constructed, or as of the last `saveState()`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.saveState();
    * controls.target0; // a copy of the saved target
    */
@@ -406,6 +489,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * The camera position `reset()` returns to.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * const home = controls.position0;
    */
   get position0(): Vector3Like { return this.engine?.getSavedState().position ?? { x: 0, y: 0, z: 5 }; }
@@ -414,6 +500,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * The orthographic zoom `reset()` returns to.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * const zoom = controls.zoom0;
    */
   get zoom0(): number { return this.engine?.getSavedState().zoom ?? 1; }
@@ -422,6 +511,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * The direction that counts as up for the orbit, set with the `up` option (default +Y).
    *
    * @example
+   * import { type OrbitCameraLike, OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: OrbitCameraLike;
    * const controls = new OrbitControls(camera, { up: { x: 0, y: 0, z: 1 } }); // a Z-up scene
    * controls.up; // { x: 0, y: 0, z: 1 }
    */
@@ -432,6 +524,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * when the key is one of `keys` and was applied.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.handleKeyDown("ArrowRight");
    * controls.handleKeyDown("ArrowUp", { shift: true });
    */
@@ -448,6 +543,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Listens for `keydown` on `element` (usually `window`) and applies the arrow keys in `keys`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.listenToKeyEvents(window);
    */
   listenToKeyEvents(element: ControlsElementLike): void {
@@ -461,6 +559,9 @@ export class OrbitControls extends Controls<OrbitCameraLike, OrbitControlsEventT
    * Removes the listener added by `listenToKeyEvents`.
    *
    * @example
+   * import { OrbitControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: OrbitControls;
    * controls.stopListenToKeyEvents();
    */
   stopListenToKeyEvents(): void {

@@ -414,6 +414,12 @@ export interface PlatformerMotionCheck {
   readonly detail: string;
 }
 
+/**
+ * The result of `validatePlatformerMotion`: the measured course (tallest step, widest gap, narrowest platform), the
+ * jump derived from gravity, jump velocity and move speed (apex, airtime, horizontal reach and their ratios to the
+ * course), and the checks that the jump clears the course without floating. `passes` is true only when all checks
+ * pass.
+ */
 export interface PlatformerMotionReport {
   readonly schema: "aura3d-platformer-motion-invariants/1.0";
   readonly geometry: PlatformerGeometryFacts;

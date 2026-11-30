@@ -103,6 +103,8 @@ import { queuePrd02ProbeUpdate } from "@aura3d/rendering";
 import type { RenderDevice } from "@aura3d/rendering";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { prd02ShadowDiagnostics, prd02ContactShadowDiagnostics, type CollectedLight } from "@aura3d/rendering";
+import { prd02ShadowUpdateStats } from "@aura3d/rendering";
+import { requestRuntimeShadowUpdate, setRuntimeShadowAutoUpdate } from "../agent-api/compiler/shadowUpdate.js";
 import type { AuraEnvironmentNodeV2 } from "../agent-api/nodes/environments.js";
 import type { AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraEnvironmentSwapOptions, AuraLightmapAttachmentOptions, AuraLightingDiagnostics } from "../contracts/lighting.js";
 import type { AuraProbeNode } from "../agent-api/nodes/probes.js";
@@ -415,8 +417,20 @@ export class Prd02LightingRuntime {
       programCompileCount: this.device?.getDiagnostics().programCompileCount ?? 0,
       readPixelsCalls: this.device?.getDiagnostics().readPixelsCalls ?? 0,
       punctualLights: stats.punctualLights,
-      localShadowLights: stats.localShadowLights
+      localShadowLights: stats.localShadowLights,
+      ...(prd02ShadowUpdateStats(this.device ?? undefined) ? { shadowUpdates: prd02ShadowUpdateStats(this.device ?? undefined)! } : {})
     };
+  }
+
+  /** `renderer.shadowMap.autoUpdate`: `false` keeps the shadow maps of the next rendered frame. */
+  setShadowAutoUpdate(enabled: boolean): void {
+    if (typeof enabled !== "boolean") throw new TypeError(`setShadowAutoUpdate expects a boolean, got ${String(enabled)}.`);
+    if (this.scaleOwner) setRuntimeShadowAutoUpdate(this.scaleOwner, enabled);
+  }
+
+  /** `renderer.shadowMap.needsUpdate = true`: the next frame redraws the shadow maps once. */
+  requestShadowUpdate(): void {
+    if (this.scaleOwner) requestRuntimeShadowUpdate(this.scaleOwner);
   }
 
   /**

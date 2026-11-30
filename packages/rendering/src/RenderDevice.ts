@@ -12,12 +12,96 @@ import type { NativeDofDisplayStages } from "./webgpu/NativeDofDisplayStages";
 import type { VelocityCoverage } from "./forward/Velocity";
 import { hasAttachmentRenderOverrides, validateRenderCommandState } from "./contracts/blend";
 import type { ShaderDataType } from "./webgpu/ShaderDataLayout";
+import { isColorTextureFormat, type RenderTargetFormatSupport, type RenderTargetPixels } from "./textures/TextureFormatInfo";
 
 export type { ShaderAttributeReflection, ShaderReflection, ShaderUniformReflection } from "./ShaderReflection";
 
 export type RenderBackendKind = "mock" | "webgl2" | "webgpu";
 
 export type BufferUsage = "vertex" | "index" | "uniform" | "storage" | "readback";
+
+/**
+ * How often a buffer's contents are expected to change. A device may use it to pick an allocation
+ * strategy; it never changes what is drawn. WebGL2 maps it to STATIC_DRAW, DYNAMIC_DRAW or STREAM_DRAW.
+ * WebGPU has no equivalent and ignores it.
+ *
+ * @example
+ * ```ts
+ * import { Geometry } from "@aura3d/rendering";
+ *
+ * const geometry = Geometry.triangle();
+ * geometry.getAttribute("position")!.setUsage("stream"); // rewritten every frame
+ * ```
+ */
+export type BufferUsageHint = "static" | "dynamic" | "stream";
+
+/**
+ * Buffer writes a device has performed after allocation, counted since the device was created.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, MockRenderDevice } from "@aura3d/rendering";
+ *
+ * const device = new MockRenderDevice();
+ * const geometry = Geometry.triangle();
+ * geometry.uploadVertexBuffers(device);
+ * geometry.getAttribute("position")!.setXYZ(2, 0, 0.8, 0);
+ * geometry.uploadVertexBuffers(device);
+ * console.log(device.getBufferUploadStats().vertexBytes); // 12: one vec3 of float32
+ * ```
+ */
+export interface BufferUploadStats {
+  /** Number of `updateBuffer` calls, for every kind of buffer (a renderer also rewrites uniform buffers each frame). */
+  readonly updates: number;
+  /** Total bytes passed to `updateBuffer`. */
+  readonly bytes: number;
+  /** `updateBuffer` calls on vertex buffers. */
+  readonly vertexUpdates: number;
+  /** Bytes written to vertex buffers. */
+  readonly vertexBytes: number;
+  /** `updateBuffer` calls on index buffers. */
+  readonly indexUpdates: number;
+  /** Bytes written to index buffers. */
+  readonly indexBytes: number;
+}
+
+/**
+ * Running totals behind `getBufferUploadStats`, shared by the devices.
+ *
+ * @example
+ * ```ts
+ * import { BufferUploadCounter } from "@aura3d/rendering";
+ *
+ * const counter = new BufferUploadCounter();
+ * counter.record("vertex", 12);
+ * console.log(counter.stats().vertexBytes); // 12
+ * ```
+ */
+export class BufferUploadCounter {
+  private updates = 0;
+  private bytes = 0;
+  private vertexUpdates = 0;
+  private vertexBytes = 0;
+  private indexUpdates = 0;
+  private indexBytes = 0;
+
+  /** Count one buffer write of `byteLength` bytes. */
+  record(usage: BufferUsage, byteLength: number): void {
+    this.updates += 1;
+    this.bytes += byteLength;
+    if (usage === "vertex") { this.vertexUpdates += 1; this.vertexBytes += byteLength; }
+    else if (usage === "index") { this.indexUpdates += 1; this.indexBytes += byteLength; }
+  }
+
+  /** A copy of the totals. */
+  stats(): BufferUploadStats {
+    return {
+      updates: this.updates, bytes: this.bytes,
+      vertexUpdates: this.vertexUpdates, vertexBytes: this.vertexBytes,
+      indexUpdates: this.indexUpdates, indexBytes: this.indexBytes
+    };
+  }
+}
 
 export type IndexType = "uint16" | "uint32";
 
@@ -74,6 +158,13 @@ export interface PortableShaderBinding {
   /** Fixed-length array of this numeric element type. Textures cannot be arrays here. */
   readonly arrayLength?: number;
   readonly dataType?: ShaderDataType;
+  /**
+   * Texture bindings only: "uint" or "sint" for a texture with an integer
+   * format (`r32ui`, `rgba8i`, ...). The WGSL binding is then declared as
+   * `texture_*<u32>` or `texture_*<i32>` and read with `textureLoad`; the GLSL
+   * side declares `usampler*` or `isampler*`. Omit it for every other texture.
+   */
+  readonly sampleType?: "uint" | "sint";
 }
 
 export interface RenderShaderProgram extends DisposableResource {
@@ -91,11 +182,34 @@ export interface ShaderCompilationDiagnostic {
   readonly column?: number;
 }
 
+/**
+ * Colour formats a render target can name. Whether a device can render into
+ * one is reported by `getRenderTargetFormatSupport`; a format the device cannot
+ * render into throws `RenderTargetFormatError` from `createRenderTarget`.
+ */
+export type RenderTargetColorFormat = import("./textures/TextureFormatInfo").ColorTextureFormat;
+
+/**
+ * What to allocate for a render target. `width` and `height` are positive integers in pixels; `format`
+ * defaults to `"rgba8"`; `sampleCount` defaults to 1. `depth` defaults to a depth buffer that cannot be
+ * sampled: pass `"texture"` to get a sampleable `depthTexture`, or `false` for no depth at all.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget } from "@aura3d/engine/renderer";
+ * import type { Renderer, RenderTargetDescriptor } from "@aura3d/engine/renderer";
+ *
+ * function createSceneColor(renderer: Renderer) {
+ *   const descriptor: RenderTargetDescriptor = { width: 1024, height: 512, format: "rgba16f", depth: "texture", label: "scene-color" };
+ *   return createRenderTarget(renderer, descriptor);
+ * }
+ * ```
+ */
 export interface RenderTargetDescriptor {
   readonly width: number;
   readonly height: number;
   readonly label?: string;
-  readonly format?: Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f">;
+  readonly format?: RenderTargetColorFormat;
   readonly depth?: boolean | "renderbuffer" | "texture";
   readonly sampleCount?: number;
   /** Number of allocated color mip levels, including level zero (default 1). */
@@ -114,7 +228,7 @@ export interface RenderTargetDescriptor {
   /** Comparison-sampler depth texture (TEXTURE_COMPARE_MODE = COMPARE_REF_TO_TEXTURE) for shadow mapping. */
   readonly depthCompare?: boolean;
   /** PR 0a (lane 03 Q-01-2): MRT color attachments; attachment 0 is `colorTexture`. `drawBuffers` bound on setRenderTarget. */
-  readonly colorAttachments?: readonly { format: Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f"> }[];
+  readonly colorAttachments?: readonly { format: RenderTargetColorFormat }[];
   /**
    * Depth storage class (default "fixed"). "float" allocates 32-bit float depth
    * (WebGL2 DEPTH32F_STENCIL8 / DEPTH_COMPONENT32F; WebGPU depth32float or
@@ -128,8 +242,33 @@ export interface RenderTargetDescriptor {
    * float request uses it: false permits a depth-only float format.
    */
   readonly stencil?: boolean;
+  /**
+   * Exact depth storage. Overrides `depthPrecision` and `stencil` when set:
+   * "depth16" (16-bit normalized), "depth24" (24-bit, no stencil), "depth32f"
+   * (32-bit float, no stencil), "depth24-stencil8" (the default storage) or
+   * "depth32f-stencil8" (WebGPU: needs the `depth32float-stencil8` feature and
+   * throws `RenderTargetFormatError` without it).
+   */
+  readonly depthFormat?: RenderTargetDepthFormat;
 }
 
+/** Depth and depth-stencil storage formats a render target can request. */
+export type RenderTargetDepthFormat = "depth16" | "depth24" | "depth32f" | "depth24-stencil8" | "depth32f-stencil8";
+
+/** Readback of one colour attachment in its own number type. */
+export interface RenderTargetPixelReadOptions extends RenderResourceReadbackOptions {
+  /** Rectangle in bottom-left target pixels; defaults to the whole target. */
+  readonly x?: number;
+  readonly y?: number;
+  readonly width?: number;
+  readonly height?: number;
+}
+
+/**
+ * An offscreen surface a frame can be rendered into in place of the canvas. Sample `colorTexture` (and
+ * `depthTexture`, present only when the target was created with a sampleable depth) in a later draw. Its
+ * size is fixed. Whoever created it owns it and must call `dispose()` to free the GPU memory.
+ */
 export interface RenderTarget extends DisposableResource {
   readonly id: number;
   readonly width: number;
@@ -223,12 +362,15 @@ export function validateRenderTargetDescriptor(descriptor: RenderTargetDescripto
     throw new RenderDeviceError("Depth-only targets require depth and cannot have color attachments", "INVALID_RENDER_TARGET_SIZE");
   }
   const formats = [descriptor.format, ...(descriptor.colorAttachments ?? []).map((entry) => entry.format)].filter((format) => format !== undefined);
-  if (formats.some((format) => format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f")) throw new RenderDeviceError("Unsupported render target color format", "INVALID_RENDER_TARGET_FORMAT");
+  if (formats.some((format) => !isColorTextureFormat(format))) throw new RenderDeviceError("Unsupported render target color format", "INVALID_RENDER_TARGET_FORMAT");
   if (descriptor.depthPrecision !== undefined && descriptor.depthPrecision !== "fixed" && descriptor.depthPrecision !== "float") {
     throw new RenderDeviceError("Render target depthPrecision must be \"fixed\" or \"float\"", "INVALID_RENDER_TARGET_FORMAT", { depthPrecision: descriptor.depthPrecision });
   }
   if (descriptor.stencil !== undefined && typeof descriptor.stencil !== "boolean") {
     throw new RenderDeviceError("Render target stencil must be a boolean", "INVALID_RENDER_TARGET_FORMAT");
+  }
+  if (descriptor.depthFormat !== undefined && !["depth16", "depth24", "depth32f", "depth24-stencil8", "depth32f-stencil8"].includes(descriptor.depthFormat)) {
+    throw new RenderDeviceError("Unsupported render target depth format", "INVALID_RENDER_TARGET_FORMAT", { depthFormat: descriptor.depthFormat });
   }
 }
 
@@ -557,6 +699,12 @@ export interface RenderDeviceInfo {
   readonly limitations?: readonly string[];
 }
 
+/**
+ * Counters a render device reports, returned by `Renderer.render` and `getDiagnostics()`. `drawCalls` and
+ * the `triangles`, `lines` and `points` counts cover the frame just rendered; `buffers`, `shaders`,
+ * `textures` and `renderTargets` are the numbers of live GPU resources; the byte fields estimate their
+ * memory. Most other fields are set only by the back end or feature they describe.
+ */
 export interface RenderDeviceDiagnostics {
   readonly drawCalls: number;
   readonly drawingPath?: {
@@ -857,8 +1005,10 @@ export interface RenderDevice {
   /** Reversed-Z precision the device can deliver (clip range and float depth support). */
   getDepthPrecisionSupport?(): import("./DepthConvention").DepthPrecisionSupport;
 
-  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView): RenderBuffer;
+  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, usageHint?: BufferUsageHint): RenderBuffer;
   updateBuffer(buffer: RenderBuffer, byteOffset: number, data: ArrayBufferView): void;
+  /** Writes performed through `updateBuffer` since the device was created (partial uploads of changed ranges). */
+  getBufferUploadStats?(): BufferUploadStats;
   /** C-08 (PRD 01): bind a `"uniform"` buffer to a UBO binding point (gl.bindBufferBase). */
   bindUniformBuffer?(buffer: RenderBuffer, binding: number): void;
   readBuffer(buffer: RenderBuffer, byteOffset?: number, byteLength?: number): Uint8Array;
@@ -896,6 +1046,21 @@ export interface RenderDevice {
    * discards the result, not the target or already submitted GPU work.
    */
   readFloatRenderTarget?(options: RenderResourceReadbackOptions): Promise<Float32Array>;
+  /**
+   * What this device can do with one colour format as a render-target
+   * attachment (renderable, the missing extension or feature, sample count,
+   * filtering and blending).
+   */
+  getRenderTargetFormatSupport?(format: string): RenderTargetFormatSupport;
+  /**
+   * Read one colour attachment of any format without changing the active
+   * target. Four channels per pixel, rows bottom-to-top: `Uint8Array` for 8-bit
+   * normalized formats, `Float32Array` for float and 10-bit formats,
+   * `Uint32Array` / `Int32Array` for integer formats (exact values).
+   */
+  readRenderTargetPixels?(options: RenderTargetPixelReadOptions): Promise<RenderTargetPixels>;
+  /** Synchronous form of `readRenderTargetPixels`; only back ends that can block on the GPU (WebGL2) provide it. */
+  readRenderTargetPixelsSync?(options: RenderTargetPixelReadOptions): RenderTargetPixels;
   setRenderTarget(target: RenderTarget | null): void;
   /** The currently bound render target, or null for the default framebuffer.
    *  Optional (PRD-07 P6-T4): offscreen mini-passes that divert mid-frame need
@@ -1028,6 +1193,8 @@ export function shaderCompileFailureMessage(log: string, context: { readonly lab
 export class MockRenderBuffer implements RenderBuffer {
   public disposed = false;
   public readonly bytes: Uint8Array;
+  /** Allocation hint the buffer was created with, when one was given. */
+  public usageHint?: BufferUsageHint;
 
   constructor(
     public readonly id: number,
@@ -1161,6 +1328,24 @@ export interface RenderDeviceViewportOptions {
   readonly persistent?: boolean;
 }
 
+/**
+ * A render device that runs in memory, with no GPU and no canvas. It validates buffers, shaders, render
+ * targets and draw commands and records each draw in `drawCommands`, but it does not rasterize: pixels it
+ * returns are not a picture of the scene. Use it to test upload and draw logic in Node;
+ * `Renderer.create({ backend: "mock" })` builds a renderer on one.
+ *
+ * @example
+ * ```ts
+ * import { MockRenderDevice, VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
+ *
+ * const device = new MockRenderDevice();
+ * const vertices = new VertexBuffer(VertexFormat.P3N3, 3);
+ * const uploaded = vertices.upload(device);
+ * console.log(uploaded.byteLength, device.getDiagnostics().buffers); // 72 1
+ * vertices.dispose();
+ * device.dispose();
+ * ```
+ */
 export class MockRenderDevice implements RenderDevice {
   public readonly kind = "mock";
   public readonly info: RenderDeviceInfo = {
@@ -1227,12 +1412,13 @@ export class MockRenderDevice implements RenderDevice {
     return this.outputColorSpaceNegotiation;
   }
 
-  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView): RenderBuffer {
+  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, usageHint?: BufferUsageHint): RenderBuffer {
     this.assertAlive();
     if (byteLength <= 0 || !Number.isInteger(byteLength)) {
       throw new RenderDeviceError("Buffer byteLength must be a positive integer", "INVALID_BUFFER_SIZE", { byteLength });
     }
     const buffer = new MockRenderBuffer(this.nextId++, usage, byteLength, initialData);
+    if (usageHint !== undefined) buffer.usageHint = usageHint;
     this.buffers.add(buffer);
     this.frameCounters.bufferCreates += 1;
     return buffer;
@@ -1252,6 +1438,13 @@ export class MockRenderDevice implements RenderDevice {
       });
     }
     mockBuffer.bytes.set(viewBytes(data), byteOffset);
+    this.bufferUploads.record(mockBuffer.usage, data.byteLength);
+  }
+
+  private readonly bufferUploads = new BufferUploadCounter();
+
+  getBufferUploadStats(): BufferUploadStats {
+    return this.bufferUploads.stats();
   }
 
   readBuffer(buffer: RenderBuffer, byteOffset = 0, byteLength = buffer.byteLength - byteOffset): Uint8Array {

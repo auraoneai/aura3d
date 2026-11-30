@@ -8,6 +8,10 @@
 import type { ArtDirectionSnapshot } from "./snapshot";
 import type { GameArtDirection } from "./define";
 
+/**
+ * The name of an art-direction rule a scene can break, used as `ArtDirectionViolation.rule`. `auditArtDirection`
+ * reports all of them except `"capture-branch"`.
+ */
 export type ArtDirectionRule =
   | "ambient-light" | "missing-environment" | "no-shadowed-key" | "too-many-practicals"
   | "asset-under-min-triangles" | "asset-unlit-card" | "asset-texture-override" | "asset-not-in-contract"
@@ -22,6 +26,7 @@ export interface ArtDirectionViolation {
   readonly nodes?: readonly string[];
 }
 
+/** Options for {@link auditArtDirection}. */
 export interface AuditArtDirectionOptions {
   /** Measured draw-call ceiling for the tier being audited (from
    *  `games.json` `budgets.drawCalls[tier]`). When provided, enables the
@@ -31,7 +36,23 @@ export interface AuditArtDirectionOptions {
 
 const SHADOWED_SPOT_GENRES: readonly string[] = ["stealth", "underwater-salvage"];
 
-/** Compares the art direction with the mounted-scene snapshot. */
+/**
+ * Compares the art direction with the mounted-scene snapshot.
+ * Returns one violation per broken rule, each naming the assets or lights involved, or an empty list when the
+ * scene complies. Pure: it reads the two arguments and nothing else.
+ * @example
+ * ```ts
+ * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+ * import { auditArtDirection, snapshotForAudit, type GameArtDirection } from "@aura3d/engine/game/art";
+ *
+ * export function auditScene(direction: GameArtDirection, manifest: unknown): boolean {
+ *   const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box({ name: "crate" })) });
+ *   const violations = auditArtDirection(direction, snapshotForAudit(app, manifest as never), { drawCallsBudget: 420 });
+ *   for (const violation of violations) console.warn(violation.rule, violation.message);
+ *   return violations.length === 0;
+ * }
+ * ```
+ */
 export function auditArtDirection(
   direction: GameArtDirection,
   snapshot: ArtDirectionSnapshot,

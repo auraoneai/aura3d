@@ -78,6 +78,80 @@ float a3dForwardLightShadow(float kind, float castsShadow, vec3 worldPosition, v
 }
 `;
 
+/**
+ * `shadow_contact_hardening` chunk: the contact-hardening (PCSS) sun shadow. Emitted after `shadow_forward` only for a
+ * draw whose shadow map asks for it (`SHADOW_CONTACT_HARDENING_FEATURE`, set from `ForwardShadowMapOptions.pcss`), so
+ * every other program keeps its text. The light loop of such a program calls `a3dForwardLightShadowPcss`.
+ */
+export const SHADOW_CONTACT_HARDENING_CHUNK_GLSL = /* glsl */ `
+// Contact-hardening sun shadow (PCSS, shadows/ContactHardening.ts). u_shadowPcss.x is the penumbra radius in texels
+// per unit of shadow-map depth between the occluder and the receiver (0 turns this path off); y and z are the smallest
+// and the largest radius in texels.
+uniform vec4 u_shadowPcss;
+
+// Tap i of a count-tap disk of radius 1 (golden-angle spiral), turned by a per-pixel angle.
+vec2 a3dShadowDiskTap(int index, float count, float rotation) {
+  float angle = float(index) * 2.39996323 + rotation;
+  return sqrt((float(index) + 0.5) / count) * vec2(cos(angle), sin(angle));
+}
+
+// Depth change of the receiver's plane per unit of shadow-map UV. The sun's map is orthographic, so the rows of the
+// light matrix are constant: a UV step is a world step inside the plane, and its depth follows from the depth row.
+vec2 a3dShadowPlaneDepthGradient(vec3 normal) {
+  vec3 rowU = vec3(u_shadowMapMatrix[0][0], u_shadowMapMatrix[1][0], u_shadowMapMatrix[2][0]);
+  vec3 rowV = vec3(u_shadowMapMatrix[0][1], u_shadowMapMatrix[1][1], u_shadowMapMatrix[2][1]);
+  vec3 rowD = vec3(u_shadowMapMatrix[0][2], u_shadowMapMatrix[1][2], u_shadowMapMatrix[2][2]);
+  vec3 vCrossN = cross(rowV, normal);
+  float det = dot(rowU, vCrossN);
+  float scale = length(rowU) * length(rowV);
+  if (abs(det) < 0.0001 * scale) return vec2(0.0);
+  vec2 gradient = vec2(dot(rowD, vCrossN), dot(rowD, cross(normal, rowU))) / det;
+  // A plane almost edge-on to the light: cap the slope at tangent 8, like the fixed-kernel path.
+  float cap = 8.0 * length(rowD) / max(min(length(rowU), length(rowV)), 0.000001);
+  float magnitude = length(gradient);
+  return magnitude > cap ? gradient * (cap / magnitude) : gradient;
+}
+
+float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal) {
+  if (u_shadowMapEnabled < 0.5) return 1.0;
+  vec4 lightPosition = u_shadowMapMatrix * vec4(worldPosition, 1.0);
+  vec3 projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
+  vec2 uv = projected.xy * 0.5 + 0.5;
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
+  float projectedDepth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
+  vec2 gradient = a3dShadowPlaneDepthGradient(normalize(normal));
+  // Stored depth is constant over a texel, so the receiver keeps one texel of plane slope as margin.
+  float bias = u_shadowMapBias + (abs(gradient.x) * u_shadowMapTexelSize.x + abs(gradient.y) * u_shadowMapTexelSize.y);
+  float rotation = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  // Blocker search: the mean depth distance from the occluders in reach to the receiver's plane.
+  float searchRadius = clamp(projectedDepth * u_shadowPcss.x, u_shadowPcss.y, u_shadowPcss.z);
+  float occluderDistance = 0.0;
+  float occluders = 0.0;
+  for (int i = 0; i < 16; ++i) {
+    vec2 tap = a3dShadowDiskTap(i, 16.0, rotation) * searchRadius * u_shadowMapTexelSize;
+    float gap = projectedDepth + dot(gradient, tap) - bias - texture(u_shadowMapTexture, uv + tap).r;
+    if (gap > 0.0) { occluderDistance += gap; occluders += 1.0; }
+  }
+  if (occluders < 0.5) return 1.0;
+  // Penumbra estimate: the radius grows with the distance between the occluder and the receiver.
+  float radius = clamp(occluderDistance / occluders * u_shadowPcss.x, u_shadowPcss.y, u_shadowPcss.z);
+  float shadowed = 0.0;
+  for (int i = 0; i < 32; ++i) {
+    vec2 tap = a3dShadowDiskTap(i, 32.0, rotation) * radius * u_shadowMapTexelSize;
+    shadowed += projectedDepth + dot(gradient, tap) - bias > texture(u_shadowMapTexture, uv + tap).r ? 1.0 : 0.0;
+  }
+  return mix(1.0, 1.0 - shadowed / 32.0, clamp(u_shadowMapStrength, 0.0, 1.0));
+}
+
+// The sun takes the blocker-search path; every other light keeps a3dForwardLightShadow.
+float a3dForwardLightShadowPcss(float kind, float castsShadow, vec3 worldPosition, vec3 normal, vec3 lightDirection) {
+  if (castsShadow >= 0.5 && kind < 0.5 && u_shadowPcss.x > 0.0) {
+    return a3dForwardShadowFactorPcss(worldPosition + normalize(normal) * u_shadowMapNormalBias, normal);
+  }
+  return a3dForwardLightShadow(kind, castsShadow, worldPosition, normal, lightDirection);
+}
+`;
+
 /** Independent point/spot packets use one 2D depth atlas each. Only selected
  * packets are declared so an inactive map consumes no texture unit. */
 export function legacyPunctualShadowChunk(point: boolean, spot: boolean): string {
@@ -183,23 +257,44 @@ uniform vec4 u_localShadowTexelScale[2];
 uniform vec4 u_localShadowParams;
 uniform vec2 u_localShadowAtlasTexel;
 
-float a3dLocalShadowTile(int tile, vec3 worldPosition, vec3 normal, vec3 toLight) {
+// Block plan (u_localShadowTexelScale[1].z > 0.5, shadows/LocalShadowBlocks.ts): a point light owns one slot, its six
+// cube faces packed 3 x 2 in the slot's rect. The slot matrix is the face projection alone, so the receiver is first
+// turned into the face's view space (the rotation the face was drawn with).
+vec3 a3dLocalCubeFaceView(vec3 d, int face) {
+  if (face == 0) return vec3(-d.z, -d.y, -d.x);
+  if (face == 1) return vec3(d.z, -d.y, d.x);
+  if (face == 2) return vec3(d.x, d.z, -d.y);
+  if (face == 3) return vec3(d.x, -d.z, d.y);
+  if (face == 4) return vec3(d.x, -d.y, -d.z);
+  return vec3(-d.x, -d.y, d.z);
+}
+
+// face < 0: a tile whose matrix takes world positions (every spot, and a point light's tile outside the block plan).
+vec4 a3dLocalShadowClip(int tile, int face, vec3 lightPosition, vec3 point) {
+  return u_localShadowMatrices[tile] * vec4(face < 0 ? point : a3dLocalCubeFaceView(point - lightPosition, face), 1.0);
+}
+
+float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosition, vec3 normal, vec3 toLight) {
   vec3 n = normalize(normal);
-  vec4 axis = u_localShadowMatrices[tile] * vec4(worldPosition, 1.0);
+  vec4 axis = a3dLocalShadowClip(tile, face, lightPosition, worldPosition);
   if (axis.w <= 0.0) return 1.0;
   int scaleRow = tile / 4;
   float texelWorld = axis.w * u_localShadowTexelScale[scaleRow][tile - scaleRow * 4];
   float nDotL = clamp(abs(dot(n, toLight)), 0.0, 1.0);
   float slope = min(sqrt(max(1.0 - nDotL * nDotL, 0.0)) / max(nDotL, 0.05), 8.0);
   vec3 receiver = worldPosition + n * (texelWorld * u_localShadowParams.w);
-  vec4 tilePosition = u_localShadowMatrices[tile] * vec4(receiver, 1.0);
+  vec4 tilePosition = a3dLocalShadowClip(tile, face, lightPosition, receiver);
   if (tilePosition.w <= 0.0) return 1.0;
   vec3 projected = tilePosition.xyz / tilePosition.w;
   if (projected.x < 0.0 || projected.x > 1.0 || projected.y < 0.0 || projected.y > 1.0 || projected.z > 1.0) return 1.0;
   vec3 biased = receiver + toLight * (texelWorld * (u_localShadowParams.y + u_localShadowParams.z * slope));
-  vec4 biasedPosition = u_localShadowMatrices[tile] * vec4(biased, 1.0);
+  vec4 biasedPosition = a3dLocalShadowClip(tile, face, lightPosition, biased);
   float reference = clamp(biasedPosition.z / max(biasedPosition.w, 0.0001), 0.0, 1.0);
   vec4 rect = u_localShadowRects[tile];
+  if (face >= 0) {
+    vec2 cell = rect.zw / vec2(3.0, 2.0);
+    rect = vec4(rect.xy + cell * vec2(float(face - (face / 3) * 3), float(face / 3)), cell);
+  }
   vec2 halfTexel = 0.5 * u_localShadowAtlasTexel;
   vec2 uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   float lit = texture(u_localShadowAtlas, vec3(uv, reference));
@@ -207,16 +302,18 @@ float a3dLocalShadowTile(int tile, vec3 worldPosition, vec3 normal, vec3 toLight
 }
 
 // slot = u_lightData[i * 6 + 4].w: 0 = no tile, k + 1 = the light's first tile k (a point light owns k .. k + 5,
-// faces +X -X +Y -Y +Z -Z, the order ShadowAtlas plans them).
+// faces +X -X +Y -Y +Z -Z, the order ShadowAtlas plans them; on the block plan it owns slot k alone).
 float a3dLocalLightShadow(float kind, float slot, vec3 lightPosition, vec3 worldPosition, vec3 normal, vec3 toLight) {
   if (slot < 0.5 || kind < 0.5 || kind > 2.5) return 1.0;
   int tile = int(slot + 0.5) - 1;
+  int face = -1;
   if (kind < 1.5) {
     vec3 fromLight = worldPosition - lightPosition;
     vec3 a = abs(fromLight);
-    tile += a.x >= a.y && a.x >= a.z ? (fromLight.x >= 0.0 ? 0 : 1) : (a.y >= a.z ? (fromLight.y >= 0.0 ? 2 : 3) : (fromLight.z >= 0.0 ? 4 : 5));
+    int cubeFace = a.x >= a.y && a.x >= a.z ? (fromLight.x >= 0.0 ? 0 : 1) : (a.y >= a.z ? (fromLight.y >= 0.0 ? 2 : 3) : (fromLight.z >= 0.0 ? 4 : 5));
+    if (u_localShadowTexelScale[1].z > 0.5) face = cubeFace; else tile += cubeFace;
   }
   if (tile < 0 || tile > 5) return 1.0;
-  return a3dLocalShadowTile(tile, worldPosition, normal, toLight);
+  return a3dLocalShadowTile(tile, face, lightPosition, worldPosition, normal, toLight);
 }
 `;

@@ -76,9 +76,10 @@ describe("tsl type inference", () => {
 
   it("rejects unsupported TSL names and uv sets with named errors, never undefined", () => {
     expect(codeOf(() => (tsl as unknown as Record<string, unknown>).triplanarTexture)).toBe("tsl-unsupported-node");
-    expect(codeOf(() => (tsl as unknown as Record<string, unknown>).viewportUV)).toBe("tsl-unsupported-node");
+    // r187 parity (s12): viewportUV and the second UV set, uv(1), are implemented now; other names still fail loudly.
+    expect(codeOf(() => (tsl as unknown as Record<string, unknown>).pmremTexture)).toBe("tsl-unsupported-node");
     expect(codeOf(() => (tsl as unknown as Record<string, unknown>).storage)).toBe("tsl-unsupported-node");
-    expect(codeOf(() => tsl.uv(1))).toBe("tsl-unsupported-node");
+    expect(codeOf(() => tsl.uv(2))).toBe("tsl-unsupported-node");
     for (const name of tsl.supportedNames) expect((tsl as unknown as Record<string, unknown>)[name]).toBeDefined();
   });
 });

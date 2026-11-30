@@ -137,7 +137,7 @@ export function standardSlotAlphaFactorWgsl(mode: StandardSlotMode): string {
  */
 export function standardSlotLightMapWgsl(mode: StandardSlotMode, indirect: string, extraArgument: string, occlusion: boolean): string {
   if (mode.lightMap === undefined) return "";
-  return `let stdLightMapTexel = textureSample(u_lightMapTextureTexture, u_lightMapTextureSampler, generatedStdSlotUv(input.${mode.lightMap === 1 ? "uv1" : "uv"}, material.localShadowTexel.zw, material.advancedIntensity.zw, material.rimParams.z)).rgb;
+  return `let stdLightMapTexel = textureSample(u_lightMapTextureTexture, u_lightMapTextureSampler, generatedStdSlotUv(input.${mode.lightMap === 1 ? "uv1" : "uv"}, material.controls.zw, material.advancedIntensity.zw, material.rimParams.z)).rgb;
   let stdLightMapDfg = textureSampleLevel(u_dfgLutTexture, u_dfgLutSampler, vec2f(roughness, clamp(dot(n, view), 0.0, 1.0)), 0.0).rg;
   indirectDiffuse += ${indirect}(dot(n, view), vec3f(0.0), stdLightMapTexel * material.rimParams.w, pbr, stdLightMapDfg${extraArgument}).diffuse${occlusion ? " * occlusion" : ""};`;
 }
@@ -157,7 +157,7 @@ export interface StandardSlotBlockValues {
   readonly alphaOffset: readonly number[];
   /** `logDepthRange.zw`: alpha-map UV scale. */
   readonly alphaScaleUv: readonly number[];
-  /** `localShadowTexel.zw`: light-map UV offset. */
+  /** `controls.zw`: light-map UV offset. (`localShadowTexel.zw` belongs to contact-hardening shadows.) */
   readonly lightOffset: readonly number[];
   /** `advancedIntensity.zw`: light-map UV scale. */
   readonly lightScaleUv: readonly number[];

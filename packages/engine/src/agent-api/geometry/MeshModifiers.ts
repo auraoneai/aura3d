@@ -1,18 +1,57 @@
 import { normalizeGeometryAttributes, validateGeometryMetadata } from "../RootGeometry.js";
 import type { AuraCustomGeometrySpec, AuraRootVec3 } from "../RootGeometry.js";
 
-/** A modifier always returns a new geometry and describes any changes of meaning. */
+/**
+ * A modifier always returns a new geometry and describes any changes of meaning.
+ * One entry of `AuraMeshModifierResult.diagnostics`.
+ */
 export interface AuraMeshModifierDiagnostic {
+  /**
+   * What happened. `"target-unreachable"` and `"operation-limit"` mean the modifier stopped before reaching
+   * what was asked for; the other codes record a change made to the data.
+   */
   readonly code: "attributes-interpolated" | "attributes-packed" | "normals-recomputed" | "normals-approximated" | "indices-rebuilt" | "bounds-recomputed" | "topology-reduced" | "topology-subdivided" | "vertices-split" | "shape-deformed" | "target-unreachable" | "operation-limit";
+  /** A sentence describing the change, for logs. */
   readonly message: string;
 }
 
+/**
+ * What every mesh modifier returns: the new geometry, notes on how its meaning changed, and before and after
+ * counts.
+ *
+ * @example
+ * import { tessellateAuraMesh, type AuraMeshModifierResult, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * const quad: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+ *   indices: [0, 1, 2, 0, 2, 3]
+ * };
+ * const result: AuraMeshModifierResult = tessellateAuraMesh(quad, { maxEdgeLength: 0.6 });
+ * console.log(result.stats.outputTriangles); // 16
+ * const stoppedEarly = result.diagnostics.some((note) => note.code === "operation-limit"); // false
+ */
 export interface AuraMeshModifierResult {
+  /** The modified copy, with `Float32Array` streams, indices and recomputed bounds. The source is not changed. */
   readonly geometry: AuraCustomGeometrySpec;
+  /** Notes on what the modifier changed and whether it stopped early. Never empty. */
   readonly diagnostics: readonly AuraMeshModifierDiagnostic[];
+  /** Vertex and triangle counts of the input and of the output. */
   readonly stats: { readonly inputVertices: number; readonly outputVertices: number; readonly inputTriangles: number; readonly outputTriangles: number };
 }
 
+/**
+ * Target and limits for `simplifyAuraMesh`.
+ *
+ * @example
+ * import { simplifyAuraMesh, type AuraMeshSimplifyOptions } from "@aura3d/engine/geometry-tools";
+ * import { heightfieldGeometry } from "@aura3d/engine/procedural";
+ *
+ * const terrain = heightfieldGeometry({ heightAt: (x) => Math.sin(x) * 0.3, size: 8, segments: 8 });
+ * // Aim for 40 triangles, but never merge two points more than 2 units apart.
+ * const options: AuraMeshSimplifyOptions = { targetTriangleCount: 40, maxEdgeLength: 2 };
+ * const lowDetail = simplifyAuraMesh(terrain, options).geometry;
+ */
 export interface AuraMeshSimplifyOptions {
   /** Stop at or above this many triangles; edge collapses may not hit the exact count. */
   readonly targetTriangleCount: number;
@@ -22,25 +61,94 @@ export interface AuraMeshSimplifyOptions {
   readonly maxOperations?: number;
 }
 
+/**
+ * The crease threshold for `splitAuraMeshEdges`.
+ *
+ * @example
+ * import { splitAuraMeshEdges, type AuraMeshEdgeSplitOptions } from "@aura3d/engine/geometry-tools";
+ * import { latheGeometry } from "@aura3d/engine/procedural";
+ *
+ * // Keep every edge sharper than 40 degrees hard.
+ * const options: AuraMeshEdgeSplitOptions = { creaseAngle: (40 * Math.PI) / 180 };
+ * const crisp = splitAuraMeshEdges(latheGeometry({ profile: [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], segments: 6 }), options).geometry;
+ */
 export interface AuraMeshEdgeSplitOptions {
   /** Radians between adjacent face normals above which vertices are separated. */
   readonly creaseAngle: number;
 }
 
+/**
+ * Edge length target and safety limits for `tessellateAuraMesh`.
+ *
+ * @example
+ * import { tessellateAuraMesh, type AuraMeshTessellateOptions } from "@aura3d/engine/geometry-tools";
+ * import { heightfieldGeometry } from "@aura3d/engine/procedural";
+ *
+ * const coarse = heightfieldGeometry({ heightAt: () => 0, size: 8, segments: 2 });
+ * // No edge longer than 1 unit, and never more than 2,000 triangles.
+ * const options: AuraMeshTessellateOptions = { maxEdgeLength: 1, maxTriangles: 2000 };
+ * const fine = tessellateAuraMesh(coarse, options).geometry;
+ */
 export interface AuraMeshTessellateOptions {
+  /** Longest edge allowed in the result, in the geometry's units. Must be positive. */
   readonly maxEdgeLength: number;
   /** Hard output capacity. The operation throws before exceeding this capacity. */
   readonly maxTriangles?: number;
+  /**
+   * Upper bound on edge splits, default 10,000 and at most 100,000. Reaching it adds an `"operation-limit"`
+   * diagnostic and returns the mesh as far as it got.
+   */
   readonly maxOperations?: number;
 }
 
+/**
+ * A 3D point or direction returned by an `AuraMeshCurve`: either an `[x, y, z]` tuple or an object with `x`,
+ * `y` and `z`.
+ */
 export type AuraCurveVector = readonly [number, number, number] | { readonly x: number; readonly y: number; readonly z: number };
+/**
+ * The path that `deformAuraMeshAlongCurve` bends a mesh along. Any object with a `getPoint` method works,
+ * including a curve class of your own.
+ *
+ * @example
+ * import { deformAuraMeshAlongCurve, type AuraMeshCurve } from "@aura3d/engine/geometry-tools";
+ * import { sweepGeometry } from "@aura3d/engine/procedural";
+ *
+ * // A quarter circle of radius 4 in the XZ plane, starting at the origin and heading along +Z.
+ * const quarterTurn: AuraMeshCurve = {
+ *   getPoint: (t) => [4 - Math.cos((t * Math.PI) / 2) * 4, 0, Math.sin((t * Math.PI) / 2) * 4]
+ * };
+ * const straight = sweepGeometry({ path: [[0, 0, 0], [0, 0, 6]], steps: 24, radius: 0.1 });
+ * const bent = deformAuraMeshAlongCurve(straight, { curve: quarterTurn }).geometry;
+ */
 export interface AuraMeshCurve {
+  /** Position on the curve at `t`, which is always between 0 (start) and 1 (end). */
   getPoint(t: number): AuraCurveVector;
+  /**
+   * Direction of travel at `t`; it need not be unit length. When omitted, the direction is estimated from two
+   * nearby `getPoint` calls.
+   */
   getTangent?(t: number): AuraCurveVector;
 }
+/**
+ * Input for `deformAuraMeshAlongCurve`. Only `curve` is required.
+ *
+ * @example
+ * import { deformAuraMeshAlongCurve, type AuraMeshDeformOptions } from "@aura3d/engine/geometry-tools";
+ * import { latheGeometry } from "@aura3d/engine/procedural";
+ *
+ * // A 2-unit post built along Y, laid along a straight line on X.
+ * const options: AuraMeshDeformOptions = {
+ *   curve: { getPoint: (t) => [t * 2, 0, 0] },
+ *   axis: "y"
+ * };
+ * const post = latheGeometry({ profile: [[0, 0], [0.1, 0], [0.1, 2], [0, 2]], segments: 12 });
+ * const rail = deformAuraMeshAlongCurve(post, options).geometry;
+ */
 export interface AuraMeshDeformOptions {
+  /** The path to bend the mesh along. */
   readonly curve: AuraMeshCurve;
+  /** The axis of the input mesh that runs along the curve. Default `"z"`. */
   readonly axis?: "x" | "y" | "z";
   /** Input-axis coordinates mapped to t=0 and t=1. Defaults to the geometry bounds. */
   readonly range?: readonly [number, number];
@@ -301,7 +409,23 @@ function finish(mesh: Mesh, compact = false): AuraMeshModifierResult {
   return { geometry, diagnostics: mesh.diagnostics, stats: { inputVertices: mesh.inputVertices, outputVertices: mesh.vertexCount, inputTriangles: mesh.inputTriangles, outputTriangles: mesh.faces.length } };
 }
 
-/** Collapse short topologically valid edges without crossing material or draw boundaries. */
+/**
+ * Collapse short topologically valid edges without crossing material or draw boundaries: the two ends of an
+ * edge merge at their midpoint, shortest edge first, until `targetTriangleCount` is reached or no safe merge
+ * is left. A merge is skipped when it would flip or flatten a face or pinch an open border, so the result can
+ * stay above the target; a `"target-unreachable"` or `"operation-limit"` diagnostic says so. Attributes at
+ * merged points are averaged and normals recomputed. Every merge rescans the whole mesh, so time grows with
+ * the square of the triangle count: keep inputs to a few thousand triangles and run it at load time.
+ *
+ * @example
+ * import { simplifyAuraMesh } from "@aura3d/engine/geometry-tools";
+ * import { heightfieldGeometry } from "@aura3d/engine/procedural";
+ *
+ * const terrain = heightfieldGeometry({ heightAt: (x) => Math.sin(x) * 0.3, size: 8, segments: 8 }); // 128 triangles
+ * const { geometry, stats, diagnostics } = simplifyAuraMesh(terrain, { targetTriangleCount: 40 });
+ * console.log(stats.outputTriangles); // 40
+ * const reachedTarget = !diagnostics.some((note) => note.code === "target-unreachable" || note.code === "operation-limit");
+ */
 export function simplifyAuraMesh(source: AuraCustomGeometrySpec, options: AuraMeshSimplifyOptions): AuraMeshModifierResult {
   const mesh = readMesh(source);
   if (!Number.isInteger(options.targetTriangleCount) || options.targetTriangleCount < 1) throw new Error("targetTriangleCount must be a positive integer.");
@@ -381,7 +505,25 @@ export function simplifyAuraMesh(source: AuraCustomGeometrySpec, options: AuraMe
   return finish(mesh, true);
 }
 
-/** Split vertex fans at edges whose adjacent faces differ by more than creaseAngle. */
+/**
+ * Split vertex fans at edges whose adjacent faces differ by more than `creaseAngle` (radians, `0` to pi), so
+ * each side of a sharp edge gets its own vertices and normal. Faces in different material groups, or on
+ * different sides of the draw range, are always separated, and all normals are recomputed. A box with shared
+ * corners goes from 8 to 24 vertices at a 30 degree threshold. Throws when the geometry has morph normal or
+ * tangent deltas.
+ *
+ * @example
+ * import { splitAuraMeshEdges, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * // Two faces of a box that share the edge between vertices 1 and 2.
+ * const corner: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, -1, 1, 1, -1],
+ *   indices: [0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2]
+ * };
+ * const { geometry, stats } = splitAuraMeshEdges(corner, { creaseAngle: Math.PI / 6 });
+ * console.log(stats.outputVertices); // 8: vertices 1 and 2 now exist once per face
+ */
 export function splitAuraMeshEdges(source: AuraCustomGeometrySpec, options: AuraMeshEdgeSplitOptions): AuraMeshModifierResult {
   if (!Number.isFinite(options.creaseAngle) || options.creaseAngle < 0 || options.creaseAngle > Math.PI) throw new Error("creaseAngle must be between 0 and pi.");
   const mesh = readMesh(source);
@@ -419,7 +561,25 @@ export function splitAuraMeshEdges(source: AuraCustomGeometrySpec, options: Aura
   return finish(mesh, true);
 }
 
-/** Bisect the longest edge and every incident face, preserving a watertight index topology. */
+/**
+ * Bisect the longest edge and every incident face, preserving a watertight index topology, and repeat until
+ * no edge is longer than `maxEdgeLength`. New vertices get the average of the two ends for every attribute,
+ * and a mesh without normals is given them when the first edge is split. Throws if the result would exceed
+ * `maxTriangles` (default 100,000); reaching `maxOperations` returns the mesh so far with an
+ * `"operation-limit"` diagnostic. Every split rescans all edges, so time grows with the square of the output
+ * size: keep outputs to a few thousand triangles.
+ *
+ * @example
+ * import { tessellateAuraMesh, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * const quad: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+ *   indices: [0, 1, 2, 0, 2, 3]
+ * };
+ * const { geometry, stats } = tessellateAuraMesh(quad, { maxEdgeLength: 0.6 });
+ * console.log(stats.outputVertices, stats.outputTriangles); // 13 16, with every edge 0.5 long or shorter
+ */
 export function tessellateAuraMesh(source: AuraCustomGeometrySpec, options: AuraMeshTessellateOptions): AuraMeshModifierResult {
   if (!Number.isFinite(options.maxEdgeLength) || options.maxEdgeLength <= 0) throw new Error("maxEdgeLength must be positive and finite.");
   const maxTriangles = options.maxTriangles ?? 100000;
@@ -487,7 +647,28 @@ function vector(value: AuraCurveVector): Vec3 {
   return [v[0]!, v[1]!, v[2]!];
 }
 
-/** Bend the input longitudinal axis along a sampled curve. Curve parameters are clamped to [0,1]. */
+/**
+ * Bend the input longitudinal axis along a sampled curve: each vertex's coordinate on `axis` (default `"z"`)
+ * picks a position along the curve, from `t = 0` at the low end of `range` to `t = 1` at the high end, and
+ * its other two coordinates are carried sideways in a frame built from the curve direction and `up`. Curve
+ * parameters are clamped to [0,1], so vertices outside `range` land in the cross-section at the nearer curve
+ * end. Give the mesh enough segments along its length to bend smoothly; normals are rotated with the frame,
+ * which is approximate on tight bends. Throws when the mesh has no length on `axis` or the curve direction is
+ * zero at a vertex.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { deformAuraMeshAlongCurve } from "@aura3d/engine/geometry-tools";
+ * import { sweepGeometry } from "@aura3d/engine/procedural";
+ *
+ * // A straight 6-unit bar along Z, cut into 24 segments so it can bend.
+ * const bar = sweepGeometry({ path: [[0, 0, 0], [0, 0, 6]], steps: 24, radius: 0.1 });
+ * // Bend it into a quarter circle of radius 4 that turns toward +X.
+ * const { geometry: bent } = deformAuraMeshAlongCurve(bar, {
+ *   curve: { getPoint: (t) => [4 - Math.cos((t * Math.PI) / 2) * 4, 0, Math.sin((t * Math.PI) / 2) * 4] }
+ * });
+ * const handrail = geometry.custom(bent, { material: material.metal({ color: "#9aa0a6" }) });
+ */
 export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options: AuraMeshDeformOptions): AuraMeshModifierResult {
   const mesh = readMesh(source);
   const axis = options.axis ?? "z";

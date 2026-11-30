@@ -48,6 +48,7 @@ import { worldTransformOf } from "./sceneGraph.js";
 import { normalizeLinePositions, validateLineDashOptions } from "../nodes/lines.js";
 import { getMaterialClipping } from "../nodes/scene.js";
 import { AuraRuntimeError } from "./errors.js";
+import { liveLineBindingFor, setLiveLineWriter, setLiveNodeReader, type LiveLineData, type LiveLineMount } from "./liveLines.js";
 import { createTypedPointsGeometry, disposePointStreamController, mountPointStreamController, pointStreamControllerFor } from "./pointStream.js";
 
 const L6_FLAG = "A3D_PARITY_LINES" as const;
@@ -324,7 +325,7 @@ function transparentRenderState(spec: MaterialColorInput | undefined, forceTrans
  */
 function fullRenderState(partial: ReturnType<typeof transparentRenderState>): RenderState {
   return {
-    depthTest: true,
+    depthTest: (partial as { readonly depthTest?: boolean } | undefined)?.depthTest ?? true,
     depthWrite: partial?.depthWrite ?? true,
     cullMode: "none",
     blend: partial?.blend ?? false,
@@ -515,7 +516,7 @@ function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList
   const dashed = node.dashed === true || (node.dashSize ?? 0) > 0;
   const rgba = materialRgba(node.material, [1, 1, 1, 1]);
   const hasColorAlpha = segmentsList.some((segment) => (segment.startColor?.[3] ?? 1) < 1 || (segment.endColor?.[3] ?? 1) < 1);
-  const renderState = transparentRenderState(node.material, hasColorAlpha || rgba[3] < 1);
+  const renderState = overlayRenderState(node.material, transparentRenderState(node.material, hasColorAlpha || rgba[3] < 1));
   if (node.line === "fat" || dashed) {
     return new ScreenSpaceLineMaterial({
       name: `${label}.fat`, color: rgba, width: node.line === "fat" ? (node.width ?? 1) : 1,
@@ -530,6 +531,38 @@ function lineMaterial(node: AuraLineNode, ctx: SceneCompileContext, segmentsList
   // need a shader/layout replacement.
   return new UnlitMaterial({ name: label, color: rgba, pointSize: 1, vertexColors: true, renderState });
 }
+
+/**
+ * `material.depthTest: false` on a line draws it over opaque geometry (three's helper lines): no depth
+ * test or write, and the blended queue so it is drawn after the opaque pass.
+ */
+function overlayRenderState(spec: AuraMaterialSpec | undefined, base: ReturnType<typeof transparentRenderState>): ReturnType<typeof transparentRenderState> & { depthTest?: boolean } | undefined {
+  if (spec?.depthTest !== false) return base;
+  return { ...(base ?? {}), blend: true, depthWrite: false, depthTest: false };
+}
+
+/**
+ * Rewrite a live segments line (helpers.live*) in place. The first non-empty write builds the record;
+ * later writes reuse its vertex buffer, which grows only when the segment count exceeds its capacity.
+ */
+function writeLiveLineData(node: AuraLineNode, ctx: SceneCompileContext, data: LiveLineData): void {
+  if (node.line !== "segments") throw new AuraRuntimeError("invalid-line-spec", "live line data requires a lines.segments node");
+  if (data.positions.length % 2 !== 0) throw new AuraRuntimeError("invalid-line-spec", "live line data requires segment pairs");
+  if (data.colors && data.colors.length !== data.positions.length) throw new AuraRuntimeError("invalid-line-spec", "live line colors must match its positions");
+  const record = lineRecords.get(node);
+  if (!record) {
+    // First segments of a line that mounted empty: it is drawn from the next frame.
+    if (data.positions.length === 0) return;
+    lineRecords.set(node, compileLineRecord(node, ctx, data));
+    return;
+  }
+  if (record.kind !== "line") throw new AuraRuntimeError("invalid-line-spec", "live line data requires a solid (not dashed) segments line");
+  record.geometry.updateLineSegments(data.positions, data.colors);
+  record.lineData = data;
+}
+
+setLiveNodeReader((handle) => runtimeNodeQueryState(handle as AuraRuntimeNodeHandle)?.node);
+setLiveLineWriter((mount: LiveLineMount, data) => writeLiveLineData(mount.node as AuraLineNode, mount.ctx as SceneCompileContext, data));
 
 function compileLineRecord(node: AuraLineNode, ctx: SceneCompileContext, initial?: LineData): ParityRecord {
   const label = `l6.line.${runtimeIdOf(node)}`;
@@ -571,6 +604,13 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
     assertL6Flag(ctx, "line");
     const lineNode = node as AuraLineNode;
     if (normalizeLinePositions(lineNode.positions, 2, `line node "l6.line.${runtimeIdOf(lineNode)}"`).length === 0) {
+      // A live line (helpers.live*) is authored empty; its binding carries the first frame's segments.
+      const live = liveLineBindingFor(lineNode.runtime);
+      if (live) {
+        if (live.initial && live.initial.positions.length > 0) lineRecords.set(node, compileLineRecord(lineNode, ctx, live.initial));
+        out.feature("vfx.parityLines");
+        return;
+      }
       ctx.degrade({ code: "option-ignored", nodeId: runtimeIdOf(lineNode), message: "GEOMETRY_EMPTY: line has no points; nothing is drawn" });
       out.feature("vfx.parityLines");
       return;
@@ -589,6 +629,9 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
     const query = liveHandle && "snapshot" in liveHandle ? runtimeNodeQueryState(liveHandle) : undefined;
     const spec = query?.geometry ?? liveHandle?.__parityL2Geometry;
     const updates = liveHandle?.__parityL2AttributeUpdates ?? [];
+    // helpers.live*: tell the bound helper where this node is mounted; it rewrites the buffer later in the frame.
+    const live = liveLineBindingFor(liveHandle);
+    if (live) live.mount = { node: lineNode, ctx };
     let record = lineRecords.get(node);
     if (!record) {
       // Empty source lines still acquire resources when populated later via a
@@ -619,7 +662,7 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
         );
       }
       const needsBlend = segments.some((segment) => (segment.startColor?.[3] ?? 1) < 1 || (segment.endColor?.[3] ?? 1) < 1) ||
-        materialRgba(lineNode.material, [1, 1, 1, 1])[3] < 1;
+        materialRgba(lineNode.material, [1, 1, 1, 1])[3] < 1 || lineNode.material?.depthTest === false;
       if (needsBlend !== record.material.renderState.blend) {
         const previous = record.material;
         record.material = lineMaterial(lineNode, ctx, segments, record.label);
@@ -649,11 +692,14 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
         ...(materialClipping ? { materialClipping } : {}),
         modelMatrix,
         ...(record.material instanceof ScreenSpaceLineMaterial ? { frustumCulled: false } : {}),
+        ...(lineNode.renderOrder === undefined ? {} : { renderOrder: lineNode.renderOrder }),
         label: record.label
       } satisfies RenderItem
     ]);
   },
   dispose(node) {
+    const live = liveLineBindingFor((node as AuraLineNode).runtime);
+    if (live?.mount?.node === node) live.mount = undefined;
     const record = lineRecords.get(node);
     if (record) {
       record.dispose();

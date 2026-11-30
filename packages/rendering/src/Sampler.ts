@@ -25,6 +25,21 @@ export interface SamplerDescriptor {
   readonly mirror?: boolean;
 }
 
+/**
+ * How a texture is filtered and wrapped. The default is linear minification and magnification with no
+ * mipmaps, clamped at both edges, anisotropy 1. `Sampler.trilinear(...)` builds a mipmapped sampler, and
+ * `fromGLTF`, `fromThree` and `fromSampling` convert other descriptions. A sampler is immutable, and
+ * `maxAnisotropy` below 1 throws a `RangeError`.
+ *
+ * @example
+ * ```ts
+ * import { Sampler } from "@aura3d/engine/renderer";
+ *
+ * const pixelArt = new Sampler({ minFilter: "nearest", magFilter: "nearest", addressU: "repeat", addressV: "repeat" });
+ * const ground = Sampler.trilinear({ wrap: "repeat", anisotropy: 8 });
+ * console.log(pixelArt.magFilter, ground.minFilter, ground.maxAnisotropy); // "nearest" "linear-mipmap-linear" 8
+ * ```
+ */
 export class Sampler {
   public readonly minFilter: TextureMinFilter;
   public readonly magFilter: TextureMagFilter;

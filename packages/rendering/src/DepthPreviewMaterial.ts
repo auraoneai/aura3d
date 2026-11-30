@@ -1,5 +1,6 @@
 import { depthPreviewShader } from "./DepthPreviewShader";
 import { PortableShaderMaterial, type PortableShaderSources } from "./PortableShaderMaterial";
+import type { RenderState } from "./Material";
 import type { RecursiveUniformValue } from "./RenderDevice";
 import { globalShaderSource, registerGlobalShaderSource, ShaderLibrary, unregisterGlobalShaderSource } from "./ShaderLibraryCore";
 
@@ -84,7 +85,11 @@ export class DepthPreviewMaterial extends PortableShaderMaterial {
   // fields have not been initialized at that point.
   private readonly sealed = true;
 
-  constructor(options: DepthPreviewMaterialOptions = {}) {
+  /**
+   * `renderState` adds render state that leaves the preview's depth contract alone (colour mask, stencil, polygon
+   * offset); the blend, depth and cull fields stay the ones the preview needs.
+   */
+  constructor(options: DepthPreviewMaterialOptions = {}, renderState: Pick<Partial<RenderState>, "colorWrite" | "stencil" | "polygonOffset"> = {}) {
     const resolved = resolveDepthPreviewMaterialOptions(options);
     const near = Math.fround(resolved.near);
     const span = Math.fround(Math.fround(resolved.far) - near);
@@ -99,6 +104,7 @@ export class DepthPreviewMaterial extends PortableShaderMaterial {
       ],
       requiredAttributes: ["a_position"],
       renderState: {
+        ...renderState,
         blend: false,
         depthTest: true,
         depthWrite: true,

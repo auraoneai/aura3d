@@ -56,6 +56,23 @@ const storageFor = (): StorageLike | null => {
   }
 };
 
+/**
+ * Tracks a player's reduced-motion, reduced-flash and high-contrast preferences for one game. Each starts from the
+ * system setting (`prefers-reduced-motion` for the first two, `prefers-contrast` or forced colours for the third)
+ * and follows it live; `set` overrides one and saves the override in `localStorage` under
+ * `a3g:<gameId>:settings:v1`. Call `dispose()` to stop listening. `createGame` creates one and feeds it to the session.
+ * @example
+ * ```ts
+ * import { createAccessibility } from "@aura3d/engine/game";
+ *
+ * const accessibility = createAccessibility("arena");
+ * console.log(accessibility.values.reducedMotion); // the system setting, unless overridden earlier
+ * const stop = accessibility.onChange((values) => console.log("now", values));
+ * accessibility.set("reducedFlash", true); // saved, and listeners are told
+ * stop();
+ * accessibility.dispose();
+ * ```
+ */
 export function createAccessibility(gameId: string, deps?: AccessibilityDeps): AccessibilityController {
   const storageKey = `a3g:${gameId}:settings:v1`;
   const mediaFn = deps?.matchMedia ?? match;

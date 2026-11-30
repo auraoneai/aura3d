@@ -7,8 +7,22 @@ import { icosphereSmoothMesh, loftSectionsMesh, tubeSweepMesh } from "./meshPrim
 import { taubinSmoothMesh } from "./meshFairing.js";
 
 /**
- * Sweeps an anatomical limb (`[x, y, z, radius]` control joints) along a smooth Catmull-Rom spine
- * with natural muscle-belly contour and smooth dome joint end-caps so bent joints never gap or need external sphere balls.
+ * Builds a rounded limb along a Catmull-Rom curve through joints given as `[x, y, z, radius]`. The radius
+ * is interpolated between joints and swollen by up to `muscleBulge` (default `0.14`, a fraction of the
+ * radius), peaking a little before the middle. Both ends are closed by a dome that reaches about two thirds
+ * of the end radius past the end joint, so limbs overlap cleanly where they meet. `radialSegments` defaults
+ * to `14` and is raised to at least `10`; fewer than two joints returns an empty mesh.
+ *
+ * @example
+ * import { mergeRawMeshes, sculptHumanoidLimbMesh } from "@aura3d/engine/sculpt";
+ *
+ * // An arm hanging from the shoulder: shoulder, elbow, wrist.
+ * const arm = sculptHumanoidLimbMesh([
+ *   [0.2, 1.4, 0, 0.07],
+ *   [0.24, 1.1, 0.02, 0.055],
+ *   [0.22, 0.85, 0.1, 0.042]
+ * ], 14, 0.2);
+ * const armGeometry = mergeRawMeshes([arm]);
  */
 export function sculptHumanoidLimbMesh(
   joints: readonly V4[],
@@ -61,14 +75,34 @@ export function sculptHumanoidLimbMesh(
   return tubeSweepMesh(dense, Math.max(10, radialSegments), false);
 }
 
-/** Returns a valid empty `RawMesh`. */
+/**
+ * Returns a new mesh with no vertices and no triangles. Sculpt builders return one when their input is too
+ * small to form a surface, and it is a safe starting value when collecting optional parts.
+ *
+ * @example
+ * import { emptyMesh, latheMesh, mergeRawMeshesToRaw, type RawMesh } from "@aura3d/engine/sculpt";
+ *
+ * const withLid = false;
+ * const lid: RawMesh = withLid ? latheMesh([[0, 0.6], [0.3, 0.6], [0, 0.7]], 24) : emptyMesh();
+ * const jar = mergeRawMeshesToRaw([latheMesh([[0, 0], [0.3, 0], [0.3, 0.6]], 24), lid]);
+ */
 export function emptyMesh(): RawMesh {
   return { positions: [], normals: [], uvs: [], indices: [] };
 }
 
 /**
- * Deforms a `RawMesh` via a custom vertex mapper `(pos, norm, vertexIndex) => newPos`
- * and recomputes smooth welded area-weighted normals so organic sculpts shade seamlessly.
+ * Moves every vertex with `mapper(position, normal, vertexIndex)`, which returns the new position, then
+ * recomputes smooth normals shared by vertices at the same position. UVs, colours and indices are copied and
+ * `src` is not modified. Returns `src` itself when it has no vertices.
+ *
+ * @example
+ * import { deformMesh, icosphereSmoothMesh } from "@aura3d/engine/sculpt";
+ *
+ * // Squash a sphere into a pebble and pinch it toward +X.
+ * const pebble = deformMesh(icosphereSmoothMesh(0.5, 2, 0), ([x, y, z]) => {
+ *   const pinch = 1 - 0.4 * Math.max(0, x / 0.5);
+ *   return [x, y * 0.5 * pinch, z * pinch];
+ * });
  */
 export function deformMesh(
   src: RawMesh,
@@ -138,8 +172,22 @@ export function deformMesh(
 }
 
 /**
- * Lofts an asymmetric anatomical limb (quad/calf, deltoid/bicep, forearm) with distinct lateral `rx`
- * and anterior-posterior `rz` cross-sections plus calf/bicep peak bias (`peakT`), eliminating cylindrical "PVC-pipe" limbs.
+ * Lofts a limb through stations that each give a centre `pos`, a sideways radius `rx` and a front-to-back
+ * radius `rz`, so the cross-section can be oval; sections lie in the horizontal XZ plane, so the limb should
+ * run mostly along Y. `muscleBiasZ` (default `0`) shifts sections along Z with a bell-shaped falloff centred
+ * at `peakT` (default `0.38` of the way along), which makes a calf or bicep bulge. `ringPoints` defaults to
+ * `16` (minimum `12`); `capEnds` (default `true`) tapers both ends into a rounded tip, and `false` closes
+ * them flat. Fewer than two stations returns an empty mesh.
+ *
+ * @example
+ * import { sculptAnatomicalLimbMesh } from "@aura3d/engine/sculpt";
+ *
+ * // A lower leg from knee to ankle with the calf pushed toward -Z (the back).
+ * const lowerLeg = sculptAnatomicalLimbMesh([
+ *   { pos: [0, 0.5, 0], rx: 0.06, rz: 0.065 },
+ *   { pos: [0, 0.34, 0], rx: 0.058, rz: 0.07 },
+ *   { pos: [0, 0.08, 0], rx: 0.035, rz: 0.04 }
+ * ], { muscleBiasZ: -0.025, peakT: 0.35 });
  */
 export function sculptAnatomicalLimbMesh(
   stations: readonly {
@@ -229,21 +277,54 @@ export function sculptAnatomicalLimbMesh(
 // ---------------------------------------------------------------------------
 
 
-/** Polynomial smooth-minimum (`C^1` organic fillet) for implicit SDF sculpting. */
+/**
+ * Polynomial smooth minimum of two distances (`C^1` continuous): a union of two implicit shapes with a
+ * rounded fillet where they meet. `k` is the blend distance in the same units as `a` and `b`. The result
+ * equals `Math.min(a, b)` when the values differ by `k` or more and dips below it by up to `k / 4` when
+ * they are equal. A `k` of `0` gives a hard `Math.min`.
+ *
+ * @example
+ * import { sminPoly } from "@aura3d/engine/sculpt";
+ *
+ * // Two spheres of radius 0.3 whose surfaces are 0.1 apart, bridged by a soft neck.
+ * const blob = (x: number, y: number, z: number): number =>
+ *   sminPoly(Math.hypot(x + 0.35, y, z) - 0.3, Math.hypot(x - 0.35, y, z) - 0.3, 0.3);
+ * const bridged = blob(0, 0, 0) < 0; // true: -0.025 here, where a hard union gives +0.05 (outside)
+ */
 export function sminPoly(a: number, b: number, k: number): number {
   if (k <= 1e-6) return Math.min(a, b);
   const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (b - a)) / k));
   return b * (1 - h) + a * h - k * h * (1 - h);
 }
 
-/** Polynomial smooth-maximum (`C^1` organic carving/subtraction) for implicit SDF sculpting. */
+/**
+ * Polynomial smooth maximum of two distances (`C^1` continuous), the mirror of `sminPoly`: it intersects
+ * two implicit shapes with a rounded edge. Pass a negated distance as `b` to carve that shape out of `a`.
+ * The result rises above `Math.max(a, b)` by up to `k / 4`.
+ *
+ * @example
+ * import { smaxPoly } from "@aura3d/engine/sculpt";
+ *
+ * // A sphere of radius 0.5 with a smaller sphere scooped out of its top.
+ * const bowl = (x: number, y: number, z: number): number =>
+ *   smaxPoly(Math.hypot(x, y, z) - 0.5, -(Math.hypot(x, y - 0.4, z) - 0.35), 0.05);
+ */
 export function smaxPoly(a: number, b: number, k: number): number {
   return -sminPoly(-a, -b, k);
 }
 
 /**
- * Cubic smooth-minimum (`C^2` blend, max dip `k / 6`): softer, crease-free fillets than {@link sminPoly}
- * for hair masses and facial/muscle blending. Falls back to `Math.min` when `k <= 1e-5`.
+ * Smooth minimum of two distances with a cubic (`C^2` continuous) blend, which gives a softer, crease-free
+ * fillet than `sminPoly`. `k` is the blend distance; the result dips below `Math.min(a, b)` by up to `k / 6`
+ * when the values are equal and matches it when they differ by `k` or more. A `k` of `0.00001` or less gives a
+ * hard `Math.min`.
+ *
+ * @example
+ * import { sminCubic } from "@aura3d/engine/sculpt";
+ *
+ * // Signed distance to a head with a rounded ear blended on.
+ * const headWithEar = (x: number, y: number, z: number): number =>
+ *   sminCubic(Math.hypot(x, y, z) - 0.5, Math.hypot(x - 0.5, y, z) - 0.15, 0.1);
  */
 export function sminCubic(a: number, b: number, k: number): number {
   if (k <= 1e-5) return Math.min(a, b);
@@ -251,12 +332,36 @@ export function sminCubic(a: number, b: number, k: number): number {
   return Math.min(a, b) - h * h * h * k * (1 / 6);
 }
 
-/** Cubic smooth-maximum (`C^2` carving/intersection), the mirror of {@link sminCubic}. */
+/**
+ * Smooth maximum of two distances with a cubic (`C^2` continuous) blend, the mirror of `sminCubic`. Use it
+ * to intersect two implicit shapes, or to cut one away by passing its negated distance, with a softly
+ * rounded edge. The result rises above `Math.max(a, b)` by up to `k / 6`.
+ *
+ * @example
+ * import { smaxCubic } from "@aura3d/engine/sculpt";
+ *
+ * // Keep only the part of a sphere above the plane y = 0, with a rounded rim.
+ * const dome = (x: number, y: number, z: number): number => smaxCubic(Math.hypot(x, y, z) - 0.5, -y, 0.04);
+ */
 export function smaxCubic(a: number, b: number, k: number): number {
   return -sminCubic(-a, -b, k);
 }
 
-/** Approximate signed distance to an axis-aligned ellipsoid centered at `center` with semi-axes `radii`. */
+/**
+ * Signed distance from point `p` to an axis-aligned ellipsoid: negative inside, `0` on the surface, positive
+ * outside. The value is exact for a sphere and an approximation otherwise, close enough near the surface for
+ * sculpting. Each radius is treated as at least `0.0001`.
+ *
+ * @example
+ * import { sculptOrganicSdfMesh, sdfEllipsoid } from "@aura3d/engine/sculpt";
+ *
+ * // An egg-shaped body 0.8 tall.
+ * const egg = sculptOrganicSdfMesh({
+ *   boundsMin: [-0.3, -0.4, -0.3],
+ *   boundsMax: [0.3, 0.4, 0.3],
+ *   evaluate: (x, y, z) => sdfEllipsoid([x, y, z], [0, 0, 0], [0.28, 0.4, 0.28])
+ * });
+ */
 export function sdfEllipsoid(p: V3, center: V3, radii: V3): number {
   const rx = Math.max(1e-4, radii[0]);
   const ry = Math.max(1e-4, radii[1]);
@@ -270,7 +375,23 @@ export function sdfEllipsoid(p: V3, center: V3, radii: V3): number {
   return (k0 * (k0 - 1)) / k1;
 }
 
-/** Exact signed distance to a smoothly tapered capsule from `a` (radius `ra`) to `b` (radius `rb`). */
+/**
+ * Exact signed distance from point `p` to a tapered segment from `a` (radius `ra`) to `b` (radius `rb`):
+ * negative inside, positive outside. Despite the name the ends are flat, not rounded: the shape is a cone cut
+ * off at `a` and `b`, so `a` itself lies on the surface. Blend segments with `sminPoly` to round the joints.
+ * When `a` and `b` coincide it returns the distance to a sphere of the larger radius.
+ *
+ * @example
+ * import { sdfTaperedCapsule, sminPoly } from "@aura3d/engine/sculpt";
+ *
+ * // Upper arm and forearm as one field, filleted at the elbow.
+ * const arm = (x: number, y: number, z: number): number =>
+ *   sminPoly(
+ *     sdfTaperedCapsule([x, y, z], [0, 1.4, 0], [0.05, 1.1, 0], 0.07, 0.055),
+ *     sdfTaperedCapsule([x, y, z], [0.05, 1.1, 0], [0.08, 0.85, 0.08], 0.055, 0.042),
+ *     0.03
+ *   );
+ */
 export function sdfTaperedCapsule(p: V3, a: V3, b: V3, ra: number, rb: number): number {
   const bax = b[0] - a[0], bay = b[1] - a[1], baz = b[2] - a[2];
   const pax = p[0] - a[0], pay = p[1] - a[1], paz = p[2] - a[2];
@@ -291,9 +412,26 @@ export function sdfTaperedCapsule(p: V3, a: V3, b: V3, ra: number, rb: number): 
 }
 
 /**
- * Extracts a smooth, watertight, closed 2-manifold organic mesh from an implicit SDF (`evaluate(x, y, z) < 0` inside)
- * using dual Surface-Nets + volume-preserving Taubin fairing + analytic SDF gradient normals.
- * Ideal for unified creature/mascot bodies where head, brow sockets, torso, and haunches blend seamlessly.
+ * Turns a signed distance function into a closed, smooth triangle mesh by dual surface nets.
+ * `evaluate(x, y, z)` must return a negative number inside the shape; it is sampled on a grid of `resolution`
+ * cells per axis (default `32`, clamped to `8..72`) over `boundsMin..boundsMax`, so make the box enclose the
+ * whole shape. Vertices are then smoothed by Taubin fairing (`taubinIterations`, never fewer than `7`) and
+ * pulled back onto the surface (`projectToIso`, `0..1`, default `0.94`), and normals come from the function's
+ * gradient. `evaluate` runs about 30,000 times for the default grid plus about 70 times per output vertex
+ * (200,000 calls for a 2,400-vertex result), so keep it cheap and build once; a box with no surface in it
+ * returns an empty mesh.
+ *
+ * @example
+ * import { mergeRawMeshes, sculptOrganicSdfMesh, sminPoly } from "@aura3d/engine/sculpt";
+ *
+ * // A snowman-like body: two spheres joined by a soft fillet.
+ * const body = sculptOrganicSdfMesh({
+ *   boundsMin: [-0.5, -0.5, -0.5],
+ *   boundsMax: [0.5, 0.8, 0.5],
+ *   resolution: 28,
+ *   evaluate: (x, y, z) => sminPoly(Math.hypot(x, y, z) - 0.4, Math.hypot(x, y - 0.5, z) - 0.25, 0.1)
+ * });
+ * const bodyGeometry = mergeRawMeshes([body]);
  */
 export function sculptOrganicSdfMesh(opts: {
   readonly boundsMin: V3;
@@ -558,8 +696,18 @@ export function sculptOrganicSdfMesh(opts: {
 }
 
 /**
- * Sculpts a smooth, curved, crescent/teardrop stylized 3D hair lock or plume along a quadratic/Catmull-Rom arc
- * (`root -> mid -> tip`), eliminating rigid geometric cone-spikes on anime, martial-arts, and athletic heroes.
+ * Builds one tapered, curved lock of hair along a smooth curve from `root` through `mid` to `tip`. `width` is
+ * the widest side-to-side size and `thickness` (default `0.58 * width`) the size across it; the lock is
+ * fullest near the root and narrows to a rounded tip. `segments` (default `9`, minimum `5`) sets the number
+ * of steps along the lock and `radialSegments` (default `12`, minimum `8`) the points around it.
+ *
+ * @example
+ * import { mergeRawMeshesToRaw, sculptCurvedHairLockMesh } from "@aura3d/engine/sculpt";
+ *
+ * // A fringe of three locks sweeping forward (+Z) over a head centred at y = 1.6.
+ * const fringe = mergeRawMeshesToRaw([-0.05, 0, 0.05].map((x) =>
+ *   sculptCurvedHairLockMesh({ root: [x, 1.7, 0.04], mid: [x * 1.2, 1.72, 0.11], tip: [x * 1.4, 1.66, 0.15], width: 0.05 })
+ * ));
  */
 export function sculptCurvedHairLockMesh(opts: {
   readonly root: V3;
@@ -618,8 +766,21 @@ export function sculptCurvedHairLockMesh(opts: {
 }
 
 /**
- * Lofts a smooth flowing garment (hooded cloak, martial-arts gi tunic, tailored jersey, flared skirt/shorts)
- * with soft organic cloth folds and Taubin surface fairing — eliminates stiff traffic-cone / cylinder clothing.
+ * Lofts a garment through horizontal rings: each station gives a height `y` and radii `rx` and `rz`, with an
+ * optional centre offset `x`, `z`. `folds` is the number of pleats around a ring and `foldAmp` their depth as
+ * a fraction of the radius; `superellipseN` (default `2.15`) squares the outline as it grows above `2`.
+ * Options: `ringPoints` (default `24`, minimum `14`), `capEnds` (default `true`) and `smoothPasses` (default
+ * `3`, `0` to skip smoothing). Fewer than two stations returns an empty mesh.
+ *
+ * @example
+ * import { sculptDrapedGarmentMesh } from "@aura3d/engine/sculpt";
+ *
+ * // A knee-length skirt: fitted waist, pleats that deepen toward the hem.
+ * const skirt = sculptDrapedGarmentMesh([
+ *   { y: 1.0, rx: 0.16, rz: 0.12 },
+ *   { y: 0.8, rx: 0.22, rz: 0.18, folds: 8, foldAmp: 0.03 },
+ *   { y: 0.5, rx: 0.32, rz: 0.28, folds: 8, foldAmp: 0.08 }
+ * ], { capEnds: false });
  */
 export function sculptDrapedGarmentMesh(
   stations: readonly {
@@ -664,8 +825,18 @@ export function sculptDrapedGarmentMesh(
 }
 
 /**
- * Sculpted stylized 3D character head (`+Z` forward, `+Y` up) with cranium fullness, cheekbones,
- * tapered jawline/chin, subtle brow ridge, and nose bridge — replaces raw egg/sphere heads.
+ * Builds a stylised head centred on the origin, facing +Z with +Y up, about `2 * radius` wide and 8% taller.
+ * A smooth sphere is reshaped with a narrowed jaw, cheekbones, a chin, a brow ridge and a nose bridge; the
+ * strengths are fractions of `radius`: `jawTaper` (default `0.24`), `cheekFullness` (`0.08`), `noseBridge`
+ * (`0.18`) and `browRidge` (`0.09`). `subdivisions` (default `2`) gives 12, 42 or 162 vertices, and `seed`
+ * does not change the result.
+ *
+ * @example
+ * import { paintMeshColors, sculptStylizedHeadMesh, transformMesh } from "@aura3d/engine/sculpt";
+ *
+ * const head = sculptStylizedHeadMesh(0.11, { jawTaper: 0.3, noseBridge: 0.22 });
+ * // Place it on the neck at y = 1.55 and give it a skin tone.
+ * const placed = paintMeshColors(transformMesh(head, { pos: [0, 1.55, 0] }), "#d8a080");
  */
 export function sculptStylizedHeadMesh(
   radius: number,
@@ -719,8 +890,19 @@ export function sculptStylizedHeadMesh(
 }
 
 /**
- * Lofts a smooth aerodynamic superellipse fuselage / cowling / hull along `Z` (`-length/2 .. +length/2`)
- * for sleek bikes, racers, pods, drones, hoverboards, and watercraft.
+ * Builds a closed streamlined body with superellipse-like cross-sections along Z, centred on the origin,
+ * with the rear at `-length / 2` and the nose at `+length / 2`. `width` and `height` are nominal: the
+ * fattest section comes out about 15% larger. `noseSharpness` (default `0.68`) and `tailTaper` (default
+ * `0.42`) shape the two ends, `canopyBulge` (default `0.22`) raises a hump on top toward the nose and
+ * `undersideFlat` (default `0.45`, `0..0.85`) flattens the belly. `stations` (default `13`, minimum `7`)
+ * and `ringPoints` (default `18`, minimum `10`) set the mesh density.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { mergeRawMeshes, sculptStreamlinedHullMesh } from "@aura3d/engine/sculpt";
+ *
+ * const hull = sculptStreamlinedHullMesh(2.4, 0.7, 0.5, { noseSharpness: 0.9, canopyBulge: 0.3 });
+ * const pod = geometry.custom(mergeRawMeshes([hull]), { material: material.metal({ color: "#c8ccd0", roughness: 0.3 }) });
  */
 export function sculptStreamlinedHullMesh(
   length: number,

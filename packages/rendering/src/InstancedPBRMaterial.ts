@@ -62,6 +62,27 @@ export interface InstancedPBRProceduralEnvironmentMapOptions {
   readonly specularIntensity: number;
 }
 
+/**
+ * The physically based material for geometry drawn many times in one call. It takes the same options as
+ * `PBRMaterial`; the per-instance matrices come from the render item's `instanceTransforms` (16 numbers
+ * per instance), not from the material. The geometry needs `position` and `normal` attributes.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, InstancedPBRMaterial } from "@aura3d/engine/renderer";
+ * import type { RenderItem } from "@aura3d/engine/renderer";
+ *
+ * const transforms = new Float32Array(3 * 16);
+ * for (let index = 0; index < 3; index += 1) {
+ *   transforms.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, index * 2, 0, 0, 1], index * 16);
+ * }
+ * const posts: RenderItem = {
+ *   geometry: Geometry.litCube(1),
+ *   material: new InstancedPBRMaterial({ baseColor: [0.5, 0.5, 0.55, 1] }),
+ *   instanceTransforms: transforms
+ * };
+ * ```
+ */
 export class InstancedPBRMaterial extends Material {
   private readonly prd04Options: InstancedPBRMaterialOptions;
 

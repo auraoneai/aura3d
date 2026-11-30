@@ -18,7 +18,12 @@ export interface OverlayApp {
   }): { readonly applied: boolean; readonly reason?: "no-post-pass" | "disposed" | "dom-fallback" };
 }
 
+/**
+ * Where {@link createOverlayDriver} draws. Give it a DOM element, an app with an output overlay, or neither (then
+ * nothing is drawn and the backend reads `"none"`). The element wins when both are given.
+ */
 export interface OverlayDriverDeps {
+  /** An app whose `setOutputOverlay` draws the flash, vignette and fade inside the renderer. */
   readonly app?: OverlayApp;
   /** `shell.overlay: "dom"` — bypass C-05 and drive the DOM element. */
   readonly domElement?: HTMLElement | null;
@@ -39,6 +44,24 @@ interface ChannelState {
 
 const IDLE = { applied: true } as const;
 
+/**
+ * Drives screen flashes, vignette pulses and fades for Juice. A flash or vignette starts at its peak and decays
+ * as `peak * exp(-5 * t / ms)`, reaching exactly 0 at `ms`. While something is active the driver schedules its
+ * own frames (through `schedule`, default `requestAnimationFrame`) and stops when idle; `tick()` forces one
+ * write. With a DOM element it sets that element's background and adds one child for the vignette, and the fade
+ * value is not drawn.
+ * @example
+ * ```ts
+ * import { createOverlayDriver } from "@aura3d/engine/game";
+ *
+ * // A transparent element laid over the canvas: position absolute, inset 0, pointer-events none.
+ * const layer = document.querySelector<HTMLElement>("#flash-layer")!;
+ * const overlay = createOverlayDriver({ domElement: layer });
+ * overlay.flash("#ffffff", 0.6, 120); // white, 60% opacity, gone after 120 ms
+ * overlay.vignette(0.4, 300, "#ff0000");
+ * console.log(overlay.backend); // "dom"
+ * ```
+ */
 export function createOverlayDriver(deps: OverlayDriverDeps): JuiceOverlayDriver & { tick(): void } {
   const now = deps.now ?? (() => performance.now() / 1000);
   const schedule =

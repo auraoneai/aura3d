@@ -95,6 +95,10 @@ function sleepThroughPaint(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/**
+ * The game object `createGame` returns: the engine contract's `Game` (app, session, shell, HUD, touch, fx,
+ * capture, juice, sound) plus the runtime driver, the input controller, a look signature and `reset()`.
+ */
 export interface Prd09Game<TCue extends string, TEvent extends string> extends Game<TCue, TEvent> {
   /** SHA-256 look signature over the last authored snapshot. */
   lookSignature(): Promise<string>;

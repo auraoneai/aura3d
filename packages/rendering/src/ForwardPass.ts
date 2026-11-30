@@ -10,6 +10,7 @@ import { flattenPortableDataUniform } from "./webgl2/UniformDataFlatten";
 import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
+import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
 import { InstancedPBRMaterial } from "./InstancedPBRMaterial";
@@ -47,6 +48,7 @@ import { VertexFormat } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
+import { SHADOW_CONTACT_HARDENING_FEATURE } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
@@ -341,7 +343,33 @@ function replayMaterialTexturesSafe(material: Material | MaterialInstance, memo?
 
 /** Callback-free proof of the providers that may run during a forward draw. */
 export function forwardDrawProvidersSafe(flags: QrFlags, allowCombinedProviders = false): boolean {
-  return forwardDrawProvidersUnsafeReason(flags, allowCombinedProviders) === undefined;
+  return forwardDrawProvidersVerified(flags, allowCombinedProviders);
+}
+
+/**
+ * The yes/no answer of `forwardDrawProvidersUnsafeReason`: the same conditions, joined by "and", asked cheapest first.
+ * Each condition reads identities and property descriptors only and runs no caller code, so the order cannot change the
+ * answer; it changes which condition answers "no" first. The built-in prototype inspection is the costly one (it reads
+ * every descriptor of 15 prototypes), so it is asked last: when a registered feature or lobe already vetoes the proof
+ * the answer is "no" whatever the prototypes hold, and they are not read. Whenever everything else passes they are read
+ * on that very call, so a changed prototype is seen exactly when it was before.
+ */
+function forwardDrawProvidersVerified(flags: QrFlags, allowCombinedProviders = false, skipFeature?: (feature: ShaderFeature) => boolean, prototypesVerified = false): boolean {
+  if (!isTrustedQrFlags(flags) || forwardDrawHooks.length > 0 || !isReplaySafeVelocityBinder()) return false;
+  const active = potentiallyActiveShaderFeatures(flags);
+  for (let index = 0; index < active.length; index += 1) {
+    const feature = active[index]!;
+    if (skipFeature?.(feature)) continue;
+    if (!isCoreReplaySafeFeature(feature) && !isPrd04ReplaySafeFeature(feature) && !isInstanceColorReplaySafeFeature(feature)
+      && !(allowCombinedProviders && (isOriginalBatchedDrawFeature(feature) || isOriginalPrd11DrawIdFeature(feature)
+        || isOriginalPrd11InstanceEmissiveFeature(feature)))) return false;
+  }
+  const lobes = potentiallyActiveMaterialLobes(flags);
+  for (let index = 0; index < lobes.length; index += 1) if (!isReplaySafePrd04Lobe(lobes[index]!)) return false;
+  for (const feature of allShaderFeatures()) {
+    if (isOriginalPrd07FeatureIdentity(feature) && originalPrd07FeatureFlag(feature) === undefined) return false;
+  }
+  return prototypesVerified || replayPrototypesUnchanged();
 }
 
 /** Why `forwardDrawProvidersSafe` is false (a short diagnostic token), or undefined when the providers are verified. */
@@ -378,8 +406,10 @@ function forwardContactProvidersUnsafeReason(flags: QrFlags): string | undefined
 }
 
 function forwardContactProvidersSafe(flags: QrFlags): boolean {
-  return forwardContactProvidersUnsafeReason(flags) === undefined;
+  return forwardDrawProvidersVerified(flags, false, skipEveryFeature);
 }
+
+const skipEveryFeature = (): boolean => true;
 
 /**
  * Renderer-level contact guard. Strict keeps the full replay proof. Otherwise the providers above must verify and no
@@ -465,8 +495,9 @@ const passLightsSkippedFeature = (feature: ShaderFeature): boolean => stockSelec
  * caller code and saw the shared prototypes unchanged, so they are not inspected a second time.
  */
 function forwardPassLightsProvidersSafe(flags: QrFlags, sharedPrototypesVerified = false): boolean {
-  return passLightsExtraPrototypesUnchanged()
-    && forwardDrawProvidersUnsafeReason(flags, true, passLightsSkippedFeature, sharedPrototypesVerified) === undefined;
+  // Providers first, then the three extra prototypes: both must hold and neither runs caller code, so the order is free.
+  return forwardDrawProvidersVerified(flags, true, passLightsSkippedFeature, sharedPrototypesVerified)
+    && passLightsExtraPrototypesUnchanged();
 }
 
 function passLightsParticipantSafe(item: RenderItem, memo: ReplayProofMemo): boolean {
@@ -764,6 +795,10 @@ export interface RenderItemInstanceAttribute {
   readonly divisor?: number;
 }
 
+/**
+ * What a render item can be shaded with: a `Material` (or one of its subclasses), or a material instance,
+ * which is a set of per-object parameter overrides on top of a shared base material.
+ */
 export type RenderMaterial = Material | MaterialInstance;
 
 export interface SkinningPaletteBinding {
@@ -1111,6 +1146,11 @@ export interface ForwardShadowMapOptions {
    * in the generated forward program, the others render unshadowed (`forwardShadedLights`).
    */
   readonly localShadows?: ForwardLocalShadowOptions;
+  /**
+   * Contact-hardening filter of this map (PCSS, `shadows/ContactHardening.ts`): receivers that declare `u_shadowPcss`
+   * search for occluders and widen the penumbra with the distance to them. Unset keeps the fixed `filterKernel`.
+   */
+  readonly pcss?: import("./shadows/ContactHardening").ContactHardeningReceiver;
 }
 
 /** Most PRD-02 local-light atlas tiles a frame binds (`shadows/ShadowSystem.ts` MAX_LOCAL_TILES). */
@@ -1970,6 +2010,27 @@ export class ForwardPass extends BaseRenderPass {
   }
 
   private drawItem(device: RenderDevice, sourceItem: RenderItem, combined?: CombinedForwardSubmission, staticCapture?: StaticUnlitCapture): boolean | void {
+    const afterRender = sourceItem.onAfterRender;
+    // A capture-only call (static pair preflight) and a combined run never carry callback items. While one
+    // item's hook is pending, its internal re-draws (instance batches, the shader-failure debug item) copy
+    // the item and would carry the hook along; they draw without calling it again.
+    if (!afterRender || combined || staticCapture || this.afterRenderPending) return this.drawItemBody(device, sourceItem, combined, staticCapture);
+    this.afterRenderPending = true;
+    let result: boolean | void;
+    try {
+      result = this.drawItemBody(device, sourceItem, combined, staticCapture);
+    } finally {
+      this.afterRenderPending = false;
+    }
+    // Runs once, after the item's draws have been submitted. A draw that threw does not reach it.
+    afterRender(sourceItem);
+    return result;
+  }
+
+  /** True while an item's `onAfterRender` is waiting for that item's draws to finish. */
+  private afterRenderPending = false;
+
+  private drawItemBody(device: RenderDevice, sourceItem: RenderItem, combined?: CombinedForwardSubmission, staticCapture?: StaticUnlitCapture): boolean | void {
     let item = sourceItem;
     // An instanced item with zero instances draws nothing (never a contract throw that blanks the frame).
     if (item.instanceTransforms !== undefined && item.instanceTransforms.length === 0) return;
@@ -2396,7 +2457,8 @@ export class ForwardPass extends BaseRenderPass {
     const atlas = this.options.shadowMap?.localShadows;
     const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness";
     if ((graphRawAtlas || (generated && device.kind === "webgpu")) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
-      if (item.receiveShadow !== false && atlas && activeLocalShadows) {
+      // Graph materials read tiles only: on a block-plan frame (texelScale[6], shadows/LocalShadowBlocks.ts) they bind no atlas.
+      if (item.receiveShadow !== false && atlas && activeLocalShadows && !(graphRawAtlas && atlas.texelScale[6] === 1)) {
         const raw = atlas.rawTexture;
         if (!raw || !raw.texture || !raw.validate().ok || raw.texture.dimension !== "2d" || raw.sampler.compare !== undefined
           || raw.sampler.minFilter !== "nearest" || raw.sampler.magFilter !== "nearest"
@@ -2496,7 +2558,8 @@ export class ForwardPass extends BaseRenderPass {
           throw new RenderDeviceError("Shader graph skinning palette was not bound", "GRAPH_SKINNING_PALETTE_UNAVAILABLE", { material: baseMaterial.name });
         }
       }
-      const instanceBinding = item.instanceTransforms ? this.applyInstanceBinding(device, item, shader, uniforms, generated || authorInstancing) : { count: item.instanceCount ?? 1 };
+      const instanceBinding = item.instanceTransforms ? this.applyInstanceBinding(device, item, shader, uniforms, generated || authorInstancing)
+        : plainInstanceBinding(device, shader, item.instanceCount ?? 1, generated || hasInstanceVertexStreams(item.geometry));
       let geometry: Geometry | undefined;
       try {
         if (authorInstancing) uniforms.set("u_a3dInstancing", 1);
@@ -3172,6 +3235,8 @@ export class ForwardPass extends BaseRenderPass {
     if (this.options.weightedTransparency) selected[PROGRAM_TRANSPARENCY_FEATURE] = this.options.weightedTransparency.phase;
     if (this.options.nativeDepthCoverage) selected[DEPTH_COVERAGE_FEATURE] = true;
     if (photometric) selected[PHOTOMETRIC_PROFILE_FEATURE] = true;
+    // Contact-hardening sun shadow: only a lit draw that samples a map carrying `pcss` values gets the variant.
+    if (item && mf.lighting === "lit" && axes.shadows.cascades > 0 && selectedShadow?.pcss !== undefined) selected[SHADOW_CONTACT_HARDENING_FEATURE] = true;
     if (punctual.point) selected[LEGACY_POINT_SHADOW_FEATURE] = true;
     if (punctual.spot) selected[LEGACY_SPOT_SHADOW_FEATURE] = true;
     const advanced = item ? advancedLightingItemBinding(item, this.options.frameContext, { deferLightmapContentCheck: true }) : null;
@@ -5654,6 +5719,14 @@ function applyCustomShaderEnvironmentUniforms(
   if (wants("u_a3dEnvMapRotation")) uniforms.set("u_a3dEnvMapRotation", Number.isFinite(environment?.environmentMapRotation) ? environment!.environmentMapRotation! : 0);
   if (wants("u_a3dEnvMapMaxLod")) uniforms.set("u_a3dEnvMapMaxLod", Number.isInteger(mipCount) && mipCount >= 1 ? mipCount - 1 : 0);
   if (wants("u_a3dEnvMapEncoding")) uniforms.set("u_a3dEnvMapEncoding", encoding === "rgbe" ? 1 : encoding === "linear" ? 2 : 0);
+}
+
+/** The instance binding of a draw without instance transforms: on WebGPU a custom vertex stage that reads the instance matrix gets one identity instance. */
+function plainInstanceBinding(device: RenderDevice, shader: RenderShaderProgram, count: number, ownStreams: boolean): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
+  // No `buffers`: the draw disposes those when it is done, and the identity buffer is shared by every such draw.
+  // A generated program, or a geometry that carries per-instance streams of its own, already supplies its inputs.
+  const attributes = ownStreams ? undefined : identityInstanceAttributes(device, shader, count);
+  return attributes ? { count, attributes } : { count };
 }
 
 /** GU47 E-D: a `material.custom` vertex shader that reads `instanceMatrix` (the adapter declares these inputs for it). */

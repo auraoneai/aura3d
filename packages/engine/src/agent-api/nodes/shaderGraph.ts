@@ -179,6 +179,8 @@ const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
   fract: "fract", floor: "floor", ceil: "ceil", saturate: "saturate", oneMinus: "oneMinus", negate: "negate",
   normalize: "normalize", length: "length", mix: "mix", smoothstep: "smoothstep", clamp: "clamp", select: "select", lessThan: "less", greaterThan: "greater", equal: "equal"
 };
+/** TSL built-ins that map onto a graph input of the same meaning. */
+const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set(["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "time", "cameraPosition"]);
 const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMaterialOutput][] = [
   ["colorNode", "color"], ["normalNode", "normal"], ["roughnessNode", "roughness"],
   ["metalnessNode", "metalness"], ["emissiveNode", "emissive"], ["opacityNode", "opacity"], ["positionNode", "position"]
@@ -243,7 +245,12 @@ export function migrateTslShaderGraph(options: TslMaterialNodeOptions): LegacySh
       let id: string;
       switch (data.k) {
         case "const": id = insert({ op: "constant", type, value: type === "bool" ? data.value[0] !== 0 : data.value.length === 1 ? data.value[0] : [...data.value] }); break;
-        case "builtin": id = insert({ op: "input", type, name: data.name === "uv" ? "uv0" : data.name }); break;
+        case "builtin":
+          // r187 parity (s12): accessors the graph has no input for are reported as outside the graph, so an unlit
+          // `backend: "wgsl"` material takes the direct TSL emitter, which does lower them.
+          if (!GRAPH_INPUT_BUILTINS.has(data.name)) return graphFailure("legacy-unsupported", `TSL accessor ${data.name} has no graph input`);
+          id = insert({ op: "input", type, name: data.name === "uv" ? "uv0" : data.name });
+          break;
         case "uniform": id = resource(node); break;
         case "swizzle": id = insert({ op: "swizzle", type, inputs: [convert(data.src)], components: data.comps.replace(/[rgba]/g, (component) => ({ r: "x", g: "y", b: "z", a: "w" })[component]!) }); break;
         case "construct": {

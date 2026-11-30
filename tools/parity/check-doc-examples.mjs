@@ -69,6 +69,7 @@ function builderMembers(resolved) {
   if (!(resolved.flags & ts.SymbolFlags.Variable) || !resolved.valueDeclaration) return [];
   const type = checker.getTypeOfSymbolAtLocation(resolved, resolved.valueDeclaration);
   if (type.getCallSignatures().length > 0 || type.getConstructSignatures().length > 0) return [];
+  if (!(type.flags & ts.TypeFlags.Object) || checker.isArrayType(type) || checker.isTupleType(type)) return [];
   return type.getProperties();
 }
 

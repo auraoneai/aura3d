@@ -23,6 +23,23 @@ export interface FontRegistry {
   FontFace: new (family: string, source: string, descriptors?: { weight?: string; style?: string; display?: string }) => FontFaceLike;
 }
 
+/**
+ * Loads the HUD theme fonts through the browser's `FontFace` API and adds them to the registry (normally
+ * `document.fonts`). `baseUrl` is the folder your app serves the WOFF2 files from and must end with a slash; the file
+ * names come from `faces` (default: every face in `HUD_FONT_FACES`). The heaviest weight of each family is registered
+ * up to weight 900, so bold HUD text uses a real cut. Resolves when every load has settled; a face that fails to load
+ * is listed in `failed` and does not reject.
+ * @example
+ * ```ts
+ * import { hudThemeFontFaces, registerGameFonts } from "@aura3d/engine/game";
+ *
+ * // The WOFF2 files of the theme, copied into the app's public/fonts/ folder.
+ * const registry = { fonts: document.fonts, FontFace: window.FontFace } as unknown as Parameters<typeof registerGameFonts>[1];
+ * void registerGameFonts("/fonts/", registry, hudThemeFontFaces("motorsport")).then(({ loaded, failed }) => {
+ *   console.log(loaded, failed);
+ * });
+ * ```
+ */
 export async function registerGameFonts(
   baseUrl: string,
   registry: FontRegistry,

@@ -1,10 +1,27 @@
 import { finishGeometry, normalize3 } from "./finish.js";
 import { assertFinite, assertInt, newBuffers, type ProceduralColor, type ProceduralGeometry, type ProceduralVec3 } from "./types.js";
 
+/**
+ * Input for `parametricSurface`: the function that shapes the surface and the grid it is sampled on.
+ *
+ * @example
+ * import { parametricSurface, type ParametricSurfaceOptions } from "@aura3d/engine/procedural";
+ *
+ * // A unit sphere: u goes around, v goes from the top pole to the bottom pole.
+ * const options: ParametricSurfaceOptions = {
+ *   fn: (u, v) => [Math.sin(v * Math.PI) * Math.cos(u * Math.PI * 2), Math.cos(v * Math.PI), Math.sin(v * Math.PI) * Math.sin(u * Math.PI * 2)],
+ *   uSegments: 48,
+ *   vSegments: 24,
+ *   wrapU: true
+ * };
+ * const sphere = parametricSurface(options);
+ */
 export interface ParametricSurfaceOptions {
   /** Maps (u, v), both in [0, 1], to a point. Must be deterministic. */
   readonly fn: (u: number, v: number) => ProceduralVec3;
+  /** Grid cells along `u`. Default 32; an integer of at least 1. */
   readonly uSegments?: number;
+  /** Grid cells along `v`. Default 32; an integer of at least 1. */
   readonly vSegments?: number;
   /** u = 0 and u = 1 are the same curve (tubes, spheres). Normals are continuous across the seam. */
   readonly wrapU?: boolean;
@@ -15,8 +32,24 @@ export interface ParametricSurfaceOptions {
 }
 
 /**
- * Parametric surface (three.js ParametricGeometry equivalent): a (u, v) grid with analytic-quality normals from
- * central differences of `fn`, pole-safe, with grid UVs. Combine with seeded noise for rocks, blobs and organic shells.
+ * Builds a surface from a function that maps `(u, v)`, each from 0 to 1, to a 3D point (the three.js
+ * `ParametricGeometry` equivalent), sampled on a grid of `(uSegments + 1) * (vSegments + 1)` vertices. Normals
+ * come from central differences of the function itself (four extra calls per vertex), so they stay smooth on a
+ * coarse grid, and triangles that collapse at a pole are left out. The surface faces along `du x dv`, which
+ * may be the side you did not intend: check it, and pass `flip` to reverse it. Throws a `RangeError` when `fn`
+ * returns a non-finite number or a segment count is below 1.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { parametricSurface } from "@aura3d/engine/procedural";
+ *
+ * // A rippled sheet 4 x 4 units, facing up (+Y): v runs toward -Z so that du x dv points up.
+ * const sheet = parametricSurface({
+ *   uSegments: 40,
+ *   vSegments: 40,
+ *   fn: (u, v) => [u * 4 - 2, 0.15 * Math.sin(u * 12) * Math.cos(v * 12), 2 - v * 4]
+ * });
+ * const node = geometry.custom(sheet, { material: material.pbr({ color: "#3a7ca5", roughness: 0.3 }) });
  */
 export function parametricSurface(options: ParametricSurfaceOptions): ProceduralGeometry {
   const us = options.uSegments ?? 32, vs = options.vSegments ?? 32;
@@ -78,6 +111,24 @@ export function parametricSurface(options: ParametricSurfaceOptions): Procedural
   return finishGeometry(b);
 }
 
+/**
+ * Input for `heightfieldGeometry`: the height function, the area it covers and optional colouring. Only
+ * `heightAt` is required.
+ *
+ * @example
+ * import { createFbm2D, heightfieldGeometry, type HeightfieldOptions } from "@aura3d/engine/procedural";
+ *
+ * const hills = createFbm2D(21, { octaves: 5, frequency: 0.045 });
+ * // A 40 x 40 island as a solid slab: rock on steep ground, sand low down, grass elsewhere.
+ * const options: HeightfieldOptions = {
+ *   heightAt: (x, z) => 4 + hills(x, z) * 2,
+ *   size: 40,
+ *   segments: 160,
+ *   base: -6,
+ *   colorAt: (_x, _z, height, slope) => (slope > 0.3 ? [0.4, 0.35, 0.3, 1] : height < 3.2 ? [0.76, 0.68, 0.46, 1] : [0.2, 0.4, 0.14, 1])
+ * };
+ * const island = heightfieldGeometry(options);
+ */
 export interface HeightfieldOptions {
   /** Height in world units at world (x, z). Called for every vertex and for the normal stencil. Must be deterministic. */
   readonly heightAt: (x: number, z: number) => number;
@@ -85,7 +136,11 @@ export interface HeightfieldOptions {
   readonly size?: number | readonly [number, number];
   /** Quads along x and z. A number means square. Default 96. */
   readonly segments?: number | readonly [number, number];
-  /** Per-vertex RGBA from position, height and slope (0 flat, 1 vertical). Adds a colors attribute. */
+  /**
+   * Per-vertex RGBA from position, height and slope. Adds a colors attribute. `slope` is 1 minus the upward
+   * component of the surface normal: 0 on flat ground, about 0.29 at 45 degrees, 0.5 at 60 degrees, 1 on a
+   * vertical face.
+   */
   readonly colorAt?: (x: number, z: number, height: number, slope: number) => ProceduralColor;
   /** Close the terrain into a watertight solid slab: skirt walls down to this y plus a bottom face. Must be below every height. */
   readonly base?: number;
@@ -96,9 +151,26 @@ export interface HeightfieldOptions {
 }
 
 /**
- * Heightfield mesh from a height function: shared vertices, slope-aware normals from central differences of
- * `heightAt` (seamless across tiles), optional per-vertex colour by height/slope and an optional solid slab skirt.
- * Pair `heightAt` with `createFbm2D(seed)` for deterministic terrain.
+ * Builds a terrain mesh from a height function over a rectangle centred on the origin in X and Z, with Y
+ * up. Normals come from central differences of `heightAt` itself, so neighbouring tiles built from the same
+ * function meet without a shading seam; expect five calls of `heightAt` per vertex, about 47,000 at the
+ * default 96 segments. `colorAt` adds vertex colours and `base` closes the surface into a solid slab with
+ * side walls and a bottom. Throws a `RangeError` for a non-positive size, a segment count below 1, a
+ * non-finite height, or a `base` that is not below every height.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { createFbm2D, heightfieldGeometry } from "@aura3d/engine/procedural";
+ *
+ * const hills = createFbm2D(21, { octaves: 5, frequency: 0.045 });
+ * const ground = heightfieldGeometry({
+ *   heightAt: (x, z) => 4 + hills(x, z) * 2,
+ *   size: 40,
+ *   segments: 120,
+ *   colorAt: (_x, _z, _height, slope) => (slope > 0.3 ? [0.4, 0.35, 0.3, 1] : [0.2, 0.4, 0.14, 1])
+ * });
+ * // A white material lets the vertex colours show unchanged.
+ * const terrain = geometry.custom(ground, { name: "terrain", material: material.pbr({ color: "#ffffff", roughness: 0.95 }) });
  */
 export function heightfieldGeometry(options: HeightfieldOptions): ProceduralGeometry {
   const size = options.size ?? 32;

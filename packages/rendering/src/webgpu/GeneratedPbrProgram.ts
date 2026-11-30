@@ -293,7 +293,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     if (!["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd04.tangentFrame", "prd04.transmissionTarget", "prd06.deform", "a3d.packedLoopColor", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE].includes(item.id) && !STANDARD_SLOT_FEATURE_IDS.includes(item.id)) unsupported("activeFeatures", `contributor ${item.id}`);
     active.set(item.id, item.value);
   }
-  const structural = new Set(["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.photometricProfile", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
+  const structural = new Set(["prd02.ibl", "prd02.shadowFilter", "prd03.indirectFraction", "prd02.localProbe", "prd02.irradianceVolume", "prd04.tangentFrame", "prd04.geometryTangent", "prd04.transmissionTarget", "prd06.deform", "prd06.joint0Type", "prd06.joint1Type", "a3d.output.srgb", "a3d.clipping", "a3d.packedLoopColor", "a3d.independentPhysicalPreview", "a3d.nativeProbeGrid", "a3d.nativeVoxelIndirect", "a3d.nativeBakedLightmap", "a3d.nativeLightmapUv", "a3d.legacyPointShadow", "a3d.legacySpotShadow", "a3d.shadowContactHardening", "a3d.photometricProfile", "prd07.wetness", "prd07.fog", "prd10.wind", "prd04.rim", INSTANCE_COLOR_TARGET_FEATURE, ALPHA_TO_COVERAGE_FEATURE, DEPTH_COVERAGE_FEATURE, PROGRAM_LOG_DEPTH_FEATURE]);
   for (const id of STANDARD_SLOT_FEATURE_IDS) structural.add(id); // r187 parity (s08): displacementMap, alphaMap, lightMap
   const slots = standardSlotMode(descriptor, unsupported);
   for (const [name, value] of Object.entries(f.features)) {
@@ -497,6 +497,7 @@ function validateDescriptor(descriptor: GeneratedPbrDescriptor): { baseMap: bool
     A3D_LOG_DEPTH: f.features[PROGRAM_LOG_DEPTH_FEATURE] === true,
     A3D_PRD04_ALPHA_TO_COVERAGE: alphaToCoverage, ALPHA_TO_COVERAGE: alphaToCoverage,
     A3D_LEGACY_POINT_SHADOW: pointShadow, A3D_LEGACY_SPOT_SHADOW: spotShadow,
+    A3D_SHADOW_CONTACT_HARDENING: f.features["a3d.shadowContactHardening"] === true && f.shadows.cascades > 0 && f.lighting === "lit",
     ALPHA_MASK: f.alphaMode === "mask", ALPHA_BLEND: f.alphaMode === "blend",
     LIGHT_HEMISPHERE: procedural, LIGHTS_CLUSTERED: f.lights.clustered, A3D_ENV_SAMPLE: f.environment !== "none", ENVMAP_TYPE_CUBE_UV: f.environment === "pmrem-cube", ENVMAP_TYPE_EQUIRECT: f.environment === "equirect",
     A3D_PRD02_IBL: ibl, A3D_INDIRECT_FRACTION: fraction, A3D_LOCAL_PROBE: localProbe, A3D_IRRADIANCE_VOLUME: volume, A3D_PACKED_LOOP_COLOR: packedLoopColor,
@@ -685,6 +686,58 @@ const FORWARD_SHADOW_WGSL = `fn generatedForwardShadow(world: vec3f, normal: vec
   return mix(1.0, 1.0 - occlusion, clamp(material.shadowParams.y, 0.0, 1.0));
 }`;
 
+// Contact-hardening sun shadow (PCSS), the WGSL form of `a3dForwardShadowFactorPcss` (shadow_forward.glsl.ts).
+// Emitted only for a program with the `a3d.shadowContactHardening` feature. material.localShadowTexel.z is the radius
+// in texels per unit of map depth between occluder and receiver, .w the smallest radius; the largest is 32 texels.
+const FORWARD_SHADOW_PCSS_WGSL = `fn generatedShadowDiskTap(index: i32, count: f32, rotation: f32) -> vec2f {
+  let angle = f32(index) * 2.39996323 + rotation;
+  return sqrt((f32(index) + 0.5) / count) * vec2f(cos(angle), sin(angle));
+}
+fn generatedShadowPlaneDepthGradient(normal: vec3f) -> vec2f {
+  let m = material.shadowMatrix;
+  let rowU = vec3f(m[0][0], m[1][0], m[2][0]); let rowV = vec3f(m[0][1], m[1][1], m[2][1]); let rowD = vec3f(m[0][2], m[1][2], m[2][2]);
+  let vCrossN = cross(rowV, normal);
+  let det = dot(rowU, vCrossN);
+  if (abs(det) < 0.0001 * length(rowU) * length(rowV)) { return vec2f(0.0); }
+  let gradient = vec2f(dot(rowD, vCrossN), dot(rowD, cross(normal, rowU))) / det;
+  let cap = 8.0 * length(rowD) / max(min(length(rowU), length(rowV)), 0.000001);
+  let magnitude = length(gradient);
+  if (magnitude > cap) { return gradient * (cap / magnitude); }
+  return gradient;
+}
+fn generatedShadowMapDepth(uv: vec2f) -> f32 {
+  return textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2f(uv.x, 1.0 - uv.y), 0.0).r;
+}
+fn generatedForwardShadowPcss(world: vec3f, normal: vec3f, fragCoord: vec2f) -> f32 {
+  if (material.shadowParams.x < 0.5) { return 1.0; }
+  let receiverNormal = normalize(normal);
+  let lightPosition = material.shadowMatrix * vec4f(world + receiverNormal * material.shadowTexel.z, 1.0);
+  let projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
+  let uv = projected.xy * 0.5 + vec2f(0.5);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
+  let receiver = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
+  let gradient = generatedShadowPlaneDepthGradient(receiverNormal);
+  let texel = material.shadowTexel.xy;
+  let bias = material.shadowParams.z + abs(gradient.x) * texel.x + abs(gradient.y) * texel.y;
+  let rotation = 6.2831853 * fract(52.9829189 * fract(dot(fragCoord, vec2f(0.06711056, 0.00583715))));
+  let limits = vec3f(material.localShadowTexel.z, material.localShadowTexel.w, 32.0);
+  let searchRadius = clamp(receiver * limits.x, limits.y, limits.z);
+  var occluderDistance = 0.0; var occluders = 0.0;
+  for (var i = 0; i < 16; i += 1) {
+    let tap = generatedShadowDiskTap(i, 16.0, rotation) * searchRadius * texel;
+    let gap = receiver + dot(gradient, tap) - bias - generatedShadowMapDepth(uv + tap);
+    if (gap > 0.0) { occluderDistance += gap; occluders += 1.0; }
+  }
+  if (occluders < 0.5) { return 1.0; }
+  let radius = clamp(occluderDistance / occluders * limits.x, limits.y, limits.z);
+  var shadowed = 0.0;
+  for (var i = 0; i < 32; i += 1) {
+    let tap = generatedShadowDiskTap(i, 32.0, rotation) * radius * texel;
+    shadowed += select(0.0, 1.0, receiver + dot(gradient, tap) - bias > generatedShadowMapDepth(uv + tap));
+  }
+  return mix(1.0, 1.0 - shadowed / 32.0, clamp(material.shadowParams.y, 0.0, 1.0));
+}`;
+
 // Standalone point and spot maps are color-encoded depth with GL-origin
 // projections. Their selected light identity and PCF kernel are draw-owned.
 function standaloneShadowWgsl(kind: "point" | "spot"): string {
@@ -747,33 +800,53 @@ fn generatedAtlasCompare(uv: vec2f, reference: f32) -> f32 {
   let d = select(0.0, 1.0, reference <= generatedAtlasDepth(origin + texel));
   return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
 }
+// Block plan (material.localShadowScales[1].z > 0.5, shadows/LocalShadowBlocks.ts): a point light owns one slot, its
+// six cube faces packed 3 x 2 in the slot's rect, and the slot matrix takes the receiver in the face's view space.
+fn generatedLocalCubeFaceView(d: vec3f, face: i32) -> vec3f {
+  if (face == 0) { return vec3f(-d.z, -d.y, -d.x); }
+  if (face == 1) { return vec3f(d.z, -d.y, d.x); }
+  if (face == 2) { return vec3f(d.x, d.z, -d.y); }
+  if (face == 3) { return vec3f(d.x, -d.z, d.y); }
+  if (face == 4) { return vec3f(d.x, -d.y, -d.z); }
+  return vec3f(-d.x, -d.y, d.z);
+}
+fn generatedLocalShadowClip(tile: i32, face: i32, lightPosition: vec3f, point: vec3f) -> vec4f {
+  var local = point;
+  if (face >= 0) { local = generatedLocalCubeFaceView(point - lightPosition, face); }
+  return material.localShadowMatrices[u32(tile)] * vec4f(local, 1.0);
+}
 fn generatedLocalShadow(kind: f32, slot: f32, lightPosition: vec3f, world: vec3f, normal: vec3f, toLight: vec3f) -> f32 {
   if (material.localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) { return 1.0; }
   var tile = i32(slot + 0.5) - 1;
+  var cubeFace = -1;
   if (kind < 1.5) {
     let direction = world - lightPosition; let axis = abs(direction);
     var face = 0;
     if (axis.x >= axis.y && axis.x >= axis.z) { face = select(1, 0, direction.x >= 0.0); }
     else if (axis.y >= axis.z) { face = select(3, 2, direction.y >= 0.0); }
     else { face = select(5, 4, direction.z >= 0.0); }
-    tile += face;
+    if (material.localShadowScales[1].z > 0.5) { cubeFace = face; } else { tile += face; }
   }
   if (tile < 0 || tile >= 6) { return 1.0; }
   let n = normalize(normal);
-  let axis = material.localShadowMatrices[u32(tile)] * vec4f(world, 1.0);
+  let axis = generatedLocalShadowClip(tile, cubeFace, lightPosition, world);
   if (axis.w <= 0.0) { return 1.0; }
   let texelWorld = axis.w * material.localShadowScales[u32(tile / 4)][u32(tile % 4)];
   let nl = clamp(abs(dot(n, toLight)), 0.0, 1.0);
   let slope = min(sqrt(max(1.0 - nl * nl, 0.0)) / max(nl, 0.05), 8.0);
   let receiver = world + n * (texelWorld * material.localShadowParams.w);
-  let tilePosition = material.localShadowMatrices[u32(tile)] * vec4f(receiver, 1.0);
+  let tilePosition = generatedLocalShadowClip(tile, cubeFace, lightPosition, receiver);
   if (tilePosition.w <= 0.0) { return 1.0; }
   let projected = tilePosition.xyz / tilePosition.w;
   if (projected.x < 0.0 || projected.x > 1.0 || projected.y < 0.0 || projected.y > 1.0 || projected.z > 1.0) { return 1.0; }
   let biased = receiver + toLight * (texelWorld * (material.localShadowParams.y + material.localShadowParams.z * slope));
-  let biasedPosition = material.localShadowMatrices[u32(tile)] * vec4f(biased, 1.0);
+  let biasedPosition = generatedLocalShadowClip(tile, cubeFace, lightPosition, biased);
   let reference = clamp(biasedPosition.z / max(biasedPosition.w, 0.0001), 0.0, 1.0);
-  let rect = material.localShadowRects[u32(tile)];
+  var rect = material.localShadowRects[u32(tile)];
+  if (cubeFace >= 0) {
+    let cell = rect.zw / vec2f(3.0, 2.0);
+    rect = vec4f(rect.xy + cell * vec2f(f32(cubeFace % 3), f32(cubeFace / 3)), cell);
+  }
   let halfTexel = 0.5 * material.localShadowTexel.xy;
   let uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   return mix(1.0, generatedAtlasCompare(uv, reference), clamp(material.localShadowParams.x, 0.0, 1.0));
@@ -972,6 +1045,8 @@ export function createGeneratedPbrProgram(descriptor: GeneratedPbrDescriptor): G
   const photometricProfile = f.features[PHOTOMETRIC_PROFILE_FEATURE] === true;
   const writesDepthCoverage = f.features[DEPTH_COVERAGE_FEATURE] === true;
   const logDepth = f.features[PROGRAM_LOG_DEPTH_FEATURE] === true;
+  // Contact-hardening sun shadow (PCSS): a program variant, so every other program keeps its text.
+  const contactHardening = f.features["a3d.shadowContactHardening"] === true && f.shadows.cascades > 0;
   const physicalDirect = packedLoopColor ? "a3dPackedPhysicalDirect" : "a3dPhysicalDirect";
   const physicalIndirect = packedLoopColor ? "a3dPackedPhysicalIndirect" : "a3dPhysicalIndirect";
   const packedArgument = packedLoopColor ? ", material.packedLoopColor.rgb" : "";
@@ -1185,7 +1260,7 @@ ${mode.wetness ? PRD07_WETNESS_WGSL : ""}
 ${mode.prd07Fog ? prd07FogWgsl() : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
 ${f.lights.rect ? RECT_LIGHT_WGSL : ""}
-${f.shadows.cascades && directEnabled ? FORWARD_SHADOW_WGSL : ""}
+${f.shadows.cascades && directEnabled ? FORWARD_SHADOW_WGSL + (contactHardening ? `\n${FORWARD_SHADOW_PCSS_WGSL}` : "") : ""}
 ${pointShadow ? standaloneShadowWgsl("point") : ""}
 ${spotShadow ? standaloneShadowWgsl("spot") : ""}
 ${f.shadows.localShadows && directEnabled ? LOCAL_SHADOW_WGSL : ""}
@@ -1397,7 +1472,9 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let castsShadow = spot.z;` : ""}
     ${f.shadows.cascades ? `
     if (castsShadow >= 0.5 && (shadowKind <= 0.5${spotShadow ? "" : " || (shadowKind >= 1.5 && shadowKind <= 2.5)"})) {
-      light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);
+      ${contactHardening
+        ? "if (shadowKind <= 0.5 && material.localShadowTexel.z > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); } else { light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction); }"
+        : "light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);"}
     }` : ""}
     ${f.shadows.contact ? `if (castsShadow >= 0.5 && shadowKind <= 0.5 && material.contactShadow.x > 0.0 && f32(index) == material.contactShadow.w) {
       let contactUv = input.position.xy / material.contactShadow.yz;
@@ -1810,6 +1887,16 @@ export function patchGeneratedPbrMaterialUniform(bytes: Uint8Array, name: string
   return true;
 }
 
+/**
+ * `u_shadowPcss` (radius per unit map depth, smallest radius) for the two components of `localShadowTexel` no other
+ * program reads: the contact-hardening variant finds them there, so the material block keeps its size. Zero when unset.
+ */
+function contactHardeningPair(uniforms: ReadonlyMap<string, UniformValue>): readonly [number, number] {
+  const pcss = numbers(uniforms, "u_shadowPcss", 4, ZEROS_4);
+  return [pcss[0]!, pcss[1]!];
+}
+const ZEROS_4: readonly number[] = Object.freeze([0, 0, 0, 0]);
+
 /** Pack draw-owned scalar/matrix data; texture bindings are resolved by the device. */
 export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, UniformValue>, packedLoopColor = false, photometricProfile = false): Uint8Array {
   // The native wetness response has no puddle-noise binding (see wetness.wgsl).
@@ -1887,7 +1974,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     procSky: [...vec3(uniforms, "u_a3dProceduralSkyColor"), scalar(uniforms, "u_a3dProceduralIntensity", 0)],
     procHorizon: [...vec3(uniforms, "u_a3dProceduralHorizonColor"), 0], procGround: [...vec3(uniforms, "u_a3dProceduralGroundColor"), 0],
     procSpecular: [...vec3(uniforms, "u_a3dProceduralSpecularColor"), scalar(uniforms, "u_a3dProceduralSpecularIntensity", 0)],
-    controls: [scalar(uniforms, "u_alphaCutoff", 0), scalar(uniforms, "u_a3dLocalProbeIntensity", 1), 0, 0],
+    controls: [scalar(uniforms, "u_alphaCutoff", 0), scalar(uniforms, "u_a3dLocalProbeIntensity", 1), slotValues.lightOffset[0]!, slotValues.lightOffset[1]!],
     direct: [lightCount, scalar(uniforms, "u_diffuseRoughness", 0), scalar(uniforms, "u_retroreflection", 0), 0],
     localCenterA: numbers(uniforms, "u_prd02ProbeCenterA", 4, [0, 0, 0, 0]), localHalfA: numbers(uniforms, "u_prd02ProbeHalfA", 4, [0, 0, 0, 0]),
     localOriginA: numbers(uniforms, "u_prd02ProbeOriginA", 4, [0, 0, 0, 0]), localCenterB: numbers(uniforms, "u_prd02ProbeCenterB", 4, [0, 0, 0, 0]),
@@ -1921,7 +2008,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     localShadowRects: rows(localRects, 6, 4),
     localShadowScales: rows(localScales, 2, 4),
     localShadowParams: numbers(uniforms, "u_localShadowParams", 4, [0, 0, 0, 0]),
-    localShadowTexel: [...numbers(uniforms, "u_localShadowAtlasTexel", 2, [1, 1]), slotValues.lightOffset[0]!, slotValues.lightOffset[1]!],
+    localShadowTexel: [...numbers(uniforms, "u_localShadowAtlasTexel", 2, [1, 1]), ...contactHardeningPair(uniforms)],
     transmission: [scalar(uniforms, "u_transmissionFactor", 0), ...numbers(uniforms, "a3d_prd04_transmissionSamplerSize", 2, [1, 1]), 0],
     advancedMin: numbers(uniforms, `${advancedPrefix}Min`, 4, [0, 0, 0, 0]),
     advancedMax: numbers(uniforms, `${advancedPrefix}Max`, 4, [1, 1, 1, 0]),

@@ -175,11 +175,16 @@ const FRAME_BINDINGS: readonly PortableShaderBinding[] = [
   { name: "u_a3dEnvMap", kind: "texture2d", required: false }
 ];
 
+/** The GLSL ES 3.00 source of one program: its vertex stage and its fragment stage. */
 export interface PortableShaderStagePair {
   readonly vertex: string;
   readonly fragment: string;
 }
 
+/**
+ * The source of a custom shader material in both shading languages: `glsl` for WebGL2 (required) and
+ * `wgsl` for WebGPU (optional).
+ */
 export interface PortableShaderSources {
   readonly glsl: PortableShaderStagePair;
   /**
@@ -205,10 +210,19 @@ export interface PortableShaderUniformDescriptor extends Omit<MaterialUniformDes
   readonly glslFieldNames?: Readonly<Record<string, string>>;
 }
 
+/**
+ * One uniform of a `PortableShaderMaterial`: its name, its kind (and data schema for a `"data"` uniform)
+ * and the initial `value`, which must match the kind.
+ */
 export interface PortableShaderUniform extends PortableShaderUniformDescriptor {
   readonly value: RecursiveUniformValue;
 }
 
+/**
+ * Constructor options of `PortableShaderMaterial`: a unique `name`, the shader `sources`, the `uniforms`
+ * with their initial values, the vertex attributes the shader reads (`["a_position"]` by default) and the
+ * render state. The `graph*` fields are set by the shader-graph compiler.
+ */
 export interface PortableShaderMaterialOptions {
   /** The same library must be supplied to `Renderer.create({ shaderLibrary })`. */
   readonly shaderLibrary: ShaderLibrary;
@@ -249,6 +263,23 @@ export class PortableShaderCompilationError extends Error {
  * values from `aura.<name>` and textures from `<name>Texture`/`<name>Sampler`.
  * Aura3D owns bind-group layout generation and binary packing so application code
  * never reaches into WebGLProgram, GPUDevice, or renderer internals.
+ *
+ * The constructor validates the sources against the uniforms and throws a
+ * `PortableShaderCompilationError` listing every problem. `hotReload(sources)` swaps the shader text in
+ * place. Application code normally gets one from `createCustomShaderMaterial` or `material.custom(...)`.
+ *
+ * @example
+ * ```ts
+ * import type { PortableShaderMaterial, PortableShaderSources } from "@aura3d/engine/renderer";
+ * import { createCustomShaderMaterial } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * const material: PortableShaderMaterial = createCustomShaderMaterial({
+ *   glsl: { fragment: "out vec4 outColor;\nvoid main() { outColor = vec4(tint, 1.0); }" },
+ *   uniforms: { tint: { type: "vec3", value: [1, 0.5, 0.2] } }
+ * });
+ * const sources: PortableShaderSources = material.sources;
+ * console.log(sources.wgsl === undefined, material.diagnostics.length); // true 0 (WebGL2 only, no problems)
+ * ```
  */
 export class PortableShaderMaterial extends Material {
   readonly graphLightingModel: "metallic-roughness" | undefined;

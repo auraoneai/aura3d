@@ -1,6 +1,6 @@
 # Step s05-loading: what changes for existing Aura3D games and apps
 
-Nothing changes for an existing app unless it adopts one of the additions below. No default, name or rendered output of an existing scene changed.
+Nothing changes for an existing app unless it adopts one of the additions below, with two exceptions that are described in their own sections: a glTF whose meshes share a name now draws every mesh, and a glTF texture that names a texture-coordinate set other than 0 or 1 (or an unlit material's texture on any set other than 0) is now drawn from that set. No committed model is affected by the second one. No default or name changed.
 
 ## A model can now be loaded from a URL without a SHA-256
 
@@ -148,3 +148,69 @@ const sky = await texture.loadCube(urls);
 ```
 
 `loaderUtils` (`extractUrlBase`, `resolveUrl`, `decodeText`) is exported from `@aura3d/assets` for code that writes its own loader.
+
+## glTF textures on TEXCOORD_2, TEXCOORD_3, and unlit textures on TEXCOORD_1
+
+This is a behaviour fix that changes pixels for the models it applies to.
+
+Before, render geometry carried TEXCOORD_0 and TEXCOORD_1 only. A texture that named TEXCOORD_2 or TEXCOORD_3 was drawn from TEXCOORD_0, and a `KHR_materials_unlit` material always drew its base colour texture from TEXCOORD_0, whatever set the file named (through `texCoord` or through `KHR_texture_transform.texCoord`).
+
+Now a mesh carries TEXCOORD_0 and the lowest further set its materials sample, so a texture on TEXCOORD_2 or TEXCOORD_3 is drawn from that set, and an unlit base colour texture is drawn from the set it names.
+
+Who sees a change: a model with a material texture on set 2 or 3, or an unlit material with a base colour texture on a set other than 0. Such a model was drawn with the wrong texture coordinates before and is drawn as authored now. None of the 1977 `.glb` and `.gltf` files committed to this repository is in either group (38 carry a TEXCOORD_2 attribute that no material samples), so no existing game changes.
+
+What is still short: a material that reads two different further sets (for example an occlusion map on TEXCOORD_1 and an emissive map on TEXCOORD_2) draws the higher one from TEXCOORD_0, and a skinned mesh draws every texture from TEXCOORD_0. Both are reported, not hidden: `resources.materialFidelityDiagnostics` lists each texture with `issue: "unsupported-texcoord-set"`, the requested `texCoord` and the `renderedTexCoord`.
+
+For code that reads those diagnostics: `renderedTexCoord` is the glTF set that was drawn. Before it could only be 0 or 1; it can now be 2 or 3. `unsupportedTexCoordDrawItems` in an inspection report is lower for a model whose only further set is 2 or 3 (it is now drawn correctly, so it is no longer counted). The `detail` sentence of the diagnostic was reworded.
+
+No code change is needed in an app.
+
+## Found defect that was not changed: NEAREST texture filtering on WebGL2
+
+Nothing was changed here. This section records a defect for the owner to decide on, because the fix changes how existing models look.
+
+A glTF texture whose sampler asks for NEAREST filtering (pixel-art textures, colour palettes, lookup atlases) is drawn with linear filtering on WebGL2, and with nearest filtering on WebGPU. So the same model looks blurred on one backend and crisp on the other.
+
+Evidence (software WebGL2 and software WebGPU, SwiftShader): a 2 x 2 image (red, green over blue, yellow) on an unlit quad, loaded through `model(model.unverifiedUrl(url))` with `output: { toneMapping: "none" }`. The pixel at the centre of the quad reads `188, 190, 137` on WebGL2, a blend of all four texels, and `255, 255, 0` on WebGPU. The WebGL2 frame is a smooth gradient; the WebGPU frame is four flat squares.
+
+Cause: `createSampler` in `packages/assets/src/GLTFRenderResources.ts` gives every glTF sampler `maxAnisotropy: 8`. The WebGL2 backend applies that value whatever the filters are (`packages/rendering/src/webgl2/Samplers.ts`, `applySamplerAnisotropy`), and anisotropic filtering replaces nearest filtering. The WebGPU backend already drops anisotropy unless all three filters are linear. three.js skips anisotropy for a nearest filter.
+
+The fix that was tested and then reverted, in `createSampler`:
+
+```ts
+// before
+maxAnisotropy: 8
+// after
+maxAnisotropy: descriptor.magFilter === "nearest" || descriptor.minFilter.startsWith("nearest") ? 1 : 8
+```
+
+With it, WebGL2 reads `255, 255, 0`, the same as WebGPU.
+
+Why it was not applied: these 17 committed models use a nearest sampler and would change from blurred to crisp on WebGL2.
+
+- `benchmarks/quality-rebuild/scenes/prd05/derived/cesium-man.f330915f.glb`
+- `fixtures/asset-corpus/cesium-man.glb`
+- `fixtures/asset-corpus/normal-tangent-test.glb`
+- `fixtures/three-compat/assets/corpus/cesium-man.glb`
+- `fixtures/threejs-parity/assets/physics/duck.glb`
+- `fixtures/threejs-parity/assets/vehicles/car-concept.glb`
+- `packages/create-aura3d/templates/animation-studio/public/hifi-cast/CesiumMan.glb`
+- `packages/create-aura3d/templates/animation-studio/public/hifi-cast/rpm/cesiumman.glb`
+- `public/aura-assets/diamondAthleteClean.43c2d5ab.glb`
+- `public/aura-assets/diamondCrowdAthlete.00a45874.glb`
+- `public/aura-assets/gravityPlanetEarth.05a5aea9.glb`
+- `public/aura-assets/pulseReactorEncounterWorld.9723eba7.glb`
+- `public/aura-assets/pulseRunnerCraft.0146f91b.glb`
+- `public/aura-assets/pulseTerminalSentry.0d38226c.glb`
+- `public/aura-assets/showcaseSouthGardaTrack.419da366.glb`
+- `tests/assets/corpus/khronos/CesiumMan/CesiumMan.glb`
+- `tools/three-bridge/public/aura-assets/city-block.6844cde3.glb`
+
+The matrix row `Render integration: glTF to renderable scene` is set to `weaker` with this note until the owner decides.
+
+## Other findings recorded for existing apps (nothing changed)
+
+- **Plain apps tone-map differently on the two backends.** With no authored output, an unlit `#ff0000` surface reads `241, 32, 32` on WebGL2 and `198, 0, 0` on WebGPU; white reads 239 against 198. With `output: { toneMapping: "none" }` both read `254, 0, 0`. The WebGPU tone pass runs the older per-channel neutral curve where WebGL2 runs Khronos PBR Neutral. This is a renderer difference, reported to the lead; it is not a loading change.
+- **A skinned model with a `KHR_materials_unlit` material does not mount on WebGPU.** The app fails with "Generated WebGPU unlit does not support draw IDs, graphs, skinning or morphs". It draws correctly on WebGL2. An app that forces `renderer: { backend: "webgpu", allowFallback: false }` and loads such a model fails at mount.
+- **`EXT_mesh_gpu_instancing` with an application-specific attribute fails to load.** A node whose instancing attributes include anything other than `TRANSLATION`, `ROTATION`, `SCALE` and `_COLOR_0` is rejected with "attribute ... is unsupported". three.js loads such a file.
+- **Run-time material variant switching has no effect in a `createAuraApp` scene.** `app.nodes.require(id).materials.setMaterialVariant(name)` leaves the picture unchanged and `materialVariants()` returns an empty list. Selecting the variant when the model is declared works: `model(asset, { variant: "green" })`.

@@ -392,6 +392,12 @@ export async function transcodeKTX2BasisTexture(
 
 const BASIS_TRANSCODER_FORMAT_FALLBACK = 13; // TranscoderFormat.RGBA32
 
+/**
+ * Overrides for the checks `ensureAssetDecoders` runs. Each decoder probe is a boolean or a function returning one
+ * (sync or async); when a probe is omitted the decoder file is looked up at the decoder base path with a same-origin
+ * `HEAD` request in a browser, or on disk in Node. `gpuCompressedFormats` lists what the GPU can sample and decides
+ * the reported KTX2 target.
+ */
 export interface CompressedTextureDecoderProbes {
   /**
    * Injected capability probes. Each accepts a boolean or a thunk so browser

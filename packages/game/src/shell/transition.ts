@@ -7,6 +7,10 @@
  */
 import type { HudElement } from "../hud/dom.js";
 
+/**
+ * How a scene change is covered. `"cut"` swaps with no overlay; `"fade"` and `"wipe"` both fade an overlay of
+ * `color` to opaque over `ms` milliseconds (default 180), swap, then fade back over 1.22 times that.
+ */
 export interface TransitionSpec {
   readonly kind: "fade" | "cut" | "wipe";
   readonly ms?: number;
@@ -17,11 +21,16 @@ export interface TransitionWaitOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * The three things {@link runTransition} needs: set the overlay's opacity, wait for the next presented frame, and sleep.
+ * {@link domTransitionDriver} builds one over a DOM element.
+ */
 export interface TransitionDriver {
   /** Opacity 0..1; drivers apply transition timing to the DOM node. */
   setOverlay(opacity: number, ms: number, color?: string): void;
   /** Resolves when the runtime presents the next frame. */
   firstPresentedFrame(options?: TransitionWaitOptions): Promise<void>;
+  /** Wait `ms` milliseconds. Reject when `options.signal` aborts, so a cancelled transition does not leave a timer behind. */
   sleep(ms: number, options?: TransitionWaitOptions): Promise<void>;
 }
 
@@ -61,7 +70,23 @@ function sleepWithCancellation(ms: number, options?: TransitionWaitOptions): Pro
   });
 }
 
-/** rAF-timed driver over the overlay element's `opacity` style. */
+/**
+ * rAF-timed driver over the overlay element's `opacity` style.
+ * It sets the element's `opacity`, CSS `transition` and, when a colour is given, `background`, and toggles the
+ * class `a3g-overlay-opaque`. The element should cover the canvas and ignore pointer events.
+ * @example
+ * ```ts
+ * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+ * import { domTransitionDriver, runTransition, type HudElement } from "@aura3d/engine/game";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box({ name: "crate" })) });
+ * const overlay = document.querySelector<HTMLElement>("#fade")! as unknown as HudElement;
+ * const driver = domTransitionDriver(overlay, {
+ *   firstPresentedFrame: () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+ * });
+ * void runTransition(driver, () => app.setScene(scene().add(primitives.sphere({ name: "ball" }))), { kind: "fade", ms: 200 });
+ * ```
+ */
 export function domTransitionDriver(
   overlay: HudElement,
   deps: {
@@ -86,6 +111,23 @@ export function domTransitionDriver(
 
 const FIRST_PRESENTED_TIMEOUT_MS = 2000;
 
+/**
+ * Covers a scene change so no half-built frame is seen: fades the overlay to opaque, runs `run`, waits for the next
+ * presented frame, fades back, and resolves with what `run` returned. `kind: "cut"` just runs `run`. If no frame is
+ * presented within 2 seconds it clears the overlay and rejects with `A3D_TRANSITION_NO_PRESENTED_FRAME`; if `run`
+ * throws, the overlay is cleared and the error is rethrown.
+ * @example
+ * ```ts
+ * import { runTransition, type TransitionDriver } from "@aura3d/engine/game";
+ *
+ * export async function changeLevel(driver: TransitionDriver, loadLevel: () => Promise<string>): Promise<string> {
+ *   // Fade to black over 250 ms, load, then fade back in once the new level has drawn.
+ *   const levelName = await runTransition(driver, loadLevel, { kind: "fade", ms: 250, color: "#000000" });
+ *   console.log("now showing", levelName);
+ *   return levelName;
+ * }
+ * ```
+ */
 export async function runTransition<T>(
   driver: TransitionDriver,
   run: () => T | Promise<T>,

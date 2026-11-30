@@ -19,6 +19,13 @@ import {
 } from "@aura3d/input";
 import type { HudDocument, HudElement } from "../hud/dom.js";
 
+/**
+ * A ready-made on-screen control layout. Buttons by preset: `twin-stick` confirm, cancel; `dpad-2btn` left, right,
+ * dash, jump, attack; `dpad-4btn` left, right, block, light, heavy, special, jump; `steer-pedals` steer-left,
+ * steer-right, throttle, brake, boost, reset; `aim-drag` charge, confirm, cancel; `flight` throttle, brake, fire,
+ * camera-reset; `lane-swipe` lane-left, lane-right, jump, duck; `flippers` flip-left, flip-right, plunger, tilt.
+ * All but the last two have a left stick; `twin-stick`, `dpad-2btn`, `dpad-4btn` and `aim-drag` also have a right stick.
+ */
 export type TouchPreset =
   | "twin-stick"
   | "dpad-2btn"
@@ -41,7 +48,23 @@ export const TOUCH_PRESET_GENRE: Readonly<Record<TouchPreset, TouchLayoutGenre>>
   "flippers": "flippers"
 });
 
+/**
+ * Which layout to show and which game action each control drives.
+ * @example
+ * ```ts
+ * import { primitives, scene } from "@aura3d/engine";
+ * import { createGame } from "@aura3d/engine/game";
+ *
+ * const game = createGame({
+ *   id: "runner", target: "#game",
+ *   scene: () => scene().add(primitives.box({ name: "player" })),
+ *   touch: { preset: "dpad-2btn", bindings: { "stick.left": "moveLeft", "stick.right": "moveRight", jump: "jump" }, haptics: { ms: 12 } }
+ * });
+ * console.log(game.touch?.visible);
+ * ```
+ */
 export interface TouchControlsOptions {
+  /** The layout to use. */
   readonly preset: TouchPreset;
   /**
    * Control-id → action/code map. Button ids are the layout's element suffixes
@@ -67,12 +90,17 @@ export interface TouchInputSink {
   setAction(action: string, held: boolean): void;
 }
 
+/** Mounted on-screen controls, returned by {@link mountTouchControls}. */
 export interface TouchControls {
+  /** Whether the controls are shown. */
   readonly visible: boolean;
+  /** The layout in use. */
   readonly preset: TouchPreset;
+  /** Show or hide the controls. Hiding releases every held action first. */
   setVisible(visible: boolean): void;
   /** Feed a frame tick so stick values stay current; safe to call every frame. */
   update(): void;
+  /** Release held actions, remove the controls and their listeners. */
   dispose(): void;
   /** Per-control snapshot for evidence (bound/missing, live values). */
   evidence(): {
@@ -84,7 +112,9 @@ export interface TouchControls {
   };
 }
 
+/** Where {@link mountTouchControls} mounts. Only `doc` and `root` are required. */
 export interface TouchControlsDeps {
+  /** The document used to create elements: `document` in a browser. */
   readonly doc: HudDocument;
   /** Parent element the `.a3g-touch` host is appended to (the shell layer). */
   readonly root: HudElement;
@@ -94,6 +124,7 @@ export interface TouchControlsDeps {
   readonly coarsePointer?: () => boolean;
   /** Haptics sink; default `navigator.vibrate` when present. */
   readonly vibrate?: (ms: number) => void;
+  /** Receives layout warnings. Default `console.warn`. */
   readonly warn?: (m: string) => void;
 }
 
@@ -180,6 +211,28 @@ function adaptControlRect(
   return { x, y, w, h };
 }
 
+/**
+ * Adds on-screen buttons and sticks for touch devices and turns touches into game actions through
+ * `input.setAction(action, held)`: the same actions the keyboard drives. Only controls named in `bindings` are drawn;
+ * they appear at mount on a coarse pointer, or on the first touch anywhere, unless `show` or `visible` forces it. A
+ * stick direction counts as held past 35% deflection, so call `update()` every frame to read the sticks; held actions
+ * are released when the page loses focus. `createGame({ touch })` mounts and updates this for you.
+ * @example
+ * ```ts
+ * import { mountTouchControls, type HudDocument, type HudElement, type TouchInputSink } from "@aura3d/engine/game";
+ *
+ * const held = new Set<string>();
+ * const input: TouchInputSink = {
+ *   press: () => undefined, release: () => undefined,
+ *   setAction: (action, down) => { if (down) held.add(action); else held.delete(action); }
+ * };
+ * const touch = mountTouchControls(input, { preset: "dpad-2btn", bindings: { "stick.left": "left", "stick.right": "right", jump: "jump" } }, {
+ *   doc: document as unknown as HudDocument, root: document.querySelector<HTMLElement>("#game")! as unknown as HudElement
+ * });
+ * function frame(): void { touch.update(); console.log([...held]); }
+ * frame();
+ * ```
+ */
 export function mountTouchControls(
   input: TouchInputSink,
   options: TouchControlsOptions,

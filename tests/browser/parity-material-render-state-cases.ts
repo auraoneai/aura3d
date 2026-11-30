@@ -20,7 +20,7 @@ interface CaseResult {
   readonly redShare: number; readonly width: number; readonly height: number; readonly dataUrl: string; readonly failure?: string;
   readonly facets: { readonly plateaus: number; readonly largestStep: number; readonly surfacePixels: number };
 }
-type HarnessResult = { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[] } | { readonly status: "error"; readonly error: string };
+type HarnessResult = { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[]; readonly builders: readonly string[] } | { readonly status: "error"; readonly error: string };
 
 const RED = [255, 0, 0] as const;
 const GREEN = [0, 255, 0] as const;
@@ -36,19 +36,21 @@ function expectColor(actual: Rgba, expected: readonly [number, number, number], 
   }
 }
 
-export async function runHarness(page: Page, origin: string, backend: "webgl2" | "webgpu"): Promise<readonly CaseResult[]> {
+/** Runs the harness on one back end. `prefix` limits the run to the cases whose id starts with it. */
+export async function runHarness(page: Page, origin: string, backend: "webgl2" | "webgpu", prefix?: string): Promise<readonly CaseResult[]> {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.goto(`${origin}/tests/browser/parity-material-render-state-harness.html?backend=${backend}`, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => { delete (window as unknown as { __PARITY_S04__?: unknown }).__PARITY_S04__; });
+  await page.goto(`${origin}/tests/browser/parity-material-render-state-harness.html?backend=${backend}${prefix ? `&prefix=${encodeURIComponent(prefix)}` : ""}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => (window as unknown as { __PARITY_S04__?: unknown }).__PARITY_S04__ !== undefined, undefined, { timeout: 240_000 });
   const result = await page.evaluate(() => (window as unknown as { __PARITY_S04__: HarnessResult }).__PARITY_S04__);
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   if (result.status !== "ready") throw new Error("harness did not finish");
-  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(27);
+  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(prefix ? 1 : 66);
 
   const out = process.env.PARITY_S04_OUT;
-  if (out) {
+  if (out && !prefix) {
     const dir = join(out, backend);
     mkdirSync(dir, { recursive: true });
     for (const entry of result.cases) if (entry.dataUrl) writeFileSync(join(dir, `${entry.id}.png`), Buffer.from(entry.dataUrl.split(",")[1]!, "base64"));
@@ -77,6 +79,8 @@ export function assertCases(cases: readonly CaseResult[], backend: string): void
   expectColor(reference.probes.center, GREEN, label("depth-default", "center"));
   expectColor(reference.probes.ring, RED, label("depth-default", "ring"));
   expectColor(reference.probes.outer, BLACK, label("depth-default", "outer"));
+  // The black background is black (a float scene target presented it as [6, 6, 6]).
+  expectColor(reference.probes.corner, BLACK, label("depth-default", "corner"), 1);
 
   // depthFunc "always" and depthTest false: the far red quad, drawn last, covers the nearer green quad.
   // Control for the custom shader: without the option the far red quad loses the depth test in the middle.
@@ -154,4 +158,128 @@ export function assertCases(cases: readonly CaseResult[], backend: string): void
   expectColor(at("side-front-box").probes.boxWall, RED, label("side-front-box", "box wall"));
   expectColor(at("side-back-box").probes.center, GREEN, label("side-back-box", "center"));
   expectColor(at("side-back-box").probes.boxWall, RED, label("side-back-box", "box wall"));
+
+  // A blended draw attenuates what is behind it by (1 - alpha), over the background colour as over geometry.
+  // 0.5 in linear light is 188 after the sRGB transfer.
+  expectColor(at("alpha-over-background").probes.center, [188, 0, 188], label("alpha-over-background", "center"), 6);
+  expectColor(at("alpha-over-background").probes.ring, BLUE, label("alpha-over-background", "ring"), 6);
+  expectColor(at("alpha-black-over-white-background").probes.center, [188, 188, 188], label("alpha-black-over-white-background", "center"), 6);
+  expectColor(at("alpha-black-over-white-background").probes.ring, WHITE, label("alpha-black-over-white-background", "ring"), 6);
+  // "#ff8000" is [1, 0.216, 0] in linear light: half of it is [188, 75, 0].
+  expectColor(at("alpha-black-over-orange-background").probes.center, [188, 75, 0], label("alpha-black-over-orange-background", "center"), 6);
+  // Premultiplied: the source is added in full and the background keeps (1 - alpha).
+  expectColor(at("alpha-premultiplied-over-background").probes.center, [255, 0, 188], label("alpha-premultiplied-over-background", "center"), 6);
+  expectColor(at("alpha-custom-over-background").probes.center, [188, 0, 188], label("alpha-custom-over-background", "center"), 6);
+  expectColor(at("alpha-over-opaque").probes.center, [188, 0, 188], label("alpha-over-opaque", "center"), 6);
+  expectColor(at("alpha-over-opaque").probes.ring, BLUE, label("alpha-over-opaque", "ring"), 6);
+  expectColor(at("alpha-over-opaque").probes.outer, GREEN, label("alpha-over-opaque", "outer"), 6);
+  // Over an environment background the expected value is derived from the background the same frame shows next to
+  // the quad: black at 0.5 halves it in linear light, red at 0.5 adds half of red to half of it.
+  // The outdoor preset is a blue sky (not the plain white drawn while it loads); the softbox preset is mid grey.
+  const overEnvironment = at("alpha-over-environment");
+  const sky = overEnvironment.probes.ring;
+  expect(sky[2] - sky[0], label("alpha-over-environment", `the sky is drawn as the background, ring [${sky.join(", ")}]`)).toBeGreaterThan(20);
+  expectColor(overEnvironment.probes.center, halfOf(sky), label("alpha-over-environment", "center"), 6);
+  const redOverEnvironment = at("alpha-red-over-environment");
+  const softbox = redOverEnvironment.probes.ring;
+  expect(Math.max(...softbox.slice(0, 3)), label("alpha-red-over-environment", `the softbox is drawn as the background, ring [${softbox.join(", ")}]`)).toBeGreaterThan(100);
+  expect(Math.max(...softbox.slice(0, 3)), label("alpha-red-over-environment", `the softbox has arrived, ring [${softbox.join(", ")}]`)).toBeLessThan(240);
+  expectColor(redOverEnvironment.probes.center, halfOf(softbox, [1, 0, 0]), label("alpha-red-over-environment", "center"), 6);
+}
+
+/**
+ * The neutral tone curve (s04b). A plain app presents through Khronos PBR Neutral: white (1, 1, 1) loses the 0.04 dark
+ * offset and is compressed above the 0.76 knee to 0.869, which is 238 after the sRGB transfer; the background shows
+ * as authored. An authored `toneMapping: "neutral"` keeps the per-channel curve x (1 + x / 7.5) / (1 + x), which maps
+ * white to 0.567, 196 after the transfer.
+ */
+export function assertToneCases(cases: readonly CaseResult[], backend: string): void {
+  const byId = new Map(cases.map((entry) => [entry.id, entry]));
+  const at = (id: string): CaseResult => {
+    const entry = byId.get(id);
+    if (!entry) throw new Error(`harness did not report case ${id}`);
+    expect(entry.failure ?? "", `${backend} ${id}: the case must mount and draw`).toBe("");
+    expect(entry.errors, `${backend} ${id}: renderer errors`).toEqual([]);
+    expect(entry.shaderFailures, `${backend} ${id}: shader failures`).toEqual([]);
+    expect(entry.backend, `${backend} ${id}: back end`).toBe(backend);
+    return entry;
+  };
+  const expected: Readonly<Record<string, readonly [number, number, number]>> = {
+    "tone-plain-red": [240, 28, 28], "tone-plain-white": [238, 238, 238], "tone-plain-grey": [113, 113, 113],
+    "tone-neutral-red": [196, 0, 0], "tone-neutral-white": [196, 196, 196], "tone-neutral-grey": [116, 116, 116]
+  };
+  for (const [id, colour] of Object.entries(expected)) expectColor(at(id).probes.center, colour, `${backend} ${id} center`, 3);
+  // The plain background is pre-inverted through the same curve, so it presents as authored.
+  expectColor(at("tone-plain-background").probes.ring, [64, 64, 128], `${backend} tone-plain-background ring`, 3);
+  expectColor(at("tone-plain-background").probes.corner, [64, 64, 128], `${backend} tone-plain-background corner`, 3);
+}
+
+/** The builders the option carrier wraps and the harness draws (`material.shadow` draws nothing without a shadow). */
+const CARRIED_BUILDERS = ["toon", "matcap", "normal", "depth", "distance", "strata", "caustics", "node", "basic", "lambert", "phong"] as const;
+
+/**
+ * The builders with their own option types (s04b). Control: the builder's surface is drawn in the middle and around
+ * it. With `stencil: { func: "not-equal", ref: 1 }` on the same builder the surface is still drawn around the mask
+ * and the middle, where the mask wrote 1, shows the black background.
+ */
+export function assertBuilderCases(cases: readonly CaseResult[], backend: string): void {
+  const byId = new Map(cases.map((entry) => [entry.id, entry]));
+  const at = (id: string): CaseResult => {
+    const entry = byId.get(id);
+    if (!entry) throw new Error(`harness did not report case ${id}`);
+    expect(entry.failure ?? "", `${backend} ${id}: the case must mount and draw`).toBe("");
+    expect(entry.errors, `${backend} ${id}: renderer errors`).toEqual([]);
+    expect(entry.shaderFailures, `${backend} ${id}: shader failures`).toEqual([]);
+    expect(entry.backend, `${backend} ${id}: back end`).toBe(backend);
+    return entry;
+  };
+  const brightness = (pixel: Rgba): number => pixel[0] + pixel[1] + pixel[2];
+  for (const name of CARRIED_BUILDERS) {
+    const control = at(`builder-${name}-control`).probes;
+    const masked = at(`builder-${name}-stencil`).probes;
+    const text = (pixel: Rgba) => `[${pixel.join(", ")}]`;
+    expect(brightness(control.center), `${backend} material.${name} control: the surface is drawn in the middle ${text(control.center)}`).toBeGreaterThan(40);
+    expect(brightness(masked.ring), `${backend} material.${name} with stencil: the surface is drawn around the mask ${text(masked.ring)}`).toBeGreaterThan(40);
+    expectColor(masked.ring, [control.ring[0], control.ring[1], control.ring[2]], `${backend} material.${name} with stencil: ring matches the control`, 6);
+    expectColor(masked.center, BLACK, `${backend} material.${name} with stencil: the masked middle is the background`, 4);
+  }
+  expectColor(at("builder-toon-depth-func-always").probes.center, RED, `${backend} material.toon depthFunc always: center`, 12);
+  expectColor(at("builder-toon-depth-func-always").probes.ring, RED, `${backend} material.toon depthFunc always: ring`, 12);
+  const preview = at("builder-depth-control").probes.center;
+  const noRed = at("builder-depth-color-write-no-red").probes.center;
+  expect(preview[0], `${backend} material.depth control is grey [${preview.join(", ")}]`).toBeGreaterThan(40);
+  expectColor(noRed, [0, preview[1], preview[2]], `${backend} material.depth colorWrite without red`, 4);
+}
+
+/**
+ * Compares the cases whose id starts with `prefix` between two back ends, probe by probe. `tolerance` is in levels
+ * of 255 per channel.
+ */
+export function assertBackendsAgree(left: readonly CaseResult[], right: readonly CaseResult[], prefix: string, tolerance: number): number {
+  const other = new Map(right.map((entry) => [entry.id, entry]));
+  let compared = 0;
+  let worst = 0;
+  for (const entry of left) {
+    if (!entry.id.startsWith(prefix)) continue;
+    const twin = other.get(entry.id);
+    if (!twin) throw new Error(`the other back end did not report case ${entry.id}`);
+    for (const name of ["center", "ring", "outer", "corner"] as const) {
+      for (let channel = 0; channel < 3; channel += 1) {
+        const difference = Math.abs(entry.probes[name][channel]! - twin.probes[name][channel]!);
+        worst = Math.max(worst, difference);
+        expect(difference, `${entry.id} ${name} channel ${channel}: ${entry.backend} [${entry.probes[name].join(", ")}] against ${twin.backend} [${twin.probes[name].join(", ")}]`).toBeLessThanOrEqual(tolerance);
+      }
+    }
+    compared += 1;
+  }
+  expect(compared, `cases starting with ${prefix}`).toBeGreaterThan(0);
+  return worst;
+}
+
+const toLinear = (value: number): number => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const toSrgb = (value: number): number => Math.round(255 * (value <= 0.0031308 ? value * 12.92 : 1.055 * Math.min(1, value) ** (1 / 2.4) - 0.055));
+
+/** What alpha blending at 0.5 leaves of a displayed colour: half of it plus half of `source`, in linear light. */
+function halfOf(behind: Rgba, source: readonly [number, number, number] = [0, 0, 0]): [number, number, number] {
+  return [0, 1, 2].map((channel) => toSrgb(0.5 * toLinear(behind[channel]!) + 0.5 * source[channel]!)) as [number, number, number];
 }

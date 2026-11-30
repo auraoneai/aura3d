@@ -15,6 +15,8 @@ import { groups } from "../nodes/groups.js";
 import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { resolveRendererSceneCategory } from "../rendererDiagnostics.js";
 import { createExternalParityEnvironmentLighting, linearToSrgbChannel, type EnvironmentLightingOptions } from "@aura3d/rendering";
+import type { PrefilteredEnvironment } from "@aura3d/rendering";
+import { isPrefilteredEnvironmentNode } from "../environmentsPrefiltered.js";
 
 /**
  * #1141 / 02-S2: the legacy scene-category environment of a scene with no
@@ -110,7 +112,8 @@ export function createProductionRuntimeEnvironment(
       // preset (additive keys; previously they could not appear).
       "preset": "studio",
       "neutral": "studio",
-      "capture": "studio"
+      "capture": "studio",
+      "prefiltered": "studio"
     };
     if (authoredEnvironment.environment === "none" as AuraEnvironmentNode["environment"]) {
       // environments.none(): explicit zero-IBL opt-out (PRD-02 §7).
@@ -419,6 +422,9 @@ const environmentProbeAssets = new WeakMap<object, {
   readonly illumination: AuraAssetRef<"texture">;
   readonly reflection?: AuraAssetRef<"texture">;
 }>();
+/** Probe request object of an `environments.prefiltered` node, mapped to the caller-owned environment it names. */
+const prefilteredProbeEnvironments = new WeakMap<object, PrefilteredEnvironment>();
+const prefilteredProbeRequests = new WeakMap<PrefilteredEnvironment, { readonly prefiltered: string }>();
 const environmentAssetIds = new WeakMap<object, number>();
 let nextEnvironmentAssetId = 0;
 function environmentAssetId(asset: AuraAssetRef<"texture">): number {
@@ -506,6 +512,20 @@ export function explicitEnvironmentResolution(
       const probe = { hdri: asset.url, ...(reflection?.url ? { reflection: reflection.url } : {}) };
       environmentProbeAssets.set(probe, { illumination: asset, ...(reflection ? { reflection } : {}) });
       return { ...base, probe, background: resolveBackgroundOption(node, true) };
+    }
+    case "prefiltered" as AuraEnvironmentNodeV2["environment"]: {
+      // A caller-owned prefiltered environment (environments.prefiltered). Once it is disposed the scene lights
+      // itself with the neutral room again instead of sampling released textures.
+      const authored: unknown = node;
+      if (!isPrefilteredEnvironmentNode(authored) || authored.prefiltered.disposed) return { ...base, probe: "neutral", background: false };
+      // One request object per environment: this runs on every scene update.
+      let probe = prefilteredProbeRequests.get(authored.prefiltered);
+      if (!probe) {
+        probe = { prefiltered: authored.prefiltered.id };
+        prefilteredProbeRequests.set(authored.prefiltered, probe);
+        prefilteredProbeEnvironments.set(probe, authored.prefiltered);
+      }
+      return { ...base, probe, background: resolveBackgroundOption(node as unknown as AuraEnvironmentNodeV2, false) };
     }
     default: {
       // Legacy alias kinds (§11): resolve to presets with background off.
@@ -981,6 +1001,15 @@ export function bindPrd02EnvironmentProbe(
     cache.release(floor);
     recordEnvironmentProbeOutcome(options.device, outcomeKey, "ready");
     return { probe, pending: null, resolution, pmremMode, ownsProbe: true };
+  }
+  if (typeof request === "object" && "prefiltered" in request) {
+    // Borrowed from the caller: the scene binds it and never disposes it (it is not a cache entry, so the
+    // compiled scene's release of it does nothing).
+    const borrowed = prefilteredProbeEnvironments.get(request);
+    if (!borrowed || borrowed.disposed) return { probe: floor, pending: null, resolution, pmremMode, fallback: true };
+    cache.release(floor);
+    recordEnvironmentProbeOutcome(options.device, outcomeKey, "ready");
+    return { probe: borrowed.probe, pending: null, resolution, pmremMode };
   }
   if (typeof request === "object" && "hdri" in request) {
     const assets = environmentProbeAssets.get(request);

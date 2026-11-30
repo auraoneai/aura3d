@@ -657,6 +657,20 @@ function declaredGraphAttributes(vertexSource: string): readonly string[] {
   return attributes;
 }
 
+/**
+ * r187 parity (s12): engine vertex attributes a TSL vertex stage reads beyond position, normal and the first UV set
+ * (`a_uv1`, `a_color`). They become required attributes, so a geometry without them fails the draw with a named error
+ * on both back ends. Unlike the graph marker above, this one does not make the material a graph material.
+ */
+function declaredTslAttributes(vertexSource: string): readonly string[] {
+  const line = /^\s*\/\/ @aura3d-tsl-attributes:([A-Za-z0-9_,]+)\s*$/m.exec(vertexSource);
+  if (!line) return [];
+  const allowed = new Set(["a_uv1", "a_color"]);
+  const attributes = line[1]!.split(",");
+  if (attributes.some((name) => !allowed.has(name))) invalidSpec("material.node", "node material declares an unsupported geometry attribute");
+  return attributes;
+}
+
 const DEFAULT_GLSL_VERTEX = `void main() {
   gl_Position = u_modelViewProjection * vec4(position, 1.0);
 }`;
@@ -786,6 +800,57 @@ const DEFAULT_WGSL_VERTEX = `${WGSL_MARKER}
 @vertex
 fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
   return aura.u_modelViewProjection * vec4f(position, 1.0);
+}
+`;
+
+/**
+ * r187 parity (s12): the default vertex stage with the raster depth remap every built-in WebGPU program applies (GL clip
+ * z in [-w, w] to WebGPU's [0, w]; passed through on zero-to-one reversed frames). `DEFAULT_WGSL_VERTEX` writes GL clip
+ * z unchanged, so a material on it sorts wrongly against other geometry on WebGPU. That stage is kept as it is for
+ * hand-authored `material.custom` specs, whose output must not change; node materials (`material.node`) use this one.
+ * It moves x, y and w exactly as the default does, so it keeps the position-only query certificate.
+ *
+ * @example
+ * import { material, tsl } from "@aura3d/engine";
+ *
+ * // A node material with no vertex work of its own is given this stage as `wgsl.vertex`.
+ * const spec = material.node({ colorNode: tsl.color("#ff0000") });
+ * console.log(spec.custom?.wgsl?.vertex);
+ */
+export const DEPTH_REMAPPED_WGSL_VERTEX = `${WGSL_MARKER}
+override a3dZeroToOneProjection: bool = false;
+@vertex
+fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
+  let clip = aura.u_modelViewProjection * vec4f(position, 1.0);
+  return vec4f(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+}
+`;
+
+/**
+ * r187 parity (s12): `DEPTH_REMAPPED_WGSL_VERTEX` that also hands the fragment stage the world position at
+ * `@location(0)`, for a node material whose only vertex need is scene fog (`fog: true`). Positions are moved exactly as
+ * the default stage moves them, so it keeps the position-only query certificate as well.
+ *
+ * @example
+ * import { material, tsl } from "@aura3d/engine";
+ *
+ * // A fogged node material with no vertex work of its own is given this stage as `wgsl.vertex`.
+ * const spec = material.node({ colorNode: tsl.color("#ff0000"), fog: true });
+ * console.log(spec.custom?.wgsl?.vertex);
+ */
+export const DEPTH_REMAPPED_WORLD_WGSL_VERTEX = `${WGSL_MARKER}
+override a3dZeroToOneProjection: bool = false;
+struct A3dWorldVertexOutput {
+  @builtin(position) position: vec4f,
+  @location(0) world: vec3f,
+};
+@vertex
+fn vs_main(@location(0) position: vec3f) -> A3dWorldVertexOutput {
+  let clip = aura.u_modelViewProjection * vec4f(position, 1.0);
+  var output: A3dWorldVertexOutput;
+  output.position = vec4f(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+  output.world = (aura.u_modelMatrix * vec4f(position, 1.0)).xyz;
+  return output;
 }
 `;
 
@@ -1010,7 +1075,8 @@ function positionOnlyProgram(spec: AuraCustomMaterialSpec, vertexSource: string,
   if (!POSITION_ONLY_VERTEX.test(vertexSource) || Object.keys(spec.defines ?? {}).length || Object.keys(spec.patch ?? {}).length
     || graphDepthOf(spec) || graphSkinningOf(spec) || graphStorageOf(spec)
     || uniforms.some((uniform) => POSITION_PROGRAM_IDENTIFIERS.has(uniform.publicName))
-    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX)) return false;
+    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX && sources.wgsl.vertex !== DEPTH_REMAPPED_WGSL_VERTEX
+      && sources.wgsl.vertex !== DEPTH_REMAPPED_WORLD_WGSL_VERTEX)) return false;
   // No authored directives/includes are admitted. Reconstruct the exact
   // preprocessor output and adapter-owned prelude; an injected define, patch,
   // or unexpected lowering cannot inherit the certificate.
@@ -1093,6 +1159,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     const vertexSource = modernizeVertexAttributes(spec.glsl.vertex ?? DEFAULT_GLSL_VERTEX);
     const customAttributes = declaredCustomAttributes(vertexSource);
     const graphAttributes = declaredGraphAttributes(vertexSource);
+    const tslAttributes = declaredTslAttributes(vertexSource);
     const glslVertex = injectPreamble(
       adapterPreprocessor.preprocess(vertexSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source,
       vertexPreamble(uniforms, vertexSource),
@@ -1125,7 +1192,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       sources,
       uniforms,
       renderState: customRenderState(spec),
-      requiredAttributes: [...new Set(["a_position", ...customAttributes, ...graphAttributes])],
+      requiredAttributes: [...new Set(["a_position", ...customAttributes, ...graphAttributes, ...tslAttributes])],
       ...(graphAttributes.length ? { graphMaterial: true } : {}),
       ...(graphAttributes.length && graphDepthOf(spec) ? { graphDisplaced: true } : {}),
       ...(graphStorage ? { graphStorage: { forward: graphStorage.forward, depth: graphStorage.depth } } : {}),
