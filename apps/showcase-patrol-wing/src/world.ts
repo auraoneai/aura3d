@@ -237,8 +237,8 @@ export function forestNodes(): AuraNodeInput[] {
   }
   return [
     instances.cylinder({ name: "pine-trunks", material: PINE_BARK, castShadow: false, receiveShadow: true, transforms: trunks, params: { radiusTop: 0.35, radialSegments: 5 } }),
-    instances.cone({ name: "pine-tiers-dark", material: PINE_NEEDLES, castShadow: true, receiveShadow: true, transforms: dark, params: { radialSegments: 7 } }),
-    instances.cone({ name: "pine-tiers-light", material: PINE_NEEDLES_LIGHT, castShadow: true, receiveShadow: true, transforms: light, params: { radialSegments: 7 } })
+    instances.cone({ name: "pine-tiers-dark", material: PINE_NEEDLES, castShadow: true, receiveShadow: true, transforms: dark, params: { radius: 1, radialSegments: 7 } }),
+    instances.cone({ name: "pine-tiers-light", material: PINE_NEEDLES_LIGHT, castShadow: true, receiveShadow: true, transforms: light, params: { radius: 1, radialSegments: 7 } })
   ];
 }
 

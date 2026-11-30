@@ -383,7 +383,7 @@ export function buildWorld(options: WorldOptions): World {
     const prim =
       sIdx === 0 ? primitives.sphere({ name: `morph-preview-${sIdx}`, size: [0.34, 0.34, 0.34], material: previewMat, castShadow: false, receiveShadow: false })
       : sIdx === 1 ? primitives.roundedBox({ name: `morph-preview-${sIdx}`, size: [0.3, 0.3, 0.3], params: { radius: 0.05 }, material: previewMat, castShadow: false, receiveShadow: false })
-      : primitives.cone({ name: `morph-preview-${sIdx}`, size: [0.34, 0.38, 0.34], material: previewMat, castShadow: false, receiveShadow: false });
+      : primitives.cone({ name: `morph-preview-${sIdx}`, size: [0.34, 0.38, 0.34], params: { radius: 1 }, material: previewMat, castShadow: false, receiveShadow: false });
     builder.add(prim.position(0, -50, -60).runtime({ id: `morph-preview-${sIdx}` }));
   }
 
