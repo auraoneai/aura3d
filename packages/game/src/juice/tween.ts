@@ -83,9 +83,9 @@ export interface TweenEngine {
   /** Changes whenever the engine cancels all active work. */
   readonly cancelGeneration?: number;
   /**
-   * Start animating `target` toward the values in `to`. On a node, the keys `position`, `rotation` and `scale` drive
-   * its setters. On any other object a key names a numeric field, a numeric array, or one element of an array
-   * (`"color.0"` or `"color[0]"`). Start values are read now. Throws a `RangeError` for a field that is not numeric.
+   * Start animating `target` toward the values in `to`, reading the start values now. On a node, the keys `position`,
+   * `rotation` and `scale` drive its setters; on any other object a key names a numeric field, a numeric array, or
+   * one element of an array (`"color.0"` or `"color[0]"`). Throws a `RangeError` for a field that is not numeric.
    * When the pool is full it warns and returns a handle that is already done and cancelled.
    */
   tween<T extends object>(target: T | TweenableNode, to: Partial<Record<string, number | readonly number[]>>, options: TweenOptions): TweenHandle;

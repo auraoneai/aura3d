@@ -145,10 +145,10 @@ function installEvidenceProperty(
 /**
  * Publishes `window.__AURA3D_GAME_EVIDENCE__[id]` for test tools: an object with `id`, `collectedAt`, `optIn` and
  * `sections`. A section's collector runs only when that section is read, and only when the page opted in with
- * `?evidence=1` or `window.__AURA3D_EVIDENCE_OPT_IN__ = true`; otherwise `sections` is empty, so it costs nothing
- * in normal play. Reads within 250 ms share one snapshot. `legacyGlobals` adds window aliases for the same object
- * (the beacon and evidence names are reserved and throw). `dispose()` removes this game's entry and aliases. Outside a browser it
- * does nothing. `createGame` installs one for you.
+ * `?evidence=1` or `window.__AURA3D_EVIDENCE_OPT_IN__ = true`; otherwise `sections` is empty, so it costs nothing in
+ * normal play, and reads within 250 ms share one snapshot. `legacyGlobals` adds window aliases for the same object
+ * (the beacon and evidence names are reserved and throw), and `dispose()` removes this game's entry and aliases.
+ * Outside a browser it does nothing; `createGame` installs one for you.
  * @example
  * ```ts
  * import { installEvidenceChannel } from "@aura3d/engine/game";

@@ -95,9 +95,9 @@ export function facingError(yaw: number, dx: number, dz: number, forwardAxis: Fo
 }
 
 /**
- * Turn `current` yaw toward the yaw that faces `target` from `from`. Returns the new yaw. With a finite `turnRate` the turn is
- * limited to `turnRate * dt` per call and takes the short way round.
- * Throws when `turnRate` is finite and `dt` is missing or negative. Returns the yaw wrapped into (-PI, PI].
+ * Turn `current` yaw toward the yaw that faces `target` from `from`. Returns the new yaw. With a finite `turnRate`
+ * the turn is limited to `turnRate * dt` per call and takes the short way round. Throws when `turnRate` is finite and
+ * `dt` is missing or negative; the result is wrapped into (-PI, PI].
  * @example
  * ```ts
  * import { faceTowards } from "@aura3d/engine/game";

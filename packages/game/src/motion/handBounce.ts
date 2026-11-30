@@ -615,9 +615,10 @@ export const RUNNING_HAND_BOUNCE_LIMITS: HandBounceLimits = {
 };
 
 /**
- * Probe: feed per-frame palm and ball world positions of a dribble; returns the distances the game must keep small. Call it from QA hooks and tools/game-checks.
- * Returns the report plus `ok` and one readable line per limit exceeded in `failures`. Samples flagged `moving`
- * are held to `runningLimits`, the rest to `limits`. An empty input fails with "no dribble samples".
+ * Probe: feed per-frame palm and ball world positions of a dribble; returns the distances the game must keep small.
+ * Call it from QA hooks and tools/game-checks. Returns the report plus `ok` and one readable line per limit exceeded
+ * in `failures`; an empty input fails with "no dribble samples". Samples flagged `moving` are held to
+ * `runningLimits`, the rest to `limits`.
  * @example
  * ```ts
  * import { createHandBounce, measureHandBall, type HandBounceSample } from "@aura3d/engine/game";

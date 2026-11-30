@@ -43,11 +43,11 @@ export interface GameSessionOptions {
 }
 
 /**
- * The session behind `game.session`: the game's state (`booting` through `disposed`), a stack of pause reasons,
- * and time control (time scale, slow motion, global and per-actor hit-stop). Illegal state changes throw
- * `GAME_SESSION_ILLEGAL_TRANSITION`. It has no clock: its owner calls `tick(realDt)` once per frame, and
- * `createGame` does that for you. `tick` keeps advancing time while the session is paused, so pass 0 then, as
- * `createGame` does. Construct one yourself only to run game logic without a game shell, such as in a test.
+ * The session behind `game.session`: the game's state (`booting` through `disposed`), a stack of pause reasons, and
+ * time control (time scale, slow motion, global and per-actor hit-stop). Illegal state changes throw
+ * `GAME_SESSION_ILLEGAL_TRANSITION`. It has no clock: its owner calls `tick(realDt)` once per frame and passes 0
+ * while paused, because `tick` advances time regardless of the pause; `createGame` does both for you. Construct one
+ * yourself only to run game logic without a game shell, such as in a test.
  * @example
  * ```ts
  * import { GameSessionImpl } from "@aura3d/engine/game";
@@ -65,6 +65,7 @@ export interface GameSessionOptions {
  * ```
  */
 export class GameSessionImpl implements GameSession {
+  /** Current state. Change it with `transition`, `pause` and `resume`: assigning it directly skips the checks and the events. */
   public state: GameSessionState = "booting";
   private pauseStack: PauseReason[] = [];
   private readonly listeners = new Map<SessionEvent, Set<(s: GameSession) => void>>();
@@ -74,6 +75,7 @@ export class GameSessionImpl implements GameSession {
   private readonly hitStopOwner = {};
   /** Scaled dt produced by the last tick — feeds scaledDt()/simTime accounting. */
   private lastScaledDt = 0;
+  /** Seed for the game's random streams, fixed at construction. */
   public readonly seed: number;
   private accessibility?: { readonly values: { reducedMotion: boolean; reducedFlash: boolean; highContrast: boolean } };
 
@@ -115,11 +117,13 @@ export class GameSessionImpl implements GameSession {
     return this.lastScaledDt;
   }
 
+  /** Replace the reduced-motion, reduced-flash and high-contrast flags and notify `settings` listeners. */
   public setAccessibility(values: { reducedMotion: boolean; reducedFlash: boolean; highContrast: boolean }): void {
     this.accessibility = { values };
     this.emit("settings");
   }
 
+  /** True while the state is `paused`. */
   public get paused(): boolean {
     return this.state === "paused";
   }
@@ -129,6 +133,9 @@ export class GameSessionImpl implements GameSession {
     return this.controller.hitStopRemaining > 0 ? 0 : this.controller.scale;
   }
 
+  /**
+   * Simulated seconds so far, as the time controller reports them: scaled by the time scale and held during a global hit-stop.
+   */
   public get simTime(): number {
     return this.controller.simTime;
   }
@@ -253,6 +260,7 @@ export class GameSessionImpl implements GameSession {
     this.lastScaledDt = 0;
   }
 
+  /** The pause reasons currently held, in the order they were added. */
   public get pauseReasons(): readonly PauseReason[] {
     return this.pauseStack;
   }
@@ -265,6 +273,7 @@ export class GameSessionImpl implements GameSession {
     return () => set.delete(cb);
   }
 
+  /** Call every listener of `event` with this session. The session calls it itself on each change. */
   public emit(event: SessionEvent): void {
     for (const cb of [...(this.listeners.get(event) ?? [])]) cb(this);
   }

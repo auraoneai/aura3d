@@ -232,9 +232,9 @@ const HUD_BASE_CSS = [
 /**
  * Builds a DOM heads-up display over the game: a 3 by 3 grid of anchored slots holding one element per widget, plus
  * banner, toast and damage-number layers. Elements are created once; `set` values are applied in one batch per
- * animation frame, and the frame loop stops when nothing is animating. It adds one `<style>` element to the
- * document head the first time. Throws on a duplicate widget id or an unsupported widget kind. `createGame({ hud })`
- * calls this for you; call `dispose()` on the result when you mount it yourself.
+ * animation frame, and the frame loop stops when nothing is animating. It adds one `<style>` element to the document
+ * head the first time, and throws on a duplicate widget id or an unsupported widget kind. `createGame({ hud })` calls
+ * this for you; call `dispose()` on the result when you mount it yourself.
  * @example
  * ```ts
  * import { mountHud, type HudDocument, type HudElement } from "@aura3d/engine/game";

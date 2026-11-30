@@ -89,6 +89,7 @@ export interface ArtReference {
  * manifest; the audit compares mounted models against these entries by that key.
  */
 export interface ArtAssetRole {
+  /** What the model is for. The four leading roles carry stricter rules; see `AssetRole`. */
   readonly role: AssetRole;
   readonly assetKey: string;
   readonly kit?: (typeof KITS)[number];
@@ -118,6 +119,9 @@ export interface ArtLightingDesign {
   readonly fill: "ibl" | "ibl+bounce";
   /** How many lights besides the key the scene may mount, 0 to 6. */
   readonly practicals: number;
+  /**
+   * The environment: an optional HDRI or preset name, and what the background shows (`hdri`, `sky` or `enclosed`). Only `background` is validated.
+   */
   readonly environment: { readonly hdri?: string; readonly preset?: string; readonly background: "hdri" | "sky" | "enclosed" };
   /** Exposure compensation in stops. */
   readonly exposureEV: number;

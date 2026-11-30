@@ -61,6 +61,7 @@ export interface Impact {
 
 /** Options for {@link createImpactWorld}. */
 export interface ImpactWorldOptions {
+  /** The static obstacles to start with. More can be added and removed later with `add` and `remove`. */
   readonly colliders: readonly ImpactCollider[];
   /** Bounciness for colliders that do not set their own: 0 stops dead, 1 keeps all normal speed. Default 0.2. */
   readonly restitution?: number;
@@ -176,10 +177,10 @@ function sweepSphere(p: ImpactVec3, d: ImpactVec3, radius: number, s: ImpactSphe
 }
 
 /**
- * Swept-sphere collision against static boxes (optionally yawed) and spheres. A body moving fast cannot
- * tunnel through a wall or gate; each new contact emits one `Impact` (continuous sliding does not repeat).
- * Box corners are treated as sharp expanded boxes (slightly conservative at corners).
- * Tracks one body's contacts, so use one world per moving body. Each step tests every collider (no broad phase).
+ * Swept-sphere collision against static boxes (optionally yawed) and spheres. A body moving fast cannot tunnel
+ * through a wall or gate; each new contact emits one `Impact` (continuous sliding does not repeat). Box corners are
+ * treated as sharp expanded boxes (slightly conservative at corners). It tracks one body's contacts, so use one world
+ * per moving body, and each step tests every collider (no broad phase).
  * @example
  * ```ts
  * import { createImpactWorld, type ImpactBody } from "@aura3d/engine/game";
