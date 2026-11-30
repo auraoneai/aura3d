@@ -6,6 +6,7 @@
 //      `material.custom`: the option must be on `material.renderState`, which is what both devices consume.
 //   3. The WebGPU pipeline identity (`resolveNativeRenderState`): each fixed option must change the pipeline key,
 //      and the two dynamic values (stencil reference, blend constant) must not.
+//   4. The clear colour of the scene target a WebGPU frame without a tone operator draws into (s04b).
 // Rendered pixels on both back ends are in tests/browser/parity-material-render-state.spec.ts.
 import { describe, expect, it } from "vitest";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
@@ -21,7 +22,10 @@ import {
 } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { assertAuraCustomMaterialSpec, createCustomShaderMaterial, customMaterialCacheKey } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import type { AuraCustomMaterialSpec, AuraMaterialSpec, AuraPrimitiveNode } from "../../../packages/engine/src/agent-api/nodes/types";
-import type { RenderCommandState } from "../../../packages/rendering/src/RenderDevice";
+import type { RenderCommandState, RenderDevice } from "../../../packages/rendering/src/RenderDevice";
+import type { RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
+import { resolvePostprocessTargetFormat } from "../../../packages/rendering/src/renderer/PostprocessExecution";
+import { postprocessSceneClearColor, postprocessTargetPromotedToLinearHdr } from "../../../packages/rendering/src/renderer/postprocessClearColor";
 import { DEFAULT_RENDER_STATE, type RenderState } from "../../../packages/rendering/src/Material";
 import { resolveNativeRenderState, type NativeRenderStateInput } from "../../../packages/rendering/src/webgpu/NativeRenderState";
 import { renderPipelineStateKey } from "../../../packages/rendering/src/contracts/blend";
@@ -315,5 +319,50 @@ describe("material render-state options: WebGPU pipeline identity", () => {
     const keys = [key({}), key({ depthTest: false }), key({ depthFunc: "always" }), key({ polygonOffset: { factor: -1, units: -1 } }),
       key({ colorWrite: false }), key({ stencil: { zPass: "replace" } }), key({ blendEquation: { equation: "max" } }), key({ side: "back" })];
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("transparent materials over the background colour: the scene clear on WebGPU", () => {
+  // The mount-time clear is the background pre-inverted through the ACES curve: "#0000ff" clears to about 3.93 blue.
+  const preInvertedBlue = [0, 0, 3.926907384446637, 1] as const;
+  const device = (kind: "webgl2" | "webgpu", hdr = true): RenderDevice => ({
+    kind, info: { capabilities: hdr ? ["hdr-render-targets"] : [] }, presentLdrPostprocess: () => undefined
+  }) as unknown as RenderDevice;
+  // What the engine sends for `output: { toneMapping: "none" }`: a v2 chain with no tone operator.
+  const untoned = { toneMapping: false, v2: true } as RendererPostProcessOptions;
+
+  it("clamps the clear to 0..1 on the float target WebGPU promotes from rgba8, as the rgba8 target stores it", () => {
+    expect(resolvePostprocessTargetFormat(device("webgpu"), untoned)).toBe("rgba16f");
+    expect(resolvePostprocessTargetFormat(device("webgl2"), untoned)).toBe("rgba8");
+    expect(postprocessTargetPromotedToLinearHdr(device("webgpu"), untoned)).toBe(true);
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue)).toEqual([0, 0, 1, 1]);
+    // A blended draw at alpha 0.5 over that background keeps half of 1, not half of 3.93 (which presents as full blue).
+    const kept = postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue)[2] * 0.5;
+    expect(kept).toBe(0.5);
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, [-0.5, 0.25, 2, 1.5])).toEqual([0, 0.25, 1, 1]);
+  });
+
+  it("returns the same array for the same clear, so a steady frame allocates nothing", () => {
+    const first = postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue);
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue)).toBe(first);
+    const inRange = [0.1, 0.2, 0.3, 1] as const;
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, inRange)).toBe(inRange);
+  });
+
+  it("leaves every other frame's clear alone", () => {
+    // WebGL2 draws into rgba8, which clamps by itself.
+    expect(postprocessSceneClearColor(device("webgl2"), untoned, preInvertedBlue)).toBe(preInvertedBlue);
+    // A tone-mapped frame needs the pre-inverted value: the tone curve maps it back to the authored colour.
+    const toned = { toneMapping: { operator: "aces" }, v2: true } as unknown as RendererPostProcessOptions;
+    expect(postprocessTargetPromotedToLinearHdr(device("webgpu"), toned)).toBe(false);
+    expect(postprocessSceneClearColor(device("webgpu"), toned, preInvertedBlue)).toBe(preInvertedBlue);
+    // An app that asked for a float target explicitly keeps its unclamped clear.
+    const explicitFloat = { ...untoned, targetFormat: "rgba16f" } as RendererPostProcessOptions;
+    expect(postprocessSceneClearColor(device("webgpu"), explicitFloat, preInvertedBlue)).toBe(preInvertedBlue);
+    // The legacy (non-v2) chain and the CPU chain are not promoted.
+    expect(postprocessSceneClearColor(device("webgpu"), { toneMapping: false } as RendererPostProcessOptions, preInvertedBlue)).toBe(preInvertedBlue);
+    expect(postprocessSceneClearColor(device("webgpu"), { ...untoned, execution: "cpu-deterministic" } as RendererPostProcessOptions, preInvertedBlue)).toBe(preInvertedBlue);
+    expect(postprocessSceneClearColor(device("webgpu", false), untoned, preInvertedBlue)).toBe(preInvertedBlue);
+    expect(postprocessSceneClearColor(device("webgpu"), undefined, preInvertedBlue)).toBe(preInvertedBlue);
   });
 });

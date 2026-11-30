@@ -24,6 +24,7 @@ import { applyNativeWetnessMaterialCpu } from "./atmosphere/shaders/wetness.wgsl
 import { disposePrd07GpuSimsForOwner } from "./vfx/contributors";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
 import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, webgpuLinearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
+import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
 import { collectItemBounds, isIterable, renderableWorldBounds, sceneFromSource, toMat4 } from "./renderer/RenderShared";
@@ -4165,7 +4166,7 @@ export class Renderer {
         nativeDofFrame = lease.frame;
         assertNativeDofCurrent = lease.assertCurrent;
       }
-      this.clearAndApplyView(qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : this.clearColor);
+      this.clearAndApplyView(qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor));
       if (nativeDofFrame) {
         // The normal color/depth clear does not clear the independent coverage plane.
         this.device.clearRenderTarget!([0, 0, 0, 0], 1);
@@ -5078,7 +5079,7 @@ export class Renderer {
         nativeDofFrame = lease.frame;
         assertNativeDofCurrent = lease.assertCurrent;
       }
-      this.clearAndApplyView(qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : this.clearColor);
+      this.clearAndApplyView(qrOutput && !postprocess ? this.outputClearColor ?? this.clearColor : postprocessSceneClearColor(this.device, postprocess, this.clearColor));
       if (nativeDofFrame) {
         // The normal color/depth clear does not clear the independent coverage plane.
         this.device.clearRenderTarget!([0, 0, 0, 0], 1);

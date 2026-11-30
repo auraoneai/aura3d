@@ -45,7 +45,7 @@ export async function runHarness(page: Page, origin: string, backend: "webgl2" |
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   if (result.status !== "ready") throw new Error("harness did not finish");
-  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(27);
+  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(35);
 
   const out = process.env.PARITY_S04_OUT;
   if (out) {
@@ -154,4 +154,39 @@ export function assertCases(cases: readonly CaseResult[], backend: string): void
   expectColor(at("side-front-box").probes.boxWall, RED, label("side-front-box", "box wall"));
   expectColor(at("side-back-box").probes.center, GREEN, label("side-back-box", "center"));
   expectColor(at("side-back-box").probes.boxWall, RED, label("side-back-box", "box wall"));
+
+  // A blended draw attenuates what is behind it by (1 - alpha), over the background colour as over geometry.
+  // 0.5 in linear light is 188 after the sRGB transfer.
+  expectColor(at("alpha-over-background").probes.center, [188, 0, 188], label("alpha-over-background", "center"), 6);
+  expectColor(at("alpha-over-background").probes.ring, BLUE, label("alpha-over-background", "ring"), 6);
+  expectColor(at("alpha-black-over-white-background").probes.center, [188, 188, 188], label("alpha-black-over-white-background", "center"), 6);
+  expectColor(at("alpha-black-over-white-background").probes.ring, WHITE, label("alpha-black-over-white-background", "ring"), 6);
+  // "#ff8000" is [1, 0.216, 0] in linear light: half of it is [188, 75, 0].
+  expectColor(at("alpha-black-over-orange-background").probes.center, [188, 75, 0], label("alpha-black-over-orange-background", "center"), 6);
+  // Premultiplied: the source is added in full and the background keeps (1 - alpha).
+  expectColor(at("alpha-premultiplied-over-background").probes.center, [255, 0, 188], label("alpha-premultiplied-over-background", "center"), 6);
+  expectColor(at("alpha-custom-over-background").probes.center, [188, 0, 188], label("alpha-custom-over-background", "center"), 6);
+  expectColor(at("alpha-over-opaque").probes.center, [188, 0, 188], label("alpha-over-opaque", "center"), 6);
+  expectColor(at("alpha-over-opaque").probes.ring, BLUE, label("alpha-over-opaque", "ring"), 6);
+  expectColor(at("alpha-over-opaque").probes.outer, GREEN, label("alpha-over-opaque", "outer"), 6);
+  // Over an environment background the expected value is derived from the background the same frame shows next to
+  // the quad: black at 0.5 halves it in linear light, red at 0.5 adds half of red to half of it.
+  // The outdoor preset is a blue sky (not the plain white drawn while it loads); the softbox preset is mid grey.
+  const overEnvironment = at("alpha-over-environment");
+  const sky = overEnvironment.probes.ring;
+  expect(sky[2] - sky[0], label("alpha-over-environment", `the sky is drawn as the background, ring [${sky.join(", ")}]`)).toBeGreaterThan(20);
+  expectColor(overEnvironment.probes.center, halfOf(sky), label("alpha-over-environment", "center"), 6);
+  const redOverEnvironment = at("alpha-red-over-environment");
+  const softbox = redOverEnvironment.probes.ring;
+  expect(Math.max(...softbox.slice(0, 3)), label("alpha-red-over-environment", `the softbox is drawn as the background, ring [${softbox.join(", ")}]`)).toBeGreaterThan(100);
+  expect(Math.max(...softbox.slice(0, 3)), label("alpha-red-over-environment", `the softbox has arrived, ring [${softbox.join(", ")}]`)).toBeLessThan(240);
+  expectColor(redOverEnvironment.probes.center, halfOf(softbox, [1, 0, 0]), label("alpha-red-over-environment", "center"), 6);
+}
+
+const toLinear = (value: number): number => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const toSrgb = (value: number): number => Math.round(255 * (value <= 0.0031308 ? value * 12.92 : 1.055 * Math.min(1, value) ** (1 / 2.4) - 0.055));
+
+/** What alpha blending at 0.5 leaves of a displayed colour: half of it plus half of `source`, in linear light. */
+function halfOf(behind: Rgba, source: readonly [number, number, number] = [0, 0, 0]): [number, number, number] {
+  return [0, 1, 2].map((channel) => toSrgb(0.5 * toLinear(behind[channel]!) + 0.5 * source[channel]!)) as [number, number, number];
 }
