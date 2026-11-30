@@ -31,6 +31,8 @@ import { RenderDeviceError, type PortableShaderBinding, type RenderDevice, type 
 import { shadowCasterVariantId } from "../contracts/shadows";
 import { DENSE_DEPTH_INSTANCE_MIN, denseDepthDrawsEnabled, shadowFitLegacy } from "./shadowLegacy";
 import { isStockPrd10WindDeform, prd10WindOffsetWgsl } from "../world/vegetation/shaders/wind.js";
+import { isStandardDisplacementDepthFeature } from "../materials/standardSlots.js";
+import { STANDARD_DISPLACEMENT_DEPTH_BINDINGS, STANDARD_DISPLACEMENT_FEATURE, standardDisplacementDepthWgsl } from "../webgpu/GeneratedPbrStandardSlots";
 
 export const PRD02_DEPTH_SHADER_NAME = "aura3d/prd02-depth";
 export const PRD02_DEPTH_SHADER_MARKER = "@aura3d-shader:prd02-depth";
@@ -580,6 +582,14 @@ export function prd02DepthVariantForVertexFormat(
     ? { semantic: "uv1", location: 7, components: 2, integerAllowed: false }
     : { semantic: "uv", location: 2, components: 2, integerAllowed: false });
   if (alpha.vertex) required.push({ semantic: "color", location: 4, components: 4, integerAllowed: false });
+  // r187 parity (s08): a displaced caster reads its normal and the displacement map's UV set.
+  const displacementUv = key.features[STANDARD_DISPLACEMENT_FEATURE];
+  if (displacementUv !== undefined) {
+    required.push({ semantic: "normal", location: 1, components: 3, integerAllowed: false });
+    if (alpha.map !== (displacementUv === "uv1" ? 1 : 0)) required.push(displacementUv === "uv1"
+      ? { semantic: "uv1", location: 7, components: 2, integerAllowed: false }
+      : { semantic: "uv", location: 2, components: 2, integerAllowed: false });
+  }
   if (skinInfluences) {
     required.push(
       { semantic: "joints", location: 5, components: 4, integerAllowed: true },
@@ -767,7 +777,10 @@ export function prd02DepthWgsl(
   const deform = selectedDeformFeatures(key, depthFeatures).filter((feature) => depthDeformIncompatibility(feature) === null);
   const wind = deform.some((feature) => isStockPrd10WindDeform(feature));
   const prd06 = deform.some((feature) => isStockPrd06DepthDeform(feature));
-  const unsupportedDeform = deform.filter((feature) => !isStockPrd10WindDeform(feature) && !isStockPrd06DepthDeform(feature));
+  // r187 parity (s08): the displacementMap caster stage; its value is the UV set it reads.
+  const displaced = deform.find((feature) => isStandardDisplacementDepthFeature(feature));
+  const displacementUv1 = displaced !== undefined && key.features[STANDARD_DISPLACEMENT_FEATURE] === "uv1";
+  const unsupportedDeform = deform.filter((feature) => !isStockPrd10WindDeform(feature) && !isStockPrd06DepthDeform(feature) && feature !== displaced);
   if (unsupportedDeform.length > 0) {
     throw new RenderDeviceError("Native depth shader cannot lower the selected vertex deformation", "WGSL_DEPTH_DEFORM_UNSUPPORTED", { features: unsupportedDeform.map((feature) => feature.id) });
   }
@@ -811,6 +824,7 @@ export function prd02DepthWgsl(
     );
   }
   if (wind) bindings.push(...NATIVE_DEPTH_WIND_BINDINGS);
+  if (displaced) bindings.push(...STANDARD_DISPLACEMENT_DEPTH_BINDINGS);
   if (alpha) {
     bindings.push({ name: "u_baseColor", kind: "vec4" }, { name: "u_alphaCutoff", kind: "float" });
     if (alphaOptions.member) bindings.push({ name: "u_a3dPackedLoopColor", kind: "vec4" });
@@ -856,6 +870,9 @@ fn a3dSkin4(j: vec4<u32>, w: vec4<f32>) -> mat4x4<f32> {
 }` : "";
   const unsignedJointExpr = (name: string, input: DepthJointInput): string =>
     prd06Skin && input === "float" ? `vec4<u32>(max(${name} + vec4<f32>(0.5), vec4<f32>(0.0)))` : unsignedJointIndices(name, input);
+  // The displacement stage reads the alpha-test UV input when both use the same set, and its own input otherwise.
+  const displacementSharesAlphaUv = displaced !== undefined && alphaOptions.map === (displacementUv1 ? 1 : 0);
+  const displacementInputs = !displaced ? "" : `, @location(1) normal: vec3<f32>${displacementSharesAlphaUv ? "" : `, @location(${displacementUv1 ? 7 : 2}) displacementUv: vec2<f32>`}`;
   const vertex = `// ${PRD02_DEPTH_SHADER_MARKER}
 /* @aura3d-bindings */
 struct DepthOutput {
@@ -868,7 +885,7 @@ struct DepthOutput {
 ${skinDeclarations}
 ${wind ? NATIVE_DEPTH_WIND_WGSL : ""}
 @vertex fn vs_main(
-  @location(0) position: vec3<f32>${alphaOptions.map !== undefined ? `, @location(${alphaOptions.map === 1 ? 7 : 2}) uv: vec2<f32>` : ""}${alphaOptions.vertex ? ", @location(4) color: vec4<f32>" : ""}${effectiveSkin ? `, @location(5) joints: vec4<${jointInputWgslType(primaryJointInput)}>, @location(6) weights: vec4<f32>` : ""}${effectiveSkin === 8 ? `, @location(8) joints1: vec4<${jointInputWgslType(secondaryJointInput)}>, @location(9) weights1: vec4<f32>` : ""}${key.instanced ? ", @builtin(instance_index) instanceIndex: u32" : ""}${attrInstancing ? `, @location(${instanceLocation}) instance0: vec4<f32>, @location(${instanceLocation + 1}) instance1: vec4<f32>, @location(${instanceLocation + 2}) instance2: vec4<f32>, @location(${instanceLocation + 3}) instance3: vec4<f32>` : ""}
+  @location(0) position: vec3<f32>${alphaOptions.map !== undefined ? `, @location(${alphaOptions.map === 1 ? 7 : 2}) uv: vec2<f32>` : ""}${alphaOptions.vertex ? ", @location(4) color: vec4<f32>" : ""}${displacementInputs}${effectiveSkin ? `, @location(5) joints: vec4<${jointInputWgslType(primaryJointInput)}>, @location(6) weights: vec4<f32>` : ""}${effectiveSkin === 8 ? `, @location(8) joints1: vec4<${jointInputWgslType(secondaryJointInput)}>, @location(9) weights1: vec4<f32>` : ""}${key.instanced ? ", @builtin(instance_index) instanceIndex: u32" : ""}${attrInstancing ? `, @location(${instanceLocation}) instance0: vec4<f32>, @location(${instanceLocation + 1}) instance1: vec4<f32>, @location(${instanceLocation + 2}) instance2: vec4<f32>, @location(${instanceLocation + 3}) instance3: vec4<f32>` : ""}
 ) -> DepthOutput {
   var output: DepthOutput;
   var local = vec4<f32>(position, 1.0);
@@ -877,6 +894,7 @@ ${wind ? NATIVE_DEPTH_WIND_WGSL : ""}
   ${effectiveSkin === 8 ? `weightSum += dot(weights1, vec4<f32>(1.0));\n  skin += a3dSkin4(${unsignedJointExpr("joints1", secondaryJointInput)}, weights1);` : ""}
   if (weightSum > 0.0001) { local = vec4<f32>((skin * local).xyz, 1.0); }` : ""}
   ${wind ? "local = vec4<f32>(local.xyz + a3dDepthWindOffset(local.xyz, max(aura.u_windAssetHeight, 0.01)), local.w);" : ""}
+  ${displaced ? standardDisplacementDepthWgsl(displacementSharesAlphaUv ? "uv" : "displacementUv") : ""}
   let geometryLocal = aura.u_geometryMatrix * vec4<f32>(local.xyz, 1.0);
   var placed = geometryLocal;
   ${key.instanced ? `let safeIndex = min(instanceIndex, u32(max(aura.u_instanceCount - 1.0, 0.0)));

@@ -101,6 +101,7 @@ import { isStockInstanceColorTargetFeature } from "../shaders/chunks/instance_co
 import { A3D_PRD04_EMISSIVE_STRENGTH } from "../shaders/physical/emissive_strength.glsl";
 import { A3D_PRD04_EMISSIVE_STRENGTH_CALL } from "../shaders/physical/lobe_calls.glsl";
 import { stockChunkVerifier, stockFeatureVerifier } from "./FeatureSelect";
+import { STANDARD_SLOT_FEATURE_IDS } from "../webgpu/GeneratedPbrStandardSlots";
 
 // This is recorded while the ordinary generator is already running. Optional
 // bloom compilation consumes it without calling a producer a second time.
@@ -1556,6 +1557,7 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
   // semantics. Admit only the built-in axes represented by the native forward
   // program until contributors expose an explicit paired-depth contract.
   const coverageContributors = new Set(["prd02.ibl", "prd02.shadowFilter", "prd04.tangentFrame", "prd06.deform", "a3d.packedLoopColor", "prd15.parityPoints"]);
+  for (const id of STANDARD_SLOT_FEATURE_IDS) coverageContributors.add(id); // r187 parity (s08): the native forward program draws these slots itself
   if (depthCoverage && contributions.some(({ feature }) => !coverageContributors.has(feature.id))) {
     throw new Error("GENERATED_DEPTH_COVERAGE_CONTRIBUTOR_UNSUPPORTED");
   }
@@ -1634,7 +1636,8 @@ function generateProgramInternal(features: ProgramFeatures, options: GeneratePro
     verifiedFeatures: contributions
       .filter(({ feature }) => ((feature.id === "prd07.wetness" || feature.id === "prd07.fog") && isStockPrd07BloomFeature(feature))
         || isStockPrd10WindDeform(feature) || (feature.id === "prd04.rim" && isStockPrd04ShaderFeature(feature))
-        || isStockInstanceColorTargetFeature(feature))
+        || isStockInstanceColorTargetFeature(feature)
+        || (STANDARD_SLOT_FEATURE_IDS.includes(feature.id) && isStockPrd04ShaderFeature(feature)))
       .map(({ feature }) => feature.id)
   };
   // Native templates also depend on resolved flags/providers, not just the

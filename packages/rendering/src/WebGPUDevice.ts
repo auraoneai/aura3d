@@ -9543,7 +9543,7 @@ export class WebGPUDevice implements RenderDevice {
     if (!this.device.createBindGroupLayout || !this.device.createPipelineLayout) {
       throw new RenderDeviceError("Generated PBR load-only textures require explicit texture layouts", "WEBGPU_GENERATED_PBR_LAYOUT_UNAVAILABLE");
     }
-    const vertexStage = (uniform: string): boolean => uniform === "u_boneTexture" || uniform === "u_morphTexture" || uniform === "u_windNoise";
+    const vertexStage = (uniform: string): boolean => uniform === "u_boneTexture" || uniform === "u_morphTexture" || uniform === "u_windNoise" || uniform === "u_displacementTexture";
     const vertexTextures = program.resources.filter(resource => vertexStage(resource.uniform)).length;
     const fragmentTextures = program.resources.length - vertexTextures;
     const samplers = program.resources.filter(resource => "samplerBinding" in resource).length;
