@@ -1537,7 +1537,24 @@ function acquireCustomDepthSource(shaderKey: string, glslVertex: string, graphPa
   return name;
 }
 
-/** Compile an `AuraCustomMaterialSpec` into a renderer-integrated portable material. */
+/**
+ * Compile an `AuraCustomMaterialSpec` into a renderer-integrated portable material.
+ *
+ * `name` becomes the prefix of the material's generated name. A uniform declared as `tint` is stored as
+ * the parameter `u_tint`.
+ *
+ * @example
+ * ```ts
+ * import { createCustomShaderMaterial } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * const material = createCustomShaderMaterial({
+ *   glsl: { fragment: "out vec4 outColor;\nvoid main() { outColor = vec4(tint, 1.0); }" },
+ *   uniforms: { tint: { type: "vec3", value: [1, 0.5, 0.2] } }
+ * }, "flat-tint");
+ * material.setParameter("u_tint", [0.2, 0.5, 1]);
+ * console.log(material.name.startsWith("flat-tint"), material.getParameter("u_tint")); // true [0.2, 0.5, 1]
+ * ```
+ */
 export function createCustomShaderMaterial(spec: AuraCustomMaterialSpec, name?: string): AuraCustomShaderMaterial {
   return new AuraCustomShaderMaterial(spec, { ...(name ? { name } : {}) });
 }

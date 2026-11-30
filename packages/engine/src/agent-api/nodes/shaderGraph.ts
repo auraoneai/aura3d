@@ -54,10 +54,19 @@ export interface ShaderGraphMaterialOptions {
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
 }
 
+/**
+ * A live storage resource bound to a graph material: a GPU buffer (with an optional byte `offset` and
+ * `size`) or a texture. The material borrows it and does not dispose it. Storage resources need the
+ * WebGPU back end.
+ */
 export type ShaderGraphStorageValue =
   | { readonly kind: "storage-buffer"; readonly buffer: RenderBuffer; readonly offset?: number; readonly size?: number }
   | { readonly kind: "storage-texture"; readonly texture: Texture };
 
+/**
+ * The result of converting a TSL node material: the equivalent shader graph, and the live uniform and
+ * texture values of the original, keyed by the resource names the conversion generated.
+ */
 export interface LegacyShaderGraphMigration {
   readonly graph: ShaderGraphDocument;
   /** Original live uniform and texture values; these are not serialized. */
@@ -151,7 +160,22 @@ function canonical(value: unknown, path: string, active: Set<object>): string {
   }
 }
 
-/** Validate and serialize graph data in a stable, versioned form. */
+/**
+ * Validate and serialize graph data in a stable, versioned form.
+ *
+ * Object keys are written in sorted order, so equal graphs give equal strings. Throws a
+ * `ShaderGraphError` for an invalid graph.
+ *
+ * @example
+ * ```ts
+ * import { serializeShaderGraph, shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * const graph = { ...shaderGraph.create(), nodes: [{ id: "rough", op: "constant" as const, type: "f32" as const, value: 0.4 }], outputs: { roughness: "rough" } };
+ * const text = serializeShaderGraph(graph);
+ * localStorage.setItem("material-graph", text);
+ * console.log(text.startsWith("{"), text.includes('"version":1')); // true true
+ * ```
+ */
 export function serializeShaderGraph(graph: ShaderGraphDocument): string {
   const data = canonical(graph, "$", new Set());
   const diagnostics = validateShaderGraph(graph);
@@ -159,7 +183,23 @@ export function serializeShaderGraph(graph: ShaderGraphDocument): string {
   return data;
 }
 
-/** Parse and validate a graph before it is admitted to the compiler. */
+/**
+ * Parse and validate a graph before it is admitted to the compiler.
+ *
+ * Throws a `ShaderGraphError` (code `"invalid-serialization"`) for text that is not JSON, and with the
+ * graph's own diagnostics when the parsed graph is not valid.
+ *
+ * @example
+ * ```ts
+ * import { deserializeShaderGraph, serializeShaderGraph, shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * const saved = serializeShaderGraph({
+ *   ...shaderGraph.create(), nodes: [{ id: "rough", op: "constant", type: "f32", value: 0.4 }], outputs: { roughness: "rough" }
+ * });
+ * const graph = deserializeShaderGraph(saved);
+ * console.log(graph.nodes.length, serializeShaderGraph(graph) === saved); // 1 true
+ * ```
+ */
 export function deserializeShaderGraph(serialized: string): ShaderGraphDocument {
   if (typeof serialized !== "string") return graphFailure("invalid-serialization", "graph must be a JSON string");
   let value: unknown;
@@ -196,6 +236,17 @@ const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMateria
  * when its tree uses a function the graph has no operation for, the tree is rewritten from the functions'
  * definitions into operations the graph has (`tsl/graphLowering.ts`) and migrated again. A tree that migrates as
  * written is not rewritten, and an unlit tree is never rewritten (its caller falls back to the direct TSL emitter).
+ *
+ * @example
+ * ```ts
+ * import { tsl } from "@aura3d/engine";
+ * import { migrateTslShaderGraph, shaderGraphMaterial } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * const tint = tsl.uniform([1, 0.5, 0.2]);
+ * const migration = migrateTslShaderGraph({ colorNode: tsl.mul(tint, tsl.float(0.5)) });
+ * console.log(migration.graph.nodes.map((node) => node.op)); // ["uniform", "constant", "construct", "mul"]
+ * const material = shaderGraphMaterial({ graph: migration.graph, uniforms: migration.uniforms });
+ * ```
  */
 export function migrateTslShaderGraph(options: TslMaterialNodeOptions): LegacyShaderGraphMigration {
   const lit = options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined;
@@ -436,7 +487,27 @@ function graphReflectionForStorage(graph: ShaderGraphDocument, storageNames: Rea
   }, usedResources };
 }
 
-/** Compile a material graph and bind its resource values to the existing renderer path. */
+/**
+ * Compile a material graph and bind its resource values to the existing renderer path.
+ *
+ * Returns a material spec to give to a scene node's `material`. Throws a `ShaderGraphError` for a
+ * compute graph or an invalid graph.
+ *
+ * @example
+ * ```ts
+ * import { primitives } from "@aura3d/engine";
+ * import { shaderGraph, shaderGraphMaterial } from "@aura3d/engine/shader-graph-runtime";
+ *
+ * const graph = {
+ *   ...shaderGraph.create(),
+ *   resources: [{ name: "tint", kind: "uniform" as const, type: "vec3" as const }],
+ *   nodes: [{ id: "tint", op: "uniform" as const, type: "vec3" as const, resource: "tint" }],
+ *   outputs: { color: "tint" }
+ * };
+ * const material = shaderGraphMaterial({ graph, uniforms: { tint: [1, 0.5, 0.2] } });
+ * const cube = primitives.box({ name: "cube", material });
+ * ```
+ */
 export function shaderGraphMaterial(options: ShaderGraphMaterialOptions): AuraMaterialSpec {
   if (!options || !options.graph || options.graph.stage !== "material") return graphFailure("invalid-stage", "material.node requires a material graph");
   if (options.backend !== undefined && options.backend !== "glsl" && options.backend !== "wgsl") {
@@ -604,31 +675,242 @@ type GraphOutputValueType<Output extends ShaderGraphMaterialOutput> =
 
 /** Namespace for graph persistence, validation, compilation and material creation. */
 export const shaderGraph = {
+  /**
+   * Start an empty version-1 graph for a stage (`"material"` by default). A material graph starts with an
+   * empty `outputs` record and a compute graph with an empty `statements` list. The result is a plain
+   * object: add nodes, resources and outputs by spreading it into a new one.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = {
+   *   ...shaderGraph.create("material"),
+   *   nodes: [{ id: "red", op: "constant" as const, type: "vec3" as const, value: [1, 0, 0] }],
+   *   outputs: { color: "red" }
+   * };
+   * console.log(graph.version, graph.stage, shaderGraph.validate(graph).length); // 1 "material" 0
+   * ```
+   */
   create(stage: "material" | "compute" = "material"): ShaderGraphDocument {
     return { version: 1, stage, nodes: [], resources: [], ...(stage === "material" ? { outputs: {} } : { statements: [] }) };
   },
-  /** Read the current value only in a setOutput for the same initialized channel. */
+  /**
+   * Read the current value only in a setOutput for the same initialized channel.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * // "current" reads the roughness set so far, so a statement can add to it.
+   * const current = shaderGraph.output("current", "roughness", "f32");
+   * console.log(current); // { id: "current", op: "output", name: "roughness", type: "f32" }
+   * ```
+   */
   output<Output extends ShaderGraphMaterialOutput>(id: string, name: Output, type: GraphOutputValueType<Output>): ShaderGraphNode {
     return { id, op: "output", name, type };
   },
-  /** Set a material channel to a node expression; graph validation checks its type and scope. */
+  /**
+   * Set a material channel to a node expression; graph validation checks its type and scope.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const statement = shaderGraph.setOutput("roughness", "wet");
+   * console.log(statement); // { op: "setOutput", output: "roughness", value: "wet" }
+   * // Put it in a material graph's `statements`; "wet" must be the id of an f32 node.
+   * ```
+   */
   setOutput(output: ShaderGraphMaterialOutput, value: string): Extract<ShaderGraphStatement, { readonly op: "setOutput" }> {
     return { op: "setOutput", output, value };
   },
+  /**
+   * Build an `if` statement for a graph's `statements`. `condition` is the id of a `bool` node; `then` runs
+   * when it is true and `otherwise`, when given, when it is false. It only builds data: the ids are checked
+   * when the graph is validated or compiled.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = {
+   *   ...shaderGraph.create(),
+   *   nodes: [
+   *     { id: "dry", op: "constant" as const, type: "f32" as const, value: 0.5 },
+   *     { id: "wet", op: "constant" as const, type: "f32" as const, value: 1 },
+   *     { id: "time", op: "input" as const, type: "f32" as const, name: "time" },
+   *     { id: "late", op: "greater" as const, type: "bool" as const, inputs: ["time", "wet"] }
+   *   ],
+   *   outputs: { roughness: "dry" },
+   *   statements: [shaderGraph.if("late", [shaderGraph.setOutput("roughness", "wet")])]
+   * };
+   * console.log(shaderGraph.validate(graph).length); // 0: roughness becomes 1 after one second
+   * ```
+   */
   if(condition: string, then: readonly ShaderGraphStatement[], otherwise?: readonly ShaderGraphStatement[]): Extract<ShaderGraphStatement, { readonly op: "if" }> {
     return { op: "if", condition, then, ...(otherwise === undefined ? {} : { otherwise }) };
   },
+  /**
+   * Build a counted loop for a graph's `statements`: `body` runs `count` times. `index` names the counter,
+   * which a `local` node of type `u32` with that name can read inside the body. It only builds data: the
+   * count limit (1024) is checked when the graph is validated or compiled.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = {
+   *   ...shaderGraph.create(),
+   *   nodes: [
+   *     { id: "zero", op: "constant" as const, type: "f32" as const, value: 0 },
+   *     { id: "step", op: "constant" as const, type: "f32" as const, value: 0.1 },
+   *     shaderGraph.output("current", "roughness", "f32"),
+   *     { id: "next", op: "add" as const, type: "f32" as const, inputs: ["current", "step"] }
+   *   ],
+   *   outputs: { roughness: "zero" },
+   *   statements: [shaderGraph.loop("i", 4, [shaderGraph.setOutput("roughness", "next")])]
+   * };
+   * console.log(shaderGraph.validate(graph).length); // 0: roughness ends at 0.4
+   * ```
+   */
   loop(index: string, count: number, body: readonly ShaderGraphStatement[]): Extract<ShaderGraphStatement, { readonly op: "loop" }> {
     return { op: "loop", index, count, body };
   },
+  /**
+   * Validate a graph and write it as a JSON string with sorted keys, so equal graphs give equal strings.
+   * Throws a `ShaderGraphError` for an invalid graph. Same function as `serializeShaderGraph`.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = { ...shaderGraph.create(), nodes: [{ id: "rough", op: "constant" as const, type: "f32" as const, value: 0.4 }], outputs: { roughness: "rough" } };
+   * const text = shaderGraph.serialize(graph);
+   * console.log(shaderGraph.serialize(shaderGraph.deserialize(text)) === text); // true
+   * ```
+   */
   serialize: serializeShaderGraph,
+  /**
+   * Parse a JSON string into a graph and validate it. Throws a `ShaderGraphError` for text that is not
+   * JSON or a graph that is not valid. Same function as `deserializeShaderGraph`.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const text = '{"nodes":[{"id":"rough","op":"constant","type":"f32","value":0.4}],"outputs":{"roughness":"rough"},"resources":[],"stage":"material","version":1}';
+   * const graph = shaderGraph.deserialize(text);
+   * console.log(graph.stage, graph.nodes[0]?.id); // "material" "rough"
+   * ```
+   */
   deserialize: deserializeShaderGraph,
+  /**
+   * Check a whole graph, including nodes nothing uses, and return the problems found. An empty list means
+   * the graph is valid. It does not throw. Pass a target to also apply that shading language's limits.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = {
+   *   ...shaderGraph.create(),
+   *   nodes: [{ id: "sum", op: "add" as const, type: "f32" as const, inputs: ["missing", "missing"] }],
+   *   outputs: { roughness: "sum" }
+   * };
+   * const problems = shaderGraph.validate(graph);
+   * console.log(problems.length, problems[0]?.code, problems[0]?.path); // 2 "missing-node" "nodes[0].inputs[0]"
+   * ```
+   */
   validate: validateShaderGraph,
+  /**
+   * Generate shader source from a graph for one target. Throws a `ShaderGraphError` listing every problem
+   * when the graph is not valid. The result holds source text and binding numbers; it does not create a
+   * material or touch the GPU. Use `shaderGraph.material` to get something you can draw with.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = {
+   *   ...shaderGraph.create(),
+   *   nodes: [
+   *     { id: "time", op: "input" as const, type: "f32" as const, name: "time" },
+   *     { id: "pulse", op: "sin" as const, type: "f32" as const, inputs: ["time"] }
+   *   ],
+   *   outputs: { roughness: "pulse" }
+   * };
+   * const compiled = shaderGraph.compile(graph, "glsl");
+   * console.log(compiled.stage, compiled.nodeSources.pulse); // "material" "sin(auraGraph_time)"
+   * ```
+   */
   compile: compileShaderGraph,
+  /**
+   * Convert the expression nodes of a TSL node material (`colorNode`, `roughnessNode`, ...) into a shader
+   * graph plus the live uniform values to bind to it. Throws for a TSL operation the graph cannot express.
+   * Same function as `migrateTslShaderGraph`.
+   *
+   * @example
+   * ```ts
+   * import { tsl } from "@aura3d/engine";
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const { graph, uniforms } = shaderGraph.fromTsl({ colorNode: tsl.mul(tsl.uniform([1, 0.5, 0.2]), tsl.float(0.5)) });
+   * console.log(Object.keys(graph.outputs ?? {}), Object.keys(uniforms)); // ["color"] ["graphUniform0"]
+   * ```
+   */
   fromTsl: migrateTslShaderGraph,
+  /**
+   * Compile a material graph and bind values to its resources, returning a material spec for a scene
+   * node's `material`. Throws a `ShaderGraphError` for a compute graph or an invalid graph. Same function
+   * as `shaderGraphMaterial`.
+   *
+   * @example
+   * ```ts
+   * import { primitives } from "@aura3d/engine";
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = {
+   *   ...shaderGraph.create(),
+   *   nodes: [{ id: "teal", op: "constant" as const, type: "vec3" as const, value: [0.1, 0.6, 0.6] }],
+   *   outputs: { color: "teal" }
+   * };
+   * const ball = primitives.sphere({ name: "ball", material: shaderGraph.material({ graph }) });
+   * ```
+   */
   material: shaderGraphMaterial,
-  /** WGSL storage layout of a graph storage-buffer resource for `elementCount` elements. */
+  /**
+   * WGSL storage layout of a graph storage-buffer resource for `elementCount` elements.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = {
+   *   ...shaderGraph.create("compute"),
+   *   structs: [{ name: "Particle", fields: [{ name: "position", type: "vec3" as const }, { name: "age", type: "f32" as const }] }],
+   *   resources: [{ name: "particles", kind: "storage-buffer" as const, type: "struct:Particle" as const, access: "read_write" as const }]
+   * };
+   * const layout = shaderGraph.storageLayout(graph, "particles", 4);
+   * console.log(layout.stride, layout.size); // 16 64: bytes per particle, bytes for four
+   * ```
+   */
   storageLayout: shaderGraphStorageLayout,
-  /** Typed element values -> exact layout-derived bytes for a graph storage buffer. */
+  /**
+   * Typed element values -> exact layout-derived bytes for a graph storage buffer.
+   *
+   * @example
+   * ```ts
+   * import { shaderGraph } from "@aura3d/engine/shader-graph-runtime";
+   *
+   * const graph = {
+   *   ...shaderGraph.create("compute"),
+   *   structs: [{ name: "Particle", fields: [{ name: "position", type: "vec3" as const }, { name: "age", type: "f32" as const }] }],
+   *   resources: [{ name: "particles", kind: "storage-buffer" as const, type: "struct:Particle" as const, access: "read_write" as const }]
+   * };
+   * const bytes = shaderGraph.packStorage(graph, "particles", [{ position: [1, 2, 3], age: 0.5 }, { position: [4, 5, 6], age: 1 }]);
+   * console.log(bytes.byteLength, new Float32Array(bytes.buffer, 0, 4)); // 32 [1, 2, 3, 0.5]
+   * ```
+   */
   packStorage: packShaderGraphStorage
 };
