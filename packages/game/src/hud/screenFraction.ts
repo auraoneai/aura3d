@@ -22,8 +22,8 @@ function overlapArea(a: HudRect, b: HudRect): number {
 
 /**
  * Union area of `rects` clipped to `canvas`, as a fraction of the canvas area.
- * Returns 0 for an empty canvas or no rects. A rect that overlaps several earlier ones is discounted once per
- * overlap, so the result is exact when widgets do not overlap and an estimate when they do.
+ * Returns 0 for an empty canvas or no rects. Exact when no rect overlaps more than one earlier rect. Where three
+ * or more overlap in the same place the shared area is subtracted more than once and the result is too low.
  * @example
  * ```ts
  * import { screenFraction } from "@aura3d/engine/game";

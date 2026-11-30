@@ -188,9 +188,9 @@ function sweepSphere(p: ImpactVec3, d: ImpactVec3, radius: number, s: ImpactSphe
  *   colliders: [{ kind: "box", id: "wall", center: [0, 1, 5], half: [4, 1, 0.25], tag: "wall" }],
  *   restitution: 0.4
  * });
- * const ball: ImpactBody = { position: [0, 1, 0], velocity: [0, 0, 60], radius: 0.2 };
+ * const ball: ImpactBody = { position: [0, 1, 4], velocity: [0, 0, 60], radius: 0.2 };
  * for (const impact of world.step(ball, 1 / 60)) {
- *   console.log(impact.colliderId, impact.speed); // reported on the step the ball reaches the wall
+ *   console.log(impact.colliderId, impact.speed); // "wall", 60: the ball would have passed through in this step
  * }
  * ```
  */
