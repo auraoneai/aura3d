@@ -17,6 +17,19 @@ const targetDescriptors = new WeakMap<RenderTarget, RenderTargetDescriptor>();
  * (for example through `new TextureBinding({ name, texture })` on a
  * `TexturedUnlitMaterial`) as an ordinary material map. The device validates
  * the descriptor; the caller owns the target and must `dispose()` it.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget, Geometry, TexturedUnlitMaterial } from "@aura3d/engine/renderer";
+ * import type { CameraLike, Renderer, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * function renderMirror(renderer: Renderer, world: RenderSource, mirrorCamera: CameraLike) {
+ *   const target = createRenderTarget(renderer, { width: 512, height: 512, format: "rgba8" });
+ *   renderer.render({ source: world, camera: mirrorCamera, target });
+ *   const surface = { geometry: Geometry.box(), material: new TexturedUnlitMaterial({ texture: target.colorTexture }) };
+ *   return { surface, dispose: () => target.dispose() };
+ * }
+ * ```
  */
 export function createRenderTarget(
   host: { readonly device: RenderDevice },
