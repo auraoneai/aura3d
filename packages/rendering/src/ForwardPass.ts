@@ -10,6 +10,7 @@ import { flattenPortableDataUniform } from "./webgl2/UniformDataFlatten";
 import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
+import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
 import { InstancedPBRMaterial } from "./InstancedPBRMaterial";
@@ -2496,7 +2497,8 @@ export class ForwardPass extends BaseRenderPass {
           throw new RenderDeviceError("Shader graph skinning palette was not bound", "GRAPH_SKINNING_PALETTE_UNAVAILABLE", { material: baseMaterial.name });
         }
       }
-      const instanceBinding = item.instanceTransforms ? this.applyInstanceBinding(device, item, shader, uniforms, generated || authorInstancing) : { count: item.instanceCount ?? 1 };
+      const instanceBinding = item.instanceTransforms ? this.applyInstanceBinding(device, item, shader, uniforms, generated || authorInstancing)
+        : plainInstanceBinding(device, shader, item.instanceCount ?? 1, generated || hasInstanceVertexStreams(item.geometry));
       let geometry: Geometry | undefined;
       try {
         if (authorInstancing) uniforms.set("u_a3dInstancing", 1);
@@ -5654,6 +5656,14 @@ function applyCustomShaderEnvironmentUniforms(
   if (wants("u_a3dEnvMapRotation")) uniforms.set("u_a3dEnvMapRotation", Number.isFinite(environment?.environmentMapRotation) ? environment!.environmentMapRotation! : 0);
   if (wants("u_a3dEnvMapMaxLod")) uniforms.set("u_a3dEnvMapMaxLod", Number.isInteger(mipCount) && mipCount >= 1 ? mipCount - 1 : 0);
   if (wants("u_a3dEnvMapEncoding")) uniforms.set("u_a3dEnvMapEncoding", encoding === "rgbe" ? 1 : encoding === "linear" ? 2 : 0);
+}
+
+/** The instance binding of a draw without instance transforms: on WebGPU a custom vertex stage that reads the instance matrix gets one identity instance. */
+function plainInstanceBinding(device: RenderDevice, shader: RenderShaderProgram, count: number, ownStreams: boolean): { readonly count: number; readonly attributes?: readonly InstanceVertexAttribute[]; readonly buffers?: readonly RenderBuffer[] } {
+  // No `buffers`: the draw disposes those when it is done, and the identity buffer is shared by every such draw.
+  // A generated program, or a geometry that carries per-instance streams of its own, already supplies its inputs.
+  const attributes = ownStreams ? undefined : identityInstanceAttributes(device, shader, count);
+  return attributes ? { count, attributes } : { count };
 }
 
 /** GU47 E-D: a `material.custom` vertex shader that reads `instanceMatrix` (the adapter declares these inputs for it). */
