@@ -22,7 +22,8 @@ import {
 } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { assertAuraCustomMaterialSpec, createCustomShaderMaterial, customMaterialCacheKey } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
 import type { AuraCustomMaterialSpec, AuraMaterialSpec, AuraPrimitiveNode } from "../../../packages/engine/src/agent-api/nodes/types";
-import type { RenderCommandState, RenderDevice } from "../../../packages/rendering/src/RenderDevice";
+import type { RenderCommandState, RenderDevice, RenderShaderProgram } from "../../../packages/rendering/src/RenderDevice";
+import { identityInstanceAttributes, readsInstanceMatrix } from "../../../packages/rendering/src/forward/IdentityInstanceBinding";
 import type { RendererPostProcessOptions } from "../../../packages/rendering/src/Renderer";
 import { resolvePostprocessTargetFormat } from "../../../packages/rendering/src/renderer/PostprocessExecution";
 import { postprocessSceneClearColor, postprocessTargetPromotedToLinearHdr } from "../../../packages/rendering/src/renderer/postprocessClearColor";
@@ -371,5 +372,41 @@ describe("transparent materials over the background colour: the scene clear on W
     expect(postprocessSceneClearColor(device("webgpu"), { ...untoned, execution: "cpu-deterministic" } as RendererPostProcessOptions, preInvertedBlue)).toBe(preInvertedBlue);
     expect(postprocessSceneClearColor(device("webgpu", false), untoned, preInvertedBlue)).toBe(preInvertedBlue);
     expect(postprocessSceneClearColor(device("webgpu"), undefined, preInvertedBlue)).toBe(preInvertedBlue);
+  });
+});
+
+describe("a plain mesh whose WebGPU vertex stage reads the instance matrix (material.toon, strata, caustics)", () => {
+  const program = (attributes: readonly string[]): RenderShaderProgram =>
+    ({ reflection: { attributes: new Map(attributes.map((name, index) => [name, index])), uniforms: new Map() } }) as unknown as RenderShaderProgram;
+  const matrixInputs = ["a_instanceMatrix0", "a_instanceMatrix1", "a_instanceMatrix2", "a_instanceMatrix3"];
+  const fakeDevice = (kind: "webgl2" | "webgpu") => {
+    const created: { usage: string; data: Float32Array }[] = [];
+    const device = {
+      kind,
+      createBuffer(usage: string, byteLength: number, data: Float32Array) { created.push({ usage, data: new Float32Array(data) }); return { id: created.length, usage, byteLength, disposed: false, dispose() {} }; }
+    } as unknown as RenderDevice;
+    return { device, created };
+  };
+
+  it("binds one identity instance on WebGPU, so the pipeline has a buffer for every declared input", () => {
+    const { device, created } = fakeDevice("webgpu");
+    const attributes = identityInstanceAttributes(device, program(["a_position", "a_normal", ...matrixInputs]), 1)!;
+    expect(attributes.map((attribute) => [attribute.shaderName, attribute.components, attribute.offset, attribute.stride, attribute.divisor]))
+      .toEqual(matrixInputs.map((name, column) => [name, 4, column * 16, 64, 1]));
+    expect(created).toHaveLength(1);
+    expect(created[0]!.usage).toBe("vertex");
+    expect([...created[0]!.data]).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    // One buffer and one attribute list per device, however many draws use it.
+    expect(identityInstanceAttributes(device, program(matrixInputs), 1)).toBe(attributes);
+    expect(created).toHaveLength(1);
+  });
+
+  it("binds nothing where it is not needed", () => {
+    expect(identityInstanceAttributes(fakeDevice("webgl2").device, program(matrixInputs), 1)).toBeUndefined();
+    expect(identityInstanceAttributes(fakeDevice("webgpu").device, program(["a_position", "a_normal"]), 1)).toBeUndefined();
+    expect(identityInstanceAttributes(fakeDevice("webgpu").device, program(matrixInputs.slice(0, 3)), 1)).toBeUndefined();
+    expect(identityInstanceAttributes(fakeDevice("webgpu").device, program(matrixInputs), 4)).toBeUndefined();
+    expect(readsInstanceMatrix(program(matrixInputs))).toBe(true);
+    expect(readsInstanceMatrix(program(["a_position"]))).toBe(false);
   });
 });
