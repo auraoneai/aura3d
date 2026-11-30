@@ -13,7 +13,12 @@ import type { AuraAssetRef, AuraColor, AuraCustomMaterialSpec, AuraCustomUniform
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
 import { parseAuraColor } from "../../contracts/sceneGraph.js";
 
-/** A texture a classic material slot accepts: a live `texture.*` handle or a typed texture asset. */
+/**
+ * A texture a classic material slot accepts: a live `texture.*` handle or a typed texture asset.
+ *
+ * @example
+ * const colour: AuraClassicTexture = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) });
+ */
 export type AuraClassicTexture = AuraTextureRef | AuraAssetRef<"texture">;
 
 /**
@@ -29,7 +34,12 @@ export interface AuraShaderHookChunk {
   readonly after?: string;
 }
 
-/** A chunk extension: a string (appended after the built-in chunk) or an explicit `{ before, replace, after }`. */
+/**
+ * A chunk extension: a string (appended after the built-in chunk) or an explicit `{ before, replace, after }`.
+ *
+ * @example
+ * const darker: AuraShaderHookSource = "outgoingLight *= 0.5;";
+ */
 export type AuraShaderHookSource = string | AuraShaderHookChunk;
 
 /**
@@ -90,7 +100,12 @@ export interface AuraShaderHook {
   readonly wgsl?: AuraShaderHookStages;
 }
 
-/** UV set per slot: 0 is the first set (`uvs`), 1 the second (`uv1s`). */
+/**
+ * UV set per slot: 0 is the first set (`uvs`), 1 the second (`uv1s`).
+ *
+ * @example
+ * const sets: AuraClassicTexCoords = { map: 0, lightMap: 1, aoMap: 1 };
+ */
 export interface AuraClassicTexCoords {
   readonly map?: 0 | 1;
   readonly alphaMap?: 0 | 1;
