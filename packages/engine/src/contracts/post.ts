@@ -142,7 +142,40 @@ export interface AuraCustomPostPass { readonly name: string; readonly insertAt: 
    * effects.shaderPass({ name: "invert-left", mask: { texture: maskTexture }, glsl: "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }" });
    */
   readonly mask?: AuraPostPassMask;
+  /**
+   * Extra colour outputs of the pass (multiple render targets), up to 3. The fragment writes `outColor` and
+   * declares one `layout(location = N) out vec4 name;` per entry, in this order from location 1. Every output of
+   * such a pass is a side buffer: `outColor` is kept under `saveAs`, each entry under its own name, and the next
+   * pass still reads what this pass read. Later passes sample them through `reads`, `source` or `mask.buffer`.
+   *
+   * @example
+   * import { effects } from "@aura3d/engine";
+   *
+   * effects.shaderPass({
+   *   name: "split", saveAs: "warm", outputs: ["cool", { name: "luma", format: "rgba8" }],
+   *   glsl: `
+   *     layout(location = 1) out vec4 outCool;
+   *     layout(location = 2) out vec4 outLuma;
+   *     void main() {
+   *       vec4 c = texture(u_color, v_uv);
+   *       outColor = vec4(c.r, 0.0, 0.0, 1.0);
+   *       outCool = vec4(0.0, 0.0, c.b, 1.0);
+   *       outLuma = vec4(vec3(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722))), 1.0);
+   *     }`
+   * });
+   */
+  readonly outputs?: readonly AuraPostPassOutput[];
 }
+/**
+ * One extra colour output of a pass: its name, or its name with a format. The default format is the one of the
+ * pass's anchor (`rgba16f` before tone mapping, `rgba8` after).
+ *
+ * @example
+ * import type { AuraPostPassOutput } from "@aura3d/engine";
+ *
+ * const outputs: AuraPostPassOutput[] = ["normals", { name: "ids", format: "rgba8" }];
+ */
+export type AuraPostPassOutput = string | { readonly name: string; readonly format?: "rgba8" | "rgba16f" };
 /**
  * Region of a masked pass: the red channel of an app texture, or of an earlier pass's saved output.
  *

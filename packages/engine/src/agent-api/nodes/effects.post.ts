@@ -2,7 +2,7 @@
 
 import type { AuraEffectNode, AuraTextureRef } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraCustomPostPass, AuraPostPassMask, AuraPostPassOrder } from "../../contracts/post.js";
+import type { AuraCustomPostPass, AuraPostPassMask, AuraPostPassOrder, AuraPostPassOutput } from "../../contracts/post.js";
 import { validatedPostChainFields } from "../post/postChain.js";
 import type { PostInsertAt } from "@aura3d/rendering/contracts";
 import { AuraRuntimeError } from "../compiler/errors.js";
@@ -433,4 +433,6 @@ export interface AuraShaderPassOptions {
   readonly scale?: number;
   /** Limit the pass to a region (see `AuraCustomPostPass.mask`). */
   readonly mask?: AuraPostPassMask;
+  /** Extra colour outputs, each a side buffer under its own name (see `AuraCustomPostPass.outputs`). */
+  readonly outputs?: readonly AuraPostPassOutput[];
 }

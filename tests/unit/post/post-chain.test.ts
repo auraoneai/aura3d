@@ -6,6 +6,7 @@ import { Prd03PostSurface } from "../../../packages/engine/src/agent-api/postBri
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import type { AuraCustomPostPass } from "../../../packages/engine/src/contracts/post";
 import { postPassReadNames, postPassSaveNames, postPassTargetSize, resolvePostPassReads, savedPostBuffers } from "../../../packages/rendering/src/post/PostChainBuffers";
+import { acquirePostPassOutputTarget, declaredExtraOutputs, disposePostPassOutputTargets, postPassOutputs, trimPostPassOutputTargets } from "../../../packages/rendering/src/post/CustomPassOutputs";
 import { PostScratchScope } from "../../../packages/rendering/src/post/PostScratchScope";
 import { translatePostFragmentToWgsl } from "../../../packages/rendering/src/post/PostGlslToWgsl";
 import { mergedCustomPasses, sortCustomPassesAtAnchor } from "../../../packages/rendering/src/post/v2Stages";
@@ -289,8 +290,10 @@ function standIn() {
     device: { createShaderModule: () => ({}) },
     requireRenderTarget: (target: RenderTarget) => target,
     flushNativeRenderTargetClear: () => undefined,
-    createRenderTarget: (options: { label: string; width: number; height: number }) =>
-      ({ id: options.label, width: options.width, height: options.height, nativeView: { view: options.label }, dispose: () => undefined }) as unknown as RenderTarget,
+    createRenderTarget: (options: { label: string; width: number; height: number; colorAttachments?: readonly { format: string }[] }) =>
+      ({ id: options.label, width: options.width, height: options.height, nativeView: { view: options.label }, dispose: () => undefined,
+        formats: options.colorAttachments?.map((entry) => entry.format),
+        nativeExtraColors: (options.colorAttachments ?? []).slice(1).map((_entry, index) => ({ view: { attachment: index + 1 }, sampledView: { sampled: index + 1 } })) }) as unknown as RenderTarget,
     getNativeEffectTexture: () => ({ createView: () => ({}) }),
     runWebGPUFullscreenPass: (args: never) => { draws.push(args); }
   };
@@ -345,6 +348,90 @@ describe("WebGPU chain passes: saved buffers, side buffers, source and scale", (
     expect(Array.from(draws[0]!.uniforms.slice(4, 6))).toEqual([32, 16]);
     const full = seams.executeWebGPUCustomPass.call(self, descriptor("full", {}), half, undefined, frame)!;
     expect([full.width, full.height]).toEqual([64, 32]);
+  });
+});
+
+describe("passes with several colour outputs", () => {
+  const MRT_GLSL = "layout(location = 1) out vec4 outB; layout(location = 2) out vec4 outC; void main() { outColor = vec4(1.0); outB = vec4(0.5); outC = vec4(0.25); }";
+
+  it("resolves output formats from the pass's space unless an output names its own", () => {
+    expect(postPassOutputs({ outputs: ["b", { name: "c", format: "rgba8" }, { name: "d" }] }, "rgba16f")).toEqual([
+      { name: "b", format: "rgba16f" }, { name: "c", format: "rgba8" }, { name: "d", format: "rgba16f" }
+    ]);
+    expect(postPassOutputs({}, "rgba8")).toEqual([]);
+  });
+
+  it("counts the extra outputs a fragment declares, ignoring location 0 and comments", () => {
+    expect(declaredExtraOutputs(MRT_GLSL)).toBe(2);
+    expect(declaredExtraOutputs("layout(location = 0) out vec4 x; // layout(location = 1) out vec4 y;\n/* layout(location=2) out vec4 z; */ void main() {}")).toBe(0);
+    expect(declaredExtraOutputs("layout( location=1 )out vec4 a; void main() {}")).toBe(1);
+  });
+
+  it("keeps one multi-attachment target per pass, replaces it when its size or formats change, and drops idle ones", () => {
+    const created: Array<{ label: string; key: string; disposed: boolean }> = [];
+    const device = { createRenderTarget: (descriptor: { label?: string; width: number; height: number; colorAttachments?: readonly { format: string }[] }) => {
+      const target = { label: descriptor.label ?? "", key: `${descriptor.width}x${descriptor.height}:${descriptor.colorAttachments?.map((entry) => entry.format).join(",")}`, disposed: false, dispose() { this.disposed = true; } };
+      created.push(target);
+      return target as unknown as RenderTarget;
+    } };
+    const owner = {};
+    const first = acquirePostPassOutputTarget(owner, device, "p", 64, 32, ["rgba8", "rgba16f"]);
+    expect(acquirePostPassOutputTarget(owner, device, "p", 64, 32, ["rgba8", "rgba16f"])).toBe(first);
+    expect(created.map((target) => target.key)).toEqual(["64x32:rgba8,rgba16f"]);
+    const resized = acquirePostPassOutputTarget(owner, device, "p", 96, 48, ["rgba8", "rgba16f"]);
+    expect(resized).not.toBe(first);
+    expect(created[0]!.disposed).toBe(true);
+    const reformatted = acquirePostPassOutputTarget(owner, device, "p", 96, 48, ["rgba8", "rgba8"]);
+    expect(reformatted).not.toBe(resized);
+    expect(created.map((target) => target.disposed)).toEqual([true, true, false]);
+    // Another pass has its own target; one that stops running is dropped after the idle window.
+    acquirePostPassOutputTarget(owner, device, "q", 8, 8, ["rgba8", "rgba8"]);
+    for (let stage = 0; stage < 30; stage += 1) { trimPostPassOutputTargets(owner, 24); acquirePostPassOutputTarget(owner, device, "p", 96, 48, ["rgba8", "rgba8"]); }
+    expect(created.map((target) => target.disposed)).toEqual([true, true, false, true]);
+    disposePostPassOutputTargets(owner);
+    expect(created.every((target) => target.disposed)).toBe(true);
+  });
+
+  it("WebGPU: draws every attachment in one pass, saves each output under its name and leaves the chain's colour alone", () => {
+    const { self, draws, frame, kept } = standIn();
+    const split = descriptor("mrt-split", { saveAs: "a", outputs: ["b", { name: "c", format: "rgba16f" }], fragment: { glsl: MRT_GLSL } });
+    expect(seams.executeWebGPUCustomPass.call(self, split, frameSource(), undefined, frame)).toBeNull();
+    expect(draws).toHaveLength(1);
+    expect((draws[0] as unknown as { multipleOutputs?: boolean }).multipleOutputs).toBe(true);
+    expect((draws[0]!.target as unknown as { formats: string[] }).formats).toEqual(["rgba8", "rgba8", "rgba16f"]);
+    expect(String((draws[0] as unknown as { fragment: string }).fragment)).toContain("return A3dPassOutput(a3d_out0, a3d_out1, a3d_out2);");
+    expect(kept).toEqual([draws[0]!.target]);
+    const join = descriptor("mrt-join", { reads: { u_a: "a", u_b: "b", u_c: "c" },
+      fragment: { glsl: "uniform sampler2D u_a; uniform sampler2D u_b; uniform sampler2D u_c; void main() { outColor = texture(u_a, v_uv) + texture(u_b, v_uv) + texture(u_c, v_uv); }" } });
+    expect(seams.executeWebGPUCustomPass.call(self, join, frameSource(), undefined, frame)).not.toBeNull();
+    // u_color is the untouched frame; then output 0 (the target's own view) and the two extra attachments.
+    expect(draws[1]!.views).toEqual([{ view: "frame" }, { view: draws[0]!.target.id }, { sampled: 1 }, { sampled: 2 }]);
+  });
+
+  it("WebGPU: skips a pass whose fragment declares a different number of outputs than it lists", () => {
+    const { self, draws, frame } = standIn();
+    const bad = descriptor("mrt-bad", { saveAs: "a", outputs: ["b", "c", "d"], fragment: { glsl: MRT_GLSL } });
+    expect(seams.executeWebGPUCustomPass.call(self, bad, frameSource(), undefined, frame)).toBeNull();
+    expect(draws).toHaveLength(0);
+    expect(postSkippedReasons()).toEqual(["POSTPROCESS_OUTPUTS_MISMATCH:test.chain.mrt-bad"]);
+  });
+
+  it("effects.shaderPass validates outputs, and a chain scopes their names", () => {
+    expect(simple("m", { outputs: ["b", { name: "c", format: "rgba8" }] }).outputs).toEqual(["b", { name: "c", format: "rgba8" }]);
+    expect(() => validatedPostChainFields({ outputs: [] })).toThrowError(/1 to 3/);
+    expect(() => validatedPostChainFields({ outputs: ["a", "b", "c", "d"] })).toThrowError(/1 to 3/);
+    expect(() => validatedPostChainFields({ outputs: ["a", "a"] })).toThrowError(/distinct names/);
+    expect(() => validatedPostChainFields({ outputs: [{ name: "a", format: "rgba32f" as never }] })).toThrowError(/format/);
+    expect(() => validatedPostChainFields({ outputs: ["a"], mask: { buffer: "m" } })).toThrowError(/cannot also have a mask/);
+    const { live, add } = recorder();
+    createPostChainHandle(createPostChain({ name: "fx", passes: [simple("split", { saveAs: "a", outputs: ["b", { name: "c", format: "rgba8" }] })] }), add);
+    expect(live[0]).toMatchObject({ saveAs: ["fx:a"], outputs: ["fx:b", { name: "fx:c", format: "rgba8" }] });
+  });
+
+  it("a chain may end with a scaled multi-output pass: it never becomes the chain's colour", () => {
+    const { live, add } = recorder();
+    createPostChainHandle(createPostChain({ name: "fx", passes: [simple("a"), simple("split", { scale: 0.5, saveAs: "s", outputs: ["t"] })] }), add);
+    expect(live).toHaveLength(2);
   });
 });
 

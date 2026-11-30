@@ -59,7 +59,16 @@ export interface PostPassDescriptor extends RegistryEntry {
    * frame size unless they set their own scale.
    */
   readonly scale?: number;
+  /**
+   * Extra colour outputs (multiple render targets). The fragment declares one `layout(location = N) out vec4 x;`
+   * per entry, in this order from location 1. Every output of such a pass is a side buffer: location 0 is saved
+   * under `saveAs`, each entry under its own name, and the chain's colour is left as it was. Up to 3 entries.
+   */
+  readonly outputs?: readonly PostPassOutput[];
 }
+
+/** One extra colour output of a pass: a name, or a name with a format (default: the format of the pass's space). */
+export type PostPassOutput = string | { readonly name: string; readonly format?: "rgba8" | "rgba16f" };
 
 /**
  * §6.1 space rule: every insertion anchor before `after-tonemap` is

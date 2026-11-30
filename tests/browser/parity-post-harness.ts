@@ -265,6 +265,51 @@ const CHAIN_CASES: readonly Case[] = [
       effects.pass.blend({ buffer: "scene", mode: "multiply" })
     ] });
   } },
+  // Multiple render targets: one pass writes three outputs. The frame is untouched by it (every output is a side
+  // buffer); a later pass reads all three back: red from output 0 on the left half, green from output 1 on the
+  // right half, blue from output 2 on the top half only (so an extra attachment is also read the right way up).
+  { id: "chain-mrt", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "c12", passes: [
+      effects.shaderPass({ name: "split", saveAs: "a", outputs: ["b", "c"], glsl: `
+        layout(location = 1) out vec4 outB;
+        layout(location = 2) out vec4 outC;
+        void main() {
+          vec4 c = texture(u_color, v_uv);
+          outColor = vec4(c.r * step(v_uv.x, 0.5), 0.0, 0.0, 1.0);
+          outB = vec4(0.0, c.g * step(0.5, v_uv.x), 0.0, 1.0);
+          outC = vec4(0.0, 0.0, c.b * step(0.5, v_uv.y), 1.0);
+        }` }),
+      effects.shaderPass({ name: "join", reads: { u_a: "a", u_b: "b", u_c: "c" }, glsl: `
+        uniform sampler2D u_a; uniform sampler2D u_b; uniform sampler2D u_c;
+        void main() { outColor = vec4(texture(u_a, v_uv).r, texture(u_b, v_uv).g, texture(u_c, v_uv).b, 1.0); }` })
+    ] });
+  } },
+  // The multi-output pass alone: the frame that reaches the canvas is unchanged.
+  { id: "chain-mrt-untouched", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "c13", passes: [
+      effects.shaderPass({ name: "split", saveAs: "a", outputs: ["b"], glsl: `
+        layout(location = 1) out vec4 outB;
+        void main() { outColor = vec4(1.0, 0.0, 0.0, 1.0); outB = vec4(0.0, 1.0, 0.0, 1.0); }` })
+    ] });
+  } },
+  // Outputs in linear HDR with their own formats: an rgba16f output holds a value above 1 (2.0), which the reader
+  // halves back to 1.0; an rgba8 output of the same pass clamps 2.0 to 1.0, which the reader halves to 0.5.
+  { id: "chain-mrt-hdr", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "c14", insertAt: "before-tonemap", passes: [
+      effects.shaderPass({ name: "split", saveAs: "wide", outputs: [{ name: "narrow", format: "rgba8" }], glsl: `
+        layout(location = 1) out vec4 outNarrow;
+        void main() { outColor = vec4(2.0, 2.0, 2.0, 1.0); outNarrow = vec4(2.0, 2.0, 2.0, 1.0); }` }),
+      effects.shaderPass({ name: "join", reads: { u_wide: "wide", u_narrow: "narrow" }, glsl: `
+        uniform sampler2D u_wide; uniform sampler2D u_narrow;
+        void main() { outColor = vec4(texture(u_wide, v_uv).r * 0.5, texture(u_narrow, v_uv).r * 0.5, 0.0, 1.0); }` })
+    ] });
+  } },
+  // A fragment that declares fewer outputs than the pass lists is skipped with a named reason.
+  { id: "chain-mrt-mismatch", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "c15", passes: [effects.shaderPass({ name: "bad", saveAs: "a", outputs: ["b", "c"], glsl: `
+      layout(location = 1) out vec4 outB;
+      void main() { outColor = vec4(1.0, 0.0, 0.0, 1.0); outB = vec4(0.0); }` })] });
+  } },
   // A chain in linear HDR (before tone mapping): white * 0.5 in linear light.
   { id: "chain-hdr", build: whiteFrame, setup: (app) => { addChain(app, { name: "c10", insertAt: "before-tonemap", passes: [scalePass("half", [0.5, 0.5, 0.5])] }); } },
 

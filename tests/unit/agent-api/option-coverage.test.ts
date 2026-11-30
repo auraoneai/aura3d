@@ -115,6 +115,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
         case "shaderPass.descriptor.reads": return descriptor.reads;
         case "shaderPass.descriptor.swap": return descriptor.swap;
         case "shaderPass.descriptor.scale": return descriptor.scale;
+        case "shaderPass.descriptor.outputs": return descriptor.outputs;
         // A mask is lowered into the pass: its buffer becomes a read and its invert/opacity a uniform.
         case "shaderPass.descriptor.mask": return [descriptor.reads, descriptor.uniforms?.({} as never), descriptor.fragment.glsl.includes("a3d_maskedMain")];
         default: throw new Error(`No shader pass consumer for ${row.observation}`);

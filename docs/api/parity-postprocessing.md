@@ -243,6 +243,7 @@ chain?.dispose();                                                   // remove it
 | `MaskPass`, `ClearMaskPass` | `mask` on a pass: a texture or a saved output, with `invert` and `opacity` |
 | `composer.setSize`, `setPixelRatio` | Automatic: targets follow the frame size. `scale` on a pass renders it at a fraction of the frame |
 | `ShaderPass(shader)` | `effects.shaderPass({ glsl, uniforms, textures })` |
+| A pass that writes a `WebGLRenderTarget` with `count` attachments | `outputs` on a pass |
 
 A chain runs at `after-tonemap` by default, where colour is display-referred in 0 to 1 and targets are `rgba8`.
 Use `insertAt: "before-tonemap"` (or an earlier anchor) for linear HDR passes on `rgba16f` targets.
@@ -291,6 +292,67 @@ Rendered checks (64x64 frames, both back ends): two passes that multiply by 0.5 
 pixelated frame; a frame saved before a 16-pixel box blur and read back afterwards has its hard edge again; a
 half-size pass followed by `copy` reaches the canvas at full size; the chain keeps working after the canvas is
 resized from 64x64 to 96x48.
+
+## Passes with several outputs (multiple render targets)
+
+A pass can write up to 4 colour outputs in one draw. List the extra ones in `outputs`; the fragment writes
+`outColor` and declares one `layout(location = N) out vec4 name;` per extra output, in the listed order from
+location 1. Every output of such a pass is a side buffer: `outColor` is kept under `saveAs`, each extra output under
+its own name, and the next pass still reads what this pass read. Later passes sample them with `reads`, `source` or
+`mask.buffer`.
+
+```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene() });
+app.post?.addChain?.(effects.chain({ name: "split", passes: [
+  effects.shaderPass({
+    name: "separate",
+    saveAs: "warm",
+    outputs: ["cool", { name: "luma", format: "rgba8" }],
+    glsl: `
+      layout(location = 1) out vec4 outCool;
+      layout(location = 2) out vec4 outLuma;
+      void main() {
+        vec4 c = texture(u_color, v_uv);
+        outColor = vec4(c.r, 0.0, 0.0, 1.0);
+        outCool = vec4(0.0, 0.0, c.b, 1.0);
+        outLuma = vec4(vec3(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722))), 1.0);
+      }`
+  }),
+  effects.shaderPass({
+    name: "combine",
+    reads: { u_warm: "warm", u_cool: "cool", u_luma: "luma" },
+    glsl: `
+      uniform sampler2D u_warm;
+      uniform sampler2D u_cool;
+      uniform sampler2D u_luma;
+      void main() {
+        outColor = vec4(texture(u_warm, v_uv).r, texture(u_luma, v_uv).g, texture(u_cool, v_uv).b, 1.0);
+      }`
+  })
+] }));
+await app.ready();
+```
+
+Rules:
+
+- Each output's format defaults to the format of the pass's anchor (`rgba16f` before tone mapping, `rgba8` after).
+  An output may name `rgba8` or `rgba16f` itself.
+- The number of `layout(location = N) out` declarations with N of 1 or more must equal the number of entries in
+  `outputs`. Otherwise the pass is skipped and `post.skipped` lists `POSTPROCESS_OUTPUTS_MISMATCH:<pass id>`.
+- A pass with `outputs` cannot have a `mask`.
+- Scene depth is an input of any pass (`inputs: ["color", "depth"]`, see the input table above). Scene normals and
+  velocity are inputs on WebGL2 only.
+
+Cost: one full-screen draw, and one render target with one colour attachment per output at the frame size times
+the pass's `scale`. That target is kept per pass between frames (it is not pooled) and released when the pass has
+not run for 24 post stages or its size or formats change.
+
+Rendered check (64x64 white frame, both back ends): a pass that writes red on the left half to output 0, green on
+the right half to output 1 and blue on the top half to output 2, read back by the next pass, gives 255, 0, 255 top
+left, 0, 255, 255 top right, 255, 0, 0 bottom left and 0, 255, 0 bottom right. The same pass alone leaves the frame
+white. At a linear HDR anchor an `rgba16f` output holds 2.0 and an `rgba8` output of the same pass clamps it to 1.0.
 
 ## Ready-made passes
 

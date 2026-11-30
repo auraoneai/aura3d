@@ -120,3 +120,5 @@ chain?.setEnabled("b", false);
 
 Existing `addPostPass` calls keep working unchanged, and passes of a chain run after passes that use the named
 order slots at the same anchor.
+
+A pass can also write several outputs in one draw (`outputs` on `effects.shaderPass`). New, nothing to migrate.

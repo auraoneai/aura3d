@@ -257,6 +257,30 @@ export function assertChainCases(cases: ReadonlyMap<string, CaseResult>, backend
   expectPixel(resized, 40, 24, [255, 128, 64], "tinted white half");
   expectPixel(resized, 60, 24, [0, 0, 0], "black half");
 
+  // Multiple render targets: three outputs of one pass, read back by the next pass.
+  const mrt = at("chain-mrt");
+  noSkips(mrt);
+  expect(stageNames(mrt), `${backend}: the multi-output pass and its reader ran`).toEqual(["c12.split", "c12.join"]);
+  expectAt(mrt, 0.25, 0.25, [255, 0, 255], "top left: red from output 0, blue from output 2");
+  expectAt(mrt, 0.75, 0.25, [0, 255, 255], "top right: green from output 1, blue from output 2");
+  expectAt(mrt, 0.25, 0.75, [255, 0, 0], "bottom left: red from output 0, no blue");
+  expectAt(mrt, 0.75, 0.75, [0, 255, 0], "bottom right: green from output 1, no blue");
+  // On its own the pass leaves the frame as it was: none of its outputs becomes the chain's colour.
+  const mrtAlone = at("chain-mrt-untouched");
+  noSkips(mrtAlone);
+  expect(stageNames(mrtAlone), `${backend}: the multi-output pass ran`).toEqual(["c13.split"]);
+  expectAt(mrtAlone, 0.5, 0.5, [255, 255, 255], "frame unchanged");
+  // Per-output formats: the rgba16f output kept 2.0 (red 1.0 after halving), the rgba8 output clamped it to 1.0
+  // (green 0.5 after halving, 188 once encoded for display).
+  const mrtHdr = at("chain-mrt-hdr");
+  noSkips(mrtHdr);
+  expectAt(mrtHdr, 0.5, 0.5, [255, encode(0.5), 0], "float output above 1, 8-bit output clamped", 8);
+  // Fewer declared outputs than listed: skipped, named, frame unchanged.
+  const mrtBad = at("chain-mrt-mismatch");
+  expect(mrtBad.result.skipped.some((reason) => reason === "POSTPROCESS_OUTPUTS_MISMATCH:prd03.custom.c15.bad"), `${backend}: mismatch reason (${mrtBad.result.skipped.join(" ")})`).toBe(true);
+  expect(stageNames(mrtBad), `${backend}: a mismatched pass does not run`).toEqual([]);
+  expectAt(mrtBad, 0.5, 0.5, [255, 255, 255], "frame unchanged");
+
   // Linear HDR anchor: white * 0.5 in linear light.
   const hdr = at("chain-hdr");
   noSkips(hdr);
