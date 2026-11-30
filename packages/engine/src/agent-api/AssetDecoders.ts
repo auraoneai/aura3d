@@ -261,6 +261,15 @@ export async function sniffGLBRequiredDecoders(url: string, format?: string): Pr
  * Probes hit the vendored decoder paths/package — no more synthetic fail-closed
  * defaults; `chosenKtx2Target` goes through `selectKTX2TargetFormat` whenever
  * real GPU capability tokens are supplied.
+ *
+ * @example
+ * import { ensureAssetDecoders } from "@aura3d/engine/devtools";
+ *
+ * const support = await ensureAssetDecoders({ draco: true }, { gpuCompressedFormats: ["astc", "etc2"] });
+ * if (!support.draco.available) console.warn(support.draco.detail);
+ * if (!support.ktx2.available) console.warn(support.ktx2.detail);
+ * // "astc-4x4-rgba-unorm" when the KTX2 transcoder is served, otherwise "rgba8".
+ * console.log(support.chosenKtx2Target);
  */
 export async function ensureAssetDecoders(
   request: CompressedTextureSupportRequest = {},
@@ -269,9 +278,64 @@ export async function ensureAssetDecoders(
   return ensureCompressedTextureSupport(request, probes);
 }
 
+/**
+ * Decoder helpers for compressed models and textures (meshopt, Draco, KTX2/Basis): a capability report, a decoder
+ * registry built from `createAuraApp` asset options, and a function that loads the decoders one model needs.
+ * `createAuraApp` already does this for `model()` nodes; use these when you load or check assets yourself.
+ */
 export const assets = {
+  /**
+   * Reports which of the Draco, meshopt and KTX2 decoders are requested and can be found, and which KTX2 target
+   * format would be used. Defaults: meshopt and KTX2 requested, Draco not. It only probes; it loads no decoder.
+   * Resolves with the report and does not reject when a decoder is missing.
+   *
+   * @example
+   * import { assets } from "@aura3d/engine/devtools";
+   *
+   * const support = await assets.ensureDecoders({ draco: true });
+   * for (const name of ["draco", "meshopt", "ktx2"] as const) {
+   *   const status = support[name];
+   *   if (status.requested && !status.available) console.warn(name, status.detail);
+   * }
+   */
   ensureDecoders: ensureAssetDecoders,
+  /**
+   * Builds the decoder registry an app uses, from the `assets` option of `createAuraApp`, the GPU's
+   * compressed-texture support and the quality tier's texture cap. Decoders load on the first `require([...])`, from
+   * `decoders.basePath` (default `/aura-decoders/`). A decoder switched off with `decoders: { draco: false }` makes
+   * `require` reject with `AssetDecoderUnavailable`. The caller owns the registry: call `disposeAsync()` when done.
+   *
+   * @example
+   * import { assets } from "@aura3d/engine/devtools";
+   *
+   * const registry = assets.createAppAssetDecoders(
+   *   { decoders: { basePath: "/aura-decoders/", draco: false }, maxTextureSize: 2048 },
+   *   { astc: false, bptc: true, etc2: false, s3tc: true, s3tcSrgb: true },
+   *   { maxTextureSize: 4096 }
+   * );
+   * const decoders = await registry.require(["meshopt"]);
+   * console.log(Boolean(decoders.meshopt), registry.diagnostics().loaded);
+   * await registry.disposeAsync();
+   */
   createAppAssetDecoders,
+  /**
+   * Loads the decoders one model needs from a registry and resolves with them. The list comes from
+   * `asset.requiredDecoders`; without it, the GLB header is read with two ranged requests and its extensions are
+   * mapped to decoders. A file that is not a GLB, or cannot be read, needs none. Rejects with
+   * `AssetDecoderUnavailable` when a needed decoder cannot load.
+   *
+   * @example
+   * import { assets } from "@aura3d/engine/devtools";
+   *
+   * const caps = { astc: false, bptc: true, etc2: false, s3tc: true, s3tcSrgb: true };
+   * const registry = assets.createAppAssetDecoders(undefined, caps, { maxTextureSize: 4096 });
+   * try {
+   *   const decoders = await assets.prepareModelDecoders({ url: "/models/robot.glb", format: "glb" }, registry);
+   *   console.log("meshopt:", Boolean(decoders.meshopt), "draco:", Boolean(decoders.draco));
+   * } catch (error) {
+   *   console.error("a decoder this model needs could not be loaded", error);
+   * }
+   */
   prepareModelDecoders
 } as const;
 
