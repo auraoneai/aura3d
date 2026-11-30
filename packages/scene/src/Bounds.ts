@@ -1,5 +1,6 @@
 import { Box3, Vector3 } from "@aura3d/math";
 import { transformPoint, type Mat4, type Vec3 } from "./MathTypes.js";
+import { isIndexedNumberList, transformBoxInto } from "./mat4Direct.js";
 
 export class Bounds3 {
   min: Vec3;
@@ -39,6 +40,12 @@ export class Bounds3 {
 
   transform(matrix: Mat4): Bounds3 {
     if (this.isEmpty()) return new Bounds3();
+    if (isIndexedNumberList(matrix)) {
+      // The same eight corners and the same arithmetic as below, without a temporary object per corner.
+      const out = new Bounds3();
+      transformBoxInto(out.min, out.max, this.min, this.max, matrix);
+      return out;
+    }
     const corners: Vec3[] = [
       [this.min[0], this.min[1], this.min[2]],
       [this.max[0], this.min[1], this.min[2]],
