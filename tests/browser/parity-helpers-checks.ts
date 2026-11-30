@@ -192,6 +192,15 @@ export function defineHelperTests(backend: Backend): void {
       expect(aimed.x1 - aimed.x0).toBeGreaterThan(26);
       expect(aimed.y1 - aimed.y0).toBeLessThan(18);
       expect(aimed.x1).toBeGreaterThan(146);
+      // The cone follows the light's values, not the authored ones: its length is the light's range while a
+      // `setLight({ distance })` transition runs from 2 to 1 (apex at y = 2.6), and its axis the new direction.
+      expect(m.lampAfter.min[1]).toBeCloseTo(0.6, 3);
+      expect(m.lampHalfway.min[1]).toBeGreaterThan(0.95);
+      expect(m.lampHalfway.min[1]).toBeLessThan(1.25);
+      expect(m.lampShort.min[1]).toBeCloseTo(1.6, 3);
+      expect(m.lampTurned.max[0]).toBeCloseTo(-1, 3);
+      expect(m.lampTurned.min[0]).toBeCloseTo(-2, 3);
+      expect(m.movedAfterLightEdits).toBe(m.mounted);
       // Following the sources created no GPU buffer; disposing the three helpers released theirs.
       expect(m.moved).toBe(m.mounted);
       expect(m.after).toBeLessThan(m.mounted);
@@ -278,8 +287,11 @@ export function defineHelperTests(backend: Backend): void {
       expect(panel.x1 - panel.x0).toBeLessThan(47);
       expect(panel.y1 - panel.y0).toBeGreaterThan(22);
       expect(panel.y1 - panel.y0).toBeLessThan(33);
-      // The sun moved up 0.7 units (about 19 px) and still aims at its target; the hidden panel draws nothing.
-      const sunAfter = extent(second, blue)!;
+      // The sun moved up 0.7 units (about 19 px) and still aims at its target; `setLight({ color })` turned it
+      // red and the helper with it; the hidden panel draws nothing.
+      expect(count(second, FULL, blue)).toBe(0);
+      const sunAfter = extent(second, red)!;
+      expect(sunAfter, "the helper took the light's new colour").not.toBeNull();
       expect(sun.y0 - sunAfter.y0).toBeGreaterThanOrEqual(15);
       expect(sun.y0 - sunAfter.y0).toBeLessThanOrEqual(24);
       expect(Math.abs(sunAfter.y1 - sun.y1)).toBeLessThanOrEqual(2);
