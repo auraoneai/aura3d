@@ -11,6 +11,13 @@
  */
 import { TONE_MAPPING_OPERATORS_GLSL } from "./ToneMappingOperators.glsl";
 
+/**
+ * The two direct-path tone curves.
+ *
+ * @example
+ * const tone: DirectOutputTone = "neutral";
+ * setDirectOutputTone(renderer.device, tone);
+ */
 export type DirectOutputTone = "aces" | "neutral";
 
 const tones = new WeakMap<object, DirectOutputTone>();
@@ -39,6 +46,9 @@ export function directOutputTone(device?: object | null): DirectOutputTone {
 /**
  * Feature bit (in `ProgramFeatures.features`) next to `a3d.output.srgb`: the value `"neutral"` selects the Khronos PBR
  * Neutral encode. Absent on every other program, so their keys and sources are unchanged.
+ *
+ * @example
+ * const features = { "a3d.output.srgb": true, [PROGRAM_OUTPUT_TONE_FEATURE]: "neutral" };
  */
 export const PROGRAM_OUTPUT_TONE_FEATURE = "a3d.output.tone";
 
