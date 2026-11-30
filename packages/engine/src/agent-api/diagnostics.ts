@@ -10,6 +10,7 @@ import { material } from "./nodes/material.js";
 import { renderer, createRendererDiagnosticReport } from "./rendererDiagnostics.js";
 import { assets } from "./AssetDecoders.js";
 import { formatShaderFailure, getShaderFailures, type ShaderFailureRecord } from "@aura3d/rendering";
+import { assertBuiltinModelFormatMetadata, findBuiltinModelFormat } from "@aura3d/assets/gltf-runtime";
 
 import { sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
 export { formatDiagnosticError, sanitizeDiagnosticText, sanitizeDiagnosticValue } from "./sanitizeDiagnostics.js";
@@ -48,15 +49,18 @@ export function validateSceneAssets(
       );
     }
     if (asset.type === "model" && asset.url && !["glb", "gltf"].includes(asset.format.toLowerCase())) {
-      if (!formatRegistry) {
+      // Formats Aura3D parses itself need no registry; their parser loads on first use.
+      const builtin = formatRegistry ? undefined : findBuiltinModelFormat(asset.format);
+      if (!formatRegistry && !builtin) {
         throw new AuraRuntimeError(
           "failed-glb-load",
           `Aura3D model "${asset.id}" uses unsupported format "${asset.format}". Suggested fix: export GLB/glTF or add an explicit loader before using model(assets.${asset.id}).`
         );
       }
+      if (builtin) assertBuiltinModelFormatMetadata(builtin, asset.formatMetadata);
       const selection = { format: asset.format, formatMetadata: asset.formatMetadata };
-      const adapter = formatRegistry.select({ url: asset.url, format: asset.format }, selection);
-      if (!adapter.buildGLTFResources) {
+      const adapter = formatRegistry?.select({ url: asset.url, format: asset.format }, selection);
+      if (adapter && !adapter.buildGLTFResources) {
         throw new AuraRuntimeError("failed-glb-load", `Native model adapter "${adapter.id}" cannot build Aura3D model resources.`);
       }
     }

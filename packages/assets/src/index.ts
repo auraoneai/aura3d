@@ -349,3 +349,7 @@ export { exportSTL } from "./exporters/STLExporter.js";
 export type { STLExportOptions } from "./exporters/STLExporter.js";
 export { FormatRegistry, createDefaultFormatRegistry, createGLTFFormatAdapter } from "./FormatRegistry.js";
 export type { FormatAdapter, RegisteredFormatAsset, FormatMetadata, FormatSelection } from "./FormatRegistry.js";
+export { createBuiltinFormatRegistry } from "./BuiltinFormatRegistry.js";
+export type { BuiltinFormatLimits, BuiltinFormatRegistryOptions } from "./BuiltinFormatRegistry.js";
+export { BUILTIN_MODEL_FORMATS, assertBuiltinModelFormatMetadata, findBuiltinModelFormat, isBuiltinModelFormat, resolveBuiltinModelFormat } from "./BuiltinModelFormats.js";
+export type { BuiltinModelFormat } from "./BuiltinModelFormats.js";

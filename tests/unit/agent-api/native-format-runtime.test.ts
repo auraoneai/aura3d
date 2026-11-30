@@ -72,16 +72,22 @@ describe("native format root model contract", () => {
     } finally { first.dispose(); second.dispose(); }
   });
 
-  it("rejects an unregistered format or a data-only adapter rather than skipping the model", () => {
+  it("rejects a format with no parser, an explicit registry without the format, or a data-only adapter rather than skipping the model", () => {
     const asset = defineModelAssets({ mesh: { url: "/triangle.ply", sha256: "a".repeat(64) } }, { queryParam: null }).refs.mesh;
     const make = (formatRegistry?: FormatRegistry) => createAuraApp(undefined, {
       scene: scene().add(model(asset)), formatRegistry, autoStart: false
     });
-    expect(() => make()).toThrow(/unsupported format/i);
+    // PLY is a built-in format: without a registry it is admitted and its parser loads on first use.
+    make().dispose();
+    // A format Aura3D has no parser for is still rejected, also when nested.
+    const unknown = defineModelAssets({ mesh: { url: "/scene.blend", sha256: "a".repeat(64) } }, { queryParam: null }).refs.mesh;
+    expect(() => createAuraApp(undefined, { scene: scene().add(model(unknown)), autoStart: false })).toThrow(/unsupported format/i);
+    // An explicit registry stays authoritative: glTF-only means PLY is rejected.
     expect(() => make(createDefaultFormatRegistry())).toThrow(/no native format adapter/i);
     const nested = scene().add(group("outer", [group("inner", [model(asset)])])).toJSON();
     expect(() => validateSceneAssets(nested, [], createDefaultFormatRegistry())).toThrow(/no native format adapter/i);
-    expect(() => createAuraApp(undefined, { scene: nested, autoStart: false })).toThrow(/unsupported format/i);
+    const nestedUnknown = scene().add(group("outer", [group("inner", [model(unknown)])])).toJSON();
+    expect(() => createAuraApp(undefined, { scene: nestedUnknown, autoStart: false })).toThrow(/unsupported format/i);
     const dataOnly = new FormatRegistry();
     dataOnly.register({ id: "ply", extensions: ["ply"], loader: { type: "ply", canLoad: () => true, load: () => ({}) } });
     expect(() => make(dataOnly)).toThrow(/cannot build Aura3D model resources/i);

@@ -355,7 +355,10 @@ function gltfWarnings(gltf: GLTFAsset): readonly string[] {
   ];
 }
 
-/** Create an isolated registry containing only glTF; install optional adapters explicitly. */
+/**
+ * Create an isolated registry containing only glTF; install optional adapters explicitly.
+ * `createBuiltinFormatRegistry` adds every model format Aura3D parses itself.
+ */
 export function createDefaultFormatRegistry(): FormatRegistry {
   const registry = new FormatRegistry();
   registry.register(createGLTFFormatAdapter("gltf", ["gltf", "glb"], new GLTFLoader(), ["model/gltf+json", "model/gltf-binary"], ["2", "2.0"]));

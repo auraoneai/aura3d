@@ -43,6 +43,7 @@ import { createOnDemandPhysicsFacade, type OnDemandPhysicsFacade } from "../phys
 import { normalizeCreateAppRendererOptions, rendererQualityWarnings } from "./rendererOptions.js";
 import { qrFlagsWithAnimationMixer, qrFlagsWithStudioGlass, resolveQrFlags } from "../../contracts/flags.js";
 import { clearTypedGLBActorQrFlags, setTypedGLBActorQrFlags } from "../../production-runtime/actor/extensions.js";
+import { ownerUsesBuiltinModelFormats } from "../../production-runtime/actor/builtinModelFormats.js";
 import { bindActorAnimationContext, createActorAnimationContext, disposeActorAnimationContext } from "./actorAnimationHandle.js";
 import { setWorldBuilderFlags } from "../world/flags.js";
 import { appExtensionsAll } from "../../contracts/app.js";
@@ -1039,7 +1040,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   const releaseCanvasIfRetired = (): void => {
     if (!canvasAdmission || !disposed || disposingApp || canvasAdmissionQuarantined || pendingAsyncSteps ||
         mountTasks.size || teardownTasks.size || retainedRetirements.size) return;
-    if ((canvasAdmissionExclusive || formatRegistry) && !canvasAdmissionDrainDone) {
+    if ((canvasAdmissionExclusive || formatRegistry || ownerUsesBuiltinModelFormats(runtimeOwner)) && !canvasAdmissionDrainDone) {
       if (!canvasAdmissionDrain) {
         canvasAdmissionDrain = import("../../production-runtime/TypedGLBActor.js")
           .then(({ awaitTypedGLBActorDisposals }) => awaitTypedGLBActorDisposals(runtimeOwner));
@@ -2690,7 +2691,7 @@ export function createAuraAppWithPhysicsWorldAccess(
           for (const result of results) if (result.status === "rejected") failures.push(result.reason);
         }
         failures.push(...appCleanupFailures);
-        if (formatRegistry || canvasAdmissionExclusive) {
+        if (formatRegistry || canvasAdmissionExclusive || ownerUsesBuiltinModelFormats(runtimeOwner)) {
           const { awaitTypedGLBActorDisposals } = await import("../../production-runtime/TypedGLBActor.js");
           try { await awaitTypedGLBActorDisposals(runtimeOwner); }
           catch (error) {

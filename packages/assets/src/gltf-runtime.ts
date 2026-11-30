@@ -45,3 +45,5 @@ export type { AssetRequestIdentity, AssetRequestOptions, AssetIntegrity } from "
 export { TextureResidencyController } from "./TextureResidencyController.js";
 export type { TextureResidencyAdapter, TextureResidencyDemand, TextureResidencyLease, TextureResidencySnapshot, TextureResidencySource } from "./TextureResidencyController.js";
 export type { GLTFTextureResidencyMip } from "./gltf/GLTFTextureResidency.js";
+export { createBuiltinFormatRegistry } from "./BuiltinFormatRegistry.js";
+export { assertBuiltinModelFormatMetadata, findBuiltinModelFormat, resolveBuiltinModelFormat } from "./BuiltinModelFormats.js";
