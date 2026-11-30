@@ -37,6 +37,26 @@ describe("one-cube consumer critical path", () => {
     expect(bytesOf(path)).toBe(0);
   });
 
+  // A scene without a model does not load the module that creates model actors. It is fetched with
+  // `import()` when the first model mounts; the small modules the lanes call synchronously stay.
+  it.each([
+    "packages/engine/src/production-runtime/TypedGLBActor.ts",
+    "packages/engine/src/production-runtime/actor/TypedGLBActorAnimation.ts",
+    "packages/engine/src/production-runtime/actor/TypedGLBActorLod.ts",
+    "packages/engine/src/production-runtime/actor/ModelTextureShare.ts",
+    "packages/engine/src/production-runtime/LodSelector.ts"
+  ])("leaves the model actor module %s off the critical path", (path) => {
+    expect(bytesOf(path)).toBe(0);
+  });
+
+  it("keeps the model-handle seams the lanes call synchronously, and keeps them small", () => {
+    const seams = bytesOf("packages/engine/src/production-runtime/actor/TypedGLBActorSeams.ts");
+    const animationSeams = bytesOf("packages/engine/src/production-runtime/actor/TypedGLBActorAnimationSeams.ts");
+    expect(seams).toBeGreaterThan(0);
+    expect(animationSeams).toBeGreaterThan(0);
+    expect(seams + animationSeams).toBeLessThan(8_000);
+  });
+
   it("still carries what one cube needs", () => {
     expect(bytesOf("packages/engine/src/agent-api/nodes/primitives.ts")).toBeGreaterThan(0);
     expect(bytesOf("packages/engine/src/agent-api/nodes/scene.ts")).toBeGreaterThan(0);

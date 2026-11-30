@@ -1046,7 +1046,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         mountTasks.size || teardownTasks.size || retainedRetirements.size) return;
     if ((canvasAdmissionExclusive || formatRegistry || ownerUsesBuiltinModelFormats(runtimeOwner)) && !canvasAdmissionDrainDone) {
       if (!canvasAdmissionDrain) {
-        canvasAdmissionDrain = import("../../production-runtime/TypedGLBActor.js")
+        canvasAdmissionDrain = import("../../production-runtime/actor/TypedGLBActorSeams.js")
           .then(({ awaitTypedGLBActorDisposals }) => awaitTypedGLBActorDisposals(runtimeOwner));
         void canvasAdmissionDrain.then(() => {
           canvasAdmissionDrainDone = true;
@@ -2697,7 +2697,7 @@ export function createAuraAppWithPhysicsWorldAccess(
         }
         failures.push(...appCleanupFailures);
         if (formatRegistry || canvasAdmissionExclusive || ownerUsesBuiltinModelFormats(runtimeOwner)) {
-          const { awaitTypedGLBActorDisposals } = await import("../../production-runtime/TypedGLBActor.js");
+          const { awaitTypedGLBActorDisposals } = await import("../../production-runtime/actor/TypedGLBActorSeams.js");
           try { await awaitTypedGLBActorDisposals(runtimeOwner); }
           catch (error) {
             // A retried disposal can surface the same actor failure through

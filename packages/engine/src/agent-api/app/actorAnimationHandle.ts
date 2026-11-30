@@ -15,7 +15,7 @@ import {
   clearPrd06ActorSpringBones,
   type Prd06ConstraintSpec,
   type Prd06SpringBonesSpec
-} from "../../production-runtime/actor/TypedGLBActorAnimation.js";
+} from "../../production-runtime/actor/TypedGLBActorAnimationSeams.js";
 import { createBoneMask, type AuraHumanoidBoneMap } from "@aura3d/animation/lanes";
 import { boneMaskSkeletonFor, toPoseBoneMaskSpec } from "../animationMask.js";
 import type { GLTFSceneAnimationApplyResult } from "@aura3d/assets/gltf-runtime";
