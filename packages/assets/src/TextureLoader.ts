@@ -3,6 +3,7 @@ import type { LoadContext } from "./LoadContext";
 import type { ImageAsset } from "./ImageLoader";
 import type { AssetHandle } from "./AssetHandle";
 
+/** A decoded image tagged for use as a texture: pixel size, the image source, and a `colorSpace` that this loader always sets to `"srgb"`. */
 export interface TextureDescriptorAsset {
   readonly url: string;
   readonly width: number;
@@ -11,6 +12,20 @@ export interface TextureDescriptorAsset {
   readonly source: ImageAsset["source"];
 }
 
+/**
+ * Asset loader of type `"texture"`. It only answers requests that name `type: "texture"`, and it loads the
+ * image as a dependency of type `"image"`, so an {@link ImageLoader} must be registered on the same manager.
+ * It creates no GPU texture. Releasing the handle releases the underlying image.
+ *
+ * @example
+ * import { AssetManager, ImageLoader, TextureLoader, type TextureDescriptorAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new ImageLoader());
+ * manager.register(new TextureLoader());
+ * const albedo = await manager.load<TextureDescriptorAsset>("/textures/brick.webp", { type: "texture" });
+ * console.log(albedo.value.width, albedo.value.colorSpace); // e.g. 1024 "srgb"
+ */
 export class TextureLoader implements AssetLoader<TextureDescriptorAsset> {
   readonly type = "texture";
   private readonly detachedImages = new WeakMap<TextureDescriptorAsset, AssetHandle<ImageAsset>>();

@@ -10,6 +10,10 @@ import {
   type UnlitMaterialOptions
 } from "@aura3d/rendering";
 
+/**
+ * A material description loaded from JSON: an optional `name`, the shading `model`, and a `properties` bag of
+ * factors. `createMaterial()` builds a new material from it on every call, and the caller disposes each one.
+ */
 export interface MaterialDescriptorAsset {
   readonly url: string;
   readonly name?: string;
@@ -18,6 +22,20 @@ export interface MaterialDescriptorAsset {
   createMaterial(): Material;
 }
 
+/**
+ * Asset loader of type `"material"` for URLs ending in `.mat.json` or `.material.json`. The file is a JSON
+ * object `{ name?, model: "unlit" | "pbr", properties? }`. Any other `model`, or `properties` that is not an
+ * object, rejects the load. Property values are checked later, when `createMaterial()` runs.
+ *
+ * @example
+ * import { AssetManager, MaterialLoader, type MaterialDescriptorAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager();
+ * manager.register(new MaterialLoader());
+ * const steel = await manager.load<MaterialDescriptorAsset>("/materials/steel.material.json");
+ * const material = steel.value.createMaterial();
+ * console.log(steel.value.model, material.name);
+ */
 export class MaterialLoader implements AssetLoader<MaterialDescriptorAsset> {
   readonly type = "material";
 
@@ -53,6 +71,22 @@ export class MaterialLoader implements AssetLoader<MaterialDescriptorAsset> {
   }
 }
 
+/**
+ * Builds an `UnlitMaterial` or `PBRMaterial` from a descriptor. Unlit reads `color` (or `baseColor`,
+ * `baseColorFactor`) as four numbers. PBR reads glTF-style factors such as `baseColor`, `metallic`,
+ * `roughness`, `emissiveColor`, `clearcoatFactor`, `transmissionFactor` and `ior`. Both read `renderState`.
+ * Property names it does not know are ignored, and a known property of the wrong type throws.
+ *
+ * @example
+ * import { createMaterialFromDescriptor } from "@aura3d/engine/assets";
+ *
+ * const paint = createMaterialFromDescriptor({
+ *   name: "red-paint",
+ *   model: "pbr",
+ *   properties: { baseColor: [0.8, 0.1, 0.1, 1], metallic: 0.2, roughness: 0.4 }
+ * });
+ * console.log(paint.name); // "red-paint"
+ */
 export function createMaterialFromDescriptor(descriptor: Pick<MaterialDescriptorAsset, "name" | "model" | "properties">): Material {
   if (descriptor.model === "unlit") {
     return new UnlitMaterial(toUnlitOptions(descriptor));

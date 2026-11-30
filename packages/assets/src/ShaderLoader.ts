@@ -2,11 +2,24 @@ import { mergeAssetRequestOptions, type AssetLoadRequest, type AssetLoader } fro
 import type { LoadContext } from "./LoadContext";
 import { fetchBytes } from "./LoaderFetch";
 
+/** Shader text as downloaded: the `url` it came from and the UTF-8 `source`. */
 export interface ShaderSourceAsset {
   readonly url: string;
   readonly source: string;
 }
 
+/**
+ * Asset loader of type `"shader"` for URLs ending in `.wgsl`, `.glsl`, `.vert` or `.frag`. It returns the file
+ * as text and does not compile, validate or resolve includes.
+ *
+ * @example
+ * import { AssetManager, ShaderLoader, type ShaderSourceAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ baseUrl: "/shaders/" });
+ * manager.register(new ShaderLoader());
+ * const water = await manager.load<ShaderSourceAsset>("water.wgsl");
+ * console.log(water.value.source.length);
+ */
 export class ShaderLoader implements AssetLoader<ShaderSourceAsset> {
   readonly type = "shader";
 

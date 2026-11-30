@@ -12,6 +12,7 @@ import { ImageLoader } from "../ImageLoader";
 import { TextureLoader as NativeTextureLoader, type TextureDescriptorAsset } from "../TextureLoader";
 import type { AuraLoaderProgress } from "../LoaderFetch";
 
+/** File extensions {@link TextureLoaderThreeCompat} recognises as images. Whether a given codec decodes depends on the browser. */
 export type ThreeCompatBrowserTextureFormat = "png" | "jpg" | "jpeg" | "webp" | "gif" | "avif";
 
 /** One acquisition of a decoded texture. Release it when it is no longer used. */
@@ -35,6 +36,21 @@ function defaultManager(): AssetManager {
   return sharedManager;
 }
 
+/**
+ * three.js-style texture loader built on {@link AssetManager}: `load(url, onLoad?, onProgress?, onError?)`
+ * and `loadAsync(url)` both decode the image and resolve with a texture descriptor that has a `release()`
+ * method. Each result is one acquisition the caller must release, or `dispose()` on the loader aborts
+ * pending loads and releases them all. Without a manager argument all instances share one internal manager.
+ *
+ * @example
+ * import { TextureLoaderThreeCompat } from "@aura3d/engine/assets";
+ *
+ * const loader = new TextureLoaderThreeCompat();
+ * const texture = await loader.loadAsync("/textures/crate.png", undefined, { credentials: "omit" });
+ * console.log(texture.width, texture.height, texture.colorSpace);
+ * await texture.release();
+ * await loader.dispose();
+ */
 export class TextureLoaderThreeCompat {
   /** Recognized image containers; individual codec availability is browser-dependent. */
   readonly supportedFormats: readonly ThreeCompatBrowserTextureFormat[] = ["png", "jpg", "jpeg", "webp", "gif", "avif"];

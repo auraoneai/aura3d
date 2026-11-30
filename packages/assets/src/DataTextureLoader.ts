@@ -10,6 +10,21 @@ import { mergeAssetRequestOptions } from "./AssetLoader.js";
 import { LoadContext } from "./LoadContext.js";
 import type { FileLoaderOptions } from "./FileLoader.js";
 
+/**
+ * Base class for loaders of binary texture formats. A subclass implements `parse(buffer)`, and the base class
+ * supplies the fetch under the asset request policy, three.js-style `load` callbacks and `loadAsync`.
+ *
+ * @example
+ * import { DataTextureLoader } from "@aura3d/engine/assets";
+ *
+ * class RawHeightLoader extends DataTextureLoader<Float32Array> {
+ *   parse(buffer: ArrayBuffer): Float32Array {
+ *     return new Float32Array(buffer);
+ *   }
+ * }
+ * const heights = await new RawHeightLoader().setPath("/terrain/").loadAsync("heights.f32");
+ * console.log(heights.length);
+ */
 export abstract class DataTextureLoader<TData = unknown> {
   path = "";
   /** three's `loader.withCredentials` — forwarded to `fetch` credentials. */
