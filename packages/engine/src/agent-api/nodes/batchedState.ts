@@ -14,10 +14,29 @@
 
 import { BatchedGeometryPool, DrawDataTexture, Geometry, PackedLoopProducerState, registerPackedLoopProducerSnapshot } from "@aura3d/rendering";
 import type { Bounds3, PackedGeometryEntry } from "@aura3d/rendering";
-import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveNode } from "./types.js";
+import type { AuraBatchedNode, AuraBuiltinPrimitive, AuraColor, AuraMaterialSpec, AuraPrimitiveNode, AuraPrimitiveParams } from "./types.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 
-export type AuraBatchedGeometryInput = Geometry | AuraBuiltinPrimitive | AuraCustomGeometrySpec;
+/**
+ * A geometry for `batched.mesh().addGeometry` and `instances.mesh`: a rendering `Geometry`, a builtin primitive
+ * name (its default shape), a builtin primitive with generator `params`, or a custom geometry spec.
+ *
+ * @example
+ * ```ts
+ * import { batched } from "@aura3d/engine";
+ *
+ * const mesh = batched.mesh({ maxInstances: 8 });
+ * const cone = mesh.addGeometry("cone"); // unit cone: base diameter 1, height 1
+ * const wideCone = mesh.addGeometry({ primitive: "cone", params: { radius: 1 } }); // the former double-width cone
+ * mesh.addInstance(cone);
+ * mesh.addInstance(wideCone);
+ * ```
+ */
+export type AuraBatchedGeometryInput =
+  | Geometry
+  | AuraBuiltinPrimitive
+  | AuraCustomGeometrySpec
+  | { readonly primitive: AuraBuiltinPrimitive; readonly params?: AuraPrimitiveParams };
 
 export type AuraBatchedMeshMode = "auto" | "multi-draw" | "loop" | "instanced";
 
@@ -30,7 +49,7 @@ export interface BatchedMeshStateSnapshot {
   readonly mode: AuraBatchedMeshMode;
   readonly maxVertices?: number;
   readonly maxIndices?: number;
-  readonly geometries: readonly (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[];
+  readonly geometries: readonly Exclude<AuraBatchedGeometryInput, Geometry>[];
   readonly matrices: Float32Array;
   readonly colors: Float32Array;
   readonly geometryIds: Int32Array;
@@ -357,7 +376,7 @@ export class BatchedMeshState {
       kind: "aura-worker-batched-state", id: this.id, capacity: this.capacity, instanced: this.instanced, mode: this.mode,
       ...(this.maxVertices !== undefined ? { maxVertices: this.maxVertices } : {}),
       ...(this.maxIndices !== undefined ? { maxIndices: this.maxIndices } : {}),
-      geometries: this.geometryInputs.map((input) => (typeof input === "string" ? input : structuredClone(input))) as (AuraBuiltinPrimitive | AuraCustomGeometrySpec)[],
+      geometries: this.geometryInputs.map((input) => (typeof input === "string" ? input : structuredClone(input))) as Exclude<AuraBatchedGeometryInput, Geometry>[],
       matrices: this.matrices.slice(), colors: this.colors.slice(), geometryIds: this.geometryIds.slice(),
       alive: this.alive.slice(), visible: this.visible.slice(), count: this.count
     };

@@ -76,6 +76,8 @@ export function objectiveMarker(options: AuraObjectiveMarkerOptions = {}): reado
         position: [hidden[0], hidden[1], hidden[2]],
         rotation: [Math.PI, 0, 0],
         size: [d * 0.18, d * 0.3, d * 0.18],
+        // Keeps the arrow as wide as it was when the unit cone had a base radius of 1 (it is 0.5 now).
+        params: { radius: 1 },
         material: material.emissive({ color: rimColor, emissiveIntensity: 3 })
       }).runtime({ id: objectiveMarkerId(id, "arrow") }).toJSON()
     );

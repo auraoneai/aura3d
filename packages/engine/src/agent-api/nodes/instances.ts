@@ -186,6 +186,25 @@ export const instances = /* @__PURE__ */ lazyNamespace(() => ({
   torus: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("torus", options),
   // ── threejs-parity L2-01 (SG-03): instanced widened kinds share the params
   // block with their `primitives.*` siblings.
+  /**
+   * Instanced cones, apex on +Y. The cone is unit-sized like `instances.cylinder` and `instances.sphere` (base
+   * diameter 1, height 1), so a transform `scale` or the node `size` is the real width, height and depth. The base
+   * radius was 1 before, which drew cones twice as wide; `params: { radius: 1 }` restores that.
+   *
+   * @example
+   * ```ts
+   * import { instances, material } from "@aura3d/engine";
+   *
+   * const canopies = instances.cone({
+   *   name: "canopies",
+   *   size: [1.8, 2.2, 1.8], // each canopy is 1.8 across and 2.2 tall
+   *   transforms: [{ position: [0, 2.1, 0] }, { position: [4, 2.1, -3], scale: 1.3 }],
+   *   material: material.pbr({ color: "#2f6b34", roughness: 0.9 })
+   * });
+   * // The former look, 3.6 across for the same size: add params: { radius: 1 }.
+   * const wideCanopies = instances.cone({ name: "wide canopies", size: [1.8, 2.2, 1.8], params: { radius: 1 }, transforms: [{ position: [0, 2.1, 0] }] });
+   * ```
+   */
   cone: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("cone", options),
   circle: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("circle", options),
   ring: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("ring", options),
