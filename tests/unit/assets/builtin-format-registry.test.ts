@@ -16,7 +16,32 @@ import type { GLTFAsset } from "../../../packages/assets/src/GLTFLoader";
 import { LoadContext } from "../../../packages/assets/src/LoadContext";
 import { loadRenderableAsset } from "../../../packages/assets/src/loadRenderableAsset";
 import { NATIVE_FORMAT_CATALOG } from "../../../packages/assets/src/loaders/NativeFormatCatalog";
+import { readFileSync } from "node:fs";
 import { CATALOG_SCENE_FIXTURES } from "../../fixtures/native-capabilities/catalog-scenes";
+
+/** The repository's native conformance fixtures; the 3MF entry is a real stored-ZIP package. */
+const MANIFEST = JSON.parse(readFileSync("tests/fixtures/native-capabilities/manifest.json", "utf8")) as {
+  readonly fixtures: readonly { readonly id: string; readonly format: string; readonly dataBase64: string; readonly expected: { readonly outcome: string } }[];
+};
+const fixtureBytes = (id: string): Uint8Array => Uint8Array.from(Buffer.from(MANIFEST.fixtures.find((fixture) => fixture.id === id)!.dataBase64, "base64"));
+
+/** One independently encoded MD2 triangle and frame (IDP2 version 8), with no skins or GL commands. */
+function triangleMD2(): Uint8Array {
+  const headerSize = 68, uvOffset = headerSize, triangleOffset = uvOffset + 3 * 4, frameOffset = triangleOffset + 12, frameSize = 40 + 3 * 4, endOffset = frameOffset + frameSize;
+  const bytes = new Uint8Array(endOffset);
+  const view = new DataView(bytes.buffer);
+  [0x32504449, 8, 16, 16, frameSize, 0, 3, 3, 1, 0, 1, headerSize, uvOffset, triangleOffset, frameOffset, endOffset, endOffset]
+    .forEach((value, index) => view.setInt32(index * 4, value, true));
+  [[0, 0], [16, 0], [0, 16]].forEach(([u, v], index) => { view.setInt16(uvOffset + index * 4, u!, true); view.setInt16(uvOffset + index * 4 + 2, v!, true); });
+  [0, 1, 2].forEach((index) => {
+    view.setUint16(triangleOffset + index * 2, index, true);
+    view.setUint16(triangleOffset + 6 + index * 2, index, true);
+    view.setFloat32(frameOffset + index * 4, 1, true);
+  });
+  bytes.set(new TextEncoder().encode("frame0"), frameOffset + 24);
+  bytes.set([0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0], frameOffset + 40);
+  return bytes;
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -172,6 +197,19 @@ describe("built-in model format registry", () => {
       expect(summarize(asset).vertices).toBeGreaterThanOrEqual(minimumVertices);
       expect(asset.createScene().collectRenderables().length).toBeGreaterThan(0);
     } finally { await loaded.dispose?.(); }
+  });
+
+  it("loads the repository 3MF package and an MD2 file through the on-demand parsers", async () => {
+    serve({ "/part.3mf": fixtureBytes("triangle-3mf-stored"), "/actor.md2": triangleMD2() });
+    for (const [path, id] of [["/part.3mf", "model3mf"], ["/actor.md2", "md2"]] as const) {
+      const loaded = await loadRenderableAsset(`https://assets.test${path}`);
+      try {
+        expect(loaded.selectedFormat, path).toBe(id);
+        const asset = loaded.format!.asset as GLTFAsset;
+        expect(summarize(asset).vertices, path).toBe(3);
+        expect(asset.createScene().collectRenderables(), path).toHaveLength(1);
+      } finally { await loaded.dispose?.(); }
+    }
   });
 
   it("still loads glTF through the same default path", async () => {
