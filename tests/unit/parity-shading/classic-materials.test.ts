@@ -142,6 +142,16 @@ describe("parity: classic shading models", () => {
     expect(uniformNames(basic)).toEqual(["clColor", "clOpacity"]);
   });
 
+  it("normalMapType object reads object-space normals through the normal matrix, without a tangent frame", () => {
+    const spec = custom(material.lambert({ normalMap: handle("n"), normalMapType: "object" }));
+    expect(uniformNames(spec)).toEqual(["clColor", "clNormalMap", "clOpacity"]);
+    expect(spec.glsl.fragment).toContain("vec3 clObjectN = normalMatrix * (clNormalTexel.xyz * 2.0 - 1.0);");
+    expect(spec.glsl.fragment).not.toContain("clDp2Perp");
+    expect(spec.wgsl!.fragment).toContain("aura.u_normalMatrix * vec4<f32>(clNormalTexel.xyz * 2.0 - vec3<f32>(1.0), 0.0)");
+    expect(custom(material.lambert({ normalMap: handle("n") })).glsl.fragment).toContain("clDp2Perp");
+    expect(() => material.lambert({ normalMapType: "world" as never })).toThrow(/normalMapType must be tangent or object/);
+  });
+
   it("a bump map tilts the shading normal by the height gradient on the lit models", () => {
     const spec = custom(material.lambert({ bumpMap: handle("height"), bumpScale: 0.5 }));
     expect(uniformNames(spec)).toEqual(["clBumpMap", "clBumpScale", "clColor", "clOpacity"]);
@@ -250,6 +260,7 @@ describe("parity: classic programs compile and their WGSL twins match the GLSL r
     ["basic-uv-sets", custom(material.basic({ map: tex("m"), lightMap: tex("l"), aoMap: tex("ao"), texCoords: { aoMap: 1 } }))],
     ["lambert-plain", custom(material.lambert({ color: "#ff0000" }))],
     ["lambert-every-slot", custom(material.lambert({ ...everySlot, emissiveMap: tex("em"), normalMap: tex("n"), bumpMap: tex("b") }))],
+    ["lambert-object-normals", custom(material.lambert({ normalMap: tex("n"), normalMapType: "object", side: "double" }))],
     ["phong-bump", custom(material.phong({ bumpMap: tex("b"), bumpScale: 2, texCoords: { bumpMap: 1 } }))],
     ["phong-plain", custom(material.phong({ shininess: 80 }))],
     ["phong-every-slot", custom(material.phong({ ...everySlot, emissive: "#110000", normalMap: tex("n"), combine: "mix", envMapMode: "refraction" }))],
