@@ -150,9 +150,19 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       app.nodes.require("arrow").setRotation(0, 0, -Math.PI / 2);
       angle = Math.PI / 2;
       const second = await capture(app);
+      const partial = { mounted, moved: buffers(app), lampBefore, lampAfter: box(lamp), bulbSegments: bulb.segmentCount, frustum: box(frustum) };
+      // The cone's length is the light's range: shorten it from 2 to 1 over one second and sample halfway and at the end.
+      app.nodes.require("lamp").setLight?.({ distance: 1 }, { transitionSeconds: 1 });
+      for (let i = 0; i < 31; i += 1) await app.stepAsync!(1 / 60);
+      const lampHalfway = box(lamp);
+      for (let i = 0; i < 45; i += 1) await app.stepAsync!(1 / 60);
+      const lampShort = box(lamp);
+      // An explicit direction: the cone now points along +X.
+      app.nodes.require("lamp").setLight?.({ direction: [1, 0, 0] });
+      for (let i = 0; i < 2; i += 1) await app.stepAsync!(1 / 60);
       const result = {
         frames: { first, second },
-        measurements: { mounted, moved: buffers(app), lampBefore, lampAfter: box(lamp), bulbSegments: bulb.segmentCount, frustum: box(frustum) },
+        measurements: { ...partial, lampHalfway, lampShort, lampTurned: box(lamp), movedAfterLightEdits: buffers(app) },
         errors: errorsOf(app)
       };
       lamp.dispose(); bulb.dispose(); frustum.dispose();
@@ -178,6 +188,8 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       const sunBefore = box(sun);
       const counts = { sunSegments: sun.segmentCount, skySegments: sky.segmentCount, panelSegments: panel.segmentCount };
       app.nodes.require("sun").setPosition(-2, 2.2, 0);
+      // A runtime colour change on the light: the helper is drawn in the colour the light now has.
+      app.nodes.require("sun").setLight?.({ color: "#ff0000" });
       app.nodes.require("panel").setVisible(false);
       const second = await capture(app);
       return {
