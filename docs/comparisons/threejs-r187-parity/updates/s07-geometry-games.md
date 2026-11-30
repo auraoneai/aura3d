@@ -182,3 +182,36 @@ those names now overrides the new method. None of the classes in this repository
 `@aura3d/engine/renderer` also exports `VertexBuffer`, `VertexFormat`, `IndexBuffer` and
 `MockRenderDevice` now, so a geometry can be built from buffers and its uploads checked without
 importing `@aura3d/rendering`.
+
+## New: picking lines, points and sprites
+
+Nothing changes for existing apps. `raycast` returns exactly what it did unless one of three new
+options is passed, and each of them only adds hits.
+
+```ts
+// before: lines, points and sprites could not be picked; a game kept its own list of segment
+// endpoints and did the distance maths by hand.
+
+// after
+const hits = raycast({ camera: view, ndc }, {
+  handles,                    // or nodes: [...]
+  mode: "mesh",
+  lineThreshold: 0.05,        // world units; lines are tested only when this is set
+  pointsThreshold: 0.05,      // world units; points are tested only when this is set
+  spriteCamera: view          // the camera the frame was drawn with; sprites are tested only when set
+});
+// hit.index: the segment or point; hit.distanceToRay; hit.pointOnObject; hit.uv for a sprite
+```
+
+To make a threshold feel like a pixel distance, multiply the pixel count by
+`2 * depth * tan(fov / 2) / viewportHeight`.
+
+`SceneQueryHit` gained three optional fields (`index`, `distanceToRay`, `pointOnObject`). Code that
+builds `SceneQueryHit` objects by hand keeps compiling.
+
+## Fixed spec: `tests/browser/parity-lines.spec.ts`
+
+No engine change. Worth knowing if a game draws large attenuated points: since commit `87e19574e`
+(2026-10-26) an attenuated point is capped at 12% of the render-target height, so `points({ size, sizeAttenuation: true })` with
+a size that asks for more than that draws every such point at the cap, near or far. Use a smaller
+`size`, or `sizeAttenuation: false` for a fixed pixel size (capped at 256 px).

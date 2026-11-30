@@ -33,6 +33,7 @@ import { batchedStateForNode } from "./nodes/batchedState.js";
 import { runtimeNodeQueryState } from "./app/runtimeNodes.js";
 import { forgetSceneQueryTree, sceneQueryTriangleCandidates } from "./SceneQueryBVH.js";
 import { MaterialInstance, type Geometry, type RenderItem } from "@aura3d/rendering";
+import { flatXyz, intersectLineNode, intersectPointsNode, intersectSpriteNode, type GraphPrimitiveHit, type SpriteQueryCamera } from "./SceneQueryGraphPrimitives.js";
 
 export interface SceneRay {
   readonly origin: AuraVec3;
@@ -64,6 +65,12 @@ export interface SceneQueryHit {
   /** Public instance index (addInstance return) at query time; may be reused later. */
   readonly batchMemberSlot?: number;
   readonly barycentric?: readonly [number, number, number];
+  /** Line and points hits: the segment (line) or point (points) that was hit, in draw order. */
+  readonly index?: number;
+  /** Line and points hits: shortest world distance between the ray and the line or point. */
+  readonly distanceToRay?: number;
+  /** Line and points hits: the closest point on the line, or the point itself. `point` is on the ray. */
+  readonly pointOnObject?: AuraVec3;
 }
 
 /** Stable code for a mesh-mode target whose vertex program the CPU cannot reproduce. */
@@ -476,6 +483,50 @@ export interface SceneRaycastOptions {
    * the target is skipped.
    */
   readonly unsupported?: "skip" | "error" | ((exclusion: SceneQueryExclusion) => void);
+  /**
+   * Mesh mode: include line nodes, hit when the ray passes within this many world units of a segment
+   * (three's `Raycaster.params.Line.threshold`). Lines are not queried unless this is set.
+   *
+   * @example
+   * ```ts
+   * import { lines, raycast } from "@aura3d/engine";
+   *
+   * const wire = lines.line({ name: "wire", points: [[-2, 0, -5], [2, 0, -5]] }).toJSON();
+   * const hits = raycast({ origin: [0, 0.1, 0], direction: [0, 0, -1] }, { nodes: [wire], mode: "mesh", lineThreshold: 0.25 });
+   * console.log(hits[0]?.index, hits[0]?.distanceToRay); // 0 0.1
+   * ```
+   */
+  readonly lineThreshold?: number;
+  /**
+   * Mesh mode: include points nodes, hit when the ray passes within this many world units of a point
+   * (three's `Raycaster.params.Points.threshold`). Points are not queried unless this is set.
+   *
+   * @example
+   * ```ts
+   * import { points, raycast } from "@aura3d/engine";
+   *
+   * const stars = points({ name: "stars", positions: [[0, 0, -4], [3, 0, -4]] }).toJSON();
+   * const hits = raycast({ origin: [0, 0, 0], direction: [0, 0, -1] }, { nodes: [stars], mode: "mesh", pointsThreshold: 0.2 });
+   * console.log(hits[0]?.index); // 0
+   * ```
+   */
+  readonly pointsThreshold?: number;
+  /**
+   * Mesh mode: include sprite nodes, as the camera-facing quads this camera sees. Give the camera the
+   * frame was drawn with (the same object passed as the ray's `camera` works). Sprites are not queried
+   * unless this is set.
+   *
+   * @example
+   * ```ts
+   * import { raycast, sprites } from "@aura3d/engine";
+   *
+   * const view = { position: [0, 0, 5], target: [0, 0, 0], fov: 50, aspect: 1 } as const;
+   * const badge = sprites.sprite({ name: "badge", scale: 2 }).toJSON();
+   * const hits = raycast({ camera: view, ndc: [0, 0] }, { nodes: [badge], mode: "mesh", spriteCamera: view });
+   * console.log(hits[0]?.uv); // [0.5, 0.5]
+   * ```
+   */
+  readonly spriteCamera?: SceneRaycastCamera;
 }
 
 /**
@@ -508,6 +559,105 @@ export function raycast(
   }
 }
 
+/** Validated line, points and sprite query settings for one raycast, or undefined when none was asked for. */
+interface GraphPrimitiveQuery {
+  readonly lineThreshold?: number;
+  readonly pointsThreshold?: number;
+  readonly spriteCamera?: SpriteQueryCamera;
+}
+
+function graphPrimitiveQuery(options: SceneRaycastOptions): GraphPrimitiveQuery | undefined {
+  const threshold = (value: number | undefined, name: string): number | undefined => {
+    if (value === undefined) return undefined;
+    if (!Number.isFinite(value) || value < 0) throw new RangeError(`SCENE_QUERY_INVALID_OPTION: ${name} must be finite and non-negative.`);
+    return value;
+  };
+  const lineThreshold = threshold(options.lineThreshold, "lineThreshold");
+  const pointsThreshold = threshold(options.pointsThreshold, "pointsThreshold");
+  let spriteCamera: SpriteQueryCamera | undefined;
+  if (options.spriteCamera !== undefined) {
+    spriteCamera = spriteQueryCamera(options.spriteCamera);
+    if (!spriteCamera) throw new RangeError("SCENE_QUERY_INVALID_OPTION: spriteCamera needs a position and an orientation (target, rotation, quaternion or a view matrix).");
+  }
+  if (lineThreshold === undefined && pointsThreshold === undefined && spriteCamera === undefined) return undefined;
+  return { ...(lineThreshold !== undefined ? { lineThreshold } : {}), ...(pointsThreshold !== undefined ? { pointsThreshold } : {}), ...(spriteCamera ? { spriteCamera } : {}) };
+}
+
+/** Position, right and up of a camera in world space, from its pose or from its view matrix. */
+function spriteQueryCamera(camera: SceneRaycastCamera): SpriteQueryCamera | undefined {
+  const view = toFloat32Array(camera.viewMatrix);
+  if (view) {
+    // A view matrix is the inverse of the camera's world matrix: its rows are the camera axes.
+    const right = normalize([view[0]!, view[4]!, view[8]!]);
+    const up = normalize([view[1]!, view[5]!, view[9]!]);
+    const back: AuraVec3 = [view[2]!, view[6]!, view[10]!];
+    if (!right || !up) return undefined;
+    // Camera position: -R^T t.
+    const t: AuraVec3 = [view[12]!, view[13]!, view[14]!];
+    const position: AuraVec3 = [
+      -(right[0] * t[0] + up[0] * t[1] + back[0] * t[2]),
+      -(right[1] * t[0] + up[1] * t[1] + back[1] * t[2]),
+      -(right[2] * t[0] + up[2] * t[1] + back[2] * t[2])
+    ];
+    const projection = toFloat32Array(camera.projectionMatrix);
+    return { position, right, up, perspective: projection ? projection[11] !== 0 : camera.orthographicSize === undefined };
+  }
+  if (!camera.position) return undefined;
+  const forward = cameraForward(camera);
+  if (!forward) return undefined;
+  const worldUp = normalize(camera.up ?? [0, 1, 0]) ?? [0, 1, 0];
+  const right = normalize(cross(forward, worldUp)) ?? [1, 0, 0];
+  return { position: [...camera.position] as AuraVec3, right, up: cross(right, forward), perspective: camera.orthographicSize === undefined };
+}
+
+/** Line, points and sprite hits for one node; an empty list for every other kind. */
+function queryGraphPrimitive(
+  node: AuraSceneNode, world: Float32Array, origin: AuraVec3, direction: AuraVec3, near: number, far: number,
+  query: GraphPrimitiveQuery, nodeId: string | undefined, positions?: ArrayLike<number>
+): SceneQueryHit[] {
+  if (!isAffineMatrix(world)) return [];
+  let found: GraphPrimitiveHit[] = [];
+  if (node.kind === "line" && query.lineThreshold !== undefined) {
+    found = intersectLineNode(positions ? { line: node.line, positions: positions as Float32Array } : node, world, origin, direction, near, far, query.lineThreshold);
+  } else if (node.kind === "points" && query.pointsThreshold !== undefined) {
+    found = intersectPointsNode(positions ? { positions: positions as Float32Array } : node, world, origin, direction, near, far, query.pointsThreshold);
+  } else if (node.kind === "sprite" && query.spriteCamera !== undefined) {
+    found = intersectSpriteNode(node, world, origin, direction, near, far, query.spriteCamera);
+  }
+  const nodeName = (node as { readonly name?: string }).name;
+  return found.map((hit) => ({
+    nodeName,
+    ...(nodeId === undefined ? {} : { nodeId }),
+    point: hit.point,
+    normal: hit.normal,
+    distance: hit.distance,
+    ...(hit.uv ? { uv: hit.uv } : {}),
+    ...(hit.index === undefined ? {} : { index: hit.index, distanceToRay: hit.distanceToRay }),
+    ...(hit.pointOnPrimitive ? { pointOnObject: hit.pointOnPrimitive } : {})
+  }));
+}
+
+/** Line, points and sprite nodes among the given nodes, with their world matrices; groups are descended. */
+function collectGraphPrimitives(nodes: readonly AuraSceneNode[], recursive: boolean, layerMask: number | undefined): { readonly node: AuraSceneNode; readonly world: Float32Array }[] {
+  const out: { node: AuraSceneNode; world: Float32Array }[] = [];
+  const visit = (node: AuraSceneNode, parent: Float32Array): void => {
+    if ("visible" in node && node.visible === false) return;
+    const local = worldTransformOf(node)?.matrix ?? localMatrixOf(node as import("./nodes/types.js").AuraTransformSpec, new Float32Array(16));
+    const world = new Float32Array(16);
+    multiplyMat4Into(world, parent, local);
+    if (node.kind === "group") {
+      if (recursive) for (const child of node.children) visit(child, world);
+      return;
+    }
+    if (node.kind !== "line" && node.kind !== "points" && node.kind !== "sprite") return;
+    const layers = (node as { layers?: number }).layers;
+    if (layerMask !== undefined && ((layers ?? 1) & layerMask) === 0) return;
+    out.push({ node, world });
+  };
+  for (const node of nodes) visit(node, identityMat4Into(new Float32Array(16)));
+  return out;
+}
+
 function raycastWithOptions(ray: SceneRay, options: SceneRaycastOptions): readonly SceneQueryHit[] {
   const near = options.near ?? 0;
   const far = Math.min(options.far ?? Number.POSITIVE_INFINITY, ray.maxDistance ?? Number.POSITIVE_INFINITY);
@@ -525,9 +675,25 @@ function raycastWithOptions(ray: SceneRay, options: SceneRaycastOptions): readon
       ? queryNodeMesh(target.node, target.worldMatrix, ray.origin, direction, near, far)
       : [])
     : [...raycastSceneTargetsAll(filtered, { origin: ray.origin, direction, maxDistance: far }).filter((hit) => hit.distance >= near)];
+  // Lines, points and sprites: mesh mode only, and only when a threshold or a sprite camera was given.
+  const graphQuery = options.mode === "mesh" ? graphPrimitiveQuery(options) : undefined;
+  if (graphQuery) {
+    const authored: AuraSceneNode[] = [...(options.nodes ?? [])];
+    for (const entry of options.targets ?? []) if (!("bounds" in entry)) authored.push(entry);
+    for (const { node, world } of collectGraphPrimitives(authored, options.recursive !== false, mask)) {
+      hits.push(...queryGraphPrimitive(node, world, ray.origin, direction, near, far, graphQuery, "runtime" in node ? node.runtime?.id : undefined));
+    }
+  }
   for (const handle of options.handles ?? []) {
     const state = runtimeNodeQueryState(handle);
     if (!state) continue;
+    if (state.node.kind === "line" || state.node.kind === "points" || state.node.kind === "sprite") {
+      if (!graphQuery || (mask !== undefined && ((state.node.layers ?? 1) & mask) === 0)) continue;
+      // Positions replaced at run time (handle.setGeometry / updateAttribute) are the ones drawn, so query those.
+      const live = state.node.kind === "sprite" ? undefined : state.geometry?.positions;
+      hits.push(...queryGraphPrimitive(state.node, state.worldMatrix, ray.origin, direction, near, far, graphQuery, handle.id, live ? flatXyz(live) : undefined));
+      continue;
+    }
     const itemLayers = options.mode === "mesh" && (state.node.kind === "model" || state.node.kind === "primitive") && state.renderItems !== undefined;
     if (!itemLayers && mask !== undefined && ((state.node.layers ?? 1) & mask) === 0) continue;
     if (state.node.kind === "batched" && batchStateForQuery(state.node).disposed) continue;

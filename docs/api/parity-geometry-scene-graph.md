@@ -573,3 +573,139 @@ A scene that has a node with a hook cannot be serialized; clear the hooks first.
 - Scene nodes are saved with `serializeScene` in Aura3D's own format, not the three.js JSON object
   format.
 
+## Raycasting lines, points, sprites and instances
+
+`raycast` returns every hit along a ray, nearest first; `raycastFirst` returns the nearest one. The ray
+is a world ray (`origin`, `direction`) or a camera and a screen position (`camera`, `ndc`, with `ndc`
+from -1 to 1 on both axes). Pass `mode: "mesh"` to test real geometry.
+
+Raycasting is CPU-side and does not depend on the rendering backend. The rendered checks compare its
+answers with the picture on the WebGL2 and the WebGPU backend.
+
+### Lines and points: a threshold
+
+A line or a point has no surface, so a ray hits it when it passes within a distance you choose, in
+world units. Lines and points are only tested when you give that distance.
+
+```ts
+import { lines, points, raycast } from "@aura3d/engine";
+
+const wire = lines.line({ name: "wire", points: [[-2, 0, -5], [2, 0, -5], [2, 3, -5]] }).toJSON();
+const stars = points({ name: "stars", positions: [[0, 0, -4], [0.3, 0, -8], [3, 0, -6]] }).toJSON();
+
+const hits = raycast(
+  { origin: [0, 0.1, 0], direction: [0, 0, -1] },
+  { nodes: [wire, stars], mode: "mesh", lineThreshold: 0.25, pointsThreshold: 0.5 }
+);
+for (const hit of hits) console.log(hit.nodeName, hit.index, hit.distance, hit.distanceToRay);
+// stars 0 4 0.1    (point 0, 0.1 away from the ray)
+// wire  0 5 0.1    (segment 0)
+// stars 1 8 0.316  (point 1)
+```
+
+A line or points hit carries:
+
+| Field | Meaning |
+|---|---|
+| `index` | The segment that was hit (lines) or the point (points), in draw order. A closed `lines.loop` has one more segment than a `lines.line`, from the last vertex back to the first. `lines.segments` has one segment per vertex pair. |
+| `distance` | Distance along the ray to the closest approach. |
+| `point` | The point on the ray at that distance. |
+| `pointOnObject` | The closest point on the line, or the point itself. |
+| `distanceToRay` | How far the ray passed from the line or point. Always at most the threshold. |
+
+To pick what the user sees, convert pixels to world units at the object's distance. Under a
+perspective camera one pixel at view depth `d` is `2 * d * tan(fov / 2) / viewportHeight` world units:
+
+```ts
+import { lines, raycastFirst } from "@aura3d/engine";
+
+const view = { position: [0, 0, 10], target: [0, 0, 0], fov: 50, aspect: 16 / 9 } as const;
+const viewportHeight = 720;
+const pixel = (2 * 10 * Math.tan((view.fov * Math.PI) / 360)) / viewportHeight; // world units per pixel at depth 10
+const route = lines.fat({ name: "route", points: [[-3, 0, 0], [3, 0, 0]], width: 6 }).toJSON();
+
+// A 6 px line: accept a ray within 3 px of its centre, plus 2 px of slack for the pointer.
+const picked = raycastFirst({ camera: view, ndc: [0.1, 0.005] }, { nodes: [route], mode: "mesh", lineThreshold: 5 * pixel });
+```
+
+### Sprites: the camera they face
+
+A sprite is a quad that turns to face the camera, so the query needs the camera the frame was drawn
+with. Pass it as `spriteCamera`; sprites are only tested when you do. The hit's `uv` says where on the
+quad the ray landed, `(0, 0)` bottom-left to `(1, 1)` top-right.
+
+```ts
+import { raycastFirst, sprites } from "@aura3d/engine";
+
+const view = { position: [0, 0, 5], target: [0, 0, 0], fov: 50, aspect: 1 } as const;
+const badge = sprites.sprite({ name: "badge", scale: 2 }).toJSON();
+
+const hit = raycastFirst({ camera: view, ndc: [0, 0] }, { nodes: [badge], mode: "mesh", spriteCamera: view });
+console.log(hit?.nodeName, hit?.uv); // "badge" [0.5, 0.5]
+```
+
+The quad matches what is drawn: the node's scale, its anchor (`center`), its screen-plane rotation,
+and, for `sizeAttenuation: false` under a perspective camera, a size that grows with view depth.
+
+### Instances and batches: which one
+
+A hit on an instanced or batched node says which member was hit.
+
+```ts
+import { batched, instances, raycastFirst } from "@aura3d/engine";
+
+const row = instances.box({ name: "row", transforms: [{ position: [-3, 0, -5] }, { position: [0, 0, -5] }, { position: [3, 0, -5] }] }).toJSON();
+const hit = raycastFirst({ origin: [3, 0, 0], direction: [0, 0, -1] }, { nodes: [row], mode: "mesh" });
+console.log(hit?.nodeName, hit?.instanceId); // "row" 2
+
+const crowd = batched.mesh({ maxInstances: 8 });
+const member = crowd.addInstance(crowd.addGeometry("box"));
+crowd.setMatrixAt(member, [1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  0, 0, -5, 1]);
+const batchHit = raycastFirst({ origin: [0, 0, 0], direction: [0, 0, -1] }, { nodes: [crowd.toJSON()], mode: "mesh" });
+console.log(batchHit?.batchMemberSlot === member); // true
+```
+
+`instances.*` and `instances.mesh` hits carry `instanceId`. `batched.mesh` hits carry
+`batchMemberSlot` (the index `addInstance` returned), `batchId` and `batchMemberId`, an identity that
+is never reused after a member is deleted.
+
+### Mounted nodes
+
+Pass node handles instead of authored nodes to query a running app at its current transforms. A hidden
+node, or a node under a hidden parent, is skipped. A line or points handle is tested against its
+current positions, including ones replaced with `setGeometry` or written with `updateAttribute`.
+
+```ts
+import { createAuraApp, lines, points, raycast, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", {
+  scene: scene()
+    .add(lines.line({ name: "wire", points: [[-2, 0, 0], [2, 0, 0]] }).position(0, 0, -5).runtime({ id: "wire" }))
+    .add(points({ name: "stars", positions: [[0, 0, 0]] }).position(0, 0, -9).runtime({ id: "stars" }))
+});
+await app.ready();
+
+const hits = raycast(
+  { origin: [0, 0, 0], direction: [0, 0, -1] },
+  { handles: [app.nodes.require("wire"), app.nodes.require("stars")], mode: "mesh", lineThreshold: 0.05, pointsThreshold: 0.05 }
+);
+console.log(hits.map((hit) => hit.nodeId)); // ["wire", "stars"]
+```
+
+`near`, `far`, `layers`, `firstHitOnly` and `recursive` apply to lines, points and sprites as they do
+to meshes.
+
+### What is not covered
+
+- The thresholds are in world units for the whole query. There is no built-in pixel threshold; convert
+  as shown above.
+- A fat line is tested against its centre line with the threshold you give. Its drawn width is not
+  read from the node.
+- A point is tested as a sphere of the threshold radius around its position. Its drawn size is not
+  read from the node.
+- A sprite is tested as its full quad. Transparent parts of its texture still count as a hit.
+- Triangle queries on authored nodes test the default material and `material.pbr`. An authored node
+  with `material.basic`, `material.lambert` or a custom shader is skipped, as before this change; the
+  `unsupported` option reports each skipped node (`"error"` throws, a callback receives it). Lines,
+  points and sprites are tested whatever their material.
+
