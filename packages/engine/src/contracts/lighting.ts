@@ -98,6 +98,28 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
    * `SHADOW_FIT_INVALID`.
    */
   readonly fit?: "camera" | { readonly center: AuraVec3; readonly extent: number | readonly [number, number]; readonly depth?: number };
+  /**
+   * `true` turns the sun's shadow into a contact-hardening soft shadow (PCSS): each receiver searches the shadow map
+   * for the occluders around it and widens the penumbra with their distance, so a shadow is sharp where the caster
+   * touches the receiver and soft far from it. `lightSize` is then the light's angular diameter in radians: the
+   * penumbra is `lightSize` world units wide per world unit between the occluder and the receiver (default 0.05; the
+   * real sun is 0.0093). `softness` is the radius at the contact point in shadow-map texels (default 1), and the
+   * radius is capped at 32 texels, so a small `mapSize` or a large shadow box allows a wider penumbra. Costs 48
+   * shadow-map taps per shadowed pixel (16 for the search, 32 for the filter) where the default kernel takes 9, and
+   * no extra draw. Read by `material.pbr` receivers and its presets, on WebGL2 and WebGPU; other receivers (classic
+   * and custom-shader materials, the `material.shadow` catcher) keep the fixed kernel. Ignored with `filter: "hard"`.
+   * Default `false`: `filter: "pcss"` alone keeps drawing the fixed kernel, as in every earlier release.
+   *
+   * @example
+   * import { lights } from "@aura3d/engine";
+   *
+   * const sun = lights.directional({
+   *   position: [-6, 6, 0],
+   *   target: [0, 0, 0],
+   *   shadow: { contactHardening: true, lightSize: 0.1, fit: { center: [0, 0, 0], extent: 8 } }
+   * });
+   */
+  readonly contactHardening?: boolean;
 }
 /**
  * Shadow options of a spot or point light. On an app created with `lighting: { maxShadowedLights }` every shadowed

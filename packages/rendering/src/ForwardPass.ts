@@ -1141,6 +1141,11 @@ export interface ForwardShadowMapOptions {
    * in the generated forward program, the others render unshadowed (`forwardShadedLights`).
    */
   readonly localShadows?: ForwardLocalShadowOptions;
+  /**
+   * Contact-hardening filter of this map (PCSS, `shadows/ContactHardening.ts`): receivers that declare `u_shadowPcss`
+   * search for occluders and widen the penumbra with the distance to them. Unset keeps the fixed `filterKernel`.
+   */
+  readonly pcss?: import("./shadows/ContactHardening").ContactHardeningReceiver;
 }
 
 /** Most PRD-02 local-light atlas tiles a frame binds (`shadows/ShadowSystem.ts` MAX_LOCAL_TILES). */

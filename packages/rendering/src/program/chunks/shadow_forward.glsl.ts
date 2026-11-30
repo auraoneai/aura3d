@@ -63,6 +63,65 @@ uniform float u_shadowMapNormalBias;
 
 ${SHADOW_FORWARD_FACTOR_GLSL}
 
+// Contact-hardening sun shadow (PCSS, shadows/ContactHardening.ts). u_shadowPcss.x is the penumbra radius in texels
+// per unit of shadow-map depth between the occluder and the receiver (0 turns this path off); y and z are the smallest
+// and the largest radius in texels.
+uniform vec4 u_shadowPcss;
+
+// Tap i of a count-tap disk of radius 1 (golden-angle spiral), turned by a per-pixel angle.
+vec2 a3dShadowDiskTap(int index, float count, float rotation) {
+  float angle = float(index) * 2.39996323 + rotation;
+  return sqrt((float(index) + 0.5) / count) * vec2(cos(angle), sin(angle));
+}
+
+// Depth change of the receiver's plane per unit of shadow-map UV. The sun's map is orthographic, so the rows of the
+// light matrix are constant: a UV step is a world step inside the plane, and its depth follows from the depth row.
+vec2 a3dShadowPlaneDepthGradient(vec3 normal) {
+  vec3 rowU = vec3(u_shadowMapMatrix[0][0], u_shadowMapMatrix[1][0], u_shadowMapMatrix[2][0]);
+  vec3 rowV = vec3(u_shadowMapMatrix[0][1], u_shadowMapMatrix[1][1], u_shadowMapMatrix[2][1]);
+  vec3 rowD = vec3(u_shadowMapMatrix[0][2], u_shadowMapMatrix[1][2], u_shadowMapMatrix[2][2]);
+  vec3 vCrossN = cross(rowV, normal);
+  float det = dot(rowU, vCrossN);
+  float scale = length(rowU) * length(rowV);
+  if (abs(det) < 0.0001 * scale) return vec2(0.0);
+  vec2 gradient = vec2(dot(rowD, vCrossN), dot(rowD, cross(normal, rowU))) / det;
+  // A plane almost edge-on to the light: cap the slope at tangent 8, like the fixed-kernel path.
+  float cap = 8.0 * length(rowD) / max(min(length(rowU), length(rowV)), 0.000001);
+  float magnitude = length(gradient);
+  return magnitude > cap ? gradient * (cap / magnitude) : gradient;
+}
+
+float a3dForwardShadowFactorPcss(vec3 worldPosition, vec3 normal) {
+  if (u_shadowMapEnabled < 0.5) return 1.0;
+  vec4 lightPosition = u_shadowMapMatrix * vec4(worldPosition, 1.0);
+  vec3 projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
+  vec2 uv = projected.xy * 0.5 + 0.5;
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
+  float projectedDepth = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
+  vec2 gradient = a3dShadowPlaneDepthGradient(normalize(normal));
+  // Stored depth is constant over a texel, so the receiver keeps one texel of plane slope as margin.
+  float bias = u_shadowMapBias + (abs(gradient.x) * u_shadowMapTexelSize.x + abs(gradient.y) * u_shadowMapTexelSize.y);
+  float rotation = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  // Blocker search: the mean depth distance from the occluders in reach to the receiver's plane.
+  float searchRadius = clamp(projectedDepth * u_shadowPcss.x, u_shadowPcss.y, u_shadowPcss.z);
+  float occluderDistance = 0.0;
+  float occluders = 0.0;
+  for (int i = 0; i < 16; ++i) {
+    vec2 tap = a3dShadowDiskTap(i, 16.0, rotation) * searchRadius * u_shadowMapTexelSize;
+    float gap = projectedDepth + dot(gradient, tap) - bias - texture(u_shadowMapTexture, uv + tap).r;
+    if (gap > 0.0) { occluderDistance += gap; occluders += 1.0; }
+  }
+  if (occluders < 0.5) return 1.0;
+  // Penumbra estimate: the radius grows with the distance between the occluder and the receiver.
+  float radius = clamp(occluderDistance / occluders * u_shadowPcss.x, u_shadowPcss.y, u_shadowPcss.z);
+  float shadowed = 0.0;
+  for (int i = 0; i < 32; ++i) {
+    vec2 tap = a3dShadowDiskTap(i, 32.0, rotation) * radius * u_shadowMapTexelSize;
+    shadowed += projectedDepth + dot(gradient, tap) - bias > texture(u_shadowMapTexture, uv + tap).r ? 1.0 : 0.0;
+  }
+  return mix(1.0, 1.0 - shadowed / 32.0, clamp(u_shadowMapStrength, 0.0, 1.0));
+}
+
 // Legacy gate (ShaderLibraryCore light loop): spotShadowLayer.z marks the
 // shadow-casting light; directional (kind 0) and spot (kind 2) sample the
 // forward map, point (kind 1) and rect (> 2.5, packed z = 0) do not.
@@ -74,6 +133,7 @@ float a3dForwardLightShadow(float kind, float castsShadow, vec3 worldPosition, v
   if (kind > 1.5) return 1.0;
 #endif
   vec3 offsetPosition = worldPosition + normalize(normal) * u_shadowMapNormalBias;
+  if (u_shadowPcss.x > 0.0 && kind < 0.5) return a3dForwardShadowFactorPcss(offsetPosition, normal);
   return a3dForwardShadowFactor(offsetPosition, normal, lightDirection);
 }
 `;
