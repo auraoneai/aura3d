@@ -230,6 +230,27 @@ flattenJSON(keys, times, values, "pos");
 const moved = VectorKeyframeTrack("hand.position", times, values);
 ```
 
+### Skeletons
+
+```ts
+import { Skeleton } from "@aura3d/animation";
+
+const skeleton = new Skeleton([
+  { name: "shoulder", parentIndex: -1, translation: [0, 1.4, 0] },
+  { name: "elbow", parentIndex: 0, translation: [0, -0.3, 0] }
+]);
+
+skeleton.calculateInverses();                 // the current pose becomes the bind pose
+const elbow = skeleton.getBoneByName("elbow");
+const joint = skeleton.getBoneIndex("elbow"); // the joint number used by skin weights
+
+if (elbow) elbow.rotation = [0.38, 0, 0, 0.92]; // animate...
+skeleton.pose();                              // ...and return to the bind pose
+
+const { data, size } = skeleton.computeBoneTexture(); // palette as RGBA float texels, size x size
+const twin = skeleton.clone();                // an independent copy in the same pose
+```
+
 ### Stop, jump and release
 
 ```ts
@@ -311,6 +332,13 @@ controls.zoomSpeed = 1;
 controls.panSpeed = 0.002;
 
 controls.cursorStyle = "grab";           // grab / grabbing cursor over the element; default "auto"
+```
+
+For a scene whose up axis is not +Y, pass `up` when creating the controls. The polar angle is
+then measured from that axis and the camera turns around it.
+
+```ts
+const zUpControls = new OrbitControls(createSceneCameraControlAdapter(camera), { element: canvas, up: { x: 0, y: 0, z: 1 } });
 ```
 
 The constructor option names for the polar limits are `minPolar` and `maxPolar`. The default
@@ -411,6 +439,61 @@ frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], true);
 
 Call it again whenever the viewer or the rectangle moves. The corners must wind
 counter-clockwise as seen from the camera.
+
+## Pointer-lock controls
+
+```ts
+import { PointerLockControls } from "@aura3d/controls";
+
+const walk = new PointerLockControls(createSceneCameraControlAdapter(camera), { element: canvas });
+canvas.addEventListener("click", () => walk.lock());   // must be called from a user gesture
+
+walk.addEventListener("lock", () => console.log("locked"));
+walk.addEventListener("unlock", () => console.log("released"));
+walk.addEventListener("change", () => draw());          // the view direction changed
+
+walk.pointerSpeed = 0.5;              // half as sensitive
+walk.minPolarAngle = Math.PI / 4;     // limit how far the view tilts up...
+walk.maxPolarAngle = Math.PI * 0.75;  // ...and down
+
+walk.moveForward(0.1);                // walk along the view direction, on the ground plane
+walk.moveRight(0.1);                  // side-step
+const aim = walk.getDirection();      // unit view vector
+if (walk.isLocked) walk.unlock();
+```
+
+Each frame, feed input with `walk.applyInput(snapshot, deltaSeconds)` as before: mouse movement
+turns the view and W, A, S, D walk.
+
+## First-person and fly controls
+
+```ts
+import { FirstPersonControls, FlyControls } from "@aura3d/controls";
+
+const stroll = new FirstPersonControls(createSceneCameraControlAdapter(camera), {
+  moveSpeed: 2,
+  autoForward: false,       // true: walk ahead without holding a key
+  lookVertical: true,       // false: turn left and right only
+  constrainVertical: true,  // keep the tilt between verticalMin and verticalMax
+  verticalMin: Math.PI / 3,
+  verticalMax: Math.PI * 2 / 3,
+  heightSpeed: true,        // move faster the higher the camera is
+  heightCoef: 0.5,
+  heightMin: 0,
+  heightMax: 20
+});
+stroll.autoForward = true;  // every option is also a property
+
+const fly = new FlyControls(createSceneCameraControlAdapter(camera), {
+  movementSpeed: 4,
+  rollSpeed: 0.5,           // radians per second on R (roll left) and F (roll right)
+  dragToLook: false,        // turn on every pointer movement, not only while a button is held
+  autoForward: true
+});
+```
+
+Both are driven with `applyInput(snapshot, deltaSeconds)`. All of these options default to the
+behaviour the controls had before.
 
 ## Writing a control
 

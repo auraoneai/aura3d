@@ -140,3 +140,25 @@ const slower = track.scale(2);
 flip-book clips from morph targets. `flattenJSON` turns a list of keyframe objects into the
 `times` and `values` arrays the track builders take.
 
+## Pointer-lock helpers
+
+`PointerLockControls` has `getDirection()`, `moveRight(distance)`, `pointerSpeed`, `minPolarAngle`,
+`maxPolarAngle`, `isLocked`, and `lock` / `unlock` / `change` events. `moveForward`, `locked` and
+the `onLockChange` option are unchanged.
+
+## Orbit around an up axis other than +Y
+
+`new OrbitControls(camera, { up: { x: 0, y: 0, z: 1 } })` orbits a Z-up scene. The default is +Y.
+
+## Skeleton helpers
+
+`Skeleton` has `getBoneByName`, `getBoneIndex`, `calculateInverses()` (make the current pose the
+bind pose), `pose()` (return to the bind pose), `computeBoneTexture()` and `clone()`. Before,
+resetting a skeleton meant keeping a copy of every bone's rest transform.
+
+## First-person and fly options
+
+`FirstPersonControls` takes `autoForward`, `lookVertical`, `constrainVertical`, `verticalMin`,
+`verticalMax`, `heightSpeed`, `heightCoef`, `heightMin` and `heightMax`. `FlyControls` takes
+`rollSpeed`, `dragToLook` and `autoForward`. All default to the previous behaviour.
+

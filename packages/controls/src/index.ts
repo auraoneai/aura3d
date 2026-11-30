@@ -16,6 +16,7 @@ export type { FirstPersonControlsOptions } from "./FirstPersonControls";
 export { MapControls } from "./MapControls";
 export { PointerLockControls } from "./PointerLockControls";
 export type { PointerLockControlsOptions } from "./PointerLockControls";
+export type { PointerLockControlsEventType } from "./PointerLockControls";
 export { DRAG_CONTROLS_DEPRECATION, DragControls } from "./DragControls";
 export type { DragControlsDeprecation, DragControlsOptions, DragObject, DragRay, DragHit, DragEventType, DragEvent, DragListener } from "./DragControls";
 export { TransformControls } from "./TransformControls";
