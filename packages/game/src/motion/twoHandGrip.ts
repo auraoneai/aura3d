@@ -477,13 +477,12 @@ const flexOf = (sh: GripVec3, el: GripVec3, hand: GripVec3): number => {
  * ```ts
  * import { relaxedTopHand, type TwoHandGripBodyRig } from "@aura3d/engine/game";
  *
- * function restingHand(body: TwoHandGripBodyRig): [number, number, number] {
+ * export function restingHand(body: TwoHandGripBodyRig): [number, number, number] {
  *   const shoulderL: [number, number, number] = [
  *     body.chestBind[0] + body.shoulderL[0], body.chestBind[1] + body.shoulderL[1], body.chestBind[2] + body.shoulderL[2]
  *   ];
  *   return relaxedTopHand(body, shoulderL);
  * }
- * console.log(restingHand);
  * ```
  */
 export function relaxedTopHand(rig: TwoHandGripBodyRig, shoulderL: GripVec3): GripVec3 {
@@ -499,12 +498,11 @@ export function relaxedTopHand(rig: TwoHandGripBodyRig, shoulderL: GripVec3): Gr
  * ```ts
  * import { calibrateGripSocket, gripUnit, type TwoHandGripBodyRig, type TwoHandGripRig } from "@aura3d/engine/game";
  *
- * function batRig(body: TwoHandGripBodyRig): TwoHandGripRig {
+ * export function batRig(body: TwoHandGripBodyRig): TwoHandGripRig {
  *   const stance = { K: [-0.08, 0.58, 0.4] as [number, number, number], D: gripUnit([0.2, 0.5, -0.84]), phi: 0.2, pole: gripUnit([-0.3, -1, -0.3]) };
  *   const socket = calibrateGripSocket(body, stance);
  *   return { ...body, ...socket, gripSpread: 0.09, objectLength: 0.85, sweetSpot: 0.6 };
  * }
- * console.log(batRig);
  * ```
  */
 export function calibrateGripSocket(
@@ -531,14 +529,13 @@ export function calibrateGripSocket(
  * ```ts
  * import { gripUnit, solveTwoHandGrip, type TwoHandGripRig } from "@aura3d/engine/game";
  *
- * function stancePose(rig: TwoHandGripRig) {
+ * export function stancePose(rig: TwoHandGripRig) {
  *   const pose = solveTwoHandGrip(rig, {
  *     K: [-0.08, 0.58, 0.4], D: gripUnit([0.2, 0.5, -0.84]), phi: 0.2, hip: [0, 0, 0], pole: gripUnit([-0.3, -1, -0.3])
  *   });
  *   console.log(pose.palm, pose.objectDir, pose.tipPoint); // both palms are on the handle; the object points along D
  *   return pose;
  * }
- * console.log(stancePose);
  * ```
  */
 export function solveTwoHandGrip(rig: TwoHandGripRig, target: TwoHandGripTarget, prev: TwoHandGripPrev = {}, options: SolveTwoHandGripOptions = {}): TwoHandGripPose {
@@ -643,12 +640,11 @@ export function solveTwoHandGrip(rig: TwoHandGripRig, target: TwoHandGripTarget,
  * ```ts
  * import { calibrateGripSocket, gripUnit, mirrorTwoHandGripBodyRig, type TwoHandGripBodyRig } from "@aura3d/engine/game";
  *
- * function leftHandedSocket(body: TwoHandGripBodyRig) {
+ * export function leftHandedSocket(body: TwoHandGripBodyRig) {
  *   const lefty = mirrorTwoHandGripBodyRig(body);
  *   // The stance is mirrored too: x is flipped and the chest yaw changes sign.
  *   return calibrateGripSocket(lefty, { K: [0.08, 0.58, 0.4], D: gripUnit([-0.2, 0.5, -0.84]), phi: -0.2, pole: gripUnit([0.3, -1, -0.3]) });
  * }
- * console.log(leftHandedSocket);
  * ```
  */
 export function mirrorTwoHandGripBodyRig(rig: TwoHandGripBodyRig): TwoHandGripBodyRig {
@@ -683,12 +679,11 @@ export function mirrorTwoHandGripBodyRig(rig: TwoHandGripBodyRig): TwoHandGripBo
  * ```ts
  * import { twoHandGripBonesForEngine, type TwoHandGripPose } from "@aura3d/engine/game";
  *
- * function enginePose(pose: TwoHandGripPose) {
+ * export function enginePose(pose: TwoHandGripPose) {
  *   const bones = twoHandGripBonesForEngine(pose.bones);
  *   console.log(bones.Chest?.rotation); // { x, y, z, w }
  *   return bones;
  * }
- * console.log(enginePose);
  * ```
  */
 export function twoHandGripBonesForEngine(
@@ -738,14 +733,13 @@ export interface TwoHandGrip {
  * ```ts
  * import { createTwoHandGrip, twoHandGripBonesForEngine, type TwoHandGripRig, type TwoHandGripTarget } from "@aura3d/engine/game";
  *
- * function swingDriver(rig: TwoHandGripRig) {
+ * export function swingDriver(rig: TwoHandGripRig) {
  *   const grip = createTwoHandGrip(rig);
  *   return (target: TwoHandGripTarget, followThrough: number) => {
  *     const pose = grip.step(target, followThrough); // followThrough 0..1 lets the top hand go
  *     return { bones: twoHandGripBonesForEngine(pose.bones), objectPosition: pose.palm, objectRotation: pose.objectRot };
  *   };
  * }
- * console.log(swingDriver);
  * ```
  */
 export function createTwoHandGrip(rig: TwoHandGripRig): TwoHandGrip {

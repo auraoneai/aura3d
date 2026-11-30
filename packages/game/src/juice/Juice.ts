@@ -241,7 +241,7 @@ const REDUCED_FLASH_MAX_PER_SECOND = 3;
  * ```ts
  * import { createJuice, createOverlayDriver, createRumbleDriver, createTweenEngine, type GameFxLayerLike, type JuiceCamera, type JuiceSession } from "@aura3d/engine/game";
  *
- * function wireJuice(camera: JuiceCamera, session: JuiceSession, fx: GameFxLayerLike) {
+ * export function wireJuice(camera: JuiceCamera, session: JuiceSession, fx: GameFxLayerLike) {
  *   const tweens = createTweenEngine();
  *   const juice = createJuice({
  *     events: { hit: { fx: { kind: "spark", count: 16 }, shake: 0.4, hitStop: 0.06 } },
@@ -250,7 +250,6 @@ const REDUCED_FLASH_MAX_PER_SECOND = 3;
  *   });
  *   return { juice, update: (dt: number) => tweens.tick(dt) };
  * }
- * console.log(wireJuice);
  * ```
  */
 export function createJuice<TEvent extends string = string, TCue extends string = string>(

@@ -20,6 +20,11 @@ export interface ArtDirectionSnapshotMaterial {
   readonly lightSource?: boolean;
 }
 
+/**
+ * What {@link snapshotForAudit} read from a scene, in the form `auditArtDirection` checks: its lights, whether an
+ * ambient light is present, the environment, each mounted model with its triangle and texture counts, the
+ * materials seen, and the measured draw calls.
+ */
 export interface ArtDirectionSnapshot {
   readonly lights: readonly { readonly type: string; readonly shadow: boolean; readonly intensity: number }[];
   readonly hasAmbient: boolean;
@@ -35,6 +40,7 @@ export interface ArtDirectionSnapshot {
   readonly drawCalls: number;
 }
 
+/** The facts about one asset the audit needs: triangle count, texture count, whether it is unlit, and its role. */
 export interface AuraAssetManifestEntryLike {
   readonly triangles?: number;
   readonly textures?: number;
@@ -55,6 +61,17 @@ export interface AuraAssetManifestLike {
  * keyed by `id`) into the C-35 record shape `snapshotForAudit` consumes.
  * `textures` arrays are counted; `unlit` is taken from the entry or any of its
  * `materialMetadata` rows.
+ * Anything that is not a manifest (including `null`) gives `{ assets: {} }`. A record that is already keyed by id
+ * passes through with the same normalisation.
+ * @example
+ * ```ts
+ * import { assetManifestLike } from "@aura3d/engine/game/art";
+ *
+ * const manifest = assetManifestLike({
+ *   assets: [{ id: "hero", triangles: 12000, textures: ["base.ktx2", "normal.ktx2"], materialMetadata: [{ unlit: false }] }]
+ * });
+ * console.log(manifest.assets.hero?.triangles, manifest.assets.hero?.textures); // 12000, 2
+ * ```
  */
 export function assetManifestLike(manifest: unknown): AuraAssetManifestLike {
   const out: Record<string, AuraAssetManifestEntryLike> = {};
@@ -93,7 +110,23 @@ function walk(nodes: readonly AuraSceneNode[], visit: (node: AuraSceneNode) => v
   }
 }
 
-/** Builds the audit snapshot for a mounted (or authored, pre-mount) app. */
+/**
+ * Builds the audit snapshot for a mounted (or authored, pre-mount) app.
+ * It reads the authored scene (`app.scene`), not the GPU, plus `app.diagnostics().drawCalls`, so it works before
+ * the first frame; draw calls are then 0. Models are matched to the manifest by asset id, and a model with no
+ * manifest entry is recorded with 0 triangles.
+ * @example
+ * ```ts
+ * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+ * import { snapshotForAudit } from "@aura3d/engine/game/art";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box({ name: "crate" })) });
+ * void app.ready().then(() => {
+ *   const snapshot = snapshotForAudit(app, { assets: { hero: { triangles: 12000, textures: 3 } } });
+ *   console.log(snapshot.lights.length, snapshot.environment.kind, snapshot.models.length, snapshot.drawCalls);
+ * });
+ * ```
+ */
 export function snapshotForAudit(app: AuraApp, assets: AuraAssetManifestLike): ArtDirectionSnapshot {
   const manifest = assetManifestLike(assets).assets;
   const lights: { type: string; shadow: boolean; intensity: number }[] = [];

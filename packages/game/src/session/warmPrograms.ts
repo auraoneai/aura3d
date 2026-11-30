@@ -20,6 +20,10 @@
  *
  * Call it again after a large jump (a teleport) before capturing a frame.
  */
+/**
+ * The part of an app that `warmPrograms` uses: `step` (required), and `precompile` and `diagnostics` when the
+ * app has them. An app from `createAuraApp` fits; a test can pass a small object.
+ */
 export interface WarmableApp {
   precompile?(): Promise<unknown>;
   step(dt?: number): unknown;
