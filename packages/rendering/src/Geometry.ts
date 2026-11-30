@@ -443,7 +443,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * console.log(Geometry.box().attributeNames); // ["position", "normal", "tangent", "uv", "uv1"]
    * ```
@@ -458,7 +458,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const geometry = Geometry.triangle();
    * console.log(geometry.hasAttribute("position"), geometry.hasAttribute("color")); // true false
@@ -476,7 +476,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const geometry = Geometry.triangle();
    * const position = geometry.getAttribute("position")!;
@@ -497,7 +497,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const geometry = Geometry.triangle();
    * geometry.setAttribute("color", { data: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1]), itemSize: 4 });
@@ -517,7 +517,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const geometry = Geometry.box();
    * geometry.deleteAttribute("uv1"); // true
@@ -535,7 +535,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const path = Geometry.lineSegments([[0, 0, 0], [1, 0, 0]]);
    * path.setFromPoints([[0, 0, 0], [1, 1, 0], [2, 0, 0], [3, 1, 0]]);
@@ -553,7 +553,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * console.log(Geometry.triangle().getIndex()); // Uint16Array [0, 1, 2]
    * ```
@@ -569,7 +569,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const geometry = Geometry.triangle();
    * geometry.setIndex([2, 1, 0]); // reverse the winding
@@ -587,7 +587,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const box = Geometry.box();
    * box.clearGroups();
@@ -606,7 +606,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const box = Geometry.box();
    * box.clearGroups();
@@ -624,7 +624,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const box = Geometry.box();
    * box.setDrawRange(0, 6); // one face
@@ -642,7 +642,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const box = Geometry.box().computeBoundingBox();
    * console.log(box.min, box.max); // [-0.5, -0.5, -0.5] [0.5, 0.5, 0.5]
@@ -658,7 +658,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const sphere = Geometry.box().computeBoundingSphere();
    * console.log(sphere.radius); // 0.866: half the diagonal of the unit box
@@ -675,7 +675,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const geometry = Geometry.triangle();
    * geometry.computeVertexNormals();
@@ -695,7 +695,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const plane = Geometry.litPlane({ textured: true });
    * plane.computeTangents();
@@ -715,7 +715,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const box = Geometry.box();
    * box.applyMatrix4([2, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  3, 0, 0, 1]); // twice as wide, moved 3 along X
@@ -733,7 +733,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const box = Geometry.box().translate(0, 0.5, 0); // rest it on the ground plane
    * ```
@@ -747,7 +747,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const slab = Geometry.box().scale(4, 0.2, 4);
    * ```
@@ -761,7 +761,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const wall = Geometry.litPlane().rotateX(Math.PI / 2); // stand the ground plane upright
    * ```
@@ -775,7 +775,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const turned = Geometry.box().rotateY(Math.PI / 4);
    * ```
@@ -789,7 +789,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const tilted = Geometry.box().rotateZ(Math.PI / 6);
    * ```
@@ -803,7 +803,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const box = Geometry.box().translate(5, 0, 0);
    * console.log(box.center()); // [-5, -0, -0]
@@ -820,7 +820,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const flat = Geometry.cube().toNonIndexed();
    * console.log(flat.vertexBuffer.vertexCount, flat.getIndex()); // 36 null
@@ -836,7 +836,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const a = Geometry.box();
    * const b = a.clone().scale(2, 2, 2); // `a` keeps its size
@@ -853,7 +853,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const text = JSON.stringify(Geometry.box().toJSON());
    * const restored = Geometry.fromJSON(JSON.parse(text));
@@ -869,7 +869,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const restored = Geometry.fromJSON(Geometry.triangle().toJSON());
    * console.log(restored.attributeNames); // ["position"]
@@ -889,7 +889,7 @@ export class Geometry {
    *
    * @example
    * ```ts
-   * import { Geometry } from "@aura3d/rendering";
+   * import { Geometry } from "@aura3d/engine/renderer";
    *
    * const left = Geometry.box().translate(-1, 0, 0);
    * const right = Geometry.box().translate(1, 0, 0);
