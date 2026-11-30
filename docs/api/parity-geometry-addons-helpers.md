@@ -102,20 +102,25 @@ app.onFrame(() => { app.nodes.require("crate").translate(0.01, 0, 0); }); // the
 square and aim line (directional), a wire sphere (point), a cone (spot), a two-coloured octahedron
 (hemisphere, ambient and probe lights) or an outlined rectangle (rect and softbox). It follows
 `setPosition`, a moving parent group, `setLight({ direction, color, distance })` and running
-`setLight` transitions, and draws nothing while the light is hidden.
+`setLight` transitions, and draws nothing while the light is hidden. A hemisphere light's sky half
+points along the direction of its authored position, the direction the renderer takes the sky colour
+from.
 
 ```ts
 import { createAuraApp, helpers, lights, primitives, scene } from "@aura3d/engine";
 
+// A spot light with its defaults: 4 units above the origin, aimed at it, 30 degree half-angle, range 12.
+const lamp = lights.spot().runtime({ id: "lamp" });
 const app = createAuraApp(document.querySelector("canvas")!, {
   scene: scene()
     .add(primitives.plane({ size: [10, 10] }))
-    .add(lights.spot({ position: [0, 4, 0], target: [0, 0, 0], angle: 0.4 }).runtime({ id: "lamp" }))
+    .add(lamp)
     .add(lights.hemisphere({ skyColor: "#bcd7ff", groundColor: "#352f28" }).runtime({ id: "sky" }))
 });
 const cone = helpers.lightOf(app, "lamp");
 const dome = helpers.lightOf(app, "sky", { size: 0.5 });
-app.nodes.require("lamp").setPosition(2, 4, 0); // the cone moves and re-aims with the light
+app.nodes.require("lamp").setPosition(2, 4, 0);           // the cone moves and re-aims with the light
+app.nodes.require("lamp").setLight?.({ distance: 6 });    // the cone's length is the light's range
 ```
 
 The static glyph for a hemisphere light, when no light node exists to bind to:
@@ -131,9 +136,10 @@ scene().add(helpers.hemisphereLight({ position: [0, 3, 0], size: 0.5, skyColor: 
 `helpers.cameraOf` draws a frustum that follows a camera: near and far rectangles, side edges, the
 eye cone, the up triangle, the view axis and the centre crosses. With no `camera` option it follows
 the app's presented camera; pass a function to follow any other camera. An orthographic pose
-(`orthographicSize`) draws a box. The frustum is symmetric about the view axis: an off-axis
-projection (`viewOffset`, `filmOffset`, `frameCorners`) is drawn as the symmetric frustum of the same
-field of view.
+(`orthographicSize`) draws a box. A pose describes a frustum that is symmetric about the view axis.
+For an off-axis or sheared projection (`viewOffset`, `filmOffset`, `frameCorners`), pass the camera as
+`{ viewProjection }` (column-major, clip z from -1 at the near plane to 1 at the far plane): the
+frustum is then drawn by unprojecting the clip cube, so it shows exactly what the matrix projects.
 
 ```ts
 import { createAuraApp, helpers, primitives, scene } from "@aura3d/engine";
@@ -146,14 +152,23 @@ const frustum = helpers.cameraOf(app, {
 });
 ```
 
-A static frustum from a pose:
+A static frustum from a pose, and one from a view-projection matrix (here an off-axis frustum whose
+near-plane window spans x from 0 to 2: the camera sees only what is to the right of its axis):
 
 ```ts
 import { helpers, scene } from "@aura3d/engine";
 
-scene().add(helpers.cameraFrustum({
-  camera: { position: [0, 2, 6], target: [0, 1, 0], fov: 45, aspect: 16 / 9, near: 0.5, far: 20 }
-}));
+// Column-major OpenGL frustum(left, right, bottom, top, near, far) for a camera at the origin looking down -Z.
+const [l, r, b, t, n, f] = [0, 2, -1, 1, 1, 4];
+const offAxis = [
+  (2 * n) / (r - l), 0, 0, 0,
+  0, (2 * n) / (t - b), 0, 0,
+  (r + l) / (r - l), (t + b) / (t - b), -(f + n) / (f - n), -1,
+  0, 0, (-2 * f * n) / (f - n), 0
+];
+scene()
+  .add(helpers.cameraFrustum({ camera: { position: [0, 2, 6], target: [0, 1, 0], fov: 45, aspect: 16 / 9, near: 0.5, far: 20 } }))
+  .add(helpers.cameraFrustum({ camera: { viewProjection: offAxis }, color: "#00e5ff" }));
 ```
 
 ### Any helper, live
@@ -353,7 +368,7 @@ scene()
 ### Space-filling curves and box lines
 
 ```ts
-import { geometry, lines, material, scene } from "@aura3d/engine";
+import { geometry, lines, scene } from "@aura3d/engine";
 import { boxLineGeometry, gosperCurve, hilbertCurve2D, hilbertCurve3D, randomPointInTriangle, seededRandom } from "@aura3d/engine/procedural";
 
 const flat = hilbertCurve2D({ order: 4, size: 8 });   // 256 points, each one cell from the last
@@ -367,7 +382,7 @@ scene()
   .add(lines.line({ points: flat.map(([x, y]) => [x, y, 0] as const), material: { color: "#35c2ff" } }))
   .add(lines.line({ points: cube, material: { color: "#ff7ad9" } }))
   .add(lines.line({ points: flake.map(([x, y]) => [x, y, 0] as const) }))
-  .add(geometry.custom(room, { name: "room", position: [0, 1.5, 0], material: material.basic({ color: "#808080" }) }))
+  .add(geometry.custom(room, { name: "room", position: [0, 1.5, 0], material: { color: "#808080", unlit: true } }))
   .add(lines.segments({ points: [[0, 0, 0], sample] }));
 ```
 

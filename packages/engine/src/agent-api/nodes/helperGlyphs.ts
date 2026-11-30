@@ -3,6 +3,7 @@
 // generic over the colour type, so the static builders pass CSS colours and the live helpers pass
 // linear RGBA without a second copy of the geometry.
 
+import { invertMat4, type Mat4 } from "@aura3d/scene/math";
 import type { AuraVec3 } from "./types.js";
 
 /** Segment pairs with one colour per vertex. */
@@ -240,4 +241,58 @@ export function cameraGlyph<C>(sink: GlyphSink<C>, pose: CameraGlyphPose, colors
   seg(sink, onPlane(nearCenter, right, up, 0, -nh), onPlane(nearCenter, right, up, 0, nh), colors.cross);
   seg(sink, onPlane(farCenter, right, up, -fw, 0), onPlane(farCenter, right, up, fw, 0), colors.cross);
   seg(sink, onPlane(farCenter, right, up, 0, -fh), onPlane(farCenter, right, up, 0, fh), colors.cross);
+}
+
+/**
+ * A camera frustum drawn from a view-projection matrix (column-major, clip z from -1 at the near plane to
+ * 1 at the far plane) by unprojecting the corners of the clip cube, as three's `CameraHelper` does. It
+ * shows exactly what the matrix projects: off-axis, sheared and orthographic frusta included. The lines
+ * from the near plane's centre to its corners stand in for the eye cone, since a matrix has no eye point.
+ */
+export function cameraMatrixGlyph<C>(sink: GlyphSink<C>, viewProjection: ArrayLike<number>, colors: CameraGlyphColors<C>): void {
+  if (!viewProjection || viewProjection.length !== 16) throw new RangeError("camera helper viewProjection must hold 16 numbers");
+  for (let i = 0; i < 16; i += 1) if (!Number.isFinite(viewProjection[i])) throw new RangeError("camera helper viewProjection must be finite");
+  let inverse: ArrayLike<number> | undefined;
+  try { inverse = invertMat4(Array.from(viewProjection) as unknown as Mat4); } catch { inverse = undefined; }
+  if (!inverse || inverse.length !== 16 || !Array.from(inverse).every(Number.isFinite)) throw new RangeError("camera helper viewProjection is singular");
+  const m = inverse;
+  const at = (x: number, y: number, z: number): AuraVec3 => {
+    const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+    if (!Number.isFinite(w) || Math.abs(w) < 1e-12) throw new RangeError("camera helper viewProjection has a clip-cube corner at infinity");
+    return [
+      (m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w,
+      (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w,
+      (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!) / w
+    ];
+  };
+  const corners: readonly (readonly [number, number])[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const n = corners.map(([x, y]) => at(x, y, -1)), f = corners.map(([x, y]) => at(x, y, 1));
+  const nearCentre = at(0, 0, -1), farCentre = at(0, 0, 1);
+  for (let i = 0; i < 4; i += 1) {
+    seg(sink, n[i]!, n[(i + 1) % 4]!, colors.frustum);
+    seg(sink, f[i]!, f[(i + 1) % 4]!, colors.frustum);
+    seg(sink, n[i]!, f[i]!, colors.frustum);
+    seg(sink, nearCentre, n[i]!, colors.cone);
+  }
+  const u1 = at(0.7, 1.1, -1), u2 = at(-0.7, 1.1, -1), u3 = at(0, 2, -1);
+  seg(sink, u1, u2, colors.up);
+  seg(sink, u2, u3, colors.up);
+  seg(sink, u3, u1, colors.up);
+  seg(sink, nearCentre, farCentre, colors.target);
+  seg(sink, at(-1, 0, -1), at(1, 0, -1), colors.cross);
+  seg(sink, at(0, -1, -1), at(0, 1, -1), colors.cross);
+  seg(sink, at(-1, 0, 1), at(1, 0, 1), colors.cross);
+  seg(sink, at(0, -1, 1), at(0, 1, 1), colors.cross);
+}
+
+/** A camera given by its view-projection matrix instead of a pose. */
+export interface CameraGlyphMatrix {
+  /** Column-major view-projection matrix, clip z from -1 (near) to 1 (far). */
+  readonly viewProjection: ArrayLike<number>;
+}
+
+/** Draw a camera from a pose or from a view-projection matrix. */
+export function cameraGlyphOf<C>(sink: GlyphSink<C>, camera: CameraGlyphPose | CameraGlyphMatrix, colors: CameraGlyphColors<C>): void {
+  if ("viewProjection" in camera) cameraMatrixGlyph(sink, camera.viewProjection, colors);
+  else cameraGlyph(sink, camera, colors);
 }

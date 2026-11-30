@@ -280,7 +280,7 @@ export function defineHelperTests(backend: Backend): void {
       const sky = extent(first, white, MID)!, ground = extent(first, magenta, MID)!;
       expect(sky.y0).toBeLessThan(ground.y0);
       expect(sky.y1).toBeLessThan(ground.y1);
-      expect(m.sky).toEqual({ min: [-0.7, -0.7, -0.7], max: [0.7, 0.7, 0.7] });
+      expect(m.sky).toEqual({ min: [-0.7, -0.2, -0.7], max: [0.7, 1.2, 0.7] });
       // Rect: a green rectangle facing the camera, 1.5 x 1 units (about 41 x 27 px).
       const panel = extent(first, green, RIGHT)!;
       expect(panel.x1 - panel.x0).toBeGreaterThan(36);

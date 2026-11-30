@@ -241,6 +241,22 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     expect(hemi.segmentCount).toBe(12);
     expect(bounds(hemi.positions)).toEqual({ min: [-0.5, 1.5, -0.5], max: [0.5, 2.5, 0.5] });
 
+    // The sky half points along the light's authored position, the renderer's sky direction. Authored on +X:
+    // the sky-coloured apex is at +X of the light and the ground-coloured apex at -X.
+    const side = harness(scene().add(lights.hemisphere({ position: [3, 0, 0], skyColor: "#0000ff" }).runtime({ id: "side" })));
+    const tilted = helpers.lightOf(side.app, "side", { size: 1 });
+    expect(tilted.positions[0]).toEqual([4, 0, 0]);
+    expect(tilted.positions[2]).toEqual([2, 0, 0]);
+    const node = side.nodeOf(tilted.handle!);
+    const [item] = side.frame([tilted.handle]);
+    expect(item!.geometry.vertexBuffer.getAttribute(0, "color")).toEqual([0, 0, 1, 1]);
+    // No groundColor authored: the renderer's default ground (#352f28), not the sky colour.
+    const groundColor = item!.geometry.vertexBuffer.getAttribute(2, "color");
+    expect(groundColor[0]).toBeGreaterThan(groundColor[2]!);
+    expect(groundColor[2]).toBeLessThan(0.05);
+    tilted.dispose();
+    side.release(node);
+
     const sun = helpers.lightOf(h.app, "sun", { size: 2 });
     expect(sun.segmentCount).toBe(5);
     // The aim line reaches the authored target.
@@ -391,6 +407,39 @@ describe("static helper glyphs", () => {
     expect(nearRect.max[0]! - nearRect.min[0]!).toBeCloseTo(8, 9);
     expect(() => helpers.cameraFrustum({ camera: { position: [0, 0, 0], target: [0, 0, 0] } })).toThrow(/target/);
     expect(() => helpers.cameraFrustum({ camera: { position: [0, 0, 0], target: [0, 0, 1], near: 2, far: 1 } })).toThrow(/near/);
+  });
+
+  it("cameraFrustum: a view-projection matrix is drawn by unprojecting the clip cube, off-axis included", () => {
+    // Column-major OpenGL frustum(left, right, bottom, top, near, far): off-axis when left != -right.
+    const frustum = (l: number, r: number, b: number, t: number, n: number, f: number) => [
+      (2 * n) / (r - l), 0, 0, 0, 0, (2 * n) / (t - b), 0, 0, (r + l) / (r - l), (t + b) / (t - b), -(f + n) / (f - n), -1, 0, 0, (-2 * f * n) / (f - n), 0
+    ];
+    // Camera at the origin looking down -Z (view = identity), near 1, far 4, window x 0..2, y -1..1 on the near plane.
+    const positions = json(helpers.cameraFrustum({ camera: { viewProjection: frustum(0, 2, -1, 1, 1, 4) } })).positions as AuraVec3[];
+    expect(positions).toHaveLength(48);
+    const close = (actual: AuraVec3, expected: readonly number[]) => expected.forEach((value, axis) => expect(actual[axis]).toBeCloseTo(value, 9));
+    // First segment: near bottom-left to near bottom-right; second: the same edge on the far plane (4x larger).
+    close(positions[0]!, [0, -1, -1]);
+    close(positions[1]!, [2, -1, -1]);
+    close(positions[2]!, [0, -4, -4]);
+    close(positions[3]!, [8, -4, -4]);
+    // The whole frustum lies at x >= 0: nothing is drawn left of the view axis.
+    for (const p of positions) expect(p[0]).toBeGreaterThanOrEqual(-1e-9);
+    // The same symmetric frustum as a pose and as a matrix has the same near, far and side edges. Segments
+    // come in fours per corner (near edge, far edge, side edge, cone line); the cone line starts at the eye
+    // for a pose and at the near plane's centre for a matrix, so it is left out.
+    const edges = (all: readonly AuraVec3[]) => all.slice(0, 32).filter((_, i) => Math.floor(i / 2) % 4 !== 3);
+    const pose = bounds(edges(json(helpers.cameraFrustum({ camera: { position: [0, 0, 0], target: [0, 0, -1], fov: 90, aspect: 1, near: 1, far: 4 } })).positions as AuraVec3[]));
+    const matrix = bounds(edges(json(helpers.cameraFrustum({ camera: { viewProjection: frustum(-1, 1, -1, 1, 1, 4) } })).positions as AuraVec3[]));
+    pose.min.forEach((value, axis) => expect(matrix.min[axis]).toBeCloseTo(value, 9));
+    pose.max.forEach((value, axis) => expect(matrix.max[axis]).toBeCloseTo(value, 9));
+    // Orthographic: a box. Column-major ortho(-2, 2, -1, 1, 1, 5).
+    const ortho = [0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, -0.5, 0, 0, 0, -1.5, 1];
+    const box = bounds(json(helpers.cameraFrustum({ camera: { viewProjection: ortho } })).positions.slice(0, 24) as AuraVec3[]);
+    close(box.min as unknown as AuraVec3, [-2, -1, -5]);
+    close(box.max as unknown as AuraVec3, [2, 1, -1]);
+    expect(() => helpers.cameraFrustum({ camera: { viewProjection: new Array(16).fill(0) } })).toThrow(/singular/);
+    expect(() => helpers.cameraFrustum({ camera: { viewProjection: [1, 2, 3] } })).toThrow(/16 numbers/);
   });
 
   it("positionalAudio: inner and outer cone fans at the given range", () => {

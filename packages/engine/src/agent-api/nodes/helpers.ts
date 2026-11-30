@@ -18,7 +18,7 @@ import {
   type VertexNormalHelperOptions
 } from "@aura3d/debug/helpers";
 import type { DebugRenderLine } from "@aura3d/debug";
-import { audioConeGlyph, cameraGlyph, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, type CameraGlyphPose } from "./helperGlyphs.js";
+import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
 import { boxOf, cameraOf, lightOf, live, skeletonOf } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
@@ -546,7 +546,8 @@ export function plane(options: AuraHelperBaseOptions & {
 /**
  * A camera frustum built from a camera pose (position, target, up, roll, vertical `fov` in degrees,
  * aspect, near, far, or `orthographicSize` for a box): near and far rectangles, side edges, the eye
- * cone, the up triangle, the view axis and centre crosses (three's `CameraHelper`).
+ * cone, the up triangle, the view axis and centre crosses (three's `CameraHelper`). Pass
+ * `{ viewProjection }` (column-major, clip z from -1 to 1) to draw an off-axis or custom projection exactly.
  * `helpers.camera` draws the same frustum from lens values in the helper's local space;
  * `helpers.cameraOf(app)` follows a live camera.
  *
@@ -558,7 +559,7 @@ export function plane(options: AuraHelperBaseOptions & {
  * }));
  */
 export function cameraFrustum(options: AuraHelperBaseOptions & {
-  readonly camera: CameraGlyphPose;
+  readonly camera: CameraGlyphPose | CameraGlyphMatrix;
   readonly color?: AuraColor;
   readonly coneColor?: AuraColor;
   readonly upColor?: AuraColor;
@@ -566,7 +567,7 @@ export function cameraFrustum(options: AuraHelperBaseOptions & {
   readonly crossColor?: AuraColor;
 }): AuraNodeBuilder<AuraLineNode> {
   const sink = createGlyphSink<AuraColor>();
-  cameraGlyph(sink, options.camera, {
+  cameraGlyphOf(sink, options.camera, {
     frustum: options.color ?? "#ffaa00",
     cone: options.coneColor ?? "#ff0000",
     up: options.upColor ?? "#00aaff",
@@ -711,5 +712,5 @@ export const helpers = {
   viewGizmoController: createViewGizmoController
 } as const;
 
-export type { AuraBoxHelperOptions, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./liveHelpers.js";
+export type { AuraBoxHelperOptions, AuraCameraHelperMatrix, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./liveHelpers.js";
 export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "./viewGizmo.js";

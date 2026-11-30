@@ -177,7 +177,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
     const { app, canvas } = await mount(backend, baseScene()
       .add(primitives.box({ name: "marker", size: [0.3, 0.3, 0.3], position: [0, -2.4, 0], material: material.basic({ color: "#ffff00" }) }))
       .add(lights.directional({ name: "sun", position: [-2, 1.5, 0], target: [-2, -1.5, 0], color: "#0000ff", intensity: 1 }).runtime({ id: "sun" }))
-      .add(lights.hemisphere({ name: "sky", position: [0, 0, 0], skyColor: "#ffffff", groundColor: "#ff00ff", intensity: 1 }).runtime({ id: "sky" }))
+      .add(lights.hemisphere({ name: "sky", position: [0, 0.5, 0], skyColor: "#ffffff", groundColor: "#ff00ff", intensity: 1 }).runtime({ id: "sky" }))
       .add(lights.rect({ name: "panel", position: [2, 0, 0], target: [2, 0, 4], width: 1.5, height: 1, color: "#00ff00" }).runtime({ id: "panel" })));
     try {
       const sun = helpers.lightOf(app, "sun", { size: 1 });
