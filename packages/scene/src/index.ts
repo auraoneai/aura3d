@@ -8,6 +8,8 @@ export * from "./Camera.js";
 export * from "./PerspectiveCamera.js";
 export * from "./OrthographicCamera.js";
 export { CameraUtils, createCornerFramedCamera, frameCorners } from "./CameraUtils.js";
+export { createArrayCamera } from "./ArrayCamera.js";
+export type { ArrayCamera, ArrayCameraEntry, ArrayCameraView, ArrayCameraViewport } from "./ArrayCamera.js";
 export { createStereoCamera } from "./StereoCamera.js";
 export type { StereoCamera, StereoCameraOptions } from "./StereoCamera.js";
 export * from "./Light.js";

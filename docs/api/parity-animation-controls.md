@@ -422,6 +422,32 @@ Film gauge, focal length, lens shift and view offsets are unchanged: `getFilmWid
 `getFilmHeight()`, `getFocalLength()`, `setFocalLength(mm)`, `setViewOffset(...)`,
 `clearViewOffset()`. The orthographic camera already had `zoom`.
 
+### Several cameras in one picture
+
+`createArrayCamera` takes cameras and the fraction of the picture each one fills (origin
+bottom-left) and turns them into pixel views for the renderer: split screen, picture-in-picture,
+a grid of viewpoints. Each camera gets the aspect of its own rectangle.
+
+```ts
+import { createArrayCamera, PerspectiveCamera } from "@aura3d/scene";
+
+const overview = new PerspectiveCamera();
+const closeUp = new PerspectiveCamera();
+overview.transform.setPosition(0, 6, 12);
+closeUp.transform.setPosition(0, 1, 3);
+
+const split = createArrayCamera([
+  { id: "overview", camera: overview, viewport: { x: 0, y: 0, width: 1, height: 1 } },
+  { id: "close-up", camera: closeUp, viewport: { x: 0.7, y: 0.7, width: 0.3, height: 0.3 } } // inset, top right
+]);
+
+stereoRenderer.render({ source: stereoItems, views: split.views(960, 540) });
+```
+
+`split.cameras` is a plain list: add, remove or replace entries and call `views(...)` again.
+Later views are drawn over earlier ones where they overlap. In a declarative scene,
+`cameras.array({ cameras: [...] })` from `@aura3d/engine` does the same for scene cameras.
+
 ### Stereo pair
 
 `createStereoCamera` gives a left and a right eye camera that follow one main camera. Objects at
