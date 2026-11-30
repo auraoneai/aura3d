@@ -303,6 +303,22 @@ function retireOverlayRegistry(canvas: HTMLCanvasElement, registry: RootOverlayR
  * so they are lit, shadowed and post-processed like scene items: they cast sun and local shadows
  * unless an item says `castShadow: false`, and receive the shadow map and the contact-shadow mask
  * unless it says `receiveShadow: false` (GU47 E-H verified; `tests/unit/gu47/eh/root-source-shadows.test.ts`).
+ *
+ * Returns a function that detaches the source. One source can be attached per canvas, or one per app
+ * when `app` is passed; attaching a second throws. On a canvas shared by several apps the `app` argument
+ * is required (`ROOT_SOURCE_OWNER_AMBIGUOUS` otherwise).
+ *
+ * @example
+ * ```ts
+ * import { createAuraApp, scene } from "@aura3d/engine";
+ * import { attachRootRenderSource, Geometry, PBRMaterial } from "@aura3d/engine/renderer";
+ *
+ * const app = createAuraApp("#app", { scene: scene() });
+ * const beacon = { geometry: Geometry.uvSphere(0.25), material: new PBRMaterial({ emissiveColor: [1, 0.6, 0.1] }) };
+ * const canvas = document.querySelector("canvas")!;
+ * const detach = attachRootRenderSource(canvas, { source: { collectRenderItems: () => [beacon] } }, app);
+ * window.addEventListener("pagehide", detach, { once: true });
+ * ```
  */
 export function attachRootRenderSource(canvas: HTMLCanvasElement, bridge: RootRenderSourceBridge, app?: object): () => void {
   const registry = bridgeRegistry(canvas);
