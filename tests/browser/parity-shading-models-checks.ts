@@ -13,7 +13,7 @@ import { startExampleDevServer, type ExampleDevServer } from "./example-dev-serv
  * run without an adapter fails; it is never skipped into a pass.
  */
 export type Backend = "webgl2" | "webgpu";
-interface Frame { readonly rgba: string; readonly png: string }
+interface Frame { readonly rgba: string; readonly png: string; readonly textured?: boolean }
 interface CaseResult { readonly backend: string; readonly frames: Readonly<Record<string, Frame>>; readonly errors: readonly string[] }
 type Pixels = Readonly<Record<string, Buffer>>;
 type Rgb = readonly [number, number, number];
