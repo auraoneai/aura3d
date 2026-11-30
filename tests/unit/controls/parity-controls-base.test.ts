@@ -317,6 +317,41 @@ describe("TransformControls on the base", () => {
     expect(gizmo.object).toBeNull();
   });
 
+  it("keeps the object under the pointer over a drag of many moves", () => {
+    // A press at 0.6 on the X arm, then moves to 1.0, 1.6, 2.6 and 4.6: the object's X is the
+    // pointer's travel from the press, 0.4, 1.0, 2.0 and 4.0, however many moves it took.
+    const object = box();
+    const gizmo = new TransformControls({ pickTolerance: 0.2 });
+    gizmo.attach(object);
+    const ray = (x: number, y = 0) => rayFromPointer({ clientX: x, clientY: y });
+    expect(gizmo.pointerDown(ray(0.6))).toBe(true);
+    const totals: number[] = [];
+    for (const x of [1.0, 1.6, 2.6, 4.6]) {
+      totals.push(gizmo.pointerMove(ray(x, 0.3))!.totalDelta);
+      expect(object.position.x, `pointer at ${x}`).toBeCloseTo(x - 0.6, 6);
+    }
+    expect(totals.map(value => +value.toFixed(6))).toEqual([0.4, 1, 2, 4]);
+    expect(gizmo.pointerUp()!.totalDelta).toBeCloseTo(4, 6);
+    expect(object.position.y).toBe(0);
+    // The gizmo followed the object, and a second drag starts from where the first ended.
+    expect(gizmo.state().origin[0]).toBeCloseTo(4, 6);
+    expect(gizmo.pointerDown(ray(4.6))).toBe(true);
+    gizmo.pointerMove(ray(4.1));
+    gizmo.pointerMove(ray(3.6));
+    expect(object.position.x).toBeCloseTo(3, 6);
+    gizmo.pointerUp();
+
+    // The same holds along Y, and with snapping the total is a multiple of the step.
+    const snapped = box();
+    const stepper = new TransformControls({ pickTolerance: 0.2, snap: { enabled: true, position: 0.5 } });
+    stepper.attach(snapped);
+    expect(stepper.pointerDown(rayFromPointer({ clientX: 0, clientY: 0.6 }))).toBe(true);
+    for (const y of [0.8, 1.3, 1.9, 2.75]) stepper.pointerMove(rayFromPointer({ clientX: 0.2, clientY: y }));
+    // 2.75 - 0.6 = 2.15, snapped to 2.
+    expect(snapped.position.y).toBeCloseTo(2, 6);
+    expect(snapped.position.x).toBe(0);
+  });
+
   it("handles the pointer itself when connected with rayFromPointer", () => {
     const object = box();
     const element = new FakeElement();

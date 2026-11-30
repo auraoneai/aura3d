@@ -117,6 +117,8 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   private hovered: TransformControlHandle | undefined;
   private active: TransformControlHandle | undefined;
   private dragStartValue = 0;
+  /** Where the gizmo was when the drag began: a drag is measured from here, not from where it has moved to. */
+  private dragOrigin: readonly [number, number, number] = [0, 0, 0];
   private accumulated = 0;
   private dragActive = false;
   private disposed = false;
@@ -316,6 +318,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     if (this.disposed || !this.enabled || this.dragActive) return false;
     const picked = this.pick(ray);
     if (!picked) return false;
+    this.dragOrigin = this.origin;
     const value = this.measure(ray, picked.handle);
     if (value === undefined) return false;
     this.active = picked.handle;
@@ -544,9 +547,13 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     // Build the drag plane from the ray direction so it always faces the pointer.
     const planeNormal = cross(axis, cross(axis, direction));
     const usable = length(planeNormal) > 1e-9 ? planeNormal : orthonormalBasis(axis).first;
-    const hit = intersectPlane(ray.origin, direction, this.origin, usable);
+    // Measured from the point the drag started at. A translate drag moves the gizmo with the
+    // object; measuring from the moving origin would subtract the distance already travelled on
+    // every move, and the object would fall behind the pointer.
+    const reference = this.dragActive ? this.dragOrigin : this.origin;
+    const hit = intersectPlane(ray.origin, direction, reference, usable);
     if (!hit) return undefined;
-    return dot(subtract(hit, this.origin), normalizeUnsafe(axis));
+    return dot(subtract(hit, reference), normalizeUnsafe(axis));
   }
 
   private axisUnitFor(handle: TransformControlHandle): readonly [number, number, number] {
