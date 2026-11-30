@@ -47,6 +47,8 @@ export class PointerLockControls extends FirstPersonControls {
   private exitPending = false;
   private movementX = 0;
   private movementY = 0;
+  /** Multiplier on pointer movement: 2 turns twice as far for the same mouse travel. */
+  pointerSpeed = 1;
 
   constructor(camera: CameraTransformLike, options: PointerLockControlsOptions = {}) {
     super(camera, options);
@@ -154,8 +156,9 @@ export class PointerLockControls extends FirstPersonControls {
       return;
     }
 
-    const deltaX = snapshot.pointer.deltaX + this.movementX;
-    const deltaY = snapshot.pointer.deltaY + this.movementY;
+    const speed = Number.isFinite(this.pointerSpeed) ? this.pointerSpeed : 1;
+    const deltaX = (snapshot.pointer.deltaX + this.movementX) * speed;
+    const deltaY = (snapshot.pointer.deltaY + this.movementY) * speed;
     this.clearMovement();
     if (deltaX !== 0 || deltaY !== 0) {
       const buttons = new Map(snapshot.pointer.buttons);

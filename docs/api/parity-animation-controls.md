@@ -419,6 +419,31 @@ frameCorners(portalCamera, [-1, 0, 0], [1, 0, 0], [-1, 2, 0], true);
 Call it again whenever the viewer or the rectangle moves. The corners must wind
 counter-clockwise as seen from the camera.
 
+## Pointer-lock controls
+
+```ts
+import { PointerLockControls } from "@aura3d/controls";
+
+const walk = new PointerLockControls(createSceneCameraControlAdapter(camera), { element: canvas });
+canvas.addEventListener("click", () => walk.lock());   // must be called from a user gesture
+
+walk.addEventListener("lock", () => console.log("locked"));
+walk.addEventListener("unlock", () => console.log("released"));
+walk.addEventListener("change", () => draw());          // the view direction changed
+
+walk.pointerSpeed = 0.5;              // half as sensitive
+walk.minPolarAngle = Math.PI / 4;     // limit how far the view tilts up...
+walk.maxPolarAngle = Math.PI * 0.75;  // ...and down
+
+walk.moveForward(0.1);                // walk along the view direction, on the ground plane
+walk.moveRight(0.1);                  // side-step
+const aim = walk.getDirection();      // unit view vector
+if (walk.isLocked) walk.unlock();
+```
+
+Each frame, feed input with `walk.applyInput(snapshot, deltaSeconds)` as before: mouse movement
+turns the view and W, A, S, D walk.
+
 ## Writing a control
 
 `Controls` is the base class: the controlled `object`, the `domElement`, an `enabled` switch,

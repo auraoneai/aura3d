@@ -15,8 +15,10 @@ export class FirstPersonControls {
   private pitch = 0;
   private readonly moveSpeed: number;
   private readonly lookSpeed: number;
-  private readonly minPitch: number;
-  private readonly maxPitch: number;
+  /** Lowest pitch in radians (looking down is negative). May be changed at any time. */
+  minPitch: number;
+  /** Highest pitch in radians. May be changed at any time. */
+  maxPitch: number;
 
   constructor(
     private readonly camera: CameraTransformLike,
