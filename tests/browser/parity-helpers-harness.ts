@@ -1,5 +1,6 @@
 import { camera, createAuraApp, defineModelAssets, geometry, helpers, lights, material, model, primitives, scene } from "@aura3d/engine";
 import { createAuraTextGeometry, parseTypeface } from "@aura3d/engine/geometry-tools";
+import { boxLineGeometry, createColorMap, curvePresets, heightfieldGeometry, parametricSurface, surfacePresets, sweepGeometry } from "@aura3d/engine/procedural";
 import type { AuraActorAnimationApi, AuraApp, AuraLiveHelper, AuraRuntimeNodeHandle } from "@aura3d/engine";
 
 /**
@@ -132,7 +133,7 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       .add(helpers.plane({ normal: [0, 0, 1], constant: 0, size: 1, color: "#00ffff", position: [-2, -2, 0] }))
       .add(helpers.hemisphereLight({ size: 0.5, skyColor: "#ffffff", groundColor: "#ff00ff", position: [0, -2, 0] }))
       .add(helpers.positionalAudio({ origin: [2, -2, 0], direction: [0, 1, 0], up: [0, 0, 1], innerAngle: 60, outerAngle: 120, range: 0.8 }))
-      .add(helpers.arrowMesh({ origin: [0, 1.4, 0], dir: [0, 1, 0], length: 1.2, headLength: 0.5, headWidth: 0.5, color: "#ff8800" })));
+      .add(helpers.arrowMesh({ origin: [0, 1.4, 0], dir: [0, 1, 0], length: 1.2, headLength: 0.5, headWidth: 0.5, color: "#ff8800" }).runtime({ id: "arrow" })));
     try {
       const lamp = helpers.lightOf(app, "lamp");
       const bulb = helpers.lightOf(app, "bulb", { size: 0.5 });
@@ -145,6 +146,8 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       const lampBefore = box(lamp);
       app.nodes.require("lamp").setPosition(-2, 2.6, 0);
       app.nodes.require("bulb").setVisible(false);
+      // Re-aim the arrow through its group handle: a quarter turn about Z takes +Y to +X.
+      app.nodes.require("arrow").setRotation(0, 0, -Math.PI / 2);
       angle = Math.PI / 2;
       const second = await capture(app);
       const result = {
@@ -155,6 +158,49 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       lamp.dispose(); bulb.dispose(); frustum.dispose();
       await app.stepAsync!(1 / 60);
       return { ...result, measurements: { ...result.measurements, after: buffers(app) } };
+    } finally { app.dispose(); canvas.remove(); }
+  },
+
+  /** Directional, hemisphere and rect light helpers bound to their lights, each drawn in the light's own colour. */
+  async lights(backend) {
+    // A scene needs something to draw for the 3D renderer to mount: a small unlit marker under the hemisphere light.
+    const { app, canvas } = await mount(backend, baseScene()
+      .add(primitives.box({ name: "marker", size: [0.3, 0.3, 0.3], position: [0, -2.4, 0], material: material.basic({ color: "#ffff00" }) }))
+      .add(lights.directional({ name: "sun", position: [-2, 1.5, 0], target: [-2, -1.5, 0], color: "#0000ff", intensity: 1 }).runtime({ id: "sun" }))
+      .add(lights.hemisphere({ name: "sky", position: [0, 0, 0], skyColor: "#ffffff", groundColor: "#ff00ff", intensity: 1 }).runtime({ id: "sky" }))
+      .add(lights.rect({ name: "panel", position: [2, 0, 0], target: [2, 0, 4], width: 1.5, height: 1, color: "#00ff00" }).runtime({ id: "panel" })));
+    try {
+      const sun = helpers.lightOf(app, "sun", { size: 1 });
+      const sky = helpers.lightOf(app, "sky", { size: 0.7 });
+      const panel = helpers.lightOf(app, "panel");
+      const first = await capture(app);
+      const mounted = buffers(app);
+      const sunBefore = box(sun);
+      const counts = { sunSegments: sun.segmentCount, skySegments: sky.segmentCount, panelSegments: panel.segmentCount };
+      app.nodes.require("sun").setPosition(-2, 2.2, 0);
+      app.nodes.require("panel").setVisible(false);
+      const second = await capture(app);
+      return {
+        frames: { first, second },
+        measurements: { mounted, moved: buffers(app), ...counts, panelSegmentsHidden: panel.segmentCount, sunBefore, sunAfter: box(sun), sky: box(sky) },
+        errors: errorsOf(app)
+      };
+    } finally { app.dispose(); canvas.remove(); }
+  },
+
+  /** Procedural presets: a box drawn as line loops, a swept trefoil knot, a Mobius strip and a colour-mapped height field. */
+  async presets(backend) {
+    const elevation = createColorMap([[0, 0x0000ff], [1, 0xff0000]], { min: -1, max: 1, steps: 64 });
+    const terrain = heightfieldGeometry({ size: 2, segments: 16, heightAt: (x) => x, colorAt: (_x, _z, height) => elevation.color(height) });
+    const { app, canvas } = await mount(backend, baseScene()
+      .add(lights.hemisphere({ skyColor: "#ffffff", groundColor: "#ffffff", intensity: 3 }))
+      .add(geometry.custom(boxLineGeometry({ width: 1.6, height: 1.6, depth: 1.6, widthSegments: 4, heightSegments: 4, depthSegments: 4 }), { name: "room", position: [-1.6, 1.3, 0], material: { color: "#00ffff", unlit: true } }))
+      .add(geometry.custom(sweepGeometry({ path: curvePresets.trefoilKnot(0.28), steps: 120, radius: 0.09, radialSegments: 8 }), { name: "knot", position: [1.6, 1.3, 0], material: material.basic({ color: "#ff0000" }) }))
+      .add(geometry.custom(parametricSurface({ fn: surfacePresets.mobius(0.7, 0.45), uSegments: 6, vSegments: 64 }), { name: "strip", position: [-1.6, -1.4, 0], material: material.basic({ color: "#00ff00", side: "double" }) }))
+      .add(geometry.custom(terrain, { name: "terrain", position: [1.6, -1.4, 0], rotation: [Math.PI / 2, 0, 0], material: material.pbr({ color: "#ffffff", roughness: 1, side: "double" }) })));
+    try {
+      const frame = await capture(app);
+      return { frames: { frame }, measurements: { roomVertices: (boxLineGeometry({ widthSegments: 4, heightSegments: 4, depthSegments: 4 }).positions as Float32Array).length / 3 }, errors: errorsOf(app) };
     } finally { app.dispose(); canvas.remove(); }
   },
 
