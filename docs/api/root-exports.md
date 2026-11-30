@@ -145,7 +145,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `line` | function |  |
 | `lines` | namespace | `line` `loop` `segments` `fat` |
 | `loop` | function |  |
-| `material` | namespace | `custom` `toon` `strata` `caustics` `lightBeam` `matcap` `depth` `normal` `distance` `shadow` `node` `pbr` `standard` `physical` `emissive` `metal` `rubber` `glass` `clearcoat` `neon` `reflectiveFloor` `solarSun` `solarCorona` `fabric` (+27) |
+| `material` | namespace | `custom` `toon` `strata` `caustics` `lightBeam` `matcap` `depth` `normal` `distance` `shadow` `node` `pbr` `standard` `physical` `emissive` `metal` `rubber` `glass` `clearcoat` `neon` `reflectiveFloor` `solarSun` `solarCorona` `fabric` (+30) |
 | `mergeStatic` | function |  |
 | `mergeStaticByKey` | function |  |
 | `model` | function |  |
@@ -174,7 +174,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `sprites` | namespace | `sprite` |
 | `surfaces` | namespace | `mirror` `glass` |
 | `text3D` | function |  |
-| `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` |
+| `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` `loadCube` |
 | `TextureHandle` | class |  |
 | `timeline` | namespace | `loop` `once` |
 | `tsl` | namespace | `positionLocal` `positionWorld` `normalLocal` `normalWorld` `time` `cameraPosition` `uv` `uniform` `uniformArray` `texture` `color` `float` `int` `bool` `vec2` `vec3` `vec4` `add` `sub` `mul` `div` `mod` `pow` `min` (+41) |
