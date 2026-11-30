@@ -552,7 +552,8 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
     ...(pass.source !== undefined ? { source: pass.source } : {}),
     ...(pass.reads !== undefined ? { reads: pass.reads } : {}),
     ...(pass.swap !== undefined ? { swap: pass.swap } : {}),
-    ...(pass.scale !== undefined ? { scale: pass.scale } : {})
+    ...(pass.scale !== undefined ? { scale: pass.scale } : {}),
+    ...(pass.outputs !== undefined ? { outputs: pass.outputs } : {})
   };
   if (canvas) scopedPassOwners.set(descriptor, { canvas, logicalId });
   return descriptor;

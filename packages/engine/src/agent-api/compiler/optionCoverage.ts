@@ -947,6 +947,7 @@ const S10_POST_ROWS: OptionCoverageRow[] = [
   shaderPass("effects.shaderPass", "swap", true, false, "shaderPass.descriptor.swap"),
   shaderPass("effects.shaderPass", "scale", 0.5, 0.25, "shaderPass.descriptor.scale"),
   shaderPass("effects.shaderPass", "mask", { buffer: "probe-near" }, { buffer: "probe-far", invert: true, opacity: 0.5 }, "shaderPass.descriptor.mask"),
+  shaderPass("effects.shaderPass", "outputs", ["probe-normals"], ["probe-normals", { name: "probe-ids", format: "rgba8" }], "shaderPass.descriptor.outputs"),
   postChain("effects.chain", "name", "probe-chain-a", "probe-chain-b", "postChain.descriptors.id"),
   postChain("effects.chain", "insertAt", "before-tonemap", "after-tonemap", "postChain.descriptors.insertAt"),
   postChain("effects.chain", "passes",

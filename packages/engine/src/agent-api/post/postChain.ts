@@ -128,9 +128,23 @@ const ANCHORS: readonly PostInsertAt[] = ["after-depth", "before-taa", "after-ta
  * Validate the chain fields of a pass (`saveAs`, `source`, `reads`, `swap`, `scale`, `mask`) and return the ones
  * that are set, for spreading into an `AuraCustomPostPass`.
  */
-export function validatedPostChainFields(options: Pick<AuraCustomPostPass, "saveAs" | "source" | "reads" | "swap" | "scale" | "mask">):
-  Pick<AuraCustomPostPass, "saveAs" | "source" | "reads" | "swap" | "scale" | "mask"> {
-  const out: { -readonly [K in "saveAs" | "source" | "reads" | "swap" | "scale" | "mask"]?: AuraCustomPostPass[K] } = {};
+export function validatedPostChainFields(options: Pick<AuraCustomPostPass, "saveAs" | "source" | "reads" | "swap" | "scale" | "mask" | "outputs">):
+  Pick<AuraCustomPostPass, "saveAs" | "source" | "reads" | "swap" | "scale" | "mask" | "outputs"> {
+  const out: { -readonly [K in "saveAs" | "source" | "reads" | "swap" | "scale" | "mask" | "outputs"]?: AuraCustomPostPass[K] } = {};
+  if (options.outputs !== undefined) {
+    const outputs = options.outputs;
+    if (!Array.isArray(outputs) || outputs.length === 0 || outputs.length > 3) fail("post pass outputs must list 1 to 3 extra outputs");
+    const names = new Set<string>();
+    for (const output of outputs) {
+      const name = typeof output === "string" ? output : output?.name;
+      const format = typeof output === "string" ? undefined : output?.format;
+      if (typeof name !== "string" || !NAME.test(name) || names.has(name)) fail("post pass outputs need distinct names");
+      if (format !== undefined && format !== "rgba8" && format !== "rgba16f") fail(`post pass output "${name}" format must be rgba8 or rgba16f`);
+      names.add(name);
+    }
+    if (options.mask !== undefined) fail("a post pass with outputs cannot also have a mask");
+    out.outputs = outputs;
+  }
   if (options.saveAs !== undefined) {
     const names = typeof options.saveAs === "string" ? [options.saveAs] : options.saveAs;
     if (!Array.isArray(names) || names.length === 0 || names.some((name) => typeof name !== "string" || !NAME.test(name))) fail("post pass saveAs must be a name or a list of names");
@@ -181,6 +195,7 @@ export function lowerPostPassMask(pass: AuraCustomPostPass): AuraCustomPostPass 
   const mask: AuraPostPassMask | undefined = pass.mask;
   if (!mask) return pass;
   if (pass.fragment.wgsl) fail(`post pass "${pass.name}": a masked pass cannot carry an authored wgsl fragment`);
+  if (pass.outputs) fail(`post pass "${pass.name}": a pass with outputs cannot also have a mask`);
   if (!MAIN.test(pass.fragment.glsl)) fail(`post pass "${pass.name}": a masked pass needs a void main()`);
   const glsl = `uniform sampler2D ${MASK_SAMPLER};
 uniform vec2 ${MASK_PARAMS};
@@ -275,7 +290,7 @@ export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: Aura
   function register(): void {
     for (const release of releases.splice(0)) release();
     // The last pass that hands its output on must be full size, or the stages after the chain would read a small frame.
-    const last = [...live].reverse().find((entry) => entry.authored.swap !== false);
+    const last = [...live].reverse().find((entry) => entry.authored.swap !== false && !entry.authored.outputs);
     if (last && last.authored.scale !== undefined && last.authored.scale !== 1) {
       fail(`chain "${chain.name}": the last pass ("${last.name}") must render at full size; add a full-size pass after it or drop its scale`);
     }
@@ -293,7 +308,8 @@ export function createPostChainHandle(chain: AuraPostChain, addPass: (pass: Aura
           ...(saveAs ? { saveAs } : {}),
           ...(authored.source !== undefined ? { source: scoped(authored.source) } : {}),
           ...(authored.reads ? { reads: Object.fromEntries(Object.entries(authored.reads).map(([uniform, name]) => [uniform, scoped(name)])) } : {}),
-          ...(authored.mask?.buffer ? { mask: { ...authored.mask, buffer: scoped(authored.mask.buffer) } } : {})
+          ...(authored.mask?.buffer ? { mask: { ...authored.mask, buffer: scoped(authored.mask.buffer) } } : {}),
+          ...(authored.outputs ? { outputs: authored.outputs.map((output) => typeof output === "string" ? scoped(output) : { ...output, name: scoped(output.name) }) } : {})
         });
         if (lowered.uniforms) for (const [key, value] of Object.entries(lowered.uniforms)) if (!(key in entry.uniforms)) entry.uniforms[key] = value;
         if (lowered.textures) for (const [key, value] of Object.entries(lowered.textures)) if (!(key in entry.textures)) entry.textures[key] = value;

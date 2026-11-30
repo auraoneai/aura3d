@@ -284,7 +284,7 @@ export type { AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "./nod
 export type { AuraPostChain, AuraPostChainEntry, AuraPostChainHandle, AuraPostChainOptions, AuraPostChainPosition } from "./post/postChain.js";
 export type { AuraBloomPassOptions, AuraBlurPassOptions, AuraColorCorrectionPassOptions, AuraEdgePassOptions, AuraFilterPassOptions, AuraPostPassCommonOptions } from "./nodes/effects.passes.js";
 export type { AuraShaderPassOptions } from "./nodes/effects.post.js";
-export type { AuraPostPassMask } from "../contracts/post.js";
+export type { AuraPostPassMask, AuraPostPassOutput } from "../contracts/post.js";
 export type { AuraDepthOfFieldOptions, AuraDepthOfFieldTiltShift, AuraOutlineOptions, AuraScreenSpaceReflectionsOptions, AuraVolumetricFogOptions, AuraWeatherEffectOptions } from "./nodes/effects.js";
 export type { AuraInstancedBufferView, AuraInstancedGeometryInput, AuraInstancedMeshBoundingSphere, AuraInstancedMeshHandle } from "./nodes/instancedMesh.js";
 export type { AuraGrassBounds, AuraGrassInput, AuraGrassOptions, AuraHeightfieldSampler, AuraScatterAsset, AuraScatterLayer, AuraScatterOptions, AuraScatterResult } from "./world/scatter.js";

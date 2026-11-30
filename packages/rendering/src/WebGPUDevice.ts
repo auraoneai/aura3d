@@ -94,6 +94,7 @@ import { clearPostSkipped, recordPostSkipped, recordPostStage } from "./renderer
 import type { PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { registeredPostPasses, type PostPassDescriptor } from "./contracts/post";
 import { collectCustomPassTextures } from "./post/CustomPassTextures";
+import { declaredExtraOutputs, MAX_POST_PASS_EXTRA_OUTPUTS, postOutputsSkipReason, postPassOutputs } from "./post/CustomPassOutputs";
 import { postBufferSkipReason, postPassReadNames, postPassSaveNames, postPassTargetSize, resolvePostPassReads, savedPostBuffers } from "./post/PostChainBuffers";
 import type { PostWgslTranslation } from "./post/PostGlslToWgsl";
 import { notifyCustomPassDeviceChange, registerCustomPassPreparer } from "./post/CustomPassReadiness";
@@ -8114,7 +8115,7 @@ export class WebGPUDevice implements RenderDevice {
     }
     if (missingInput) return null;
     // Saved outputs of earlier passes in this chain (`source`, `reads`); `frame` lives for exactly one chain execution.
-    const savedBuffers = savedPostBuffers<RenderTarget>(frame);
+    const savedBuffers = savedPostBuffers<{ readonly target: RenderTarget; readonly view: unknown }>(frame);
     const chainReads = resolvePostPassReads(pass, savedBuffers);
     if ("missing" in chainReads) {
       recordPostSkipped(postBufferSkipReason(pass.id, chainReads.missing), diagnosticToken);
@@ -8122,8 +8123,8 @@ export class WebGPUDevice implements RenderDevice {
     }
     for (const name of postPassReadNames(pass)) clearPostSkipped(postBufferSkipReason(pass.id, name), diagnosticToken);
     // `source`: read a saved output as the colour input instead of the chain's current colour.
-    const src = this.requireRenderTarget(chainReads.source ?? source);
-    const srcView = src.nativeView;
+    const src = this.requireRenderTarget(chainReads.source?.target ?? source);
+    const srcView = chainReads.source?.view ?? src.nativeView;
     if (!srcView) {
       throw new RenderDeviceError("WebGPU custom pass source target has no native view", "NATIVE_POST_UNSUPPORTED", { label: src.label });
     }
@@ -8138,7 +8139,7 @@ export class WebGPUDevice implements RenderDevice {
       }
     }
     const bufferViews = new Map<string, unknown>();
-    for (const [uniform, saved] of chainReads.buffers) bufferViews.set(uniform, this.requireRenderTarget(saved).nativeView);
+    for (const [uniform, saved] of chainReads.buffers) bufferViews.set(uniform, saved.view);
     const targetSize = postPassTargetSize(frame, src.width, src.height, pass.scale);
     const appTextureView = (texture: Texture): unknown => customPassTextureView(this.getNativeEffectTexture(texture, pass.id), texture.dimension);
     // A translated pass binds what its source reads, in the translation's order. An authored WGSL pass binds its app
@@ -8156,13 +8157,22 @@ export class WebGPUDevice implements RenderDevice {
       authoredTextureViews = supplied.map(({ texture }) => appTextureView(texture));
     }
     if (!translated) authoredTextureViews.push(...bufferViews.values());
+    const spaceFormat = pass.space === "display" ? "rgba8" as const : "rgba16f" as const;
+    // `outputs`: several colour outputs into one multi-attachment target, all of them side buffers.
+    const extraOutputs = postPassOutputs(pass, spaceFormat);
+    if (extraOutputs.length > 0 && (extraOutputs.length > MAX_POST_PASS_EXTRA_OUTPUTS
+      || (translated ? translated.outputs.length : declaredExtraOutputs(pass.fragment.glsl)) !== extraOutputs.length)) {
+      recordPostSkipped(postOutputsSkipReason(pass.id), diagnosticToken);
+      return null;
+    }
     recordPostStage(`custom:${pass.id}@${pass.insertAt}`, diagnosticToken);
     const targetDescriptor = {
       width: targetSize.width,
       height: targetSize.height,
-      format: pass.space === "display" ? "rgba8" as const : "rgba16f" as const,
-      label: `a3d-webgpu-custom-${pass.id}`,
-      depth: false
+      format: spaceFormat,
+      label: extraOutputs.length > 0 ? `a3d-webgpu-custom-${pass.id}-outputs:${extraOutputs.map((output) => output.format).join(",")}` : `a3d-webgpu-custom-${pass.id}`,
+      depth: false,
+      ...(extraOutputs.length > 0 ? { colorAttachments: [spaceFormat, ...extraOutputs.map((output) => output.format)].map((format) => ({ format })) } : {})
     };
     const target = typeof this.transientPostTarget === "function"
       ? this.transientPostTarget(targetDescriptor)
@@ -8187,10 +8197,22 @@ export class WebGPUDevice implements RenderDevice {
         entryPoint,
         uniforms: translatedDraw ? translatedDraw.uniforms : new Float32Array(packed),
         views,
-        target
+        target,
+        ...(extraOutputs.length > 0 ? { multipleOutputs: true } : {})
       });
       const saveNames = postPassSaveNames(pass);
-      for (const name of saveNames) savedBuffers.set(name, target);
+      const written = this.requireRenderTarget(target);
+      for (const name of saveNames) savedBuffers.set(name, { target, view: written.nativeView });
+      if (extraOutputs.length > 0) {
+        // Location 0 is saved above; each extra output is saved under its own name. The chain's colour is unchanged.
+        extraOutputs.forEach((output, index) => {
+          const attachment = written.nativeExtraColors[index];
+          if (!attachment) throw new RenderDeviceError("Custom pass output attachment is missing", "WEBGPU_MRT_UNAVAILABLE", { pass: pass.id, output: output.name });
+          savedBuffers.set(output.name, { target, view: attachment.sampledView ?? attachment.view });
+        });
+        if (frame.keepTarget) frame.keepTarget(target);
+        return null;
+      }
       // `swap: false`: the output stays a side buffer and the next pass reads what this one read.
       if (pass.swap === false) {
         if (frame.keepTarget) frame.keepTarget(target);
@@ -8226,13 +8248,17 @@ export class WebGPUDevice implements RenderDevice {
     /** Internal resource lease and frame validation for externally visible presentation. */
     readonly protectedSubmission?: boolean;
     readonly beforeSubmit?: () => void;
+    /** The fragment writes every colour attachment of a multi-attachment target (a custom pass with `outputs`). */
+    readonly multipleOutputs?: boolean;
   }): void {
     // These target-to-target passes may run after the renderer frame has closed. Inside a frame, a pass that needs no
     // validation scope or custom submission records into the open batch encoder (one command buffer for the chain);
     // every other pass submits the open batch first and its own encoder at once, as before.
     this.assertUsableKeepingDrawBatch();
     const target = args.target ? this.requireRenderTarget(args.target) : null;
-    if (target?.nativeExtraColors.length) throw new RenderDeviceError("This post pass supports only a single color attachment", "WEBGPU_MRT_SURFACE_UNSUPPORTED");
+    if (target?.nativeExtraColors.length && !args.multipleOutputs) throw new RenderDeviceError("This post pass supports only a single color attachment", "WEBGPU_MRT_SURFACE_UNSUPPORTED");
+    const extraColors = args.multipleOutputs && target ? target.nativeExtraColors : [];
+    const extraFormats = extraColors.map((entry) => webgpuTextureFormat(entry.texture.format));
     const targetView = args.targetViewOverride ?? (target ? target.nativeView : this.canvasContext?.getCurrentTexture().createView());
     if (!targetView) {
       throw new RenderDeviceError("WebGPU post target has no native view", "NATIVE_POST_UNSUPPORTED", { label: target?.label ?? "canvas" });
@@ -8262,13 +8288,13 @@ export class WebGPUDevice implements RenderDevice {
     const scopedErrors = Boolean(scopeDevice.pushErrorScope && scopeDevice.popErrorScope) && scopeUses < WEBGPU_POST_SCOPED_USES;
     if (scopeUses < WEBGPU_POST_SCOPED_USES) this.#webgpuPostScopeUses.set(scopeKey, scopeUses + 1);
     const batched = this.#drawBatchingEnabled && this.frameActive && !scopedErrors && validationFailure === null
-      && !args.beforeSubmit && !args.protectedSubmission && !this.#drawBatchRecording && !this.#drawBatchDrawActive;
+      && !args.beforeSubmit && !args.protectedSubmission && !this.#drawBatchRecording && !this.#drawBatchDrawActive && extraColors.length === 0;
     if (!batched && this.#drawBatch && !this.#drawBatchDrawActive && !this.#drawBatchRecording) this.flushDrawBatch();
     if (scopedErrors) scopeDevice.pushErrorScope?.("validation");
     try {
       const format = target ? (target.nativeColorFormat ?? webgpuTextureFormat(target.colorTexture.format)) : this.presentationFormat;
       // Bind convention and source count change the pipeline layout.
-      const cacheKey = `${args.label}:${args.entryPoint}:${format}:${args.exposureBindings ? `exposure:${args.views.length}` : args.textureLoadBindings ? `load:${args.views.length}:${(args.multisampledDepthViews ?? []).join(",")}` : args.nativeEffectBindings ? "effect" : "sampled"}:${args.fragment}`;
+      const cacheKey = `${args.label}:${args.entryPoint}:${format}:${args.exposureBindings ? `exposure:${args.views.length}` : args.textureLoadBindings ? `load:${args.views.length}:${(args.multisampledDepthViews ?? []).join(",")}` : args.nativeEffectBindings ? "effect" : "sampled"}:${extraFormats.join(",")}:${args.fragment}`;
       let pipeline = this.webgpuPostPipelines.get(cacheKey);
       if (!pipeline) {
         const vertexModule = this.device.createShaderModule({ label: `${args.label}-vs`, code: WEBGPU_POST_VERTEX_WGSL });
@@ -8285,7 +8311,7 @@ export class WebGPUDevice implements RenderDevice {
         pipeline = this.device.createRenderPipeline({
           label: `${args.label}-pipeline`, layout,
           vertex: { module: vertexModule, entryPoint: "vs_post" },
-          fragment: { module: fragmentModule, entryPoint: args.entryPoint, targets: [{ format }] },
+          fragment: { module: fragmentModule, entryPoint: args.entryPoint, targets: [{ format }, ...extraFormats.map((extraFormat) => ({ format: extraFormat }))] },
           primitive: { topology: "triangle-list" }
         });
         this.nativeRenderPipelinesCreated += 1;
@@ -8330,7 +8356,8 @@ export class WebGPUDevice implements RenderDevice {
       };
       const group = args.exposureBindings ? this.device.createBindGroup(groupDescriptor) : this.cachedBindGroup(groupDescriptor);
       const passDescriptor = (): WebGPURenderPassDescriptorLike => ({ label: `${args.label}-pass`, colorAttachments: [{ view: targetView,
-        ...(args.targetViewOverride === undefined ? nativeColorSlice(target) : {}), loadOp: "load", storeOp: "store" }] });
+        ...(args.targetViewOverride === undefined ? nativeColorSlice(target) : {}), loadOp: "load", storeOp: "store" },
+        ...extraColors.map((entry) => ({ view: entry.view, loadOp: "load" as const, storeOp: "store" as const }))] });
       if (batched) {
         // Its own render pass in the batch encoder (`clear` forces a new pass); no later draw may join it.
         const batchPass = this.drawBatchPass("post", true, passDescriptor);
@@ -8366,7 +8393,7 @@ export class WebGPUDevice implements RenderDevice {
       const accesses = [...(args.accesses ?? []), { resource: uniformBuffer, mode: "read" as const }];
       const finished = encoder.finish();
       args.beforeSubmit?.();
-      this.submitMrtAware([finished], accesses, args.protectedSubmission === true);
+      this.submitMrtAware([finished], accesses, args.protectedSubmission === true || extraColors.length > 0);
       if (target) target.nativeNeedsClear = false;
       this.nativeRenderPasses += 1;
     } finally {
