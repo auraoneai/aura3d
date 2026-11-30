@@ -44,6 +44,21 @@ export interface CollectedLight {
   readonly castsShadow: boolean;
   readonly layerMask: number;
   readonly source: Light;
+  /**
+   * Per-light shadow settings of a spot or point caster (three.js `light.shadow`). Present only when the app asked for
+   * per-light local shadows; the shadow bridge then plans one atlas block per light (`shadows/LocalShadowBlocks.ts`).
+   */
+  readonly localShadow?: CollectedLocalShadow;
+}
+
+/** Per-light shadow settings of a spot or point caster; see `CollectedLight.localShadow`. */
+export interface CollectedLocalShadow {
+  /** Edge of the spot's tile or of one cube face, in px. */
+  readonly mapSize?: number;
+  /** Shadow camera near plane, world units. */
+  readonly near?: number;
+  /** Shadow camera far plane, world units. */
+  readonly far?: number;
 }
 
 export interface LightCollectorOptions {

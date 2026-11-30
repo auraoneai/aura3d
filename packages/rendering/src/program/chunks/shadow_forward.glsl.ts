@@ -183,23 +183,44 @@ uniform vec4 u_localShadowTexelScale[2];
 uniform vec4 u_localShadowParams;
 uniform vec2 u_localShadowAtlasTexel;
 
-float a3dLocalShadowTile(int tile, vec3 worldPosition, vec3 normal, vec3 toLight) {
+// Block plan (u_localShadowTexelScale[1].z > 0.5, shadows/LocalShadowBlocks.ts): a point light owns one slot, its six
+// cube faces packed 3 x 2 in the slot's rect. The slot matrix is the face projection alone, so the receiver is first
+// turned into the face's view space (the rotation the face was drawn with).
+vec3 a3dLocalCubeFaceView(vec3 d, int face) {
+  if (face == 0) return vec3(-d.z, -d.y, -d.x);
+  if (face == 1) return vec3(d.z, -d.y, d.x);
+  if (face == 2) return vec3(d.x, d.z, -d.y);
+  if (face == 3) return vec3(d.x, -d.z, d.y);
+  if (face == 4) return vec3(d.x, -d.y, -d.z);
+  return vec3(-d.x, -d.y, d.z);
+}
+
+// face < 0: a tile whose matrix takes world positions (every spot, and a point light's tile outside the block plan).
+vec4 a3dLocalShadowClip(int tile, int face, vec3 lightPosition, vec3 point) {
+  return u_localShadowMatrices[tile] * vec4(face < 0 ? point : a3dLocalCubeFaceView(point - lightPosition, face), 1.0);
+}
+
+float a3dLocalShadowTile(int tile, int face, vec3 lightPosition, vec3 worldPosition, vec3 normal, vec3 toLight) {
   vec3 n = normalize(normal);
-  vec4 axis = u_localShadowMatrices[tile] * vec4(worldPosition, 1.0);
+  vec4 axis = a3dLocalShadowClip(tile, face, lightPosition, worldPosition);
   if (axis.w <= 0.0) return 1.0;
   int scaleRow = tile / 4;
   float texelWorld = axis.w * u_localShadowTexelScale[scaleRow][tile - scaleRow * 4];
   float nDotL = clamp(abs(dot(n, toLight)), 0.0, 1.0);
   float slope = min(sqrt(max(1.0 - nDotL * nDotL, 0.0)) / max(nDotL, 0.05), 8.0);
   vec3 receiver = worldPosition + n * (texelWorld * u_localShadowParams.w);
-  vec4 tilePosition = u_localShadowMatrices[tile] * vec4(receiver, 1.0);
+  vec4 tilePosition = a3dLocalShadowClip(tile, face, lightPosition, receiver);
   if (tilePosition.w <= 0.0) return 1.0;
   vec3 projected = tilePosition.xyz / tilePosition.w;
   if (projected.x < 0.0 || projected.x > 1.0 || projected.y < 0.0 || projected.y > 1.0 || projected.z > 1.0) return 1.0;
   vec3 biased = receiver + toLight * (texelWorld * (u_localShadowParams.y + u_localShadowParams.z * slope));
-  vec4 biasedPosition = u_localShadowMatrices[tile] * vec4(biased, 1.0);
+  vec4 biasedPosition = a3dLocalShadowClip(tile, face, lightPosition, biased);
   float reference = clamp(biasedPosition.z / max(biasedPosition.w, 0.0001), 0.0, 1.0);
   vec4 rect = u_localShadowRects[tile];
+  if (face >= 0) {
+    vec2 cell = rect.zw / vec2(3.0, 2.0);
+    rect = vec4(rect.xy + cell * vec2(float(face - (face / 3) * 3), float(face / 3)), cell);
+  }
   vec2 halfTexel = 0.5 * u_localShadowAtlasTexel;
   vec2 uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   float lit = texture(u_localShadowAtlas, vec3(uv, reference));
@@ -207,16 +228,18 @@ float a3dLocalShadowTile(int tile, vec3 worldPosition, vec3 normal, vec3 toLight
 }
 
 // slot = u_lightData[i * 6 + 4].w: 0 = no tile, k + 1 = the light's first tile k (a point light owns k .. k + 5,
-// faces +X -X +Y -Y +Z -Z, the order ShadowAtlas plans them).
+// faces +X -X +Y -Y +Z -Z, the order ShadowAtlas plans them; on the block plan it owns slot k alone).
 float a3dLocalLightShadow(float kind, float slot, vec3 lightPosition, vec3 worldPosition, vec3 normal, vec3 toLight) {
   if (slot < 0.5 || kind < 0.5 || kind > 2.5) return 1.0;
   int tile = int(slot + 0.5) - 1;
+  int face = -1;
   if (kind < 1.5) {
     vec3 fromLight = worldPosition - lightPosition;
     vec3 a = abs(fromLight);
-    tile += a.x >= a.y && a.x >= a.z ? (fromLight.x >= 0.0 ? 0 : 1) : (a.y >= a.z ? (fromLight.y >= 0.0 ? 2 : 3) : (fromLight.z >= 0.0 ? 4 : 5));
+    int cubeFace = a.x >= a.y && a.x >= a.z ? (fromLight.x >= 0.0 ? 0 : 1) : (a.y >= a.z ? (fromLight.y >= 0.0 ? 2 : 3) : (fromLight.z >= 0.0 ? 4 : 5));
+    if (u_localShadowTexelScale[1].z > 0.5) face = cubeFace; else tile += cubeFace;
   }
   if (tile < 0 || tile > 5) return 1.0;
-  return a3dLocalShadowTile(tile, worldPosition, normal, toLight);
+  return a3dLocalShadowTile(tile, face, lightPosition, worldPosition, normal, toLight);
 }
 `;

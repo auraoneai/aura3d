@@ -2392,7 +2392,8 @@ export class ForwardPass extends BaseRenderPass {
     const atlas = this.options.shadowMap?.localShadows;
     const graphRawAtlas = baseMaterial instanceof PortableShaderMaterial && baseMaterial.graphLightingModel === "metallic-roughness";
     if ((graphRawAtlas || (generated && device.kind === "webgpu")) && shader.reflection.uniforms.has("u_localShadowAtlas")) {
-      if (item.receiveShadow !== false && atlas && activeLocalShadows) {
+      // Graph materials read tiles only: on a block-plan frame (texelScale[6], shadows/LocalShadowBlocks.ts) they bind no atlas.
+      if (item.receiveShadow !== false && atlas && activeLocalShadows && !(graphRawAtlas && atlas.texelScale[6] === 1)) {
         const raw = atlas.rawTexture;
         if (!raw || !raw.texture || !raw.validate().ok || raw.texture.dimension !== "2d" || raw.sampler.compare !== undefined
           || raw.sampler.minFilter !== "nearest" || raw.sampler.magFilter !== "nearest"

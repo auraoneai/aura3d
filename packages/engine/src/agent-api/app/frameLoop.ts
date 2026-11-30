@@ -143,7 +143,8 @@ export async function startProductionRender(
       },
       assetOptions,
       formatRegistry: options.formatRegistry,
-      ...(prd07?.getPrd07MountAuthority ? { getPrd07MountAuthority: prd07.getPrd07MountAuthority } : {})
+      ...(prd07?.getPrd07MountAuthority ? { getPrd07MountAuthority: prd07.getPrd07MountAuthority } : {}),
+      ...(options.lighting ? { lighting: options.lighting } : {})
     }
   );
   let renderer = await mountRenderer();

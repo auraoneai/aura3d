@@ -1,0 +1,132 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+
+/**
+ * three.js r187 parity, step 9: pixel and counter checks for lights and shadows on WebGL2 and on WebGPU. Frames are
+ * 256 x 256 with tone mapping off.
+ *
+ * `parity-lights-shadows.spec.ts` runs these on WebGL2 and `parity-lights-shadows-webgpu.spec.ts` on WebGPU. A WebGPU
+ * run without an adapter fails; it is never skipped into a pass.
+ */
+export type Backend = "webgl2" | "webgpu";
+interface Frame { readonly rgba: string; readonly png: string }
+type Metrics = Readonly<Record<string, number>>;
+interface CaseResult { readonly backend: string; readonly frames: Readonly<Record<string, Frame>>; readonly metrics: Readonly<Record<string, Metrics>>; readonly errors: readonly string[] }
+interface Run { readonly frames: Readonly<Record<string, Buffer>>; readonly metrics: Readonly<Record<string, Metrics>> }
+
+const SIZE = 256;
+const SHOTS = process.env.S09_SHOT_DIR ?? join(tmpdir(), "parity-s09-lights", "shots");
+
+/** Mean of red, green and blue at a pixel. */
+const luma = (frame: Buffer, x: number, y: number): number => {
+  const offset = (y * SIZE + x) * 4;
+  return (frame[offset]! + frame[offset + 1]! + frame[offset + 2]!) / 3;
+};
+/** Mean luma of a square block of half side `r`. */
+const meanLuma = (frame: Buffer, cx: number, cy: number, r = 2): number => {
+  let sum = 0;
+  for (let y = cy - r; y <= cy + r; y += 1) for (let x = cx - r; x <= cx + r; x += 1) sum += luma(frame, x, y);
+  return sum / ((2 * r + 1) * (2 * r + 1));
+};
+/** Pixels whose luma dropped by more than `threshold` from `lit` to `shadowed`. */
+const darkened = (lit: Buffer, shadowed: Buffer, threshold: number): number => {
+  let count = 0;
+  for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) if (luma(lit, x, y) - luma(shadowed, x, y) > threshold) count += 1;
+  return count;
+};
+
+async function run(page: Page, origin: string, id: string, backend: Backend): Promise<Run> {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  // A scene without lights gets the cold-start look (floor, lights, grade); these frames must render as authored.
+  await page.goto(`${origin}/tests/browser/parity-lights-shadows-harness.html?a3d-cold-start-look=0`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__S09_LIGHTS__ !== undefined, undefined, { timeout: 120_000 });
+  const result = await page.evaluate(async ([caseId, requested]) => {
+    try {
+      return await window.__S09_LIGHTS__!.run(caseId!, requested as "webgl2" | "webgpu");
+    } catch (error) {
+      return { backend: "none", frames: {}, metrics: {}, errors: [error instanceof Error ? error.stack ?? error.message : String(error)] };
+    }
+  }, [id, backend] as const) as CaseResult;
+  mkdirSync(SHOTS, { recursive: true });
+  const frames: Record<string, Buffer> = {};
+  for (const [name, frame] of Object.entries(result.frames)) {
+    frames[name] = Buffer.from(frame.rgba, "base64");
+    writeFileSync(join(SHOTS, `${backend}-${id}-${name}.png`), Buffer.from(frame.png.split(",")[1]!, "base64"));
+  }
+  writeFileSync(join(SHOTS, `${backend}-${id}-metrics.json`), `${JSON.stringify(result.metrics, null, 2)}\n`);
+  expect([...result.errors, ...errors], `${backend} ${id}`).toEqual([]);
+  expect(result.backend).toBe(backend);
+  return { frames, metrics: result.metrics };
+}
+
+declare global {
+  interface Window { __S09_LIGHTS__?: { readonly cases: readonly string[]; run(id: string, backend: "webgl2" | "webgpu"): Promise<CaseResult> } }
+}
+
+/** Registers every rendered check for one backend. */
+export function defineLightsShadowsTests(backend: Backend): void {
+  test.describe(`parity: lights and shadows (${backend})`, () => {
+    test.setTimeout(300_000);
+    let server: ExampleDevServer;
+    test.beforeAll(async () => { server = await startExampleDevServer(); });
+    test.afterAll(async () => { await server.close(); });
+
+    test(`a directional light with a fixed shadow box casts a shadow`, async ({ page }) => {
+      const { frames, metrics } = await run(page, server.origin, "baseline", backend);
+      const count = darkened(frames.unshadowed!, frames.shadowed!, 40);
+      expect(count).toBeGreaterThan(300);
+      expect(count).toBeLessThan(SIZE * SIZE / 3);
+      // The shadow pass draws the caster once more than the unshadowed frame.
+      expect(metrics.shadowed!.drawCalls).toBeGreaterThan(metrics.unshadowed!.drawCalls!);
+      void meanLuma;
+    });
+
+    test(`two point lights each cast a separate shadow of the same object`, async ({ page }) => {
+      const { frames, metrics } = await run(page, server.origin, "pointLights", backend);
+      // Pixels each frame darkens against the frame with no shadow, and where they are. The post is at x = 128; the
+      // left light throws its shadow to the right of it and the right light to the left.
+      const region = (name: string): { count: number; meanX: number; left: number; right: number } => {
+        let count = 0; let sum = 0; let left = 0; let right = 0;
+        for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+          if (luma(frames.none!, x, y) - luma(frames[name]!, x, y) <= 20) continue;
+          count += 1; sum += x;
+          if (x < 118) left += 1;
+          if (x > 138) right += 1;
+        }
+        return { count, meanX: count ? sum / count : -1, left, right };
+      };
+      const left = region("left");
+      const right = region("right");
+      const both = region("both");
+      const budget = region("budget");
+      expect(left.count).toBeGreaterThan(300);
+      expect(right.count).toBeGreaterThan(300);
+      expect(left.meanX).toBeGreaterThan(140);
+      expect(left.left).toBe(0);
+      expect(right.meanX).toBeLessThan(116);
+      expect(right.right).toBe(0);
+      // Both lights shadowed: both shadows are in the frame, each as large as when its light casts alone.
+      expect(both.left).toBeGreaterThan(right.left * 0.9);
+      expect(both.right).toBeGreaterThan(left.right * 0.9);
+      expect(both.count).toBeGreaterThan((left.count + right.count) * 0.9);
+      // The default budget (no `lighting.maxShadowedLights`) is unchanged: the first point light fills the atlas, so
+      // only its shadow is drawn and the second light is reported as dropped.
+      expect(budget.left).toBe(0);
+      expect(budget.right).toBeGreaterThan(left.right * 0.9);
+      expect(metrics.budget!.dropped).toBe(1);
+      expect(metrics.both!.dropped).toBe(0);
+      expect(metrics.both!.localShadowLights).toBe(2);
+      // Cost: a face draws only the casters that reach it, so each light adds 2 draws here (the post spans two cube
+      // faces), where the six-tile plan adds 6 for its one light.
+      const perLight = metrics.left!.drawCalls! - metrics.none!.drawCalls!;
+      expect(perLight).toBe(2);
+      expect(metrics.both!.drawCalls! - metrics.none!.drawCalls!).toBe(2 * perLight);
+      expect(metrics.budget!.drawCalls! - metrics.none!.drawCalls!).toBe(6);
+    });
+  });
+}

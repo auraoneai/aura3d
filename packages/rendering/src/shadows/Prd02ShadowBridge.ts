@@ -171,7 +171,14 @@ export function prd02LocalShadowLights(source: SourceLike): readonly Prd02LocalS
         position: light.position,
         direction: light.kind === "spot" ? light.direction : [0, -1, 0],
         range: light.range,
-        ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : {})
+        ...(light.kind === "spot" ? { outerAngleRadians: light.spotAngle } : {}),
+        // Per-light local shadows: one atlas block per light, sized and clipped by the light's own settings.
+        ...(light.localShadow ? {
+          cubeBlock: true,
+          ...(light.localShadow.mapSize !== undefined ? { size: light.localShadow.mapSize } : {}),
+          ...(light.localShadow.near !== undefined ? { near: light.localShadow.near } : {}),
+          ...(light.localShadow.far !== undefined ? { far: light.localShadow.far } : {})
+        } : {})
       }
     });
   }
@@ -500,6 +507,13 @@ const LOCAL_COMPARE = new Sampler({
 
 const IDENTITY = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
+/**
+ * Element of `ForwardLocalShadowOptions.texelScale` that is 1 on a block-plan frame (`shadows/LocalShadowBlocks.ts`):
+ * each slot is then one light, and a point light's slot is its 3 x 2 cube block. The receivers read it as
+ * `u_localShadowTexelScale[1].z`.
+ */
+export const LOCAL_SHADOW_BLOCK_PLAN_MARKER = 6;
+
 /** The spot tile's field of view (`ShadowAtlas.spotClip`). */
 function spotTileFov(outerAngleRadians: number | undefined): number {
   return Math.min(Math.PI - 1e-3, Math.max(1e-3, (outerAngleRadians ?? Math.PI / 4) * 2));
@@ -527,7 +541,18 @@ function bridgeLocalShadows(
   const atlasSize = atlas && atlas.width > 0 ? atlas.width : LOCAL_ATLAS_FALLBACK_SIZE;
   const texelScale = new Float32Array(8);
   const slots = new Map<CollectedLight, number>();
-  for (const { input, light } of atlas ? lights : []) {
+  const blockSlots = uniforms.localShadowSlots;
+  if (blockSlots && atlas) {
+    // Block plan: one sampling slot per light. Element 6 marks the plan for the receivers (elements 0..5 are per slot).
+    texelScale[LOCAL_SHADOW_BLOCK_PLAN_MARKER] = 1;
+    for (const { input, light } of lights) {
+      const slot = blockSlots.findIndex((entry) => entry.lightIndex === input.shadowIndex);
+      if (slot < 0) continue;
+      texelScale[slot] = blockSlots[slot]!.texelScale;
+      slots.set(light, slot);
+    }
+  }
+  for (const { input, light } of atlas && !blockSlots ? lights : []) {
     const tiles = tilesByLight.get(input.shadowIndex) ?? [];
     if (tiles.length !== (input.kind === "point" ? 6 : 1) || tiles.some((tile, face) => tile !== tiles[0]! + face)) continue;
     const tanHalfFov = input.kind === "point" ? 1 : Math.tan(spotTileFov(input.outerAngleRadians) / 2);
