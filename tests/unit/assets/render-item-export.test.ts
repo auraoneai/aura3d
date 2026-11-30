@@ -163,7 +163,7 @@ describe("sceneFromRenderItems", () => {
       const ranged = sceneFromRenderItems([{ geometry: box, material, drawRange: { start: 6, count: 12 } }]);
       expect(Array.from(ranged.meshes![0]!.primitives[0]!.indices!)).toEqual(Array.from(box.indexBuffer!.data.subarray(6, 18)));
 
-      const lines = Geometry.screenSpaceLineSegments([{ start: [0, 0, 0], end: [1, 0, 0], width: 2 }]);
+      const lines = Geometry.screenSpaceLineSegments([{ start: [0, 0, 0], end: [1, 0, 0] }]);
       try {
         const skipped = sceneFromRenderItems([{ geometry: lines, label: "overlay" }, { geometry: box, material, skinning: {} as never }]);
         expect(skipped.nodes).toHaveLength(1);
