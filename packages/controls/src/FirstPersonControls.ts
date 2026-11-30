@@ -3,9 +3,26 @@ import {
   type FirstPersonControlsOptions
 } from "./engine/FirstPersonControls.js";
 import type { InputSnapshot } from "@aura3d/input";
+import type { ControlsElementLike } from "./Controls";
 import { FlyControls, type FlyCameraLike } from "./FlyControls";
 
 export type { FirstPersonControlsOptions };
+
+/**
+ * `FirstPersonControls` options plus the element to listen on.
+ *
+ * @example
+ * import { type FirstPersonControlsBindingOptions } from "@aura3d/engine/controls";
+ *
+ * const options: FirstPersonControlsBindingOptions = { element: document.querySelector("canvas")!, moveSpeed: 4 };
+ */
+export interface FirstPersonControlsBindingOptions extends FirstPersonControlsOptions {
+  /**
+   * An element to listen on. The control then reads W A S D and a left-button drag itself, and
+   * `update(deltaSeconds)` once per frame applies them. Same as calling `connect(element)`.
+   */
+  readonly element?: ControlsElementLike;
+}
 
 /**
  * First-person navigation delegated to `@aura3d/input`.
@@ -17,7 +34,7 @@ export class FirstPersonControls extends FlyControls {
   private walkDelegate: InputFirstPersonControls | undefined;
   private readonly height = { enabled: false, coef: 1, min: 0, max: 1 };
 
-  constructor(camera?: FlyCameraLike, options: FirstPersonControlsOptions = {}) {
+  constructor(camera?: FlyCameraLike, options: FirstPersonControlsBindingOptions = {}) {
     super(camera, {
       movementSpeed: options.moveSpeed,
       lookSpeed: options.lookSpeed
@@ -31,6 +48,8 @@ export class FirstPersonControls extends FlyControls {
       this.height.coef = options.heightCoef ?? 1;
       this.height.min = options.heightMin ?? 0;
       this.height.max = options.heightMax ?? 1;
+      // A subclass gives `element` its own meaning (the pointer-lock target), so only this class binds to it.
+      if (options.element) this.connect(options.element);
     } else {
       this.replaceDelegate(
         new InputFirstPersonControls(this.controlledCamera, {

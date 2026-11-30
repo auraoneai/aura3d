@@ -4,6 +4,7 @@ import { forEachSceneBound, type SelectionBoxBoundsProvider } from "./SelectionB
 import { Picking, type ExactScenePickHit, type PickingOptions } from "./Picking";
 import { measurePointerContentBox } from "./PointerCoordinates";
 import { acquirePointerCapture, acquireTouchAction, releasePointerCaptureLease, releaseTouchAction } from "./PointerLeases";
+import { Controls, type ControlsElementLike } from "./Controls";
 import type { ControlObject3DLike, ControlPickMetadata, Vector3Like } from "./NativeControlTypes";
 import { TransformControls } from "./TransformControls";
 
@@ -74,7 +75,7 @@ interface ActiveDrag<T extends DragObject> {
  * current parent transform, so dragging works inside rotated or scaled groups.
  * Legacy explicit `start`/`drag`/`end` calls continue to work.
  */
-export class DragControls<T extends DragObject = ControlObject3DLike> {
+export class DragControls<T extends DragObject = ControlObject3DLike> extends Controls<T | undefined, DragEventType> {
   dragging: T | null = null;
   readonly transforms: TransformControls;
   private enabledValue = true;
@@ -87,39 +88,96 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
   private readonly active = new Map<number, ActiveDrag<T>>();
   private readonly pending = new Map<number, object>();
   private readonly moving = new Map<number, object>();
-  private readonly blurTarget?: EventTarget;
+  private blurTarget?: EventTarget;
   private touchActionAcquired = false;
   private suspending = 0;
+  /** The element the listeners are on: the `element` option, or the one given to `connect`. */
+  private boundElement: HTMLElement | undefined;
 
   constructor(readonly options: DragControlsOptions<T> = {}) {
+    super(options.root);
     this.transforms = options.transforms ?? new TransformControls();
     this.ownsTransforms = options.transforms === undefined;
     this.picking = options.picking ?? new Picking();
     if (options.onEvent) this.listeners.add(options.onEvent);
-    if (options.element) {
-      if ((!options.rayFromPointer && !options.camera) || (!options.root && !options.hitTest)) {
-        throw new Error("DragControls requires a camera or rayFromPointer and a root or hitTest when an element is provided.");
-      }
-      const element = options.element;
-      element.addEventListener("pointerdown", this.handleDown);
-      element.addEventListener("pointermove", this.handleMove);
-      element.addEventListener("pointerup", this.handleUp);
-      element.addEventListener("pointercancel", this.handleCancel);
-      element.addEventListener("lostpointercapture", this.handleLostCapture);
-      element.addEventListener("pointerleave", this.handleLeave);
-      this.blurTarget = options.blurTarget ?? element.ownerDocument?.defaultView ?? undefined;
-      this.blurTarget?.addEventListener("blur", this.handleBlur);
-      this.touchActionAcquired = acquireTouchAction(element, this);
+    if (options.element) this.connect(options.element);
+  }
+
+  /**
+   * Starts listening for pointer drags on `element`. The `element` option does the same at
+   * construction. The control needs a `camera` or `rayFromPointer`, and a `root` or `hitTest`.
+   *
+   * @example
+   * import { DragControls } from "@aura3d/engine/controls";
+   * import { PerspectiveCamera, Scene } from "@aura3d/engine/scene";
+   *
+   * declare const camera: PerspectiveCamera;
+   * declare const scene: Scene;
+   * const drag = new DragControls({ camera, root: scene.root });
+   * drag.connect(document.querySelector("canvas")!);
+   */
+  override connect(element: ControlsElementLike): void {
+    if (this.disposed) return;
+    if ((!this.options.rayFromPointer && !this.options.camera) || (!this.options.root && !this.options.hitTest)) {
+      throw new Error("DragControls requires a camera or rayFromPointer and a root or hitTest when an element is provided.");
     }
+    super.connect(element);
+  }
+
+  protected override onConnect(target: ControlsElementLike): void {
+    const element = target as HTMLElement;
+    this.boundElement = element;
+    element.addEventListener("pointerdown", this.handleDown);
+    element.addEventListener("pointermove", this.handleMove);
+    element.addEventListener("pointerup", this.handleUp);
+    element.addEventListener("pointercancel", this.handleCancel);
+    element.addEventListener("lostpointercapture", this.handleLostCapture);
+    element.addEventListener("pointerleave", this.handleLeave);
+    this.blurTarget = this.options.blurTarget ?? element.ownerDocument?.defaultView ?? undefined;
+    this.blurTarget?.addEventListener("blur", this.handleBlur);
+    if (this.enabledValue) this.touchActionAcquired = acquireTouchAction(element, this);
+  }
+
+  /**
+   * Stops listening: cancels a drag in progress, releases pointer captures and removes the
+   * listeners. The control can be connected again.
+   *
+   * @example
+   * import { DragControls } from "@aura3d/engine/controls";
+   *
+   * declare const drag: DragControls;
+   * drag.disconnect();
+   */
+  override disconnect(): void {
+    if (this.boundElement && !this.disposed) this.cancelInteractions();
+    super.disconnect();
+  }
+
+  protected override onDisconnect(): void {
+    const element = this.boundElement;
+    if (!element) return;
+    element.removeEventListener("pointerdown", this.handleDown);
+    element.removeEventListener("pointermove", this.handleMove);
+    element.removeEventListener("pointerup", this.handleUp);
+    element.removeEventListener("pointercancel", this.handleCancel);
+    element.removeEventListener("lostpointercapture", this.handleLostCapture);
+    element.removeEventListener("pointerleave", this.handleLeave);
+    this.blurTarget?.removeEventListener("blur", this.handleBlur);
+    this.blurTarget = undefined;
+    if (this.touchActionAcquired) {
+      this.touchActionAcquired = false;
+      releaseTouchAction(element, this);
+    }
+    this.boundElement = undefined;
   }
 
   get isDisposed(): boolean { return this.disposed; }
-  get enabled(): boolean { return this.enabledValue; }
-  set enabled(value: boolean) {
+  override get enabled(): boolean { return this.enabledValue; }
+  override set enabled(value: boolean) {
     if (this.enabledValue === value) return;
     this.enabledValue = value;
     if (this.disposed) return;
-    const element = this.options.element;
+    const element = this.boundElement;
     if (value) {
       if (element && !this.touchActionAcquired) this.touchActionAcquired = acquireTouchAction(element, this);
     } else {
@@ -167,7 +225,7 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
     }
   }
 
-  dispose(options: { readonly disposeTransforms?: boolean } = {}): void {
+  override dispose(options: { readonly disposeTransforms?: boolean } = {}): void {
     if (this.disposed) return;
     this.disposed = true;
     let failure: unknown;
@@ -179,7 +237,7 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
     };
     this.pending.clear();
     this.moving.clear();
-    const element = this.options.element;
+    const element = this.boundElement;
     attempt(() => element?.removeEventListener("pointerdown", this.handleDown));
     attempt(() => element?.removeEventListener("pointermove", this.handleMove));
     attempt(() => element?.removeEventListener("pointerup", this.handleUp));
@@ -206,6 +264,9 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
     attempt(() => this.transforms.detach());
     if (options.disposeTransforms ?? this.ownsTransforms) attempt(() => this.transforms.dispose());
     this.listeners.clear();
+    this.boundElement = undefined;
+    this.blurTarget = undefined;
+    attempt(() => super.dispose());
     if (failed) throw failure;
   }
 
@@ -247,7 +308,7 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
       }
       if (this.active.get(pointerId) !== active) return;
       let captureFailed = false;
-      try { acquirePointerCapture(this.options.element, pointerId, active); } catch { /* Capture is optional or already lost. */ captureFailed = true; }
+      try { acquirePointerCapture(this.boundElement, pointerId, active); } catch { /* Capture is optional or already lost. */ captureFailed = true; }
       if (captureFailed) {
         if (this.active.get(pointerId) === active) this.terminatePointer(event, "dragcancel");
         return;
@@ -325,7 +386,7 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
   };
   private readonly handleLostCapture = (event: PointerEvent): void => {
     // Ignore a queued loss from an earlier press if this pointer owns a new capture.
-    try { if (this.options.element?.hasPointerCapture?.(event.pointerId)) return; } catch { /* Treat an unavailable capture as lost. */ }
+    try { if (this.boundElement?.hasPointerCapture?.(event.pointerId)) return; } catch { /* A capture that cannot be queried counts as lost. */ }
     this.terminatePointer(event, "dragcancel", false);
   };
   private readonly handleLeave = (event: PointerEvent): void => { this.setHover(event.pointerId, undefined, event); };
@@ -368,7 +429,7 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
     };
     if (previous === active) attempt(() => this.updatePrimary(previous));
     try {
-      releasePointerCaptureLease(this.options.element, active.pointerId, active, release);
+      releasePointerCaptureLease(this.boundElement, active.pointerId, active, release);
     } catch { /* Browsers can release capture before the event is delivered. */ }
     if (active.started) attempt(() => this.emit({
       type: terminalType, object: active.object, pointerId: active.pointerId, instanceId: active.instanceId, originalEvent: event
@@ -459,6 +520,11 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
         if (!failed) { failure = error; failed = true; }
       }
     }
+    // Listeners added with addEventListener receive { type, target }; the details are in the
+    // event passed to subscribe() listeners and readable from `dragging`.
+    try { this.dispatchEvent(event.type); } catch (error) {
+      if (!failed) { failure = error; failed = true; }
+    }
     if (failed) throw failure;
   }
 
@@ -470,7 +536,7 @@ export class DragControls<T extends DragObject = ControlObject3DLike> {
 
   private cameraRay(event: PointerEvent): DragRay {
     const camera = this.options.camera!;
-    const box = measurePointerContentBox(this.options.element!, "DragControls");
+    const box = measurePointerContentBox(this.boundElement!, "DragControls");
     const { x, y } = box.fromClient(event.clientX, event.clientY);
     const viewport = camera.viewport.width === 1 && camera.viewport.height === 1
       ? { x: 0, y: 0, width: box.width, height: box.height } : camera.viewport;

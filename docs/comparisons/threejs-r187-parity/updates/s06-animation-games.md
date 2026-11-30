@@ -305,3 +305,42 @@ await probe.updateAsync(items);
 The stereo pair and the array camera need no change: they render the same picture on both back
 ends.
 
+## Second pass (s06b): every control shares one base class; fly and first-person controls bind to an element
+
+Existing code keeps working: every method, option and default of the six controls is unchanged.
+What is new:
+
+- `FlyControls`, `FirstPersonControls`, `PointerLockControls`, `ArcballControls`,
+  `TransformControls` and `DragControls` now extend `Controls`, so they all have `object`,
+  `domElement`, `enabled`, `connect(element)`, `disconnect()`, `dispose()` and
+  `addEventListener(type, listener)`.
+- `FlyControls` and `FirstPersonControls` take an `element` option. With it they read the keyboard
+  and the pointer themselves and `update(deltaSeconds)` applies them. Without it nothing is
+  attached and `applyInput(snapshot, deltaSeconds)` drives them as before.
+
+```ts
+// before: build an input snapshot yourself every frame
+const input = new InputSystem(canvas);
+fly.applyInput(input.update(), deltaSeconds);
+input.endFrame();
+
+// after
+const fly = new FlyControls(cameraAdapter, { element: canvas, movementSpeed: 6 });
+fly.update(deltaSeconds);
+```
+
+- `TransformControls` dispatches `change`, `objectChange`, `dragging-changed`, `mouseDown` and
+  `mouseUp`, has a `dragging` property, and with the `rayFromPointer` option and `connect(element)`
+  handles the pointer itself.
+- `DragControls` can be connected after construction with `connect(element)`.
+
+Things an existing app may notice:
+
+- `PointerLockControls` listeners now receive `{ type, target }` (they received `{ type }`), like
+  every other control.
+- `TransformControls.object` is `null` while nothing is attached, as before. A subclass that
+  declared its own `connect`, `disconnect`, `update`, `domElement` or `dispatchEvent` member on one
+  of the six controls now overrides the base class member of that name.
+- `ArcballControls` dispatches `change` when `rotate`, `pan`, `dolly`, `roll`, a pointer drag or a
+  damped `update` moves the camera. It dispatched nothing before.
+
