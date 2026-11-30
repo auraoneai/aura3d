@@ -375,3 +375,71 @@ To show six images as the scene background, `scene().background({ cube: { faces:
 - Unit: `tests/unit/loading/cube-texture-urls.test.ts` (6 tests): face order kept whatever order the requests finish in, colour space option, argument validation before any fetch, one error event and no leaked face on failure, mismatched sizes, per-face progress.
 - Rendered, software WebGL2: `tests/browser/parity-loading-cube.spec.ts` (1 test). Six 4x4 PNG faces of different colours are fetched and decoded by the browser; uploaded as a cube map and read back per face through a framebuffer, each face holds exactly its own colour.
 - Not verified: WebGPU; a real GPU; sampling the result in a lit material (the check reads the faces back, it does not draw with them).
+
+## glTF extensions and texture-coordinate sets
+
+A glTF file needs no option to use these extensions: declare the model and they apply. This section states what each one does when loaded through `model(...)`, and what was measured.
+
+```ts
+import { createAuraApp, model, scene } from "@aura3d/engine";
+
+// A material variant is chosen when the model is declared (KHR_materials_variants).
+const shoe = model.unverifiedUrl("/models/shoe.glb");
+const app = createAuraApp(document.querySelector("canvas")!, {
+  scene: scene().add(model(shoe, { name: "shoe", variant: "midnight" }))
+});
+await app.ready();
+```
+
+| Extension or feature | What the loader and renderer do | Status |
+|---|---|---|
+| `KHR_texture_transform` | Offset, rotation and scale move the texture as the specification defines (`uv' = T * R * S * uv`). `texCoord` in the extension overrides the texture's set. | Works on rigid meshes. On a skinned mesh the `texCoord` override has no effect. |
+| `KHR_materials_emissive_strength` | Emitted light is `emissiveFactor * emissiveTexture * emissiveStrength`, linear, on rigid, skinned and instanced meshes. | Works. |
+| `KHR_materials_unlit` | The base colour and base colour texture are drawn unchanged by lights. | Works on rigid meshes on both backends. A skinned unlit mesh draws on WebGL2 only. |
+| `KHR_mesh_quantization` | BYTE, UNSIGNED_BYTE, SHORT and UNSIGNED_SHORT positions, normals, tangents, texture coordinates and morph-target displacements, normalized or not. | Works. |
+| `EXT_mesh_gpu_instancing` | `TRANSLATION`, `ROTATION`, `SCALE` and a per-instance `_COLOR_0`. | Works for those four attributes. Any other attribute makes the file fail to load. |
+| `KHR_materials_variants` | `model(asset, { variant })` draws the mapped material. | Works at declaration. Switching at run time through the node handle has no effect. |
+| `EXT_texture_webp`, `EXT_texture_avif` | The extension image is decoded by the browser and drawn. | Works where the browser decodes the format. There is no fallback to the texture's plain source. |
+| `KHR_animation_pointer` | A clip can drive material properties, including extension properties such as `emissiveStrength`. | Works for the pointers on the loader's allow-list. |
+| TEXCOORD_1, TEXCOORD_2, TEXCOORD_3 | A texture is sampled from the set it names. | A mesh carries TEXCOORD_0 and one further set. A material that reads two different further sets draws the higher one from TEXCOORD_0. |
+
+### Texture-coordinate sets
+
+Render geometry carries two UV attributes per mesh: TEXCOORD_0 and the lowest further set the mesh's materials sample. A light map on TEXCOORD_1, or a detail map on TEXCOORD_2 of a mesh that has no texture on TEXCOORD_1, is drawn from the set it names. When one material reads two different further sets, the higher one is drawn from TEXCOORD_0 and reported:
+
+```ts
+import { GLTFLoader, LoadContext, createGLTFRenderResources } from "@aura3d/assets";
+
+const asset = await new GLTFLoader().load({ url: "/models/room.glb" }, new LoadContext());
+const resources = await createGLTFRenderResources(asset);
+for (const diagnostic of resources.materialFidelityDiagnostics) {
+  if (diagnostic.issue === "unsupported-texcoord-set") {
+    console.warn(`${diagnostic.slot} asks for TEXCOORD_${diagnostic.texCoord}, drawn from TEXCOORD_${diagnostic.renderedTexCoord}`);
+  }
+}
+```
+
+### What was verified
+
+All files are synthetic: each is built in the test from a few triangles and the extension JSON (`tests/browser/parity-loading-gltf-fixtures.ts`). The expected pixels are computed from the glTF and extension specifications, not recorded from a frame. Frames are 96 x 96 with `output: { toneMapping: "none", dither: false }`, because the two backends run different default tone curves.
+
+- Rendered, software WebGL2: `tests/browser/parity-loading-gltf-extensions.spec.ts` (13 tests). Rendered, software WebGPU with fallback refused: `tests/browser/parity-loading-gltf-extensions-webgpu.spec.ts` (12 tests, the same checks against the same expected values; the skinned unlit case is WebGL2 only).
+  - Texture transform: 16 sample points per frame match the transformed quadrant image for an offset of (0.5, 0), a scale of (2, 2) and a rotation of 90 degrees, on an unlit base colour map and on a lit emissive map.
+  - Emissive strength: with `emissiveFactor` (0.2, 0.1, 0.05), strength 1 adds that much linear light and strength 4 adds 4 times as much (measured 0.2 to 0.8 within 5 percent), with and without an emissive map.
+  - Unlit: base colour (0.5, 0.25, 0.125) reads `188, 137, 99` under the default lights and under one authored light; the same colour on a lit material reads differently in the two set-ups.
+  - Quantization: a quad with SHORT positions, normalized BYTE normals and normalized UNSIGNED_BYTE texture coordinates draws the same image at the same size as the float quad.
+  - Instancing: four instances are found at their translated, scaled and rotated positions with their own colours, and a grid of 150 instances fills its computed bounding box.
+  - Variants: `variant: "green"` and `variant: "blue"` draw `0, 255, 0` and `0, 0, 255`; no variant draws `255, 0, 0`.
+  - WebP and AVIF: the texture's plain source is solid magenta and the quadrant image exists only in the extension image; the quadrants are drawn.
+  - Animation pointer: a clip drives `emissiveStrength` from 0.25 to 3; the drawn light per unit of strength matches the emissive factor and the frame at 0.5 s is halfway.
+  - UV sets: a texture on TEXCOORD_1, 2 or 3 is drawn mirrored when only that set is mirrored.
+- Unit: `tests/unit/loading/gltf-uv-sets.test.ts` (6 tests; 3 fail without the change) and `tests/unit/loading/gltf-mesh-quantization.test.ts` (9 tests: every integer component type for positions and texture coordinates, normalized and not; normals, tangents and morph targets).
+- Not verified: a real GPU on either backend; a browser without AVIF decoding; a texture transform on the normal, occlusion, metallic-roughness and extension maps; the deferred WebGPU drawing path.
+
+### Known gaps found by these checks
+
+- A glTF sampler that asks for NEAREST filtering is drawn with linear filtering on WebGL2 (the loader gives every sampler an anisotropy of 8, which replaces nearest filtering there). WebGPU draws it with nearest filtering. Not changed, because the fix changes how existing models look; see the record file `docs/comparisons/threejs-r187-parity/updates/s05-loading-games.md`.
+- A skinned mesh samples every texture from TEXCOORD_0, and a skinned mesh with an unlit material does not mount on WebGPU.
+- `EXT_mesh_gpu_instancing` rejects a file that carries an instance attribute other than `TRANSLATION`, `ROTATION`, `SCALE` and `_COLOR_0`.
+- Run-time variant switching through `app.nodes.require(id).materials.setMaterialVariant(name)` has no effect in a `createAuraApp` scene.
+

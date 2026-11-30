@@ -55,7 +55,7 @@ export const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[]
   entry("EXT_texture_avif", "texture", "runtime-supported", ["GLTFLoader"], ["Image decoding depends on the host's AVIF support."], limitedRender),
   entry("EXT_texture_webp", "texture", "runtime-supported", ["GLTFLoader"], ["Image decoding depends on the host's WebP support."], limitedRender),
   entry("KHR_texture_basisu", "compression", "decoder-required", ["GLTFLoader", "createGLTFRenderResources", "transcodeKTX2BasisTexture"], ["Requires loaders.gl Basis/KTX2 transcoder modules at render-resource creation time."], decodedTexture, "ktx2-basis"),
-  entry("KHR_texture_transform", "texture", "runtime-supported", ["GLTFLoader", "TexturedPBRMaterial"], ["Render resources bind TEXCOORD_0 and TEXCOORD_1; higher texture-coordinate sets fall back to TEXCOORD_0."], limitedRender),
+  entry("KHR_texture_transform", "texture", "runtime-supported", ["GLTFLoader", "TexturedPBRMaterial"], ["Render geometry carries two texture-coordinate sets per mesh: TEXCOORD_0 and the lowest further set its materials sample. A texture on another further set reads TEXCOORD_0 and is reported as a material fidelity diagnostic."], limitedRender),
   entry("KHR_mesh_quantization", "geometry", "runtime-supported", ["GLTFLoader"], ["Accessor validation is limited to the supported primitive attribute paths."], limitedAll),
   entry("KHR_draco_mesh_compression", "compression", "decoder-required", ["GLTFLoader", "createDracoDecoder"], ["Requires an injected Draco decoder module."], decodedGeometry, "draco"),
   entry("EXT_meshopt_compression", "compression", "decoder-required", ["GLTFLoader", "createMeshoptDecoder"], ["Requires an injected meshoptimizer decoder module."], decodedGeometry, "meshopt"),
