@@ -1,4 +1,4 @@
-import { camera, createAuraApp, geometry, lights, material, primitives, scene } from "@aura3d/engine";
+import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene } from "@aura3d/engine";
 
 /**
  * three.js r187 parity, step 9: renders each lights-and-shadows capability on a requested backend and returns the
@@ -334,6 +334,31 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       // 8 pi lumens is 2 candela for a point light; the authored intensity must lose to it.
       power: await run({ power: 8 * Math.PI, intensity: 99 }),
       decay1: await run({ decay: 1 })
+    };
+  }
+  ,
+  /**
+   * Per-material fog opt-out (three.js `material.fog = false`): two lit boxes side by side in dense red fog, the
+   * right one with `fog: false`, for `material.pbr` and for a classic material.
+   */
+  async materialFog(backend) {
+    const run = async (kind: "pbr" | "lambert", fogged: boolean): Promise<Shot> => {
+      const surface = (fog?: boolean) => kind === "pbr"
+        ? material.pbr({ color: "#ffffff", roughness: 1, ...(fog === undefined ? {} : { fog }) })
+        : material.lambert({ color: "#ffffff", ...(fog === undefined ? {} : { fog }) });
+      const session = await mount(backend, [
+        lights.directional({ name: "front", position: [0, 0, 10], target: [0, 0, 0], intensity: 2 }),
+        ...(fogged ? [effects.fog({ density: 0.25, color: "#ff0000" })] : []),
+        primitives.box({ name: "left", size: 2, material: surface(), castShadow: false }).position(-1.6, 0, 0),
+        primitives.box({ name: "right", size: 2, material: surface(false), castShadow: false }).position(1.6, 0, 0)
+      ], { camera: camera.perspective({ position: [0, 0, 8], target: [0, 0, 0], fov: 40 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      pbrClear: await run("pbr", false),
+      pbrFog: await run("pbr", true),
+      lambertClear: await run("lambert", false),
+      lambertFog: await run("lambert", true)
     };
   }
 };

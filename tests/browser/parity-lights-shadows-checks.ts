@@ -365,5 +365,29 @@ export function defineLightsShadowsTests(backend: Backend): void {
       // With decay 1 the light at 3 units along the floor (3.16 from the light) is 3.16 times the inverse-square value.
       expect(falloffAt(frames.decay1!, 3)).toBeGreaterThan(2 * falloffAt(frames.base!, 3));
     });
+
+    test(`a material with fog: false is drawn without the scene fog`, async ({ page }) => {
+      const { frames } = await run(page, server.origin, "materialFog", backend);
+      const rgb = (name: string, x: number): [number, number, number] => {
+        const frame = frames[name]!; const offset = (128 * SIZE + x) * 4;
+        return [frame[offset]!, frame[offset + 1]!, frame[offset + 2]!];
+      };
+      // Two white boxes lit from the front in dense red fog. The left one keeps the fog, the right one opts out.
+      for (const kind of ["pbr", "lambert"]) {
+        const clear = rgb(`${kind}Clear`, 78);
+        const leftFogged = rgb(`${kind}Fog`, 78);
+        const rightFogged = rgb(`${kind}Fog`, 178);
+        // Without fog both boxes are the same lit white.
+        expect(clear[0], kind).toBeGreaterThan(180);
+        expect(Math.abs(clear[0] - clear[1]), kind).toBeLessThanOrEqual(2);
+        expect(rgb(`${kind}Clear`, 178), kind).toEqual(clear);
+        // The left box takes the red fog colour: red up, green and blue far down.
+        expect(leftFogged[0], kind).toBeGreaterThan(240);
+        expect(leftFogged[1], kind).toBeLessThan(90);
+        expect(leftFogged[2], kind).toBeLessThan(90);
+        // The right box, `fog: false`, is drawn exactly as in the scene without fog.
+        for (let channel = 0; channel < 3; channel += 1) expect(Math.abs(rightFogged[channel]! - clear[channel]!), `${kind} channel ${channel}`).toBeLessThanOrEqual(1);
+      }
+    });
   });
 }
