@@ -8,13 +8,31 @@ import { lerp3, type RawMesh, type V2, type V3, type V4 } from "./kernelMath.js"
 // Linear-Space Vertex Coloring, Cavity AO, Smooth Subdivision & Sculpting
 // ---------------------------------------------------------------------------
 
-/** Converts an sRGB `[0, 1]` channel to linear light `[0, 1]`. */
+/**
+ * Converts one sRGB-encoded colour channel in `0..1` to linear light with the standard sRGB transfer curve.
+ * Input outside `0..1` is clamped first.
+ *
+ * @example
+ * import { srgbToLinearChannel } from "@aura3d/engine/sculpt";
+ *
+ * const midGrey = srgbToLinearChannel(0.5); // about 0.214
+ */
 export function srgbToLinearChannel(c01: number): number {
   const c = Math.max(0, Math.min(1, c01));
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-/** Parses `#rgb`, `#rrggbb`, or `#rrggbbaa` into linear-space `[r, g, b, a]`. */
+/**
+ * Parses `#rgb`, `#rrggbb` or `#rrggbbaa` (the `#` is optional) into linear-light `[r, g, b, a]` in `0..1`.
+ * Alpha is not gamma-converted: it is the hex alpha, or `1`, multiplied by `alpha`. A string of any other
+ * length returns white and does not throw.
+ *
+ * @example
+ * import { srgbHexToLinearRgba } from "@aura3d/engine/sculpt";
+ *
+ * const orange = srgbHexToLinearRgba("#ff8000"); // [1, 0.2159, 0, 1] to four places
+ * const halfClear = srgbHexToLinearRgba("#ff8000", 0.5); // same colour, alpha 0.5
+ */
 export function srgbHexToLinearRgba(hex: string, alpha = 1): [number, number, number, number] {
   const clean = hex.trim().replace(/^#/, "");
   let r = 1, g = 1, b = 1, a = alpha;
@@ -38,7 +56,21 @@ export function srgbHexToLinearRgba(hex: string, alpha = 1): [number, number, nu
   ];
 }
 
-/** Paints or modulates per-vertex linear RGBA colors on a `RawMesh`. */
+/**
+ * Returns the mesh with per-vertex RGBA colours set from one colour or from a function called once per vertex.
+ * A hex string and a three-number colour are read as sRGB and converted to linear light; a four-number colour
+ * is used as linear RGBA unchanged. With `multiplyExisting` (default `true`) the new colour multiplies colours
+ * the mesh already has; pass `false` to replace them. The result shares its position, normal, UV and index
+ * arrays with `src`.
+ *
+ * @example
+ * import { latheMesh, paintMeshColors } from "@aura3d/engine/sculpt";
+ *
+ * const mug = latheMesh([[0, 0], [0.3, 0], [0.3, 0.6], [0.27, 0.6]], 24);
+ * const plain = paintMeshColors(mug, "#d9d2c5");
+ * // Sampler form: darker glaze below y = 0.2.
+ * const dipped = paintMeshColors(mug, (pos) => (pos[1] < 0.2 ? [0.25, 0.16, 0.1] : [0.85, 0.82, 0.77]), false);
+ */
 export function paintMeshColors(
   src: RawMesh,
   colorOrSampler: string | V3 | V4 | ((pos: V3, norm: V3, uv: V2, vertexIndex: number) => V3 | V4),
@@ -86,8 +118,17 @@ export function paintMeshColors(
 }
 
 /**
- * Bakes smooth crevice concavity + ground-hemisphere ambient occlusion into
- * linear-space vertex `colors` so sculpted meshes read with depth and contact grounding.
+ * Darkens vertex colours where light would be blocked: in concave creases, on downward-facing surfaces and
+ * across the lower part of the mesh. `strength` (default `0.2`, capped at `0.65`) is the largest fraction of
+ * brightness removed. Existing colours are multiplied and alpha is kept; a mesh without colours starts from
+ * white. Returns `src` itself when `strength` is `0` or less; otherwise the result shares its geometry arrays
+ * with `src`.
+ *
+ * @example
+ * import { bakeMeshCavityAO, paintMeshColors, sculptStylizedHeadMesh } from "@aura3d/engine/sculpt";
+ *
+ * const head = paintMeshColors(sculptStylizedHeadMesh(0.11), "#d8a080");
+ * const shaded = bakeMeshCavityAO(head, 0.3); // darker under the chin and brow
  */
 export function bakeMeshCavityAO(src: RawMesh, strength = 0.2): RawMesh {
   const vCount = Math.floor(src.positions.length / 3);
@@ -196,9 +237,16 @@ export function bakeMeshCavityAO(src: RawMesh, strength = 0.2): RawMesh {
 }
 
 /**
- * Position-welded Loop-style smooth triangle subdivision (`iterations` clamped to `1..3`).
- * Turns low-poly cages into smooth organic heads, bodies, creatures, helmets, fairings, and foliage
- * while preserving UV/color seams and open boundary rims.
+ * Splits every triangle into four and rounds the surface, `iterations` times (default `1`, clamped to `0..3`,
+ * so the triangle count grows by up to 64 times). Vertices at the same position move together, so UV and
+ * colour seams stay closed. `smoothWeight` (default `0.56`, `0..1`) sets how far vertices move toward the
+ * smooth limit; `0` only adds triangles. Returns `src` itself when `iterations` is below `1`.
+ *
+ * @example
+ * import { bevelBoxMesh, subdivideSmoothMesh } from "@aura3d/engine/sculpt";
+ *
+ * const cage = bevelBoxMesh(1, 1, 1, 0); // 12 triangles
+ * const pillow = subdivideSmoothMesh(cage, 2); // 192 triangles, rounded
  */
 export function subdivideSmoothMesh(src: RawMesh, iterations = 1, smoothWeight = 0.56): RawMesh {
   const passes = Math.max(0, Math.min(3, Math.floor(iterations)));
@@ -411,7 +459,18 @@ export function subdivideSmoothMesh(src: RawMesh, iterations = 1, smoothWeight =
   return cur;
 }
 
-/** Recomputes smooth position-welded area-weighted vertex normals on `src`. */
+/**
+ * Returns a copy of the mesh with new smooth normals. Each normal is the area-weighted average of the faces
+ * around its vertex, and vertices at the same position (within about 0.0001 units) get the same normal, so
+ * duplicated seam vertices no longer show a shading break. Positions, UVs, colours and indices are copied
+ * unchanged.
+ *
+ * @example
+ * import { bevelBoxMesh, recomputeSmoothWeldedNormals } from "@aura3d/engine/sculpt";
+ *
+ * const box = bevelBoxMesh(1, 1, 1, 0); // flat faces: each corner has three separate normals
+ * const rounded = recomputeSmoothWeldedNormals(box); // one averaged normal per corner
+ */
 export function recomputeSmoothWeldedNormals(src: RawMesh): RawMesh {
   const vCount = Math.floor(src.positions.length / 3);
   if (vCount === 0 || src.indices.length < 3) return src;
@@ -465,8 +524,16 @@ export function recomputeSmoothWeldedNormals(src: RawMesh): RawMesh {
 }
 
 /**
- * Volume-preserving Taubin (`lambda` shrink + `mu` inflate) surface fairing across welded vertices.
- * Eliminates concentric subdivision ripples, lathe ring ridges, and polygon creases without shrinking silhouettes.
+ * Smooths bumps and ridges out of a mesh while keeping its overall size. Each of the `iterations` passes
+ * (default `4`, clamped to `0..20`) moves every vertex toward the average of its neighbours by `lambda`, then
+ * back out by `mu`, which should be negative and slightly larger in size than `lambda`. Open boundary edges
+ * stay fixed, and normals are recomputed. Returns `src` itself for `0` iterations or fewer than four vertices.
+ *
+ * @example
+ * import { icosphereSmoothMesh, taubinSmoothMesh } from "@aura3d/engine/sculpt";
+ *
+ * const lumpy = icosphereSmoothMesh(1, 2, 0.2, 4);
+ * const river = taubinSmoothMesh(lumpy, 8); // same overall size, softer surface
  */
 export function taubinSmoothMesh(
   src: RawMesh,

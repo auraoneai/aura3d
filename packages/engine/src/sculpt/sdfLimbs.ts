@@ -18,15 +18,29 @@ import {
   type V3
 } from "./proceduralKernel.js";
 
+/**
+ * One bone of an SDF limb chain: a tapered segment from `a` to `b`. Consecutive segments usually share an end
+ * point, and the chain's `blend` rounds the joint between them.
+ */
 export interface SdfLimbCapsule {
+  /** Start point of the segment, in mesh units. */
   readonly a: V3;
+  /** End point of the segment, in mesh units. */
   readonly b: V3;
+  /** Radius at `a`. */
   readonly ra: number;
+  /** Radius at `b`. */
   readonly rb: number;
+  /** Caller-chosen number naming this part (for example `0` sleeve, `1` skin), reported by `limbChainTagger`. */
   readonly tag: number;
 }
 
+/**
+ * A mitten-shaped hand added to the end of a limb chain: a palm, a curled block of fingers and a thumb. It
+ * is sized from the wrist `radius` and reaches about 2.4 radii beyond the wrist along `dir`.
+ */
 export interface SdfMittenHand {
+  /** Wrist position, normally the end point of the last forearm segment. */
   readonly wrist: V3;
   /** Direction the hand extends (usually elbow -> wrist). */
   readonly dir: V3;
@@ -36,16 +50,42 @@ export interface SdfMittenHand {
   readonly radius: number;
   /** Which local side (+/- along `dir x palm`) the thumb sits on. */
   readonly thumbSide: 1 | -1;
+  /** Caller-chosen number naming the hand, reported by `limbChainTagger`. */
   readonly tag: number;
 }
 
+/**
+ * A whole limb described as tapered segments plus optional mitten hands, sculpted as one closed surface by
+ * `sculptSdfLimbChainMesh`. Coordinates are in the mesh's local units.
+ *
+ * @example
+ * import { sculptSdfLimbChainMesh, type SdfLimbChain } from "@aura3d/engine/sculpt";
+ *
+ * // Upper arm (tag 0), forearm (tag 1) and a hand (tag 2).
+ * const arm: SdfLimbChain = {
+ *   capsules: [
+ *     { a: [0, 1.4, 0], b: [0.05, 1.12, 0.02], ra: 0.07, rb: 0.055, tag: 0 },
+ *     { a: [0.05, 1.12, 0.02], b: [0.08, 0.86, 0.08], ra: 0.055, rb: 0.042, tag: 1 }
+ *   ],
+ *   hands: [{ wrist: [0.08, 0.86, 0.08], dir: [0.1, -1, 0.2], palm: [-1, 0, 0], radius: 0.042, thumbSide: 1, tag: 2 }],
+ *   blend: 0.03,
+ *   cell: 0.02
+ * };
+ * const mesh = sculptSdfLimbChainMesh(arm);
+ */
 export interface SdfLimbChain {
+  /** The limb's segments, in order from the body outward. */
   readonly capsules: readonly SdfLimbCapsule[];
+  /** Mitten hands blended onto the chain. Default: none. */
   readonly hands?: readonly SdfMittenHand[];
-  /** Smooth-union radius at joints. */
+  /** Smooth-union radius at joints, in mesh units. Larger values give fatter, rounder joints. */
   readonly blend: number;
-  /** Target grid cell size (world units). */
+  /**
+   * Target grid cell size in mesh units. Each axis uses between 10 and 56 cells, so a long chain is sampled
+   * more coarsely than `cell` asks for.
+   */
   readonly cell: number;
+  /** Smoothing passes applied to the extracted surface. Default `6`; values below `7` behave as `7`. */
   readonly taubinIterations?: number;
 }
 
@@ -134,7 +174,26 @@ function chainBounds(chain: SdfLimbChain): { min: V3; max: V3 } {
   return { min: [min[0]!, min[1]!, min[2]!], max: [max[0]!, max[1]!, max[2]!] };
 }
 
-/** Sculpts the whole chain as one watertight smooth surface. */
+/**
+ * Sculpts a limb chain as one closed, smooth surface: its segments and hands are blended into a single
+ * implicit shape, so joints have no seam or gap. The grid is sized from the chain's extent and `cell`, and
+ * the work is done once per call, so cache the result. A chain with no segments and no hands returns an
+ * empty mesh.
+ *
+ * @example
+ * import { mergeRawMeshes, sculptSdfLimbChainMesh } from "@aura3d/engine/sculpt";
+ *
+ * // A leg: thigh then shin, sharing the knee point.
+ * const leg = sculptSdfLimbChainMesh({
+ *   capsules: [
+ *     { a: [0.1, 0.9, 0], b: [0.1, 0.5, 0.03], ra: 0.09, rb: 0.065, tag: 0 },
+ *     { a: [0.1, 0.5, 0.03], b: [0.1, 0.08, 0], ra: 0.065, rb: 0.045, tag: 1 }
+ *   ],
+ *   blend: 0.04,
+ *   cell: 0.025
+ * });
+ * const legGeometry = mergeRawMeshes([leg]);
+ */
 export function sculptSdfLimbChainMesh(chain: SdfLimbChain): RawMesh {
   const frames = (chain.hands ?? []).map(handFrame);
   const { min, max } = chainBounds(chain);
@@ -153,13 +212,50 @@ export function sculptSdfLimbChainMesh(chain: SdfLimbChain): RawMesh {
   });
 }
 
-/** Returns a nearest-sub-part classifier for painting or splitting a sculpted chain. */
+/**
+ * Returns a function that maps a point to the `tag` of the chain part nearest to it. Use it to paint or split
+ * a mesh made from the same chain. With no segments and no hands it always returns `0`.
+ *
+ * @example
+ * import { limbChainTagger, paintMeshColors, sculptSdfLimbChainMesh, type SdfLimbChain } from "@aura3d/engine/sculpt";
+ *
+ * const leg: SdfLimbChain = {
+ *   capsules: [
+ *     { a: [0, 0.9, 0], b: [0, 0.5, 0], ra: 0.09, rb: 0.065, tag: 0 },
+ *     { a: [0, 0.5, 0], b: [0, 0.08, 0], ra: 0.065, rb: 0.045, tag: 1 }
+ *   ],
+ *   blend: 0.04,
+ *   cell: 0.025
+ * };
+ * const tagAt = limbChainTagger(leg);
+ * // Shorts on the thigh (tag 0), skin on the shin (tag 1).
+ * const painted = paintMeshColors(sculptSdfLimbChainMesh(leg), (pos) => (tagAt(pos) === 0 ? [0.1, 0.2, 0.5] : [0.85, 0.63, 0.5]));
+ */
 export function limbChainTagger(chain: SdfLimbChain): (p: V3) => number {
   const frames = (chain.hands ?? []).map(handFrame);
   return (p) => chainEval(chain, frames, p).tag;
 }
 
-/** Splits a mesh into per-tag sub-meshes by triangle centroid (keeps shared normals, so shading stays continuous). */
+/**
+ * Splits a mesh into one sub-mesh per tag, so each can take its own material. Each triangle goes to the tag
+ * that `tagAt` returns for its centroid. Sub-meshes keep the original positions, normals and UVs, so shading
+ * stays continuous across the cut; vertex colours are not copied.
+ *
+ * @example
+ * import { limbChainTagger, sculptSdfLimbChainMesh, splitMeshByTag, type MultiMatSlot, type SdfLimbChain } from "@aura3d/engine/sculpt";
+ *
+ * const arm: SdfLimbChain = {
+ *   capsules: [
+ *     { a: [0, 1.4, 0], b: [0.05, 1.12, 0.02], ra: 0.07, rb: 0.055, tag: 0 },
+ *     { a: [0.05, 1.12, 0.02], b: [0.08, 0.86, 0.08], ra: 0.055, rb: 0.042, tag: 1 }
+ *   ],
+ *   blend: 0.03,
+ *   cell: 0.02
+ * };
+ * const parts = splitMeshByTag(sculptSdfLimbChainMesh(arm), limbChainTagger(arm));
+ * // Use each tag as the material index: 0 sleeve, 1 skin.
+ * const slots: MultiMatSlot[] = [...parts].map(([tag, mesh]) => ({ mesh, materialIndex: tag }));
+ */
 export function splitMeshByTag(mesh: RawMesh, tagAt: (p: V3) => number): Map<number, RawMesh> {
   const buckets = new Map<number, { positions: number[]; normals: number[]; uvs: number[]; indices: number[]; remap: Map<number, number> }>();
   const P = mesh.positions;
@@ -202,8 +298,17 @@ export function splitMeshByTag(mesh: RawMesh, tagAt: (p: V3) => number): Map<num
 }
 
 /**
- * Averages per-vertex colours with their one-ring neighbours `passes` times. Turns the stair-stepped boundary of a
- * hard per-vertex paint switch into a clean, anti-aliased seam without touching geometry.
+ * Blurs vertex colours across the surface: each pass (default `2`) replaces a vertex colour with half itself
+ * and half the average of the vertices it shares a triangle with. This softens the jagged edge left by
+ * painting each vertex one of two colours. Geometry is untouched and its arrays are shared with the input;
+ * a mesh without colours, or `passes` of `0`, is returned as is.
+ *
+ * @example
+ * import { icosphereSmoothMesh, paintMeshColors, smoothVertexColors } from "@aura3d/engine/sculpt";
+ *
+ * // A two-tone ball: red above the equator, blue below, with a soft band between.
+ * const twoTone = paintMeshColors(icosphereSmoothMesh(0.5, 2, 0), (pos) => (pos[1] > 0 ? [0.8, 0.1, 0.1] : [0.1, 0.2, 0.8]));
+ * const blended = smoothVertexColors(twoTone, 3);
  */
 export function smoothVertexColors(mesh: RawMesh, passes = 2): RawMesh {
   if (!mesh.colors || passes <= 0) return mesh;
@@ -234,7 +339,26 @@ export function smoothVertexColors(mesh: RawMesh, passes = 2): RawMesh {
   return { ...mesh, colors: cur };
 }
 
-/** Sculpts a limb chain and vertex-paints each sub-part (`hexByTag[tag]`) with softened seams. */
+/**
+ * Sculpts a limb chain and paints each part with the hex colour listed for its tag, then softens the colour
+ * seams with `seamPasses` passes (default `2`) of `smoothVertexColors`. A tag missing from `hexByTag` takes
+ * the colour of the first segment's tag, or mid grey when that is missing too. Draw the result with a white
+ * material so the painted colours are not tinted.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { mergeRawMeshes, sculptPaintedLimbChain } from "@aura3d/engine/sculpt";
+ *
+ * const arm = sculptPaintedLimbChain({
+ *   capsules: [
+ *     { a: [0, 1.4, 0], b: [0.05, 1.12, 0.02], ra: 0.07, rb: 0.055, tag: 0 },
+ *     { a: [0.05, 1.12, 0.02], b: [0.08, 0.86, 0.08], ra: 0.055, rb: 0.042, tag: 1 }
+ *   ],
+ *   blend: 0.03,
+ *   cell: 0.02
+ * }, { 0: "#3060a0", 1: "#d8a080" });
+ * const node = geometry.custom(mergeRawMeshes([arm]), { material: material.pbr({ color: "#ffffff", roughness: 0.7 }) });
+ */
 export function sculptPaintedLimbChain(
   chain: SdfLimbChain,
   hexByTag: Readonly<Record<number, string>>,
