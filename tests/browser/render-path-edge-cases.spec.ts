@@ -192,10 +192,7 @@ test.describe("render path edge cases (software WebGL2)", () => {
     const context = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
     const page = await context.newPage();
     const watched = watch(page);
-    // The default plain look currently keeps a bare scene on the HDR path, so this test opts out of it to start on the
-    // direct path, which is the switch it exists to prove. Remove `a3d-plain-look=0` once the plain look itself runs on
-    // the direct path (parity step 3, frame cost); asserting "hdr-msaa" here instead would hide that cost.
-    await open(page, server.origin, "scene=cube&quality=auto&a3d-plain-look=0");
+    await open(page, server.origin, "scene=cube&quality=auto");
     await step(page);
     const direct = await renderPath(page);
     const timing = await page.evaluate(`(async () => {
