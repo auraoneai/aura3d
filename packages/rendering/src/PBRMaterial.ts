@@ -149,6 +149,22 @@ export interface PBRProceduralEnvironmentMapOptions {
   readonly specularIntensity: number;
 }
 
+/**
+ * A physically based material without texture maps: `baseColor` (RGBA, white by default), `metallic`
+ * (default 0) and `roughness` (default 0.5), each 0..1, plus emission and the glTF extension terms
+ * (clearcoat, transmission, sheen, iridescence, anisotropy). The geometry needs `position` and `normal`
+ * attributes. A value outside its range throws a `RangeError`, in the constructor and in the setters.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, PBRMaterial } from "@aura3d/engine/renderer";
+ *
+ * const gold = new PBRMaterial({ baseColor: [1, 0.77, 0.34, 1], metallic: 1, roughness: 0.25 });
+ * const item = { geometry: Geometry.uvSphere(0.5), material: gold };
+ * gold.roughness = 0.6; // duller on the next frame
+ * console.log(item.material.metallic, item.material.roughness); // 1 0.6
+ * ```
+ */
 export class PBRMaterial extends Material {
   private readonly prd04Options: PBRMaterialOptions;
 
