@@ -177,7 +177,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` `loadCube` |
 | `TextureHandle` | class |  |
 | `timeline` | namespace | `loop` `once` |
-| `tsl` | namespace | `positionLocal` `positionWorld` `normalLocal` `normalWorld` `time` `cameraPosition` `uv` `uniform` `uniformArray` `texture` `color` `float` `int` `bool` `vec2` `vec3` `vec4` `add` `sub` `mul` `div` `mod` `pow` `min` (+41) |
+| `tsl` | namespace | `compile` `evaluate` `supportedNames` `asin` `acos` `atan` `sinh` `cosh` `tanh` `asinh` `acosh` `atanh` `exp2` `log2` `inverseSqrt` `trunc` `round` `degrees` `radians` `cbrt` `reciprocal` `pow2` `pow3` `pow4` (+89) |
 | `ui` | namespace | `root` `text` `button` `html` `setText` `setPressed` `onClick` `range` `onInput` `scoreCounter` `powerMeter` `slider` `resetButton` `hoverReadout` `toggle` |
 | `water` | namespace | `surface` `buoyancy` |
 | `weather` | namespace | `precipitation` `wetGround` `lightning` |
