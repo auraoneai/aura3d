@@ -17,6 +17,8 @@ interface CaseResult {
   readonly drawCalls: number;
   readonly errors: readonly string[];
   readonly warnings: readonly string[];
+  /** Shader programs the renderer could not build or run for this frame (stage and message). */
+  readonly shaderFailures: readonly string[];
   /** Named probe points, each the mean of a 5x5 block. */
   readonly probes: Readonly<Record<string, Rgba>>;
   /** Share of pixels in the central 60% whose red channel exceeds the green channel by more than 60. */
@@ -47,6 +49,23 @@ const RED = "#ff0000";
 const GREEN = "#00ff00";
 const BLUE = "#0000ff";
 const WHITE = "#ffffff";
+
+/**
+ * A custom shader that paints opaque red, with a WGSL twin so it also runs on the WebGPU back end. The WGSL vertex
+ * stage remaps clip depth from -1..1 to WebGPU's 0..1 itself, as the shipped custom shaders do: the engine's default
+ * WGSL vertex stage does not, so geometry in the near half of the depth range is clipped with it.
+ */
+const CUSTOM_RED = {
+  glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(1.0, 0.0, 0.0, 1.0); }" },
+  wgsl: {
+    vertex: `override a3dZeroToOneProjection: bool = false;
+@vertex fn vs_main(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
+  let clip = aura.u_modelViewProjection * vec4<f32>(position, 1.0);
+  return vec4<f32>(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+}`,
+    fragment: "@fragment fn fs_main() -> @location(0) vec4<f32> { return vec4<f32>(1.0, 0.0, 0.0, 1.0); }"
+  }
+} as const;
 
 const base = (): AuraSceneBuilder => scene()
   .background("#000000")
@@ -110,10 +129,13 @@ const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuil
   // side: a box seen from outside. "back" draws its inner faces: the far wall, lit differently from the near one.
   { id: "side-front-box", build: () => base().add(primitives.box({ name: "box", size: [1, 1, 1], material: flat(RED, { side: "front" }) })).add(quad("inner-green", flat(GREEN), 0, 0.5)) },
   { id: "side-back-box", build: () => base().add(primitives.box({ name: "box", size: [1, 1, 1], material: flat(RED, { side: "back" }) })).add(quad("inner-green", flat(GREEN), 0, 0.5)) },
-  // material.custom carries the same options: a custom shader that paints red, with depthFunc "always".
+  // material.custom carries the same options. Control: a custom shader that paints red, drawn far, loses the
+  // depth test in the middle. With depthFunc "always" the same shader covers the nearer green quad.
+  { id: "custom-depth-default", build: () => base()
+    .add(quad("far-red", material.custom({ ...CUSTOM_RED }), 0, 1.2, { renderOrder: 2 }))
+    .add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) },
   { id: "custom-depth-func-always", build: () => base()
-    .add(quad("far-red", material.custom({ glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(1.0, 0.0, 0.0, 1.0); }" },
-      wgsl: { fragment: "@fragment fn fs_main() -> @location(0) vec4f { return vec4f(1.0, 0.0, 0.0, 1.0); }" }, depthFunc: "always" }), 0, 1.2, { renderOrder: 2 }))
+    .add(quad("far-red", material.custom({ ...CUSTOM_RED, depthFunc: "always" }), 0, 1.2, { renderOrder: 2 }))
     .add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) }
 ];
 
@@ -183,6 +205,7 @@ async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
       drawCalls: diagnostics.drawCalls,
       errors: [...diagnostics.errors],
       warnings: [...diagnostics.warnings],
+      shaderFailures: (diagnostics.shaderFailures ?? []).map((failure) => JSON.stringify(failure).slice(0, 600)),
       probes: {
         center: probe(frame, 0.5, 0.5),
         // Inside the 1.2 quad and outside the 0.7 quad (the view spans 2 units).
@@ -215,7 +238,7 @@ async function main(): Promise<void> {
       // One case that cannot mount must not hide the results of the others.
       const zero: Rgba = [0, 0, 0, 0];
       cases.push({
-        id: entry.id, backend: requested, drawCalls: 0, errors: [], warnings: [], probes: { center: zero, ring: zero, outer: zero, boxWall: zero, corner: zero },
+        id: entry.id, backend: requested, drawCalls: 0, errors: [], warnings: [], shaderFailures: [], probes: { center: zero, ring: zero, outer: zero, boxWall: zero, corner: zero },
         redShare: 0, width: 0, height: 0, dataUrl: "", failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error)
       });
     }
