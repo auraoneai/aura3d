@@ -1289,6 +1289,8 @@ export type { ProjectedDecalBox, ProjectedDecalRaycastOptions, ProjectedDecalTri
 // T5.3: "./SpriteGeometry.js" names had no importers — removed from the barrel.
 // T5.3: "./Raycaster.js" names had no importers — removed from the barrel.
 export { CubeCameraReflectionCapture } from "./ReflectionProbe.js";
+export { createCubeCamera } from "./CubeCamera.js";
+export type { CubeCamera, CubeCameraOptions } from "./CubeCamera.js";
 export { createReflectionSurface } from "./ReflectionSurfaces.js";
 // T5.3: "./RenderQueue.js" names had no importers — removed from the barrel.
 // T5.3: "./RenderState.js" names had no importers — removed from the barrel.

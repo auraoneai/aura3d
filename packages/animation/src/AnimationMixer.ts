@@ -9,7 +9,7 @@ import { additiveContributionValue, blendBaseValue } from "./pose/blendKernels.j
 import { poseMixerBlendEnabled } from "./pose/poseMixerFlags.js";
 import { isClipAdditive } from "./pose/makeClipAdditive.js";
 import { actionOwnership, type AnimationActionRoot } from "./actionOwnership.js";
-import { PropertyBinding, type AnimationObjectGroupLike, type PropertyBindingLike, type PropertyBindingNode } from "./PropertyBinding.js";
+import { PropertyBinding, parseTrackName, type AnimationObjectGroupLike, type PropertyBindingLike, type PropertyBindingNode } from "./PropertyBinding.js";
 import type { AnimationBlendMode } from "./AnimationAction.js";
 
 export type { AnimationActionRoot } from "./actionOwnership.js";
@@ -355,7 +355,7 @@ export class AnimationMixer {
       for (const [path, accumulator] of accumulators) {
         let entry = bindings.get(path);
         if (!entry) {
-          entry = { binding: PropertyBinding.create(root as PropertyBindingNode | AnimationObjectGroupLike, path), original: undefined, active: false };
+          entry = { binding: resolveRootBinding(root as PropertyBindingNode | AnimationObjectGroupLike, path), original: undefined, active: false };
           bindings.set(path, entry);
         }
         if (!entry.active) {
@@ -1165,6 +1165,62 @@ function finalizeTargetBlend(accumulator: TargetAccumulator): AnimationValue {
     return base;
   }
   return applyAdditive(accumulator.type, base, accumulator.additive);
+}
+
+/** glTF track property names and the scene-node properties they mean. */
+const PROPERTY_ALIASES: Readonly<Record<string, string>> = { translation: "position", rotation: "quaternion", weights: "morphTargetInfluences" };
+
+/**
+ * Finds the property a track drives under a root. Tried in order, the first that resolves wins:
+ * the track name as written; the same with a glTF property name mapped to the scene-node property
+ * (`translation` to `position`, `rotation` to `quaternion`, `weights` to `morphTargetInfluences`);
+ * then both again with everything before the last `.` taken as the literal node name, for names
+ * that contain a path delimiter such as `mixamorig:Hips`.
+ */
+function resolveRootBinding(root: PropertyBindingNode | AnimationObjectGroupLike, path: string): PropertyBindingLike {
+  const standard = PropertyBinding.create(root, path);
+  if ("isAnimationObjectGroup" in root && root.isAnimationObjectGroup) return standard;
+  const node = root as PropertyBindingNode;
+  const resolves = (binding: PropertyBindingLike): boolean => {
+    try { return binding.getValue() !== undefined; } catch { return false; }
+  };
+  if (resolves(standard)) return standard;
+  const attempts: (() => PropertyBindingLike | undefined)[] = [];
+  const withAlias = (base: PropertyBindingNode, track: string): PropertyBindingLike | undefined => {
+    const parsed = parseTrackName(track);
+    const alias = PROPERTY_ALIASES[parsed.propertyName];
+    return alias === undefined || parsed.objectName !== undefined ? undefined : new PropertyBinding(base, track, { ...parsed, propertyName: alias });
+  };
+  attempts.push(() => withAlias(node, path));
+  const lastDot = path.lastIndexOf(".");
+  if (lastDot > 0) {
+    const literalName = path.slice(0, lastDot);
+    const property = `.${path.slice(lastDot + 1)}`;
+    const literal = findNodeByExactName(node, literalName);
+    if (literal) {
+      attempts.push(() => new PropertyBinding(literal, property));
+      attempts.push(() => withAlias(literal, property));
+    }
+  }
+  for (const attempt of attempts) {
+    let candidate: PropertyBindingLike | undefined;
+    try { candidate = attempt(); } catch { candidate = undefined; }
+    if (candidate && resolves(candidate)) return candidate;
+  }
+  return standard;
+}
+
+function findNodeByExactName(root: PropertyBindingNode, name: string): PropertyBindingNode | undefined {
+  const pending: PropertyBindingNode[] = [root, ...(root.skeleton?.bones ?? [])];
+  const seen = new Set<PropertyBindingNode>();
+  while (pending.length) {
+    const candidate = pending.pop()!;
+    if (seen.has(candidate)) continue;
+    seen.add(candidate);
+    if (candidate.name === name) return candidate;
+    for (const child of candidate.children ?? []) pending.push(child);
+  }
+  return undefined;
 }
 
 /**

@@ -15,8 +15,9 @@ function unit(v: Readonly<Vec3>, what: string): Vec3 {
 /**
  * A perspective camera whose projection matrix was set by {@link frameCorners}. It keeps that
  * matrix when the camera matrices are recomputed, for example after the camera moves.
+ * @internal
  */
-class CornerFramedPerspectiveCamera extends PerspectiveCamera {
+export class CornerFramedPerspectiveCamera extends PerspectiveCamera {
   /** Left, right, bottom and top of the near-plane window, in camera space. */
   framedWindow: readonly [number, number, number, number] | undefined;
 

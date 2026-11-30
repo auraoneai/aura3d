@@ -32,6 +32,12 @@ mixer.update(1);   // door.angle === 90 and stays there
 weight, loop mode and time persist. `mixer.existingAction(clip)` returns it without creating one.
 A clip can also be named: `mixer.clipAction("open")` looks the name up in `root.animations`.
 
+The root can be a scene node from `@aura3d/scene`, and clips loaded from glTF play on it as they
+are: `translation`, `rotation` and `weights` tracks drive the node's `position`, `quaternion` and
+`morphTargetInfluences`, and node names that contain `:` or `/` (`mixamorig:Hips`) are found by
+their full name. Tracks that match nothing under the root are listed in
+`mixer.snapshot().applyErrors`.
+
 A mixer without a `root` still works as before: it reports values through `mixer.getValue(target)`
 and the `setAnimationValue` callback of its target.
 
@@ -421,6 +427,97 @@ lens.updateCameraMatrices();
 Film gauge, focal length, lens shift and view offsets are unchanged: `getFilmWidth()`,
 `getFilmHeight()`, `getFocalLength()`, `setFocalLength(mm)`, `setViewOffset(...)`,
 `clearViewOffset()`. The orthographic camera already had `zoom`.
+
+### Several cameras in one picture
+
+`createArrayCamera` takes cameras and the fraction of the picture each one fills (origin
+bottom-left) and turns them into pixel views for the renderer: split screen, picture-in-picture,
+a grid of viewpoints. Each camera gets the aspect of its own rectangle.
+
+```ts
+import { createArrayCamera, PerspectiveCamera } from "@aura3d/scene";
+
+const overview = new PerspectiveCamera();
+const closeUp = new PerspectiveCamera();
+overview.transform.setPosition(0, 6, 12);
+closeUp.transform.setPosition(0, 1, 3);
+
+const split = createArrayCamera([
+  { id: "overview", camera: overview, viewport: { x: 0, y: 0, width: 1, height: 1 } },
+  { id: "close-up", camera: closeUp, viewport: { x: 0.7, y: 0.7, width: 0.3, height: 0.3 } } // inset, top right
+]);
+
+stereoRenderer.render({ source: stereoItems, views: split.views(960, 540) });
+```
+
+`split.cameras` is a plain list: add, remove or replace entries and call `views(...)` again.
+Later views are drawn over earlier ones where they overlap. In a declarative scene,
+`cameras.array({ cameras: [...] })` from `@aura3d/engine` does the same for scene cameras.
+
+### Cube camera
+
+`createCubeCamera` puts six cameras at one point, looking along the six axes with a 90 degree
+lens, and renders the scene into the faces of a cube texture. Use it as live surroundings for a
+reflective object.
+
+```ts
+import { createCubeCamera } from "@aura3d/rendering";
+
+declare const mirrorBall: RenderItem;
+
+const probe = createCubeCamera(stereoRenderer, { position: [0, 1, 0], resolution: 256, near: 0.1, far: 100 });
+
+probe.update(stereoItems);          // six renders; leave the reflecting object out of the list
+stereoRenderer.render({
+  renderItems: [mirrorBall, ...stereoItems],
+  environmentLighting: probe.environmentLighting,
+  cameraPolicy: "auto-frame"
+});
+
+probe.position = [2, 1, 0];         // move it, then update again
+probe.update(stereoItems);
+probe.texture;                      // the cube texture, six faces in the order +X -X +Y -Y +Z -Z
+probe.renderTargets;                // the six face targets
+probe.dispose();
+```
+
+`update` returns how many faces changed since the last capture, so a static scene can skip
+re-rendering its reflections. In a declarative scene, `cameras.cube({ name, resolution })` from
+`@aura3d/engine` with `envMap: { cubeCamera: name }` on a material does the same.
+
+### Stereo pair
+
+`createStereoCamera` gives a left and a right eye camera that follow one main camera. Objects at
+the focus distance land on the same spot in both pictures; nearer and farther objects shift in
+opposite directions.
+
+```ts
+import { createStereoCamera } from "@aura3d/scene";
+import { Renderer, type RenderItem } from "@aura3d/rendering";
+
+declare const stereoRenderer: Renderer;
+declare const stereoItems: readonly RenderItem[];
+
+const stereo = createStereoCamera({ eyeSeparation: 0.064, focus: 10 });
+stereo.update(camera);           // call again whenever the main camera moves
+
+// One frame, each eye in its own half of a 960 x 540 canvas.
+stereoRenderer.render({
+  source: stereoItems,
+  views: [
+    { id: "left", camera: stereo.left, viewport: { x: 0, y: 0, width: 480, height: 540 } },
+    { id: "right", camera: stereo.right, viewport: { x: 480, y: 0, width: 480, height: 540 } }
+  ]
+});
+```
+
+`stereo.eyeSeparation`, `stereo.focus` and `stereo.aspect` can be changed between updates. Leave
+`focus` out to use the main camera's own `camera.focus` (default 10). Set the main camera's
+aspect to the aspect of one eye's viewport, or keep the full canvas aspect and pass
+`aspect: 0.5` for a side-by-side layout.
+
+In a declarative scene, `cameras.stereo({ eyeSeparation, focus, layout })` from `@aura3d/engine`
+does the same for the scene camera.
 
 ### Frame a rectangle (portals, mirrors, screens)
 

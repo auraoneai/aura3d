@@ -11,6 +11,7 @@ import {
   type AnimationMixerFinishedEvent,
   type AnimationMixerLoopEvent
 } from "@aura3d/animation";
+import { Scene } from "@aura3d/scene";
 
 /** A one-track scalar clip that goes linearly from `from` to `to` over `duration` seconds. */
 function ramp(name: string, target: string, from: number, to: number, duration = 1): AnimationClip {
@@ -484,6 +485,45 @@ describe("AnimationMixer clipAction and caching", () => {
     expect(hips.rotation).toEqual([0, 1, 0, 0]);
     expect(mixer.snapshot().applyErrors.map(error => error.target).sort()).toEqual(["Spine.bend", "rig:Hips.twist"]);
     expect(mixer.snapshot().applyErrors[0]!.message).toMatch(/under the animation root/);
+  });
+
+  it("plays glTF-style tracks on a scene graph: translation, rotation and node names with a colon", () => {
+    const scene = new Scene();
+    const rig = scene.createGroup({ name: "rig" });
+    const hips = scene.createGroup({ name: "mixamorig:Hips" });
+    const arm = scene.createGroup({ name: "Arm" });
+    scene.root.addChild(rig);
+    rig.addChild(hips);
+    hips.addChild(arm);
+    const quarterTurn: [number, number, number, number] = [0, Math.SQRT1_2, 0, Math.SQRT1_2];
+    const clip = new AnimationClip({ name: "gltf", tracks: [
+      VectorKeyframeTrack("mixamorig:Hips.translation", [0, 1], [0, 0, 0, 2, 4, 6]),
+      new AnimationTrack({ target: "mixamorig:Hips.rotation", valueType: "quaternion", keyframes: [{ time: 0, value: [0, 0, 0, 1] }, { time: 1, value: quarterTurn }] }),
+      VectorKeyframeTrack("Arm.scale", [0, 1], [1, 1, 1, 3, 3, 3]),
+      VectorKeyframeTrack("Arm.translation", [0, 1], [0, 0, 0, 0, 1, 0])
+    ] });
+    const mixer = new AnimationMixer(undefined, { root: rig });
+    const action = mixer.clipAction(clip).setLoop("once").play();
+    action.clampWhenFinished = true;
+    mixer.update(1);
+    expect(mixer.snapshot().applyErrors).toEqual([]);
+    expect([...hips.transform.position]).toEqual([2, 4, 6]);
+    hips.transform.rotation.forEach((value, index) => expect(value).toBeCloseTo(quarterTurn[index]!, 12));
+    expect([...arm.transform.scale]).toEqual([3, 3, 3]);
+    // The scene node's cached matrices follow: the arm ends up where the animated hips put it.
+    scene.updateWorldTransforms();
+    expect(arm.transform.worldMatrix[12]).toBeCloseTo(2, 12);
+    expect(arm.transform.worldMatrix[13]).toBeCloseTo(5, 12);
+    expect(arm.transform.worldMatrix[14]).toBeCloseTo(6, 12);
+    // A plain object that really has a `rotation` property is still written as named.
+    const plain = { name: "p", rotation: [0, 0, 0, 1], quaternion: [9, 9, 9, 9] };
+    const second = new AnimationMixer(undefined, { root: plain });
+    second.clipAction(new AnimationClip({ name: "r", tracks: [
+      new AnimationTrack({ target: ".rotation", valueType: "quaternion", keyframes: [{ time: 0, value: quarterTurn }, { time: 1, value: quarterTurn }] })
+    ] })).play();
+    second.update(0.5);
+    plain.rotation.forEach((value, index) => expect(value).toBeCloseTo(quarterTurn[index]!, 12));
+    expect(plain.quaternion).toEqual([9, 9, 9, 9]);
   });
 
   it("looks a clip up by name in the root's animations", () => {

@@ -162,3 +162,29 @@ resetting a skeleton meant keeping a copy of every bone's rest transform.
 `verticalMax`, `heightSpeed`, `heightCoef`, `heightMin` and `heightMax`. `FlyControls` takes
 `rollSpeed`, `dragToLook` and `autoForward`. All default to the previous behaviour.
 
+## Stereo pair as cameras
+
+`createStereoCamera({ eyeSeparation, focus })` from `@aura3d/scene` returns `left` and `right` eye
+cameras with an `update(mainCamera)` call, for apps that drive the renderer themselves. The
+declarative `cameras.stereo(...)` node is unchanged. `PerspectiveCamera` has a `focus` distance
+(default 10), stored in a serialized scene only when it is not 10.
+
+## Array camera as cameras
+
+`createArrayCamera([{ camera, viewport }])` from `@aura3d/scene` holds several cameras with the
+fraction of the picture each fills, and `views(width, height)` gives the pixel views that
+`renderer.render({ source, views })` takes. The declarative `cameras.array(...)` node is unchanged.
+
+## Cube camera as an object
+
+`createCubeCamera(renderer, { position, resolution })` from `@aura3d/rendering` renders the
+surroundings into a cube texture on `update(items)` and exposes `texture`, `renderTargets` and
+`environmentLighting`. Before, this needed `CubeCameraReflectionCapture` plus a hand-written
+per-face render callback. The declarative `cameras.cube(...)` node is unchanged.
+
+## glTF clips play on a scene node
+
+A mixer with `{ root: sceneNode }` plays clips loaded from glTF without renaming their tracks:
+`translation`, `rotation` and `weights` are applied to the node's position, rotation and morph
+weights, and bone names such as `mixamorig:Hips` are matched by their full name.
+

@@ -20,6 +20,8 @@ export interface PerspectiveCameraOptions {
   viewOffset?: CameraViewOffset;
   /** Magnification of the picture: 2 shows half the width and height. Defaults to 1. */
   zoom?: number;
+  /** Distance to the subject, used by stereo pairs and depth of field. Defaults to 10. */
+  focus?: number;
 }
 
 /**
@@ -53,6 +55,15 @@ export class PerspectiveCamera extends Camera {
    * camera.updateCameraMatrices();
    */
   zoom: number;
+  /**
+   * Distance from the camera to the subject. It does not change the projection; a stereo pair
+   * uses it as the distance where both eyes line up, and depth of field as the sharp distance.
+   *
+   * @example
+   * camera.focus = 4;
+   * stereo.update(camera); // the two eyes now converge 4 units ahead
+   */
+  focus: number;
 
   constructor(options: PerspectiveCameraOptions = {}) {
     super(options.name ?? "PerspectiveCamera", options.id, options.depth, options.viewOffset);
@@ -64,6 +75,7 @@ export class PerspectiveCamera extends Camera {
     this.filmGauge = options.filmGauge ?? 35;
     this.filmOffset = options.filmOffset ?? 0;
     this.zoom = options.zoom ?? 1;
+    this.focus = options.focus ?? 10;
     this.updateCameraMatrices();
   }
 

@@ -38,12 +38,10 @@ test.describe("parity: rendered animation cross-fade", () => {
       const run = asset.animations.find((clip: any) => clip.name === "Run");
       if (!skin || !mesh || !walk || !run) throw new Error("soldier fixture did not import a skin, a skinned mesh and the Walk and Run clips");
 
-      // The mixer animates plain bone objects: one per skeleton bone, addressed by name. The rig's
-      // bones are called "mixamorig:Hips" and so on; in a track name the part before ":" is a
-      // hierarchy prefix, so the track "mixamorig:Hips.rotation" addresses the node "Hips".
+      // The mixer animates plain bone objects: one per skeleton bone, addressed by the names the
+      // clip uses ("mixamorig:Hips" and so on), with the clip's own translation / rotation / scale.
       const bones = skin.skeleton.bones.map((bone: any) => ({
-        name: bone.name.slice(bone.name.lastIndexOf(":") + 1),
-        translation: [...bone.translation], rotation: [...bone.rotation], scale: [...bone.scale]
+        name: bone.name, translation: [...bone.translation], rotation: [...bone.rotation], scale: [...bone.scale]
       }));
       const rig = { name: "soldier-rig", children: bones };
       const mixer = new AnimationMixer(undefined, { root: rig });
