@@ -975,6 +975,23 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
   lightBeam: (options: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.lightBeam", options, lightBeamMaterial),
+  /**
+   * An unlit material that takes its whole look from one "material capture" image: each pixel is coloured by
+   * looking up the surface normal, as seen from the camera, in `map`. Scene lights do not affect it. `map` is
+   * required (a texture handle or a typed texture asset; otherwise `TypeError`). `color` tints the result and
+   * `opacity` (0 to 1, else `RangeError`) fades it.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene, texture } from "@aura3d/engine";
+   *
+   * // A 2 x 2 stand-in for a real matcap image: four RGBA pixels.
+   * const pixels = new Uint8Array([255, 200, 160, 255, 200, 120, 90, 255, 120, 70, 60, 255, 40, 20, 20, 255]);
+   * const clayMatcap = texture.data({ width: 2, height: 2, data: pixels });
+   * const bust = primitives.sphere({ material: material.matcap({ map: clayMatcap, color: "#ffe9d6" }) });
+   * const world = scene().add(bust);
+   * ```
+   */
   matcap: (options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.matcap", options, matcapMaterial as (options?: AuraMatcapMaterialOptions) => AuraMaterialSpec, CARRY_DEPTH_WRITE),
   /** Linear view-depth grayscale; see AuraDepthPreviewMaterialOptions for supported paths and limits. */
@@ -983,14 +1000,62 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   /** View-space normal RGB preview; see AuraNormalMaterialOptions for supported paths and limits. */
   normal: (options: AuraNormalMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.normal", options, normalMaterial, CARRY_DEPTH_WRITE),
+  /**
+   * A debug material that paints each pixel by its world-space distance from `referencePosition` (default the
+   * world origin): black at `near` (default 0), white at `far` (default 100), clamped outside that range. It is
+   * unlit and opaque. `near` and `far` must be finite and non-negative with `far` greater, else `RangeError`.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * // Shade the floor by distance from a lamp at [0, 2, 0], fading to white 8 units away.
+   * const heat = material.distance({ referencePosition: [0, 2, 0], near: 0, far: 8 });
+   * const world = scene().add(primitives.plane({ size: [20, 20], material: heat }));
+   * ```
+   */
   distance: (options: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.distance", options, distanceMaterial, CARRY_DEPTH_WRITE),
+  /**
+   * A shadow catcher: the surface itself is invisible and only the shadow that falls on it is drawn, in `color`
+   * (default black) at `opacity` (default 1; 0 to 1, else `RangeError`). `light` picks whose shadow map it reads:
+   * `"directional"` (default), `"point"` or `"spot"`. The material is transparent and does not write depth.
+   *
+   * @example
+   * ```ts
+   * import { lights, material, primitives, scene } from "@aura3d/engine";
+   *
+   * // A model appears to stand on the page: only its shadow is drawn on the ground plane.
+   * const catcher = primitives.plane({ size: [10, 10], material: material.shadow({ opacity: 0.4 }) });
+   * const world = scene()
+   *   .add(lights.key())
+   *   .add(catcher)
+   *   .add(primitives.box({ position: [0, 0.5, 0] }));
+   * ```
+   */
   shadow: (options: AuraShadowMaterialOptions & AuraMaterialRenderOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.shadow", options, shadowMaterial),
   /** Node material from a persistent graph or the existing TSL expression API. */
   node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & AuraMaterialRenderOptions): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.node", options, nodeMaterial as (options?: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec),
 
+  /**
+   * The general lit material: `color`, `roughness` (0 mirror-like to 1 matte, default 0.55) and `metalness` (0 or
+   * 1 for most real surfaces, default 0; `metallic` is the same value). Defaults to a light grey (`#d7dee8`).
+   * Returns a plain spec for a node's `material` option. The three.js spelling `side: "double"` becomes
+   * `doubleSided: true`. An invalid colour throws `AuraColorParseError`.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const gold = material.pbr({ color: "#ffc857", metalness: 1, roughness: 0.25 });
+   * const plastic = material.pbr({ color: "#2f6fed", roughness: 0.4 });
+   * const world = scene()
+   *   .add(primitives.sphere({ position: [-0.7, 0.5, 0], material: gold }))
+   *   .add(primitives.sphere({ position: [0.7, 0.5, 0], material: plastic }));
+   * ```
+   */
   pbr: (rawOptions: AuraMaterialSpec = {}): AuraMaterialSpec => {
     // E3-06: three.js spellings (`transparent`, `side`) normalise to the canonical options; unsupported guesses are noted.
     const { options, notes: guessNotes } = normalizeThreeMaterialAliases("material.pbr", rawOptions);
@@ -1039,6 +1104,23 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
       ...(result.boundedWarnings.length > 0 ? { physicalWarnings: [...result.boundedWarnings] } : {})
     };
   },
+  /**
+   * A surface that glows in its own colour whatever the lighting. `emissive` defaults to `color`, and to cyan
+   * (`#38d6ff`) when neither is given; the base colour defaults to near-black so the glow dominates. Raise
+   * `emissiveIntensity` to make it brighter. It lights nothing else: add a light for that.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const screen = primitives.plane({
+   *   name: "screen",
+   *   size: [1.6, 0.9],
+   *   material: material.emissive({ color: "#22d3ee", emissiveIntensity: 1.5 })
+   * });
+   * const world = scene().add(screen);
+   * ```
+   */
   emissive: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     color: options.color ?? "#111827",
     emissive: options.emissive ?? options.color ?? "#38d6ff",
@@ -1047,6 +1129,19 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     metalness: options.metalness ?? options.metallic ?? 0,
     practical: options.practical ?? true
   }, options),
+  /**
+   * A polished metal: `metalness` 1, `roughness` 0.12, pale steel colour (`#dce6ee`), a thin clearcoat and
+   * stronger environment reflections (`envMapIntensity` 1.45). Metals show their surroundings, so give the scene
+   * an environment or lights to reflect. Every option overrides its default.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const copper = material.metal({ color: "#c87533", roughness: 0.3 });
+   * const world = scene().add(primitives.torus({ size: 2, material: copper }));
+   * ```
+   */
   metal: (rawOptions: AuraMaterialSpec = {}): AuraMaterialSpec => {
     const { options, notes } = normalizeThreeMaterialAliases("material.metal", rawOptions);
     return noteMaterialGuesses(noteUnrenderedOptions("material.metal", options, resolveMaterialSpecDefaults({
@@ -1059,12 +1154,42 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
       envMapIntensity: options.envMapIntensity ?? 1.45
     }, options)), notes);
   },
+  /**
+   * A matte, non-metallic dark surface: `roughness` 0.86, `metalness` 0, colour `#111317`. Every option overrides
+   * its default.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const tyre = primitives.torus({ name: "tyre", size: 1.2, params: { tube: 0.12 }, material: material.rubber() });
+   * const mat = primitives.plane({ size: [3, 3], material: material.rubber({ color: "#3b1d1d" }) });
+   * const world = scene().addMany([tyre, mat]);
+   * ```
+   */
   rubber: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     color: options.color ?? "#111317",
     roughness: options.roughness ?? 0.86,
     metallic: options.metallic ?? options.metalness ?? 0,
     metalness: options.metalness ?? options.metallic ?? 0
   }, options),
+  /**
+   * A see-through glass: `opacity` 0.24, `transmission` 1, `ior` 1.48, `thickness` 0.74, `roughness` 0.04, a full
+   * clearcoat and strong reflections. It is drawn blended (because `opacity` is below 1), so what is behind it shows
+   * through. `attenuationColor` defaults to `color` and tints light passing through.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const pane = primitives.box({ size: [2, 1.5, 0.05], position: [0, 0.75, 0], material: material.glass() });
+   * const green = primitives.sphere({
+   *   position: [1.5, 0.5, 0],
+   *   material: material.glass({ color: "#b6f0c8", opacity: 0.4 })
+   * });
+   * const world = scene().addMany([pane, green, primitives.box({ position: [0, 0.5, -1.5] })]);
+   * ```
+   */
   glass: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     color: options.color ?? "#d8f2ff",
     roughness: options.roughness ?? 0.04,
@@ -1080,6 +1205,18 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     attenuationDistance: options.attenuationDistance ?? 0.85,
     envMapIntensity: options.envMapIntensity ?? 1.85
   }, options),
+  /**
+   * A non-metallic surface under a glossy clear layer, like varnish or lacquer: `clearcoat` 1,
+   * `clearcoatRoughness` 0.04, base `roughness` 0.16, colour `#e8edf5`. Every option overrides its default.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const helmet = primitives.sphere({ position: [0, 0.5, 0], material: material.clearcoat({ color: "#1d4ed8" }) });
+   * const world = scene().add(helmet);
+   * ```
+   */
   clearcoat: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     color: options.color ?? "#e8edf5",
     roughness: options.roughness ?? 0.16,
@@ -1089,6 +1226,18 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     clearcoatRoughness: options.clearcoatRoughness ?? 0.04,
     envMapIntensity: options.envMapIntensity ?? 1.35
   }, options),
+  /**
+   * A strongly glowing surface for signs and tubes: `emissiveIntensity` 2.8 over a near-black base. `emissive`
+   * defaults to `color`, and to cyan (`#38d6ff`) when neither is given. Pair it with `effects.bloom` for a halo.
+   *
+   * @example
+   * ```ts
+   * import { effects, material, primitives, scene } from "@aura3d/engine";
+   *
+   * const tube = primitives.torus({ size: 1.5, position: [0, 1.5, 0], material: material.neon({ color: "#ff2bd6" }) });
+   * const world = scene().add(tube).add(effects.bloom());
+   * ```
+   */
   neon: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     color: options.color ?? "#0a1020",
     emissive: options.emissive ?? options.color ?? "#38d6ff",
@@ -1098,6 +1247,18 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     metalness: options.metalness ?? options.metallic ?? 0.04,
     practical: options.practical ?? true
   }, options),
+  /**
+   * A dark, glossy floor that mirrors the environment: `roughness` 0.12, `metalness` 0.35, `clearcoat` 0.7, colour
+   * `#05070d`. It reflects the environment map, not the objects standing on it.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const floor = primitives.plane({ name: "floor", size: [30, 30], material: material.reflectiveFloor() });
+   * const world = scene().add(floor).add(primitives.box({ position: [0, 0.5, 0] }));
+   * ```
+   */
   reflectiveFloor: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     color: options.color ?? "#05070d",
     roughness: options.roughness ?? 0.12,
@@ -1107,6 +1268,19 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     clearcoatRoughness: options.clearcoatRoughness ?? 0.08,
     envMapIntensity: options.envMapIntensity ?? 1.25
   }, options),
+  /**
+   * A glowing material for a sun sphere: yellow (`#ffd166`), `emissiveIntensity` 2.45, tagged `shader: "solar-sun"`.
+   * The tag and its `coreColor`, `rimColor` and `noiseStrength` fields are metadata that the solar scene checks read;
+   * they do not change how the surface is drawn, which is as an emissive PBR surface.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const sun = primitives.sphere({ name: "sun", size: 1.2, material: material.solarSun({ emissiveIntensity: 3 }) });
+   * const world = scene().add(sun);
+   * ```
+   */
   solarSun: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     name: options.name ?? "solar sun shader material",
     shader: "solar-sun",
@@ -1118,6 +1292,20 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     noiseStrength: options.noiseStrength ?? 0.18,
     roughness: options.roughness ?? 0.18
   }, options),
+  /**
+   * A translucent orange glow for a slightly larger sphere around a sun: `opacity` 0.36, `emissiveIntensity` 1.55,
+   * tagged `shader: "solar-corona"`. As with `material.solarSun`, the tag, `coreColor`, `rimColor`, `falloff` and
+   * `noiseStrength` are metadata and do not change the drawn surface.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const sun = primitives.sphere({ name: "sun", size: 1, material: material.solarSun() });
+   * const corona = primitives.sphere({ name: "corona", size: 1.6, material: material.solarCorona({ opacity: 0.25 }) });
+   * const world = scene().addMany([sun, corona]);
+   * ```
+   */
   solarCorona: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     name: options.name ?? "solar corona shader material",
     shader: "solar-corona",
@@ -1131,6 +1319,23 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     noiseStrength: options.noiseStrength ?? 0.14,
     roughness: options.roughness ?? 0.35
   }, options),
+  /**
+   * A cloth surface: very rough (0.92), non-metallic, with a soft `sheen` (0.45) at grazing angles, a weak
+   * environment response and a built-in woven normal pattern (replace it through `normal`). Colour `#d8dde6`.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const cushion = primitives.roundedBox({
+   *   size: [1, 0.3, 1],
+   *   position: [0, 0.15, 0],
+   *   params: { radius: 0.3 },
+   *   material: material.fabric({ color: "#7c3aed" })
+   * });
+   * const world = scene().add(cushion);
+   * ```
+   */
   fabric: (options: AuraMaterialSpec = {}): AuraMaterialSpec => resolveMaterialSpecDefaults({
     color: options.color ?? "#d8dde6",
     roughness: options.roughness ?? 0.92,
@@ -1141,6 +1346,19 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     sheen: options.sheen ?? 0.45,
     sheenRoughness: options.sheenRoughness ?? 0.78
   }, options),
+  /**
+   * A mirror-bright metal: `material.metal` with `roughness` 0.018, a near-white colour and `envMapIntensity` 2.
+   * It shows almost nothing but reflections, so it needs an environment to reflect.
+   *
+   * @example
+   * ```ts
+   * import { environments, material, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(environments.studio())
+   *   .add(primitives.sphere({ position: [0, 0.5, 0], material: material.chrome() }));
+   * ```
+   */
   chrome: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "chrome",
     color: options.color ?? "#f8fbff",
@@ -1151,6 +1369,18 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     clearcoatRoughness: options.clearcoatRoughness ?? 0.018,
     envMapIntensity: options.envMapIntensity ?? 2
   }, options, material.metal),
+  /**
+   * A metal with fine parallel scratches: `material.metal` with `roughness` 0.28, `anisotropy` 0.86 (highlights
+   * stretch across the grain) and a built-in brushed pattern in the `normal` and `roughnessMap` slots.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const panel = primitives.box({ size: [2, 1, 0.05], position: [0, 0.5, 0], material: material.brushedMetal() });
+   * const world = scene().add(panel);
+   * ```
+   */
   brushedMetal: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "brushed metal",
     color: options.color ?? "#d9e2ea",
@@ -1161,6 +1391,18 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     roughnessMap: options.roughnessMap ?? proceduralTexture("brushed-metal-anisotropy", { scale: 42, strength: 0.44, contrast: 0.64, direction: [1, 0, 0] }),
     envMapIntensity: options.envMapIntensity ?? 1.55
   }, options, material.metal),
+  /**
+   * A translucent, blurry glass: `material.glass` with `roughness` 0.42, `opacity` 0.46, `transmission` 0.72 and a
+   * fine scratch pattern in the `normal` slot.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const screen = primitives.box({ size: [2, 1.8, 0.04], position: [0, 0.9, 0], material: material.frostedGlass() });
+   * const world = scene().add(screen).add(primitives.sphere({ position: [0, 0.5, -1] }));
+   * ```
+   */
   frostedGlass: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "frosted glass",
     color: options.color ?? "#d8f7ff",
@@ -1171,6 +1413,18 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     normal: options.normal ?? proceduralTexture("plastic-micro-scratch", { scale: 24, strength: 0.24, contrast: 0.5 }),
     envMapIntensity: options.envMapIntensity ?? 1.28
   }, options, material.glass),
+  /**
+   * The clearest glass preset: `material.glass` with `roughness` 0.015, `opacity` 0.2, `ior` 1.5 and
+   * `envMapIntensity` 2.05.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const dome = primitives.sphere({ size: 2, position: [0, 1, 0], material: material.clearGlass() });
+   * const world = scene().add(dome).add(primitives.box({ size: 0.6, position: [0, 0.3, 0] }));
+   * ```
+   */
   clearGlass: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "clear glass",
     color: options.color ?? "#c8f4ff",
@@ -1219,6 +1473,22 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
       envMapIntensity: rest.envMapIntensity ?? 1.25
     }, rest, material.glass));
   },
+  /**
+   * A near-black, fully matte rubber: `material.rubber` with `roughness` 0.98, a grainy pattern in the `normal` and
+   * `roughnessMap` slots and almost no environment reflection (`envMapIntensity` 0.22).
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const grip = primitives.cylinder({
+   *   size: [0.3, 1.2, 0.3],
+   *   position: [0, 0.6, 0],
+   *   material: material.blackRubber()
+   * });
+   * const world = scene().add(grip);
+   * ```
+   */
   blackRubber: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "black rubber",
     color: options.color ?? "#0b0d11",
@@ -1227,6 +1497,20 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     roughnessMap: options.roughnessMap ?? proceduralTexture("rubber-roughness", { scale: 32, strength: 0.8, contrast: 0.86 }),
     envMapIntensity: options.envMapIntensity ?? 0.22
   }, options, material.rubber),
+  /**
+   * An unglazed clay look: `material.pbr` with `roughness` 0.94, no metal, a warm brown (`#b98f73`) and a weak
+   * environment response. Good for neutral "clay render" previews of a shape.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const clay = material.matteClay();
+   * const world = scene()
+   *   .add(primitives.torusKnot({ size: 0.4, position: [0, 1, 0], material: clay }))
+   *   .add(primitives.plane({ size: [8, 8], material: material.matteClay({ color: "#d9d2c5" }) }));
+   * ```
+   */
   matteClay: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "matte clay",
     color: options.color ?? "#b98f73",
@@ -1235,6 +1519,21 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     metalness: options.metalness ?? options.metallic ?? 0,
     envMapIntensity: options.envMapIntensity ?? 0.28
   }, options, material.pbr),
+  /**
+   * Glazed ceramic: `material.clearcoat` with an off-white base (`#f3f7fb`), `roughness` 0.22 and `clearcoat` 0.78.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const mug = primitives.cylinder({
+   *   size: [0.8, 1, 0.8],
+   *   position: [0, 0.5, 0],
+   *   material: material.ceramic({ color: "#fdf6e3" })
+   * });
+   * const world = scene().add(mug);
+   * ```
+   */
   ceramic: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "glazed ceramic",
     color: options.color ?? "#f3f7fb",
@@ -1243,6 +1542,22 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     clearcoatRoughness: options.clearcoatRoughness ?? 0.08,
     envMapIntensity: options.envMapIntensity ?? 1.18
   }, options, material.clearcoat),
+  /**
+   * The brightest glow preset: `material.emissive` with `emissiveIntensity` 3.4 and a magenta default
+   * (`#ff42c8`). `emissive` follows `color` unless you set it.
+   *
+   * @example
+   * ```ts
+   * import { effects, material, primitives, scene } from "@aura3d/engine";
+   *
+   * const orb = primitives.sphere({
+   *   size: 0.6,
+   *   position: [0, 1, 0],
+   *   material: material.glowingEmissive({ color: "#facc15" })
+   * });
+   * const world = scene().add(orb).add(effects.bloom());
+   * ```
+   */
   glowingEmissive: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "glowing emissive",
     color: options.color ?? "#ff42c8",
@@ -1251,6 +1566,22 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     roughness: options.roughness ?? 0.16,
     envMapIntensity: options.envMapIntensity ?? 0.3
   }, options, material.emissive),
+  /**
+   * Glossy painted bodywork: `material.clearcoat` with a red base (`#ef233c`), `roughness` 0.055, a hint of metal
+   * (0.04) and a very smooth clear layer (`clearcoatRoughness` 0.018).
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const body = primitives.roundedBox({
+   *   size: [2, 0.6, 1],
+   *   position: [0, 0.5, 0],
+   *   material: material.clearcoatPaint({ color: "#0ea5e9" })
+   * });
+   * const world = scene().add(body);
+   * ```
+   */
   clearcoatPaint: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "clearcoat paint",
     color: options.color ?? "#ef233c",
@@ -1261,6 +1592,20 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     clearcoatRoughness: options.clearcoatRoughness ?? 0.018,
     envMapIntensity: options.envMapIntensity ?? 1.62
   }, options, material.clearcoat),
+  /**
+   * A knitted shoe-upper fabric: `material.fabric` with a pale blue default (`#dbeafe`), `roughness` 0.88, `sheen`
+   * 0.34 and a tighter weave pattern.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const upper = primitives.capsule({ size: [0.5, 1.2, 0.5], material: material.sneakerMesh({ color: "#fca5a5" }) })
+   *   .rotate(0, 0, Math.PI / 2)
+   *   .position(0, 0.4, 0);
+   * const world = scene().add(upper);
+   * ```
+   */
   sneakerMesh: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "sneaker mesh",
     color: options.color ?? "#dbeafe",
@@ -1269,6 +1614,21 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     normal: options.normal ?? proceduralTexture("fabric-normal", { scale: 34, strength: 0.48, contrast: 0.72 }),
     envMapIntensity: options.envMapIntensity ?? 0.36
   }, options, material.fabric),
+  /**
+   * A shoe-sole rubber: `material.blackRubber` with a dark slate default (`#111827`) and `roughness` 0.93.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const sole = primitives.roundedBox({
+   *   size: [1.2, 0.15, 0.5],
+   *   position: [0, 0.075, 0],
+   *   material: material.sneakerRubber()
+   * });
+   * const world = scene().add(sole);
+   * ```
+   */
   sneakerRubber: (options: AuraMaterialSpec = {}): AuraMaterialSpec => presetFrom({
     name: options.name ?? "sneaker rubber",
     color: options.color ?? "#111827",
@@ -1340,6 +1700,26 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     roughness: options.roughness ?? 1,
     envMapIntensity: options.envMapIntensity ?? 0
   }, options, material.emissive),
+  /**
+   * Describes a built-in generated pattern for a texture slot, with no image file: `"fabric-normal"`,
+   * `"rubber-roughness"`, `"brushed-metal-anisotropy"` or `"plastic-micro-scratch"`. `scale` (default 1) is how many
+   * times the pattern repeats and `strength` (default 1) how pronounced it is. Returns a plain spec for the `normal`,
+   * `roughnessMap`, `metalnessMap`, `occlusionMap` and `emissiveMap` options; the pixels are generated when the scene
+   * compiles.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const weave = material.proceduralTexture("fabric-normal", { scale: 24, strength: 0.5 });
+   * const sofa = primitives.roundedBox({
+   *   size: [2, 0.8, 1],
+   *   position: [0, 0.4, 0],
+   *   material: material.pbr({ color: "#475569", roughness: 0.9, normal: weave })
+   * });
+   * const world = scene().add(sofa);
+   * ```
+   */
   proceduralTexture,
   proceduralTextures: {
     fabric: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("fabric-normal", { scale: 18, strength: 0.42, contrast: 0.62, ...options }),
@@ -1347,6 +1727,22 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     brushedMetal: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("brushed-metal-anisotropy", { scale: 42, strength: 0.44, contrast: 0.68, direction: [1, 0, 0], ...options }),
     plastic: (options: Partial<Omit<AuraProceduralTextureSpec, "kind" | "texture">> = {}) => proceduralTexture("plastic-micro-scratch", { scale: 22, strength: 0.26, contrast: 0.5, ...options })
   },
+  /**
+   * Flattens a material into a named record of its thirteen editable numbers (`roughness`, `metalness`,
+   * `transmission`, `clearcoat`, `ior` and so on), each filled with the value the renderer would use when the spec
+   * leaves it out. Use it to drive sliders; turn the edited record back into a material with
+   * `material.fromParameters`. The original spec is kept on `material`.
+   *
+   * @example
+   * ```ts
+   * import { material } from "@aura3d/engine";
+   *
+   * const editable = material.parameters("paint", material.clearcoatPaint());
+   * console.log(editable.roughness, editable.clearcoat, editable.ior); // 0.055 1 1.5
+   * const rougher = material.fromParameters({ ...editable, roughness: 0.5 });
+   * console.log(rougher.roughness, rougher.color); // 0.5 "#ef233c"
+   * ```
+   */
   parameters: (name: string, spec: AuraMaterialSpec): AuraEditableMaterialParameters => ({
     kind: "aura-material-parameters",
     name,
@@ -1365,6 +1761,20 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     envMapIntensity: spec.envMapIntensity ?? 1,
     emissiveIntensity: spec.emissiveIntensity ?? 0
   }),
+  /**
+   * Turns a record from `material.parameters` back into a material spec: the original spec with the thirteen
+   * numeric fields replaced by the record's values. Colours, maps and every other field are carried over unchanged.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives } from "@aura3d/engine";
+   *
+   * const editable = material.parameters("floor", material.reflectiveFloor());
+   * // A slider moved: apply the new value and build the node again.
+   * const edited = material.fromParameters({ ...editable, roughness: 0.6, clearcoat: 0 });
+   * const floor = primitives.plane({ size: [10, 10], material: edited });
+   * ```
+   */
   fromParameters: (parameters: AuraEditableMaterialParameters): AuraMaterialSpec => ({
     ...parameters.material,
     roughness: parameters.roughness,
@@ -1381,6 +1791,24 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     envMapIntensity: parameters.envMapIntensity,
     emissiveIntensity: parameters.emissiveIntensity
   }),
+  /**
+   * Five ready-made editable records for a material test scene, named `chrome`, `glass`, `rubber`, `emissive` and
+   * `clearcoat`, each built with `material.parameters` from the matching preset.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const swatches = material.labParameters().map((entry, index) =>
+   *   primitives.sphere({
+   *     name: entry.name,
+   *     position: [index * 1.2 - 2.4, 0.5, 0],
+   *     material: material.fromParameters(entry)
+   *   })
+   * );
+   * const world = scene().addMany(swatches);
+   * ```
+   */
   labParameters: (): readonly AuraEditableMaterialParameters[] => [
     material.parameters("chrome", material.chrome()),
     material.parameters("glass", material.clearGlass()),
@@ -1388,6 +1816,22 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     material.parameters("emissive", material.glowingEmissive({ color: "#ff4bd8", emissive: "#ff4bd8", emissiveIntensity: 3.2 })),
     material.parameters("clearcoat", material.clearcoatPaint({ color: "#ef4444" }))
   ],
+  /**
+   * Every named material preset with its default options, keyed by builder name: `chrome`, `brushedMetal`,
+   * `frostedGlass`, `clearGlass`, `blackRubber`, `matteClay`, `ceramic`, `glowingEmissive`, `clearcoatPaint`,
+   * `sneakerMesh`, `sneakerRubber`, `fabric`, `felt`, `lacquer` and `carPaint`. A new object is built on each call.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const entries = Object.entries(material.presets());
+   * const swatches = entries.map(([name, spec], index) =>
+   *   primitives.sphere({ name, size: 0.8, position: [(index % 5) - 2, 0.4, -Math.floor(index / 5)], material: spec })
+   * );
+   * const world = scene().addMany(swatches);
+   * ```
+   */
   presets: (): Readonly<Record<string, AuraMaterialSpec>> => ({
     chrome: material.chrome(),
     brushedMetal: material.brushedMetal(),
@@ -1405,12 +1849,43 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
     lacquer: material.lacquer(),
     carPaint: material.carPaint()
   }),
+  /**
+   * Builds the data for a material editing panel: one entry per editable parameter with its current `value`, its
+   * `min`, `max` and `step`, and whether it applies to this material (`visible`). `liveValues` holds the visible
+   * ones by name and `summary` is a one-line description. It draws nothing; you render the controls.
+   *
+   * @example
+   * ```ts
+   * import { material } from "@aura3d/engine";
+   *
+   * const panel = material.inspector("glass", material.clearGlass());
+   * for (const parameter of panel.parameters) {
+   *   if (parameter.visible) console.log(parameter.name, parameter.value, parameter.min, parameter.max);
+   * }
+   * console.log(panel.summary); // "glass: roughness 0.015, metalness 0, transmission 1, clearcoat 1"
+   * ```
+   */
   inspector: (name: string, spec: AuraMaterialSpec): AuraMaterialInspectorPanel => createMaterialInspector(name, spec),
   /**
    * @deprecated Name-heuristic check (#192, PRD-13 T1.11): every result carries
    * `deprecated: true, kind: "structural-name-heuristic"`. Use `structuralQA.material` instead.
    */
   visualQA: (nodes: readonly AuraSceneNode[]): AuraMaterialVisualQAResult => validateMaterialVisualQA(nodes),
+  /**
+   * Reports which material features a spec, a list of specs or a whole scene asks for, and how far each is
+   * supported. `requestedFeatures` lists what is used, `partialRequestedFeatures` and `unsupportedRequestedFeatures`
+   * what needs care, and `warnings` says so in words. It only reads the specs: nothing is rendered or measured.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene().add(primitives.sphere({ material: material.clearGlass() }));
+   * const report = material.capabilityDiagnostics(world);
+   * console.log(report.requestedFeatures); // includes "transmission" and "clearcoat"
+   * for (const warning of report.warnings) console.warn(warning);
+   * ```
+   */
   capabilityDiagnostics: (input?: AuraMaterialCapabilityInput): AuraMaterialCapabilityDiagnostics =>
     createMaterialCapabilityDiagnostics(input),
   /**
