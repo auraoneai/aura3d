@@ -262,7 +262,7 @@ export function buildPatrolScene() {
     ...cloudNodes(),
     ...horizonBankNodes(),
     instances.polyhedron({ name: "shrubs", material: SHRUB, castShadow: true, receiveShadow: true, transforms: shrubs, params: { detail: 1, radius: 0.5 } }),
-    instances.cone({ name: "grass-blades", material: TUFT, castShadow: false, receiveShadow: true, transforms: tufts, params: { radialSegments: 3 } }),
+    instances.cone({ name: "grass-blades", material: TUFT, castShadow: false, receiveShadow: true, transforms: tufts, params: { radius: 1, radialSegments: 3 } }),
     instances.polyhedron({ name: "boulders", material: BOULDER, castShadow: true, receiveShadow: true, transforms: boulders, params: { detail: 1, radius: 0.5 } }),
 
     // Airbase: runway, pad, hangar and service assemblies, baked to one draw

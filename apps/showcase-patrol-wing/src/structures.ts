@@ -451,7 +451,7 @@ export function windsockParts(x: number, z: number, windYaw: number): AuraNodeIn
   // The sock: three tapered cone segments alternating orange and white along the wind.
   for (let i = 0; i < 3; i += 1) {
     const dist = 0.35 + i * 0.36;
-    nodes.push(primitives.cone({ name: `windsock-seg-${i}`, material: i % 2 === 0 ? SOCK : TOWER_WHITE, castShadow: true })
+    nodes.push(primitives.cone({ name: `windsock-seg-${i}`, params: { radius: 1 }, material: i % 2 === 0 ? SOCK : TOWER_WHITE, castShadow: true })
       .position(x + Math.sin(windYaw) * dist, top - 0.06 - i * 0.05, z + Math.cos(windYaw) * dist)
       .rotate(Math.PI / 2 + 0.12, windYaw, 0)
       .scale([0.5 - i * 0.1, 0.38, 0.5 - i * 0.1]));
@@ -494,7 +494,7 @@ export function droneParts(variant: "quad" | "delta"): AuraNodeInput[] {
     return parts;
   }
   return [
-    primitives.cone({ name: "nose", material: DRONE_HULL, castShadow: true }).position(0.35, 0, 0).rotate(0, 0, -Math.PI / 2).scale([0.36, 0.7, 0.3]),
+    primitives.cone({ name: "nose", params: { radius: 1 }, material: DRONE_HULL, castShadow: true }).position(0.35, 0, 0).rotate(0, 0, -Math.PI / 2).scale([0.36, 0.7, 0.3]),
     primitives.capsule({ name: "body", material: DRONE_HULL, castShadow: true }).position(-0.15, 0, 0).rotate(0, 0, Math.PI / 2).scale([0.36, 0.9, 0.32]),
     primitives.box({ name: "wing", material: DRONE_PANEL, castShadow: true }).position(-0.2, 0, 0).scale([0.6, 0.05, 1.7]),
     primitives.box({ name: "wing-tip-l", material: DRONE_HULL, castShadow: true }).position(-0.32, 0.1, 0.85).scale([0.4, 0.24, 0.04]),

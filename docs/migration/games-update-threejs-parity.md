@@ -150,23 +150,24 @@ For a batched or `instances.mesh` cone, pass the primitive with params:
 mesh.addGeometry({ primitive: "cone", params: { radius: 1 } }); // was: mesh.addGeometry("cone")
 ```
 
-Call sites in this repository, found by a read-only search (no file under `apps/` or `examples/` was
-edited). 17 call sites in 12 files reach the built-in cone. 7 of them, in 5 apps, pass no radius and so
-change look:
+Call sites in this repository: 10 call sites in 5 live games pass no radius and so would change look. A
+read-only search missed the last three of them (`structures.ts`, the Number Surge gate caps) because the
+cone is built through a helper or by a `primitives.cone` call with a `.scale(...)` chain. All 10 now pass
+`params: { radius: 1 }`, so the games draw as they did before. Drop `radius: 1` at a site if the narrower
+cone is the intended size.
 
 | Call site | Node |
 |---|---|
-| `apps/showcase-patrol-wing/src/scene.ts:265` | `instances.cone` "grass-blades" |
-| `apps/showcase-patrol-wing/src/world.ts:240` | `instances.cone` "pine-tiers-dark" |
-| `apps/showcase-patrol-wing/src/world.ts:241` | `instances.cone` "pine-tiers-light" |
-| `apps/showcase-number-surge/src/world.ts:467` | `instances.cone` "gate-good-caps" |
-| `apps/showcase-shape-shift-sprint/src/world.ts:386` | `primitives.cone` "morph-preview-2" |
-| `apps/showcase-iron-crown/src/game/backdrop.ts:54` | `primitives.cone` as the factory of the "bd-himalayan-monastery-caps" layer |
-| `apps/showcase-aura-links-3d/src/main.ts:602` | `instances[shape]` with `shape: "cone"`, the "tufts" ground cover |
+| `apps/showcase-patrol-wing/src/scene.ts` | `instances.cone` "grass-blades" |
+| `apps/showcase-patrol-wing/src/world.ts` | `instances.cone` "pine-tiers-dark" and "pine-tiers-light" |
+| `apps/showcase-patrol-wing/src/structures.ts` | `primitives.cone` windsock segments and the drone "nose" |
+| `apps/showcase-number-surge/src/world.ts` | `instances.cone` "gate-good-caps" |
+| `apps/showcase-shape-shift-sprint/src/world.ts` | `primitives.cone` "morph-preview-2" |
+| `apps/showcase-iron-crown/src/game/backdrop.ts` | the shared factory, for the "bd-himalayan-monastery-caps" layer |
+| `apps/showcase-aura-links-3d/src/main.ts` | `instances[shape]` with `shape: "cone"`, the "tufts" ground cover |
 
-For each, decide whether the narrower cone is the intended size (the authored `size` now means what it
-says) or add `params: { radius: 1 }` to keep the current look. The other 10 call sites pass an explicit
-radius, or bake their own mesh, and do not change. The full list with reasons is in
+The other cone call sites pass an explicit radius, bake their own mesh or use custom geometry, and do not
+change. The full list with reasons is in
 [updates/s07-geometry-games.md](../comparisons/threejs-r187-parity/updates/s07-geometry-games.md).
 
 Not changed, and reported for a decision: `circle` and `ring` also default to radius 1 while the cylinder

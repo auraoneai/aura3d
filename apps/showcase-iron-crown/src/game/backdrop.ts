@@ -54,6 +54,7 @@ function layer(
   const factory = kind === "box" ? primitives.box : kind === "cone" ? primitives.cone : primitives.cylinder;
   return factory({
     name,
+    ...(kind === "cone" ? { params: { radius: 1 } } : {}),
     material: emissive
       ? material.pbr({
           color,

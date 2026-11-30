@@ -602,6 +602,7 @@ function buildHoleScene(course: CourseSpec, hole: HoleSpec, terrain: HoleTerrain
         (instances as any)[l.shape]({
           name: `ground-cover-${l.name}`,
           size: [...l.size],
+          ...(l.shape === "cone" ? { params: { radius: 1 } } : {}),
           material: mat,
           transforms: plan.transforms.map((t) => ({ position: [...t.position], rotation: [...t.rotation], scale: [...t.scale] })),
           colors: [...plan.colors],
