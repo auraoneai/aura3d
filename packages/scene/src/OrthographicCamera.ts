@@ -20,6 +20,22 @@ export interface OrthographicCameraOptions {
 
 export type OrthographicResizeMode = "fit-vertical" | "fit-horizontal" | "preserve-frustum";
 
+/**
+ * A camera without foreshortening, looking down its local -Z axis. `left`, `right`, `bottom` and `top`
+ * bound the visible rectangle in the camera's own units (default -1 to 1), divided by `zoom`; near
+ * defaults to 0.1 and far to 1000. `resize(width, height)` refits the rectangle to the new aspect
+ * according to `resizeMode`: `"fit-vertical"` (default) keeps the height, `"fit-horizontal"` keeps the
+ * width, and `"preserve-frustum"` grows either side so the original rectangle stays fully visible.
+ *
+ * @example
+ * ```ts
+ * import { OrthographicCamera } from "@aura3d/engine/renderer";
+ *
+ * const camera = new OrthographicCamera({ left: -4, right: 4, bottom: -3, top: 3, near: 0.1, far: 50 });
+ * camera.resize(1600, 800); // aspect 2, height kept
+ * console.log(camera.left, camera.right, camera.bottom, camera.top); // -6 6 -3 3
+ * ```
+ */
 export class OrthographicCamera extends Camera {
   left: number;
   right: number;
