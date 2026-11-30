@@ -269,6 +269,136 @@ export interface AuraRuntimeNodeHandle {
   updateAttribute?(name: string, update: AuraAttributeUpdate): this;
   /** SA-05 (L8): morph-target name → index dictionary (three's morphTargetDictionary). */
   morphTargetDictionary?(): Record<string, number>;
+  /**
+   * Turn the node so its forward axis (local -Z, the camera convention the `lookAt` node option uses) faces a
+   * point in world coordinates. A parent's rotation is accounted for. A target at the node's own position leaves
+   * the rotation unchanged.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp("#app", { scene: scene().add(primitives.cone({ name: "turret" }).runtime({ id: "turret" })) });
+   * await app.ready();
+   * app.nodes.require("turret").lookAt?.([4, 0, -3]);
+   * ```
+   */
+  lookAt?(target: AuraVec3, up?: AuraVec3): this;
+  /**
+   * The direction the node faces in world coordinates, as a unit vector: its local -Z axis, the axis `lookAt`
+   * points at the target.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp("#app", { scene: scene().add(primitives.box({ name: "crate" }).runtime({ id: "crate" })) });
+   * await app.ready();
+   * console.log(app.nodes.require("crate").getWorldDirection?.()); // [0, 0, -1]
+   * ```
+   */
+  getWorldDirection?(): AuraVec3;
+  /**
+   * Convert a point from the node's local coordinates to world coordinates.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp("#app", { scene: scene().add(primitives.box({ name: "crate", position: [2, 0, 0] }).runtime({ id: "crate" })) });
+   * await app.ready();
+   * console.log(app.nodes.require("crate").localToWorld?.([0, 1, 0])); // [2, 1, 0]
+   * ```
+   */
+  localToWorld?(point: AuraVec3): AuraVec3;
+  /**
+   * Convert a point from world coordinates to the node's local coordinates.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp("#app", { scene: scene().add(primitives.box({ name: "crate", position: [2, 0, 0] }).runtime({ id: "crate" })) });
+   * await app.ready();
+   * console.log(app.nodes.require("crate").worldToLocal?.([2, 1, 0])); // [0, 1, 0]
+   * ```
+   */
+  worldToLocal?(point: AuraVec3): AuraVec3;
+  /**
+   * The first node in this node's sub-tree (itself included) with the given name, or `undefined`.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const car = group("car", [primitives.cylinder({ name: "wheel" })]).runtime({ id: "car" });
+   * const app = createAuraApp("#app", { scene: scene().add(car) });
+   * await app.ready();
+   * const wheel = app.nodes.require("car").getObjectByName?.("wheel");
+   * ```
+   */
+  getObjectByName?(name: string): AuraRuntimeNodeHandle | undefined;
+  /**
+   * The node in this node's sub-tree (itself included) with the given runtime id, or `undefined`.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const car = group("car", [primitives.cylinder({ name: "wheel" }).runtime({ id: "wheel-fl" })]).runtime({ id: "car" });
+   * const app = createAuraApp("#app", { scene: scene().add(car) });
+   * await app.ready();
+   * const wheel = app.nodes.require("car").getObjectById?.("wheel-fl");
+   * ```
+   */
+  getObjectById?(id: string): AuraRuntimeNodeHandle | undefined;
+  /**
+   * The first node in this node's sub-tree whose property `name` equals `value`. The property is read from the
+   * handle (`kind`, `name`, `visible`, `renderOrder`, ...) and, when the handle has no such member, from its
+   * `userData`.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const level = group("level", [primitives.box({ name: "door", userData: { role: "exit" } })]).runtime({ id: "level" });
+   * const app = createAuraApp("#app", { scene: scene().add(level) });
+   * await app.ready();
+   * const exit = app.nodes.require("level").getObjectByProperty?.("role", "exit");
+   * ```
+   */
+  getObjectByProperty?(name: string, value: unknown): AuraRuntimeNodeHandle | undefined;
+  /**
+   * Visit this node and its descendants, skipping every sub-tree whose root is hidden. Return `false` from the
+   * callback to stop.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const level = group("level", [primitives.box({ name: "door" })]).runtime({ id: "level" });
+   * const app = createAuraApp("#app", { scene: scene().add(level) });
+   * await app.ready();
+   * const names: (string | undefined)[] = [];
+   * app.nodes.require("level").traverseVisible?.((node) => { names.push(node.name); });
+   * ```
+   */
+  traverseVisible?(callback: (handle: AuraRuntimeNodeHandle) => boolean | void): void;
+  /**
+   * Visit this node's parent, then its parent, up to the top. The node itself is not visited. Return `false` from
+   * the callback to stop.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+   *
+   * const car = group("car", [primitives.cylinder({ name: "wheel" }).runtime({ id: "wheel" })]).runtime({ id: "car" });
+   * const app = createAuraApp("#app", { scene: scene().add(car) });
+   * await app.ready();
+   * app.nodes.require("wheel").traverseAncestors?.((node) => { console.log(node.id); }); // "car"
+   * ```
+   */
+  traverseAncestors?(callback: (handle: AuraRuntimeNodeHandle) => boolean | void): void;
 }
 
 /**

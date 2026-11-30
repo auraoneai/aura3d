@@ -93,8 +93,8 @@ There are two levels, and both are covered below:
 - A **geometry description** (`geometry.define({...})`) is plain data handed to `geometry.custom`. The
   `geometry.*` functions return a new description and never change their input. Use this to build a
   scene.
-- The **`Geometry` object** is what the renderer draws. It is exported from `@aura3d/engine/renderer`
-  (and from `@aura3d/rendering`). Its methods change the geometry in place and upload only what
+- The **`Geometry` object** is what the renderer draws. It is exported from `@aura3d/engine/renderer`.
+  Its methods change the geometry in place and upload only what
   changed. Use this when you render with `Renderer` directly or need per-frame control of vertex data.
 
 The `Geometry` methods work on the WebGL2 and the WebGPU backend.
@@ -198,8 +198,7 @@ profiler can check it: `vertexBytes` and `vertexUpdates` for vertex buffers, `in
 its uniform buffers each frame).
 
 ```ts
-import { Geometry } from "@aura3d/engine/renderer";
-import { MockRenderDevice } from "@aura3d/rendering";
+import { Geometry, MockRenderDevice } from "@aura3d/engine/renderer";
 
 const device = new MockRenderDevice();
 const geometry = Geometry.triangle();
@@ -356,3 +355,221 @@ const world = scene()
 - Half-float (16-bit float) attribute storage is not available.
 - A `Geometry` cannot wrap a GPU buffer created outside the engine.
 - `toJSON` / `fromJSON` use Aura3D's format and do not read or write three.js JSON.
+
+## Scene graph
+
+There are two ways to hold a node, and both have the methods below:
+
+- A scene built with `scene()` gives you **node handles** at run time: `app.nodes.require(id)` for every
+  node that has a runtime id.
+- The **`SceneNode` classes** (`Group`, `Mesh`, cameras, lights) are the scene graph the renderer walks
+  when you use `Renderer` with a `Scene` directly. They are exported from `@aura3d/engine/renderer`.
+
+None of this depends on the rendering backend, except the render hooks, which run on the forward draw
+path of both back ends.
+
+### Face a point
+
+`lookAt` takes a point in world coordinates and turns the node toward it, taking a rotated parent into
+account. A target at the node's own position leaves the rotation unchanged.
+
+```ts
+import { createAuraApp, primitives, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", {
+  scene: scene().add(primitives.cone({ name: "turret" }).position(0, 1, 0).runtime({ id: "turret" }))
+});
+await app.ready();
+
+const turret = app.nodes.require("turret");
+turret.lookAt?.([4, 1, -3]);
+console.log(turret.getWorldDirection?.()); // [0.8, 0, -0.6]
+```
+
+Which axis faces the target:
+
+| Node | Axis that faces the target |
+|---|---|
+| A node handle (`app.nodes`) | local -Z, the same axis the `lookAt` node option uses |
+| `Camera` and `Light` scene nodes | local -Z, their view direction |
+| Every other scene node (`Group`, `Mesh`, ...) | local +Z |
+
+`getWorldDirection()` returns that same axis, so it points at the target after a `lookAt`.
+
+```ts
+import { Mesh, PerspectiveCamera } from "@aura3d/engine/renderer";
+
+const arrow = new Mesh({ name: "arrow" });
+arrow.lookAt([10, 0, 0]);                       // +Z now points along +X
+console.log(arrow.getWorldDirection());         // [1, 0, 0]
+
+const camera = new PerspectiveCamera();
+camera.transform.setPosition(0, 2, 6);
+camera.lookAt([0, 1, 0], [0, 1, 0]);            // second argument: the up direction
+```
+
+To place a node facing a point when the scene is built, use the existing option:
+`primitives.cone({ lookAt: [4, 1, -3] })`.
+
+### Find nodes in a sub-tree
+
+Lookups search the node itself and everything below it, depth first.
+
+```ts
+import { createAuraApp, group, primitives, scene } from "@aura3d/engine";
+
+const car = group("car", [
+  primitives.cylinder({ name: "wheel", userData: { side: "left" } }).runtime({ id: "wheel-l" }),
+  primitives.cylinder({ name: "wheel", userData: { side: "right" } }).runtime({ id: "wheel-r" }),
+  primitives.box({ name: "body" })
+]).runtime({ id: "car" });
+const app = createAuraApp("#app", { scene: scene().add(car) });
+await app.ready();
+
+const root = app.nodes.require("car");
+const firstWheel = root.getObjectByName?.("wheel");             // the left wheel
+const rightWheel = root.getObjectById?.("wheel-r");
+const bySide = root.getObjectByProperty?.("side", "right");     // read from userData
+const firstGroup = root.getObjectByProperty?.("kind", "group"); // read from the node: the car itself
+```
+
+`getObjectByProperty` reads the property from the node first (`name`, `kind`, `visible`,
+`renderOrder`, ...) and from its `userData` when the node has no such member. The scene-node classes
+also have `getObjectsByProperty`, which returns every match.
+
+### Traverse
+
+```ts
+import { Group, Mesh } from "@aura3d/engine/renderer";
+
+const root = new Group({ name: "root" });
+const arm = new Group({ name: "arm" });
+const hand = new Mesh({ name: "hand" });
+const spare = new Group({ name: "spare", visible: false });
+root.addChild(arm);
+arm.addChild(hand);
+root.addChild(spare);
+
+root.traverse((node) => console.log(node.name));          // root, arm, hand, spare
+root.traverseVisible((node) => console.log(node.name));   // root, arm, hand: hidden sub-trees are skipped
+hand.traverseAncestors((node) => console.log(node.name)); // arm, root
+```
+
+On a node handle, `traverse`, `traverseVisible` and `traverseAncestors` stop when the callback
+returns `false`.
+
+### World position, rotation, scale and coordinate conversion
+
+These read the current world transform. No scene update is needed first.
+
+```ts
+import { Group, Mesh } from "@aura3d/engine/renderer";
+
+const parent = new Group({ name: "parent" });
+parent.transform.setPosition(5, 0, 0);
+parent.transform.setScale(2, 2, 2);
+const child = new Mesh({ name: "child" });
+child.transform.setPosition(1, 0, 0);
+parent.addChild(child);
+
+console.log(child.getWorldPosition());       // [7, 0, 0]
+console.log(child.getWorldScale());          // [2, 2, 2]
+console.log(child.getWorldQuaternion());     // [0, 0, 0, 1]
+console.log(child.localToWorld([0, 1, 0]));  // [7, 2, 0]
+console.log(child.worldToLocal([7, 2, 0]));  // [0, 1, 0]
+```
+
+A node handle has the same six methods: `getWorldPosition`, `getWorldQuaternion`, `getWorldScale`,
+`getWorldDirection`, `localToWorld` and `worldToLocal`.
+
+### Move and turn along the node's own axes
+
+```ts
+import { Mesh } from "@aura3d/engine/renderer";
+
+const car = new Mesh({ name: "car" });
+car.rotateY(Math.PI / 2);                 // also rotateX, rotateZ, rotateOnAxis(axis, angle)
+car.translateZ(3);                        // 3 units along its own +Z, which is world +X after the turn
+car.translateOnAxis([1, 0, 0], -0.5);     // also translateX, translateY
+console.log(car.transform.position);      // [3, 0, 0.5]
+```
+
+### Attach and detach, keeping the world position
+
+`attach` moves a node under a new parent without moving it in the world. `detach` takes a child out
+of its parent the same way, leaving it at the top level where it was.
+
+```ts
+import { Group, Mesh } from "@aura3d/engine/renderer";
+
+const hand = new Group({ name: "hand" });
+hand.transform.setPosition(0, 1.4, 0);
+const ball = new Mesh({ name: "ball" });
+ball.transform.setPosition(2, 0, 0);
+
+hand.attach(ball);                        // picked up: still at (2, 0, 0) in the world
+hand.transform.setPosition(0, 2, 0);      // the ball follows the hand
+hand.detach(ball);                        // released: stays where it is and no longer follows
+console.log(ball.getWorldPosition());     // [2, 0.6, 0]
+```
+
+On a node handle, `parent.attach(child)` does the same for mounted nodes.
+
+### Layers, render order, culling and user data
+
+These already existed on both kinds of node and are unchanged: `layers` (`set`, `enable`, `disable`,
+`toggle`, `test`), `renderOrder`, `frustumCulled` and `userData`.
+
+```ts
+import { Mesh } from "@aura3d/engine/renderer";
+
+const overlay = new Mesh({ name: "overlay", renderOrder: 10, userData: { tool: "gizmo" } });
+overlay.layers.set(2);             // drawn only by a camera whose layers include 2
+overlay.frustumCulled = false;     // always submitted, never culled against the camera
+```
+
+### Clone and copy
+
+`clone()` returns a new node with the same state and, by default, clones of the children. `copy(source)`
+writes another node's state onto an existing node: name, visibility, layers, render order, culling
+flag, render hooks, user data, local transform and local bounds, plus clones of the source's children
+unless you pass `false`. The id and the parent are kept.
+
+```ts
+import { Group, Mesh } from "@aura3d/engine/renderer";
+
+const template = new Group({ name: "lamp", renderOrder: 2 });
+template.transform.setPosition(0, 3, 0);
+template.addChild(new Mesh({ name: "bulb" }));
+
+const second = template.clone();
+const third = new Group().copy(template);
+const shell = new Group().copy(template, false); // state only, no children
+```
+
+### Hooks around a node's draw
+
+`onBeforeRender` runs just before a node's draw is submitted and `onAfterRender` just after, once per
+frame for each drawn node. A hidden or culled node calls neither. A node with a hook is drawn on its
+own and is not batched with other draws.
+
+```ts
+import { Mesh } from "@aura3d/engine/renderer";
+
+const probe = new Mesh({ name: "probe" });
+let draws = 0;
+probe.onBeforeRender = (_renderer, node) => { node.userData.lastDrawn = performance.now(); };
+probe.onAfterRender = () => { draws += 1; };
+```
+
+A scene that has a node with a hook cannot be serialized; clear the hooks first.
+
+### What is not covered
+
+- The render hooks are on the scene-node classes. A node handle from `app.nodes` has no per-draw hook.
+- There are no shadow-pass hooks (`onBeforeShadow` / `onAfterShadow`).
+- `detach`, `copy`, `getObjectsByProperty` and the axis rotate / translate helpers are on the
+  scene-node classes only. On a node handle, use `setRotation`, `translate` and `setTransform`.
+- Scene nodes are saved with `serializeScene` in Aura3D's own format, not the three.js JSON object
+  format.
+
