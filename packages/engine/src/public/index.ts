@@ -230,3 +230,4 @@ export type { AuraCameraClearanceBox, AuraCameraClearanceCircle, AuraCameraClear
 export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOptions } from "../agent-api/nodes/effects.visual.js";
 export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "../agent-api/nodes/material.visual.js";
 export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "../agent-api/nodes/material.classic.js";
+export type { AuraXRControllerModelOptions, AuraXRHandJointName, AuraXRHandModelOptions, AuraXRInputEvent, AuraXRInputRig, AuraXRInputRigOptions, AuraXRInputSlot, AuraXRInputSlotEventMap, AuraXRNodeRegistryLike, AuraXRPointerOptions } from "../agent-api/xr/XRInputRig.js";

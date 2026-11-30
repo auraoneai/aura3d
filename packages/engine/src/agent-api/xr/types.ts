@@ -115,4 +115,23 @@ export interface AuraXRRuntime {
   exit(): Promise<void>;
   on<K extends AuraXREventName>(event: K, listener: (payload: AuraXREventMap[K]) => void): () => void;
   dispose(): void;
+  /**
+   * The number that identifies an input source in frame samples
+   * (`sample.controllers[i].id`, `sample.hands[i].id`), or undefined when no
+   * session is presenting. Use it to match the `inputSource` of a `select` or
+   * `squeeze` event to its sampled controller. Optional so that a runtime
+   * written against the earlier interface stays valid; the runtime the engine
+   * creates always has it.
+   *
+   * @example
+   * import { createAuraApp, scene } from "@aura3d/engine";
+   *
+   * const runtime = createAuraApp(document.querySelector("canvas")!, { scene: scene() }).xr!;
+   * runtime.on("select", ({ inputSource }) => {
+   *   const id = inputSource ? runtime.inputSourceId?.(inputSource) : undefined;
+   *   const controller = runtime.lastSample?.controllers.find((sampled) => sampled.id === id);
+   *   console.log("select from", controller?.handedness);
+   * });
+   */
+  inputSourceId?(inputSource: A3DXRInputSourceLike): number | undefined;
 }

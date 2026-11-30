@@ -459,6 +459,9 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       if (disposed) return;
       disposed = true;
       void runtime.exit().finally(() => listeners.clear());
+    },
+    inputSourceId(inputSource) {
+      return inputSource && typeof inputSource === "object" ? controller?.inputSourceId(inputSource) : undefined;
     }
   };
   return runtime;
