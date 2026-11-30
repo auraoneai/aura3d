@@ -178,7 +178,9 @@ const TSL_OP: Partial<Record<TslOpName, ShaderGraphNode["op"]>> = {
   dot: "dot", cross: "cross", distance: "distance", atan2: "atan2", step: "step", mod: "mod",
   sin: "sin", cos: "cos", tan: "tan", abs: "abs", sign: "sign", sqrt: "sqrt", exp: "exp", log: "log",
   fract: "fract", floor: "floor", ceil: "ceil", saturate: "saturate", oneMinus: "oneMinus", negate: "negate",
-  normalize: "normalize", length: "length", mix: "mix", smoothstep: "smoothstep", clamp: "clamp", select: "select", lessThan: "less", greaterThan: "greater", equal: "equal"
+  normalize: "normalize", length: "length", mix: "mix", smoothstep: "smoothstep", clamp: "clamp", select: "select", lessThan: "less", greaterThan: "greater", equal: "equal",
+  // r187 parity (s12): screen-space derivatives, so a lit node material can build a tangent frame and use normalMap.
+  dFdx: "dFdx", dFdy: "dFdy"
 };
 /** TSL built-ins that map onto a graph input of the same meaning. */
 const GRAPH_INPUT_BUILTINS: ReadonlySet<string> = new Set(["positionLocal", "positionWorld", "normalLocal", "normalWorld", "uv", "uv1", "time", "cameraPosition"]);

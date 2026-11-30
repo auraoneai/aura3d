@@ -14,7 +14,10 @@ export type ShaderGraphTarget = "glsl" | "wgsl";
  */
 export type ShaderGraphValueType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "uvec3" | `mat${number}` | `mat${number}x${number}` | `struct:${string}` | `array:${number}:${string}`;
 export type ShaderGraphBuiltin = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv0" | "uv1" | "time" | "cameraPosition" | "viewportUV" | "depth" | "globalInvocationId" | "localInvocationId" | "workgroupId";
-export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal";
+export type ShaderGraphOperation = "constant" | "input" | "uniform" | "local" | "output" | "construct" | "swizzle" | "textureSample" | "storageLoad" | "textureLoad" | "structConstruct" | "structField" | "arrayIndex" | "parameter" | "call" | "noise" | "add" | "sub" | "mul" | "div" | "mod" | "min" | "max" | "pow" | "dot" | "cross" | "distance" | "atan2" | "step" | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil" | "saturate" | "oneMinus" | "negate" | "normalize" | "length" | "mix" | "smoothstep" | "clamp" | "select" | "less" | "greater" | "equal"
+  // r187 parity (s12): screen-space derivatives, per pixel to the right and per pixel upward on screen. Fragment
+  // stage of a material graph only, outside control flow.
+  | "dFdx" | "dFdy";
 
 export interface ShaderGraphNode {
   readonly id: string;
@@ -173,8 +176,11 @@ const ARITY: Readonly<Record<ShaderGraphOperation, number | "construct" | "dynam
   structConstruct: "dynamic", structField: 1, arrayIndex: 2, parameter: 0, call: "dynamic", noise: 1,
   add: 2, sub: 2, mul: 2, div: 2, mod: 2, min: 2, max: 2, pow: 2, dot: 2, cross: 2, distance: 2, atan2: 2, step: 2,
   sin: 1, cos: 1, tan: 1, abs: 1, sign: 1, sqrt: 1, exp: 1, log: 1, fract: 1, floor: 1, ceil: 1,
-  saturate: 1, oneMinus: 1, negate: 1, normalize: 1, length: 1, mix: 3, smoothstep: 3, clamp: 3, select: 3, less: 2, greater: 2, equal: 2
+  saturate: 1, oneMinus: 1, negate: 1, normalize: 1, length: 1, mix: 3, smoothstep: 3, clamp: 3, select: 3, less: 2, greater: 2, equal: 2,
+  dFdx: 1, dFdy: 1
 };
+/** Operations that read neighbouring pixels: fragment stage only, and never inside control flow or a function. */
+const DERIVATIVE_OPERATIONS: ReadonlySet<string> = new Set(["dFdx", "dFdy"]);
 const WIDTH: Readonly<Record<ShaderGraphValueType, number>> = { f32: 1, i32: 1, u32: 1, bool: 1, vec2: 2, vec3: 3, vec4: 4, uvec3: 3 };
 const isFloat = (type: ShaderGraphValueType): boolean => type === "f32" || type === "vec2" || type === "vec3" || type === "vec4";
 const isInt = (type: ShaderGraphValueType): boolean => type === "i32" || type === "u32";
@@ -827,6 +833,11 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
       case "sin": case "cos": case "tan": case "sign": case "sqrt": case "exp": case "log": case "fract": case "floor": case "ceil": case "saturate": case "oneMinus":
         if (types[0] !== node.type || !isFloat(node.type)) mismatch(`${node.op} requires a matching float operand and result`); break;
       case "negate": if (types[0] !== node.type || !(isFloat(node.type) || node.type === "i32")) mismatch("negate requires a matching signed numeric operand and result"); break;
+      case "dFdx": case "dFdy":
+        if (types[0] !== node.type || !isFloat(node.type)) mismatch(`${node.op} requires a matching float operand and result`);
+        if (graph.stage !== "material") add("invalid-stage", `${node.op} is only available in the fragment stage of a material graph`, node.id);
+        if (scope) add("invalid-scope", `${node.op} cannot be used inside a graph function`, node.id);
+        break;
       case "abs": if (types[0] !== node.type || !(isFloat(node.type) || node.type === "i32")) mismatch("abs requires matching signed numeric operands"); break;
       case "mod": case "atan2": case "step": case "smoothstep":
         if (types.some((type) => type !== node.type) || !isFloat(node.type)) mismatch(`${node.op} requires equal float operand and result types; expand a scalar with construct`); break;
@@ -885,6 +896,7 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
     if (node.op === "output") add("invalid-scope", `output ${String(node.name)} cannot be read in an output initializer`, node.id);
   });
   if (outputValues.position) reachable(outputValues.position, (node) => { if (node.op === "input" && FRAGMENT_ONLY.has(node.name as ShaderGraphBuiltin)) add("invalid-stage", `${node.name} is unavailable in the vertex stage`, node.id); });
+  if (outputValues.position) reachable(outputValues.position, (node) => { if (DERIVATIVE_OPERATIONS.has(node.op)) add("invalid-stage", `${node.op} is unavailable in the vertex stage`, node.id); });
   if (typeof graph.alphaTest === "number" && graph.alphaTest > 0) {
     const colorNode = typeof outputValues.color === "string" ? byId.get(outputValues.color) : undefined;
     const alphaRoots = [colorNode?.type === "vec4" ? outputValues.color : undefined, outputValues.opacity];
@@ -942,6 +954,9 @@ function validateShaderGraphScope(graph: ShaderGraphDocument, target?: ShaderGra
         // not portable. Initialize an output with the sample before the flow.
         if (expressionStages.has("fragment") && dep.op === "textureSample") {
           add("unsupported-control-flow", "material control-flow expressions cannot use implicit texture sampling", dep.id, expressionPath);
+        }
+        if (DERIVATIVE_OPERATIONS.has(dep.op)) {
+          add("unsupported-control-flow", `material control-flow expressions cannot use ${dep.op}; compute it in an output initializer`, dep.id, expressionPath);
         }
       });
       return n;
@@ -2322,6 +2337,9 @@ export function compileShaderGraph(graph: ShaderGraphDocument, target: ShaderGra
       // WGSL's distance is a vector operation; scalar distance is abs(a - b).
       case "distance": value = scopeNodes.get(n.inputs![0]!)!.type === "f32" ? `abs(${a[0]} - ${a[1]})` : `distance(${a[0]}, ${a[1]})`; break;
       case "negate": value = `(-${a[0]})`; break;
+      case "dFdx": value = target === "glsl" ? `dFdx(${a[0]})` : `dpdx(${a[0]})`; break;
+      // The WebGPU framebuffer's y axis points down and GLSL's window y points up: negated so both mean "upward".
+      case "dFdy": value = target === "glsl" ? `dFdy(${a[0]})` : `(-dpdy(${a[0]}))`; break;
       case "saturate": case "oneMinus": {
         const one = n.type === "f32" ? "1.0" : `${target === "glsl" ? glslType(n.type) : wgslType(n.type)}(1.0)`;
         if (n.op === "oneMinus") value = `(${one} - ${a[0]})`;
