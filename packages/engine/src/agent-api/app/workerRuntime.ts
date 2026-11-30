@@ -153,8 +153,12 @@ export interface AuraWorkerRenderer {
   disposeStrict(): Promise<void>;
 }
 
+/** A pre-transfer capability check; an unsupported canvas can still be used by a fallback. */
 /**
- * A pre-transfer capability check; an unsupported canvas can still be used by a fallback.
+ * Returns true when the canvas can be handed to a render worker: an HTML canvas that has
+ * `transferControlToOffscreen`, or an `OffscreenCanvas`. It only inspects the canvas and transfers nothing, so after
+ * a `false` result the canvas is still free for a main-thread renderer. It does not check whether the canvas was
+ * already transferred.
  *
  * @example
  * import { supportsWorkerRendering } from "@aura3d/engine/worker";
@@ -183,8 +187,11 @@ export function readWorkerCanvasCssSize(canvas: object): { readonly width: numbe
   return workerCanvasCssSizes.get(canvas);
 }
 
+/** Raw direct-module URL; bundled applications should use createWorkerRendererWorker instead. */
 /**
- * Raw direct-module URL; bundled applications should use createWorkerRendererWorker instead.
+ * Returns the URL of the render worker module that ships with the package, for starting it yourself with `new
+ * Worker(url, { type: "module" })`. Apps built with a bundler should call `createWorkerRendererWorker()` instead.
+ * Calling this function creates no worker.
  *
  * @example
  * import { workerRendererUrl } from "@aura3d/engine/worker";
@@ -197,8 +204,12 @@ export function workerRendererUrl(): URL {
   return new URL("./render.worker.js", import.meta.url);
 }
 
+/** Choose the explicit fallback before transferring ownership. */
 /**
- * Choose the explicit fallback before transferring ownership.
+ * Creates a worker renderer when the canvas supports it, and otherwise calls `fallback` and returns its result;
+ * `kind` says which happened. The capability check runs before anything is transferred, so on the fallback path the
+ * canvas is still usable and the worker you passed is terminated. Other errors of `createWorkerRenderer`, such as an
+ * invalid scene, are thrown and not turned into a fallback.
  *
  * @example
  * import { createAuraApp, scene } from "@aura3d/engine";
@@ -673,8 +684,12 @@ type WorkerRequestWithoutId = AuraWorkerRequest extends infer Request
   ? Request extends { id: number } ? Omit<Request, "id"> : never
   : never;
 
+/** Install a single renderer owner in a dedicated worker. Call the returned function to dispose the endpoint. */
 /**
- * Install a single renderer owner in a dedicated worker. Call the returned function to dispose the endpoint.
+ * Sets up the worker side of the renderer: call it in the entry file of a dedicated worker. It listens on the
+ * endpoint for the requests `createWorkerRenderer` sends from the page, mounts the scene on the transferred canvas,
+ * runs the frame loop and answers each request. The returned function stops listening and disposes the renderer and
+ * its resources; repeated calls return the same promise.
  *
  * @example
  * import { installWorkerRenderer } from "@aura3d/engine/worker";
