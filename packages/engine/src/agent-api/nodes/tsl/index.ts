@@ -31,6 +31,7 @@ export { Fn, If, Loop, TslNode, compileTslMaterial };
 export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
 import { TSL_MATH_NAMES, tslMath } from "./math.js";
+import { TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
 export { evaluateTsl };
 export type { TslEvalContext } from "./interpret.js";
 
@@ -86,11 +87,6 @@ function texture(handle: unknown, uvNode?: TslInput, options: { readonly name?: 
   return new TslNode("vec4", { k: "texture", sampler, uv });
 }
 
-function uvNode(index = 0): TslNode {
-  if (index !== 0) tslError("tsl-unsupported-node", `tsl.uv(${index}): only the first UV set is supported`);
-  return builtin("uv");
-}
-
 function float(value: TslInput): TslNode {
   const node = toNode(value);
   if (node.type === "float") return node;
@@ -132,7 +128,8 @@ export const TSL_SUPPORTED_NAMES = [
   "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not",
   "Fn", "If", "Loop",
   // r187 parity (s12)
-  ...TSL_MATH_NAMES
+  ...TSL_MATH_NAMES,
+  ...TSL_ACCESSOR_NAMES
 ] as const;
 
 const tslCore = {
@@ -142,7 +139,8 @@ const tslCore = {
   normalWorld: builtin("normalWorld"),
   time: builtin("time"),
   cameraPosition: builtin("cameraPosition"),
-  uv: uvNode,
+  /** `uv(index)`: the geometry's first UV set, or the second with `uv(1)`. */
+  uv: tslUv,
   uniform,
   uniformArray,
   texture,
@@ -171,6 +169,7 @@ const tslCore = {
   If,
   Loop,
   ...tslMath,
+  ...tslAccessors,
   /** `tsl.compile(options)`: the generated GLSL and WGSL, uniform list and `material.custom` spec for a node material. */
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */

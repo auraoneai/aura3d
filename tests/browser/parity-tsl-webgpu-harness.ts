@@ -9,7 +9,8 @@ type Backend = "webgl2" | "webgpu";
 type Node = ReturnType<typeof tsl.vec3>;
 type NodeOptions = Parameters<typeof material.node>[0];
 interface Frame { readonly rgba: string; readonly png: string }
-interface Sample { readonly x: number; readonly y: number; readonly rgb: readonly number[]; readonly label: string }
+/** `srgb8` is the expected mean of the 5 x 5 pixel block centred on (x, y), in 0..255 units. */
+interface Sample { readonly x: number; readonly y: number; readonly srgb8: readonly number[]; readonly label: string }
 export interface TslCaseResult {
   readonly backend: string;
   readonly frames: Readonly<Record<string, Frame>>;
@@ -45,14 +46,24 @@ interface Shot {
   readonly occluderZ?: number;
   /** Adds scene fog of this colour and density (`effects.fog`). */
   readonly sceneFog?: { readonly color: string; readonly density: number };
+  /** Moves and scales the probe quad, so the model matrix is not the identity. */
+  readonly transform?: { readonly position: readonly [number, number, number]; readonly scale: number };
+  /** Gives the quad a second UV set (mirrored left to right) and vertex colours. */
+  readonly attributes?: boolean;
+  /** Reverses the quad's winding, so it faces away from the camera. */
+  readonly flipped?: boolean;
 }
 
-function quad(half = 1.2, z = 0) {
+/** Vertex colours of the attribute quad: red, green, blue and white at the four corners (bottom left first, anticlockwise). */
+const CORNER_COLORS = [1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 0.5] as const;
+
+function quad(half = 1.2, z = 0, options: { readonly attributes?: boolean; readonly flipped?: boolean } = {}) {
   return geometry.dynamic({
     positions: new Float32Array([-half, -half, z, half, -half, z, half, half, z, -half, half, z]),
     normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
     uvs: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
-    indices: [0, 1, 2, 0, 2, 3]
+    ...(options.attributes ? { uv1s: new Float32Array([1, 0, 0, 0, 0, 1, 1, 1]), colors: new Float32Array(CORNER_COLORS) } : {}),
+    indices: options.flipped ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]
   });
 }
 
@@ -73,7 +84,10 @@ async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; sec
   const surface = material.node(shot.options);
   const node = shot.shape === "sphere"
     ? primitives.sphere({ name: "probe", material: surface, size: 2 })
-    : geometry.custom(quad(), { name: "probe", material: surface });
+    : geometry.custom(quad(1.2, 0, shot), {
+      name: "probe", material: surface,
+      ...(shot.transform ? { position: shot.transform.position, scale: shot.transform.scale } : {})
+    } as never);
   let builder = scene().background(shot.background ?? BACKGROUND)
     .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }) as never)
     .add((node as { runtime(options: { id: string }): unknown }).runtime({ id: "probe" }) as never);
@@ -128,27 +142,76 @@ async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; sec
   }
 }
 
+/** The harness camera: at (0, 0, 4) looking down -z, vertical field of view 42 degrees, square frame. */
+const VIEW = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -4, 1] as const;
+const FOCAL = 1 / Math.tan((21 * Math.PI) / 180);
+
+/** The sRGB transfer function (IEC 61966-2-1) the renderer applies to a material's linear output, as an 8-bit value. */
+const srgb8 = (linear: number): number => {
+  const value = Math.min(1, Math.max(0, linear));
+  return (value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055) * 255;
+};
+
 /**
- * CPU reference of `node` near each requested uv of the quad. The uv is snapped to the centre of the pixel it lands
- * on, and the node is evaluated there: the spec reads the mean of a 5 x 5 block around that pixel, which equals the
- * centre value for anything linear across the block.
+ * CPU reference of `node` near each requested uv of the quad. The spec reads the mean of a 5 x 5 pixel block, so the
+ * reference is built the same way: the node is evaluated at the centre of each of the 25 pixels, each value is
+ * sRGB-encoded as the renderer encodes it, and the 25 results are averaged. (Encoding the value at the block's centre
+ * alone is wrong where the colour is dark and changing: the sRGB curve is steep there, and the mean of the encoded
+ * values is lower than the encoding of the mean.)
  */
-function referenceSamples(reference: NonNullable<Shot["reference"]>): Sample[] {
-  return reference.uvs.map(([requestedU, requestedV, label]) => {
-    const x = Math.floor(QUAD_MIN + requestedU * QUAD_SPAN);
-    const y = Math.floor(SIZE - QUAD_MIN - requestedV * QUAD_SPAN);
-    const u = (x + 0.5 - QUAD_MIN) / QUAD_SPAN;
-    const v = (SIZE - QUAD_MIN - (y + 0.5)) / QUAD_SPAN;
-    const value = tsl.evaluate(reference.node, {
+function referenceSamples(shot: Shot): Sample[] {
+  const reference = shot.reference!;
+  const scale = shot.transform?.scale ?? 1;
+  const [tx, ty, tz] = shot.transform?.position ?? [0, 0, 0];
+  const model = [scale, 0, 0, 0, 0, scale, 0, 0, 0, 0, scale, 0, tx, ty, tz, 1];
+  // Where the quad's uv lands on screen: world position projected by the harness camera.
+  const pixelOf = (u: number, v: number): readonly [number, number] => {
+    const depth = 4 - tz;
+    const ndcX = ((-1.2 + 2.4 * u) * scale + tx) * FOCAL / depth;
+    const ndcY = ((-1.2 + 2.4 * v) * scale + ty) * FOCAL / depth;
+    return [(ndcX * 0.5 + 0.5) * SIZE, (0.5 - ndcY * 0.5) * SIZE];
+  };
+  const [left, bottom] = pixelOf(0, 0);
+  const [right, top] = pixelOf(1, 1);
+  const at = (x: number, y: number): readonly number[] => {
+    const u = (x + 0.5 - left) / (right - left);
+    const v = (y + 0.5 - bottom) / (top - bottom);
+    const local = [-1.2 + 2.4 * u, -1.2 + 2.4 * v, 0];
+    // The quad is two triangles, (0, 1, 2) below the diagonal u = v and (0, 2, 3) above it, and a vertex colour is
+    // interpolated linearly inside each one (barycentric weights), not bilinearly across the quad.
+    const weights = v <= u ? [1 - u, u - v, v, 0] : [1 - v, 0, u, v - u];
+    const colour = [0, 1, 2, 3].map((channel) => weights.reduce((sum, weight, index) => sum + weight * CORNER_COLORS[index * 4 + channel]!, 0));
+    return tsl.evaluate(reference.node, {
       uv: [u, v],
-      positionLocal: [-1.2 + 2.4 * u, -1.2 + 2.4 * v, 0],
-      positionWorld: [-1.2 + 2.4 * u, -1.2 + 2.4 * v, 0],
+      uv1: [1 - u, v],
+      vertexColor: colour,
+      positionLocal: local,
+      positionWorld: [local[0]! * scale + tx, local[1]! * scale + ty, tz],
       normalLocal: [0, 0, 1],
       normalWorld: [0, 0, 1],
       cameraPosition: [0, 0, 4],
+      modelWorldMatrix: model,
+      // Uniform scale: the inverse transpose of the upper-left 3 x 3 is the identity over the scale.
+      modelNormalMatrix: [1 / scale, 0, 0, 0, 1 / scale, 0, 0, 0, 1 / scale],
+      cameraViewMatrix: VIEW,
+      // The x and y terms are the same on both back ends; the depth terms follow the frame's depth convention and
+      // are not used by any reference here.
+      cameraProjectionMatrix: [FOCAL, 0, 0, 0, 0, FOCAL, 0, 0, 0, 0, -1, -1, 0, 0, -0.2, 0],
+      screenCoordinate: [x + 0.5, y + 0.5],
+      screenSize: [SIZE, SIZE],
+      frontFacing: shot.flipped !== true,
       time: 0
     }).value;
-    return { x, y, rgb: [value[0]!, value[1]!, value[2]!], label: label ?? `uv(${requestedU},${requestedV})` };
+  };
+  return reference.uvs.map(([requestedU, requestedV, label]) => {
+    const x = Math.floor(left + requestedU * (right - left));
+    const y = Math.floor(bottom + requestedV * (top - bottom));
+    const sum = [0, 0, 0];
+    for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
+      const value = at(x + dx, y + dy);
+      for (let c = 0; c < 3; c += 1) sum[c]! += srgb8(value[c]!);
+    }
+    return { x, y, srgb8: sum.map((channel) => channel / 25), label: label ?? `uv(${requestedU},${requestedV})` };
   });
 }
 
@@ -158,7 +221,6 @@ function referenceSamples(reference: NonNullable<Shot["reference"]>): Sample[] {
  */
 const AXIS = [0.12, 0.3, 0.45, 0.7, 0.88] as const;
 const GRID: readonly (readonly [number, number])[] = AXIS.flatMap((x) => AXIS.map((y) => [x, y] as const));
-
 /**
  * Packs several vec3 expressions into one material: the quad is cut into vertical bands, band `i` shows `nodes[i]`.
  * Each band is sampled at its centre at three heights (0.2, 0.45 and 0.8, clear of the steps at 0.25, 0.5 and 0.75), so
@@ -270,6 +332,44 @@ const CASES: Record<string, () => Record<string, Shot>> = {
       sphere: { options: { colorNode: tsl.normalWorld.mul(0.5).add(0.5) }, shape: "sphere" }
     };
   },
+  /**
+   * The accessors added in this step, on a quad moved to (0.3, -0.2, -1) and scaled by 0.8, so the model matrix, the
+   * view-space position and the screen position are all different from the plain case.
+   */
+  accessors: () => {
+    const transform = { position: [0.3, -0.2, -1] as const, scale: 0.8 };
+    const shot = (node: Node, extra: Partial<Shot> = {}): Shot => ({ options: { colorNode: node, ...(extra.options ?? {}) }, reference: { node, uvs: GRID }, transform, ...extra, ...(extra.options ? { options: { colorNode: node, ...extra.options } } : {}) });
+    return {
+      matrices: shot(tsl.vec3(
+        tsl.modelWorldMatrix.mul(tsl.vec4(tsl.positionLocal, 1)).x.mul(0.4).add(0.5),
+        tsl.modelViewMatrix.mul(tsl.vec4(tsl.positionLocal, 1)).z.negate().div(8),
+        tsl.modelNormalMatrix.mul(tsl.normalLocal).z.mul(0.5))),
+      model: shot(tsl.vec3(tsl.modelPosition.x.add(0.2), tsl.modelScale.y.mul(0.5), tsl.positionWorld.sub(tsl.modelPosition).y.mul(0.5).add(0.5))),
+      view: shot(tsl.vec3(tsl.positionView.x.mul(0.4).add(0.5), tsl.positionView.z.negate().div(8), tsl.normalView.z.mul(0.75))),
+      directions: shot(tsl.vec3(tsl.positionViewDirection.x.mul(2).add(0.5), tsl.positionWorldDirection.y.mul(2).add(0.5), tsl.positionViewDirection.z.mul(0.9))),
+      camera: shot(tsl.vec3(
+        tsl.cameraWorldMatrix.mul(tsl.vec4(0, 0, 0, 1)).z.div(8),
+        tsl.cameraNormalMatrix.mul(tsl.vec3(0.2, 0.6, 0.4)).y,
+        tsl.cameraProjectionMatrix.mul(tsl.vec4(0, 0.2, 0, 0)).y)),
+      // The clip position's x and y over w is the screen position in -1..1.
+      clip: shot(tsl.vec3(tsl.varying(tsl.modelViewProjection.xy.div(tsl.modelViewProjection.w)).mul(0.5).add(0.5), 0.25)),
+      screen: shot(tsl.vec3(tsl.screenUV, tsl.screenCoordinate.x.div(tsl.screenSize.x).mul(0.5))),
+      viewport: shot(tsl.vec3(tsl.viewportUV.y, tsl.viewportCoordinate.y.div(tsl.viewportSize.y), tsl.viewportSize.x.div(256))),
+      attributes: shot(tsl.vec3(tsl.uv(1).x, tsl.vertexColor().g, tsl.vertexColor().a), { attributes: true }),
+      vertexColour: shot(tsl.vertexColor().rgb, { attributes: true }),
+      varying: shot(tsl.vec3(tsl.varying(tsl.positionLocal.x.mul(0.4).add(0.5)), tsl.varying(tsl.uv().y), tsl.varying(tsl.vec2(0.2, 0.7)).y)),
+      matrixMath: shot(tsl.vec3(
+        tsl.mat2(0, 1, -1, 0).mul(tsl.uv().sub(0.5)).x.add(0.5),
+        tsl.determinant(tsl.mat3(tsl.modelWorldMatrix)),
+        tsl.inverse(tsl.modelWorldMatrix).mul(tsl.vec4(tsl.positionWorld, 1)).y.mul(0.4).add(0.5))),
+      matrixInverse: shot(tsl.vec3(
+        tsl.inverse(tsl.mat2(2, 0.5, -0.7, 1.1)).mul(tsl.uv()).x.add(0.3),
+        tsl.inverse(tsl.mat3(2, 0.5, -1, 0.1, 1.5, 0.4, -0.7, 0.2, 1.1)).mul(tsl.vec3(tsl.uv(), 0.5)).y.add(0.3),
+        tsl.transpose(tsl.mat3(1, 2, 3, 4, 5, 6, 7, 8, 9)).mul(tsl.vec3(tsl.uv().x, 0, 0)).z.div(8))),
+      front: shot(tsl.select(tsl.frontFacing, tsl.vec3(0.1, 0.8, 0.2), tsl.vec3(0.9, 0.1, 0.1)).mul(tsl.faceDirection.mul(0.25).add(0.75)), { options: { side: "double" } as never }),
+      back: shot(tsl.select(tsl.frontFacing, tsl.vec3(0.1, 0.8, 0.2), tsl.vec3(0.9, 0.1, 0.1)).mul(tsl.faceDirection.mul(0.25).add(0.75)), { options: { side: "double" } as never, flipped: true })
+    };
+  },
   /** `Fn`, `If`, `Loop`, local variables and compound assignment. */
   controlFlow: () => {
     const node = tsl.Fn(() => {
@@ -367,7 +467,7 @@ window.__S12_TSL__ = {
       const result = await render(backend, shot);
       frames[name] = result.frame;
       if (result.second) frames[`${name}After`] = result.second;
-      if (shot.reference) samples[name] = referenceSamples(shot.reference);
+      if (shot.reference) samples[name] = referenceSamples(shot);
       errors.push(...result.errors.map((error) => `${name}: ${error}`));
       if (result.backend !== backend) errors.push(`${name}: drew on ${result.backend}`);
     }

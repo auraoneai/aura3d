@@ -11,6 +11,7 @@ import type { TslCaseResult } from "./parity-tsl-webgpu-harness";
  *   1. compares the two frames with each other (RMSE over the whole frame, in 0..255 units), and
  *   2. compares both with the CPU value of the same node (`tsl.evaluate`) at fixed sample points. A node material
  *      writes linear colour and the renderer encodes it to sRGB, so the CPU value is sRGB-encoded before comparing.
+ *      A sample is the mean of a 5 x 5 pixel block; the reference is the mean of the CPU value at those 25 pixels.
  * Frames are 128 x 128 with tone mapping off; the quad covers x and y 14..114; the background is #102040.
  *
  * Both back ends run on software here: WebGL2 on SwiftShader through ANGLE, WebGPU on the SwiftShader Vulkan adapter.
@@ -158,7 +159,7 @@ async function both(page: Page, origin: string, id: string, limits: { readonly r
     if (samples && !name.endsWith("After")) {
       referenceMaxError = 0;
       for (const sample of samples) {
-        const expected = sample.rgb.map(srgb8);
+        const expected = sample.srgb8;
         for (const backend of ["webgl2", "webgpu"] as const) {
           const actual = mean((backend === "webgl2" ? webgl2 : webgpu).frames[name]!, sample.x, sample.y);
           for (let c = 0; c < 3; c += 1) {
@@ -235,6 +236,29 @@ test.describe("parity: TSL node materials draw the same picture on WebGL2 and We
       expect(mean(sphere, 100, 64)[0]).toBeGreaterThan(mean(sphere, 28, 64)[0] + 100);
       expect(mean(sphere, 64, 28)[1]).toBeGreaterThan(mean(sphere, 64, 100)[1] + 100);
       expect(mean(sphere, 64, 64)[2]).toBeGreaterThan(245);
+    }
+  });
+
+  test("the added accessors match the CPU value on both back ends", async ({ page }) => {
+    const { webgl2, webgpu } = await both(page, server.origin, "accessors");
+    for (const [backend, frames] of [["webgl2", webgl2.frames], ["webgpu", webgpu.frames]] as const) {
+      // Moved to (0.3, -0.2, -1) and scaled by 0.8, the quad covers x 42..106 and y 38.7..102.7: centre (74, 70).
+      // Facing: green in front, red (and darker, faceDirection -1) from behind.
+      const front = mean(frames.front!, 74, 70);
+      const back = mean(frames.back!, 74, 70);
+      expect(front[1], `${backend} front ${front}`).toBeGreaterThan(front[0] + 100);
+      expect(back[0], `${backend} back ${back}`).toBeGreaterThan(back[1] + 100);
+      // screenUV is measured from the top-left corner on both back ends: green (its y) is larger lower down.
+      expect(mean(frames.screen!, 74, 92)[1], `${backend} screenUV.y`).toBeGreaterThan(mean(frames.screen!, 74, 50)[1] + 40);
+      expect(mean(frames.screen!, 96, 70)[0], `${backend} screenUV.x`).toBeGreaterThan(mean(frames.screen!, 52, 70)[0] + 40);
+      // The second UV set is mirrored against the first: its x is larger on the left.
+      expect(mean(frames.attributes!, 52, 70)[0], `${backend} uv(1).x`).toBeGreaterThan(mean(frames.attributes!, 96, 70)[0] + 60);
+      // Vertex colours: red at the bottom-left corner, green bottom right, blue top right, white top left.
+      const colour = frames.vertexColour!;
+      expect(px(colour, 45, 99)[0], `${backend} red corner ${px(colour, 45, 99)}`).toBeGreaterThan(220);
+      expect(px(colour, 103, 99)[1], `${backend} green corner ${px(colour, 103, 99)}`).toBeGreaterThan(220);
+      expect(px(colour, 103, 42)[2], `${backend} blue corner ${px(colour, 103, 42)}`).toBeGreaterThan(220);
+      expect(Math.min(...px(colour, 45, 42)), `${backend} white corner ${px(colour, 45, 42)}`).toBeGreaterThan(220);
     }
   });
 

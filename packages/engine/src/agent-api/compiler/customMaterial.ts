@@ -654,6 +654,20 @@ function declaredGraphAttributes(vertexSource: string): readonly string[] {
   return attributes;
 }
 
+/**
+ * r187 parity (s12): engine vertex attributes a TSL vertex stage reads beyond position, normal and the first UV set
+ * (`a_uv1`, `a_color`). They become required attributes, so a geometry without them fails the draw with a named error
+ * on both back ends. Unlike the graph marker above, this one does not make the material a graph material.
+ */
+function declaredTslAttributes(vertexSource: string): readonly string[] {
+  const line = /^\s*\/\/ @aura3d-tsl-attributes:([A-Za-z0-9_,]+)\s*$/m.exec(vertexSource);
+  if (!line) return [];
+  const allowed = new Set(["a_uv1", "a_color"]);
+  const attributes = line[1]!.split(",");
+  if (attributes.some((name) => !allowed.has(name))) invalidSpec("material.node", "node material declares an unsupported geometry attribute");
+  return attributes;
+}
+
 const DEFAULT_GLSL_VERTEX = `void main() {
   gl_Position = u_modelViewProjection * vec4(position, 1.0);
 }`;
@@ -1134,6 +1148,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
     const vertexSource = modernizeVertexAttributes(spec.glsl.vertex ?? DEFAULT_GLSL_VERTEX);
     const customAttributes = declaredCustomAttributes(vertexSource);
     const graphAttributes = declaredGraphAttributes(vertexSource);
+    const tslAttributes = declaredTslAttributes(vertexSource);
     const glslVertex = injectPreamble(
       adapterPreprocessor.preprocess(vertexSource, { defines: spec.defines ?? {}, includes: new AuthorIncludeOnceMap(includes) }).source,
       vertexPreamble(uniforms, vertexSource),
@@ -1166,7 +1181,7 @@ export class AuraCustomShaderMaterial extends PortableShaderMaterial {
       sources,
       uniforms,
       renderState: customRenderState(spec),
-      requiredAttributes: [...new Set(["a_position", ...customAttributes, ...graphAttributes])],
+      requiredAttributes: [...new Set(["a_position", ...customAttributes, ...graphAttributes, ...tslAttributes])],
       ...(graphAttributes.length ? { graphMaterial: true } : {}),
       ...(graphAttributes.length && graphDepthOf(spec) ? { graphDisplaced: true } : {}),
       ...(graphStorage ? { graphStorage: { forward: graphStorage.forward, depth: graphStorage.depth } } : {}),
