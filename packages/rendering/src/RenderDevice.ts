@@ -12,6 +12,7 @@ import type { NativeDofDisplayStages } from "./webgpu/NativeDofDisplayStages";
 import type { VelocityCoverage } from "./forward/Velocity";
 import { hasAttachmentRenderOverrides, validateRenderCommandState } from "./contracts/blend";
 import type { ShaderDataType } from "./webgpu/ShaderDataLayout";
+import { isColorTextureFormat, type RenderTargetFormatSupport, type RenderTargetPixels } from "./textures/TextureFormatInfo";
 
 export type { ShaderAttributeReflection, ShaderReflection, ShaderUniformReflection } from "./ShaderReflection";
 
@@ -157,6 +158,13 @@ export interface PortableShaderBinding {
   /** Fixed-length array of this numeric element type. Textures cannot be arrays here. */
   readonly arrayLength?: number;
   readonly dataType?: ShaderDataType;
+  /**
+   * Texture bindings only: "uint" or "sint" for a texture with an integer
+   * format (`r32ui`, `rgba8i`, ...). The WGSL binding is then declared as
+   * `texture_*<u32>` or `texture_*<i32>` and read with `textureLoad`; the GLSL
+   * side declares `usampler*` or `isampler*`. Omit it for every other texture.
+   */
+  readonly sampleType?: "uint" | "sint";
 }
 
 export interface RenderShaderProgram extends DisposableResource {
@@ -174,11 +182,18 @@ export interface ShaderCompilationDiagnostic {
   readonly column?: number;
 }
 
+/**
+ * Colour formats a render target can name. Whether a device can render into
+ * one is reported by `getRenderTargetFormatSupport`; a format the device cannot
+ * render into throws `RenderTargetFormatError` from `createRenderTarget`.
+ */
+export type RenderTargetColorFormat = import("./textures/TextureFormatInfo").ColorTextureFormat;
+
 export interface RenderTargetDescriptor {
   readonly width: number;
   readonly height: number;
   readonly label?: string;
-  readonly format?: Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f">;
+  readonly format?: RenderTargetColorFormat;
   readonly depth?: boolean | "renderbuffer" | "texture";
   readonly sampleCount?: number;
   /** Number of allocated color mip levels, including level zero (default 1). */
@@ -197,7 +212,7 @@ export interface RenderTargetDescriptor {
   /** Comparison-sampler depth texture (TEXTURE_COMPARE_MODE = COMPARE_REF_TO_TEXTURE) for shadow mapping. */
   readonly depthCompare?: boolean;
   /** PR 0a (lane 03 Q-01-2): MRT color attachments; attachment 0 is `colorTexture`. `drawBuffers` bound on setRenderTarget. */
-  readonly colorAttachments?: readonly { format: Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f"> }[];
+  readonly colorAttachments?: readonly { format: RenderTargetColorFormat }[];
   /**
    * Depth storage class (default "fixed"). "float" allocates 32-bit float depth
    * (WebGL2 DEPTH32F_STENCIL8 / DEPTH_COMPONENT32F; WebGPU depth32float or
@@ -211,6 +226,26 @@ export interface RenderTargetDescriptor {
    * float request uses it: false permits a depth-only float format.
    */
   readonly stencil?: boolean;
+  /**
+   * Exact depth storage. Overrides `depthPrecision` and `stencil` when set:
+   * "depth16" (16-bit normalized), "depth24" (24-bit, no stencil), "depth32f"
+   * (32-bit float, no stencil), "depth24-stencil8" (the default storage) or
+   * "depth32f-stencil8" (WebGPU: needs the `depth32float-stencil8` feature and
+   * throws `RenderTargetFormatError` without it).
+   */
+  readonly depthFormat?: RenderTargetDepthFormat;
+}
+
+/** Depth and depth-stencil storage formats a render target can request. */
+export type RenderTargetDepthFormat = "depth16" | "depth24" | "depth32f" | "depth24-stencil8" | "depth32f-stencil8";
+
+/** Readback of one colour attachment in its own number type. */
+export interface RenderTargetPixelReadOptions extends RenderResourceReadbackOptions {
+  /** Rectangle in bottom-left target pixels; defaults to the whole target. */
+  readonly x?: number;
+  readonly y?: number;
+  readonly width?: number;
+  readonly height?: number;
 }
 
 export interface RenderTarget extends DisposableResource {
@@ -306,12 +341,15 @@ export function validateRenderTargetDescriptor(descriptor: RenderTargetDescripto
     throw new RenderDeviceError("Depth-only targets require depth and cannot have color attachments", "INVALID_RENDER_TARGET_SIZE");
   }
   const formats = [descriptor.format, ...(descriptor.colorAttachments ?? []).map((entry) => entry.format)].filter((format) => format !== undefined);
-  if (formats.some((format) => format !== "rgba8" && format !== "rgba16f" && format !== "rgba32f")) throw new RenderDeviceError("Unsupported render target color format", "INVALID_RENDER_TARGET_FORMAT");
+  if (formats.some((format) => !isColorTextureFormat(format))) throw new RenderDeviceError("Unsupported render target color format", "INVALID_RENDER_TARGET_FORMAT");
   if (descriptor.depthPrecision !== undefined && descriptor.depthPrecision !== "fixed" && descriptor.depthPrecision !== "float") {
     throw new RenderDeviceError("Render target depthPrecision must be \"fixed\" or \"float\"", "INVALID_RENDER_TARGET_FORMAT", { depthPrecision: descriptor.depthPrecision });
   }
   if (descriptor.stencil !== undefined && typeof descriptor.stencil !== "boolean") {
     throw new RenderDeviceError("Render target stencil must be a boolean", "INVALID_RENDER_TARGET_FORMAT");
+  }
+  if (descriptor.depthFormat !== undefined && !["depth16", "depth24", "depth32f", "depth24-stencil8", "depth32f-stencil8"].includes(descriptor.depthFormat)) {
+    throw new RenderDeviceError("Unsupported render target depth format", "INVALID_RENDER_TARGET_FORMAT", { depthFormat: descriptor.depthFormat });
   }
 }
 
@@ -981,6 +1019,21 @@ export interface RenderDevice {
    * discards the result, not the target or already submitted GPU work.
    */
   readFloatRenderTarget?(options: RenderResourceReadbackOptions): Promise<Float32Array>;
+  /**
+   * What this device can do with one colour format as a render-target
+   * attachment (renderable, the missing extension or feature, sample count,
+   * filtering and blending).
+   */
+  getRenderTargetFormatSupport?(format: string): RenderTargetFormatSupport;
+  /**
+   * Read one colour attachment of any format without changing the active
+   * target. Four channels per pixel, rows bottom-to-top: `Uint8Array` for 8-bit
+   * normalized formats, `Float32Array` for float and 10-bit formats,
+   * `Uint32Array` / `Int32Array` for integer formats (exact values).
+   */
+  readRenderTargetPixels?(options: RenderTargetPixelReadOptions): Promise<RenderTargetPixels>;
+  /** Synchronous form of `readRenderTargetPixels`; only back ends that can block on the GPU (WebGL2) provide it. */
+  readRenderTargetPixelsSync?(options: RenderTargetPixelReadOptions): RenderTargetPixels;
   setRenderTarget(target: RenderTarget | null): void;
   /** The currently bound render target, or null for the default framebuffer.
    *  Optional (PRD-07 P6-T4): offscreen mini-passes that divert mid-frame need

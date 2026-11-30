@@ -1483,3 +1483,8 @@ export { registerBatchedDrawShader } from "./batching/shaders/ParityBatchDraw.js
 export type { PackedLoopMemberInput, PackedLoopMember, PackedLoopProducerSnapshot } from "./batching/BatchMembers.js";
 export type { PackedGeometryLease } from "./batching/BatchedGeometryPool.js";
 export type { WeightedTransparencyPhase, WeightedTransparencyViewId, WeightedTransparencyDepth, WeightedTransparencyRect, WeightedTransparencyView, WeightedTransparencySupport, WeightedTransparencyBindings, WeightedTransparencyRequest, WeightedTransparencyResult, WeightedTransparencyAccumulator, WeightedTransparencyFragment } from "./transparency/WeightedTransparency";
+// r187 parity (s11): shared colour format table, typed readback and the typed not-renderable error.
+export { RenderTargetFormatError } from "./textures/RenderTargetFormatError";
+export { textureFormatInfo, listColorTextureFormats, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "./textures/TextureFormatInfo";
+export type { ColorTextureFormat, ExtendedColorTextureFormat, LegacyColorTextureFormat, RenderTargetFormatSupport, RenderTargetPixels, TextureFormatArray, TextureFormatInfo, TextureFormatKind, TextureFormatRenderability } from "./textures/TextureFormatInfo";
+export type { RenderTargetColorFormat, RenderTargetDepthFormat, RenderTargetPixelReadOptions } from "./RenderDevice";

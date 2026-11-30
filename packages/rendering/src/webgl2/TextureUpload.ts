@@ -11,8 +11,9 @@ import { resolveCompressedTextureFormatSlot } from "../contracts/textureFormats"
 import { rendererQrFlags } from "../renderer/FrameGraph";
 import type { WebGL2DeviceHost } from "./DeviceHost";
 import { cubeFaceTarget, resolveCompressedTextureFormatReal, rgba8TextureInternalFormat, textureStorageInternalFormat, textureUploadFormat } from "./TextureFormats";
+import { isTextureFormatData } from "../textures/TextureFormatInfo";
 
-type TextureUploadMode = "compressed" | "cube" | "depth-render-target" | "fallback" | "rgba8" | "rgba16f" | "rgba32f" | "r32f";
+type TextureUploadMode = "compressed" | "cube" | "depth-render-target" | "fallback" | "rgba8" | "rgba16f" | "rgba32f" | "r32f" | import("../textures/TextureFormatInfo").ExtendedColorTextureFormat;
 
 interface NativeRetirement {
   readonly handles: readonly WebGLTexture[];
@@ -683,6 +684,7 @@ export class WebGL2TextureRegistry {
       const target = textureTarget(gl, texture);
       gl.bindTexture(target, handle);
       assertLive();
+      setTightUnpackAlignment(gl, texture);
 
       if (isCompressedTextureFormat(texture.format)) {
         const flags = rendererQrFlags(this.host.device);
@@ -922,7 +924,8 @@ export class WebGL2TextureRegistry {
         const validType = isCompressedTextureFormat(texture.format) ? data instanceof Uint8Array
           : texture.format === "rgba8" ? data instanceof Uint8Array || data instanceof Uint8ClampedArray
           : texture.format === "rgba16f" ? data instanceof Uint16Array
-          : data instanceof Float32Array;
+          : texture.format === "rgba32f" || texture.format === "r32f" ? data instanceof Float32Array
+          : isTextureFormatData(texture.format, data);
         if (!Number.isSafeInteger(bytes) || mip.width !== width || mip.height !== height
           || (mip.depth !== undefined && (texture.dimension !== "3d" || mip.depth !== depth))
           || !validType || data.byteLength !== bytes) {
@@ -1055,6 +1058,7 @@ export class WebGL2TextureRegistry {
     const assertLive = (): void => this.assertTextureHandleCurrent(texture, handle);
     assertLive();
     const mode = this.textureUploadModes.get(texture);
+    setTightUnpackAlignment(gl, texture);
     const previousRevision = this.textureUploadRevisions.get(texture) ?? -1;
     const uploadRevision = texture.revision;
     const pendingRegion = texture.pendingUpdateRegion;
@@ -1429,6 +1433,7 @@ function texturePixelUploadData(data: TexturePixelData, format: Texture["format"
   if (format === "rgba32f" && data instanceof Float32Array) return data;
   if (format === "r32f" && data instanceof Float32Array) return data;
   if (format === "rgba8" && (data instanceof Uint8Array || data instanceof Uint8ClampedArray)) return data;
+  if (format !== "rgba16f" && format !== "rgba32f" && format !== "r32f" && format !== "rgba8" && isTextureFormatData(format, data)) return data;
   throw new RenderDeviceError("Texture pixel data type does not match texture format", "UNSUPPORTED_TEXTURE_FORMAT", { format });
 }
 
@@ -1501,6 +1506,16 @@ function mipExtent(size: number, level: number): number {
 
 function fullMipCount(width: number, height: number): number {
   return Math.floor(Math.log2(Math.max(width, height))) + 1;
+}
+
+/**
+ * Rows of one, two and three byte texels (r8, rg8, r16f and the narrow integer
+ * formats) are not padded to the default four-byte unpack alignment. The
+ * enclosing `withUnpackState` restores the caller's alignment afterwards.
+ */
+function setTightUnpackAlignment(gl: WebGL2RenderingContext, texture: Texture): void {
+  const texelBytes = bytesPerPixel(texture.format);
+  if (texelBytes > 0 && texelBytes % 4 !== 0 && typeof gl.UNPACK_ALIGNMENT === "number") gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 }
 
 function shouldGenerateDataMipmaps(texture: Texture): boolean {

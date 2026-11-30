@@ -32,6 +32,12 @@ export type { RenderTarget, RenderTargetDescriptor } from "@aura3d/rendering";
 export { Texture, Sampler } from "@aura3d/rendering";
 // SH-06 (R-06): value-level render-target factory; `render({ target })` is the consumer.
 export { createRenderTarget } from "./renderTarget.js";
+// r187 parity (s11): every colour format of the shared table as a render-target format, the typed
+// not-renderable error, the per-device support query, typed readback and resize.
+export { getRenderTargetFormatSupport, readRenderTargetPixels, readRenderTargetPixelsSync, resizeRenderTarget } from "./renderTarget.js";
+export type { RenderTargetHost } from "./renderTarget.js";
+export { RenderTargetFormatError, listColorTextureFormats, textureFormatInfo, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "@aura3d/rendering";
+export type { ColorTextureFormat, RenderTargetColorFormat, RenderTargetDepthFormat, RenderTargetFormatSupport, RenderTargetPixelReadOptions, RenderTargetPixels, TextureFormatInfo, TextureFormatKind } from "@aura3d/rendering";
 
 /** @deprecated 3.1.0, removed 4.0.0. Alias of Renderer. */
 export { Renderer as A3DRenderer } from "@aura3d/rendering";

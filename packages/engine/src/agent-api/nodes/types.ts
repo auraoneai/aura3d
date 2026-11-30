@@ -2944,16 +2944,34 @@ export interface AuraTextureRef {
 export interface AuraTextureDataOptions {
   readonly width: number;
   readonly height: number;
-  readonly data: Uint8Array | Uint8ClampedArray | Float32Array | Uint16Array | Uint32Array;
-  readonly format?: "rgba8" | "rgb8" | "r8" | "rgba16f" | "rgba32f" | "depth24";
+  readonly data: Uint8Array | Uint8ClampedArray | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array;
+  /**
+   * Pixel format. Beside `rgba8`, `rgba16f` and `rgba32f` this accepts every
+   * uncompressed colour format of the engine's format table, stored on the GPU
+   * as written: `rg8`, `r16f`, `rg16f`, `r32f`, `rg32f`, the packed
+   * `r11f_g11f_b10f`, `rgb9e5`, `rgb10a2` and `rgb10a2ui` (one `Uint32Array`
+   * word per texel), and the integer formats `r8ui` ... `rgba32i`.
+   * `rgb8` and `r8` are expanded to RGBA8 on the CPU unless `expand` is false.
+   */
+  readonly format?: "rgba8" | "rgb8" | "r8" | "rgba16f" | "rgba32f" | "depth24" | AuraTextureDataFormat;
   readonly colorSpace?: AuraTextureColorSpace;
+  /**
+   * `r8` only. The default (true) keeps the long-standing behaviour: the one
+   * channel is copied into red, green and blue of an RGBA8 texture (a
+   * luminance texture, four bytes per texel). Pass false to store a real
+   * single-channel `r8` texture (one byte per texel; a shader reads the value
+   * in red, with green and blue 0 and alpha 1).
+   */
+  readonly expand?: boolean;
 }
+/** Uncompressed colour formats a data texture stores on the GPU as written (see `AuraTextureDataOptions.format`). */
+export type AuraTextureDataFormat = Exclude<import("@aura3d/rendering").ColorTextureFormat, "rgba8" | "rgba16f" | "rgba32f" | "r8">;
 export interface AuraTextureCanvasOptions { readonly canvas: unknown; readonly colorSpace?: AuraTextureColorSpace; readonly flipY?: boolean; }
 export interface AuraTextureVideoOptions { readonly video: unknown; readonly colorSpace?: AuraTextureColorSpace; }
 export interface AuraTextureCompressedOptions { readonly mipmaps: readonly { readonly data: Uint8Array; readonly width: number; readonly height: number }[]; readonly format: string; }
 export interface AuraTextureDepthOptions { readonly width: number; readonly height: number; }
 export interface AuraTextureCubeOptions { readonly faces: readonly unknown[]; readonly colorSpace?: AuraTextureColorSpace; }
-export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array; }
+export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array; }
 export interface AuraTextureLoadOptions { readonly colorSpace?: AuraTextureColorSpace; readonly flipY?: boolean; readonly anisotropy?: number; readonly app?: AuraApp; }
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
