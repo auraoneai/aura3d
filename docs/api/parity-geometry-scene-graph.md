@@ -709,3 +709,110 @@ to meshes.
   `unsupported` option reports each skipped node (`"error"` throws, a callback receives it). Lines,
   points and sprites are tested whatever their material.
 
+## Batched meshes: managing geometries
+
+`batched.mesh` draws many instances of several geometries with one material. Geometries can now be
+removed and replaced while the batch is in use, not only added. This works the same on the WebGL2 and
+the WebGPU backend.
+
+### Add, replace and delete a geometry
+
+```ts
+import { batched, material } from "@aura3d/engine";
+
+const props = batched.mesh({ maxInstances: 200, material: material.pbr({ color: "#b98b5a" }) });
+const crate = props.addGeometry("box");
+const barrel = props.addGeometry("cylinder");
+
+const first = props.addInstance(crate);
+props.setMatrixAt(first, [1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  -2, 0, 0, 1]);
+props.addInstance(barrel);
+
+// Every instance of `crate` becomes a sphere. Matrices, colours and visibility are kept.
+props.setGeometryAt(crate, "sphere");
+
+// Remove the barrel geometry and every instance that uses it.
+props.deleteGeometry(barrel);
+console.log(props.count, props.geometryCount); // 1 1
+
+// The freed id is reused by the next addGeometry (lowest free id first).
+const cone = props.addGeometry("cone");
+console.log(cone === barrel); // true
+```
+
+| Method | What it does |
+|---|---|
+| `addGeometry(geometry)` | Registers a geometry and returns its id. Reuses the lowest id freed by `deleteGeometry`. |
+| `setGeometryAt(id, geometry)` | Replaces the geometry under an id. Instances keep their id, matrix, colour and visibility. |
+| `deleteGeometry(id)` | Removes the geometry and every instance that uses it. Using the id afterwards throws until it is registered again. |
+| `geometryCount` | How many geometries are registered. |
+| `getGeometryRangeAt(id)` | Where the geometry sits in the batch's shared buffers (below). |
+| `optimize()` | Repacks the shared buffers now and reports their size (below). |
+
+A geometry is a primitive name (`"box"`), a primitive with parameters
+(`{ primitive: "cone", params: { radius: 1 } }`), a custom geometry spec, or a `Geometry` object. A
+`Geometry` object you pass in stays yours: the batch never disposes it. Geometries the batch built
+from a name or a spec are disposed when they are replaced or deleted.
+
+`maxVertices` and `maxIndices` are checked on `setGeometryAt` as on `addGeometry`; the geometry being
+replaced does not count against the limit.
+
+### Where a geometry sits in the shared buffers
+
+```ts
+import { batched } from "@aura3d/engine";
+
+const props = batched.mesh({ maxInstances: 100 });
+const crate = props.addGeometry("box");
+const ball = props.addGeometry("sphere");
+
+const range = props.getGeometryRangeAt(ball);
+console.log(range.vertexStart, range.vertexCount); // 24 221: after the box's 24 vertices
+console.log(range.indexStart, range.indexCount);   // 36 1152
+console.log(range.start, range.count);             // 36 1152: the draw range, in indices
+```
+
+Geometries are packed in id order. A range therefore moves when a geometry with a lower id is added,
+replaced or deleted; read it again after such a change. For a geometry without an index, `indexStart`
+is -1 and `start` / `count` are in vertices.
+
+### Repack at a moment you choose
+
+The batch repacks its shared buffers by itself before the next draw after any geometry change, so
+deleted geometries never stay in GPU memory past the next frame. `optimize()` does that work
+immediately, which is useful on a loading screen, and reports the result.
+
+```ts
+import { batched } from "@aura3d/engine";
+
+const props = batched.mesh({ maxInstances: 100 });
+const crate = props.addGeometry("box");
+props.addGeometry("sphere");
+props.deleteGeometry(crate);
+
+const packed = props.optimize();
+console.log(packed); // { geometries: 1, vertices: 221, indices: 1152, packed: true }
+```
+
+`packed` is `false` when the geometries cannot share one buffer because their vertex layouts,
+topology or indexing differ (for example `"box"` and `"cylinder"`). Such a batch is still drawn
+correctly, one draw per geometry.
+
+### Instances
+
+Unchanged, listed here for completeness: `addInstance(geometryId)`, `deleteInstance(index)`,
+`setMatrixAt` / `getMatrixAt`, `setColorAt` / `getColorAt`, `setVisibleAt`, `count`,
+`computeBoundingSphere()`. `instances.mesh(geometry, material, count)` has the same per-instance
+methods with a settable `count`.
+
+### What is not covered
+
+- `optimize()` does not renumber instances or geometries; ids stay stable. (three.js also keeps ids
+  stable.)
+- There is no per-batch switch for sorting instances or for culling each instance against the camera
+  (`sortObjects`, `perObjectFrustumCulled`), and no `setCustomSort`.
+- These geometry methods are on `batched.mesh` only. `instances.mesh` has one geometry, fixed when it
+  is created.
+- A render worker follows these changes only for geometries given by name or spec. A batch holding a
+  `Geometry` object cannot be mirrored to a worker, as before.
+
