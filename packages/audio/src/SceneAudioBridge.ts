@@ -1,10 +1,17 @@
 import type { Scene, SceneNode } from "@aura3d/scene";
 import type { AudioListener, Vec3Like } from "./AudioListener";
 import type { SpatialAudio } from "./SpatialAudio";
+import type { PositionalEmitter } from "./PositionalEmitter";
 
 export interface SceneAudioSourceBinding {
   readonly node: SceneNode;
   readonly spatial: SpatialAudio;
+}
+
+/** A scene node driving a `PositionalEmitter`, returned by `SceneAudioBridge.bindEmitter`. */
+export interface SceneAudioEmitterBinding {
+  readonly node: SceneNode;
+  readonly emitter: PositionalEmitter;
 }
 
 /**
@@ -18,9 +25,40 @@ export class SceneAudioBridge {
   private listenerBinding?: { readonly node: SceneNode; readonly listener: AudioListener };
   private readonly sources = new Set<SceneAudioSourceBinding>();
   private readonly localOrientations = new Map<SceneAudioSourceBinding, Vec3Like>();
+  private readonly emitters = new Map<SceneAudioEmitterBinding, Vec3Like>();
   private disposed = false;
 
   constructor(private readonly scene?: Scene) {}
+
+  /**
+   * Make a positional emitter follow a scene node: each `update()` copies the
+   * node's world position and its rotated cone axis into the emitter, so the
+   * emitter's panner, its reported attenuation and its cone gain all track
+   * the node. `localOrientation` is the cone axis in the node's local space
+   * (defaults to the emitter's current orientation).
+   *
+   * @example
+   * const bridge = new SceneAudioBridge(scene);
+   * const binding = bridge.bindEmitter(radioNode, emitter, { localOrientation: { x: 0, y: 0, z: -1 } });
+   * bridge.update();          // once per frame
+   * bridge.unbindEmitter(binding);
+   */
+  bindEmitter(node: SceneNode, emitter: PositionalEmitter, options: { readonly localOrientation?: Vec3Like } = {}): SceneAudioEmitterBinding {
+    this.assertAlive();
+    const binding = { node, emitter };
+    this.emitters.set(binding, { ...(options.localOrientation ?? emitter.orientation) });
+    return binding;
+  }
+
+  /**
+   * Stop driving an emitter from its node. The emitter keeps its last pose and is not disposed.
+   *
+   * @example
+   * bridge.unbindEmitter(binding);
+   */
+  unbindEmitter(binding: SceneAudioEmitterBinding): void {
+    this.emitters.delete(binding);
+  }
 
   bindListener(node: SceneNode, listener: AudioListener): void {
     this.assertAlive();
@@ -71,6 +109,15 @@ export class SceneAudioBridge {
         z: matrix[2] * axis.x + matrix[6] * axis.y + matrix[10] * axis.z
       }, Math.hypot(axis.x, axis.y, axis.z) <= 1e-12 ? { x: 0, y: 0, z: 0 } : { x: 1, y: 0, z: 0 }));
     }
+    for (const [binding, axis] of this.emitters) {
+      const matrix = worldMatrix(binding.node);
+      binding.emitter.setPosition(position(matrix));
+      binding.emitter.setOrientation(normalize({
+        x: matrix[0] * axis.x + matrix[4] * axis.y + matrix[8] * axis.z,
+        y: matrix[1] * axis.x + matrix[5] * axis.y + matrix[9] * axis.z,
+        z: matrix[2] * axis.x + matrix[6] * axis.y + matrix[10] * axis.z
+      }, Math.hypot(axis.x, axis.y, axis.z) <= 1e-12 ? { x: 0, y: 0, z: 0 } : { x: 1, y: 0, z: 0 }));
+    }
   }
 
   dispose(): void {
@@ -79,6 +126,7 @@ export class SceneAudioBridge {
     this.listenerBinding = undefined;
     this.sources.clear();
     this.localOrientations.clear();
+    this.emitters.clear();
   }
 
   private assertAlive(): void {
