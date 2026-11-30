@@ -816,3 +816,78 @@ methods with a settable `count`.
 - A render worker follows these changes only for geometries given by name or spec. A batch holding a
   `Geometry` object cannot be mirrored to a worker, as before.
 
+## Curves and shapes
+
+The curve and shape classes are in `@aura3d/engine/math`. They are plain maths with no rendering
+backend involved.
+
+### A path with several outlines and holes
+
+`ShapePath` is for drawings made of several closed outlines, like an SVG path or a font glyph. Each
+`moveTo` starts a new sub-path. `toShapes()` sorts the sub-paths into filled shapes and the holes
+inside them, ready for `primitives.shape` or `primitives.extrude`.
+
+```ts
+import { primitives } from "@aura3d/engine";
+import { ShapePath } from "@aura3d/engine/math";
+
+// The letter "O": an outer ring drawn clockwise and an inner one drawn the other way.
+const glyph = new ShapePath();
+glyph.moveTo(0, 0).lineTo(0, 4).lineTo(3, 4).lineTo(3, 0).lineTo(0, 0);
+glyph.moveTo(1, 1).lineTo(2, 1).lineTo(2, 3).lineTo(1, 3).lineTo(1, 1);
+
+const shapes = glyph.toShapes();
+console.log(shapes.length, shapes[0]!.holes.length); // 1 1
+
+const flat = primitives.shape({ name: "o-flat", params: { shape: shapes[0] } });
+const solid = primitives.extrude({ name: "o-solid", params: { shape: shapes[0], depth: 0.5, bevelEnabled: false } });
+```
+
+The flat shape is 3 by 4 units with the hole cut out. An extrusion adds a bevel by default, which
+makes the solid slightly larger than the outline (0.1 on each side); `bevelEnabled: false` keeps the
+exact outline.
+
+How sub-paths are sorted:
+
+- Direction decides. A sub-path drawn clockwise (with y up) is an outline and one drawn
+  counter-clockwise is a hole. That is the convention of SVG and of most fonts, whose y axis points
+  down. Pass `true` to `toShapes` for the opposite convention.
+- A hole goes to the smallest outline that contains it, so an island inside a hole gets its own holes.
+- A path with one sub-path is always one shape, whichever way it is drawn.
+- A hole that is inside no outline is kept as a shape of its own.
+- Sub-paths with fewer than three distinct points, or with no area, are ignored.
+
+Sub-paths can be curved: `quadraticCurveTo`, `bezierCurveTo` and `splineThru` work as on `Path`.
+
+```ts
+import { ShapePath } from "@aura3d/engine/math";
+
+const leaf = new ShapePath();
+leaf.moveTo(0, 0).quadraticCurveTo(2, 4, 4, 0).quadraticCurveTo(2, -4, 0, 0);
+const [shape] = leaf.toShapes();
+console.log(shape!.getPoints(12).length); // 25: each arc sampled in 12 steps, closing point included once
+```
+
+### Interpolation helpers
+
+The three scalar functions the curve classes are built on are exported, for code that evaluates a
+curve one coordinate at a time.
+
+```ts
+import { CatmullRom, CubicBezier, QuadraticBezier } from "@aura3d/engine/math";
+
+// t runs from 0 to 1. Call once per axis.
+const x = CatmullRom(0.5, 0, 1, 2, 3);      // 1.5: between the two middle values, shaped by the outer two
+const y = QuadraticBezier(0.5, 0, 10, 0);   // 5: start, control, end
+const z = CubicBezier(0.5, 0, 0, 8, 8);     // 4: start, two controls, end
+```
+
+### What is not covered
+
+- `ShapePath` does not parse SVG path strings (`"M 0 0 L 4 0 ..."`). Build it with the drawing
+  methods, or load SVG files through the asset loaders.
+- `toShapes` decides by drawing direction only. It does not apply the non-zero or even-odd fill rules
+  to self-intersecting or overlapping sub-paths, which three.js's SVG loader handles separately.
+- The triangulator behind `primitives.shape` stops with an error on very complex input (more than
+  4096 holes, or beyond its work budget) instead of returning a partial result.
+

@@ -851,7 +851,12 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   { builder: "primitives.cone", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "primitive.coneBaseWidth" },
   // instances.mesh(geometry, material, count): the documented `{ primitive, params }` geometry input selects and shapes the instanced mesh.
   { builder: "instances.mesh", field: "primitive", probeValueA: "cone", probeValueB: "box", ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" },
-  { builder: "instances.mesh", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" }
+  { builder: "instances.mesh", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" },
+  // docs/api/parity-geometry-scene-graph.md (curves and shapes): a shape outline reaches the compiled flat and extruded meshes.
+  { builder: "primitives.shape", field: "name", probeValueA: "shape-a", probeValueB: "shape-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
+  { builder: "primitives.shape", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]] }, probeValueB: { shape: [[0, 0], [4, 0], [4, 1], [0, 1]] }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" },
+  { builder: "primitives.extrude", field: "name", probeValueA: "extrude-a", probeValueB: "extrude-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
+  { builder: "primitives.extrude", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 0.5, bevelEnabled: false }, probeValueB: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 2, bevelEnabled: false }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" }
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);

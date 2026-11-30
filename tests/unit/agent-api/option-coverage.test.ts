@@ -65,6 +65,9 @@ function build(row: OptionCoverageRow, value: unknown): any {
     case "primitives.capsule": return primitives.capsule(option);
     case "primitives.cylinder": return primitives.cylinder(option);
     case "primitives.cone": return primitives.cone(option);
+    // A shape needs an outline to build at all; the probed option overrides it when it is `params`.
+    case "primitives.shape": return primitives.shape({ params: { shape: [[0, 0], [1, 0], [1, 1], [0, 1]] }, ...option });
+    case "primitives.extrude": return primitives.extrude({ params: { shape: [[0, 0], [1, 0], [1, 1], [0, 1]], depth: 1, bevelEnabled: false }, ...option });
     case "primitives.plane": return primitives.plane(option);
     case "primitives.sphere": return primitives.sphere(option);
     case "primitives.torusKnot": return primitives.torusKnot(option);
@@ -185,6 +188,15 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
     let min = Infinity, max = -Infinity;
     for (let i = 0; i < positions.length; i += 3) { min = Math.min(min, positions[i]!); max = Math.max(max, positions[i]!); }
     return Math.round((max - min) * 1e5) / 1e5;
+  }
+  if (row.observation === "primitive.geometryBounds") {
+    // Bounds of the geometry the node builds: the outline's extent, and the extrusion depth along Z.
+    const geometry = createProductionPrimitiveGeometry(primitiveNode);
+    try {
+      return [...geometry.bounds.min, ...geometry.bounds.max].map((value) => Math.round(value * 1e5) / 1e5);
+    } finally {
+      geometry.dispose();
+    }
   }
   const snapshot = scene().add(primitiveNode).toJSON();
   const entries = createProductionRuntimePrimitiveEntries([primitiveNode], qr);
