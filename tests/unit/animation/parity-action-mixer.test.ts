@@ -564,6 +564,39 @@ describe("AnimationMixer clipAction and caching", () => {
   });
 });
 
+describe("AnimationMixer object-group rest values", () => {
+  it("blends each member against its own value and gives each its own value back", () => {
+    const a = { name: "a", v: 10 };
+    const b = { name: "b", v: 50 };
+    const group = new AnimationObjectGroup(a, b);
+    const mixer = new AnimationMixer(undefined, { root: group });
+    const action = mixer.clipAction(hold("half", ".v", 0, 4)).play().setWeight(0.5);
+    mixer.update(0.1);
+    // Half the clip value 0 and half of each member's own value.
+    expect([a.v, b.v]).toEqual([5, 25]);
+    // A member added while playing joins with its own value.
+    const c = { name: "c", v: 200 };
+    group.add(c);
+    mixer.update(0.1);
+    expect([a.v, b.v, c.v]).toEqual([5, 25, 100]);
+    action.setWeight(1);
+    mixer.update(0.1);
+    expect([a.v, b.v, c.v]).toEqual([0, 0, 0]);
+    mixer.stopAllAction();
+    expect([a.v, b.v, c.v]).toEqual([10, 50, 200]);
+  });
+
+  it("adds an additive action onto each member's own value", () => {
+    const a = { name: "a", v: 1 };
+    const b = { name: "b", v: 7 };
+    const mixer = new AnimationMixer(undefined, { root: new AnimationObjectGroup(a, b) });
+    mixer.clipAction(hold("offset", ".v", 3), undefined, "additive").play();
+    mixer.update(0.1);
+    mixer.update(0.1);
+    expect([a.v, b.v]).toEqual([4, 10]);
+  });
+});
+
 describe("AnimationMixer stop and uncache", () => {
   it("stopAllAction stops every action and gives driven properties their own value back", () => {
     const node = { name: "n", v: 7, w: 9 };
