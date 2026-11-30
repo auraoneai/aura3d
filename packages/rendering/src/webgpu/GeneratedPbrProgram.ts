@@ -743,33 +743,53 @@ fn generatedAtlasCompare(uv: vec2f, reference: f32) -> f32 {
   let d = select(0.0, 1.0, reference <= generatedAtlasDepth(origin + texel));
   return mix(mix(a, b, fraction.x), mix(c, d, fraction.x), fraction.y);
 }
+// Block plan (material.localShadowScales[1].z > 0.5, shadows/LocalShadowBlocks.ts): a point light owns one slot, its
+// six cube faces packed 3 x 2 in the slot's rect, and the slot matrix takes the receiver in the face's view space.
+fn generatedLocalCubeFaceView(d: vec3f, face: i32) -> vec3f {
+  if (face == 0) { return vec3f(-d.z, -d.y, -d.x); }
+  if (face == 1) { return vec3f(d.z, -d.y, d.x); }
+  if (face == 2) { return vec3f(d.x, d.z, -d.y); }
+  if (face == 3) { return vec3f(d.x, -d.z, d.y); }
+  if (face == 4) { return vec3f(d.x, -d.y, -d.z); }
+  return vec3f(-d.x, -d.y, d.z);
+}
+fn generatedLocalShadowClip(tile: i32, face: i32, lightPosition: vec3f, point: vec3f) -> vec4f {
+  var local = point;
+  if (face >= 0) { local = generatedLocalCubeFaceView(point - lightPosition, face); }
+  return material.localShadowMatrices[u32(tile)] * vec4f(local, 1.0);
+}
 fn generatedLocalShadow(kind: f32, slot: f32, lightPosition: vec3f, world: vec3f, normal: vec3f, toLight: vec3f) -> f32 {
   if (material.localShadowParams.x <= 0.0 || slot < 0.5 || kind < 0.5 || kind > 2.5) { return 1.0; }
   var tile = i32(slot + 0.5) - 1;
+  var cubeFace = -1;
   if (kind < 1.5) {
     let direction = world - lightPosition; let axis = abs(direction);
     var face = 0;
     if (axis.x >= axis.y && axis.x >= axis.z) { face = select(1, 0, direction.x >= 0.0); }
     else if (axis.y >= axis.z) { face = select(3, 2, direction.y >= 0.0); }
     else { face = select(5, 4, direction.z >= 0.0); }
-    tile += face;
+    if (material.localShadowScales[1].z > 0.5) { cubeFace = face; } else { tile += face; }
   }
   if (tile < 0 || tile >= 6) { return 1.0; }
   let n = normalize(normal);
-  let axis = material.localShadowMatrices[u32(tile)] * vec4f(world, 1.0);
+  let axis = generatedLocalShadowClip(tile, cubeFace, lightPosition, world);
   if (axis.w <= 0.0) { return 1.0; }
   let texelWorld = axis.w * material.localShadowScales[u32(tile / 4)][u32(tile % 4)];
   let nl = clamp(abs(dot(n, toLight)), 0.0, 1.0);
   let slope = min(sqrt(max(1.0 - nl * nl, 0.0)) / max(nl, 0.05), 8.0);
   let receiver = world + n * (texelWorld * material.localShadowParams.w);
-  let tilePosition = material.localShadowMatrices[u32(tile)] * vec4f(receiver, 1.0);
+  let tilePosition = generatedLocalShadowClip(tile, cubeFace, lightPosition, receiver);
   if (tilePosition.w <= 0.0) { return 1.0; }
   let projected = tilePosition.xyz / tilePosition.w;
   if (projected.x < 0.0 || projected.x > 1.0 || projected.y < 0.0 || projected.y > 1.0 || projected.z > 1.0) { return 1.0; }
   let biased = receiver + toLight * (texelWorld * (material.localShadowParams.y + material.localShadowParams.z * slope));
-  let biasedPosition = material.localShadowMatrices[u32(tile)] * vec4f(biased, 1.0);
+  let biasedPosition = generatedLocalShadowClip(tile, cubeFace, lightPosition, biased);
   let reference = clamp(biasedPosition.z / max(biasedPosition.w, 0.0001), 0.0, 1.0);
-  let rect = material.localShadowRects[u32(tile)];
+  var rect = material.localShadowRects[u32(tile)];
+  if (cubeFace >= 0) {
+    let cell = rect.zw / vec2f(3.0, 2.0);
+    rect = vec4f(rect.xy + cell * vec2f(f32(cubeFace % 3), f32(cubeFace / 3)), cell);
+  }
   let halfTexel = 0.5 * material.localShadowTexel.xy;
   let uv = clamp(rect.xy + projected.xy * rect.zw, rect.xy + halfTexel, rect.xy + rect.zw - halfTexel);
   return mix(1.0, generatedAtlasCompare(uv, reference), clamp(material.localShadowParams.x, 0.0, 1.0));

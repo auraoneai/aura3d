@@ -196,6 +196,8 @@ export interface ProductionRuntimeMountContext {
   readonly assetOptions?: import("../../contracts/assets.js").AuraAssetsOption;
   /** Internal app-owned handoff; staged until the managed frame route is complete. */
   readonly getPrd07MountAuthority?: () => Prd07MountAuthority | null | undefined;
+  /** The app's `lighting` options; `maxShadowedLights` sets the local shadow caster budget. */
+  readonly lighting?: import("../../contracts/lighting.js").AuraLightingOptions;
 }
 
 /** Discover only live authored controllers; JSON snapshots need no listener.
@@ -1064,7 +1066,7 @@ export async function createProductionRuntimeSceneRenderer(
     // casters (low 0 / medium 1 / high 2 / ultra 4); auto/unset keeps the
     // shadow config's own resolution (medium on a coarse pointer, else high).
     const mountShadowTier = explicitMountQualityTier(rendererOptions);
-    const productionRuntimeLights = withPrd01ColorParsing(runtimeOwner, () => createProductionRuntimeCollectedLights(snapshot, flags, { hemisphereAsEnvironment: true, ...(mountShadowTier ? { shadowTier: mountShadowTier } : {}) }));
+    const productionRuntimeLights = withPrd01ColorParsing(runtimeOwner, () => createProductionRuntimeCollectedLights(snapshot, flags, { hemisphereAsEnvironment: true, ...(mountShadowTier ? { shadowTier: mountShadowTier } : {}), ...(mountContext?.lighting?.maxShadowedLights !== undefined ? { maxLocalShadowLights: mountContext.lighting.maxShadowedLights } : {}) }));
     updateRuntimePhotometricLights(profileLightNodes, runtimeNodes, productionRuntimeLights, 0);
     // threejs-parity L7/SG-10: `scene().background({ texture | cube })` —
     // async decode like the C1/B3 upgrades; feeds `source.environmentBackground`

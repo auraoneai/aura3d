@@ -83,7 +83,33 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
    */
   readonly fit?: "camera" | { readonly center: AuraVec3; readonly extent: number | readonly [number, number]; readonly depth?: number };
 }
-export interface AuraLocalShadowOptions extends AuraShadowOptions {}
+/**
+ * Shadow options of a spot or point light. On an app created with `lighting: { maxShadowedLights }` every shadowed
+ * spot and point light gets its own block of the local shadow atlas (a point light's six cube faces share one block),
+ * so up to six of them cast at once, and `mapSize` and `camera` below are read per light: `mapSize` is the edge of a
+ * spot's map or of one cube face (default 512), the counterpart of three.js `light.shadow.mapSize`. Without that app
+ * option the quality tier caps the local casters and one point light fills the atlas, as before.
+ *
+ * @example
+ * const app = createAuraApp(canvas, {
+ *   lighting: { maxShadowedLights: 4 },
+ *   scene: scene()
+ *     .add(lights.point({ position: [-3, 3, 0], distance: 20, shadow: { mapSize: 1024, camera: { near: 0.1, far: 20 } } }))
+ *     .add(lights.point({ position: [3, 3, 0], distance: 20, shadow: true }))
+ * });
+ */
+export interface AuraLocalShadowOptions extends AuraShadowOptions {
+  /**
+   * The light's shadow camera planes in world units, the counterpart of three.js `light.shadow.camera.near` and
+   * `.far`. Default: `far` is the light's `distance` (500 when it is 0, an unbounded light) and `near` is
+   * `clamp(far * 0.005, 0.01, 0.5)`. Casters beyond `far` are not drawn into this light's map. Read only on an app
+   * created with `lighting: { maxShadowedLights }`.
+   *
+   * @example
+   * lights.spot({ position: [0, 6, 0], target: [0, 0, 0], shadow: { camera: { near: 0.5, far: 12 } } });
+   */
+  readonly camera?: { readonly near?: number; readonly far?: number };
+}
 export interface AuraLightsApiAdditions {
   hemisphere(o?: { name?: string; skyColor?: AuraColor; groundColor?: AuraColor; intensity?: number; position?: AuraVec3 }): AuraNodeBuilder<AuraLightNode>;
   // point/spot gain: distance?: number (0 = infinite), decay?: number (default 2), power?: number (lumens), shadow?: boolean | AuraLocalShadowOptions

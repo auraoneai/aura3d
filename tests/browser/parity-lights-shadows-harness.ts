@@ -1,0 +1,151 @@
+import { camera, createAuraApp, lights, material, primitives, scene } from "@aura3d/engine";
+
+/**
+ * three.js r187 parity, step 9: renders each lights-and-shadows capability on a requested backend and returns the
+ * frames as raw RGBA plus the frame counters, so the spec asserts on pixels and on draw-call counts. Every frame is
+ * 256 x 256, tone mapping and dither off.
+ */
+type Backend = "webgl2" | "webgpu";
+interface Frame { readonly rgba: string; readonly png: string }
+interface Shot { readonly frame: Frame; readonly metrics: Readonly<Record<string, number>> }
+interface CaseResult { readonly backend: string; readonly frames: Readonly<Record<string, Frame>>; readonly metrics: Readonly<Record<string, Readonly<Record<string, number>>>>; readonly errors: readonly string[] }
+
+declare global {
+  interface Window { __S09_LIGHTS__?: { readonly cases: readonly string[]; run(id: string, backend: Backend): Promise<CaseResult> } }
+}
+
+const SIZE = 256;
+
+type App = ReturnType<typeof createAuraApp>;
+type Node = ReturnType<typeof primitives.box>;
+interface Session {
+  readonly app: App;
+  /** Steps `frames` frames, then captures the canvas and the counters of the last frame. */
+  shot(frames?: number): Promise<Shot>;
+  dispose(): void;
+}
+
+async function mount(backend: Backend, nodes: readonly unknown[], options: { readonly camera?: unknown; readonly background?: string; readonly lighting?: unknown } = {}): Promise<Session> {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  document.body.append(canvas);
+  let builder = scene().background(options.background ?? "#000000")
+    .camera((options.camera ?? camera.perspective({ position: [0, 9, 9], target: [0, 0, 0], fov: 40 })) as never);
+  for (const node of nodes) builder = builder.add(node as never);
+  const app = createAuraApp(canvas, {
+    autoStart: false, resize: false, pixelRatio: 1, strict: true,
+    renderer: { qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw" },
+    output: { toneMapping: "none", dither: false },
+    ...(options.lighting ? { lighting: options.lighting } : {}),
+    scene: builder
+  } as never);
+  await app.ready();
+  if (app.backend !== backend) {
+    app.dispose();
+    canvas.remove();
+    throw new Error(`BACKEND_MISMATCH:${backend}:${String(app.backend)}`);
+  }
+  return {
+    app,
+    async shot(frames = 3) {
+      for (let i = 0; i < frames; i += 1) await app.stepAsync!(1 / 60);
+      const diagnostics = app.diagnostics() as { drawCalls: number; errors?: readonly unknown[] };
+      const blob = await app.capture?.({ type: "png-blob" });
+      if (!(blob instanceof Blob)) throw new Error("CAPTURE_MISSING");
+      const bitmap = await createImageBitmap(blob);
+      const surface = new OffscreenCanvas(SIZE, SIZE);
+      const context = surface.getContext("2d");
+      if (!context) throw new Error("CAPTURE_2D_MISSING");
+      context.drawImage(bitmap, 0, 0, SIZE, SIZE);
+      bitmap.close();
+      const pixels = context.getImageData(0, 0, SIZE, SIZE).data;
+      let binary = "";
+      for (let i = 0; i < pixels.length; i += 1) binary += String.fromCharCode(pixels[i]!);
+      const reader = new FileReader();
+      const png = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      const lighting = (app as { lighting?: { diagnostics(): { shadows: readonly unknown[]; localShadowLights: number; droppedFeatures: readonly string[] } } }).lighting?.diagnostics();
+      return {
+        frame: { rgba: btoa(binary), png },
+        metrics: {
+          drawCalls: diagnostics.drawCalls,
+          errors: (diagnostics.errors ?? []).length,
+          shadowRows: lighting?.shadows.length ?? -1,
+          localShadowLights: lighting?.localShadowLights ?? -1,
+          dropped: lighting?.droppedFeatures.length ?? -1
+        }
+      };
+    },
+    dispose() {
+      app.dispose();
+      canvas.remove();
+    }
+  };
+}
+
+const white = () => material.pbr({ color: "#ffffff", roughness: 1, metalness: 0 });
+const floor = (size = 16): Node => primitives.plane({ name: "floor", size: [size, 1, size], material: white(), receiveShadow: true, castShadow: false }).position(0, 0, 0) as Node;
+
+const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>> = {
+  /** Baseline: a directional light with a fixed shadow box casts the shadow of a box onto a floor. */
+  async baseline(backend) {
+    const run = async (shadow: unknown): Promise<Shot> => {
+      const session = await mount(backend, [
+        lights.directional({ name: "sun", position: [4, 8, 0], target: [0, 0, 0], intensity: 2, shadow: shadow as never }),
+        floor(),
+        primitives.box({ name: "blocker", size: [1, 4, 1], material: white(), castShadow: true }).position(0, 2, 0)
+      ]);
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      shadowed: await run({ fit: { center: [0, 0, 0], extent: 8, depth: 30 }, mapSize: 1024 }),
+      unshadowed: await run(false)
+    };
+  },
+  /**
+   * Two point lights on opposite sides of a post. With `lighting.maxShadowedLights` each casts its own shadow of it,
+   * away from itself; `budget` renders the same scene with the default budget, where one point light fills the atlas.
+   */
+  async pointLights(backend) {
+    const run = async (left: boolean, right: boolean, lighting?: unknown): Promise<Shot> => {
+      const session = await mount(backend, [
+        lights.point({ name: "left", position: [-3, 3, 0], intensity: 30, distance: 20, shadow: left }),
+        lights.point({ name: "right", position: [3, 3, 0], intensity: 30, distance: 20, shadow: right }),
+        floor(),
+        primitives.box({ name: "post", size: [0.6, 2, 0.6], material: white(), castShadow: true }).position(0, 1, 0)
+      ], { lighting });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    const perLight = { maxShadowedLights: 4 };
+    return {
+      both: await run(true, true, perLight),
+      left: await run(true, false, perLight),
+      right: await run(false, true, perLight),
+      none: await run(false, false, perLight),
+      budget: await run(true, true)
+    };
+  }
+};
+
+window.__S09_LIGHTS__ = {
+  cases: Object.keys(CASES),
+  async run(id, backend) {
+    if (backend === "webgpu") {
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      if (!await gpu?.requestAdapter()) throw new Error("WEBGPU_ADAPTER_MISSING");
+    }
+    const shots = await CASES[id]!(backend);
+    const frames: Record<string, Frame> = {};
+    const metrics: Record<string, Readonly<Record<string, number>>> = {};
+    const errors: string[] = [];
+    for (const [name, shot] of Object.entries(shots)) {
+      frames[name] = shot.frame;
+      metrics[name] = shot.metrics;
+      if (shot.metrics.errors) errors.push(`${name}: ${shot.metrics.errors} diagnostics error(s)`);
+    }
+    return { backend, frames, metrics, errors };
+  }
+};
