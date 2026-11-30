@@ -15,6 +15,8 @@ import { primitives } from "../../../packages/engine/src/agent-api/nodes/primiti
 
 /** Options a field needs beside it before it has any effect. */
 const COMPANIONS: Readonly<Record<string, TslMaterialNodeOptions>> = {
+  // The displaced shadow only matters for a material that displaces.
+  castShadow: { colorNode: [1, 0, 0], positionNode: [0, 1, 0] },
   // The alpha test needs an alpha that is not the constant 1.
   alphaTest: { colorNode: [1, 0, 0, 0.5] },
   // A custom preprocessor define changes the baked source only where the source reads it; the define line itself is observed.
@@ -35,6 +37,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
       case "nodeMaterial.depthWrite": return compiled.renderState.depthWrite;
       case "nodeMaterial.depthTest": return compiled.renderState.depthTest;
       case "nodeMaterial.cullMode": return compiled.renderState.cullMode;
+      case "nodeMaterial.customDepthProgram": return compiled.customDepthShaderKey !== undefined;
       default: throw new Error(`No node material consumer for ${row.observation}`);
     }
   } finally {
@@ -47,7 +50,7 @@ describe("material.node option probes", () => {
 
   it("covers every option of material.node once", () => {
     const fields = NODE_MATERIAL_OPTION_ROWS.map((candidate) => candidate.field).sort();
-    expect(fields).toEqual(["alphaTest", "backend", "blending", "colorNode", "defines", "depthTest", "depthWrite", "emissiveNode", "fog", "metalnessNode",
+    expect(fields).toEqual(["alphaTest", "backend", "blending", "castShadow", "colorNode", "defines", "depthTest", "depthWrite", "emissiveNode", "fog", "metalnessNode",
       "normalNode", "opacityNode", "positionNode", "roughnessNode", "side", "transparent"]);
     expect(NODE_MATERIAL_OPTION_ROWS.every((candidate) => candidate.builder === "material.node" && candidate.disposition === "runtime")).toBe(true);
   });
@@ -77,6 +80,9 @@ describe("material.node option probes", () => {
     // Back end: "wgsl" takes the graph adapter for a tree it accepts, the default takes the direct emitter.
     expect(observe(row("backend"), "wgsl")).toContain("AuraGraphVertexOut");
     expect(observe(row("backend"), "glsl")).not.toContain("AuraGraphVertexOut");
+    // Shadow casting: a depth program of its own only when asked.
+    expect(observe(row("castShadow"), true)).toBe(true);
+    expect(observe(row("castShadow"), false)).toBe(false);
     // Render state.
     expect(observe(row("transparent"), true)).toBe(true);
     expect(observe(row("transparent"), false)).toBe(false);

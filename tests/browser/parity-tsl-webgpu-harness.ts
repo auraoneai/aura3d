@@ -57,6 +57,13 @@ interface Shot {
   /** Draws the material on an instanced mesh: three boxes of side 0.7 at x = -1, 0 and 1. */
   readonly instanced?: boolean;
   /**
+   * Replaces the scene: a white lit floor at y = -1 seen from straight above, a shadow-casting light from the left
+   * (so the shadow falls to the right of the caster and is not hidden by it), and (unless "none") a sphere of
+   * diameter 1.4 at y = 0.4 that casts a shadow. "node" gives the sphere this shot's node material, "pbr" a built-in
+   * material for comparison.
+   */
+  readonly shadowCaster?: "node" | "pbr" | "none";
+  /**
    * Names an earlier shot of the same case whose centre pixel, decoded to linear light, is added to every reference
    * value before it is encoded. For a lit material: the light the surface draws without the term under test.
    */
@@ -106,6 +113,19 @@ async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; sec
     .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }) as never)
     .add((row ?? (node as { runtime(options: { id: string }): unknown }).runtime({ id: "probe" })) as never);
   if (shot.sceneFog) builder = builder.add(effects.fog(shot.sceneFog) as never);
+  if (shot.shadowCaster) {
+    builder = scene().background(BACKGROUND)
+      .camera(camera.perspective({ position: [0, 9, 0.01], target: [0, -1, 0], fov: 42 }) as never)
+      .add(lights.hemisphere({ intensity: 0.3 }) as never)
+      .add(lights.directional({ position: [-6, 6, 0], target: [0, -1, 0], intensity: 3, shadow: true }) as never)
+      .add(primitives.plane({ name: "floor", size: [8, 1, 8], position: [0, -1, 0], material: material.pbr({ color: "#ffffff", roughness: 1 }), receiveShadow: true, castShadow: false }) as never);
+    if (shot.shadowCaster !== "none") {
+      builder = builder.add(primitives.sphere({
+        name: "caster", size: 1.4, position: [0, 0.4, 0], castShadow: true,
+        material: shot.shadowCaster === "node" ? surface : material.pbr({ color: "#ff3300", roughness: 1 })
+      }) as never);
+    }
+  }
   if (shot.lit) {
     builder = builder.add(lights.hemisphere({ intensity: 0.12 }) as never).add(lights.directional({ position: [4, 2, 5], intensity: 3 }) as never);
   }
@@ -520,6 +540,23 @@ const CASES: Record<string, () => Record<string, Shot>> = {
       unlit: tree,
       base: { options: surface },
       lit: { options: { ...surface, emissiveNode: values }, reference: tree.reference!, referenceBase: "base" }
+    };
+  },
+  /**
+   * Shadows cast by a node material. `floor` has no caster; `builtIn` is a built-in material for comparison. The
+   * `positionNode` of the displaced shots scales the sphere by 1.6: without `castShadow` its shadow keeps the size of
+   * the undisplaced sphere (the behaviour before the option existed), with `castShadow: true` it grows with the sphere.
+   */
+  shadows: () => {
+    const orange = tsl.vec3(1, 0.2, 0);
+    const grown = (): Node => tsl.positionLocal.mul(tsl.uniform(1.6, { name: "uGrow" }));
+    return {
+      floor: { options: { colorNode: orange }, shadowCaster: "none" },
+      builtIn: { options: { colorNode: orange }, shadowCaster: "pbr" },
+      plain: { options: { colorNode: orange }, shadowCaster: "node" },
+      displacedDefault: { options: { colorNode: orange, positionNode: grown() }, shadowCaster: "node" },
+      displacedCasting: { options: { colorNode: orange, positionNode: grown(), castShadow: true }, shadowCaster: "node" },
+      litDisplaced: { options: { colorNode: orange, roughnessNode: tsl.float(1), positionNode: grown() }, shadowCaster: "node" }
     };
   },
   /** A node material on an instanced mesh: every instance is drawn at its own position, on both back ends. */

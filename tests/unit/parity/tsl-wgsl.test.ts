@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { material, texture, tsl } from "../../../packages/engine/src/agent-api/index.js";
 import { createCustomShaderMaterial, hasPositionQueryCertificate } from "../../../packages/engine/src/agent-api/compiler/customMaterial.js";
-import { MockRenderDevice } from "../../../packages/rendering/src";
+import { MockRenderDevice, globalShaderSource } from "../../../packages/rendering/src";
 
 // three.js r187 parity, step 12: the TSL node tree lowers to WGSL as well as GLSL, so one `material.node(...)` source
 // draws on WebGL2 and on WebGPU. These tests cover the emitted WGSL's structure and the places where it must differ
@@ -263,6 +263,32 @@ describe("tsl to WGSL lowering", () => {
     const own = createCustomShaderMaterial(displaced);
     expect(own.compile(new MockRenderDevice()).ok).toBe(true);
     own.dispose();
+  });
+
+  it("castShadow gives a displaced node material a shadow depth program with its own vertex stage in both languages", () => {
+    const displaced = { colorNode: tsl.vec3(1, 0.4, 0.1), positionNode: tsl.positionLocal.mul(1.6) };
+    // Default: no depth program of its own, so the shadow pass draws the undisplaced geometry, as before.
+    const plain = createCustomShaderMaterial(material.node(displaced).custom!);
+    expect(material.node(displaced).custom?.castShadow).toBeUndefined();
+    expect(plain.customDepthShaderKey).toBeUndefined();
+    plain.dispose();
+    const spec = material.node({ ...displaced, castShadow: true });
+    expect(spec.custom?.castShadow).toBe(true);
+    const casting = createCustomShaderMaterial(spec.custom!);
+    expect(casting.customDepthShaderKey).toBe(`${casting.shaderKey}/depth`);
+    // The shadow pass runs the material's own vertex stage in both languages, with a depth-only fragment.
+    const depth = globalShaderSource(casting.customDepthShaderKey!)!;
+    expect(depth.vertex).toContain("vec3 tslPosition");
+    expect(depth.fragment).toContain("gl_FragCoord.z");
+    expect(depth.webgpu?.vertex).toContain("let tslPosition: vec3<f32>");
+    expect(depth.webgpu?.vertex).toContain("@vertex fn vs_main");
+    expect(depth.webgpu?.fragment).toContain("a3dFragCoord.z");
+    expect(casting.compile(new MockRenderDevice()).ok).toBe(true);
+    casting.dispose();
+    // `false` is the default spelled out.
+    const off = createCustomShaderMaterial(material.node({ ...displaced, castShadow: false }).custom!);
+    expect(off.customDepthShaderKey).toBeUndefined();
+    off.dispose();
   });
 
   it("every graph of the material.node compile-through set bakes with both languages and compiles on the mock device", () => {

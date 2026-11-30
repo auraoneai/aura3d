@@ -107,6 +107,30 @@ A lit node material still rejects, with a `ShaderGraphError` that names the oper
 `Fn` with statements, `hash` and `noise`, the derivatives (and so `normalMap` and the tangent frame), the bitwise
 functions, matrices, `varying`, and the new accessors other than `uv(1)`. An unlit node material accepts everything.
 
+## New option: a displaced node material can cast its displaced shadow
+
+Nothing changes by default. A node material with a `positionNode` still casts the shadow of its undisplaced
+geometry, as before. The new option `castShadow: true` on `material.node` makes the shadow follow the displacement,
+on WebGL2 and WebGPU.
+
+Before (the surface swelled, its shadow did not):
+
+```ts
+import { material, primitives, tsl } from "@aura3d/engine";
+
+const swollen = material.node({ colorNode: tsl.vec3(1, 0.4, 0.1), positionNode: tsl.positionLocal.mul(1.6) });
+const ball = primitives.sphere({ material: swollen, castShadow: true });
+```
+
+After (add the option to get the swollen shadow):
+
+```ts
+import { material, primitives, tsl } from "@aura3d/engine";
+
+const swollen = material.node({ colorNode: tsl.vec3(1, 0.4, 0.1), positionNode: tsl.positionLocal.mul(1.6), castShadow: true });
+const ball = primitives.sphere({ material: swollen, castShadow: true });
+```
+
 ## A node material's shader key differs
 
 `AuraCustomShaderMaterial.shaderKey` is a hash of the material's sources. A node material's sources now include
