@@ -793,6 +793,10 @@ export interface RenderItemInstanceAttribute {
   readonly divisor?: number;
 }
 
+/**
+ * What a render item can be shaded with: a `Material` (or one of its subclasses), or a material instance,
+ * which is a set of per-object parameter overrides on top of a shared base material.
+ */
 export type RenderMaterial = Material | MaterialInstance;
 
 export interface SkinningPaletteBinding {
