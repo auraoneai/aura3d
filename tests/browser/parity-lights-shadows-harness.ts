@@ -1,4 +1,4 @@
-import { camera, createAuraApp, lights, material, primitives, scene } from "@aura3d/engine";
+import { camera, createAuraApp, geometry, lights, material, primitives, scene } from "@aura3d/engine";
 
 /**
  * three.js r187 parity, step 9: renders each lights-and-shadows capability on a requested backend and returns the
@@ -181,6 +181,37 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       session.dispose();
       seeded.dispose();
     }
+  }
+  ,
+  /**
+   * `shadowSide`: a single-sided sheet above the floor under a light pointing straight down. `up` faces the light,
+   * `down` faces away from it. Each is rendered with every `shadowSide` and without one.
+   */
+  async shadowSide(backend) {
+    const sheet = (facing: "up" | "down", shadowSide?: "front" | "back" | "double"): Node => geometry.custom(geometry.dynamic({
+      positions: new Float32Array([-1.5, 0, -1.5, -1.5, 0, 1.5, 1.5, 0, 1.5, 1.5, 0, -1.5]),
+      normals: new Float32Array(facing === "up" ? [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0] : [0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0]),
+      indices: facing === "up" ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
+    }), { name: "sheet", castShadow: true, receiveShadow: false, material: material.pbr({ color: "#ffffff", roughness: 1, ...(shadowSide ? { shadowSide } : {}) }) }).position(0, 3, 0) as Node;
+    const run = async (node: Node | null): Promise<Shot> => {
+      const session = await mount(backend, [
+        lights.directional({ name: "sun", position: [0, 8, 0.01], target: [0, 0, 0], intensity: 2, shadow: { fit: { center: [0, 0, 0], extent: 8, depth: 30 }, mapSize: 1024 } }),
+        floor(),
+        ...(node ? [node] : [])
+      ], { camera: camera.perspective({ position: [0, 6, 14], target: [0, 0, 0], fov: 40 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      none: await run(null),
+      upDefault: await run(sheet("up")),
+      upFront: await run(sheet("up", "front")),
+      upBack: await run(sheet("up", "back")),
+      upDouble: await run(sheet("up", "double")),
+      downDefault: await run(sheet("down")),
+      downFront: await run(sheet("down", "front")),
+      downBack: await run(sheet("down", "back")),
+      downDouble: await run(sheet("down", "double"))
+    };
   }
 };
 
