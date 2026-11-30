@@ -4,10 +4,27 @@ import { NativeLightingResourceEvents, type NativeLightingResourceChange } from 
 export type { NativeLightingResourceChange } from "./NativeLightingResourceEvents";
 
 /** A three-dimensional grid of real, RGB-interleaved SH9 radiance probes. */
+/**
+ * Three numbers used by the probe grid: a world-space position or normal `[x, y, z]`, or a linear RGB
+ * value.
+ */
 export type ProbeVector3 = readonly [number, number, number];
+/**
+ * The back end a probe grid is sized for. It only selects the size limits: 16 probes per axis and 4096 in
+ * total for `"webgl2"`, 32 per axis and 32768 in total for `"webgpu"`.
+ */
 export type ProbeGridBackend = "webgl2" | "webgpu";
+/**
+ * What sampling a probe grid does for a position outside its bounds: `"null"` returns `null`, `"clamp"`
+ * uses the nearest point on the boundary.
+ */
 export type ProbeOutsidePolicy = "null" | "clamp";
 
+/**
+ * Constructor options of `NativeLightProbeGrid`: the world-space box the probes span (`max` must exceed
+ * `min` on every axis), the number of probes on each axis, the back end whose limits apply (default
+ * `"webgl2"`) and an optional lower cap on the total probe count.
+ */
 export interface NativeLightProbeGridOptions {
   /** Sample positions span the bounds, inclusive; singleton axes use the midpoint. */
   readonly min: ProbeVector3;
@@ -19,6 +36,10 @@ export interface NativeLightProbeGridOptions {
   readonly maxProbes?: number;
 }
 
+/**
+ * A copy of a probe grid's state taken by `snapshot()`: its bounds, dimensions, back end, revision and all
+ * coefficients, 27 floats per probe. Editing the copy does not change the grid.
+ */
 export interface NativeLightProbeGridSnapshot {
   readonly min: ProbeVector3;
   readonly max: ProbeVector3;
@@ -71,6 +92,21 @@ function validVector(value: readonly number[], label: string): void {
  * applies the Lambertian cosine-convolution kernel to return irradiance.
  * `renderData` exposes an uploadable texture, but no shader or implicit scene
  * binding is created by this class.
+ *
+ * The constructor throws a `RangeError` for dimensions or a probe count over the back end's limits. Call
+ * `dispose()` when done: it frees the texture, and sampling afterwards throws.
+ *
+ * @example
+ * ```ts
+ * import { NativeLightProbeGrid } from "@aura3d/engine/lighting";
+ *
+ * const grid = new NativeLightProbeGrid({ min: [-4, 0, -4], max: [4, 3, 4], dimensions: [3, 2, 3] });
+ * console.log(grid.probeCount, grid.getProbePosition(1, 0, 1)); // 18 [0, 0, 0]
+ * grid.setProbeIrradiance(1, 0, 1, [1, 0.5, 0.25]);
+ * console.log(grid.evaluate([0, 0, 0], [0, 1, 0]));  // about [1, 0.5, 0.25]
+ * console.log(grid.evaluate([10, 0, 0], [0, 1, 0])); // null: outside the bounds
+ * grid.dispose();
+ * ```
  */
 export class NativeLightProbeGrid {
   readonly min: ProbeVector3;

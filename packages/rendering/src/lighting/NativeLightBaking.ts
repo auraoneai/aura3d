@@ -13,9 +13,18 @@
 
 import { Texture } from "../Texture";
 
+/** Three numbers used by the bakers: a world-space position or direction `[x, y, z]`, or a linear RGB value. */
 export type NativeBakeVec3 = readonly [number, number, number];
+/**
+ * The state of a bake job. A job starts `"pending"`, is `"running"` between steps and ends `"complete"`,
+ * `"cancelled"` (by `cancel()` or its abort signal) or `"failed"` (a step threw; the job cannot resume).
+ */
 export type NativeBakeStatus = "pending" | "running" | "complete" | "cancelled" | "failed";
 
+/**
+ * What one `step()` call of a bake job did: the job's status afterwards and the units of work it
+ * processed, which is 0 once the job is complete or cancelled.
+ */
 export interface NativeBakeStep {
   readonly status: NativeBakeStatus;
   /** Number of raster candidates, dilation cells, or probe samples processed. */
@@ -32,6 +41,11 @@ export interface NativeBakeChart {
   readonly triangles: readonly number[];
 }
 
+/**
+ * The layout of a lightmap atlas: its size in texels (each side at most 2048), the UV channel its
+ * coordinates live in, the padding around each chart (0 to 32 texels) and the charts. Every triangle of
+ * the mesh must belong to exactly one chart, and charts with their gutters must not overlap.
+ */
 export interface NativeBakeAtlas {
   readonly width: number;
   readonly height: number;
@@ -44,6 +58,11 @@ export interface NativeBakeAtlas {
   readonly charts: readonly NativeBakeChart[];
 }
 
+/**
+ * The geometry a lightmap is baked for, as flat arrays in world space: positions, optional normals, one
+ * atlas UV pair per vertex (each in 0..1) and triangle indices. The baker reads these arrays and never
+ * writes to them.
+ */
 export interface NativeBakeMesh {
   /** World-space xyz triples, after the atlas generator's vertex remap. */
   readonly positions: ArrayLike<number>;
@@ -74,7 +93,12 @@ export interface NativeGeneratedUVAtlas {
   };
 }
 
+/**
+ * Per-vertex 3D data in either form: one flat array of `x, y, z` values, or an array of `[x, y, z]`
+ * tuples.
+ */
 export type NativeBakeAttribute3 = ArrayLike<number> | readonly NativeBakeVec3[];
+/** Per-vertex UV data in either form: one flat array of `u, v` values, or an array of `[u, v]` tuples. */
 export type NativeBakeAttribute2 = ArrayLike<number> | readonly (readonly [number, number])[];
 
 /**
@@ -82,6 +106,23 @@ export type NativeBakeAttribute2 = ArrayLike<number> | readonly (readonly [numbe
  * channels. Geometry positions/normals must be in world space; pass transformed
  * remapped arrays when the atlas geometry is still in object space. UV origin
  * and chart bounds both use the atlas generator's bottom-left convention.
+ *
+ * @example
+ * ```ts
+ * import { bakeOptionsFromUVAtlas, NativeLightmapBake } from "@aura3d/engine/lighting";
+ *
+ * const options = bakeOptionsFromUVAtlas({
+ *   width: 8, height: 8, gutter: 1, texelDensity: 4, destination: "uv1s",
+ *   charts: [{ contentBounds: { x: 1, y: 1, width: 6, height: 6 }, triangles: [0, 1] }],
+ *   geometry: {
+ *     positions: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
+ *     uv1s: [[0.125, 0.125], [0.875, 0.125], [0.875, 0.875], [0.125, 0.875]],
+ *     indices: [0, 2, 1, 0, 3, 2]
+ *   }
+ * }, { lights: [{ type: "ambient", color: [1, 1, 1], intensity: 0.5 }] });
+ * console.log(options.atlas.uvChannel, options.mesh.positions.length); // 1 12
+ * const bake = new NativeLightmapBake(options);
+ * ```
  */
 export function bakeOptionsFromUVAtlas(
   generated: NativeGeneratedUVAtlas,
@@ -134,11 +175,40 @@ function packAttribute3(source: NativeBakeAttribute3, label: string): ArrayLike<
   return packed;
 }
 
+/**
+ * A light for the lightmap baker. `"ambient"` adds `color * intensity` to every texel. `"directional"`
+ * adds it scaled by the cosine between the surface normal and `directionToLight`. `"point"` also divides
+ * by the squared distance and contributes nothing beyond `range`. Colours and intensities must not be
+ * negative.
+ */
 export type NativeBakeLight =
   | { readonly type: "ambient"; readonly color: NativeBakeVec3; readonly intensity: number }
   | { readonly type: "directional"; readonly color: NativeBakeVec3; readonly intensity: number; readonly directionToLight: NativeBakeVec3 }
   | { readonly type: "point"; readonly color: NativeBakeVec3; readonly intensity: number; readonly position: NativeBakeVec3; readonly range?: number };
 
+/**
+ * Constructor options of `NativeLightmapBake`: the atlas, the mesh and up to 1024 lights. `visibility`
+ * returns how much of a light reaches a point (0 for full shadow to 1 for none); without it nothing is
+ * shadowed. `indirect` adds irradiance from another source, and `signal` cancels the job.
+ *
+ * @example
+ * ```ts
+ * import { NativeLightmapBake } from "@aura3d/engine/lighting";
+ * import type { NativeBakeLightmapOptions } from "@aura3d/engine/lighting";
+ *
+ * // A unit floor quad lit from straight above, baked into an 8 x 8 atlas.
+ * const options: NativeBakeLightmapOptions = {
+ *   atlas: { width: 8, height: 8, uvChannel: 1, gutter: 1, texelDensity: 4, charts: [{ x: 1, y: 1, width: 6, height: 6, triangles: [0, 1] }] },
+ *   mesh: {
+ *     positions: [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1],
+ *     uvs: [0.125, 0.125, 0.875, 0.125, 0.875, 0.875, 0.125, 0.875],
+ *     indices: [0, 2, 1, 0, 3, 2]
+ *   },
+ *   lights: [{ type: "directional", color: [1, 1, 1], intensity: 2, directionToLight: [0, 1, 0] }]
+ * };
+ * const bake = new NativeLightmapBake(options);
+ * ```
+ */
 export interface NativeBakeLightmapOptions {
   readonly atlas: NativeBakeAtlas;
   readonly mesh: NativeBakeMesh;
@@ -150,6 +220,11 @@ export interface NativeBakeLightmapOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * The result of a completed lightmap bake, as plain arrays you own: `irradiance` holds three floats
+ * (linear RGB) per texel in row order, and `coverage` one byte per texel saying whether it is empty, a
+ * surface sample or chart padding.
+ */
 export interface NativeBakedLightmap {
   readonly width: number;
   readonly height: number;
@@ -211,6 +286,22 @@ const lightmapCertificates = new WeakMap<Texture, LightmapCertificate>();
  * those arrays invalidates the certificate even without `markNeedsUpdate()`.
  * The work is linear in the number of texels. A renderer consuming a lightmap
  * must recheck immediately before the draw, including after asynchronous work.
+ *
+ * Returns `null` for a texture that did not come from `createRenderData()`, was changed, or is disposed.
+ *
+ * @example
+ * ```ts
+ * import { verifyNativeBakedLightmap } from "@aura3d/engine/lighting";
+ * import type { NativeLightmapBake } from "@aura3d/engine/lighting";
+ *
+ * function publishLightmap(bake: NativeLightmapBake) {
+ *   const data = bake.createRenderData(); // throws unless the bake is complete
+ *   const provenance = verifyNativeBakedLightmap(data);
+ *   if (!provenance) throw new Error("lightmap was modified after baking");
+ *   console.log(provenance.hasAuthoredLights, provenance.hasIndirectSampler);
+ *   return data; // you own data.texture: dispose it when the lightmap is no longer drawn
+ * }
+ * ```
  */
 export function verifyNativeBakedLightmap(data: NativeBakedLightmapRenderData): NativeLightmapProvenance | null {
   if (!data?.texture || data.texture.disposed) return null;
@@ -239,6 +330,17 @@ export interface NativeBakeVoxelRadianceSource {
  * Adapt a voxel source's unit-albedo outgoing radiance to the lightmap baker's
  * irradiance input (E = πL for Lambertian unit albedo). Voxel cone tracing is
  * still CPU work; this does not enable a realtime GPU voxel-lighting pass.
+ *
+ * @example
+ * ```ts
+ * import { bakeIndirectFromVoxel, createVoxelIndirectLighting } from "@aura3d/engine/lighting";
+ *
+ * const volume = createVoxelIndirectLighting({ bounds: { min: [-2, 0, -2], max: [2, 4, 2] }, quality: "low", resolution: 8 });
+ * volume.collectTriangles([{ vertices: [[-2, 3.9, -2], [2, 3.9, -2], [0, 3.9, 2]], radiance: [4, 4, 4] }]); // a glowing ceiling
+ * const indirect = bakeIndirectFromVoxel(volume);
+ * console.log(indirect([0, 0.5, 0], [0, 1, 0])); // about [2.29, 2.29, 2.29], irradiance on the floor
+ * // Pass it as `indirect` in the options of a NativeLightmapBake.
+ * ```
  */
 export function bakeIndirectFromVoxel(source: NativeBakeVoxelRadianceSource, maxDistance?: number): NonNullable<NativeBakeLightmapOptions["indirect"]> {
   if (!source || typeof source.sampleIndirect !== "function") throw new TypeError("voxel source must provide sampleIndirect");
@@ -323,7 +425,29 @@ interface TriangleWork {
   readonly maxY: number;
 }
 
-/** A job owns its private buffers until `result()` returns independent copies. */
+/**
+ * A job owns its private buffers until `result()` returns independent copies.
+ *
+ * Construct it with the atlas, mesh and lights, call `step(maxWork)` until it reports `"complete"` (so a
+ * large bake can be spread over frames), then read `result()` or `createRenderData()`. The constructor
+ * validates everything and throws a `RangeError` for bad input. All work is on the CPU.
+ *
+ * @example
+ * ```ts
+ * import { NativeLightmapBake } from "@aura3d/engine/lighting";
+ *
+ * const bake = new NativeLightmapBake({
+ *   atlas: { width: 8, height: 8, uvChannel: 1, gutter: 1, texelDensity: 4, charts: [{ x: 1, y: 1, width: 6, height: 6, triangles: [0, 1] }] },
+ *   mesh: { positions: [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], uvs: [0.125, 0.125, 0.875, 0.125, 0.875, 0.875, 0.125, 0.875], indices: [0, 2, 1, 0, 3, 2] },
+ *   lights: [{ type: "directional", color: [1, 1, 1], intensity: 2, directionToLight: [0, 1, 0] }]
+ * });
+ * let progress = bake.step(256);
+ * while (progress.status !== "complete") progress = bake.step(256); // one step per frame in a real app
+ * const lightmap = bake.result();
+ * const texel = 3 * lightmap.width + 3;
+ * console.log(lightmap.irradiance[texel * 3], lightmap.coverage[texel]); // 2 1
+ * ```
+ */
 export class NativeLightmapBake {
   private state: NativeBakeStatus = "pending";
   private readonly width: number;
@@ -587,12 +711,21 @@ export class NativeLightmapBake {
   }
 }
 
+/**
+ * What a probe bake needs from a grid: its dimensions, the world position of each probe and a way to
+ * write a probe's coefficients. `NativeLightProbeGrid` satisfies it.
+ */
 export interface NativeProbeBakeGrid {
   readonly dimensions: readonly [number, number, number];
   getProbePosition(x: number, y: number, z: number): NativeBakeVec3;
   setProbe(x: number, y: number, z: number, coefficients: ArrayLike<number>): void;
 }
 
+/**
+ * Constructor options of `NativeProbeBake`: the grid to capture for, a `sampleRadiance` function that
+ * returns the light arriving at a position from a direction, the number of directions sampled per probe
+ * (default 128, from 16 to 4096) and an abort signal.
+ */
 export interface NativeProbeBakeOptions {
   readonly grid: NativeProbeBakeGrid;
   /** Incoming linear radiance from the given unit direction. May include occlusion and indirect light. */
@@ -601,6 +734,10 @@ export interface NativeProbeBakeOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * The result of a completed probe bake: the grid dimensions and 27 coefficients per probe, in the same
+ * order the grid stores them.
+ */
 export interface NativeBakedProbes {
   readonly dimensions: readonly [number, number, number];
   /** Owned SH9 radiance; each probe has 27 floats ordered coefficient-major RGB. */
@@ -613,6 +750,29 @@ const MAX_PROBE_SAMPLES = 4096;
 const MAX_PROBE_WORK = 16 * 1024 * 1024;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 
+/**
+ * A resumable CPU job that fills a probe grid by sampling incoming light around every probe. Call
+ * `step(maxWork)` until it reports `"complete"`, then `writeToGrid(grid)`; the grid is not touched before
+ * that. `writeToGrid` throws if the grid's dimensions or probe positions changed since the job was
+ * created.
+ *
+ * @example
+ * ```ts
+ * import { NativeLightProbeGrid, NativeProbeBake } from "@aura3d/engine/lighting";
+ *
+ * const grid = new NativeLightProbeGrid({ min: [-4, 0, -4], max: [4, 3, 4], dimensions: [3, 2, 3] });
+ * const bake = new NativeProbeBake({
+ *   grid,
+ *   sampleRadiance: (_position, direction) => (direction[1] > 0 ? [1, 1, 1] : [0, 0, 0]), // a white sky, a black floor
+ *   samplesPerProbe: 64
+ * });
+ * let progress = bake.step(256);
+ * while (progress.status !== "complete") progress = bake.step(256); // one step per frame in a real app
+ * bake.writeToGrid(grid);
+ * console.log(grid.evaluate([0, 1.5, 0], [0, 1, 0])); // about [3.15, 3.15, 3.15] facing the sky
+ * console.log(grid.evaluate([0, 1.5, 0], [0, -1, 0])); // [0, 0, 0] facing the floor
+ * ```
+ */
 export class NativeProbeBake {
   private state: NativeBakeStatus = "pending";
   private readonly dimensions: [number, number, number];

@@ -8,6 +8,12 @@ import type {
 import { QUALITY_TIERS } from "@aura3d/rendering/contracts";
 import type { AuraQualityController, AuraQualityTierSettings } from "@aura3d/rendering/contracts";
 
+/**
+ * The settings record `createSideViewGameRenderPreset` returns for a side-view stage (a fighting-game
+ * lane): the camera framing options, environment lighting and fog, the size and placement of the floor
+ * and rear rim, ambient particle counts, shadow and post-processing options and the frame budget those
+ * features were measured against. It is data: you pass the pieces to your render source.
+ */
 export interface SideViewGameRenderPreset {
   readonly kind: "aura-side-view-game-render-preset";
   readonly cameraPolicy: RenderSource["cameraPolicy"];
@@ -54,6 +60,10 @@ export interface SideViewGamePerformanceBudget {
   readonly enabledFeatures: readonly SideViewGameBudgetedFeature[];
 }
 
+/**
+ * The name of one renderer feature a game preset's frame budget was measured with, such as
+ * `"shadow-map"` or `"bloom"`.
+ */
 export type SideViewGameBudgetedFeature =
   | "shadow-map"
   | "bloom"
@@ -64,6 +74,11 @@ export type SideViewGameBudgetedFeature =
   | "skinned-glb-fighters"
   | "consolidated-typed-arena";
 
+/**
+ * Options of `createSideViewGameRenderPreset`. `reducedMotion` lowers the particle count, fog density
+ * and bloom intensity; `debugVolumesEnabled` turns on the collision-volume overlay settings;
+ * `hdrTargetFormat` sets the post-processing target format (default `"rgba8"`).
+ */
 export interface SideViewGameRenderPresetOptions {
   readonly debugVolumesEnabled?: boolean;
   readonly reducedMotion?: boolean;
@@ -116,6 +131,11 @@ export interface GamePerPassCostModel {
   readonly environmentFogMs: number;
 }
 
+/**
+ * Estimated cost of each optional pass in milliseconds per frame (shadow map 2.1, bloom 1.4, colour
+ * grade 0.6, ambient particles 0.9, fog 0.3). These are estimates for ordering trade-offs, not
+ * measurements of any device.
+ */
 export const DEFAULT_GAME_PER_PASS_COST_MODEL: GamePerPassCostModel = {
   shadowMapMs: 2.1,
   bloomMs: 1.4,
@@ -124,10 +144,27 @@ export const DEFAULT_GAME_PER_PASS_COST_MODEL: GamePerPassCostModel = {
   environmentFogMs: 0.3
 };
 
+/**
+ * Add up the five per-pass costs of a cost model, in milliseconds. With no argument it sums the default
+ * model, 5.3 ms.
+ *
+ * @example
+ * ```ts
+ * import { DEFAULT_GAME_PER_PASS_COST_MODEL, estimateGamePerPassCostTotal } from "@aura3d/engine/renderer";
+ *
+ * const withoutShadows = { ...DEFAULT_GAME_PER_PASS_COST_MODEL, shadowMapMs: 0 };
+ * console.log(estimateGamePerPassCostTotal());               // 5.3
+ * console.log(estimateGamePerPassCostTotal(withoutShadows)); // about 3.2
+ * ```
+ */
 export function estimateGamePerPassCostTotal(model: GamePerPassCostModel = DEFAULT_GAME_PER_PASS_COST_MODEL): number {
   return model.shadowMapMs + model.bloomMs + model.colorGradeMs + model.ambientParticlesMs + model.environmentFogMs;
 }
 
+/**
+ * The quality settings a performance governor starts from: full resolution scale (1), LOD bias 1, full
+ * particle scale (1) and a 1024-pixel shadow map.
+ */
 export const DEFAULT_GAME_GOVERNOR_SETTINGS: GamePerformanceGovernorSettings = {
   resolutionScale: 1,
   lodBias: 1,
@@ -140,6 +177,12 @@ const PARTICLE_STEPS = [1, 0.7, 0.4, 0.2] as const;
 const LOD_STEPS = [1, 1.25, 1.6, 2] as const;
 const SHADOW_STEPS = [1024, 512, 256, 256] as const;
 
+/**
+ * One state of the performance governor. It is immutable: `step(telemetry, budget)` returns the next
+ * state and leaves this one unchanged. `settings` holds the current quality values, `degraded` lists the
+ * settings lowered so far (a recovery in the last step appears as `"recovered:<name>"`), and `delegated`
+ * is true when a quality controller was attached at creation.
+ */
 export interface GamePerformanceGovernor {
   readonly mode: GamePerformanceGovernorMode;
   readonly settings: GamePerformanceGovernorSettings;
@@ -164,6 +207,20 @@ function stepIndex<T>(steps: readonly T[], current: T, direction: -1 | 1): T {
  * Pure auto-governor step. Resolution scale degrades before particle scale,
  * before LOD bias, before shadow size; recovery walks the same ladder back up
  * after sustained headroom (4 frames conservative, 2 aggressive).
+ *
+ * A frame is over budget when its frame time exceeds `maxFrameTimeMs` or its FPS is below `minFps`.
+ * Mode `"off"` never changes the settings.
+ *
+ * @example
+ * ```ts
+ * import { createPerformanceGovernor, createSideViewGameRenderPreset } from "@aura3d/engine/renderer";
+ *
+ * const budget = createSideViewGameRenderPreset().performanceBudget;
+ * let governor = createPerformanceGovernor("conservative");
+ * const slowFrame = { fps: 30, frameTimeMs: 33, draws: 100, tris: 50_000, particles: 128, shadowBytes: 0 };
+ * governor = governor.step(slowFrame, budget);
+ * console.log(governor.settings.resolutionScale, governor.degraded); // 0.85 ["resolutionScale"]
+ * ```
  */
 export function createPerformanceGovernor(
   mode: GamePerformanceGovernorMode = "conservative",
@@ -357,6 +414,26 @@ export interface SideViewGameDebugOverlayPreset {
   readonly label: "collision-volumes";
 }
 
+/**
+ * Return the render settings for a side-view game stage: an auto-framed camera, procedural environment
+ * lighting, fog, shadows, bloom and colour grading, 128 ambient particles (48 with `reducedMotion`) and
+ * a budget of 16.7 ms, 55 FPS and 160 draw calls. It builds a plain record and touches no renderer.
+ *
+ * @example
+ * ```ts
+ * import { createSideViewGameRenderPreset } from "@aura3d/engine/renderer";
+ * import type { RenderItem, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * function arenaSource(items: readonly RenderItem[], reducedMotion: boolean): RenderSource {
+ *   const preset = createSideViewGameRenderPreset({ reducedMotion });
+ *   return {
+ *     renderItems: items, cameraPolicy: preset.cameraPolicy, cameraFrameOptions: preset.cameraFrameOptions,
+ *     environmentLighting: preset.environmentLighting, environmentFog: preset.environmentFog,
+ *     shadow: preset.shadow, postprocess: preset.postprocess
+ *   };
+ * }
+ * ```
+ */
 export function createSideViewGameRenderPreset(
   options: SideViewGameRenderPresetOptions = {}
 ): SideViewGameRenderPreset {
@@ -484,6 +561,10 @@ export function createSideViewGameRenderPreset(
   };
 }
 
+/**
+ * Options of `createTopDownGameRenderPreset`: the same three switches as the side-view preset
+ * (`reducedMotion`, `debugVolumesEnabled`, `hdrTargetFormat`).
+ */
 export interface TopDownGameRenderPresetOptions {
   readonly debugVolumesEnabled?: boolean;
   readonly reducedMotion?: boolean;
@@ -495,6 +576,11 @@ export interface TopDownGameRenderPresetOptions {
   readonly hdrTargetFormat?: "rgba8" | "rgba16f";
 }
 
+/**
+ * The settings record `createTopDownGameRenderPreset` returns: camera policy, environment lighting,
+ * ambient particle counts, shadow and post-processing options and the frame budget. It has no fog, stage
+ * geometry or camera framing options.
+ */
 export interface TopDownGameRenderPreset {
   readonly kind: "aura-top-down-game-render-preset";
   readonly cameraPolicy: RenderSource["cameraPolicy"];
@@ -511,6 +597,15 @@ export interface TopDownGameRenderPreset {
  * shape so every game preset declares the passes it was measured with (J1
  * task 3); the enabled set differs only by the arena features the top-down
  * stage does not mount (no skinned fighters, no consolidated arena).
+ *
+ * @example
+ * ```ts
+ * import { createTopDownGameRenderPreset } from "@aura3d/engine/renderer";
+ *
+ * const preset = createTopDownGameRenderPreset({ reducedMotion: true });
+ * console.log(preset.particles.count, preset.performanceBudget.maxDrawCalls); // 48 160
+ * console.log(preset.performanceBudget.enabledFeatures.includes("shadow-map")); // true
+ * ```
  */
 export function createTopDownGameRenderPreset(
   options: TopDownGameRenderPresetOptions = {}
@@ -567,9 +662,20 @@ export function createTopDownGameRenderPreset(
   };
 }
 
+/** Either game render preset: side-view or top-down. Both carry a `performanceBudget`. */
 export type GameRenderPreset = SideViewGameRenderPreset | TopDownGameRenderPreset;
 
-/** Measured-pass declarations for every game preset (J1 checklist item 3). */
+/**
+ * Measured-pass declarations for every game preset (J1 checklist item 3).
+ *
+ * @example
+ * ```ts
+ * import { createSideViewGameRenderPreset, createTopDownGameRenderPreset, gamePresetMeasuredPasses } from "@aura3d/engine/renderer";
+ *
+ * console.log(gamePresetMeasuredPasses(createSideViewGameRenderPreset()).length); // 8
+ * console.log(gamePresetMeasuredPasses(createTopDownGameRenderPreset()).length);  // 6
+ * ```
+ */
 export function gamePresetMeasuredPasses(
   preset: GameRenderPreset
 ): readonly SideViewGameBudgetedFeature[] {

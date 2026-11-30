@@ -55,6 +55,20 @@ export interface ECSRenderSourceOptions {
  * The camera entity (if provided) supplies `cameraPosition` to the renderer.
  * View/projection matrices are not wired through this bridge; pass a camera
  * to the renderer separately.
+ *
+ * @example
+ * ```ts
+ * import { createECSRenderSource, Geometry, PBRMaterial } from "@aura3d/engine/renderer";
+ * import type { CameraLike, ECSRenderSourceOptions, Renderer } from "@aura3d/engine/renderer";
+ *
+ * function drawWorld(renderer: Renderer, world: ECSRenderSourceOptions["world"], camera: CameraLike): void {
+ *   const source = createECSRenderSource({
+ *     world,
+ *     libraries: { geometry: new Map([["cube", Geometry.litCube(1)]]), material: new Map([["steel", new PBRMaterial({ metallic: 1 })]]) }
+ *   });
+ *   renderer.render(source, camera); // entities whose MeshComponent names "cube" and "steel" are drawn
+ * }
+ * ```
  */
 export function createECSRenderSource(options: ECSRenderSourceOptions): RenderSource {
   return {

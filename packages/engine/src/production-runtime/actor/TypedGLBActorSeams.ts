@@ -121,6 +121,17 @@ export function trackTypedGLBActorDisposal(owner: object | undefined, pending: P
  *
  * Both reject with an `AggregateError` ("Native model cleanup failed") when a
  * teardown failed; call it after `actor.dispose()`.
+ *
+ * @example
+ * ```ts
+ * import { awaitTypedGLBActorDisposals } from "@aura3d/engine/renderer";
+ * import type { TypedGLBActor } from "@aura3d/engine/renderer";
+ *
+ * async function unloadLevel(actors: readonly TypedGLBActor[]): Promise<void> {
+ *   for (const actor of actors) actor.dispose();
+ *   await awaitTypedGLBActorDisposals(); // resolves once their native resources are released
+ * }
+ * ```
  */
 export async function awaitTypedGLBActorDisposals(owner?: object): Promise<void> {
   const state = owner === undefined ? unownedActorDisposals : actorDisposals.get(owner);
