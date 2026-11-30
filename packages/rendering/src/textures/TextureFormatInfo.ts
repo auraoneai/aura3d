@@ -10,7 +10,18 @@
  * This module has no imports so `Texture.ts` can depend on it.
  */
 
-/** Numeric interpretation of a colour format's channels. */
+/**
+ * Numeric interpretation of a colour format's channels.
+ *
+ * @example
+ * ```ts
+ * import { listColorTextureFormats } from "@aura3d/engine/renderer";
+ * import type { TextureFormatKind } from "@aura3d/engine/renderer";
+ *
+ * const byKind = (kind: TextureFormatKind) => listColorTextureFormats().filter((entry) => entry.kind === kind).map((entry) => entry.format);
+ * byKind("sint"); // ["r8i", "rg8i", "rgba8i", "r16i", ...]
+ * ```
+ */
 export type TextureFormatKind = "unorm" | "srgb" | "float" | "uint" | "sint";
 
 /** Typed array class that carries one format's texels on the CPU. */
@@ -28,16 +39,51 @@ export type ExtendedColorTextureFormat =
   | "r16ui" | "r16i" | "rg16ui" | "rg16i" | "rgba16ui" | "rgba16i"
   | "r32ui" | "r32i" | "rg32ui" | "rg32i" | "rgba32ui" | "rgba32i";
 
-/** Every uncompressed colour format a data texture or a render target can name. */
+/**
+ * Every uncompressed colour format a data texture or a render target can name.
+ *
+ * @example
+ * ```ts
+ * import { texture } from "@aura3d/engine";
+ * import type { ColorTextureFormat } from "@aura3d/engine/renderer";
+ *
+ * const format: ColorTextureFormat = "rg16f";
+ * const flow = texture.data({ width: 64, height: 64, format, data: new Uint16Array(64 * 64 * 2) });
+ * ```
+ */
 export type ColorTextureFormat = LegacyColorTextureFormat | ExtendedColorTextureFormat;
 
 /** What a back end needs before a format can be rendered into: nothing, a named extension or feature, or `false` when it never can. */
 export type TextureFormatRenderability = "core" | false | string;
 
-/** Typed arrays a readback returns: 8-bit normalized, float, unsigned integer or signed integer texels, always four channels. */
+/**
+ * Typed arrays a readback returns: 8-bit normalized, float, unsigned integer or signed integer texels, always four channels.
+ *
+ * @example
+ * ```ts
+ * import type { RenderTargetPixels } from "@aura3d/engine/renderer";
+ *
+ * function describe(pixels: RenderTargetPixels): string {
+ *   if (pixels instanceof Uint8Array) return "8-bit normalized";
+ *   if (pixels instanceof Float32Array) return "float";
+ *   return pixels instanceof Uint32Array ? "unsigned integer" : "signed integer";
+ * }
+ * ```
+ */
 export type RenderTargetPixels = Uint8Array | Float32Array | Uint32Array | Int32Array;
 
-/** One row of the format table. */
+/**
+ * One row of the format table.
+ *
+ * @example
+ * ```ts
+ * import { textureFormatInfo } from "@aura3d/engine/renderer";
+ * import type { TextureFormatInfo } from "@aura3d/engine/renderer";
+ *
+ * const info: TextureFormatInfo | undefined = textureFormatInfo("r11f_g11f_b10f");
+ * console.log(info?.packed, info?.bytesPerPixel, info?.renderable.webgpu); // true 4 "rg11b10ufloat-renderable"
+ * ```
+ */
 export interface TextureFormatInfo {
   readonly format: ColorTextureFormat;
   /** Channels the format stores (1 to 4). */
@@ -123,7 +169,7 @@ const TABLE: ReadonlyMap<string, TextureFormatInfo> = new Map(ROWS.map((entry) =
  *
  * @example
  * ```ts
- * import { textureFormatInfo } from "@aura3d/rendering";
+ * import { textureFormatInfo } from "@aura3d/engine/renderer";
  *
  * const info = textureFormatInfo("rg16f");
  * console.log(info?.channels, info?.bytesPerPixel, info?.webgpu); // 2 4 "rg16float"
@@ -138,7 +184,7 @@ export function textureFormatInfo(format: string): TextureFormatInfo | undefined
  *
  * @example
  * ```ts
- * import { listColorTextureFormats } from "@aura3d/rendering";
+ * import { listColorTextureFormats } from "@aura3d/engine/renderer";
  *
  * const integerFormats = listColorTextureFormats().filter((entry) => entry.kind === "uint" || entry.kind === "sint");
  * console.log(integerFormats.map((entry) => entry.format));
@@ -153,7 +199,7 @@ export function listColorTextureFormats(): readonly TextureFormatInfo[] {
  *
  * @example
  * ```ts
- * import { isColorTextureFormat } from "@aura3d/rendering";
+ * import { isColorTextureFormat } from "@aura3d/engine/renderer";
  *
  * isColorTextureFormat("r8ui"); // true
  * isColorTextureFormat("depth24"); // false
@@ -169,7 +215,7 @@ export function isColorTextureFormat(format: string): format is ColorTextureForm
  *
  * @example
  * ```ts
- * import { isIntegerTextureFormat } from "@aura3d/rendering";
+ * import { isIntegerTextureFormat } from "@aura3d/engine/renderer";
  *
  * isIntegerTextureFormat("rgba32ui"); // true
  * isIntegerTextureFormat("rgba32f"); // false
@@ -186,7 +232,7 @@ export function isIntegerTextureFormat(format: string): boolean {
  *
  * @example
  * ```ts
- * import { isTextureFormatData } from "@aura3d/rendering";
+ * import { isTextureFormatData } from "@aura3d/engine/renderer";
  *
  * isTextureFormatData("rg16f", new Uint16Array(8)); // true: half floats
  * isTextureFormatData("rg16f", new Float32Array(8)); // false
@@ -219,7 +265,20 @@ export function textureFormatArrayName(format: string): string {
   }
 }
 
-/** What one device reports for one colour format. */
+/**
+ * What one device reports for one colour format.
+ *
+ * @example
+ * ```ts
+ * import { getRenderTargetFormatSupport } from "@aura3d/engine/renderer";
+ * import type { RenderTargetFormatSupport, Renderer } from "@aura3d/engine/renderer";
+ *
+ * function canMultisample(renderer: Renderer, format: string): boolean {
+ *   const support: RenderTargetFormatSupport = getRenderTargetFormatSupport(renderer, format);
+ *   return support.renderable && support.maxSamples >= 4;
+ * }
+ * ```
+ */
 export interface RenderTargetFormatSupport {
   readonly format: string;
   /** The device can allocate a render target with this colour format. */
@@ -248,7 +307,7 @@ const wordView = new Uint32Array(floatView.buffer);
  *
  * @example
  * ```ts
- * import { toHalfFloat } from "@aura3d/rendering";
+ * import { toHalfFloat } from "@aura3d/engine/renderer";
  *
  * const texel = new Uint16Array([toHalfFloat(4.5), toHalfFloat(0.25), toHalfFloat(0), toHalfFloat(1)]);
  * ```
@@ -283,7 +342,7 @@ export function toHalfFloat(value: number): number {
  *
  * @example
  * ```ts
- * import { fromHalfFloat, toHalfFloat } from "@aura3d/rendering";
+ * import { fromHalfFloat, toHalfFloat } from "@aura3d/engine/renderer";
  *
  * fromHalfFloat(toHalfFloat(4.5)); // 4.5
  * ```
@@ -331,7 +390,7 @@ function fromUnsignedSmallFloat(bits: number, mantissaBits: number): number {
  *
  * @example
  * ```ts
- * import { packR11G11B10F, unpackR11G11B10F } from "@aura3d/rendering";
+ * import { packR11G11B10F, unpackR11G11B10F } from "@aura3d/engine/renderer";
  *
  * const word = packR11G11B10F(1.5, 0.25, 8);
  * unpackR11G11B10F(word); // [1.5, 0.25, 8]
@@ -346,7 +405,7 @@ export function packR11G11B10F(r: number, g: number, b: number): number {
  *
  * @example
  * ```ts
- * import { unpackR11G11B10F } from "@aura3d/rendering";
+ * import { unpackR11G11B10F } from "@aura3d/engine/renderer";
  *
  * const [r, g, b] = unpackR11G11B10F(0x7c0003c0);
  * ```
@@ -364,7 +423,7 @@ const RGB9E5_MAX = (511 / 512) * 2 ** 16;
  *
  * @example
  * ```ts
- * import { packRGB9E5, unpackRGB9E5 } from "@aura3d/rendering";
+ * import { packRGB9E5, unpackRGB9E5 } from "@aura3d/engine/renderer";
  *
  * const word = packRGB9E5(2, 0.5, 0.125);
  * unpackRGB9E5(word); // [2, 0.5, 0.125]
@@ -385,7 +444,7 @@ export function packRGB9E5(r: number, g: number, b: number): number {
  *
  * @example
  * ```ts
- * import { unpackRGB9E5 } from "@aura3d/rendering";
+ * import { unpackRGB9E5 } from "@aura3d/engine/renderer";
  *
  * const [r, g, b] = unpackRGB9E5(0x8c020100);
  * ```
@@ -403,7 +462,7 @@ export function unpackRGB9E5(word: number): [number, number, number] {
  *
  * @example
  * ```ts
- * import { packRGB10A2 } from "@aura3d/rendering";
+ * import { packRGB10A2 } from "@aura3d/engine/renderer";
  *
  * const pixels = new Uint32Array([packRGB10A2(1, 0.5, 0, 1)]);
  * const ids = new Uint32Array([packRGB10A2(1023, 512, 7, 3, false)]);
@@ -423,7 +482,7 @@ export function packRGB10A2(r: number, g: number, b: number, a: number, normaliz
  *
  * @example
  * ```ts
- * import { packRGB10A2, unpackRGB10A2 } from "@aura3d/rendering";
+ * import { packRGB10A2, unpackRGB10A2 } from "@aura3d/engine/renderer";
  *
  * unpackRGB10A2(packRGB10A2(1, 0, 0, 1)); // [1, 0, 0, 1]
  * ```

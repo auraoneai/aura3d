@@ -186,6 +186,16 @@ export interface ShaderCompilationDiagnostic {
  * Colour formats a render target can name. Whether a device can render into
  * one is reported by `getRenderTargetFormatSupport`; a format the device cannot
  * render into throws `RenderTargetFormatError` from `createRenderTarget`.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget } from "@aura3d/engine/renderer";
+ * import type { RenderTargetColorFormat, Renderer } from "@aura3d/engine/renderer";
+ *
+ * function dataTarget(renderer: Renderer, format: RenderTargetColorFormat) {
+ *   return createRenderTarget(renderer, { width: 256, height: 256, format, depth: false });
+ * }
+ * ```
  */
 export type RenderTargetColorFormat = import("./textures/TextureFormatInfo").ColorTextureFormat;
 
@@ -252,10 +262,36 @@ export interface RenderTargetDescriptor {
   readonly depthFormat?: RenderTargetDepthFormat;
 }
 
-/** Depth and depth-stencil storage formats a render target can request. */
+/**
+ * Depth and depth-stencil storage formats a render target can request.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget } from "@aura3d/engine/renderer";
+ * import type { RenderTargetDepthFormat, Renderer } from "@aura3d/engine/renderer";
+ *
+ * function shadowTarget(renderer: Renderer, depthFormat: RenderTargetDepthFormat = "depth32f") {
+ *   // `depth: "texture"` makes the depth sampleable in a later pass through `target.depthTexture`.
+ *   return createRenderTarget(renderer, { width: 1024, height: 1024, depth: "texture", depthFormat });
+ * }
+ * ```
+ */
 export type RenderTargetDepthFormat = "depth16" | "depth24" | "depth32f" | "depth24-stencil8" | "depth32f-stencil8";
 
-/** Readback of one colour attachment in its own number type. */
+/**
+ * Readback of one colour attachment in its own number type.
+ *
+ * @example
+ * ```ts
+ * import { readRenderTargetPixels } from "@aura3d/engine/renderer";
+ * import type { Renderer, RenderTarget, RenderTargetPixelReadOptions } from "@aura3d/engine/renderer";
+ *
+ * async function readCorner(renderer: Renderer, target: RenderTarget) {
+ *   const region: Omit<RenderTargetPixelReadOptions, "target"> = { x: 0, y: 0, width: 4, height: 4, attachment: 0 };
+ *   return readRenderTargetPixels(renderer, target, region); // 4 x 4 pixels, four channels each
+ * }
+ * ```
+ */
 export interface RenderTargetPixelReadOptions extends RenderResourceReadbackOptions {
   /** Rectangle in bottom-left target pixels; defaults to the whole target. */
   readonly x?: number;

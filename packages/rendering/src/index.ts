@@ -1498,3 +1498,6 @@ export type { PmremCubeSource, PmremEquirectSource, PmremFaceSize, PmremGenerato
 export type { ContextLossSupport } from "./renderer/ContextLossControl";
 // r187 parity (s11): stand-alone availability checks with a ready-made message element.
 export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWebGL2ErrorMessage, getWebGPUErrorMessage, WEBGL2_ERROR_TEXT, WEBGPU_ERROR_TEXT } from "./capabilities/Availability";
+// r187 parity (s11): be told about shader failures (three's renderer.debug.onShaderError).
+export { onShaderFailure } from "./ShaderFailures";
+export type { ShaderFailureListener } from "./ShaderFailures";

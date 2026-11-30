@@ -22,6 +22,8 @@ export interface ContextLossResult {
   readonly secondCycle: { readonly lostAgain: unknown; readonly restoredAgain: unknown; readonly pixel: Rgba; readonly lost: boolean } | null;
   readonly events: readonly string[]; readonly native: { readonly lost: number; readonly restored: number };
   readonly readiness: { readonly state?: string } | null; readonly errors: readonly string[]; readonly warnings: readonly string[];
+  readonly shaderError: { readonly backend?: string; readonly afterThreeFrames?: number; readonly afterUnsubscribe?: number; readonly drawError?: string; readonly hasApi?: boolean; readonly failures?: readonly { readonly code: string; readonly material: string; readonly stage: string; readonly message: string; readonly lines: number }[];
+    readonly listed?: number; readonly pixel?: Rgba; readonly failure?: string };
 }
 
 export async function runContextLossHarness(page: Page, origin: string, backend: "webgl2" | "webgpu"): Promise<ContextLossResult> {
@@ -79,5 +81,26 @@ export function assertContextLoss(result: ContextLossResult, backend: "webgl2" |
   expect(result.after, "the scene renders again after the recovery").toEqual(GREEN);
   expect(result.afterNewScene, "the recovered renderer draws new content").toEqual(RED);
   expect(result.errors, "no renderer errors").toEqual([]);
+
+  // The shader failure callback: a material the back end cannot build is announced once, and drawing continues.
+  const shaderError = result.shaderError;
+  expect(shaderError.failure ?? "", `${backend} shader error case must run`).toBe("");
+  expect(shaderError.hasApi, "the callback API exists").toBe(true);
+  if (backend === "webgl2") {
+    // app.onShaderError, registered before the mount: a GLSL compile failure with its stage, message and source lines.
+    expect(shaderError.failures!.length, "one callback for the failing shader").toBe(1);
+    expect([shaderError.failures![0]!.code, shaderError.failures![0]!.stage], "a GLSL compile failure, with its stage").toEqual(["CUSTOM_SHADER_COMPILE_FAILED", "fragment"]);
+    expect(shaderError.failures![0]!.message, "the driver's message").toContain("notDeclaredAnywhere");
+    expect(shaderError.failures![0]!.lines, "the offending source lines are attached").toBeGreaterThanOrEqual(1);
+    expect(shaderError.failures![0]!.material, "the failing material is named").toContain("broken");
+    expect(shaderError.pixel, "the healthy quad still draws").toEqual(GREEN);
+  } else {
+    // onShaderFailure on a bare WebGPU renderer: a material with no WGSL program, announced once over three frames.
+    expect(shaderError.backend, "the renderer is on WebGPU").toBe("webgpu");
+    expect(shaderError.drawError, "the failed item is skipped, the frame does not throw").toBe("");
+    expect(shaderError.afterThreeFrames, "one callback over three frames").toBe(1);
+    expect([shaderError.failures![0]!.code, shaderError.failures![0]!.material], "a material with no WGSL program").toEqual(["CUSTOM_SHADER_WGSL_MISSING", "broken-unlit"]);
+    expect(shaderError.afterUnsubscribe, "no callback after unsubscribing").toBe(1);
+  }
   expect(result.warnings.some((warning) => warning.startsWith("DEVICE_RESTORED_REMOUNT")), "the remount after recovery is reported").toBe(true);
 }
