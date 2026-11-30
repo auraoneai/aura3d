@@ -134,6 +134,24 @@ export function getRenderTargetTextureOwner(texture: Texture): object | undefine
   return renderTargetTextureOwners.get(texture);
 }
 
+/**
+ * CPU-side description of a texture: its size, format (`"rgba8"` by default), colour space (`"linear"`
+ * by default) and pixels, given as `data`, `mipLevels`, `cubeFaces` or an image `source`. Pixel arrays
+ * are copied unless `copyCpuData` is false. The GPU copy is made by the device the first time a material
+ * samples the texture. `dispose()` releases the pixels and tells every device to free its copy.
+ *
+ * @example
+ * ```ts
+ * import { Texture } from "@aura3d/engine/renderer";
+ *
+ * const checker = new Texture({
+ *   width: 2, height: 2, colorSpace: "srgb", label: "checker",
+ *   data: new Uint8Array([255, 255, 255, 255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255])
+ * });
+ * console.log(checker.format, checker.dimension, checker.byteLength); // "rgba8" "2d" 16
+ * checker.dispose();
+ * ```
+ */
 export class Texture {
   public readonly width: number;
   public readonly height: number;
