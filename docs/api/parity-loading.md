@@ -516,3 +516,31 @@ What was verified:
 
 The three "No" rows are renderer gaps, reported with these pixel values and not changed in this step. The six "Yes" rows are checked for the direction and size of the effect, not against a three.js reference image. The textures of these extensions were not rendered. Nothing here is evidence for a real GPU.
 
+## Model metadata: `KHR_xmp_json_ld`
+
+A glTF file can carry XMP metadata (title, creator, licence, provenance) as JSON-LD packets, referenced by the file as a whole and by individual scenes, nodes, meshes, materials, images and animations. The loader exposes them on the loaded asset. They do not affect rendering.
+
+```ts
+import { GLTFLoader, LoadContext } from "@aura3d/assets";
+
+const asset = await new GLTFLoader().load({ url: "/models/chair.glb" }, new LoadContext());
+const xmp = asset.xmpMetadata;
+if (xmp) {
+  const file = xmp.forAsset();                 // the packet the document's `asset` object references
+  console.log(file?.["dc:title"], file?.["dc:rights"]);
+  const fabric = xmp.for("material", 0);       // the packet material 0 references, if any
+  console.log(fabric?.["dc:description"]);
+  for (const reference of xmp.references) console.log(reference.kind, reference.index, reference.name);
+}
+```
+
+- `asset.xmpMetadata` is absent when the file has no packets. `packets` holds every packet in file order; `references` lists each object that points at one.
+- Packets are returned as parsed and frozen. JSON-LD contexts are not expanded: a term such as `dc:title` is read by the prefix the file uses.
+- A reference to a packet that does not exist is an error that names the object, and the file does not load.
+- A file that lists the extension under `extensionsRequired` loads.
+- `readGLTFXmpMetadata(json)` reads the same structure from a parsed glTF document without loading it.
+
+three.js `GLTFLoader` has no handler for this extension; an application reads `gltf.parser.json` itself. Verified by `tests/unit/loading/gltf-xmp-metadata.test.ts` (6 tests; 4 fail without the loader change). No rendering is involved.
+
+The legacy glTF 1.0 binary container (`KHR_binary_glTF`, container version 1) is not read: such a file is rejected with "Unsupported GLB version: 1". three.js r187 rejects it too.
+
