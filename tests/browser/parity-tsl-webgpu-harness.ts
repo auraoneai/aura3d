@@ -370,6 +370,74 @@ const CASES: Record<string, () => Record<string, Shot>> = {
       back: shot(tsl.select(tsl.frontFacing, tsl.vec3(0.1, 0.8, 0.2), tsl.vec3(0.9, 0.1, 0.1)).mul(tsl.faceDirection.mul(0.25).add(0.75)), { options: { side: "double" } as never, flipped: true })
     };
   },
+  /** The utility and display functions added in this step, one band each, every one checked against its CPU value. */
+  utilities: () => {
+    const tint = tsl.vec3(v(), 0.4, tsl.sub(0.8, v().mul(0.5)));
+    const bright = tsl.vec3(v().mul(4), v().mul(2), 0.3);
+    return {
+      shaping: bands([
+        ["remap/posterize", tsl.vec3(tsl.remap(v(), 0.25, 0.75), tsl.remapClamp(v(), 0.25, 0.75, 0.2, 0.8), tsl.posterize(v(), 4))],
+        ["rotate", tsl.vec3(tsl.rotate(tsl.vec2(v(), 0.3), 0.8).x.add(0.3), tsl.rotate(tsl.vec2(v(), 0.3), 0.8).y, tsl.rotateUV(tsl.vec2(0.9, v()), 0.6).y)],
+        ["oscillators", tsl.vec3(tsl.oscSine(v()), tsl.oscTriangle(v().mul(1.5)), tsl.oscSawtooth(v().mul(1.5)))],
+        ["square/checker", tsl.vec3(tsl.oscSquare(v().mul(1.4)), tsl.checker(tsl.vec2(0.1, v().mul(1.3))), tsl.checker(tsl.vec2(0.6, v().mul(1.3))).mul(0.5))],
+        ["sheet/matcap", tsl.vec3(tsl.spritesheetUV([4, 2], tsl.vec2(0.5, v()), 5), tsl.matcapUV().x)],
+        ["Switch/array", tsl.Fn(() => {
+          const colour = tsl.vec3(0, 0, 0).toVar();
+          const palette = tsl.array([tsl.vec3(0.9, 0.1, 0.1), tsl.vec3(0.1, 0.9, 0.1), tsl.vec3(0.1, 0.1, 0.9)]);
+          tsl.Switch(tsl.int(v().mul(4)))
+            .Case(0, () => { colour.assign(palette.element(0)); })
+            .Case(1, 2, () => { colour.assign(palette.element(tsl.int(v().mul(4)))); })
+            .Default(() => { colour.assign(tsl.vec3(0.5, 0.5, 0.5)); });
+          return colour;
+        })()]
+      ]),
+      colour: bands([
+        ["luminance/gray", tsl.vec3(tsl.luminance(tint), tsl.grayscale(tint).y, tsl.luminance(tint, tsl.vec3(1, 0, 0)))],
+        ["saturation", tsl.saturation(tint, 0.3)],
+        ["vibrance", tsl.vibrance(tint, 0.6)],
+        ["hue", tsl.hue(tsl.vec3(0.9, 0.2, 0.1), v().mul(tsl.TWO_PI))],
+        // The green channel exercises the linear segment of each curve (below 0.0031308 linear, 0.04045 encoded) and the
+        // red the power segment. The results stay above 0.02: on WebGL2 the renderer stores a material's linear colour
+        // in 8 bits before it encodes it, so darker values cannot be compared with a reference there.
+        ["sRGB encode", tsl.sRGBTransferOETF(tsl.vec3(v().mul(0.5), v().mul(0.002).add(0.0012), 0.2))],
+        ["sRGB decode", tsl.sRGBTransferEOTF(tsl.vec3(v(), v().mul(0.02), 0.8)).add(tsl.vec3(0, 0.05, 0))],
+        ["alpha", tsl.vec3(tsl.premultiplyAlpha(tsl.vec4(1, 0.5, 0.25, v())).xy, tsl.unpremultiplyAlpha(tsl.vec4(0.2, 0.1, 0, v().add(0.3))).x)]
+      ]),
+      tone: bands([
+        ["linear", tsl.toneMapping("linear", bright, 0.8)],
+        ["reinhard", tsl.reinhardToneMapping(bright)],
+        ["cineon", tsl.cineonToneMapping(bright)],
+        ["aces", tsl.acesFilmicToneMapping(bright, 1.2)],
+        ["agx", tsl.agxToneMapping(bright)],
+        ["neutral", tsl.neutralToneMapping(bright)]
+      ]),
+      blend: bands([
+        ["burn", tsl.blendBurn(tsl.vec3(v(), 0.8, 0.5), tsl.vec3(0.6, 0.7, v().add(0.1)))],
+        ["dodge", tsl.blendDodge(tsl.vec3(v().mul(0.5), 0.3, 0.2), tsl.vec3(0.4, v().mul(0.9), 0.5))],
+        ["screen", tsl.blendScreen(tsl.vec3(v(), 0.2, 0.5), tsl.vec3(0.3, v(), 0.1))],
+        ["overlay", tsl.blendOverlay(tsl.vec3(v(), 0.3, 0.7), tsl.vec3(0.6, v(), v()))],
+        ["over", tsl.blendColor(tsl.vec4(0, 0.2, 1, 1), tsl.vec4(1, 0.3, 0, v())).rgb]
+      ])
+    };
+  },
+  /**
+   * The derivative-based tangent frame. On the quad the tangent is +x and the bitangent +y. The normal map texture is
+   * two texels wide: the left one tilts the normal fully toward the tangent, the right one toward the bitangent.
+   */
+  tangents: () => {
+    const tilt = data(2, 1, [255, 128, 128, 255, 128, 255, 128, 255]);
+    const encode = (node: Node): Node => node.mul(0.5).add(0.5);
+    return {
+      tangent: { options: { colorNode: encode(tsl.tangentWorld()) } },
+      bitangent: { options: { colorNode: encode(tsl.bitangentWorld()) } },
+      flatNormal: { options: { colorNode: encode(tsl.normalMap(tsl.vec3(0.5, 0.5, 1))) } },
+      mapped: { options: { colorNode: encode(tsl.normalMap(tsl.texture(tilt, uv(), { name: "uNormalMap" }))) } },
+      halfStrength: { options: { colorNode: encode(tsl.normalMap(tsl.vec3(1, 0.5, 0.75), 0.5)) } },
+      // On a sphere the frame turns with the surface: the two back ends are compared with each other.
+      sphereTangent: { options: { colorNode: encode(tsl.tangentWorld()) }, shape: "sphere" },
+      sphereMatcap: { options: { colorNode: tsl.vec3(tsl.matcapUV(), 0.5) }, shape: "sphere" }
+    };
+  },
   /** `Fn`, `If`, `Loop`, local variables and compound assignment. */
   controlFlow: () => {
     const node = tsl.Fn(() => {
