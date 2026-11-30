@@ -42,6 +42,7 @@ import { sceneFromSource } from "../renderer/RenderShared";
 import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConfigInput, type ShadowSystemLocalLight } from "./ShadowSystem";
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
 import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
+import { contactHardeningReceiver } from "./ContactHardening";
 import { frozenShadowKey, recordShadowRender, reusableShadowFrame, shadowUpdateRequestOf, shadowUpdateStats, type ShadowUpdateStats } from "./ShadowUpdatePolicy";
 
 /** Uniform the `a3d_prd02_shadow_lookup` chunk declares (C-11); marks a lookup consumer. */
@@ -70,6 +71,7 @@ interface Prd02ShadowsConfigLike {
   readonly pcfTapTier?: number;
   readonly softness?: number;
   readonly fit?: ShadowSystemConfigInput["fit"];
+  readonly contactHardening?: { readonly lightSize?: number };
 }
 
 interface ShadowOptionsLike {
@@ -130,7 +132,11 @@ export function prd02ShadowConfig(
     normalBias: compiled?.normalBias ?? DEFAULT_NORMAL_BIAS_TEXELS,
     ...(isShadowPcfTapTier(compiled?.pcfTapTier) ? { pcfTapTier: compiled.pcfTapTier } : {}),
     ...(typeof compiled?.softness === "number" && Number.isFinite(compiled.softness) ? { softness: compiled.softness } : {}),
-    ...(fit ? { fit } : {})
+    ...(fit ? { fit } : {}),
+    // Contact hardening needs a soft filter; `softness` is then the radius at the contact point.
+    ...(filter !== "hard" && typeof compiled?.contactHardening?.lightSize === "number" && compiled.contactHardening.lightSize > 0
+      ? { contactHardening: { lightSize: compiled.contactHardening.lightSize, ...(typeof compiled.softness === "number" && compiled.softness > 0 ? { minRadiusTexels: compiled.softness } : {}) } }
+      : {})
   };
 }
 
@@ -644,7 +650,9 @@ function bridgeShadowMap(
     normalBias: Math.max(0, config.normalBias) * texelWorld,
     texelSize: [texel, texel],
     filterKernel: prd02BridgeShadowFilterKernel(config.filter, config.softness),
-    ...(config.pcfTapTier === undefined ? {} : { pcfTapTier: config.pcfTapTier })
+    ...(config.pcfTapTier === undefined ? {} : { pcfTapTier: config.pcfTapTier }),
+    ...(config.contactHardening && contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)
+      ? { pcss: contactHardeningReceiver(lightMatrix, texelWorld, config.contactHardening)! } : {})
   };
 }
 

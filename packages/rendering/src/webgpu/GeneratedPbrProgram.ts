@@ -226,7 +226,9 @@ const MATERIAL_FIELDS: readonly { readonly name: string; readonly type: ShaderDa
   { name: "windParams", type: vec4, wgsl: "vec4f" },
   // PRD-04 rim (`prd04.rim`): (u_prd04RimColor, u_prd04RimStrength) and (u_prd04RimPower, -, -, -).
   { name: "rim", type: vec4, wgsl: "vec4f" },
-  { name: "rimParams", type: vec4, wgsl: "vec4f" }
+  { name: "rimParams", type: vec4, wgsl: "vec4f" },
+  // Contact-hardening sun shadow (`u_shadowPcss`): (radius in texels per unit map depth, min radius, max radius, -).
+  { name: "shadowPcss", type: vec4, wgsl: "vec4f" }
 ];
 export const GENERATED_PBR_MATERIAL_LAYOUT = deriveShaderDataLayout({
   kind: "struct", fields: MATERIAL_FIELDS.map(({ name, type }) => ({ name, type }))
@@ -679,6 +681,57 @@ const FORWARD_SHADOW_WGSL = `fn generatedForwardShadow(world: vec3f, normal: vec
   var occlusion = 0.0;
   if (totalWeight > 0.0) { occlusion = shadowed / totalWeight; }
   return mix(1.0, 1.0 - occlusion, clamp(material.shadowParams.y, 0.0, 1.0));
+}`;
+
+// Contact-hardening sun shadow (PCSS), the WGSL form of `a3dForwardShadowFactorPcss` (shadow_forward.glsl.ts).
+// material.shadowPcss: x radius in texels per unit of map depth between occluder and receiver, y and z radius limits.
+const FORWARD_SHADOW_PCSS_WGSL = `fn generatedShadowDiskTap(index: i32, count: f32, rotation: f32) -> vec2f {
+  let angle = f32(index) * 2.39996323 + rotation;
+  return sqrt((f32(index) + 0.5) / count) * vec2f(cos(angle), sin(angle));
+}
+fn generatedShadowPlaneDepthGradient(normal: vec3f) -> vec2f {
+  let m = material.shadowMatrix;
+  let rowU = vec3f(m[0][0], m[1][0], m[2][0]); let rowV = vec3f(m[0][1], m[1][1], m[2][1]); let rowD = vec3f(m[0][2], m[1][2], m[2][2]);
+  let vCrossN = cross(rowV, normal);
+  let det = dot(rowU, vCrossN);
+  if (abs(det) < 0.0001 * length(rowU) * length(rowV)) { return vec2f(0.0); }
+  let gradient = vec2f(dot(rowD, vCrossN), dot(rowD, cross(normal, rowU))) / det;
+  let cap = 8.0 * length(rowD) / max(min(length(rowU), length(rowV)), 0.000001);
+  let magnitude = length(gradient);
+  if (magnitude > cap) { return gradient * (cap / magnitude); }
+  return gradient;
+}
+fn generatedShadowMapDepth(uv: vec2f) -> f32 {
+  return textureSampleLevel(u_shadowMapTextureTexture, u_shadowMapTextureSampler, vec2f(uv.x, 1.0 - uv.y), 0.0).r;
+}
+fn generatedForwardShadowPcss(world: vec3f, normal: vec3f, fragCoord: vec2f) -> f32 {
+  if (material.shadowParams.x < 0.5) { return 1.0; }
+  let receiverNormal = normalize(normal);
+  let lightPosition = material.shadowMatrix * vec4f(world + receiverNormal * material.shadowTexel.z, 1.0);
+  let projected = lightPosition.xyz / max(lightPosition.w, 0.0001);
+  let uv = projected.xy * 0.5 + vec2f(0.5);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
+  let receiver = clamp(projected.z * 0.5 + 0.5, 0.0, 1.0);
+  let gradient = generatedShadowPlaneDepthGradient(receiverNormal);
+  let texel = material.shadowTexel.xy;
+  let bias = material.shadowParams.z + abs(gradient.x) * texel.x + abs(gradient.y) * texel.y;
+  let rotation = 6.2831853 * fract(52.9829189 * fract(dot(fragCoord, vec2f(0.06711056, 0.00583715))));
+  let limits = material.shadowPcss;
+  let searchRadius = clamp(receiver * limits.x, limits.y, limits.z);
+  var occluderDistance = 0.0; var occluders = 0.0;
+  for (var i = 0; i < 16; i += 1) {
+    let tap = generatedShadowDiskTap(i, 16.0, rotation) * searchRadius * texel;
+    let gap = receiver + dot(gradient, tap) - bias - generatedShadowMapDepth(uv + tap);
+    if (gap > 0.0) { occluderDistance += gap; occluders += 1.0; }
+  }
+  if (occluders < 0.5) { return 1.0; }
+  let radius = clamp(occluderDistance / occluders * limits.x, limits.y, limits.z);
+  var shadowed = 0.0;
+  for (var i = 0; i < 32; i += 1) {
+    let tap = generatedShadowDiskTap(i, 32.0, rotation) * radius * texel;
+    shadowed += select(0.0, 1.0, receiver + dot(gradient, tap) - bias > generatedShadowMapDepth(uv + tap));
+  }
+  return mix(1.0, 1.0 - shadowed / 32.0, clamp(material.shadowParams.y, 0.0, 1.0));
 }`;
 
 // Standalone point and spot maps are color-encoded depth with GL-origin
@@ -1199,7 +1252,7 @@ ${mode.wetness ? PRD07_WETNESS_WGSL : ""}
 ${mode.prd07Fog ? prd07FogWgsl() : ""}
 ${directEnabled ? DIRECT_LIGHT_WGSL : ""}
 ${f.lights.rect ? RECT_LIGHT_WGSL : ""}
-${f.shadows.cascades && directEnabled ? FORWARD_SHADOW_WGSL : ""}
+${f.shadows.cascades && directEnabled ? `${FORWARD_SHADOW_WGSL}\n${FORWARD_SHADOW_PCSS_WGSL}` : ""}
 ${pointShadow ? standaloneShadowWgsl("point") : ""}
 ${spotShadow ? standaloneShadowWgsl("spot") : ""}
 ${f.shadows.localShadows && directEnabled ? LOCAL_SHADOW_WGSL : ""}
@@ -1411,7 +1464,8 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let castsShadow = spot.z;` : ""}
     ${f.shadows.cascades ? `
     if (castsShadow >= 0.5 && (shadowKind <= 0.5${spotShadow ? "" : " || (shadowKind >= 1.5 && shadowKind <= 2.5)"})) {
-      light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction);
+      if (shadowKind <= 0.5 && material.shadowPcss.x > 0.0) { light.radiance *= generatedForwardShadowPcss(input.worldPosition, n, input.position.xy); }
+      else { light.radiance *= generatedForwardShadow(input.worldPosition, n, light.direction); }
     }` : ""}
     ${f.shadows.contact ? `if (castsShadow >= 0.5 && shadowKind <= 0.5 && material.contactShadow.x > 0.0 && f32(index) == material.contactShadow.w) {
       let contactUv = input.position.xy / material.contactShadow.yz;
@@ -1934,6 +1988,7 @@ export function packGeneratedPbrMaterialUniforms(uniforms: ReadonlyMap<string, U
     localShadowRects: rows(localRects, 6, 4),
     localShadowScales: rows(localScales, 2, 4),
     localShadowParams: numbers(uniforms, "u_localShadowParams", 4, [0, 0, 0, 0]),
+    shadowPcss: numbers(uniforms, "u_shadowPcss", 4, [0, 0, 0, 0]),
     localShadowTexel: [...numbers(uniforms, "u_localShadowAtlasTexel", 2, [1, 1]), 0, 0],
     transmission: [scalar(uniforms, "u_transmissionFactor", 0), ...numbers(uniforms, "a3d_prd04_transmissionSamplerSize", 2, [1, 1]), 0],
     advancedMin: numbers(uniforms, `${advancedPrefix}Min`, 4, [0, 0, 0, 0]),
