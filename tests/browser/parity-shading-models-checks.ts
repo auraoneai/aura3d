@@ -246,6 +246,40 @@ export function defineShadingModelTests(backend: Backend): void {
       expect(halfMix[0]).toBeGreaterThan(150); expect(halfMix[1]).toBeGreaterThan(150); expect(halfMix[2]).toBeLessThan(10);
     });
 
+    test(`scene fog covers the classic materials unless the material opts out`, async ({ page }) => {
+      const f = await run(page, server.origin, "fog", backend);
+      const centre = [64, 64] as const;
+      expect(luma(mean(f.clear!, ...centre))).toBeGreaterThan(245);
+      // Red fog over white: green and blue drop, red stays.
+      for (const name of ["fogged", "litFogged"] as const) {
+        const fogged = mean(f[name]!, ...centre);
+        expect(fogged[0], name).toBeGreaterThan(fogged[1] + 40);
+        expect(fogged[0], name).toBeGreaterThan(fogged[2] + 40);
+      }
+      const optOut = mean(f.optOut!, ...centre);
+      expect(Math.abs(optOut[0] - optOut[1])).toBeLessThan(4);
+      expect(luma(optOut)).toBeGreaterThan(245);
+    });
+
+    test(`a Lambert surface receives the key light's shadow and a Lambert mesh casts it`, async ({ page }) => {
+      const f = await run(page, server.origin, "shadow", backend);
+      // Darkest floor pixel under the box against the same pixel without shadows, and a floor pixel away from the box.
+      let drop = 0;
+      let dropped = 0;
+      for (let y = 40; y < 120; y += 1) for (let x = 20; x < 108; x += 1) {
+        const delta = luma(px(f.unshadowed!, x, y)) - luma(px(f.shadowed!, x, y));
+        if (delta > 40) dropped += 1;
+        drop = Math.max(drop, delta);
+      }
+      expect(drop).toBeGreaterThan(60);
+      expect(dropped).toBeGreaterThan(60);
+      // The shadow is local: most of the frame is unchanged.
+      expect(dropped).toBeLessThan(SIZE * SIZE * 0.3);
+      const edge = [14, 100] as const;
+      expect(Math.abs(luma(mean(f.shadowed!, ...edge)) - luma(mean(f.unshadowed!, ...edge)))).toBeLessThan(6);
+      expect(luma(mean(f.unshadowed!, ...edge))).toBeGreaterThan(60);
+    });
+
     test(`shader hook changes the output colour, follows a runtime uniform, and moves vertices`, async ({ page }) => {
       const f = await run(page, server.origin, "shaderHook", backend);
       const centre = [64, 64] as const;

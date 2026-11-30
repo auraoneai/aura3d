@@ -1,4 +1,4 @@
-import { camera, createAuraApp, geometry, lights, material, primitives, scene, texture } from "@aura3d/engine";
+import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene, texture } from "@aura3d/engine";
 
 /**
  * three.js r187 parity, step 8: renders each classic shading model and texture slot on a requested backend and returns
@@ -44,13 +44,13 @@ type Node = ReturnType<typeof primitives.sphere>;
 async function render(
   backend: Backend,
   nodes: readonly Node[],
-  options: { readonly background?: string; readonly lights?: readonly unknown[]; readonly after?: (app: ReturnType<typeof createAuraApp>) => void | Promise<void> } = {}
+  options: { readonly background?: string; readonly lights?: readonly unknown[]; readonly camera?: unknown; readonly after?: (app: ReturnType<typeof createAuraApp>) => void | Promise<void> } = {}
 ): Promise<{ frame: Frame; second?: Frame; errors: string[]; backend: string }> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   document.body.append(canvas);
   let builder = scene().background(options.background ?? "#000000")
-    .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }));
+    .camera((options.camera ?? camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 })) as never);
   for (const light of options.lights ?? []) builder = builder.add(light as never);
   for (const node of nodes) builder = builder.add(node);
   const app = createAuraApp(canvas, {
@@ -206,6 +206,27 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited
       multiply: await render(backend, [ball("s", material.basic({ color: "#ff0000", envMap: green(), combine: "multiply" }))]),
       add: await render(backend, [ball("s", material.basic({ color: "#ff0000", envMap: green(), combine: "add" }))]),
       halfMix: await render(backend, [ball("s", material.basic({ color: "#ff0000", envMap: green(), combine: "mix", reflectivity: 0.5 }))])
+    };
+  },
+  /** Scene fog covers the classic materials (a dense red fog over a white quad) unless the material opts out. */
+  async fog(backend) {
+    const fog = () => effects.fog({ density: 0.6, color: "#ff0000" });
+    return {
+      clear: await render(backend, [quadNode("q", material.basic({ color: "#ffffff" }))]),
+      fogged: await render(backend, [quadNode("q", material.basic({ color: "#ffffff" }))], { lights: [fog()] }),
+      optOut: await render(backend, [quadNode("q", material.basic({ color: "#ffffff", fog: false }))], { lights: [fog()] }),
+      litFogged: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff" }))], { lights: [front(), fog()] })
+    };
+  },
+  /** A Lambert floor receives the key light's shadow, and a Lambert box casts it. */
+  async shadow(backend) {
+    const sun = (shadow: boolean) => lights.directional({ name: "sun", position: [0, 6, 0.01], target: [0, 0, 0], intensity: 2, shadow });
+    const floor = () => primitives.plane({ name: "floor", size: [6, 1, 6], material: material.lambert({ color: "#ffffff" }), receiveShadow: true, castShadow: false }).position(0, -1, 0) as Node;
+    const blocker = () => primitives.box({ name: "blocker", size: 0.9, material: material.lambert({ color: "#ffffff" }), castShadow: true }).position(0, 0.6, 0) as Node;
+    const view = { camera: camera.perspective({ position: [0, 5, 6], target: [0, -1, 0], fov: 42 }) };
+    return {
+      shadowed: await render(backend, [floor(), blocker()], { lights: [sun(true)], ...view }),
+      unshadowed: await render(backend, [floor(), blocker()], { lights: [sun(false)], ...view })
     };
   },
   /** Shader hook: an app uniform tints the colour chunk, a runtime write changes it, and a vertex chunk moves the mesh. */
