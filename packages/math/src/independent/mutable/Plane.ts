@@ -169,4 +169,23 @@ export class Plane {
   clone(): this {
     return new Plane(new Vector3(this.normal.x, this.normal.y, this.normal.z), this.constant) as this;
   }
+  /**
+   * A plain object holding the normal as `[x, y, z]` and the constant, ready for `JSON.stringify`.
+   *
+   * @example
+   * JSON.stringify(new Plane(new Vector3(0, 1, 0), -2)); // {"normal":[0,1,0],"constant":-2}
+   */
+  toJSON(): { normal: number[]; constant: number } {
+    return { normal: [this.normal.x, this.normal.y, this.normal.z], constant: this.constant };
+  }
+
+  /**
+   * Restore a plane from the object `toJSON` produced.
+   *
+   * @example
+   * const plane = new Plane().fromJSON(JSON.parse(text));
+   */
+  fromJSON(json: { readonly normal: ArrayLike<number>; readonly constant: number }): this {
+    return this.setComponents(json.normal[0]!, json.normal[1]!, json.normal[2]!, json.constant);
+  }
 }

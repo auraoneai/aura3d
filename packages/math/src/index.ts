@@ -26,8 +26,13 @@ export {
   radToDeg,
   isPowerOfTwo,
   ceilPowerOfTwo,
-  floorPowerOfTwo
+  floorPowerOfTwo,
+  DEG2RAD,
+  RAD2DEG,
+  setQuaternionFromProperEuler,
+  getNormalizationScale
 } from "./MathUtils.js";
+export type { ProperEulerOrder, NormalizableArray } from "./MathUtils.js";
 export * from "./Line3.js";
 export * from "./Triangle.js";
 export * from "./Spherical.js";
@@ -45,6 +50,7 @@ export * from "./ConvexHull.js";
 export * from "./Octree.js";
 export * from "./Transform.js";
 export * from "./Interpolation.js";
+export * from "./Interpolant.js";
 export * from "./Easing.js";
 export * from "./Random.js";
 export * from "./Curves.js";
