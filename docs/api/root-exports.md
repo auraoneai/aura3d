@@ -137,7 +137,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `geometry` | namespace | `define` `custom` `dynamic` `computeBounds` `computeNormals` `applyMatrix4` `buildUVAtlas` `edges` `wireframe` `convex` `toNonIndexed` `merge` `splitGroups` `multiMaterial` `translate` `scale` `rotate` `center` `computeBoundingSphere` `computeTangents` `fromPoints` `addGroup` `clearGroups` `setDrawRange` |
 | `group` | function |  |
 | `groups` | namespace | `create` `lod` `flatten` |
-| `helpers` | namespace | `axes` `grid` `polarGrid` `box` `box3` `arrow` `camera` `directionalLight` `spotLight` `pointLight` `skeleton` `animationPath` `audioOrientation` `probe` `probeGrid` `octree` `collider` `areaLight` `texture` `vertexNormals` `tangents` `dynamic` `hemisphereLight` `plane` (+8) |
+| `helpers` | namespace | `axes` `grid` `polarGrid` `box` `box3` `arrow` `camera` `directionalLight` `spotLight` `pointLight` `skeleton` `animationPath` `audioOrientation` `probe` `probeGrid` `octree` `collider` `areaLight` `texture` `vertexNormals` `tangents` `dynamic` `hemisphereLight` `plane` (+10) |
 | `instances` | namespace | `box` `sphere` `plane` `cylinder` `capsule` `torus` `cone` `circle` `ring` `tube` `lathe` `extrude` `shape` `torusKnot` `polyhedron` `roundedBox` `mesh` `custom` `model` |
 | `interactions` | namespace | `orbit` `pointer` `keyboard` `hover` `raycastHover` `highlight` `dragVector` `clickImpulse` |
 | `labels` | namespace | `billboard` `anchor` `axisTick` `callout` `hud` |
@@ -177,7 +177,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` `loadCube` |
 | `TextureHandle` | class |  |
 | `timeline` | namespace | `loop` `once` |
-| `tsl` | namespace | `compile` `evaluate` `supportedNames` `modelWorldMatrix` `modelNormalMatrix` `modelViewMatrix` `modelViewProjection` `modelPosition` `modelScale` `cameraViewMatrix` `cameraProjectionMatrix` `cameraWorldMatrix` `cameraProjectionMatrixInverse` `cameraNormalMatrix` `positionView` `positionViewDirection` `positionWorldDirection` `positionGeometry` `normalView` `normalGeometry` `screenCoordinate` `screenSize` `screenUV` `viewportCoordinate` (+122) |
+| `tsl` | namespace | `compile` `evaluate` `supportedNames` `remap` `remapClamp` `rotate` `rotateUV` `oscSine` `oscSquare` `oscTriangle` `oscSawtooth` `checker` `matcapUV` `spritesheetUV` `posterize` `array` `Switch` `luminance` `grayscale` `saturation` `vibrance` `hue` `sRGBTransferOETF` `sRGBTransferEOTF` (+160) |
 | `ui` | namespace | `root` `text` `button` `html` `setText` `setPressed` `onClick` `range` `onInput` `scoreCounter` `powerMeter` `slider` `resetButton` `hoverReadout` `toggle` |
 | `water` | namespace | `surface` `buoyancy` |
 | `weather` | namespace | `precipitation` `wetGround` `lightning` |
