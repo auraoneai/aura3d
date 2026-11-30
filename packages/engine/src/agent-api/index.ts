@@ -190,6 +190,7 @@ export { sprites, sprite } from "./nodes/sprites.js";
 export type { AuraSpriteOptions } from "./nodes/sprites.js";
 export type { AuraLineNode, AuraPointsNode, AuraSpriteNode } from "./nodes/types.js";
 export { model, unsafeModelUrl, builtInCharacterAssets } from "./nodes/model.js";
+export type { AuraUnverifiedModelUrlOptions } from "./nodes/model.js";
 export { physics, createRuntimeScenePhysics, eulerToQuat, resolveNodePhysicsShape } from "./nodes/physics.js";
 export { createGameRacingTopDownCamera } from "./nodes/prefabs/gamePresentation.js";
 export { prefabs } from "./nodes/prefabs/index.js";

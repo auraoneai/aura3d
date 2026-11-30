@@ -4,7 +4,7 @@ import { webgpuCustomShaderGap } from "./webgpuCustomShaderGap.js";
 import type { AuraBackend, AuraCreateAppRendererOptions, AuraLightNode, AuraMaterialSpec, AuraModelNode, AuraRendererDiagnosticReport, AuraRuntimeNodeRegistry, AuraSceneNode, AuraSceneSnapshot, AuraVec3, ProductionRuntimeActorEntry, ProductionRuntimePrimitiveEntry, WebGLSceneRenderer } from "../nodes/types.js";
 import { colorToAcesInputClearColor, colorToClearColor, colorToLinearRgb, colorToLinearRgba, colorToNeutralInputClearColor } from "../colorUtils.js";
 import { configureBloomFusionDevice, decodedModelDirectPathBlockers, isDirectRenderPath, isFusedBloomPasses, recordCanvasContextMsaa, recordDecodedDirectPathBlockers, resolveCanvasAntialias, type BloomFusionDevice } from "../app/renderPath.js";
-import { createAssetProvenance, formatSkippedInlineModelWarning } from "../diagnostics.js";
+import { createAssetProvenance, formatSkippedInlineModelWarning, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { groups } from "../nodes/groups.js";
 import { AuraClipGroup } from "../nodes/clipping.js";
@@ -467,9 +467,7 @@ export async function createProductionRuntimeSceneRenderer(
   for (const node of renderableModelNodes) {
     assertFramePivotSupported(node, runtimeNodes, frameUsesLegacyModelMatrix(runtimeOwner));
   }
-  const modelNodes = flattened.filter(isMountableModelNode).filter((node) =>
-    createAssetProvenance(node.asset).source === "typed-aura-assets-manifest"
-  );
+  const modelNodes = flattened.filter(isMountableModelNode).filter((node) => isBridgeLoadableModelAsset(node.asset));
   const skippedInlineModelWarnings = renderableModelNodes
     .filter((node) => createAssetProvenance(node.asset).source === "inline-definition")
     .map((node) => formatSkippedInlineModelWarning(node));

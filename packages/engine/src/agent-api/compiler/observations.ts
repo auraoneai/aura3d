@@ -28,12 +28,16 @@ interface AuraProductionBridgeEligibility {
   readonly primitiveCount: number;
   readonly effectCount: number;
   readonly reasons: readonly string[];
+  /** Models declared with `model.unverifiedUrl(url)`: loaded with no SHA-256 check, by explicit opt-in. */
+  readonly unverifiedUrlModelCount: number;
 }
 
 export function analyzeProductionBridgeEligibility(nodes: readonly AuraSceneNode[]): AuraProductionBridgeEligibility {
   const modelNodes = nodes.filter(isRenderableModelNode);
   const typedModelCount = modelNodes.filter((node) => createAssetProvenance(node.asset).source === "typed-aura-assets-manifest").length;
-  const unsafeModelCount = modelNodes.filter((node) => createAssetProvenance(node.asset).source === "unsafe-url").length;
+  // A model declared with `model.unverifiedUrl(url)` is an explicit opt-in: it loads, and is counted on its own.
+  const unverifiedUrlModelCount = modelNodes.filter((node) => createAssetProvenance(node.asset).unverifiedOptIn === true).length;
+  const unsafeModelCount = modelNodes.filter((node) => createAssetProvenance(node.asset).source === "unsafe-url").length - unverifiedUrlModelCount;
   const inlineModelCount = modelNodes.filter((node) => createAssetProvenance(node.asset).source === "inline-definition").length;
   const primitiveCount = nodes.filter((node) => node.kind === "primitive").length;
   const effectCount = nodes.filter((node) => node.kind === "effect").length;
@@ -53,7 +57,8 @@ export function analyzeProductionBridgeEligibility(nodes: readonly AuraSceneNode
     inlineModelCount,
     primitiveCount,
     effectCount,
-    reasons
+    reasons,
+    unverifiedUrlModelCount
   };
 }
 
