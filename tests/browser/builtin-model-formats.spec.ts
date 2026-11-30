@@ -11,7 +11,13 @@ import { CATALOG_SCENE_FIXTURES } from "../fixtures/native-capabilities/catalog-
  * root API on WebGL2, reads pixels back, and records which parser modules the
  * page requested, so it also proves that a parser is fetched only for its format.
  */
-interface Fixture { readonly id: string; readonly format: string; readonly mediaType: string; readonly body: Buffer; readonly parser: string | null }
+interface Fixture {
+  readonly id: string; readonly format: string; readonly mediaType: string; readonly body: Buffer; readonly parser: string | null;
+  /** File name served for this fixture; defaults to `tri.<format>`. */
+  readonly file?: string;
+  /** When set, the model's pixels must be strongly red (vertex colours reach the frame). */
+  readonly expectRed?: boolean;
+}
 
 function binarySTL(): Buffer {
   const bytes = Buffer.alloc(84 + 50);
@@ -63,6 +69,26 @@ Objects: {
 Connections: { C: "OO", 1,2 }
 `)
   },
+  // The same FBX triangle with a LayerElementColor that paints every corner red.
+  {
+    id: "fbx-vertex-colors", format: "fbx", mediaType: "application/octet-stream", parser: "fbx", file: "tri-colored.fbx", expectRed: true,
+    body: Buffer.from(`FBXHeaderExtension: { FBXVersion: 7400 }
+GlobalSettings: { Properties70: { P: "UnitScaleFactor", "double", "Number", "", 100 } }
+Objects: {
+ Geometry: 1, "Geometry::Tri", "Mesh" {
+  Vertices: *9 { a: -1,-1,0,1,-1,0,0,1,0 }
+  PolygonVertexIndex: *3 { a: 0,1,-3 }
+  LayerElementColor: 0 {
+   MappingInformationType: "AllSame"
+   ReferenceInformationType: "Direct"
+   Colors: *4 { a: 1,0,0,1 }
+  }
+ }
+ Model: 2, "Model::Tri", "Mesh" { }
+}
+Connections: { C: "OO", 1,2 }
+`)
+  },
   // PLY shares the parser module STL already fetched.
   { id: "ply", format: "ply", mediaType: "application/ply", body: Buffer.from(PLY), parser: "mesh" },
   ...CATALOG
@@ -104,7 +130,7 @@ test.describe("built-in model formats through model(assets.x) without a format r
     }));
     await page.route(`${server.origin}/__builtin-fixtures/**`, async (route) => {
       const name = new URL(route.request().url()).pathname.split("/").pop()!;
-      const fixture = FIXTURES.find((value) => `tri.${value.format}` === name);
+      const fixture = FIXTURES.find((value) => (value.file ?? `tri.${value.format}`) === name);
       if (!fixture) { await route.fulfill({ status: 404, contentType: "text/plain", body: "missing" }); return; }
       await route.fulfill({ status: 200, contentType: fixture.mediaType, headers: { "cache-control": "no-store" }, body: fixture.body });
     });
@@ -144,6 +170,18 @@ test.describe("built-in model formats through model(assets.x) without a format r
       // A pixel inside the drawn shape is the model, the corner pixel is the background.
       const delta = result.centre.slice(0, 3).reduce((sum, value, index) => sum + Math.abs(value - result.corner[index]!), 0);
       expect(delta).toBeGreaterThan(60);
+      if (fixture.expectRed) {
+        // Red vertex colours multiply the white default material: red dominates green and blue.
+        const [red, green, blue] = result.centre;
+        expect(red!).toBeGreaterThan(80);
+        expect(red!).toBeGreaterThan(green! * 3);
+        expect(red!).toBeGreaterThan(blue! * 3);
+      } else if (fixture.id === "fbx") {
+        // The uncoloured FBX triangle is neutral grey.
+        const [red, green, blue] = result.centre;
+        expect(Math.abs(red! - green!)).toBeLessThan(12);
+        expect(Math.abs(red! - blue!)).toBeLessThan(12);
+      }
       expect(result.disposeError).toBeNull();
       const requested = parserRequests.slice(before.length);
       // A parser module is requested by the first file of its format and is cached after that.
@@ -223,5 +261,5 @@ async function probe(page: Page, origin: string, fixture: Fixture): Promise<Prob
       canvas.remove();
     }
     return { error, disposeError, renderer, ...result };
-  }, { moduleUrl: `${origin}/packages/engine/src/public/index.ts`, path: `/__builtin-fixtures/tri.${fixture.format}`, format: fixture.format, sha256 });
+  }, { moduleUrl: `${origin}/packages/engine/src/public/index.ts`, path: `/__builtin-fixtures/${fixture.file ?? `tri.${fixture.format}`}`, format: fixture.format, sha256 });
 }
