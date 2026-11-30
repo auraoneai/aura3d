@@ -17,6 +17,24 @@ export interface TexturedUnlitMaterialOptions {
   readonly renderState?: Partial<RenderState>;
 }
 
+/**
+ * An unlit material that multiplies one texture by `color` (white by default). The geometry must have
+ * `position` and `uv` attributes. `sampler` defaults to linear filtering clamped at the edges, and
+ * `textureTransform` offsets, scales and rotates the UVs. The material does not own the texture: dispose
+ * it yourself.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget, Geometry, TexturedUnlitMaterial } from "@aura3d/engine/renderer";
+ * import type { Renderer } from "@aura3d/engine/renderer";
+ *
+ * function createScreen(renderer: Renderer) {
+ *   const feed = createRenderTarget(renderer, { width: 512, height: 512 });
+ *   const material = new TexturedUnlitMaterial({ texture: feed.colorTexture, textureTransform: { scale: [1, -1] } });
+ *   return { feed, item: { geometry: Geometry.box(), material } };
+ * }
+ * ```
+ */
 export class TexturedUnlitMaterial extends Material {
   constructor(options: TexturedUnlitMaterialOptions) {
     const color = options.color ?? [1, 1, 1, 1];
