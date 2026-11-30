@@ -29,3 +29,34 @@ The typed path is unchanged and is still the default for shipped assets: `define
 `aura3d assets validate --source` and the assets step of `aura3d verify` still report a raw `.glb` or `.gltf` URL in source as a failure. That gate was not changed.
 
 The removed 4.x helper `unsafeModelUrl` was not brought back and stays blocked. Do not migrate to it.
+
+## Meshopt-compressed models load without the decoder plugin
+
+Before, a model that uses `EXT_meshopt_compression` failed with `AssetDecoderUnavailable:meshopt:/aura-decoders/meshopt/meshopt_decoder.mjs` unless the app added `auraDecodersPlugin()` to its Vite config or copied the decoder directory. Now it loads with no configuration: when no decoder file is served at the decoder URL, the engine loads the Meshopt decoder it ships with. An app that already uses the plugin keeps loading the deployed file, and nothing changes for it.
+
+An app that relied on that failure (for example, a test asserting that a Meshopt model is rejected without the plugin) will now see the model load. A bundler adds one on-demand chunk of about 29 kB for the decoder; it is fetched only when a Meshopt-compressed model is loaded.
+
+Draco and KTX2/Basis are unchanged: they still need `auraDecodersPlugin()` or a copied decoder directory.
+
+## The decoder plugin accepts a relative Vite base
+
+Before, `auraDecodersPlugin()` stopped every Vite command, including the dev server, when the config had `base: "./"`, with "Vite base must be an absolute same-origin path without a query or fragment".
+
+Now the dev server, `vite preview` and server-side builds work with `base: "./"` and no options. A client build needs two options, and stops with a message that names them when they are missing.
+
+Before (failed):
+
+```ts
+export default defineConfig({ base: "./", plugins: [auraDecodersPlugin()] });
+```
+
+After:
+
+```ts
+export default defineConfig({
+  base: "./",
+  plugins: [auraDecodersPlugin({ basePath: "/my-app/aura-decoders/", outputPath: "aura-decoders" })]
+});
+```
+
+Configs with an absolute base are unaffected.

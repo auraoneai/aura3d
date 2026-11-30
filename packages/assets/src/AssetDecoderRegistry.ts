@@ -424,15 +424,26 @@ export function createAssetDecoderRegistry(options: AssetDecoderRegistryOptions)
 
 /**
  * meshopt resolves to the same-origin vendored ESM in browsers and to the
- * `meshoptimizer` npm package under Node/tests. Both specifiers are
- * deliberately non-static: they are runtime-optional loads and consumer
- * bundlers must not be forced to resolve them at build time (the engine
- * pack does not declare `meshoptimizer` as a hard dependency).
+ * `meshoptimizer` npm package under Node/tests. The deployed URL and the Node
+ * load use non-static specifiers, so a bundler never resolves them at build time.
+ * The browser's second attempt names `meshoptimizer/decoder` statically: it is a
+ * declared dependency of this package, and a bundler emits it as an on-demand chunk.
  */
 async function loadMeshoptModule(basePath: string, assets?: BundledWorkerDecoderAssets): Promise<Record<string, unknown>> {
   if (typeof document !== "undefined" || isDecoderWorkerScope()) {
     const moduleUrl = assets ? normalizeDecoderAssetUrl(assets.meshoptModule) : `${basePath}meshopt/meshopt_decoder.mjs`;
-    return (await import(/* @vite-ignore */ moduleUrl)) as Record<string, unknown>;
+    try {
+      return (await import(/* @vite-ignore */ moduleUrl)) as Record<string, unknown>;
+    } catch (deployedError) {
+      // No decoder file is deployed at that URL (no Vite plugin, no copied directory). `meshoptimizer` is a
+      // dependency of this package, so an application bundler emits its decoder as an on-demand chunk: a
+      // meshopt-compressed glTF then loads with no decoder configuration. A deployed file still wins.
+      try {
+        return (await import("meshoptimizer/decoder")) as Record<string, unknown>;
+      } catch {
+        throw deployedError;
+      }
+    }
   }
   const pkg = ["mesh", "optimizer"].join("");
   return (await import(pkg)) as Record<string, unknown>;
