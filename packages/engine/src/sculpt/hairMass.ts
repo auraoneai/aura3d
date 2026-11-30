@@ -75,7 +75,7 @@ export interface SculptHairMassOptions {
   readonly boundsMax?: V3;
   /** Surface-nets grid resolution (clamped to `8..72` per axis). Default `[32, 32, 36]`. */
   readonly resolution?: number | readonly [number, number, number];
-  /** Taubin fairing passes. Default `6`. */
+  /** Taubin fairing passes. Default `6`; the surface extraction applies at least `7`, so lower values behave as `7`. */
   readonly taubinIterations?: number;
   /** Iso re-projection weight after fairing. Default `0.94`. */
   readonly projectToIso?: number;
