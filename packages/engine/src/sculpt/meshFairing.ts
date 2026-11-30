@@ -237,10 +237,11 @@ export function bakeMeshCavityAO(src: RawMesh, strength = 0.2): RawMesh {
 }
 
 /**
- * Splits every triangle into four and rounds the surface, `iterations` times (default `1`, clamped to `0..3`,
- * so the triangle count grows by up to 64 times). Vertices at the same position move together, so UV and
- * colour seams stay closed. `smoothWeight` (default `0.56`, `0..1`) sets how far vertices move toward the
- * smooth limit; `0` only adds triangles. Returns `src` itself when `iterations` is below `1`.
+ * Loop-style subdivision: splits every triangle into four and rounds the surface, `iterations` times
+ * (default `1`, clamped to `0..3`, so the triangle count grows by up to 64 times). Vertices at the same
+ * position move together, so UV and colour seams stay closed. `smoothWeight` (default `0.56`, `0..1`) sets
+ * how far vertices move toward the smooth limit; `0` only adds triangles. Returns `src` itself when
+ * `iterations` is below `1`.
  *
  * @example
  * import { bevelBoxMesh, subdivideSmoothMesh } from "@aura3d/engine/sculpt";

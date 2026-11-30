@@ -51,12 +51,12 @@ function rotateAbout(v: V3, axis: V3, angle: number): V3 {
 }
 
 /**
- * Carries a 2D cross-section along a 3D path and returns the resulting tube or bar with normals and UVs (`u`
- * around the cross-section, `v` along the path). The cross-section is kept from spinning as the path bends:
- * on a path that is not vertical its first axis starts out pointing up (+Y), and `twist` adds a deliberate
- * turn. Open paths get flat end caps unless `caps` is `false`, and a closed curve joins up with no seam.
- * Throws a `RangeError` for a path of fewer than two points or no length, a profile of fewer than three
- * points, a negative or non-finite radius, or `steps` below 1.
+ * Carries a 2D cross-section along a 3D path and returns the resulting tube or bar with normals and UVs
+ * (`u` around the cross-section, `v` along the path). Rotation-minimising frames keep the cross-section
+ * from spinning as the path bends: on a path that is not vertical its first axis starts out pointing up
+ * (+Y), and `twist` adds a deliberate turn. Open paths get flat end caps unless `caps` is `false`, and a
+ * closed curve joins up with no seam. Throws a `RangeError` for a path of fewer than two points or no
+ * length, a profile of fewer than three points, a negative or non-finite radius, or `steps` below 1.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";

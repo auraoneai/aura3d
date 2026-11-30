@@ -31,12 +31,12 @@ export interface LatheOptions {
 }
 
 /**
- * Revolves a 2D profile of `[radius, y]` points around the Y axis and returns the surface with normals and
- * UVs (`u` around the axis, `v` along the profile). Gentle bends in the profile shade smoothly and bends
- * sharper than `creaseAngle` stay as hard edges. A profile that starts and ends at radius 0 makes a closed
- * solid; a partial sweep (`phiLength` under a full turn) is left open at the cut. Throws a `RangeError` for
- * fewer than two points, a negative or non-finite radius, two identical neighbouring points, or `segments`
- * below 3.
+ * Revolves a 2D profile of `[radius, y]` points around the Y axis (the three.js `LatheGeometry` equivalent)
+ * and returns the surface with normals and UVs (`u` around the axis, `v` along the profile). Gentle bends
+ * in the profile shade smoothly and bends sharper than `creaseAngle` stay as hard edges. A profile that
+ * starts and ends at radius 0 makes a closed solid; a partial sweep (`phiLength` under a full turn) is left
+ * open at the cut. Throws a `RangeError` for fewer than two points, a negative or non-finite radius, two
+ * identical neighbouring points, or `segments` below 3.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";

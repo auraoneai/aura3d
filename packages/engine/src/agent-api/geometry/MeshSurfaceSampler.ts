@@ -271,10 +271,10 @@ export class MeshSurfaceSampler {
 }
 
 /**
- * Creates a `MeshSurfaceSampler` for a triangle geometry; it is the same as `new MeshSurfaceSampler(source,
- * options)`. The geometry is copied at this point, so build the sampler once and call `sample()` or
- * `sampleMany()` as often as needed. Throws for geometry that is not a triangle list or has no triangle with
- * positive area.
+ * Creates a `MeshSurfaceSampler` for a triangle geometry; it is the same as
+ * `new MeshSurfaceSampler(source, options)`. The geometry is copied at this point, so build the sampler once
+ * and call `sample()` or `sampleMany()` as often as needed. Throws for geometry that is not a triangle list or
+ * has no triangle with positive area.
  *
  * @example
  * import { createMeshSurfaceSampler, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";

@@ -7,11 +7,11 @@ import { icosphereSmoothMesh, loftSectionsMesh, tubeSweepMesh } from "./meshPrim
 import { taubinSmoothMesh } from "./meshFairing.js";
 
 /**
- * Builds a rounded limb along a smooth curve through joints given as `[x, y, z, radius]`. The radius is
- * interpolated between joints and swollen by up to `muscleBulge` (default `0.14`, a fraction of the radius),
- * peaking a little before the middle. Both ends are closed by a dome that reaches about two thirds of the end
- * radius past the end joint, so limbs overlap cleanly where they meet. `radialSegments` defaults to `14` and
- * is raised to at least `10`; fewer than two joints returns an empty mesh.
+ * Builds a rounded limb along a Catmull-Rom curve through joints given as `[x, y, z, radius]`. The radius
+ * is interpolated between joints and swollen by up to `muscleBulge` (default `0.14`, a fraction of the
+ * radius), peaking a little before the middle. Both ends are closed by a dome that reaches about two thirds
+ * of the end radius past the end joint, so limbs overlap cleanly where they meet. `radialSegments` defaults
+ * to `14` and is raised to at least `10`; fewer than two joints returns an empty mesh.
  *
  * @example
  * import { mergeRawMeshes, sculptHumanoidLimbMesh } from "@aura3d/engine/sculpt";
@@ -278,10 +278,10 @@ export function sculptAnatomicalLimbMesh(
 
 
 /**
- * Smooth minimum of two distances: a union of two implicit shapes with a rounded fillet where they meet. `k`
- * is the blend distance in the same units as `a` and `b`. The result equals `Math.min(a, b)` when the values
- * differ by `k` or more and dips below it by up to `k / 4` when they are equal. A `k` of `0` gives a hard
- * `Math.min`.
+ * Polynomial smooth minimum of two distances (`C^1` continuous): a union of two implicit shapes with a
+ * rounded fillet where they meet. `k` is the blend distance in the same units as `a` and `b`. The result
+ * equals `Math.min(a, b)` when the values differ by `k` or more and dips below it by up to `k / 4` when
+ * they are equal. A `k` of `0` gives a hard `Math.min`.
  *
  * @example
  * import { sminPoly } from "@aura3d/engine/sculpt";
@@ -298,9 +298,9 @@ export function sminPoly(a: number, b: number, k: number): number {
 }
 
 /**
- * Smooth maximum of two distances, the mirror of `sminPoly`: it intersects two implicit shapes with a rounded
- * edge. Pass a negated distance as `b` to carve that shape out of `a`. The result rises above
- * `Math.max(a, b)` by up to `k / 4`.
+ * Polynomial smooth maximum of two distances (`C^1` continuous), the mirror of `sminPoly`: it intersects
+ * two implicit shapes with a rounded edge. Pass a negated distance as `b` to carve that shape out of `a`.
+ * The result rises above `Math.max(a, b)` by up to `k / 4`.
  *
  * @example
  * import { smaxPoly } from "@aura3d/engine/sculpt";
@@ -314,10 +314,10 @@ export function smaxPoly(a: number, b: number, k: number): number {
 }
 
 /**
- * Smooth minimum of two distances with a cubic blend, which gives a softer, crease-free fillet than
- * `sminPoly`. `k` is the blend distance; the result dips below `Math.min(a, b)` by up to `k / 6` when the
- * values are equal and matches it when they differ by `k` or more. A `k` of `0.00001` or less gives a hard
- * `Math.min`.
+ * Smooth minimum of two distances with a cubic (`C^2` continuous) blend, which gives a softer, crease-free
+ * fillet than `sminPoly`. `k` is the blend distance; the result dips below `Math.min(a, b)` by up to `k / 6`
+ * when the values are equal and matches it when they differ by `k` or more. A `k` of `0.00001` or less gives a
+ * hard `Math.min`.
  *
  * @example
  * import { sminCubic } from "@aura3d/engine/sculpt";
@@ -333,9 +333,9 @@ export function sminCubic(a: number, b: number, k: number): number {
 }
 
 /**
- * Smooth maximum of two distances with a cubic blend, the mirror of `sminCubic`. Use it to intersect two
- * implicit shapes, or to cut one away by passing its negated distance, with a softly rounded edge. The result
- * rises above `Math.max(a, b)` by up to `k / 6`.
+ * Smooth maximum of two distances with a cubic (`C^2` continuous) blend, the mirror of `sminCubic`. Use it
+ * to intersect two implicit shapes, or to cut one away by passing its negated distance, with a softly
+ * rounded edge. The result rises above `Math.max(a, b)` by up to `k / 6`.
  *
  * @example
  * import { smaxCubic } from "@aura3d/engine/sculpt";
@@ -412,13 +412,13 @@ export function sdfTaperedCapsule(p: V3, a: V3, b: V3, ra: number, rb: number): 
 }
 
 /**
- * Turns a signed distance function into a closed, smooth triangle mesh. `evaluate(x, y, z)` must return a
- * negative number inside the shape; it is sampled on a grid of `resolution` cells per axis (default `32`,
- * clamped to `8..72`) over `boundsMin..boundsMax`, so make the box enclose the whole shape. Vertices are then
- * smoothed (`taubinIterations`, never fewer than `7`) and pulled back onto the surface (`projectToIso`,
- * `0..1`, default `0.94`), and normals come from the function's gradient. `evaluate` is called about 200,000
- * times at the default resolution, so keep it cheap and build once; a box with no surface in it returns an
- * empty mesh.
+ * Turns a signed distance function into a closed, smooth triangle mesh by dual surface nets.
+ * `evaluate(x, y, z)` must return a negative number inside the shape; it is sampled on a grid of `resolution`
+ * cells per axis (default `32`, clamped to `8..72`) over `boundsMin..boundsMax`, so make the box enclose the whole
+ * shape. Vertices are then smoothed by Taubin fairing (`taubinIterations`, never fewer than `7`) and pulled
+ * back onto the surface (`projectToIso`, `0..1`, default `0.94`), and normals come from the function's
+ * gradient. `evaluate` is called about 200,000 times at the default resolution, so keep it cheap and build
+ * once; a box with no surface in it returns an empty mesh.
  *
  * @example
  * import { mergeRawMeshes, sculptOrganicSdfMesh, sminPoly } from "@aura3d/engine/sculpt";
@@ -889,12 +889,12 @@ export function sculptStylizedHeadMesh(
 }
 
 /**
- * Builds a closed streamlined body along Z, centred on the origin, with the rear at `-length / 2` and the
- * nose at `+length / 2`. `width` and `height` are nominal: the fattest section comes out about 15% larger.
- * `noseSharpness` (default `0.68`) and `tailTaper` (default `0.42`) shape the two ends, `canopyBulge`
- * (default `0.22`) raises a hump on top toward the nose and `undersideFlat` (default `0.45`, `0..0.85`)
- * flattens the belly. `stations` (default `13`, minimum `7`) and `ringPoints` (default `18`, minimum `10`)
- * set the mesh density.
+ * Builds a closed streamlined body with superellipse-like cross-sections along Z, centred on the origin,
+ * with the rear at `-length / 2` and the nose at `+length / 2`. `width` and `height` are nominal: the
+ * fattest section comes out about 15% larger. `noseSharpness` (default `0.68`) and `tailTaper` (default
+ * `0.42`) shape the two ends, `canopyBulge` (default `0.22`) raises a hump on top toward the nose and
+ * `undersideFlat` (default `0.45`, `0..0.85`) flattens the belly. `stations` (default `13`, minimum `7`)
+ * and `ringPoints` (default `18`, minimum `10`) set the mesh density.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";
