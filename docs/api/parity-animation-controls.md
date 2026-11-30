@@ -343,6 +343,52 @@ const { data, size } = skeleton.computeBoneTexture(); // palette as RGBA float t
 const twin = skeleton.clone();                // an independent copy in the same pose
 ```
 
+### Inverse kinematics on a skeleton
+
+`CcdIkSolver` turns the joints of a chain so that one bone (the effector) reaches a target. Each
+pass visits the links from the one nearest the effector towards the root. Only `bone.rotation` of
+the links is written, so bone lengths never change.
+
+```ts
+import { CcdIkSolver, Skeleton } from "@aura3d/animation";
+
+const skeleton = new Skeleton([
+  { name: "upperArm", parentIndex: -1 },
+  { name: "forearm", parentIndex: 0, translation: [0, 1, 0] },
+  { name: "hand", parentIndex: 1, translation: [0, 1, 0] },
+  { name: "goal", parentIndex: -1, translation: [1.1, 0.8, 0.4] }
+]);
+
+const solver = new CcdIkSolver(skeleton, [{
+  effector: "hand",
+  target: "goal",                                  // a bone, or a point such as [1.1, 0.8, 0.4]
+  links: [
+    { bone: "forearm", hinge: [1, 0, 0] },         // an elbow: turns about its own X axis only
+    { bone: "upperArm", rotationMin: [-1.5, -1.5, -1.5], rotationMax: [1.5, 1.5, 1.5] }
+  ],
+  iterations: 20,                                  // passes per update (default 1)
+  maxAngle: 0.5,                                   // largest turn of one joint in one pass, radians
+  tolerance: 0.001                                 // stop once the hand is this close
+}]);
+
+const [result] = solver.update();                  // call after the animation mixer, before skinning
+result.reached;                                    // true when the hand is within the tolerance
+result.distance;                                   // how far it still is
+solver.chains[0]!.target = [0.2, 1.5, 0];          // move the target, then update again
+solver.update(0.5);                                // half-way between the current pose and the solved pose
+solver.describe();                                 // joints, effectors, targets and segments, for drawing the chain
+```
+
+Positions are in the skeleton's own space, the space `skeleton.boneWorldPositions()` reports. A
+target outside the chain's reach leaves the chain stretched straight at it and `reached` false.
+Limits are per link: `hinge` (the joint keeps its angle and takes this axis), `rotationMin` and
+`rotationMax` (XYZ Euler angles in radians; a range may cross plus or minus PI) and `enabled: false`
+(stop at this link). `minAngle`, `maxAngle` and `blendFactor` are per chain.
+
+On a typed GLB actor the pose-space solver takes the same limits by bone name:
+`{ kind: "ccd", chain: ["hip", "knee", "foot"], hinges: { knee: [1, 0, 0] }, rotationMin: { knee: [0, 0, 0] }, rotationMax: { knee: [2.4, 0, 0] }, iterations: 20, iterationCap: 20 }`.
+Without `iterationCap` it runs at most 8 passes, as before.
+
 ### Stop, jump and release
 
 ```ts

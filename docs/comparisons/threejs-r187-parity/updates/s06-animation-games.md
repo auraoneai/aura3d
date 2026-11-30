@@ -230,3 +230,21 @@ const eased = NumberKeyframeTrack("door.angle", [0, 2], [0, 8])
 `action.serialize()` and `mixer.serialize()` throw for a clip that holds a track with a custom
 interpolant, because a function cannot be saved. Clips without one serialize as before.
 
+## Second pass (s06b): inverse kinematics with joint limits
+
+Nothing changes for existing apps. New: `CcdIkSolver` in `@aura3d/animation` solves IK chains on a
+`Skeleton` with hinge joints, Euler angle limits, a cap on the turn per pass and blending. The
+`ccd` constraint on a typed GLB actor accepts the same limits by bone name; without the new fields
+it behaves as before, including its cap of 8 passes.
+
+```ts
+// before: a ccd constraint could only cap the turn per pass
+actorIk.add({ kind: "ccd", chain: ["hip", "knee", "foot"], target: [0, 0.1, 0.4], coneLimitDeg: { knee: 30 } });
+
+// after: the knee is a hinge that only bends one way
+actorIk.add({
+  kind: "ccd", chain: ["hip", "knee", "foot"], target: [0, 0.1, 0.4],
+  hinges: { knee: [1, 0, 0] }, rotationMin: { knee: [0, 0, 0] }, rotationMax: { knee: [2.4, 0, 0] }
+});
+```
+

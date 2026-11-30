@@ -52,6 +52,8 @@ export {
 } from "./trackInterpolants.js";
 export type { BezierTrackTangents, TrackInterpolant, TrackInterpolantSegment } from "./trackInterpolants.js";
 export * from "./IK.js";
+export { CcdIkSolver, clampEulerXYZ, eulerXYZToQuat, limitToHinge, quatToEulerXYZ } from "./CcdIkSolver.js";
+export type { CcdIkChain, CcdIkChainResult, CcdIkLink } from "./CcdIkSolver.js";
 export * from "./FootIk.js";
 export * from "./SpringBones.js";
 export * from "./experimental/CrowdAnimation.js";
