@@ -133,11 +133,110 @@ function planeOptions(options: AuraPlaneOptions | undefined): AuraPrimitiveOptio
 }
 
 export const primitives = {
+  /**
+   * A unit cube centred on its origin. `size` sets width, height and depth in world units (one number makes a cube).
+   * Returns a node builder: chain `.position()`, `.rotate()` or `.material()` and pass it to `scene().add()`.
+   * It casts shadows unless its material is emissive, and receives them. `params` takes only `widthSegments`,
+   * `heightSegments` and `depthSegments`; any other key throws `AuraRuntimeError` (`invalid-primitive-params`).
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const crate = primitives.box({
+   *   name: "crate",
+   *   size: [2, 1, 1],
+   *   position: [0, 0.5, 0],
+   *   material: material.pbr({ color: "#b08050", roughness: 0.8 })
+   * });
+   * const world = scene().add(crate);
+   * ```
+   */
   box: (options?: AuraPrimitiveOptions) => primitive("box", options),
+  /**
+   * A sphere of diameter 1 centred on its origin, so `size` reads as the diameter (a three-number `size` makes an
+   * ellipsoid). Default tessellation is 64 by 32 segments; lower it with `params.widthSegments` and
+   * `params.heightSegments` when you draw many. Shape keys such as `radius` are rejected with `AuraRuntimeError`.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const ball = primitives.sphere({ name: "ball", size: 0.5, position: [0, 0.25, 0] });
+   * const lowPoly = primitives.sphere({ size: 2, params: { widthSegments: 12, heightSegments: 8 } })
+   *   .position(3, 1, 0)
+   *   .material(material.pbr({ color: "#4f8cff" }));
+   * const world = scene().addMany([ball, lowPoly]);
+   * ```
+   */
   sphere: (options?: AuraPrimitiveOptions) => primitive("sphere", options),
+  /**
+   * A flat 1 by 1 quad lying on the ground (the XZ plane) with its face pointing up (+Y). `size` is
+   * `[width, depth]` or `[width, 1, depth]`. It receives shadows but does not cast them unless you pass
+   * `castShadow: true`. Rotate it to stand it upright as a wall.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const ground = primitives.plane({ name: "ground", size: [40, 40], material: material.pbr({ color: "#3a4a3a" }) });
+   * const wall = primitives.plane({ name: "wall", size: [40, 6] }).rotate(Math.PI / 2, 0, 0).position(0, 3, -20);
+   * const world = scene().addMany([ground, wall]);
+   * ```
+   */
   plane: (options?: AuraPlaneOptions) => primitive("plane", planeOptions(options)),
+  /**
+   * A cylinder along the Y axis, diameter 1 and height 1, centred on its origin. `size` is
+   * `[diameter, height, diameter]` (or the short form `[diameter, height]`). `params.radiusTop` and
+   * `params.radiusBottom` (default 0.5 each, in unit-shape terms) taper it; `params.openEnded` removes the caps.
+   *
+   * @example
+   * ```ts
+   * import { primitives, scene } from "@aura3d/engine";
+   *
+   * const pillar = primitives.cylinder({ name: "pillar", size: [0.6, 4, 0.6], position: [0, 2, 0] });
+   * // Half as wide at the top as at the bottom.
+   * const funnel = primitives.cylinder({ size: [2, 1, 2], params: { radiusTop: 0.25, openEnded: true } });
+   * const world = scene().addMany([pillar, funnel]);
+   * ```
+   */
   cylinder: (options?: AuraPrimitiveOptions) => primitive("cylinder", options),
+  /**
+   * A cylinder with a rounded cap on each end, along the Y axis. `size` is `[diameter, total height, diameter]`
+   * (or `[diameter, height]`). The mesh is built for that size, so the caps stay round however tall it is. The
+   * height is raised to at least the diameter, where the capsule becomes a sphere.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * // 0.6 across and 1.8 tall, standing on the ground.
+   * const body = primitives.capsule({
+   *   name: "player",
+   *   size: [0.6, 1.8, 0.6],
+   *   position: [0, 0.9, 0],
+   *   material: material.pbr({ color: "#e0a030" })
+   * });
+   * const world = scene().add(body);
+   * ```
+   */
   capsule: (options?: AuraPrimitiveOptions) => primitive("capsule", options),
+  /**
+   * A thin ring (doughnut) that stands in the XY plane, its hole facing +Z. At `size: 1` it is 0.95 across with a
+   * tube 0.09 thick. `params.tube` is the tube radius in unit-shape terms (default 0.045, ring radius 0.43).
+   * A two-number `size` is `[ring scale, tube depth scale]`.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * // A hoop lying flat on the ground, 3 units across, with a thicker tube.
+   * const hoop = primitives.torus({ name: "hoop", size: 3, params: { tube: 0.08 } })
+   *   .rotate(Math.PI / 2, 0, 0)
+   *   .material(material.pbr({ color: "#ffd24a", metalness: 1, roughness: 0.3 }));
+   * const world = scene().add(hoop);
+   * ```
+   */
   torus: (options?: AuraPrimitiveOptions) => primitive("torus", options),
   // ── threejs-parity L2-01/02 (SG-03): the ten widened kinds. Params map onto
   // three's constructor args — `primitives.cone({ params: { radius, height,
@@ -158,13 +257,175 @@ export const primitives = {
    * ```
    */
   cone: (options?: AuraPrimitiveOptions) => primitive("cone", options),
+  /**
+   * A flat disc in the XY plane facing +Z. `params.radius` is the disc radius (default 1, so 2 across at `size: 1`).
+   * `params.thetaStart` and `params.thetaLength` (radians) cut a pie slice; `params.thetaSegments` sets the number
+   * of edge segments (default 32, minimum 3).
+   *
+   * @example
+   * ```ts
+   * import { primitives, scene } from "@aura3d/engine";
+   *
+   * // A landing pad 4 units across, laid flat just above the ground.
+   * const pad = primitives.circle({ name: "pad", params: { radius: 2 } })
+   *   .rotate(-Math.PI / 2, 0, 0)
+   *   .position(0, 0.01, 0);
+   * // A half disc.
+   * const fan = primitives.circle({ params: { radius: 1, thetaLength: Math.PI } });
+   * const world = scene().addMany([pad, fan]);
+   * ```
+   */
   circle: (options?: AuraPrimitiveOptions) => primitive("circle", options),
+  /**
+   * A flat ring (a disc with a hole) in the XY plane facing +Z. `params.innerRadius` defaults to 0.5 and
+   * `params.outerRadius` to 1. `params.thetaStart` and `params.thetaLength` (radians) make an arc;
+   * `params.thetaSegments` (default 32) and `params.phiSegments` (default 1) set the tessellation.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * // A target marker on the ground: 0.8 inner radius, 1 outer radius.
+   * const marker = primitives.ring({ name: "marker", params: { innerRadius: 0.8, outerRadius: 1 } })
+   *   .rotate(-Math.PI / 2, 0, 0)
+   *   .position(0, 0.02, 0)
+   *   .material(material.pbr({ color: "#ff5533", emissive: "#ff5533" }));
+   * const world = scene().add(marker);
+   * ```
+   */
   ring: (options?: AuraPrimitiveOptions) => primitive("ring", options),
+  /**
+   * A round pipe swept along a path. `params.path` is required: a list of at least two `[x, y, z]` points, joined
+   * by a smooth spline, or a curve object. Building the mesh throws without it. `params.radius` is the pipe
+   * radius (default 1), `params.tubularSegments` (default 64) and `params.radialSegments` (default 8) set the
+   * tessellation, and `params.closed` joins the end to the start.
+   *
+   * @example
+   * ```ts
+   * import { primitives, scene } from "@aura3d/engine";
+   *
+   * const pipe = primitives.tube({
+   *   name: "pipe",
+   *   params: { path: [[0, 0, 0], [1, 1, 0], [2, 0, 0], [3, 1, 0]], radius: 0.1, radialSegments: 12 }
+   * });
+   * const world = scene().add(pipe);
+   * ```
+   */
   tube: (options?: AuraPrimitiveOptions) => primitive("tube", options),
+  /**
+   * A surface of revolution: the profile in `params.points` is spun around the Y axis. Each point is
+   * `[radius, height, 0]` and at least two are required, otherwise building the mesh throws.
+   * `params.radialSegments` sets the number of steps around (default 12); `params.phiStart` and `params.phiLength`
+   * (radians) make a partial turn.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * // A vase: narrow foot, wide belly, narrow neck. 1 unit tall, 1 unit across at the belly.
+   * const vase = primitives.lathe({
+   *   name: "vase",
+   *   params: { points: [[0.2, 0, 0], [0.5, 0.5, 0], [0.3, 1, 0]], radialSegments: 32 },
+   *   material: material.pbr({ color: "#c96f4a", roughness: 0.6 })
+   * });
+   * const world = scene().add(vase);
+   * ```
+   */
   lathe: (options?: AuraPrimitiveOptions) => primitive("lathe", options),
+  /**
+   * A flat outline pushed out along +Z into a solid. `params.shape` is required (a list of `[x, y]` points or a
+   * shape object) and `params.depth` is the thickness (default 1). Edges are bevelled by default, which grows the
+   * outline by 0.1 and the depth by 0.2 on each side; pass `bevelEnabled: false` for exact dimensions.
+   *
+   * @example
+   * ```ts
+   * import { primitives, scene } from "@aura3d/engine";
+   *
+   * // A 2 by 1 plate, exactly 0.5 thick, with square edges.
+   * const plate = primitives.extrude({
+   *   name: "plate",
+   *   params: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 0.5, bevelEnabled: false }
+   * });
+   * const world = scene().add(plate);
+   * ```
+   */
   extrude: (options?: AuraPrimitiveOptions) => primitive("extrude", options),
+  /**
+   * A flat filled polygon in the XY plane facing +Z, triangulated from the outline in `params.shape` (a list of
+   * `[x, y]` points, or a shape object that can carry holes). The outline is required and may hold at most 8192
+   * points. Vertex positions are the outline coordinates, so the polygon is not centred for you.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * // An arrow-head sign, 2 wide and 1 tall, standing upright.
+   * const sign = primitives.shape({
+   *   name: "sign",
+   *   params: { shape: [[0, 0], [2, 0.5], [0, 1], [0.5, 0.5]] },
+   *   material: material.pbr({ color: "#22c55e" })
+   * });
+   * const world = scene().add(sign);
+   * ```
+   */
   shape: (options?: AuraPrimitiveOptions) => primitive("shape", options),
+  /**
+   * A tube wound into a knot. `params.radius` is the knot radius (default 1), `params.tubeRadius` the tube radius
+   * (default 0.4), and `params.p` and `params.q` the winding counts (default 2 and 3). With the defaults the mesh
+   * is about 3.6 units across at `size: 1`. `params.tubularSegments` defaults to 64 and `params.radialSegments` to 8.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const knot = primitives.torusKnot({
+   *   name: "knot",
+   *   size: 0.5,
+   *   position: [0, 1.5, 0],
+   *   params: { tubeRadius: 0.25, tubularSegments: 128, radialSegments: 16 },
+   *   material: material.pbr({ color: "#8b5cf6", metalness: 0.9, roughness: 0.25 })
+   * });
+   * const world = scene().add(knot);
+   * ```
+   */
   torusKnot: (options?: AuraPrimitiveOptions) => primitive("torusKnot", options),
+  /**
+   * A regular solid: `params.variant` is `"tetrahedron"`, `"octahedron"`, `"icosahedron"` (the default) or
+   * `"dodecahedron"`. Its corners lie on a sphere of `params.radius` (default 1). `params.detail` subdivides each
+   * face and pushes the new points onto that sphere: 0 keeps flat faces, higher values approach a smooth ball.
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const gem = primitives.polyhedron({
+   *   name: "gem",
+   *   params: { variant: "octahedron", radius: 0.5 },
+   *   position: [0, 1, 0],
+   *   material: material.pbr({ color: "#34d399", roughness: 0.1 })
+   * });
+   * const boulder = primitives.polyhedron({ name: "boulder", params: { variant: "icosahedron", detail: 2 } });
+   * const world = scene().addMany([gem, boulder]);
+   * ```
+   */
   polyhedron: (options?: AuraPrimitiveOptions) => primitive("polyhedron", options),
+  /**
+   * A unit cube with rounded edges and corners, sized by `size` like `primitives.box`. `params.radius` is the
+   * corner radius in unit-cube terms (default 0.1, at most 0.5), so a non-uniform `size` stretches the corners
+   * with the box. `params.widthSegments` sets the segments per corner (default 2).
+   *
+   * @example
+   * ```ts
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const button = primitives.roundedBox({
+   *   name: "button",
+   *   size: [1, 1, 1],
+   *   params: { radius: 0.2, widthSegments: 4 },
+   *   material: material.pbr({ color: "#ef4444", roughness: 0.4 })
+   * });
+   * const world = scene().add(button);
+   * ```
+   */
   roundedBox: (options?: AuraPrimitiveOptions) => primitive("roundedBox", options)
 } as const;
