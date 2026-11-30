@@ -414,11 +414,12 @@ export function sdfTaperedCapsule(p: V3, a: V3, b: V3, ra: number, rb: number): 
 /**
  * Turns a signed distance function into a closed, smooth triangle mesh by dual surface nets.
  * `evaluate(x, y, z)` must return a negative number inside the shape; it is sampled on a grid of `resolution`
- * cells per axis (default `32`, clamped to `8..72`) over `boundsMin..boundsMax`, so make the box enclose the whole
- * shape. Vertices are then smoothed by Taubin fairing (`taubinIterations`, never fewer than `7`) and pulled
- * back onto the surface (`projectToIso`, `0..1`, default `0.94`), and normals come from the function's
- * gradient. `evaluate` is called about 200,000 times at the default resolution, so keep it cheap and build
- * once; a box with no surface in it returns an empty mesh.
+ * cells per axis (default `32`, clamped to `8..72`) over `boundsMin..boundsMax`, so make the box enclose the
+ * whole shape. Vertices are then smoothed by Taubin fairing (`taubinIterations`, never fewer than `7`) and
+ * pulled back onto the surface (`projectToIso`, `0..1`, default `0.94`), and normals come from the function's
+ * gradient. `evaluate` runs about 30,000 times for the default grid plus about 70 times per output vertex
+ * (200,000 calls for a 2,400-vertex result), so keep it cheap and build once; a box with no surface in it
+ * returns an empty mesh.
  *
  * @example
  * import { mergeRawMeshes, sculptOrganicSdfMesh, sminPoly } from "@aura3d/engine/sculpt";
