@@ -2275,6 +2275,22 @@ export function createAuraAppWithPhysicsWorldAccess(
   };
   // Re-apply deferred overrides the moment a renderer appears.
   void productionMountSettled.then(() => { if (!disposed) parityL7AuraRenderer(); }, () => undefined);
+  // r187 parity (s11): forced context loss and restore go to the mounted renderer; before it mounts there is nothing to lose.
+  type ContextLossRenderer = { forceContextLoss?(): boolean; forceContextRestore?(): boolean; contextLossSupport?(): import("@aura3d/rendering").ContextLossSupport };
+  const contextLossRenderer = (): ContextLossRenderer | undefined => {
+    if (disposed) return undefined;
+    const renderer = productionController?.auraRenderer as ContextLossRenderer | undefined;
+    return renderer && typeof renderer.forceContextLoss === "function" && typeof renderer.forceContextRestore === "function" ? renderer : undefined;
+  };
+  const contextLossCall = (code: "context-loss-unsupported" | "context-restore-unsupported", call: () => boolean): boolean => {
+    try { return call(); } catch (error) {
+      const deviceCode = (error as { readonly code?: unknown } | null)?.code;
+      if (deviceCode === "CONTEXT_LOSS_UNSUPPORTED" || deviceCode === "CONTEXT_RESTORE_UNSUPPORTED" || deviceCode === "CONTEXT_RESTORE_NOT_FORCED") {
+        throw new AuraRuntimeError(code, error instanceof Error ? error.message : String(error));
+      }
+      throw error;
+    }
+  };
   // SC-04: `app.xr`. Frames render through the lane renderer's device; with no
   // setExternalFramebuffer/setViewport on it, `xr.enter()` refuses to start.
   let xrFrameMountRevision = mountRevision;
@@ -2557,6 +2573,20 @@ export function createAuraAppWithPhysicsWorldAccess(
     },
     deviceLost() {
       return pendingWebGPURecovery !== undefined || (productionController?.deviceLost?.() ?? false);
+    },
+    forceContextLoss() {
+      const renderer = contextLossRenderer();
+      if (!renderer) return false;
+      if (pendingWebGPURecovery !== undefined) return false;
+      return contextLossCall("context-loss-unsupported", () => renderer.forceContextLoss!());
+    },
+    forceContextRestore() {
+      const renderer = contextLossRenderer();
+      if (!renderer) return false;
+      return contextLossCall("context-restore-unsupported", () => renderer.forceContextRestore!());
+    },
+    contextLossSupport() {
+      return contextLossRenderer()?.contextLossSupport?.() ?? { loss: false, restore: false, method: "none" };
     },
     advance(dt = 1 / 60) {
       if (deferWhileAutoAsyncFrame(dt, false)) return;

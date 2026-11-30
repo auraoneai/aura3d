@@ -507,6 +507,74 @@ export interface AuraApp {
   /** True while the WebGL context is lost, so a caller can check state rather than only react to events. */
   deviceLost(): boolean;
   /**
+   * Lose the rendering context now, to test recovery code (three's
+   * `renderer.forceContextLoss()`). On WebGL2 the browser dispatches the real
+   * `webglcontextlost` event, so `onDeviceLost` handlers, `deviceLost()` and
+   * the engine's own recovery behave as they do for a driver reset. On WebGPU
+   * the device is destroyed and the app mounts a replacement on its own, then
+   * calls the `onDeviceRestored` handlers. Returns false when there is nothing
+   * to lose yet (the renderer has not mounted) or the context is already lost.
+   * Throws an `AuraRuntimeError` with code `context-loss-unsupported` when the
+   * renderer cannot force a loss (a worker app, or a device without
+   * `WEBGL_lose_context`); `contextLossSupport()` answers that up front.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box()) });
+   * app.onDeviceLost(() => console.log("lost: pause gameplay, show an overlay"));
+   * app.onDeviceRestored(() => console.log("restored: the scene is mounted again"));
+   * void app.ready().then(() => {
+   *   app.forceContextLoss?.();
+   *   setTimeout(() => app.forceContextRestore?.(), 500);
+   * });
+   * ```
+   */
+  forceContextLoss?(): boolean;
+  /**
+   * Ask the browser to restore a context lost by `forceContextLoss` (three's
+   * `renderer.forceContextRestore()`). Asynchronous: `onDeviceRestored`
+   * handlers run when the context is back, after which the engine mounts the
+   * scene again. Returns false when the context is not lost. WebGL2 only: a
+   * WebGPU app recovers by itself after `forceContextLoss`, and this throws
+   * `context-restore-unsupported` there.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box()) });
+   * async function loseAndRestore(): Promise<void> {
+   *   await app.ready();
+   *   const restored = new Promise<void>((resolve) => { app.onDeviceRestored(() => resolve()); });
+   *   app.forceContextLoss?.();
+   *   await new Promise((resolve) => setTimeout(resolve, 100));
+   *   if (app.contextLossSupport?.().restore) app.forceContextRestore?.();
+   *   await restored;
+   * }
+   * void loseAndRestore();
+   * ```
+   */
+  forceContextRestore?(): boolean;
+  /**
+   * Whether this app can force a context loss and a restore, and how the loss
+   * is produced: `"WEBGL_lose_context"` (loss and restore), `"GPUDevice.destroy"`
+   * (loss; the app replaces the device by itself) or `"none"`.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+   *
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box()) });
+   * void app.ready().then(() => {
+   *   const support = app.contextLossSupport?.();
+   *   console.log(support?.method, support?.loss, support?.restore);
+   * });
+   * ```
+   */
+  contextLossSupport?(): import("@aura3d/rendering").ContextLossSupport;
+  /**
    * Advance deterministic application state without presenting a rendered frame.
    *
    * This runs the same `onFrame` callbacks and app-owned physics step as {@link step},
