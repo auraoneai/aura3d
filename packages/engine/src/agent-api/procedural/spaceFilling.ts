@@ -64,6 +64,8 @@ export function hilbertCurve2D(options: { readonly order?: number; readonly size
 /**
  * A 3D Hilbert curve through every cell of a 2^order cube grid, stepping only between face neighbours
  * (three's `GeometryUtils.hilbert3D`). Returns 8^order cell-centre points of a cube of side `size`.
+ * The 3D Hilbert curve has several variants: above order 1 this one visits the cells in a different
+ * order from three's.
  *
  * @example
  * import { lines, scene } from "@aura3d/engine";

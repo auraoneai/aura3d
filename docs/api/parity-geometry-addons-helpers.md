@@ -329,14 +329,18 @@ const hills = heightfieldGeometry({ size: 20, segments: 64, heightAt: (x, z) => 
 ```
 
 This is a different function from `createSimplexNoise3D`: it is 0 at every integer lattice point and
-matches other implementations of the 2002 algorithm value for value.
+matches other implementations of the 2002 algorithm, three's `ImprovedNoise` included, to within
+floating-point rounding (differences of about 1e-16).
 
 ### Named curves
 
 `curvePresets` has 14 curves: `grannyKnot`, `heart`, `viviani`, `knot`, `helix`, `trefoilKnot`,
 `torusKnot`, `cinquefoilKnot`, `trefoilPolynomialKnot`, `figureEightPolynomialKnot` and
 `decoratedTorusKnot4a`, `4b`, `5a`, `5c`. Each takes an optional uniform scale and plugs into
-`sweepGeometry` and `sampleCurve`.
+`sweepGeometry` and `sampleCurve`. The default scale is 1; three's `CurveExtras` classes default to
+larger scales (granny 20, heart 5, Viviani 35, knot 50, helix 30, trefoil, torus, cinquefoil and
+trefoil polynomial 10, figure-eight polynomial 1, decorated torus knots 40). Pass that number to get
+the same points as three for the same `t`.
 
 ```ts
 import { geometry, material, scene } from "@aura3d/engine";
@@ -352,14 +356,15 @@ scene()
 ### Surface functions
 
 `surfacePresets` has `plane`, `sphere`, `torus`, `klein`, `mobius` and `mobius3d` for
-`parametricSurface({ fn })`.
+`parametricSurface({ fn })`. `klein`, `mobius`, `mobius3d` and `plane` return the same point as
+three's `ParametricFunctions` for the same `(u, v)`.
 
 ```ts
 import { geometry, material, scene } from "@aura3d/engine";
 import { parametricSurface, surfacePresets } from "@aura3d/engine/procedural";
 
 const strip = parametricSurface({ fn: surfacePresets.mobius(), uSegments: 8, vSegments: 96 });
-const bottle = parametricSurface({ fn: surfacePresets.klein(), uSegments: 64, vSegments: 32, wrapV: true });
+const bottle = parametricSurface({ fn: surfacePresets.klein(), uSegments: 32, vSegments: 64, wrapU: true });
 scene()
   .add(geometry.custom(strip, { name: "strip", material: material.pbr({ color: "#5b8def", side: "double" }) }))
   .add(geometry.custom(bottle, { name: "bottle", position: [6, 0, 0], scale: 0.2, material: material.pbr({ color: "#e86a92", side: "double" }) }));
@@ -371,6 +376,10 @@ scene()
 import { geometry, lines, scene } from "@aura3d/engine";
 import { boxLineGeometry, gosperCurve, hilbertCurve2D, hilbertCurve3D, randomPointInTriangle, seededRandom } from "@aura3d/engine/procedural";
 
+// three's hilbert2D(center, size, iterations) is hilbertCurve2D({ center, size: 2 * size, order: iterations + 1 }),
+// drawn in the XZ plane there and in the XY plane here. three's gosper(size) is gosperCurve({ order: 4, step: size })
+// without its first point. hilbertCurve3D visits the same cells as three's hilbert3D, one face neighbour at a
+// time, but above order 1 in a different order: the 3D Hilbert curve has several variants and this is another one.
 const flat = hilbertCurve2D({ order: 4, size: 8 });   // 256 points, each one cell from the last
 const cube = hilbertCurve3D({ order: 2, size: 4 });   // 64 points through every cell of a 4 x 4 x 4 grid
 const flake = gosperCurve({ order: 3, step: 0.2 });   // 344 points on a hexagonal lattice
@@ -390,6 +399,10 @@ scene()
 
 `createColorMap` turns a data value into a colour through a table of colour stops. Built-in maps:
 `rainbow`, `cooltowarm`, `blackbody`, `grayscale`; or pass your own stops as `[position, 0xRRGGBB]`.
+
+By default a stop is the colour seen on screen, and `color()` converts it to linear light for a vertex
+colour. three's `Lut` reads its stops as linear values, so its mid-tones display lighter than the
+stop's hex; `stopColorSpace: "linear"` gives those same numbers from `color()`.
 
 ```ts
 import { geometry, material, scene } from "@aura3d/engine";

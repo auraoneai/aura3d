@@ -202,11 +202,16 @@ describe("surfacePresets (ParametricFunctions)", () => {
     const klein = surfacePresets.klein();
     for (let i = 0; i <= 8; i += 1) {
       const t = i / 8;
-      expect(distance(klein(t, 0), klein(t, 1))).toBeLessThan(1e-9);
-      // The bottle closes with its tube reversed: u = 0 and u = 1 are the same circle run the other way.
-      expect(distance(klein(0, t), klein(1, (1.5 - t) % 1))).toBeLessThan(1e-9);
+      // Around the tube: periodic in u.
+      expect(distance(klein(0, t), klein(1, t))).toBeLessThan(1e-9);
+      // The bottle closes with its tube reversed: v = 0 and v = 1 are the same circle run the other way.
+      expect(distance(klein(t, 0), klein((1.5 - t) % 1, 1))).toBeLessThan(1e-9);
     }
-    const mesh = parametricSurface({ fn: klein, uSegments: 48, vSegments: 24, wrapV: true });
+    // Two points of the standard parametrisation: the base of the bottle and the top of the handle.
+    // At v = 0 the tube radius is 1 around x = 3; at v = 0.5 it is 3 around x = -3.
+    expectClose(klein(0, 0), [4, 0, 0]);
+    expectClose(klein(0, 0.5), [-3 - 3, 0, 0]);
+    const mesh = parametricSurface({ fn: klein, uSegments: 24, vSegments: 48, wrapU: true });
     expect(f32(mesh.positions).every(Number.isFinite)).toBe(true);
     expect(mesh.bounds!.max[0] - mesh.bounds!.min[0]).toBeGreaterThan(5);
   });
@@ -334,15 +339,22 @@ describe("createColorMap and HSV conversion (Lut, ColorConverter)", () => {
     const two = createColorMap([[0, 0x000000], [1, 0xffffff]], { steps: 2, min: 10, max: 20 });
     expect([10, 12, 13, 17, 18, 20].map((value) => two.css(value))).toEqual(["#000000", "#000000", "#808080", "#808080", "#ffffff", "#ffffff"]);
     const mid = two.color(15);
-    // sRGB 128 is 0.2158 in linear light.
-    expect(mid[0]).toBeCloseTo(0.2158605, 6);
+    // The table entry is sRGB 0.5 (not rounded to a byte), which is 0.2140 in linear light.
+    expect(mid[0]).toBeCloseTo(0.2140411, 6);
     expect(mid[3]).toBe(1);
     expect(two.color(20)).toEqual([1, 1, 1, 1]);
     const packed = two.colors([10, 15, 20]);
     expect(packed).toHaveLength(12);
-    expect(packed[4]).toBeCloseTo(0.2158605, 6);
+    expect(packed[4]).toBeCloseTo(0.2140411, 6);
     expect(Array.from(two.toPixels())).toEqual([0, 0, 0, 255, 128, 128, 128, 255, 255, 255, 255, 255]);
     expect(Array.from(two.toPixels(5).filter((_, i) => i % 4 === 0))).toEqual([0, 128, 128, 255, 255]);
+    // Stops read as linear values: colour() returns the interpolated channel unconverted (three's Lut.getColor).
+    const linear = createColorMap([[0, 0x000000], [1, 0xffffff]], { steps: 2, min: 10, max: 20, stopColorSpace: "linear" });
+    expect(linear.color(15)).toEqual([0.5, 0.5, 0.5, 1]);
+    expect(linear.css(15)).toBe("#808080");
+    expect(Array.from(linear.colors([10, 15, 20]))).toEqual([0, 0, 0, 1, 0.5, 0.5, 0.5, 1, 1, 1, 1, 1]);
+    // The table is not rounded to bytes: a third of the way from 0 to 255 is exactly 1/3 in linear mode.
+    expect(createColorMap([[0, 0x000000], [1, 0xffffff]], { steps: 3, stopColorSpace: "linear" }).color(1 / 3)[0]).toBeCloseTo(1 / 3, 12);
   });
 
   it("rejects malformed maps", () => {
@@ -352,6 +364,7 @@ describe("createColorMap and HSV conversion (Lut, ColorConverter)", () => {
     expect(() => createColorMap([[0, 0], [0.6, 1], [0.4, 2], [1, 3]])).toThrow(/increase/);
     expect(() => createColorMap("rainbow", { min: 1, max: 1 })).toThrow(/min < max/);
     expect(() => createColorMap("rainbow", { steps: 0 })).toThrow(/steps/);
+    expect(() => createColorMap("rainbow", { stopColorSpace: "p3" as never })).toThrow(/stopColorSpace/);
     expect(() => createColorMap("rainbow").css(Number.NaN)).toThrow(/number/);
   });
 
