@@ -295,6 +295,25 @@ export function defineShadingModelTests(backend: Backend): void {
       expect(halfMix[0]).toBeGreaterThan(150); expect(halfMix[1]).toBeGreaterThan(150); expect(halfMix[2]).toBeLessThan(10);
     });
 
+    test(`point, spot, ambient and hemisphere lights reach the lit classic models`, async ({ page }) => {
+      const f = await run(page, server.origin, "lightTypes", backend);
+      expect(luma(mean(f.behind!, 64, 64))).toBeLessThan(10);
+      // Point light near the left edge: bright there, falling off to the right.
+      expect(luma(mean(f.point!, 24, 64))).toBeGreaterThan(60);
+      expect(luma(mean(f.point!, 24, 64))).toBeGreaterThan(luma(mean(f.point!, 104, 64)) + 40);
+      // Spot cone of about 25 px radius around the centre.
+      expect(luma(mean(f.spot!, 64, 64))).toBeGreaterThan(60);
+      expect(luma(mean(f.spot!, 20, 64))).toBeLessThan(10);
+      // Ambient light is flat.
+      expect(luma(mean(f.ambient!, 64, 64))).toBeGreaterThan(40);
+      expect(Math.abs(luma(mean(f.ambient!, 24, 64)) - luma(mean(f.ambient!, 104, 64)))).toBeLessThan(3);
+      // Hemisphere: sky colour on top, ground colour underneath.
+      const top = mean(f.hemisphere!, 64, 30);
+      const bottom = mean(f.hemisphere!, 64, 98);
+      expect(top[2]).toBeGreaterThan(top[0] + 30);
+      expect(bottom[0]).toBeGreaterThan(bottom[2] + 30);
+    });
+
     test(`scene fog covers the classic materials unless the material opts out`, async ({ page }) => {
       const f = await run(page, server.origin, "fog", backend);
       const centre = [64, 64] as const;
@@ -333,6 +352,8 @@ export function defineShadingModelTests(backend: Backend): void {
       const f = await run(page, server.origin, "shaderHook", backend);
       const centre = [64, 64] as const;
       expect(luma(mean(f.plain!, ...centre))).toBeGreaterThan(245);
+      const recoloured = mean(f.plainAfter!, ...centre);
+      expect(recoloured[0]).toBeLessThan(10); expect(recoloured[1]).toBeGreaterThan(245); expect(recoloured[2]).toBeLessThan(10);
       const tint = mean(f.tint!, ...centre);
       expect(tint[0]).toBeGreaterThan(245); expect(tint[1]).toBeLessThan(10); expect(tint[2]).toBeLessThan(10);
       const after = mean(f.tintAfter!, ...centre);

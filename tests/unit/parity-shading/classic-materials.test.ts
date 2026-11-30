@@ -186,6 +186,16 @@ describe("parity: toon gradient map", () => {
     expect(spec.glsl.vertex).toContain("instanceMatrix");
   });
 
+  it("scalar options the banded form ignored do not switch forms on their own", () => {
+    const spec = custom(material.toon({ color: "#3366ff", side: "double", opacity: 0.5, emissive: "#ff0000", fog: false } as never));
+    expect(uniformNames(spec)).toEqual(["toonColor", "toonShadowColor", "toonSteps"]);
+    expect(spec.transparent).toBeUndefined();
+    // With a slot they apply.
+    const textured = custom(material.toon({ map: tex("m"), side: "double", opacity: 0.5 }));
+    expect(textured.side).toBe("double");
+    expect(textured.transparent).toBe(true);
+  });
+
   it("a gradient map is read per light with nearest filtering by default, or the texture's sampler when linear", () => {
     const nearest = custom(material.toon({ color: "#ffffff", gradientMap: handle("ramp") }));
     expect(uniformNames(nearest)).toEqual(["clColor", "clGradientMap", "clOpacity"]);

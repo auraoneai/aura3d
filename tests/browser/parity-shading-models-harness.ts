@@ -99,8 +99,16 @@ async function render(
 
 const front = () => lights.directional({ name: "front", position: [0, 0, 4], target: [0, 0, 0], intensity: 1 });
 const side = () => lights.directional({ name: "side", position: [4, 0, 1.5], target: [0, 0, 0], intensity: 1 });
-const quadNode = (name: string, surface: Material, options?: Parameters<typeof quad>[0]): Node =>
-  (geometry.custom(quad(options), { name, material: surface }) as Node).runtime({ id: name }) as Node;
+/**
+ * Runtime uniform writes (`handle.setUniform`) are kept per runtime id for the life of the page, so every rendered quad
+ * gets its own id; `lastQuadId` is the one the next `after` callback addresses.
+ */
+let quadSerial = 0;
+let lastQuadId = "";
+const quadNode = (name: string, surface: Material, options?: Parameters<typeof quad>[0]): Node => {
+  lastQuadId = `${name}-${quadSerial += 1}`;
+  return (geometry.custom(quad(options), { name, material: surface }) as Node).runtime({ id: lastQuadId }) as Node;
+};
 const ball = (name: string, surface: Material): Node => primitives.sphere({ name, material: surface, size: 2 }) as Node;
 
 const WHITE_BLACK = [255, 255, 255, 255, 0, 0, 0, 255];
@@ -257,6 +265,19 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited
       halfMix: await render(backend, [ball("s", material.basic({ color: "#ff0000", envMap: green(), combine: "mix", reflectivity: 0.5 }))])
     };
   },
+  /** Every light type reaches the lit classic models: point falloff, spot cone, ambient and hemisphere. */
+  async lightTypes(backend) {
+    const white = () => material.lambert({ color: "#ffffff" });
+    return {
+      point: await render(backend, [quadNode("q", white())], { lights: [lights.point({ name: "p", position: [-1, 0, 0.6], intensity: 8 })] }),
+      spot: await render(backend, [quadNode("q", white())], { lights: [lights.spot({ name: "s", position: [0, 0, 3], target: [0, 0, 0], angle: 0.2, penumbra: 0.1, intensity: 40 })] }),
+      ambient: await render(backend, [quadNode("q", white())], { lights: [lights.ambient({ intensity: 1 })] }),
+      hemisphere: await render(backend, [ball("s", white())], { lights: [lights.hemisphere({ skyColor: "#0000ff", groundColor: "#ff0000", intensity: 2 })] }),
+      // A light behind the quad: N.L is negative, so nothing is added. (A scene with no light at all is lit by the
+      // engine's neutral fallback environment, so "no light" is not a dark frame.)
+      behind: await render(backend, [quadNode("q", white())], { lights: [lights.directional({ name: "back", position: [0, 0, -4], target: [0, 0, 0], intensity: 3 })] })
+    };
+  },
   /** Scene fog covers the classic materials (a dense red fog over a white quad) unless the material opts out. */
   async fog(backend) {
     const fog = () => effects.fog({ density: 0.6, color: "#ff0000" });
@@ -304,8 +325,9 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited
       }
     });
     return {
-      plain: await render(backend, [quadNode("q", material.basic({ color: "#ffffff" }))]),
-      tint: await render(backend, [quadNode("q", tint)], { after: (app) => { app.nodes.require("q").setUniform!("tint", [0, 0, 1]); } }),
+      // The option name is an alias of the built-in uniform: `setUniform("color", linear rgb)`.
+      plain: await render(backend, [quadNode("q", material.basic({ color: "#ffffff" }))], { after: (app) => { app.nodes.require(lastQuadId).setUniform!("color", [0, 1, 0]); } }),
+      tint: await render(backend, [quadNode("q", tint)], { after: (app) => { app.nodes.require(lastQuadId).setUniform!("tint", [0, 0, 1]); } }),
       shift: await render(backend, [quadNode("q", shift)]),
       replaced: await render(backend, [quadNode("q", replaced)], { lights: [front()] })
     };

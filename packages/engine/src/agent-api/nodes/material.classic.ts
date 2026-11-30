@@ -201,7 +201,8 @@ export interface AuraPhongMaterialOptions extends AuraLambertMaterialOptions {
 }
 
 /**
- * The textured form of `material.toon`: options beyond `color`, `steps`, `ramp`, `shadowColor` and `rim` select it.
+ * The textured form of `material.toon`. A texture slot (`gradientMap`, `map`, `normalMap`...), `gradientMapFilter` or
+ * `shader` selects it; the other options here (`opacity`, `emissive`, `side`...) apply once it is selected.
  * Each light contributes `gradientMap(N.L * 0.5 + 0.5)`; without a gradient map the same coordinate is cut into `steps`
  * flat bands.
  *
@@ -1088,16 +1089,18 @@ export function phongMaterial(options: AuraPhongMaterialOptions = {}): AuraMater
   return buildClassicMaterial("phong", "material.phong", options);
 }
 
-/** `material.toon` options that only the textured form reads. */
+/**
+ * `material.toon` options that select the textured form: the texture slots, `gradientMapFilter` and `shader`. The
+ * banded form never read any of them. Scalar options the banded form ignored (`opacity`, `side`, `fog`, `emissive`...)
+ * do not switch forms on their own, so a scene written against the banded form draws exactly as before.
+ */
 const CLASSIC_TOON_KEYS: readonly string[] = [
-  "gradientMap", "gradientMapFilter", "map", "opacity", "transparent", "alphaMap", "alphaTest", "aoMap", "aoMapIntensity",
-  "lightMap", "lightMapIntensity", "envMap", "combine", "reflectivity", "envMapMode", "refractionRatio", "specularMap",
-  "displacementMap", "displacementScale", "displacementBias", "vertexColors", "texCoords", "side", "fog", "shader",
-  "emissive", "emissiveIntensity", "emissiveMap", "normalMap", "normalScale", "normalMapType", "bumpMap", "bumpScale"
+  "gradientMap", "gradientMapFilter", "map", "alphaMap", "aoMap", "lightMap", "envMap", "specularMap", "displacementMap",
+  "emissiveMap", "normalMap", "bumpMap", "shader"
 ];
 
 /**
- * True when `material.toon` options ask for the textured form (a gradient map, a colour map or any other slot).
+ * True when `material.toon` options ask for the textured form (a gradient map, a colour map, another slot or a hook).
  *
  * @example
  * usesClassicToonOptions({ color: "#ffffff", steps: 3 }); // false: the banded program is used unchanged
