@@ -47,9 +47,19 @@ export interface ControlsEvent<TType extends string = string> {
  * controls.connect(document.body);
  */
 export abstract class Controls<TObject = unknown, TEvent extends string = string> {
-  /** The object this control changes. */
+  /**
+   * The object this control changes.
+   *
+   * @example
+   * const camera = controls.object;
+   */
   object: TObject | undefined;
-  /** The element this control listens on, or `null` while disconnected. */
+  /**
+   * The element this control listens on, or `null` while disconnected.
+   *
+   * @example
+   * if (controls.domElement === null) controls.connect(canvas);
+   */
   domElement: ControlsElementLike | null = null;
   private enabledFlag = true;
   private readonly eventListeners = new Map<string, Set<(event: ControlsEvent<TEvent>) => void>>();
