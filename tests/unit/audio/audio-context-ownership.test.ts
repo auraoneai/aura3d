@@ -28,7 +28,11 @@ const LEGITIMATE_CONTEXT_OWNERS: Readonly<Record<string, string>> = {
  */
 const REFERENCE_ONLY_FILES: Readonly<Record<string, string>> = {
   "packages/aura3d-cli/src/commands/prd09/codemods/audio-wrapper.ts":
-    "Codemod that rewrites user source; it names `new AudioContext(` only in a doc comment and a report-row string."
+    "Codemod that rewrites user source; it names `new AudioContext(` only in a doc comment and a report-row string.",
+  "packages/assets/src/AudioLoader.ts":
+    "Names `new AudioContext()` only in a JSDoc @example that shows the caller creating the context it then passes to the loader.",
+  "packages/game/src/juice/audioReactive.ts":
+    "Names `new AudioContext()` only in a JSDoc @example that shows the caller building the analyser it hands to audioReactive."
 };
 
 /** True when every matching line is a comment line or the match sits inside a quoted string. */

@@ -249,7 +249,7 @@ export type { A3DApp, A3DAppDiagnostics, A3DAppLifecycleSnapshot, A3DAppOptions,
 export { RUNTIME_ENVIRONMENT_NODE_ID } from "./publishedUnion.js";
 // 5.0: advanced-lighting, post-input and pivot contract names reachable from public signatures.
 export { AuraAdvancedLightingUnavailableError } from "./publishedUnion.js";
-export type { AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraClusteredLightingOptions, AuraLightmapAttachmentOptions, AuraPhotometricProfile, AuraPivotTransformSpec, AuraPostPassInput, AuraProbeGridAttachmentOptions, AuraProjectedLightImage, AuraVoxelAttachmentOptions } from "./publishedUnion.js";
+export type { AuraAdvancedIndirectOptions, AuraAdvancedIndirectSource, AuraClusteredLightingOptions, AuraLightmapAttachmentOptions, AuraPhotometricProfile, AuraPivotTransformSpec, AuraPostPassInput, AuraPostPassMask, AuraPostPassOutput, AuraProbeGridAttachmentOptions, AuraProjectedLightImage, AuraVoxelAttachmentOptions } from "./publishedUnion.js";
 export type { AuraActorPoseApi, AuraBurstOptions, AuraEnvironmentSwapOptions, AuraHdriId, AuraPlayLayerOptions, AuraSetFogOptions, AuraSetFogSpec, AuraSkyCloudsOptions, AuraSkyStarsLegacySpec, AuraSkyStarsOptions, AuraTrailHandle, AuraTrailOptions, AuraVfxGenreVariant, Prd02LightingApp } from "./publishedUnion.js";
 // 5.2.0: createGame worker option type (engine API gap pass), kept equal to the in-repo "." view.
 export type { AuraGameWorkerOptions } from "./publishedUnion.js";
