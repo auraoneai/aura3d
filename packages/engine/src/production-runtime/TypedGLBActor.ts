@@ -55,6 +55,10 @@ import {
 } from "@aura3d/rendering";
 import { decomposeMat4, eulerXYZFromQuat, identityMat4, multiplyMat4, quatFromEulerXYZ, type Mat4, type SceneNode } from "@aura3d/scene";
 
+/**
+ * The model file an actor is loaded from: its `url` and, optionally, its content hash, format, byte size
+ * and bounds. A ref from `defineModelAssets(...).refs` has this shape.
+ */
 export interface TypedGLBActorAsset {
   readonly id?: string;
   readonly url: string;
@@ -71,6 +75,12 @@ export interface TypedGLBActorAsset {
   readonly sizeBytes?: number;
 }
 
+/**
+ * Options of `createTypedGLBActor`. Required: the `asset`, an `id` unique among live actors, and the
+ * `width` and `height` in pixels the model's default camera is framed for. The rest tune loading:
+ * request policy and cancellation, a tint, hidden nodes and node transforms, material overrides and
+ * variants, decoders, texture limits and static-mesh consolidation.
+ */
 export interface TypedGLBActorOptions {
   readonly asset: TypedGLBActorAsset;
   readonly id: string;
@@ -147,6 +157,11 @@ export interface TypedGLBActorOptions {
   readonly shareTextures?: boolean;
 }
 
+/**
+ * A surface override applied to an actor's materials: an RGBA `baseColor` and, optionally, emission,
+ * roughness, metallic and clearcoat values. `replaceSurfaceTextures` also replaces the authored colour
+ * and surface textures.
+ */
 export interface TypedGLBActorTintOptions {
   readonly baseColor: readonly [number, number, number, number];
   readonly emissiveColor?: readonly [number, number, number];
@@ -159,6 +174,11 @@ export interface TypedGLBActorTintOptions {
   readonly replaceSurfaceTextures?: boolean;
 }
 
+/**
+ * Per-call options of `collectRenderItems`: `modelMatrix` (16 numbers, column-major) places the whole
+ * actor in the world, `lodCamera` drives level-of-detail selection for this frame, and
+ * `reuseLodSelection` keeps that selection when collecting again for another transform.
+ */
 export interface TypedGLBActorTransformOptions {
   readonly modelMatrix?: Mat4 | readonly number[];
   /** Active scene camera used for this frame's LOD selection. */
@@ -172,6 +192,11 @@ export interface TypedGLBActorTransformOptions {
   readonly wrinkleStrength?: number;
 }
 
+/**
+ * A report on an actor, read from `actor.evidence`: its clip names, counts of skinning bindings, morph
+ * targets and render items, what the last animation step applied, and `warnings` for a model without
+ * skins, clips or morph targets.
+ */
 export interface TypedGLBActorEvidence {
   readonly kind: "aura-typed-glb-actor-evidence";
   readonly id: string;
@@ -232,6 +257,12 @@ export interface TypedGLBActorMorphApplyResult {
   readonly appliedWeightCount: number;
 }
 
+/**
+ * A loaded model you animate and draw yourself, outside a scene graph. Pose it with `playClip(name,
+ * time)`, or start mixer playback with `crossFadeTo` and `playLayer` and call `advance(dt)` once per
+ * frame; then pass `collectRenderItems({ modelMatrix })` to a renderer. `part(name)` returns a handle on
+ * one node of the model. `dispose()` releases its resources and is safe to call twice.
+ */
 export interface TypedGLBActor {
   readonly kind: "aura-typed-glb-actor";
   readonly id: string;
@@ -367,6 +398,17 @@ function disposePipeline(pipeline: ProductionGLTFRenderPipeline, owner: object |
  *
  * Both reject with an `AggregateError` ("Native model cleanup failed") when a
  * teardown failed; call it after `actor.dispose()`.
+ *
+ * @example
+ * ```ts
+ * import { awaitTypedGLBActorDisposals } from "@aura3d/engine/renderer";
+ * import type { TypedGLBActor } from "@aura3d/engine/renderer";
+ *
+ * async function unloadLevel(actors: readonly TypedGLBActor[]): Promise<void> {
+ *   for (const actor of actors) actor.dispose();
+ *   await awaitTypedGLBActorDisposals(); // resolves once their native resources are released
+ * }
+ * ```
  */
 export async function awaitTypedGLBActorDisposals(owner?: object): Promise<void> {
   const state = owner === undefined ? unownedActorDisposals : actorDisposals.get(owner);
@@ -748,6 +790,29 @@ function assertCustomInstanceColors(material: Material): void {
   }
 }
 
+/**
+ * Load a model file into an actor. Rejects when the file cannot be loaded or decoded, when the request
+ * is aborted, and when the asset's format has no adapter installed. The caller owns the actor and must
+ * call `dispose()`.
+ *
+ * @example
+ * ```ts
+ * import { defineModelAssets } from "@aura3d/engine";
+ * import { createTypedGLBActor } from "@aura3d/engine/renderer";
+ * import type { Renderer } from "@aura3d/engine/renderer";
+ *
+ * const assets = defineModelAssets({
+ *   robot: { url: "/models/robot.glb", sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }
+ * });
+ * async function drawRobot(renderer: Renderer): Promise<void> {
+ *   const robot = await createTypedGLBActor({ asset: assets.refs.robot, id: "robot", width: 1280, height: 720 });
+ *   const clip = robot.evidence.clips[0];
+ *   if (clip) robot.playClip(clip, 0.5);
+ *   renderer.render(robot.collectRenderItems({ modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1] }));
+ *   robot.dispose();
+ * }
+ * ```
+ */
 export async function createTypedGLBActor(options: TypedGLBActorOptions): Promise<TypedGLBActor> {
   // The renderer and compiler both pass their unique app owner here. Capture
   // that scope and mount signal per request, never a process-wide listener.
@@ -1808,6 +1873,25 @@ function normalizeImportedMorphDeltas(targets: NonNullable<RenderItem["morphTarg
   return normalized;
 }
 
+/**
+ * Build one render item per visible drawable of an actor, with each node's world matrix multiplied by
+ * `options.modelMatrix`. It refreshes the actor's world transforms first. `actor.collectRenderItems()`
+ * calls this and then applies the actor's level-of-detail selection and custom materials, so prefer the
+ * method unless you need the raw items.
+ *
+ * @example
+ * ```ts
+ * import { collectTypedGLBActorRenderItems } from "@aura3d/engine/renderer";
+ * import type { Renderer, TypedGLBActor } from "@aura3d/engine/renderer";
+ *
+ * function drawTwice(renderer: Renderer, actor: TypedGLBActor): void {
+ *   const at = (x: number): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1];
+ *   const left = collectTypedGLBActorRenderItems(actor, { modelMatrix: at(-2) });
+ *   const right = collectTypedGLBActorRenderItems(actor, { modelMatrix: at(2) });
+ *   renderer.render([...left, ...right]);
+ * }
+ * ```
+ */
 export function collectTypedGLBActorRenderItems(actor: TypedGLBActor, options: TypedGLBActorTransformOptions = {}): RenderItem[] {
   const wrinkle = options.wrinkleStrength === undefined ? {} : { wrinkleStrength: options.wrinkleStrength };
   if (actor.staticRenderItems) {
