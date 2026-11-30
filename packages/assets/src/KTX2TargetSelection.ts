@@ -29,6 +29,14 @@ export type KTX2BasisTargetFormat =
  * ASTC/BPTC/ETC2 each carry sRGB internal-format variants inside the same
  * WebGL extension, so colour space only constrains the S3TC branch (S3TC
  * splits unorm and sRGB support across two extensions).
+ *
+ * @example
+ * import { selectKTX2TargetFormat } from "@aura3d/engine/assets";
+ *
+ * const desktop = { astc: false, bptc: true, etc2: false, s3tc: true, s3tcSrgb: false };
+ * selectKTX2TargetFormat(desktop, "uastc", true, "srgb");   // "bc7-rgba-unorm"
+ * selectKTX2TargetFormat(desktop, "etc1s", false, "linear"); // "bc1-rgb-unorm"
+ * selectKTX2TargetFormat({ ...desktop, bptc: false }, "etc1s", false, "srgb"); // "rgba8"
  */
 export function selectKTX2TargetFormat(
   caps: CompressedTextureCapabilities,
