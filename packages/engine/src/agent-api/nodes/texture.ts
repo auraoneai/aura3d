@@ -235,9 +235,10 @@ export class TextureHandle implements AuraTextureRef {
   }
 
   /**
-   * Replace the pixels of a data texture, or of one rectangle of it, and
-   * upload only that rectangle on the next frame (three's `updateRanges` /
-   * `renderer.copyTextureToTexture` for a CPU source). `data` holds
+   * Replace the pixels of a data texture, or of one rectangle of it (three's
+   * `updateRanges` / `renderer.copyTextureToTexture` for a CPU source). On
+   * WebGL2 only that rectangle is uploaded on the next frame; WebGPU shows the
+   * same pixels but uploads the whole level again. `data` holds
    * `region.width * region.height` texels in the texture's format, rows
    * bottom-to-top like the texture itself; without a region it holds the whole
    * texture. `region.layer` selects the first layer of a `texture.dataArray`
@@ -251,7 +252,7 @@ export class TextureHandle implements AuraTextureRef {
    * import { texture } from "@aura3d/engine";
    *
    * const heat = texture.data({ width: 256, height: 256, format: "r8", expand: false, data: new Uint8Array(256 * 256) });
-   * // Later: one 16 x 16 tile changed. Only those 256 bytes are uploaded.
+   * // Later: one 16 x 16 tile changed. WebGL2 uploads only those 256 bytes.
    * heat.update(new Uint8Array(16 * 16).fill(255), { x: 32, y: 64, width: 16, height: 16 });
    * ```
    */

@@ -27,7 +27,7 @@ async function run(page: Page, origin: string, backend: "webgl2" | "webgpu"): Pr
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto(`${origin}/tests/browser/parity-data-texture-map-harness.html?backend=${backend}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => (window as unknown as { __PARITY_S11_DATA_MAP__?: unknown }).__PARITY_S11_DATA_MAP__ !== undefined, undefined, { timeout: 240_000 });
-  const result = await page.evaluate(() => (window as unknown as { __PARITY_S11_DATA_MAP__: { status: string; error?: string; cases: CaseResult[]; fits: FitResult[]; dataUrl: { prefix: string; size: number[]; pixels: number[] } } }).__PARITY_S11_DATA_MAP__);
+  const result = await page.evaluate(() => (window as unknown as { __PARITY_S11_DATA_MAP__: { status: string; error?: string; cases: CaseResult[]; fits: FitResult[]; dataUrl: { prefix: string; size: number[]; pixels: number[] }; srgbCanvas: { isNewCanvas: boolean; size: number[]; converted: number[]; source: number[] } } }).__PARITY_S11_DATA_MAP__);
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   const out = process.env.PARITY_S11_OUT;
@@ -60,6 +60,11 @@ async function run(page: Page, origin: string, backend: "webgl2" | "webgpu"): Pr
   // texture.toDataURL: a PNG data URL that decodes back to the same pixels.
   expect(result.dataUrl.prefix, "data URL type").toBe("data:image/png;base64,");
   expect([result.dataUrl.size, result.dataUrl.pixels], "data URL decodes to the source pixels").toEqual([[2, 1], [255, 0, 0, 255, 0, 0, 255, 255]]);
+
+  // texture.srgbToLinear on a canvas: a new canvas of the same size with linear values; the source is unchanged.
+  expect([result.srgbCanvas.isNewCanvas, result.srgbCanvas.size], "a new canvas of the same size").toEqual([true, [2, 1]]);
+  expect(result.srgbCanvas.converted, "sRGB 188, 128, 0 is linear 128, 55, 0").toEqual([128, 55, 0, 255]);
+  expect(result.srgbCanvas.source, "the source canvas keeps its pixels").toEqual([188, 128, 0, 255]);
 }
 
 test.describe("r187 parity s11: data textures as material maps", () => {
