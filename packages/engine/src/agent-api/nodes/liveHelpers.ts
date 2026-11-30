@@ -411,13 +411,52 @@ function expand(box: { min: [number, number, number]; max: [number, number, numb
 }
 
 /**
+ * Grow `box` by a drawable node that published no draw list (a child without a runtime id): a primitive
+ * contributes its `size` box under its world position, rotation and scale, which contains every built-in
+ * shape; a model contributes its reported bounds. Groups and lights contribute nothing themselves.
+ */
+function expandFromTransform(box: { min: [number, number, number]; max: [number, number, number]; empty: boolean }, handle: AuraRuntimeNodeHandle): void {
+  if (handle.kind === "model") {
+    const bounds = handle.bounds();
+    expand(box, bounds.min[0], bounds.min[1], bounds.min[2]);
+    expand(box, bounds.max[0], bounds.max[1], bounds.max[2]);
+    return;
+  }
+  if (handle.kind !== "primitive") return;
+  const spec = liveNodeSpec(handle) as { readonly size?: number | AuraVec3 | readonly [number, number]; readonly geometry?: { readonly positions?: unknown } } | undefined;
+  if (!spec) return;
+  if (spec.geometry) {
+    // Custom geometry: the handle's bounds come from its vertices under the world matrix.
+    const bounds = handle.bounds();
+    expand(box, bounds.min[0], bounds.min[1], bounds.min[2]);
+    expand(box, bounds.max[0], bounds.max[1], bounds.max[2]);
+    return;
+  }
+  const size = spec.size;
+  const half: AuraVec3 = typeof size === "number" ? [size / 2, size / 2, size / 2]
+    : size && size.length === 3 ? [size[0] / 2, size[1] / 2, size[2] / 2]
+      : size && size.length === 2 ? [size[0] / 2, 0, size[1] / 2] : [0.5, 0.5, 0.5];
+  const position = handle.getWorldPosition(), rotation = handle.getWorldQuaternion(), scale = handle.getWorldScale();
+  for (let corner = 0; corner < 8; corner += 1) {
+    const p = rotateByQuat([
+      (corner & 1 ? half[0] : -half[0]) * scale[0],
+      (corner & 2 ? half[1] : -half[1]) * scale[1],
+      (corner & 4 ? half[2] : -half[2]) * scale[2]
+    ], rotation);
+    expand(box, position[0] + p[0], position[1] + p[1], position[2] + p[2]);
+  }
+}
+
+/**
  * The world-space bounding box of an object, redrawn every frame from what the object submitted to the
  * renderer (three's `new BoxHelper(object)`).
  *
- * The box is the union of the object's draws on that frame: each drawn geometry's bounds under its
- * world matrix, for the target and for every descendant that has a runtime id. A target that draws
- * nothing (an empty group, a light) uses `handle.bounds()`. A skinned model is measured in its bind
- * pose unless the node carries the `aura:evidence-deformed-bounds` runtime tag.
+ * The box is the union of the target and all its descendants on that frame. A node with a runtime id
+ * is measured from what it drew: each drawn geometry's bounds under its world matrix. A descendant
+ * without a runtime id is measured from its world transform: a primitive by its `size` box, which
+ * contains every built-in shape. A target with nothing drawable (an empty group, a light) uses
+ * `handle.bounds()`. A skinned model is measured in its bind pose unless the node carries the
+ * `aura:evidence-deformed-bounds` runtime tag.
  *
  * @example
  * import { createAuraApp, helpers, primitives, scene } from "@aura3d/engine";
@@ -435,7 +474,8 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
     const root = resolve();
     if (!root || !root.visible) return EMPTY;
     const box = { min: [Infinity, Infinity, Infinity] as [number, number, number], max: [-Infinity, -Infinity, -Infinity] as [number, number, number], empty: true };
-    if (itemsFor) {
+    {
+      // `itemsFor` is absent on the mount sample and on `update()`, which run outside a frame.
       root.traverse((handle) => {
         const deformed = handle.kind === "model" ? handle.importedAssetEvidence()?.deformedBounds : undefined;
         if (deformed) {
@@ -443,12 +483,17 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
           expand(box, deformed.max[0], deformed.max[1], deformed.max[2]);
           return;
         }
-        const items = itemsFor(handle) ?? [];
+        const items = itemsFor?.(handle) ?? [];
         if (items.some((item) => item.instanceTransforms !== undefined)) {
           // An instanced node: its handle already unions every instance.
           const all = handle.bounds();
           expand(box, all.min[0], all.min[1], all.min[2]);
           expand(box, all.max[0], all.max[1], all.max[2]);
+          return;
+        }
+        if (items.length === 0) {
+          // A child with no runtime id publishes no draw list: measure it from its world transform.
+          expandFromTransform(box, handle);
           return;
         }
         for (const item of items) {
