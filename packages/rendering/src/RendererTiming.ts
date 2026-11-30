@@ -230,6 +230,9 @@ export interface WebGL2GpuTimingBackendOptions {
    * context (a result becomes available only after control returns to the event loop), so polling a query again in
    * the same synchronous run can never succeed. When true the backend skips those polls. Default: true for a real
    * `WebGL2RenderingContext`, false for any other object (a test double is polled on every call, as before).
+   *
+   * @example
+   * const backend = createWebGL2GpuTimingBackend(gl, { availabilityFixedWithinTask: true });
    */
   readonly availabilityFixedWithinTask?: boolean;
 }
