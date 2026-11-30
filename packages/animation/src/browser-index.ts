@@ -47,6 +47,8 @@ export {
   InterpolationModes, interpolationModeFromCode, interpolationModeToCode, sampleTimedBezier, solveBezierParameter, splitTimedBezier, validateTangentTime
 } from "./trackInterpolants.js";
 export type { BezierTrackTangents, TrackInterpolant, TrackInterpolantSegment } from "./trackInterpolants.js";
+export { SkeletonUtils, cloneSkinnedHierarchy, parallelTraverse, poseSkeletonFromClip, retargetClip, retargetPose } from "./SkeletonUtils.js";
+export type { RetargetClipOptions, RetargetOptions, SkinnedHierarchyNode } from "./SkeletonUtils.js";
 export * from "./IK.js";
 export { CcdIkSolver, clampEulerXYZ, eulerXYZToQuat, limitToHinge, quatToEulerXYZ } from "./CcdIkSolver.js";
 export type { CcdIkChain, CcdIkChainResult, CcdIkLink } from "./CcdIkSolver.js";

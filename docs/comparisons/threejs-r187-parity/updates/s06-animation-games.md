@@ -248,3 +248,23 @@ actorIk.add({
 });
 ```
 
+## Second pass (s06b): retarget between any two skeletons, clone a skinned hierarchy
+
+Nothing changes for existing apps. Before, retargeting needed a humanoid bone map
+(`bakeRetargetedClips`) and worked on compiled clips. Now any two `Skeleton`s can be paired by bone
+name, for a single pose or a whole clip, and a hierarchy with skeletons can be cloned so the copy
+poses independently.
+
+```ts
+// before: humanoid rigs only, through the pose lane
+const baked = bakeRetargetedClips({ skeleton: sourceBinding, clips }, targetBinding, { hipsScale: "leg-length" });
+
+// after: any skeleton, by bone name
+const robotWalk = retargetClip(robot, soldier, walk, {
+  getBoneName: (bone) => `mixamorig:${bone.name}`, hip: "mixamorig:Hips", scale: 0.01
+});
+const twin = cloneSkinnedHierarchy(character);
+```
+
+`bakeRetargetedClips` and `cloneSkinned` are unchanged.
+
