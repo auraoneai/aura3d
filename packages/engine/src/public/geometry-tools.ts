@@ -60,3 +60,6 @@ export type {
   AuraTopologyValidationResult
 } from "../agent-api/geometry/TopologyValidation.js";
 export type { AuraCustomGeometrySpec, AuraCustomVertexAttributeSpec } from "../agent-api/RootGeometry.js";
+// three.js r187 parity: BufferGeometryUtils.computeMikkTSpaceTangents (docs/api/parity-geometry-addons-helpers.md).
+export { computeAuraMikkTSpaceTangents } from "../agent-api/geometry/MikkTSpaceTangents.js";
+export type { AuraMikkTSpaceModule, AuraMikkTSpaceOptions, AuraMikkTSpaceResult } from "../agent-api/geometry/MikkTSpaceTangents.js";
