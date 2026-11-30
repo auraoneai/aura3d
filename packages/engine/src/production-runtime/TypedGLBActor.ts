@@ -3,6 +3,7 @@ import {
   loadProductionGLTFRenderPipeline,
   parseGLTFRuntimeMaterialKey,
   requestIdentityDetails,
+  resolveBuiltinModelFormat,
   type GLTFSceneAnimationApplyResult,
   type GLTFSceneAnimationRuntime,
   type GLTFSceneAnimationRuntimeSnapshot,
@@ -38,6 +39,7 @@ import { clearTypedGLBActorQrFlags, setTypedGLBActorQrFlags, typedGLBActorExtens
 import { actorAnimationContextFor, bindActorAnimationContext, isActorAnimationContextDisposed, type ActorAnimationContext } from "../agent-api/app/actorAnimationHandle.js";
 import type { LodCamera } from "./LodSelector.js";
 import { getTypedGLBActorLod } from "./actor/TypedGLBActorLod.js";
+import { markBuiltinModelFormatOwner } from "./actor/builtinModelFormats.js";
 
 export { createGLBActorAnimationMaterialResolver, createTypedGLBActorEvidence } from "./actor/TypedGLBActorAnimation";
 
@@ -372,6 +374,20 @@ export async function awaitTypedGLBActorDisposals(owner?: object): Promise<void>
   if (!state.failures.length) return;
   const failures = owner === undefined ? state.failures.splice(0) : state.failures;
   throw new AggregateError(failures, "Native model cleanup failed");
+}
+
+// One registry of on-demand parsers for every actor that names no registry.
+// It is never handed to application code, so apps cannot affect each other.
+// The registry module itself is imported with the first non-glTF model.
+let builtinModelFormats: Promise<NonNullable<TypedGLBActorOptions["formatRegistry"]>> | undefined;
+
+function builtinModelFormatRegistry(): Promise<NonNullable<TypedGLBActorOptions["formatRegistry"]>> {
+  builtinModelFormats ??= import("../agent-api/lazy/builtinFormatsLazy.js").then(
+    ({ createBuiltinFormatRegistry }) => createBuiltinFormatRegistry(),
+    // A failed chunk request must not block later loads.
+    (error: unknown) => { builtinModelFormats = undefined; throw error; }
+  );
+  return builtinModelFormats;
 }
 
 function registryToken(registry: object | undefined): string {
@@ -807,8 +823,18 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
     throw unsupportedCustomModelMaterial("per-slot replacements require distinct, unconsolidated imported materials");
   }
   const format = options.asset.format?.toLowerCase();
-  if (!options.formatRegistry && format && format !== "glb" && format !== "gltf") {
+  // Without an app registry, OBJ, FBX, STL and the other formats Aura3D parses
+  // itself load through the built-in registry; its parsers are imported on first use.
+  const builtinFormat = options.formatRegistry ? undefined : resolveBuiltinModelFormat({
+    url: options.asset.url, format, adapter: options.asset.formatMetadata?.adapter
+  });
+  if (!options.formatRegistry && !builtinFormat && format && format !== "glb" && format !== "gltf") {
     throw new Error(`No native model adapter is installed for format "${options.asset.format}"`);
+  }
+  if (builtinFormat) {
+    markBuiltinModelFormatOwner(options.runtimeOwner);
+    options = { ...options, formatRegistry: await builtinModelFormatRegistry() };
+    if (isActorAnimationContextDisposed(animationContext)) throw actorLoadCancelled();
   }
   const request = await actorRequest(options);
   if (request.signal?.aborted) throw request.signal.reason ?? new Error("Asset load aborted");

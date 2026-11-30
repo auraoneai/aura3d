@@ -1,7 +1,8 @@
 import { createCanonicalProductSceneRenderKit, type CanonicalProductSceneFixture } from "@aura3d/rendering";
 import { mergeAssetRequestOptions, redactAssetUrl, type AssetLoadProgress } from "./AssetLoader";
 import type { GLTFAsset } from "./GLTFLoader";
-import { createDefaultFormatRegistry, type FormatMetadata, type FormatRegistry, type RegisteredFormatAsset } from "./FormatRegistry";
+import { sharedBuiltinFormatRegistry } from "./BuiltinFormatRegistry";
+import type { FormatMetadata, FormatRegistry, RegisteredFormatAsset } from "./FormatRegistry";
 import { fetchBytes } from "./LoaderFetch";
 import { LoadContext, type LoadContextOptions } from "./LoadContext";
 
@@ -24,6 +25,7 @@ export interface RenderableAsset {
 export interface LoadRenderableAssetOptions extends LoadContextOptions {
   /** An adapter id, "auto", or the deliberately selected canonical fixture. */
   readonly type?: string;
+  /** Defaults to glTF plus every built-in model format; each parser is imported on first use. */
   readonly formatRegistry?: FormatRegistry;
   readonly format?: string;
   readonly formatMetadata?: FormatMetadata;
@@ -56,7 +58,7 @@ export async function loadRenderableAsset(
     }
   }
 
-  const registry = options.formatRegistry ?? createDefaultFormatRegistry();
+  const registry = options.formatRegistry ?? sharedBuiltinFormatRegistry();
   const type = options.type && options.type !== "auto" ? options.type : undefined;
   const lease = await registry.load({ ...options, url, type }, context, { format: options.format, formatMetadata: options.formatMetadata });
   if (lease.format === "gltf") {
