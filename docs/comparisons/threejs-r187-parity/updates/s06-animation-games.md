@@ -344,3 +344,15 @@ Things an existing app may notice:
 - `ArcballControls` dispatches `change` when `rotate`, `pan`, `dolly`, `roll`, a pointer drag or a
   damped `update` moves the camera. It dispatched nothing before.
 
+## Second pass (s06b): a transform gizmo drag keeps the object under the pointer
+
+An app that drives `TransformControls` with `pointerDown`, `pointerMove`, `pointerUp` in translate
+mode will see a change. Before, a drag made of several `pointerMove` calls moved the object less
+than the pointer travelled: each move was measured from the gizmo's origin, which had already
+moved with the object. A drag from 0.6 to 4.6 along X in four moves left the object at 1.6. It now
+ends at 4.0, the pointer's travel. A drag made of a single `pointerMove` gives the same result as
+before, and rotate and scale drags are unchanged.
+
+No code change is needed. An app that compensated for the lag (for example by re-reading the
+object position and calling `place` after each move) can remove that.
+
