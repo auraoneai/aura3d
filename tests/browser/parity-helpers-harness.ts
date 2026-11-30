@@ -15,8 +15,25 @@ interface CaseResult {
   readonly errors: readonly string[];
 }
 
+interface GizmoStart {
+  /** Viewport position of the gizmo's +X disc, to click. */
+  readonly click: readonly [number, number];
+  readonly gizmoRect: readonly [number, number, number, number];
+  readonly canvasRect: readonly [number, number, number, number];
+  readonly before: Frame;
+}
 declare global {
-  interface Window { __S07B_HELPERS__?: { readonly cases: readonly string[]; run(id: string, backend: Backend): Promise<CaseResult> } }
+  interface Window {
+    __S07B_HELPERS__?: {
+      readonly cases: readonly string[];
+      run(id: string, backend: Backend): Promise<CaseResult>;
+      /** View gizmo, in two steps so the spec can click it with a real pointer in between. */
+      gizmoStart(backend: Backend): Promise<GizmoStart>;
+      /** Render the 30 frames after the click; the page still shows the app, for a screenshot. */
+      gizmoSettle(): Promise<void>;
+      gizmoFinish(): Promise<CaseResult>;
+    };
+  }
 }
 
 const SIZE = 160;
@@ -210,7 +227,82 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
   }
 };
 
+/** RGBA of the gizmo's own 2D canvas at a point in CSS pixels. */
+function gizmoPixel(element: HTMLCanvasElement, x: number, y: number): number[] {
+  const ratio = element.width / 128;
+  return [...element.getContext("2d")!.getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data];
+}
+
+let gizmoSession: { app: AuraApp; canvas: HTMLCanvasElement; gizmo: ReturnType<typeof helpers.viewGizmo>; backend: Backend; start: Record<string, unknown>; after?: Frame; animatingAfterClick?: boolean } | undefined;
+
+async function gizmoStart(backend: Backend): Promise<GizmoStart> {
+  // A body margin and a scrolled-in offset: the gizmo must still land on the canvas corner.
+  document.body.style.margin = "24px";
+  const { app, canvas } = await mount(backend, baseScene()
+    .add(primitives.box({ name: "marker", size: [1, 1, 1], position: [2, 0, 0], material: material.basic({ color: "#ff0000" }) })));
+  const gizmo = helpers.viewGizmo(app, { duration: 0.2 });
+  const before = await capture(app);
+  const points = gizmo.axes(128);
+  const at = (axis: string) => points.find((point) => point.axis === axis)!;
+  const rect = gizmo.element.getBoundingClientRect();
+  const host = canvas.getBoundingClientRect();
+  gizmoSession = {
+    app, canvas, gizmo, backend,
+    start: {
+      xDisc: gizmoPixel(gizmo.element, at("+x").x + 6, at("+x").y - 6),
+      yDisc: gizmoPixel(gizmo.element, at("+y").x + 6, at("+y").y - 6),
+      zDisc: gizmoPixel(gizmo.element, at("+z").x + 6, at("+z").y - 6),
+      corner: gizmoPixel(gizmo.element, 3, 3),
+      xAt: [round(at("+x").x), round(at("+x").y)],
+      cameraBefore: [...app.camera!.presented().position].map(round)
+    }
+  };
+  return {
+    click: [rect.left + at("+x").x, rect.top + at("+x").y],
+    gizmoRect: [rect.left, rect.top, rect.width, rect.height],
+    canvasRect: [host.left, host.top, host.width, host.height],
+    before
+  };
+}
+
+async function gizmoSettle(): Promise<void> {
+  const session = gizmoSession;
+  if (!session) throw new Error("gizmoStart was not called");
+  session.animatingAfterClick = session.gizmo.animating;
+  session.after = await capture(session.app, 30, 1 / 60);
+}
+
+async function gizmoFinish(): Promise<CaseResult> {
+  const session = gizmoSession;
+  if (!session?.after) throw new Error("gizmoStart and gizmoSettle were not called");
+  const { app, canvas, gizmo, after, animatingAfterClick } = session;
+  try {
+    const points = gizmo.axes(128);
+    const at = (axis: string) => points.find((point) => point.axis === axis)!;
+    const measurements = {
+      ...session.start,
+      animatingAfterClick,
+      animatingAtEnd: gizmo.animating,
+      cameraAfter: [...app.camera!.presented().position].map(round),
+      xAtAfter: [round(at("+x").x), round(at("+x").y)],
+      zAtAfter: [round(at("+z").x), round(at("+z").y)],
+      xDiscAfter: gizmoPixel(gizmo.element, at("+x").x + 6, at("+x").y - 6),
+      zDiscAfter: gizmoPixel(gizmo.element, at("+z").x + 6, at("+z").y - 6)
+    };
+    gizmo.dispose();
+    return {
+      backend: session.backend,
+      frames: { after },
+      measurements: { ...measurements, removedFromDocument: !gizmo.element.isConnected },
+      errors: errorsOf(app)
+    };
+  } finally { app.dispose(); canvas.remove(); gizmoSession = undefined; }
+}
+
 window.__S07B_HELPERS__ = {
+  gizmoStart,
+  gizmoSettle,
+  gizmoFinish,
   cases: Object.keys(CASES),
   async run(id, backend) {
     const run = CASES[id];

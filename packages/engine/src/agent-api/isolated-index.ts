@@ -240,6 +240,7 @@ export type { AuraComputeBuffer, AuraComputeBufferSpec, AuraComputeDeviceSource,
 export type { AuraDynamicHelper, AuraDynamicHelperOptions, AuraHelperBaseOptions } from "./nodes/helpers.js";
 // three.js r187 parity, helpers: live helpers bound to a scene object (docs/api/parity-geometry-addons-helpers.md).
 export type { AuraBoxHelperOptions, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./nodes/helpers.js";
+export type { AuraViewGizmo, AuraViewGizmoAxis, AuraViewGizmoController, AuraViewGizmoControllerOptions, AuraViewGizmoOptions, AuraViewGizmoPoint } from "./nodes/helpers.js";
 export type { AuraInstanceLightsOptions, AuraInstanceWind, AuraInstanceWindOption, AuraInstancedModelOptions, AuraInstancedPrimitiveOptions, AuraInstancesModelBuilder } from "./nodes/instances.js";
 export type { AuraFatLineOptions, AuraLineOptions, AuraLinePositionsInput } from "./nodes/lines.js";
 export type { AuraMergeStaticOptions, AuraStaticPart } from "./nodes/mergeStatic.js";
