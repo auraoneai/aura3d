@@ -65,8 +65,7 @@ import {
   type RenderState,
   type ShaderDataType,
   type UniformDataValue,
-  type UniformValue
-} from "@aura3d/rendering";
+  type UniformValue, setMaterialWireframe } from "@aura3d/rendering";
 import type { BlendMode } from "@aura3d/rendering/contracts";
 import { shaderGraphGlslFieldNames } from "@aura3d/rendering/shader-graph";
 import { AuraRuntimeError } from "./errors.js";
@@ -256,6 +255,7 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
       if (typeof source !== "string") invalidSpec(owner, `patch chunk "${name}" must be a string`);
     }
   }
+  if (spec.wireframe !== undefined && typeof spec.wireframe !== "boolean") invalidSpec(owner, "wireframe must be a boolean");
   if (spec.side !== undefined && (typeof spec.side !== "string" || !["front", "back", "double"].includes(spec.side))) invalidSpec(owner, `side "${String(spec.side)}" is unsupported`);
   if (spec.blending !== undefined && (typeof spec.blending !== "string" || !["normal", "additive", "subtractive", "multiply", "custom"].includes(spec.blending))) {
     invalidSpec(owner, `blending "${String(spec.blending)}" is unsupported`);
@@ -1469,7 +1469,10 @@ function acquireCustomDepthSource(shaderKey: string, glslVertex: string, graphPa
 
 /** Compile an `AuraCustomMaterialSpec` into a renderer-integrated portable material. */
 export function createCustomShaderMaterial(spec: AuraCustomMaterialSpec, name?: string): AuraCustomShaderMaterial {
-  return new AuraCustomShaderMaterial(spec, { ...(name ? { name } : {}) });
+  const created = new AuraCustomShaderMaterial(spec, { ...(name ? { name } : {}) });
+  // r187 parity (s04b): `wireframe` is a draw flag, not part of the program, so it is set on the material built.
+  if (spec.wireframe === true) setMaterialWireframe(created, true);
+  return created;
 }
 
 /* ------------------------------------------------------------------------- */

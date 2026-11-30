@@ -23,7 +23,7 @@ describe("native public depth preview", () => {
     for (const options of [
       { near: null }, { near: -1 }, { near: 1, far: 1 },
       { near: 1, far: 1 + Number.EPSILON }, { near: 0, far: 1e-44 }, { near: 1e-44, far: 1 },
-      { far: Infinity }, { far: 1e40 }, { side: "inside" }, { wireframe: true },
+      { far: Infinity }, { far: 1e40 }, { side: "inside" }, { wireframe: "yes" },
       { depthMode: "reversed" }, { opacity: 0.5 }
     ]) {
       expect(() => material.depth(options as AuraDepthPreviewMaterialOptions)).toThrow();

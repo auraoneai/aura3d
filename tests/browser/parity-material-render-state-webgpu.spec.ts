@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
-import { assertBackendsAgree, assertBuilderCases, assertCases, assertModelCases, assertToneCases, runHarness } from "./parity-material-render-state-cases";
+import { assertBackendsAgree, assertBuilderCases, assertCases, assertModelCases, assertToneCases, assertWireframeCases, runHarness } from "./parity-material-render-state-cases";
 
 /**
  * three.js r187 parity (s04): the material render-state cases on the WebGPU back end, with the same pixel
@@ -46,10 +46,13 @@ test.describe("r187 parity s04: material render-state options change the rendere
     assertToneCases(cases, "webgpu");
     assertBuilderCases(cases, "webgpu");
     assertModelCases(cases, "webgpu");
+    assertWireframeCases(cases, "webgpu");
     // The same browser draws the tone-curve and transparent cases on WebGL2, so the two back ends are compared
     // directly: the tone curve within 2 levels, a blended draw over a background within 6.
     const toneWorst = assertBackendsAgree(cases, await runHarness(page, server.origin, "webgl2", "tone-"), "tone-", 2);
     const alphaWorst = assertBackendsAgree(cases, await runHarness(page, server.origin, "webgl2", "alpha-"), "alpha-", 6);
-    test.info().annotations.push({ type: "largest-backend-difference", description: JSON.stringify({ tone: toneWorst, alpha: alphaWorst }) });
+    // Lines are rasterised by each back end; over a 5x5 mean the two agree within 8 levels.
+    const wireWorst = assertBackendsAgree(cases, await runHarness(page, server.origin, "webgl2", "wire-"), "wire-", 8);
+    test.info().annotations.push({ type: "largest-backend-difference", description: JSON.stringify({ tone: toneWorst, alpha: alphaWorst, wireframe: wireWorst }) });
   });
 });

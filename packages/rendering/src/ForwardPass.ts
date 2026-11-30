@@ -11,6 +11,7 @@ import { MaterialInstance } from "./MaterialInstance";
 import { PortableShaderMaterial, type PortableShaderUniformDescriptor } from "./PortableShaderMaterial";
 import { DepthPreviewMaterial } from "./DepthPreviewMaterial";
 import { identityInstanceAttributes } from "./forward/IdentityInstanceBinding";
+import { materialDrawsWireframe, wireframeLineState, wireframeRenderItem } from "./forward/WireframeDraw";
 import { PBRMaterial } from "./PBRMaterial";
 import { TexturedPBRMaterial } from "./TexturedPBRMaterial";
 import { InstancedPBRMaterial } from "./InstancedPBRMaterial";
@@ -1971,7 +1972,9 @@ export class ForwardPass extends BaseRenderPass {
   }
 
   private drawItem(device: RenderDevice, sourceItem: RenderItem, combined?: CombinedForwardSubmission, staticCapture?: StaticUnlitCapture): boolean | void {
-    let item = sourceItem;
+    // r187 parity (s04b): a material with the wireframe flag is drawn with the edge lines of its mesh.
+    let item = wireframeRenderItem(sourceItem) ?? sourceItem;
+    if (item !== sourceItem && (combined || staticCapture)) return false;
     // An instanced item with zero instances draws nothing (never a contract throw that blanks the frame).
     if (item.instanceTransforms !== undefined && item.instanceTransforms.length === 0) return;
     if (item.instanceCount !== undefined && (!Number.isSafeInteger(item.instanceCount) || item.instanceCount < 1)) {
@@ -3311,7 +3314,9 @@ export class ForwardPass extends BaseRenderPass {
   ): RenderPipeline {
     const depthConvention = device.getDepthConvention?.();
     const reversedDepth = depthConvention?.mode === "reversed";
-    const itemState = renderStateForItem(baseMaterial.renderState, item, usesGeometryMatrix);
+    // r187 parity (s04b): the edge lines of a wireframe material have no facing and take no polygon offset.
+    const wireframeLines = geometry.topology === "lines" && materialDrawsWireframe(item.material);
+    const itemState = wireframeLines ? wireframeLineState(baseMaterial.renderState) : renderStateForItem(baseMaterial.renderState, item, usesGeometryMatrix);
     // Material compares and offsets are authored in standard-depth terms.
     const originalState = reversedDepth ? renderStateForDepthConvention(itemState, depthConvention) : itemState;
     const renderState = this.options.nativeDepthCoverage ? { ...originalState,
@@ -3322,7 +3327,7 @@ export class ForwardPass extends BaseRenderPass {
     const attrsId = ForwardPass.weakId(ForwardPass.requiredAttributeIds, () => ForwardPass.nextRequiredAttributeId++, baseMaterial.requiredAttributes);
     // `renderStateForItem` returns the SAME object for the unflipped case, so
     // the flip bit is the only per-item term needed in the key.
-    const key = `${shader.id}|${vertexFormatId}|${geometry.topology ?? "triangles"}|${renderStateId}:${itemState === baseMaterial.renderState ? 0 : 1}|${attrsId}|coverage:${this.options.nativeDepthCoverage ? 1 : 0}|weighted:${this.options.weightedTransparency?.phase ?? "none"}|depth:${reversedDepth ? "reversed" : "standard"}`;
+    const key = `${shader.id}|${vertexFormatId}|${geometry.topology ?? "triangles"}|${renderStateId}:${wireframeLines ? 2 : itemState === baseMaterial.renderState ? 0 : 1}|${attrsId}|coverage:${this.options.nativeDepthCoverage ? 1 : 0}|weighted:${this.options.weightedTransparency?.phase ?? "none"}|depth:${reversedDepth ? "reversed" : "standard"}`;
     let cache = ForwardPass.pipelineCaches.get(device);
     if (!cache) {
       cache = new Map();

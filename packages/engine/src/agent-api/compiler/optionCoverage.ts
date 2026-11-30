@@ -483,6 +483,10 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   metal("material.metal", "blendEquation", { src: "one", dst: "one" }, { equation: "reverse-subtract", src: "one", dst: "one" }, "renderItem.material.renderState.blendMode"),
   pbr("material.pbr", "flatShading", false, true, "renderItem.material.u_flatShading"),
   metal("material.metal", "flatShading", false, true, "renderItem.material.u_flatShading"),
+  // three.js r187 parity (s04b): `wireframe` is a draw flag carried by the material (rendering/forward/WireframeDraw.ts).
+  pbr("material.pbr", "wireframe", false, true, "renderItem.material.u_a3dWireframe"),
+  metal("material.metal", "wireframe", false, true, "renderItem.material.u_a3dWireframe"),
+  customMaterial("material.custom", "wireframe", false, true, "custom.wireframe"),
   customMaterial("material.custom", "depthFunc", "less-equal", "always", "custom.depthFunc"),
   customMaterial("material.custom", "polygonOffset", { factor: -1, units: -1 }, { factor: -2, units: -4 }, "custom.polygonOffset"),
   customMaterial("material.custom", "colorWrite", true, [true, false, true, true], "custom.colorWrite"),

@@ -79,10 +79,12 @@ describe("unknown options are reported with a suggestion", () => {
     const note = notes(primitives.box({ castshadow: false, recieveShadow: true } as never));
     expect(note[0]).toContain('"recieveShadow" -> "receiveShadow"');
     const wire = notes(primitives.box({ material: material.pbr({ wireframe: true, flatShading: true } as never) }));
-    expect(wire.join("\n")).toContain('option "wireframe"');
-    expect(wire.join("\n")).toContain("geometry.wireframe");
-    // r187 parity (s04): flatShading is a real material option now, so it is no longer reported as ignored.
+    // r187 parity (s04, s04b): flatShading and wireframe are real material options now, so neither is reported as ignored.
+    expect(wire.join("\n")).not.toContain('option "wireframe"');
     expect(wire.join("\n")).not.toContain('option "flatShading"');
+    expect(material.pbr({ wireframe: true }).wireframe).toBe(true);
+    // A three.js name that still has no effect is still reported, with the Aura3D spelling.
+    expect(notes(primitives.box({ material: material.pbr({ aoMap: {} } as never) })).join("\n")).toContain('option "aoMap"');
     expect(material.pbr({ flatShading: true }).flatShading).toBe(true);
   });
 

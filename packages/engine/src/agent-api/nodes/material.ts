@@ -962,22 +962,22 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
   caustics: (options: Parameters<typeof causticsMaterial>[0] & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.caustics", options, causticsMaterial, CARRY_DEPTH_WRITE),
   /** Lane 514: soft additive beam shader for a cone or cylinder (`AuraLightBeamMaterialOptions`). */
-  lightBeam: (options: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions = {}): AuraMaterialSpec =>
+  lightBeam: (options: Parameters<typeof lightBeamMaterial>[0] & AuraMaterialRenderOptions & { readonly wireframe?: boolean } = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.lightBeam", options, lightBeamMaterial),
   matcap: (options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.matcap", options, matcapMaterial as (options?: AuraMatcapMaterialOptions) => AuraMaterialSpec, CARRY_DEPTH_WRITE),
   /** Linear view-depth grayscale; see AuraDepthPreviewMaterialOptions for supported paths and limits. */
-  depth: (options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> = {}): AuraMaterialSpec =>
+  depth: (options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> & { readonly wireframe?: boolean } = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.depth", options, depthPreviewMaterial, DEPTH_PREVIEW_CARRY),
   /** View-space normal RGB preview; see AuraNormalMaterialOptions for supported paths and limits. */
   normal: (options: AuraNormalMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.normal", options, normalMaterial, CARRY_DEPTH_WRITE),
   distance: (options: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.distance", options, distanceMaterial, CARRY_DEPTH_WRITE),
-  shadow: (options: AuraShadowMaterialOptions & AuraMaterialRenderOptions = {}): AuraMaterialSpec =>
+  shadow: (options: AuraShadowMaterialOptions & AuraMaterialRenderOptions & { readonly wireframe?: boolean } = {}): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.shadow", options, shadowMaterial),
   /** Node material from a persistent graph or the existing TSL expression API. */
-  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & AuraMaterialRenderOptions): AuraMaterialSpec =>
+  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & AuraMaterialRenderOptions & { readonly wireframe?: boolean }): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.node", options, nodeMaterial as (options?: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec),
 
   pbr: (rawOptions: AuraMaterialSpec = {}): AuraMaterialSpec => {

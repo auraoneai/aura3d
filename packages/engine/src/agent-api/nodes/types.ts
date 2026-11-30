@@ -410,6 +410,19 @@ export interface AuraMaterialSpec {
    * ```
    */
   readonly flatShading?: boolean;
+  /**
+   * `true` draws the edges of the mesh's triangles as lines and leaves the faces empty (three.js `wireframe`). The
+   * lines use the material's own colour, lighting and depth state, and can be switched on a live material with
+   * `handle.setMaterial`. Lines are one pixel wide: WebGL2 and WebGPU do not draw wider ones (use `lines.fat` for a
+   * thick outline). Shadows are still cast by the solid mesh. Default `false`.
+   *
+   * @example
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const cage = primitives.sphere({ size: 2, material: material.pbr({ color: "#7dd3fc", unlit: true, wireframe: true }) });
+   * scene().add(cage);
+   */
+  readonly wireframe?: boolean;
 }
 
 /**
@@ -3026,6 +3039,17 @@ export interface AuraCustomMaterialSpec {
   readonly stencil?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["stencil"];
   /** Blend equation and factors for `blending: "custom"` (three.js `CustomBlending`). Setting it alone also selects custom blending. */
   readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
+  /**
+   * `true` draws the edges of the mesh's triangles as lines with this shader and leaves the faces empty (three.js
+   * `wireframe`). Lines are one pixel wide. Default `false`.
+   *
+   * @example
+   * import { material, primitives, scene } from "@aura3d/engine";
+   *
+   * const shader = { glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(0.2, 1.0, 0.6, 1.0); }" } };
+   * scene().add(primitives.box({ material: material.custom({ ...shader, wireframe: true }) }));
+   */
+  readonly wireframe?: boolean;
 }
 
 // ── SG-05 dynamic geometry (L2) ────────────────────────────────────────────

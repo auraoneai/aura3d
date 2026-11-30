@@ -124,7 +124,7 @@ describe("imported models: render-state options per material name", () => {
     expect(() => applyModelTintBridge(node({ material: material.pbr({ stencil: { ref: 999 } }) }))).toThrow(/\.material.*stencil\.ref/);
     expect(() => applyModelTintBridge(node({ materialOverrides: [{ side: "inside" as never }] }))).toThrow(/side must be front, back, or double/);
     // An option the override does not have is still refused.
-    expect(() => applyModelTintBridge(node({ materialOverrides: [{ wireframe: true } as never] }))).toThrow(/MODEL_OPTION_UNSUPPORTED.*wireframe/);
+    expect(() => applyModelTintBridge(node({ materialOverrides: [{ alphaHash: true } as never] }))).toThrow(/MODEL_OPTION_UNSUPPORTED.*alphaHash/);
   });
 });
 

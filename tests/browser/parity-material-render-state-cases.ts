@@ -16,8 +16,8 @@ type Rgba = readonly [number, number, number, number];
 interface CaseResult {
   readonly id: string; readonly backend: string; readonly drawCalls: number; readonly errors: readonly string[]; readonly warnings: readonly string[];
   readonly shaderFailures: readonly string[];
-  readonly probes: { readonly center: Rgba; readonly ring: Rgba; readonly outer: Rgba; readonly boxWall: Rgba; readonly corner: Rgba };
-  readonly redShare: number; readonly width: number; readonly height: number; readonly dataUrl: string; readonly failure?: string;
+  readonly probes: { readonly center: Rgba; readonly ring: Rgba; readonly outer: Rgba; readonly boxWall: Rgba; readonly corner: Rgba; readonly face: Rgba; readonly edge: Rgba };
+  readonly redShare: number; readonly litShare: number; readonly width: number; readonly height: number; readonly dataUrl: string; readonly failure?: string;
   readonly facets: { readonly plateaus: number; readonly largestStep: number; readonly surfacePixels: number };
 }
 type HarnessResult = { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[]; readonly builders: readonly string[] } | { readonly status: "error"; readonly error: string };
@@ -47,7 +47,7 @@ export async function runHarness(page: Page, origin: string, backend: "webgl2" |
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   if (result.status !== "ready") throw new Error("harness did not finish");
-  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(prefix ? 1 : 75);
+  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(prefix ? 1 : 86);
 
   const out = process.env.PARITY_S04_OUT;
   if (out && !prefix) {
@@ -296,6 +296,57 @@ export function assertModelCases(cases: readonly CaseResult[], backend: string):
   expect(smooth.largestStep, label("model-shading-smooth", "largest brightness step")).toBeLessThan(30);
   expect(flat.largestStep, label("model-shading-flat", "largest brightness step")).toBeGreaterThan(50);
   expect(flat.largestStep, label("model-shading-flat", "step against smooth")).toBeGreaterThan(smooth.largestStep * 2);
+}
+
+/**
+ * wireframe (s04b): the triangle edges of the mesh as one-pixel lines, the faces empty. The box is 1.2 wide in a
+ * 2-unit view: `face` is inside its front face away from every edge and diagonal, `edge` is on its top edge (a
+ * 5x5 mean over a one-pixel line reads about a fifth of the line colour).
+ */
+export function assertWireframeCases(cases: readonly CaseResult[], backend: string): void {
+  const byId = new Map(cases.map((entry) => [entry.id, entry]));
+  const at = (id: string): CaseResult => {
+    const entry = byId.get(id);
+    if (!entry) throw new Error(`harness did not report case ${id}`);
+    expect(entry.failure ?? "", `${backend} ${id}: the case must mount and draw`).toBe("");
+    expect(entry.errors, `${backend} ${id}: renderer errors`).toEqual([]);
+    expect(entry.shaderFailures, `${backend} ${id}: shader failures`).toEqual([]);
+    expect(entry.backend, `${backend} ${id}: back end`).toBe(backend);
+    expect(entry.drawCalls, `${backend} ${id}: draw calls`).toBeGreaterThan(0);
+    return entry;
+  };
+  const label = (id: string, where: string) => `${backend} ${id} ${where}`;
+  const solid = at("wire-solid");
+  expectColor(solid.probes.face, [250, 0, 0], label("wire-solid", "face"), 12);
+  expect(solid.litShare, label("wire-solid", "share of the frame drawn")).toBeGreaterThan(0.3);
+  // The same box as a wireframe, on every kind of material: the face is empty, the edge is drawn, and the frame
+  // holds a small fraction of the pixels the solid box covers.
+  for (const id of ["wire-pbr", "wire-custom", "wire-toon", "wire-side-back", "wire-live-on"]) {
+    const wire = at(id);
+    expectColor(wire.probes.face, BLACK, label(id, "face"), 4);
+    expect(wire.probes.edge[0], label(id, `edge [${wire.probes.edge.join(", ")}]`)).toBeGreaterThan(40);
+    expect(wire.probes.center[0], label(id, `centre, where the diagonals cross [${wire.probes.center.join(", ")}]`)).toBeGreaterThan(80);
+    expect(wire.litShare, label(id, "share of the frame drawn")).toBeGreaterThan(0.04);
+    expect(wire.litShare, label(id, "share of the frame drawn")).toBeLessThan(solid.litShare / 3);
+  }
+  // Switched off again on a live material: the solid box is back.
+  expectColor(at("wire-live-off-again").probes.face, [250, 0, 0], label("wire-live-off-again", "face"), 12);
+  expect(at("wire-live-off-again").litShare, label("wire-live-off-again", "share of the frame drawn")).toBeGreaterThan(0.3);
+  // The lines carry the material's lighting: a lit sphere draws a cage, not a disc.
+  expect(at("wire-lit-sphere").litShare, label("wire-lit-sphere", "share of the frame drawn")).toBeGreaterThan(0.05);
+  expect(at("wire-lit-sphere").litShare, label("wire-lit-sphere", "share of the frame drawn")).toBeLessThan(0.2);
+  // The lines are depth tested: a solid quad in front hides the diagonals behind it.
+  expectColor(at("wire-depth").probes.center, GREEN, label("wire-depth", "center"), 4);
+  expect(at("wire-depth").probes.edge[0], label("wire-depth", "edge")).toBeGreaterThan(40);
+  // Imported model, one material: "Near" is a cage, so the solid "Far" quad shows through its face.
+  const named = at("wire-model-named");
+  expectColor(named.probes.face, RED, label("wire-model-named", "face"), 12);
+  expect(named.probes.center[1], label("wire-model-named", `centre, on the near diagonal [${named.probes.center.join(", ")}]`)).toBeGreaterThan(40);
+  // Imported model, every material: both quads are cages.
+  const all = at("wire-model-all");
+  expectColor(all.probes.face, BLACK, label("wire-model-all", "face"), 4);
+  expect(all.probes.edge[0], label("wire-model-all", "edge of the far quad")).toBeGreaterThan(40);
+  expect(all.litShare, label("wire-model-all", "share of the frame drawn")).toBeLessThan(0.15);
 }
 
 /**

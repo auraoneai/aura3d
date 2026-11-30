@@ -962,7 +962,7 @@ export function productionPrimitiveMaterialLabel(prefix: string, node: AuraPrimi
 }
 
 /** Spec fields `material.depth` carries besides its preview range. */
-const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = ["polygonOffset", "colorWrite", "stencil"];
+const DEPTH_PREVIEW_RENDER_OPTIONS: readonly string[] = ["polygonOffset", "colorWrite", "stencil", "wireframe"];
 
 export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRMaterial | InstancedPBRMaterial | PortableShaderMaterial | UnlitMaterial | InstancedUnlitMaterial {
   const materialSpec = node.material;
@@ -2023,7 +2023,8 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
       opacity,
       alphaCutoff,
       renderState,
-      materialSpec.rim ?? null
+      materialSpec.rim ?? null,
+      materialSpec.wireframe === true
     ]);
   }
   const specular = productionPrimitiveSpecularOptions(materialSpec) ?? null;
@@ -2066,7 +2067,8 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     alphaCutoff,
     renderState,
     materialSpec?.rim ?? null,
-    materialSpec?.flatShading === true
+    materialSpec?.flatShading === true,
+    materialSpec?.wireframe === true
   ]);
 }
 

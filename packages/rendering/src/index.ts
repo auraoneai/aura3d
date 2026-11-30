@@ -115,6 +115,8 @@ export type { ConvexParityParams, ConvexPointInput } from "./geometry/Convex";
 export { edgesParityMesh } from "./geometry/Edges";
 export type { EdgesInput } from "./geometry/Edges";
 export { wireframeParityMesh } from "./geometry/Wireframe";
+export { wireframeGeometryBuildCount, wireframeGeometryFor, wireframeLineIndices } from "./geometry/WireframeGeometry";
+export { MATERIAL_WIREFRAME_PARAM, materialDrawsWireframe, setMaterialWireframe, wireframeRenderItem } from "./forward/WireframeDraw";
 export type { WireframeInput } from "./geometry/Wireframe";
 export { InstanceBuffer } from "./resources/InstanceBuffer";
 export { UniformBlock, FrameUniforms, layoutStd140, uniformBlockGlsl, AURA_FRAME_BINDING, AURA_LIGHTS_BINDING } from "./resources/UniformBlock";

@@ -21,7 +21,7 @@
  * `instanceColorTarget` onto the draw's material).
  */
 
-import { PortableShaderMaterial, type Material, type UniformValue } from "@aura3d/rendering";
+import { PortableShaderMaterial, setMaterialWireframe, type Material, type UniformValue } from "@aura3d/rendering";
 import type { AuraColor, AuraMaterialSpec } from "../agent-api/index";
 import type { AuraInstanceColorTarget, AuraMaterialRimSpec } from "../agent-api/nodes/types";
 import type { AuraModelMaterialOverride } from "../contracts/materials";
@@ -70,6 +70,8 @@ export interface TypedGLBActorMaterialOverride {
   readonly sheenRoughness?: number;
   /** r187 parity (s04b): the flat-normal program variant (`u_flatShading`), on lit generated-program materials. */
   readonly flatShading?: boolean;
+  /** r187 parity (s04b): draw the triangle edges as lines (three.js `wireframe`). */
+  readonly wireframe?: boolean;
 }
 
 /** The material parameter the program generator reads to select the flat-normal variant. */
@@ -282,6 +284,7 @@ export function applyMaterialOverrides(
     // (intensity 0: the rim feature stops selecting) when no override for this material carries it.
     setMaterialRimParameters(material, resolved?.rim);
     setMaterialFlatShading(material, resolved?.flatShading === true);
+    if (!material.disposed) setMaterialWireframe(material, resolved?.wireframe === true);
     if (!resolved) continue;
 
     // P2-1: writes are filtered to the parameters the authored snapshot actually captured.
@@ -434,6 +437,7 @@ export function lowerModelMaterialOverrides(
   if (Object.keys(surface).length > 0) lowered.push(surface);
   // r187 parity (s04b): `model(asset, { material: material.pbr({ flatShading }) })`.
   if (spec?.flatShading !== undefined && authored("flatShading")) lowered.push({ flatShading: spec.flatShading === true });
+  if (spec?.wireframe !== undefined && authored("wireframe")) lowered.push({ wireframe: spec.wireframe === true });
   // GU47 E-D: `model(asset, { material: { rim } })`.
   const specRim = authored("rim") ? lowerMaterialRim(spec?.rim) : undefined;
   if (specRim) lowered.push({ rim: specRim });
@@ -463,7 +467,8 @@ export function lowerModelMaterialOverrides(
       ...(override.iridescence !== undefined ? { iridescence: override.iridescence } : {}),
       ...(override.sheen !== undefined || override.sheenColor !== undefined ? { sheenColor: lowerSheenColor(override.sheen, override.sheenColor) } : {}),
       ...(override.sheenRoughness !== undefined ? { sheenRoughness: override.sheenRoughness } : {}),
-      ...(override.flatShading !== undefined ? { flatShading: override.flatShading === true } : {})
+      ...(override.flatShading !== undefined ? { flatShading: override.flatShading === true } : {}),
+      ...(override.wireframe !== undefined ? { wireframe: override.wireframe === true } : {})
     });
   }
   return lowered;

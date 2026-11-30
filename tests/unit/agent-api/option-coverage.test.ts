@@ -1,6 +1,7 @@
 // Option probes exercise named downstream consumers. These are source-level
 // observations; they do not imply rendered-pixel or device evidence.
 import { describe, expect, it } from "vitest";
+import { materialDrawsWireframe } from "../../../packages/rendering/src/forward/WireframeDraw";
 import { readFileSync } from "node:fs";
 import { auditOptionProbes, documentedOptionReferences, optionCoverageRule, readOptionProbeSummaries, typedOptionGaps, typedOptionInventory } from "../../../tools/arch-gates/rules/option-coverage";
 import { OPTION_COVERAGE_ROWS } from "../../../packages/engine/src/agent-api/compiler/optionCoverage";
@@ -117,6 +118,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
         case "colorWrite": return output.renderState.colorWrite;
         case "stencil": return output.renderState.stencil;
         case "blendEquation": return output.renderState.blendMode;
+        case "wireframe": return materialDrawsWireframe(output);
         default: throw new Error(`No custom material consumer for ${row.field}`);
       }
     } finally { output.dispose(); }

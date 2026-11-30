@@ -17,7 +17,7 @@ import type { AuraMaterialSpec } from "./types.js";
  * The render-state option names every wrapped builder accepts. `shadowSide` is lowered by the same function as the
  * others (`lowerMaterialRenderOptions`), so it is carried with them.
  */
-export const MATERIAL_RENDER_OPTION_KEYS = ["depthTest", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation", "shadowSide"] as const;
+export const MATERIAL_RENDER_OPTION_KEYS = ["depthTest", "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation", "shadowSide", "wireframe"] as const;
 
 /** One of the render-state option names. */
 export type AuraMaterialRenderOptionKey = (typeof MATERIAL_RENDER_OPTION_KEYS)[number];
@@ -38,6 +38,8 @@ export interface AuraCarriedMaterialOptions extends AuraMaterialRenderOptions {
   readonly depthWrite?: boolean;
   /** Faces to draw (three.js `side`). Default `"front"`. */
   readonly side?: "front" | "back" | "double";
+  /** `true` draws the edges of the mesh's triangles as one-pixel lines (three.js `wireframe`). Default `false`. */
+  readonly wireframe?: boolean;
 }
 
 /** What a wrapped builder carries besides the six render-state options, and what it refuses. */
@@ -82,5 +84,6 @@ export function carryMaterialRenderOptions<TOptions extends object>(
   }
   // Validates the options at the builder, as `material.custom` does.
   lowerMaterialRenderOptions(carried as AuraMaterialRenderOptions, owner);
+  if (carried.wireframe !== undefined && typeof carried.wireframe !== "boolean") throw new TypeError(`${owner}: wireframe must be a boolean`);
   return Object.isFrozen(spec) ? Object.freeze({ ...spec, ...carried }) : Object.assign(spec, carried);
 }

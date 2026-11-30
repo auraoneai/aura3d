@@ -59,7 +59,7 @@ const MODEL_OVERRIDE_KEYS = new Set([
   "emissiveIntensity", "clearcoat", "clearcoatRoughness", "envMapIntensity", "opacity", "rim",
   "transmission", "iridescence", "sheen", "sheenColor", "sheenRoughness",
   // r187 parity (s04b): per-material render state and flat shading on imported materials.
-  ...MODEL_RENDER_STATE_KEYS, "flatShading"
+  ...MODEL_RENDER_STATE_KEYS, "flatShading", "wireframe"
 ]);
 
 const CUSTOM_MODEL_SHADER_KEYS = new Set([
@@ -68,7 +68,9 @@ const CUSTOM_MODEL_SHADER_KEYS = new Set([
   // The graph adapter supplies these paired programs internally.
   "graphDepth", "graphSkinning", "graphStorage",
   // r187 parity (s04): per-material render state.
-  "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation"
+  "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation",
+  // r187 parity (s04b): the wireframe flag, set on the material the actor creates.
+  "wireframe"
 ]);
 
 /**

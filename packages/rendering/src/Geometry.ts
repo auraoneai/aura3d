@@ -117,6 +117,14 @@ type GeometryBuffer = VertexBuffer | IndexBuffer;
 const geometryBufferOwners = new WeakMap<GeometryBuffer, number>();
 const retiringGeometryBuffers = new WeakSet<GeometryBuffer>();
 
+/** Called at the start of `Geometry.dispose`, before the geometry gives up its buffers. */
+const geometryDisposeHooks = new Set<(geometry: Geometry) => void>();
+
+/** Registers a callback that runs when any geometry is disposed, before it releases its buffers. */
+export function onGeometryDispose(hook: (geometry: Geometry) => void): void {
+  geometryDisposeHooks.add(hook);
+}
+
 function retainGeometryBuffer(buffer: GeometryBuffer): void {
   if (retiringGeometryBuffers.has(buffer)) throw new Error("Geometry buffer disposal is in progress");
   const owners = geometryBufferOwners.get(buffer) ?? 0;
@@ -1033,6 +1041,8 @@ export class Geometry {
 
   dispose(): void {
     if (this.disposalComplete || this.disposing) return;
+    // r187 parity (s04b): the edge-line geometry built for a wireframe material shares these streams; release it first.
+    geometryDisposeHooks.forEach((hook) => hook(this));
     if (!this.closed) {
       this.closed = true;
       this.pendingOwnedDisposals = new Set<GeometryBuffer>([this.primaryVertexBuffer!, ...this.extraVertexBuffers]);
