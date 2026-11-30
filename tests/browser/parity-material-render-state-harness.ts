@@ -6,7 +6,7 @@
  * down -Z, and no post effects, so a pixel is the material colour or the background and the assertions in
  * `parity-material-render-state.spec.ts` can be exact about which surface won.
  */
-import { camera, createAuraApp, environments, lights, material, primitives, scene, texture, tsl, type AuraMaterialSpec, type AuraSceneBuilder } from "@aura3d/engine";
+import { camera, createAuraApp, environments, lights, material, model, primitives, scene, texture, tsl, type AuraMaterialSpec, type AuraModelOptions, type AuraSceneBuilder } from "@aura3d/engine";
 
 const SIZE = 96;
 type Rgba = readonly [number, number, number, number];
@@ -97,6 +97,97 @@ const builderScene = (name: string, masked: boolean): AuraSceneBuilder => {
   return lit
     .add(quad("mask", flat(WHITE, { colorWrite: false, depthWrite: false, stencil: { ref: 1, zPass: "replace" } }), 1, 0.7, { renderOrder: 1 }))
     .add(quad("surface", BUILDERS[name]!({ stencil: { func: "not-equal", ref: 1 } }), 0, 1.6, { renderOrder: 2 }));
+};
+
+/**
+ * Imported models (s04b). A binary glTF built here and loaded through `model.unverifiedUrl`, so the options are
+ * proven on materials the glTF loader created, not on a primitive.
+ */
+interface GlbPart { readonly name: string; readonly material: number; readonly positions: readonly number[]; readonly normals: readonly number[]; readonly indices: readonly number[]; readonly z?: number }
+interface GlbMaterial { readonly name: string; readonly color: readonly [number, number, number]; readonly unlit: boolean }
+function glbUrl(parts: readonly GlbPart[], materials: readonly GlbMaterial[]): string {
+  const chunks: Uint8Array[] = [];
+  const bufferViews: { buffer: 0; byteOffset: number; byteLength: number; target: number }[] = [];
+  const accessors: Record<string, unknown>[] = [];
+  let offset = 0;
+  const push = (bytes: Uint8Array, target: number): number => {
+    const padded = new Uint8Array(Math.ceil(bytes.byteLength / 4) * 4);
+    padded.set(bytes);
+    bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: bytes.byteLength, target });
+    chunks.push(padded);
+    offset += padded.byteLength;
+    return bufferViews.length - 1;
+  };
+  const meshes = parts.map((part) => {
+    const count = part.positions.length / 3;
+    const axis = (index: number) => part.positions.filter((_value, at) => at % 3 === index);
+    const position = accessors.push({ bufferView: push(new Uint8Array(new Float32Array(part.positions).buffer), 34962), componentType: 5126, count, type: "VEC3",
+      min: [0, 1, 2].map((index) => Math.min(...axis(index))), max: [0, 1, 2].map((index) => Math.max(...axis(index))) }) - 1;
+    const normal = accessors.push({ bufferView: push(new Uint8Array(new Float32Array(part.normals).buffer), 34962), componentType: 5126, count, type: "VEC3" }) - 1;
+    const indices = accessors.push({ bufferView: push(new Uint8Array(new Uint16Array(part.indices).buffer), 34963), componentType: 5123, count: part.indices.length, type: "SCALAR" }) - 1;
+    return { name: part.name, primitives: [{ attributes: { POSITION: position, NORMAL: normal }, indices, material: part.material }] };
+  });
+  const json = JSON.stringify({
+    asset: { version: "2.0" }, scene: 0, scenes: [{ nodes: parts.map((_part, index) => index) }],
+    nodes: parts.map((part, index) => ({ name: part.name, mesh: index, translation: [0, 0, part.z ?? 0] })), meshes,
+    materials: materials.map((entry) => ({ name: entry.name, pbrMetallicRoughness: { baseColorFactor: [...entry.color, 1], metallicFactor: 0, roughnessFactor: 1 },
+      ...(entry.unlit ? { extensions: { KHR_materials_unlit: {} } } : {}) })),
+    ...(materials.some((entry) => entry.unlit) ? { extensionsUsed: ["KHR_materials_unlit"] } : {}),
+    accessors, bufferViews, buffers: [{ byteLength: offset }]
+  });
+  const text = new TextEncoder().encode(json);
+  const jsonChunk = new Uint8Array(Math.ceil(text.byteLength / 4) * 4).fill(0x20);
+  jsonChunk.set(text);
+  const total = 12 + 8 + jsonChunk.byteLength + 8 + offset;
+  const glb = new Uint8Array(total);
+  const view = new DataView(glb.buffer);
+  view.setUint32(0, 0x46546c67, true); view.setUint32(4, 2, true); view.setUint32(8, total, true);
+  view.setUint32(12, jsonChunk.byteLength, true); view.setUint32(16, 0x4e4f534a, true); glb.set(jsonChunk, 20);
+  let at = 20 + jsonChunk.byteLength;
+  view.setUint32(at, offset, true); view.setUint32(at + 4, 0x004e4942, true); at += 8;
+  for (const chunk of chunks) { glb.set(chunk, at); at += chunk.byteLength; }
+  // A data: URL. (A blob: URL cannot be loaded: the glTF loader resolves "." against the document URL, which a
+  // blob: URL does not support.)
+  let binary = "";
+  for (let index = 0; index < glb.byteLength; index += 0x8000) binary += String.fromCharCode(...glb.subarray(index, index + 0x8000));
+  return `data:model/gltf-binary;base64,${btoa(binary)}`;
+}
+/** A quad in the XY plane facing +Z (the camera), `size` wide. */
+const glbQuad = (name: string, materialIndex: number, size: number, z: number): GlbPart => {
+  const h = size / 2;
+  return { name, material: materialIndex, z, positions: [-h, -h, 0, h, -h, 0, h, h, 0, -h, h, 0], normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], indices: [0, 1, 2, 0, 2, 3] };
+};
+/** A coarse sphere with smooth vertex normals (8 x 6 segments), radius 0.8. */
+const glbSphere = (name: string, materialIndex: number): GlbPart => {
+  const positions: number[] = [], normals: number[] = [], indices: number[] = [];
+  const across = 8, down = 6;
+  for (let row = 0; row <= down; row += 1) for (let column = 0; column <= across; column += 1) {
+    const phi = (row / down) * Math.PI, theta = (column / across) * Math.PI * 2;
+    const normal = [Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta)];
+    normals.push(...normal); positions.push(...normal.map((value) => value * 0.8));
+  }
+  for (let row = 0; row < down; row += 1) for (let column = 0; column < across; column += 1) {
+    const a = row * (across + 1) + column, b = a + across + 1;
+    indices.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  return { name, material: materialIndex, positions, normals, indices };
+};
+const glbUrls = new Map<string, string>();
+const cachedGlb = (key: string, build: () => string): string => { let url = glbUrls.get(key); if (!url) { url = build(); glbUrls.set(key, url); } return url; };
+/** A far red quad ("Far") and a nearer green quad ("Near"), both unlit. */
+const stackedQuads = () => cachedGlb("stacked", () => glbUrl(
+  [glbQuad("far", 0, 1.2, 0), glbQuad("near", 1, 0.7, 1)],
+  [{ name: "Far", color: [1, 0, 0], unlit: true }, { name: "Near", color: [0, 1, 0], unlit: true }]));
+/** Two coplanar quads, red ("A") and green ("B"), unlit. */
+const coplanarQuads = () => cachedGlb("coplanar", () => glbUrl(
+  [glbQuad("a", 0, 1.2, 0), glbQuad("b", 1, 1.2, 0)],
+  [{ name: "A", color: [1, 0, 0], unlit: true }, { name: "B", color: [0, 1, 0], unlit: true }]));
+const litBall = () => cachedGlb("ball", () => glbUrl([glbSphere("ball", 0)], [{ name: "Ball", color: [1, 0, 0], unlit: false }]));
+/** The model in authored units at the origin, in the scene of the other cases. */
+const modelScene = (url: string, id: string, options: AuraModelOptions, lit = false): AuraSceneBuilder => {
+  const node = model(model.unverifiedUrl(url, { id, format: "glb", bounds: [1.6, 1.6, 1.6] }), { name: id, scaleMode: "world", ...options });
+  const builder = base().add(node);
+  return lit ? builder.add(environments.none()).add(lights.directional({ name: "key", color: "#ffffff", intensity: 3 }).position(3, 2, 4)) : builder;
 };
 
 /** The colours of the tone-curve cases, and the unlit box they are drawn on (its front face fills the middle). */
@@ -229,6 +320,24 @@ const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuil
     .add(quad("far-toon", material.toon({ color: "#ff0000", shadowColor: "#ff0000", depthFunc: "always" }), 0, 1.2, { renderOrder: 2 })) },
   // colorWrite on the depth preview: the grey preview loses its red channel.
   { id: "builder-depth-color-write-no-red", build: () => base().add(quad("preview", material.depth({ near: 0.1, far: 10, colorWrite: [false, true, true, true] }), 0, 1.6)) }
+  ,
+  // Imported models. Control: the nearer green quad covers the middle of the far red quad.
+  { id: "model-control", settle: true, build: () => modelScene(stackedQuads(), "stacked-control", {}) },
+  // depthFunc "never" on the material named "Near": that quad is never drawn, the far one shows.
+  { id: "model-named-depth-func-never", settle: true, build: () => modelScene(stackedQuads(), "stacked-never", { materialOverrides: [{ target: "Near", depthFunc: "never" }] }) },
+  // side "back" on "Near": its front faces are culled, so it disappears from this side.
+  { id: "model-named-side-back", settle: true, build: () => modelScene(stackedQuads(), "stacked-side", { materialOverrides: [{ target: "Near", side: "back" }] }) },
+  // colorWrite on "Near" only: the green quad writes no green, so the middle is black; the far quad is untouched.
+  { id: "model-named-color-write", settle: true, build: () => modelScene(stackedQuads(), "stacked-mask", { materialOverrides: [{ target: "Near", colorWrite: [true, false, true, true] }] }) },
+  // colorWrite on the whole model through `material`: neither quad writes red.
+  { id: "model-all-color-write", settle: true, build: () => modelScene(stackedQuads(), "stacked-all", { material: material.pbr({ colorWrite: [false, true, true, true] }) }) },
+  // polygonOffset decides between two coplanar materials whichever is drawn first: pull "A" and red wins everywhere,
+  // pull "B" and green wins everywhere.
+  { id: "model-polygon-offset-a", settle: true, build: () => modelScene(coplanarQuads(), "coplanar-a", { materialOverrides: [{ target: "A", polygonOffset: { factor: -4, units: -4096 } }] }) },
+  { id: "model-polygon-offset-b", settle: true, build: () => modelScene(coplanarQuads(), "coplanar-b", { materialOverrides: [{ target: "B", polygonOffset: { factor: -4, units: -4096 } }] }) },
+  // flatShading on a loaded material: the coarse sphere shows its facets.
+  { id: "model-shading-smooth", settle: true, build: () => modelScene(litBall(), "ball-smooth", {}, true) },
+  { id: "model-shading-flat", settle: true, build: () => modelScene(litBall(), "ball-flat", { materialOverrides: [{ flatShading: true }] }, true) }
 ];
 
 /** The builder names of the `builder-*` cases, read by the spec through the result. */
