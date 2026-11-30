@@ -36,8 +36,6 @@ export const TSL_BUILTIN_TYPES: Readonly<Record<TslBuiltinName, TslType>> = {
   frontFacing: "bool"
 };
 
-/** Built-ins that exist per fragment only (window position, facing). */
-export const TSL_FRAGMENT_ONLY_BUILTINS: ReadonlySet<TslBuiltinName> = new Set(["screenCoordinate", "frontFacing"]);
 
 export type TslUnaryOp =
   | "sin" | "cos" | "tan" | "abs" | "sign" | "sqrt" | "exp" | "log" | "fract" | "floor" | "ceil"
@@ -144,28 +142,181 @@ export class TslNode {
   mix(other: TslInput, t: TslInput): TslNode { return op("mix", this, other, t); }
   clamp(lo: TslInput = 0, hi: TslInput = 1): TslNode { return op("clamp", this, lo, hi); }
   smoothstep(edge0: TslInput, edge1: TslInput): TslNode { return op("smoothstep", edge0, edge1, this); }
+  /**
+   * Arc sine in radians, for a value in -1..1.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.asin();
+   */
   asin(): TslNode { return op("asin", this); }
+  /**
+   * Arc cosine in radians, for a value in -1..1.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.acos();
+   */
   acos(): TslNode { return op("acos", this); }
+  /**
+   * Arc tangent in radians.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.atan();
+   */
   atan(): TslNode { return op("atan", this); }
+  /**
+   * Hyperbolic sine.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.sinh();
+   */
   sinh(): TslNode { return op("sinh", this); }
+  /**
+   * Hyperbolic cosine.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.cosh();
+   */
   cosh(): TslNode { return op("cosh", this); }
+  /**
+   * Hyperbolic tangent.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.tanh();
+   */
   tanh(): TslNode { return op("tanh", this); }
+  /**
+   * 2 raised to this value.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.exp2();
+   */
   exp2(): TslNode { return op("exp2", this); }
+  /**
+   * Base 2 logarithm, for a value above 0.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.add(1).log2();
+   */
   log2(): TslNode { return op("log2", this); }
+  /**
+   * 1 / sqrt(x), for a value above 0.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.add(1).inverseSqrt();
+   */
   inverseSqrt(): TslNode { return op("inverseSqrt", this); }
+  /**
+   * The integer part, rounding toward zero.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.mul(4).trunc();
+   */
   trunc(): TslNode { return op("trunc", this); }
+  /**
+   * The nearest integer; a value exactly halfway goes to the even neighbour.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.mul(4).round();
+   */
   round(): TslNode { return op("round", this); }
+  /**
+   * Radians to degrees.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.degrees();
+   */
   degrees(): TslNode { return op("degrees", this); }
+  /**
+   * Degrees to radians.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.mul(90).radians();
+   */
   radians(): TslNode { return op("radians", this); }
+  /**
+   * Change per pixel to the right. Fragment stage only.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.dFdx();
+   */
   dFdx(): TslNode { return op("dFdx", this); }
+  /**
+   * Change per pixel upward on screen. Fragment stage only.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().y.dFdy();
+   */
   dFdy(): TslNode { return op("dFdy", this); }
+  /**
+   * |dFdx| + |dFdy|: the change across one pixel. Fragment stage only.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.uv().x.fwidth();
+   */
   fwidth(): TslNode { return op("fwidth", this); }
+  /**
+   * This incident vector reflected about a unit normal.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.positionWorld.sub(tsl.cameraPosition).normalize().reflect(tsl.normalWorld);
+   */
   reflect(normal: TslInput): TslNode { return op("reflect", this, normal); }
+  /**
+   * This unit incident vector refracted through a unit normal for the ratio of indices of refraction `eta`.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.positionWorld.sub(tsl.cameraPosition).normalize().refract(tsl.normalWorld, 1 / 1.5);
+   */
   refract(normal: TslInput, eta: TslInput): TslNode { return op("refract", this, normal, eta); }
+  /**
+   * The transpose of this matrix.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.mat3(tsl.cameraViewMatrix).transpose();
+   */
   transpose(): TslNode { return op("transpose", this); }
+  /**
+   * The determinant of this matrix.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.mat3(tsl.modelWorldMatrix).determinant();
+   */
   determinant(): TslNode { return op("determinant", this); }
+  /**
+   * The inverse of this matrix.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.modelWorldMatrix.inverse();
+   */
   inverse(): TslNode { return op("inverse", this); }
-  /** Evaluate this node per vertex and interpolate it for the fragment stage. */
+  /**
+   * Evaluates this node once per vertex and interpolates the result for the fragment stage.
+   * @example
+   * import { tsl } from "@aura3d/engine";
+   *
+   * tsl.positionLocal.x.mul(4).sin().toVarying();
+   */
   toVarying(): TslNode { return varyingNode(this); }
   /** Local variable declaration (valid only inside `Fn`). */
   toVar(): TslNode {

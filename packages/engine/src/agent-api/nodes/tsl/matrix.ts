@@ -76,8 +76,3 @@ export function matrixInverse(m: readonly number[], n: number): number[] {
   }
   return out;
 }
-
-/** The upper-left 3 x 3 of a 4 x 4 matrix. */
-export function matrixUpperLeft3(m: readonly number[]): number[] {
-  return [m[0]!, m[1]!, m[2]!, m[4]!, m[5]!, m[6]!, m[8]!, m[9]!, m[10]!];
-}

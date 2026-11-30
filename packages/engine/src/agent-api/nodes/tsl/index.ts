@@ -142,7 +142,13 @@ const tslCore = {
   normalWorld: builtin("normalWorld"),
   time: builtin("time"),
   cameraPosition: builtin("cameraPosition"),
-  /** `uv(index)`: the geometry's first UV set, or the second with `uv(1)`. */
+  /**
+   * `uv(index)`: the geometry's first UV set, or the second with `uv(1)`.
+   * @example
+   * import { material, tsl } from "@aura3d/engine";
+   *
+   * material.node({ colorNode: tsl.vec3(tsl.uv(), tsl.uv(1).x) });
+   */
   uv: tslUv,
   uniform,
   uniformArray,
