@@ -25,10 +25,10 @@ export interface FontRegistry {
 
 /**
  * Loads the HUD theme fonts through the browser's `FontFace` API and adds them to the registry (normally
- * `document.fonts`). `baseUrl` is the folder your app serves the WOFF2 files from and must end with a slash; the
- * file names come from `faces` (default: every face in `HUD_FONT_FACES`). A face that fails to load is reported in
- * `failed` and does not reject. The heaviest weight of each family is registered up to weight 900, so bold HUD
- * text uses a real cut. Resolves when every load has settled.
+ * `document.fonts`). `baseUrl` is the folder your app serves the WOFF2 files from and must end with a slash; the file
+ * names come from `faces` (default: every face in `HUD_FONT_FACES`). The heaviest weight of each family is registered
+ * up to weight 900, so bold HUD text uses a real cut. Resolves when every load has settled; a face that fails to load
+ * is listed in `failed` and does not reject.
  * @example
  * ```ts
  * import { hudThemeFontFaces, registerGameFonts } from "@aura3d/engine/game";

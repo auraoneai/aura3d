@@ -10,9 +10,9 @@ export interface DampResult {
 
 /**
  * Critically damped follow (no overshoot, frame-rate independent). The value covers about 59% of the gap after
- * `smoothTime` seconds and about 95% after 2.4 times `smoothTime`. `maxSpeed` caps the speed in units per second
- * (default unlimited). Pure: returns the new value and velocity and keeps no state; a `dt` of 0 or less returns
- * the inputs unchanged. `smoothTime` below 0.0001 s is raised to that.
+ * `smoothTime` seconds and about 95% after 2.4 times `smoothTime`; a `smoothTime` below 0.0001 s is raised to that.
+ * `maxSpeed` caps the speed in units per second (default unlimited). Pure: returns the new value and velocity and
+ * keeps no state; a `dt` of 0 or less returns the inputs unchanged.
  * @example
  * ```ts
  * import { smoothDamp } from "@aura3d/engine/game";

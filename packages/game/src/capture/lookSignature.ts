@@ -139,10 +139,10 @@ function assertSecureContext(): void {
 }
 
 /**
- * SHA-256 of the canonical manifest, lowercase hex.
- * 64 hexadecimal characters. Use it to prove two builds render the same look, or to detect that a change altered
- * it. Accepts a source, a manifest, or anything with `lookSource()` such as a game. Throws
- * `AURA_LOOK_SIGNATURE_INSECURE` where `crypto.subtle` is missing (a page not served over HTTPS or localhost).
+ * SHA-256 of the canonical manifest, lowercase hex. It is 64 characters long and identical for sources with the same
+ * manifest, so use it to check that a change did not alter the look. Accepts a source, a manifest, or anything with
+ * `lookSource()` such as a game. Throws `AURA_LOOK_SIGNATURE_INSECURE` where `crypto.subtle` is missing (a page not
+ * served over HTTPS or localhost).
  * @example
  * ```ts
  * import { lookSignature } from "@aura3d/engine/game/capture";

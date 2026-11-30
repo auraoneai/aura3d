@@ -92,10 +92,10 @@ function snapTest<S>(snap: SnapshotSnap<S> | undefined): ((a: S, b: S) => boolea
 }
 
 /**
- * Draw a fixed-step simulation between its last two steps, so a 60 Hz sim advances on every frame of a 120 or
- * 144 Hz display. Same `afterStep` / `reset` / `present(loop, live)` calls as `createFixedStepPresenter`, plus a snap
- * rule kept out of the blend and an allocation-free pooled mode. Replays and `stepFrames` are untouched: only the
- * drawn state is blended. Takes one snapshot when created. Throws a `RangeError` for a negative `snap.distance`.
+ * Draw a fixed-step simulation between its last two steps, so a 60 Hz sim advances on every frame of a 120 or 144 Hz
+ * display. Same `afterStep` / `reset` / `present(loop, live)` calls as `createFixedStepPresenter`, plus a snap rule
+ * kept out of the blend and an allocation-free pooled mode. Replays and `stepFrames` are untouched: only the drawn
+ * state is blended. It takes one snapshot when created and throws a `RangeError` for a negative `snap.distance`.
  *
  * @example
  * ```ts

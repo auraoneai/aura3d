@@ -78,11 +78,10 @@ export interface MenuHandle extends ShellScreen {
 }
 
 /**
- * Build a modal menu panel. `items` render as buttons with roving tabindex
- * (first item tabindex=0, others -1). Focus bookkeeping is DOM-light so the
- * fake-DOM tests can assert the same behavior the browser gets.
- * The element is created hidden and unattached: append `menu.el` yourself. Arrow keys, Home, End and Tab move the
- * focus and wrap; Enter and Space run the focused item.
+ * Build a modal menu panel. `items` render as buttons with roving tabindex (first item tabindex=0, others -1). Focus
+ * bookkeeping is DOM-light so the fake-DOM tests can assert the same behavior the browser gets. The element is
+ * created hidden and unattached, so append `menu.el` yourself; arrow keys, Home, End and Tab move the focus and wrap,
+ * and Enter and Space run the focused item.
  * @example
  * ```ts
  * import { createMenu, type HudDocument } from "@aura3d/engine/game";

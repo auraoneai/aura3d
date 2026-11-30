@@ -213,10 +213,10 @@ function adaptControlRect(
 
 /**
  * Adds on-screen buttons and sticks for touch devices and turns touches into game actions through
- * `input.setAction(action, held)`: the same actions the keyboard drives. Only controls named in `bindings` are
- * drawn. They appear at mount on a coarse pointer, or on the first touch anywhere, unless `show` or `visible`
- * forces it. A stick direction counts as held past 35% deflection; call `update()` every frame so sticks are read.
- * Held actions are released when the page loses focus. `createGame({ touch })` mounts and updates this for you.
+ * `input.setAction(action, held)`: the same actions the keyboard drives. Only controls named in `bindings` are drawn;
+ * they appear at mount on a coarse pointer, or on the first touch anywhere, unless `show` or `visible` forces it. A
+ * stick direction counts as held past 35% deflection, so call `update()` every frame to read the sticks; held actions
+ * are released when the page loses focus. `createGame({ touch })` mounts and updates this for you.
  * @example
  * ```ts
  * import { mountTouchControls, type HudDocument, type HudElement, type TouchInputSink } from "@aura3d/engine/game";

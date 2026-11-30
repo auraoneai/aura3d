@@ -49,12 +49,12 @@ export const C24_GAME_SLOT = defineContractSlot<typeof stubCreateGame>(
 C24_GAME_SLOT.provide(createGameImpl as typeof stubCreateGame);
 
 /**
- * Creates a whole game on a canvas or container: the 3D app, a session (state, pause, time scale, hit-stop), a
- * HUD, touch controls, sound, particles and juice, plus the test beacon. It mounts the scene and builds its DOM at
- * once and returns synchronously. Call `game.start()` to begin and await `game.ready()` to know the first drawn
- * frame is on screen (the session is then `playing`); drive your logic from `game.app.onFrame`. Call
- * `game.dispose()` when leaving. Passing `qualityRebuild: { flags: ["-game"] }` (or `?a3d-qr=-game`) opts out and
- * makes this throw `CREATE_GAME_ROOT_UNAVAILABLE_V1`.
+ * Creates a whole game on a canvas or container: the 3D app, a session (state, pause, time scale, hit-stop), a HUD,
+ * touch controls, sound, particles and juice, plus the test beacon. It mounts the scene and builds its DOM at once
+ * and returns synchronously. Call `game.start()`, await `game.ready()` to know the first drawn frame is on screen
+ * (the session is then `playing`), drive your logic from `game.app.onFrame`, and call `game.dispose()` when leaving.
+ * Passing `qualityRebuild: { flags: ["-game"] }` (or `?a3d-qr=-game`) opts out and makes this throw
+ * `CREATE_GAME_ROOT_UNAVAILABLE_V1`.
  * @example
  * ```ts
  * import { primitives, scene } from "@aura3d/engine";

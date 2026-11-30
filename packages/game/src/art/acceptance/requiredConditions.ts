@@ -198,10 +198,11 @@ function evaluateAst(ast: Ast, scope: Readonly<Record<string, unknown>>): unknow
 }
 
 /**
- * Evaluates `expr` against `scope`. Never throws: every failure is a reasoned result.
- * The expression language is small on purpose: property paths (`hud.score`), number, string and boolean literals,
- * `===`, `!==`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!` and parentheses. No function calls and no `==`. Both sides
- * of `&&` and `||` are always evaluated, so a path missing on either side reports `unknown-path`.
+ * Evaluates `expr` against `scope` and reports a failure as a result with a reason; the only thing that can throw is
+ * a getter inside `scope`. The expression language is small on purpose: property paths (`hud.score`), number, string
+ * and boolean literals, `===`, `!==`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `!` and parentheses, with no function calls
+ * and no `==`. Both sides of `&&` and `||` are always evaluated, so a path missing on either side reports
+ * `unknown-path`.
  * @example
  * ```ts
  * import { evaluateRequiredCondition } from "@aura3d/engine/game/art";

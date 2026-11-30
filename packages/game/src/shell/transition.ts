@@ -30,6 +30,7 @@ export interface TransitionDriver {
   setOverlay(opacity: number, ms: number, color?: string): void;
   /** Resolves when the runtime presents the next frame. */
   firstPresentedFrame(options?: TransitionWaitOptions): Promise<void>;
+  /** Wait `ms` milliseconds. Reject when `options.signal` aborts, so a cancelled transition does not leave a timer behind. */
   sleep(ms: number, options?: TransitionWaitOptions): Promise<void>;
 }
 

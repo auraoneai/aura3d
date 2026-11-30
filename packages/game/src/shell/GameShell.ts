@@ -102,6 +102,7 @@ export interface GameShellDeps {
   readonly pauseKeys?: readonly string[];
   readonly schedule?: HudScheduler;
   readonly now?: () => number;
+  /** Timer used for the minimum loading time and the context-lost screen's Reload delay. Default `setTimeout`. */
   readonly setTimer?: (cb: () => void, ms: number) => { cancel(): void };
 }
 
@@ -134,6 +135,7 @@ export interface GameShell {
   keydown(ev: MenuKeyEvent): boolean;
   /** Called by wiring on device lost/restored. */
   deviceLost(): void;
+  /** Leave `context-lost` for `paused`; the player resumes from there. */
   deviceRestored(): void;
   /** session 'context-lost' menu element (for `wireContextLoss`). */
   readonly contextLostScreen: ReturnType<typeof createContextLostScreen>;

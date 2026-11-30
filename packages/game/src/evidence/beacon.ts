@@ -218,8 +218,9 @@ const FRAME_REFRESH_MS = 250; // <= 4 Hz
  * Publishes `window.__AURA3D_GAME__`: a small frozen object (`route`, `state`, `frame`, `firstFrameAt`,
  * `sessionStartedAt`) that test tools read to know a game is running; a page is ready when its `state` is
  * `"playing"`. The object is replaced, never mutated: on `refresh()`, on `publishEvidence()` and about four times a
- * second while the frame counter moves. `dispose()` stops the timer and restores whatever the global held before.
- * Outside a browser it does nothing. `createGame` installs one for you; use this for a route that has no game session.
+ * second while the frame counter moves. `dispose()` stops the timer and restores whatever the global held before;
+ * outside a browser the whole call does nothing. `createGame` installs one for you; use this for a route that has no
+ * game session.
  * @example
  * ```ts
  * import { installGameBeacon } from "@aura3d/engine/game";

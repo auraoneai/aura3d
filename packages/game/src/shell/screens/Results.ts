@@ -14,6 +14,7 @@ export interface ResultsFieldSpec {
 
 /** What the results screen shows: its rows, an optional best-score rule and its buttons. */
 export interface ResultsSpec {
+  /** The rows to show, in order. A field with no value in the results is skipped. */
   readonly fields: readonly ResultsFieldSpec[];
   /**
    * Track a personal best: `key` is the field id to compare and `compare` says whether higher (`"max"`) or lower
