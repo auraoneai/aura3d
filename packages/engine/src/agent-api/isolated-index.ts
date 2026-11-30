@@ -306,3 +306,4 @@ export { computeCameraClearance } from "./camera/clearance.js";
 export type { AuraCameraClearanceBox, AuraCameraClearanceCircle, AuraCameraClearanceMode, AuraCameraClearanceObstacle, AuraCameraClearanceOptions, AuraCameraClearanceResult, AuraCameraClearanceVerticalExtent } from "./camera/clearance.js";
 export type { AuraGodRaysLightSource, AuraGodRaysOptions, AuraVolumetricBeamOptions } from "./nodes/effects.visual.js";
 export type { AuraCausticsMaterialOptions, AuraLightBeamMaterialOptions, AuraStrataMaterialOptions, AuraStrataSlopeOptions } from "./nodes/material.visual.js";
+export type { AuraClassicMaterialOptions, AuraClassicTexCoords, AuraClassicTexture, AuraClassicToonOptions, AuraLambertMaterialOptions, AuraPhongMaterialOptions, AuraShaderHook, AuraShaderHookChunk, AuraShaderHookSource, AuraShaderHookStages } from "./nodes/material.classic.js";
