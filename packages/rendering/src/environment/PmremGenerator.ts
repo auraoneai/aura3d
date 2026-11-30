@@ -32,6 +32,23 @@ export interface PmremCubeSource {
   readonly faces: readonly Float32Array[];
 }
 
+/**
+ * Options for one prefilter run, or the defaults given to `createPmremGenerator`: the cube face size,
+ * the number of samples per texel and a label for the resulting textures.
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremOptions } from "@aura3d/engine/renderer";
+ *
+ * const quality: PmremOptions = { faceSize: 128, samples: 128, label: "studio" };
+ * const pmrem = createPmremGenerator(quality);
+ * const sky = new Float32Array(16 * 8 * 3).fill(0.5);
+ * const environment = pmrem.fromEquirectangular({ width: 16, height: 8, data: sky });
+ * console.log(environment.faceSize); // 128
+ * environment.dispose();
+ * ```
+ */
 export interface PmremOptions {
   /** Edge of mip 0 in texels (64, 128, 256, 512 or 1024). Defaults to 256 for an equirect, the source size for a cube, 128 for a scene. */
   readonly faceSize?: PmremFaceSize;
@@ -40,6 +57,21 @@ export interface PmremOptions {
   readonly label?: string;
 }
 
+/**
+ * Options of `PmremGenerator.fromScene` and `fromSceneAsync`: the `PmremOptions` plus where the six-face
+ * capture is taken from. `near` defaults to 0.05 and `far` to 100, in world units.
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremSceneOptions, Renderer, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * async function captureRoom(renderer: Renderer, room: RenderSource) {
+ *   const options: PmremSceneOptions = { position: [0, 1.5, 0], near: 0.1, far: 30, faceSize: 128 };
+ *   return createPmremGenerator().fromSceneAsync(renderer, room, options); // dispose() the result when done
+ * }
+ * ```
+ */
 export interface PmremSceneOptions extends PmremOptions {
   /** World position of the capture (default the origin). */
   readonly position?: readonly [number, number, number];
