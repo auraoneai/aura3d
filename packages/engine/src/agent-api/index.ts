@@ -399,7 +399,7 @@ export { lights } from "./nodes/lights.js";
 export { looks } from "./looks/looks.js";
 export { material } from "./nodes/material.js";
 export type { AuraMatcapMaterialOptions, AuraDepthPreviewMaterialOptions, AuraDistanceMaterialOptions, AuraShadowMaterialOptions } from "./nodes/material.js";
-// SH-01 / L1-11: TSL-subset node graph (`tsl.*`, `material.node`); GLSL only.
+// SH-01 / L1-11: TSL-subset node graph (`tsl.*`, `material.node`); lowers to GLSL and WGSL.
 export { tsl } from "./nodes/tsl/index.js";
 export type { TslCompileResult, TslEvalContext, TslInput, TslMaterialNodeOptions, TslType, TslUniformKind, TslUniformOptions } from "./nodes/tsl/index.js";
 export { particles } from "./nodes/particles.js";

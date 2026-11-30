@@ -1,7 +1,8 @@
 /**
  * SH-01 / L1-11 — public TSL-subset surface: `tsl.*` node factories and
- * `material.node(...)` (see `emit.ts`). GLSL only; three.js TSL names outside
- * the subset throw `tsl-unsupported-node` instead of resolving to `undefined`.
+ * `material.node(...)` (see `emit.ts`). One tree lowers to GLSL 300 es (WebGL2)
+ * and to WGSL (WebGPU, `emitWgsl.ts`); three.js TSL names outside the subset
+ * throw `tsl-unsupported-node` instead of resolving to `undefined`.
  */
 
 import type { AuraMaterialSpec } from "../types.js";
@@ -166,7 +167,7 @@ const tslCore = {
   Fn,
   If,
   Loop,
-  /** `tsl.compile(options)`: the generated GLSL, uniform list and `material.custom` spec for a node material. */
+  /** `tsl.compile(options)`: the generated GLSL and WGSL, uniform list and `material.custom` spec for a node material. */
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */
   evaluate: evaluateTsl,
@@ -189,7 +190,7 @@ export const tsl: typeof tslCore = new Proxy(tslCore, {
   }
 });
 
-/** `material.node({ colorNode, emissiveNode, opacityNode, positionNode, ... })` → a `material.custom` spec. */
+/** `material.node({ colorNode, emissiveNode, opacityNode, positionNode, ... })` → a `material.custom` spec with paired GLSL and WGSL stages. */
 export function materialNode(options: TslMaterialNodeOptions): AuraMaterialSpec {
   const { spec } = compileTslMaterial(options);
   assertAuraCustomMaterialSpec(spec, "material.node");

@@ -786,6 +786,25 @@ fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
 }
 `;
 
+/**
+ * r187 parity (s12): the default vertex stage with the raster depth remap every built-in WebGPU program applies (GL clip
+ * z in [-w, w] to WebGPU's [0, w]; passed through on zero-to-one reversed frames). `DEFAULT_WGSL_VERTEX` writes GL clip
+ * z unchanged, so a material on it sorts wrongly against other geometry on WebGPU. That stage is kept as it is for
+ * hand-authored `material.custom` specs, whose output must not change; node materials (`material.node`) use this one.
+ * It moves x, y and w exactly as the default does, so it keeps the position-only query certificate.
+ *
+ * @example
+ * const spec = { glsl: { fragment }, wgsl: { vertex: DEPTH_REMAPPED_WGSL_VERTEX, fragment: wgslFragment } };
+ */
+export const DEPTH_REMAPPED_WGSL_VERTEX = `${WGSL_MARKER}
+override a3dZeroToOneProjection: bool = false;
+@vertex
+fn vs_main(@location(0) position: vec3f) -> @builtin(position) vec4f {
+  let clip = aura.u_modelViewProjection * vec4f(position, 1.0);
+  return vec4f(clip.xy, select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection), clip.w);
+}
+`;
+
 function wgslStage(source: string | undefined, fallback: string, patch: Readonly<Record<string, string>> | undefined): string {
   const expanded = source === undefined ? fallback : expandWgslIncludes(source, patch);
   return expanded.includes(WGSL_MARKER) ? expanded : `${WGSL_MARKER}\n${expanded}`;
@@ -1007,7 +1026,7 @@ function positionOnlyProgram(spec: AuraCustomMaterialSpec, vertexSource: string,
   if (!POSITION_ONLY_VERTEX.test(vertexSource) || Object.keys(spec.defines ?? {}).length || Object.keys(spec.patch ?? {}).length
     || graphDepthOf(spec) || graphSkinningOf(spec) || graphStorageOf(spec)
     || uniforms.some((uniform) => POSITION_PROGRAM_IDENTIFIERS.has(uniform.publicName))
-    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX)) return false;
+    || (sources.wgsl !== undefined && sources.wgsl.vertex !== DEFAULT_WGSL_VERTEX && sources.wgsl.vertex !== DEPTH_REMAPPED_WGSL_VERTEX)) return false;
   // No authored directives/includes are admitted. Reconstruct the exact
   // preprocessor output and adapter-owned prelude; an injected define, patch,
   // or unexpected lowering cannot inherit the certificate.
