@@ -5,7 +5,7 @@
  * language specifications.
  */
 
-import { TslNode, constNode, isVec, op, tslError, toNode, type TslInput, type TslOpName } from "./ir.js";
+import { TslNode, constNode, dimOf, isVec, op, tslError, toNode, type TslInput, type TslOpName } from "./ir.js";
 
 const unary = (name: TslOpName) => (x: TslInput): TslNode => op(name, x);
 const binary = (name: TslOpName) => (a: TslInput, b: TslInput): TslNode => op(name, a, b);
@@ -397,7 +397,11 @@ export const tslMath = {
     if (isVec(left.type) !== isVec(right.type) || (isVec(left.type) && left.type !== right.type)) {
       tslError("tsl-type-mismatch", `equals() compares two values of one type (got ${left.type} and ${right.type})`);
     }
-    return op("equal", left, right);
+    if (!isVec(left.type)) return op("equal", left, right);
+    // Compared one component at a time and joined with `and`, so the CPU value, the folded constant and both shader
+    // languages agree for vectors.
+    const components = (["x", "y", "z", "w"] as const).slice(0, dimOf(left.type));
+    return components.map((key) => op("equal", left[key], right[key])).reduce((all, next) => op("and", all, next));
   },
   /**
    * `mix` with the blend factor first, for chaining from the factor: mixElement(t, a, b) is mix(a, b, t).
