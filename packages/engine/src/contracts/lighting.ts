@@ -41,7 +41,23 @@ export interface AuraClusteredLightingOptions {
 }
 
 export type AuraLightingModel = "physical" | "legacy-3.0";
-export interface AuraLightingOptions { readonly model?: AuraLightingModel; readonly autoSunShadow?: boolean; readonly quality?: AuraQualityTier | "auto"; readonly maxShadowedLights?: number; readonly clustered?: AuraClusteredLightingOptions; }
+export interface AuraLightingOptions { readonly model?: AuraLightingModel; readonly autoSunShadow?: boolean; readonly quality?: AuraQualityTier | "auto"; readonly maxShadowedLights?: number; readonly clustered?: AuraClusteredLightingOptions;
+  /**
+   * `false` renders the shadow maps once and keeps them, the counterpart of three.js
+   * `renderer.shadowMap.autoUpdate = false`: later frames draw no shadow caster until
+   * `app.lighting.requestShadowUpdate()` is called. Use it for a scene whose casters do not move. Moving a shadow light
+   * redraws the maps by itself (they would be wrong for the light's new position); moving a caster does not. A sun
+   * without a `shadow.fit` box follows the camera, so its maps are also redrawn whenever the camera moves; give the sun
+   * a `fit` box to keep them while the camera orbits. Default `true` (redraw every frame). Change it later with
+   * `app.lighting.setShadowAutoUpdate`.
+   *
+   * @example
+   * const app = createAuraApp(canvas, { lighting: { shadowAutoUpdate: false }, scene: staticScene });
+   * door.setPosition(2, 0, 0);          // the door's shadow stays where it was
+   * app.lighting.requestShadowUpdate(); // the next frame redraws the shadow maps once
+   */
+  readonly shadowAutoUpdate?: boolean;
+}
 // AuraCreateAppOptions.lighting?: AuraLightingOptions    (PR 0a)
 export interface AuraShadowOptions {
   readonly intensity?: number;
@@ -132,6 +148,15 @@ export interface AuraLightingDiagnostics {
    * caster also has a `local-<i>` row in `shadows`.
    */
   readonly localShadowLights: number;
+  /**
+   * Shadow map update counters of the renderer since it first drew shadows: `autoUpdate` is the mode of the last
+   * shadowed frame, `renders` the frames that drew the shadow maps and `reuses` the frames that kept the maps of an
+   * earlier frame and drew no caster (`lighting.shadowAutoUpdate: false`). Absent before the first shadowed frame.
+   *
+   * @example
+   * const { renders, reuses } = app.lighting.diagnostics().shadowUpdates ?? { renders: 0, reuses: 0 };
+   */
+  readonly shadowUpdates?: { readonly autoUpdate: boolean; readonly renders: number; readonly reuses: number };
 }
 /** GU47 E-B: options of `app.lighting.setEnvironment`. */
 export interface AuraEnvironmentSwapOptions {
@@ -220,6 +245,23 @@ export interface AuraLightingRuntime {
    */
   attachLightmap(nodeName: string, lightmap: NativeBakedLightmapRenderData, options: AuraLightmapAttachmentOptions): () => void;
   diagnostics(): AuraLightingDiagnostics;
+  /**
+   * Turns per-frame shadow map updates on or off, the counterpart of three.js `renderer.shadowMap.autoUpdate`. With
+   * `false` the next frame draws the shadow maps and later frames keep them (see `lighting.shadowAutoUpdate`).
+   *
+   * @example
+   * app.lighting.setShadowAutoUpdate(false); // the level is built: stop redrawing its shadows
+   */
+  setShadowAutoUpdate(enabled: boolean): void;
+  /**
+   * Redraws the shadow maps once on the next frame, the counterpart of three.js
+   * `renderer.shadowMap.needsUpdate = true`. Call it after moving a caster or a light while updates are off.
+   *
+   * @example
+   * crate.setPosition(4, 0, 2);
+   * app.lighting.requestShadowUpdate();
+   */
+  requestShadowUpdate(): void;
 }
 // AuraApp.lighting: AuraLightingRuntime   (via C-38)
 // decals.blobShadow({ name?, position?, footprint?, opacity?, color? }); shadows.contact stays as deprecated alias
@@ -248,6 +290,10 @@ export class StubLightingRuntime implements AuraLightingRuntime {
     if (opts?.intensity !== undefined) this.intensity = opts.intensity;
     if (opts?.rotationDeg !== undefined) this.rotation = (opts.rotationDeg * Math.PI) / 180;
   }
+  /** Bookkeeping only here: this runtime draws no shadow map. */
+  setShadowAutoUpdate(enabled: boolean): void { this.shadowAutoUpdate = enabled; }
+  requestShadowUpdate(): void { void this.shadowAutoUpdate; }
+  private shadowAutoUpdate = true;
   diagnostics(): AuraLightingDiagnostics {
     void this.environment;
     return {

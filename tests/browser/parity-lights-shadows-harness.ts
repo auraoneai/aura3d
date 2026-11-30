@@ -75,7 +75,9 @@ async function mount(backend: Backend, nodes: readonly unknown[], options: { rea
           errors: (diagnostics.errors ?? []).length,
           shadowRows: lighting?.shadows.length ?? -1,
           localShadowLights: lighting?.localShadowLights ?? -1,
-          dropped: lighting?.droppedFeatures.length ?? -1
+          dropped: lighting?.droppedFeatures.length ?? -1,
+          shadowRenders: (lighting as { shadowUpdates?: { renders: number } } | undefined)?.shadowUpdates?.renders ?? 0,
+          shadowReuses: (lighting as { shadowUpdates?: { reuses: number } } | undefined)?.shadowUpdates?.reuses ?? 0
         }
       };
     },
@@ -127,6 +129,58 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       none: await run(false, false, perLight),
       budget: await run(true, true)
     };
+  }
+  ,
+  /**
+   * Shadow auto update off: the caster moves and its shadow stays, and the frames draw no shadow caster, until an
+   * update is requested. `seeded` starts the same way from `lighting.shadowAutoUpdate: false`.
+   */
+  async autoUpdate(backend) {
+    const nodes = () => [
+      lights.directional({ name: "sun", position: [0, 8, 0.01], target: [0, 0, 0], intensity: 2, shadow: { fit: { center: [0, 0, 0], extent: 8, depth: 30 }, mapSize: 1024 } }),
+      floor(),
+      (primitives.box({ name: "blocker", size: [1.5, 0.5, 1.5], material: white(), castShadow: true }).position(-3, 2.5, 0) as Node).runtime({ id: "blocker" })
+    ];
+    type Lighting = { setShadowAutoUpdate(enabled: boolean): void; requestShadowUpdate(): void };
+    const session = await mount(backend, nodes());
+    const seeded = await mount(backend, nodes(), { lighting: { shadowAutoUpdate: false } });
+    try {
+      const lighting = (session.app as unknown as { lighting: Lighting }).lighting;
+      const blocker = session.app.nodes.require("blocker");
+      const live = await session.shot();
+      lighting.setShadowAutoUpdate(false);
+      const frozenStart = await session.shot();
+      blocker.setPosition!(3, 2.5, 0);
+      const frozenMoved = await session.shot();
+      lighting.requestShadowUpdate();
+      const requested = await session.shot(1);
+      const afterRequest = await session.shot();
+      lighting.setShadowAutoUpdate(true);
+      blocker.setPosition!(0, 2.5, 3);
+      const liveAgain = await session.shot();
+      const seededStart = await seeded.shot();
+      seeded.app.nodes.require("blocker").setPosition!(3, 2.5, 0);
+      const seededMoved = await seeded.shot();
+      // A point light's cube block is kept the same way.
+      const lamp = await mount(backend, [
+        lights.point({ name: "lamp", position: [-3, 3, 0], intensity: 30, distance: 20, shadow: true }),
+        floor(),
+        (primitives.box({ name: "post", size: [0.6, 2, 0.6], material: white(), castShadow: true }).position(0, 1, 0) as Node).runtime({ id: "post" })
+      ], { lighting: { maxShadowedLights: 2 } });
+      try {
+        const lampLive = await lamp.shot();
+        (lamp.app as unknown as { lighting: Lighting }).lighting.setShadowAutoUpdate(false);
+        await lamp.shot();
+        lamp.app.nodes.require("post").setPosition!(0, 1, 3);
+        const lampFrozen = await lamp.shot();
+        return { live, frozenStart, frozenMoved, requested, afterRequest, liveAgain, seededStart, seededMoved, lampLive, lampFrozen };
+      } finally {
+        lamp.dispose();
+      }
+    } finally {
+      session.dispose();
+      seeded.dispose();
+    }
   }
 };
 

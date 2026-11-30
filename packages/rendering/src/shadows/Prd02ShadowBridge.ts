@@ -42,6 +42,7 @@ import { sceneFromSource } from "../renderer/RenderShared";
 import { Prd02ShadowSystem, type Prd02ShadowFrameUniforms, type ShadowSystemConfigInput, type ShadowSystemLocalLight } from "./ShadowSystem";
 import { cameraDepthOf, clipRangeFromViewProjection, type CascadeFitterCameraDepth } from "./DirectionalCascadeFitter";
 import { runtimeQualityDeviceStateFor } from "../quality/RuntimeQualityGovernor";
+import { frozenShadowKey, recordShadowRender, reusableShadowFrame, shadowUpdateRequestOf, shadowUpdateStats, type ShadowUpdateStats } from "./ShadowUpdatePolicy";
 
 /** Uniform the `a3d_prd02_shadow_lookup` chunk declares (C-11); marks a lookup consumer. */
 export const PRD02_SHADOW_LOOKUP_UNIFORM = "u_prd02CascadeCompare0";
@@ -293,6 +294,11 @@ export function prd02ShadowDepthProbe(device: RenderDevice | null = lastBridgeDe
 
 
 
+/** Shadow map draws and reuses of `device` (default: the last bridged device); null before its first shadowed frame. */
+export function prd02ShadowUpdateStats(device: RenderDevice | null = lastBridgeDevice): ShadowUpdateStats | null {
+  return shadowUpdateStats(device);
+}
+
 /** Consume (and clear) the bridged frame for `device`, if the bridge ran this frame. */
 export function takePrd02BridgedShadowFrame(device: RenderDevice): Prd02BridgedShadowFrame | null {
   const frame = bridgedFrames.get(device) ?? null;
@@ -444,7 +450,30 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   const eye = input.cameraPosition ?? input.frameCamera?.eye ?? observed?.camera?.position
     ?? (cameraWorld ? [cameraWorld[12], cameraWorld[13], cameraWorld[14]] as const : undefined);
   const viewMatrix = input.frameCamera?.viewMatrix;
-  const cascadeUse = (input.device as { skipUnusedShadowCascades?: boolean }).skipUnusedShadowCascades === true
+  // `autoUpdate: false` (ShadowUpdatePolicy.ts): reuse the maps of the last rendered frame while it still matches.
+  const updateRequest = shadowUpdateRequestOf(input.source);
+  const frozenKey = updateRequest ? frozenShadowKey({
+    generation: (input.device as { readonly generation?: number }).generation,
+    mapSize: config.mapSize,
+    cascades: config.cascades,
+    maxDistance: config.maxDistance,
+    fit: config.fit,
+    sunDirection: sun,
+    cameraViewProjection: camera.viewProjectionMatrix,
+    localLights: localLights.map((light) => light.input)
+  }) : "";
+  const reused = updateRequest ? reusableShadowFrame(input.device, system, updateRequest, frozenKey) : undefined;
+  if (reused) {
+    bridgeReasons.set(input.device, "reused");
+    bridgedFrames.set(input.device, reused.frame);
+    return reused.result;
+  }
+  const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
+    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system });
+    return result;
+  };
+  // A kept frame is sampled by later frames, whose receivers may select a cascade this frame's receivers do not.
+  const cascadeUse = !updateRequest && (input.device as { skipUnusedShadowCascades?: boolean }).skipUnusedShadowCascades === true
     && (eye !== undefined || viewMatrix !== undefined) && input.receivers !== undefined && !prd02LookupConsumerExists(input.receivers)
     ? { receivers: input.receivers, camera: { ...(eye ? { eye } : {}), ...(viewMatrix ? { viewMatrix } : {}) } }
     : undefined;
@@ -467,7 +496,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   if (!sun) {
     if (!localShadows.rawTexture && !localShadows.texture) return bail("no-local-tiles");
     bridgedFrames.set(input.device, { uniforms, config, system });
-    return localOnlyShadowMap(localShadows);
+    return rendered(localOnlyShadowMap(localShadows));
   }
   const fits = system.cascadeFits();
   const maps = fits.map((fit) => {
@@ -478,9 +507,9 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
   bridgedFrames.set(input.device, { uniforms, config, system });
   const resolved = maps as { fit: (typeof fits)[number]; map: Omit<ForwardShadowMapOptions, "cascades"> }[];
   const first = resolved[0]!.map;
-  if (resolved.length === 1) return { ...first, localShadows };
+  if (resolved.length === 1) return rendered({ ...first, localShadows });
   let previousFar = 0;
-  return {
+  return rendered({
     ...first,
     cascades: resolved.map(({ fit, map }) => {
       const cascade = { index: fit.index, near: previousFar, far: fit.splitFar, shadowMap: map };
@@ -488,7 +517,7 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
       return cascade;
     }),
     localShadows
-  };
+  });
 }
 
 /** Local-tile receiver biases in tile texels (GU47 eint EB-3; tuned by the phase-2 local-shadow frames). */

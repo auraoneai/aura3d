@@ -21,7 +21,7 @@ import { cubeFaceOf, cubeFaceView, localShadowClipPlanes, planLocalShadowBlocks,
 import { buildCascadeCasterCullEntries, cullCastersPerLocalTile } from "../../../packages/rendering/src/shadows/ShadowSystem";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
 import { normalizeProgramFeatures } from "../../../packages/rendering/src/program/ProgramFeatures";
-import { createProductionRuntimeCollectedLights, resolveLocalShadowSettings, resolveMaxLocalShadowLights } from "../../../packages/engine/src/agent-api/compiler/observations";
+import { createProductionRuntimeCollectedLights, resolveLocalShadowSettings, resolveMaxLocalShadowLights, withLocalShadowLightBudget } from "../../../packages/engine/src/agent-api/compiler/observations";
 
 const FLAGS_ON = resolveQrFlags({ options: { A3D_QR_LIGHTING: true } });
 const PHYSICAL = resolveQrFlags({ options: { A3D_QR_COMPILER: true, A3D_QR_LIGHTING: true } });
@@ -204,5 +204,24 @@ describe("lighting.maxShadowedLights", () => {
     for (const bad of [0, 7, 2.5, Number.NaN, "4"]) expect(() => resolveMaxLocalShadowLights(bad)).toThrow(/MAX_SHADOWED_LIGHTS_INVALID/);
     expect(() => resolveLocalShadowSettings({ camera: { near: 5, far: 2 } })).toThrow(/SHADOW_CAMERA_INVALID/);
     expect(() => resolveLocalShadowSettings({ camera: { far: -1 } })).toThrow(/SHADOW_CAMERA_INVALID/);
+  });
+});
+
+describe("the mount passes lighting.maxShadowedLights as a scoped budget", () => {
+  const snapshot = (nodes: readonly AuraLightNode[]): AuraSceneSnapshot => ({
+    schema: "aura3d-scene-snapshot/1.0", background: "#000000", camera: { mode: "orbit", position: [0, 2, 5], target: [0, 0, 0] },
+    nodes: nodes as never, diagnostics: { enabled: false }
+  });
+  const lamps = [0, 1, 2].map((x) => ({ kind: "light", light: "point", intensity: 5, distance: 20, position: [x, 2, 0], shadow: true }) as unknown as AuraLightNode);
+  const casters = (options?: Parameters<typeof createProductionRuntimeCollectedLights>[2]) =>
+    createProductionRuntimeCollectedLights(snapshot(lamps), PHYSICAL, { shadowTier: "high", ...options }).filter((light) => light.castsShadow).length;
+
+  it("applies inside the scope, is gone after it, and an explicit option wins", () => {
+    expect(withLocalShadowLightBudget(3, () => casters())).toBe(3);
+    expect(casters()).toBe(2);
+    expect(withLocalShadowLightBudget(3, () => casters({ maxLocalShadowLights: 1 }))).toBe(1);
+    expect(withLocalShadowLightBudget(undefined, () => casters())).toBe(2);
+    expect(() => withLocalShadowLightBudget(9, () => casters())).toThrow(/MAX_SHADOWED_LIGHTS_INVALID/);
+    expect(casters()).toBe(2);
   });
 });

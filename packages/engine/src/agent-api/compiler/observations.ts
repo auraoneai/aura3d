@@ -289,6 +289,22 @@ export interface ProductionRuntimeCollectedLightsOptions {
   readonly maxLocalShadowLights?: number;
 }
 
+let scopedLocalShadowLightBudget: number | undefined;
+
+/**
+ * Runs `collect` with `budget` as the `maxLocalShadowLights` of every `createProductionRuntimeCollectedLights` call
+ * inside it that does not name its own (the app's `lighting.maxShadowedLights` at mount). `undefined` changes nothing.
+ */
+export function withLocalShadowLightBudget<T>(budget: number | undefined, collect: () => T): T {
+  const previous = scopedLocalShadowLightBudget;
+  scopedLocalShadowLightBudget = budget;
+  try {
+    return collect();
+  } finally {
+    scopedLocalShadowLightBudget = previous;
+  }
+}
+
 /** Most local (spot / point) shadow casters a frame samples: the receivers bind six local shadow slots. */
 export const MAX_LOCAL_SHADOW_LIGHTS = 6;
 
@@ -374,7 +390,7 @@ export function createProductionRuntimeCollectedLights(
     if (physical.length === 0) return createProductionRuntimeFallbackLights(flags);
     // GU47 E-B: the PRD-02 shadow system renders the sun plus local tiles, so the physical path selects the single
     // legacy caster plus up to the tier's `localShadowLights` explicitly shadowed spot / point lights.
-    const perLightShadows = resolveMaxLocalShadowLights(options?.maxLocalShadowLights);
+    const perLightShadows = resolveMaxLocalShadowLights(options?.maxLocalShadowLights ?? scopedLocalShadowLightBudget);
     const localShadowLights = perLightShadows ?? QUALITY_TIERS[options?.shadowTier ?? defaultShadowTier()].shadow.localShadowLights;
     const shadowCandidates = physical.map((descriptor, index) => ({ descriptor, index }))
       .filter(({ descriptor }) => descriptor.kind !== "rect-area" || descriptor.twoSided !== true);

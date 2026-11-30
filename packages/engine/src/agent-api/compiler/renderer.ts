@@ -14,6 +14,7 @@ import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
 import { createRendererDiagnosticReport, rendererFrameTimingFromInspection } from "../rendererDiagnostics.js";
 import { clamp01, createViewProjection } from "../sceneMath.js";
 import { resolveCameraFrame } from "./camera.js";
+import { withLocalShadowLightBudget } from "./observations.js";
 import { createProductionRuntimeCollectedLights, createProductionRuntimePostprocessObservation, createProductionRuntimeShadowObservation, createProductionTexturesObservation, countContributorContentNodes, formatLightModulationWarning, isRenderableModelNode, unsupportedLightModulationDegradations } from "./observations.js";
 import { createProductionTextObservation } from "./text.js";
 import { getRootPerformanceQuality, getRootRenderSource } from "../RootRuntimeSupport.js";
@@ -40,6 +41,7 @@ import { qrCoreGeneratorOn } from "@aura3d/rendering";
 import { programCacheSlot } from "@aura3d/rendering/contracts";
 import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
 import { createProductionRuntimeShadowOptions, describeProductionSpotShadow } from "./shadows.js";
+import { seedRuntimeShadowAutoUpdate } from "./shadowUpdate.js";
 import { clearProductionPrimitiveTextureQueued, isPreparedProductionPrimitiveTextureWorkCurrent, noteProductionPrimitiveTextureQueued, texturePendingMs, prepareProductionPrimitiveTextureWork, upgradeProductionPrimitiveTextures, type PreparedProductionPrimitiveTextureWork } from "./textures.js";
 import { prepareCustomMaterialTextureWork, upgradeCustomMaterialTextures, type PreparedCustomMaterialTextureWork } from "./customTextures.js";
 import { createProductionRuntimeBackgroundImage } from "./backgroundImage.js";
@@ -1066,7 +1068,9 @@ export async function createProductionRuntimeSceneRenderer(
     // casters (low 0 / medium 1 / high 2 / ultra 4); auto/unset keeps the
     // shadow config's own resolution (medium on a coarse pointer, else high).
     const mountShadowTier = explicitMountQualityTier(rendererOptions);
-    const productionRuntimeLights = withPrd01ColorParsing(runtimeOwner, () => createProductionRuntimeCollectedLights(snapshot, flags, { hemisphereAsEnvironment: true, ...(mountShadowTier ? { shadowTier: mountShadowTier } : {}), ...(mountContext?.lighting?.maxShadowedLights !== undefined ? { maxLocalShadowLights: mountContext.lighting.maxShadowedLights } : {}) }));
+    // `lighting.shadowAutoUpdate` seeds the app's shadow update mode (a runtime `setShadowAutoUpdate` call wins).
+    if (runtimeNodes) seedRuntimeShadowAutoUpdate(runtimeNodes, mountContext?.lighting?.shadowAutoUpdate);
+    const productionRuntimeLights = withPrd01ColorParsing(runtimeOwner, () => withLocalShadowLightBudget(mountContext?.lighting?.maxShadowedLights, () => createProductionRuntimeCollectedLights(snapshot, flags, { hemisphereAsEnvironment: true, ...(mountShadowTier ? { shadowTier: mountShadowTier } : {}) })));
     updateRuntimePhotometricLights(profileLightNodes, runtimeNodes, productionRuntimeLights, 0);
     // threejs-parity L7/SG-10: `scene().background({ texture | cube })` —
     // async decode like the C1/B3 upgrades; feeds `source.environmentBackground`

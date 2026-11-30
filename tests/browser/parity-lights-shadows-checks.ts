@@ -128,5 +128,59 @@ export function defineLightsShadowsTests(backend: Backend): void {
       expect(metrics.both!.drawCalls! - metrics.none!.drawCalls!).toBe(2 * perLight);
       expect(metrics.budget!.drawCalls! - metrics.none!.drawCalls!).toBe(6);
     });
+
+    test(`with shadow auto update off the shadow stays until an update is requested, and no caster is drawn`, async ({ page }) => {
+      const { frames, metrics } = await run(page, server.origin, "autoUpdate", backend);
+      // The blocker's shadow on the floor (rows below the blocker itself): how many dark pixels and their mean column.
+      const shadow = (name: string): { count: number; meanX: number } => {
+        let count = 0; let sum = 0;
+        for (let y = 100; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) if (luma(frames[name]!, x, y) < 60) { count += 1; sum += x; }
+        return { count, meanX: count ? sum / count : -1 };
+      };
+      const live = shadow("live");
+      expect(live.count).toBeGreaterThan(500);
+      expect(live.meanX).toBeLessThan(80);
+      // Updates off, caster moved from x = -3 to x = 3: the shadow has not moved.
+      expect(Math.abs(shadow("frozenStart").meanX - live.meanX)).toBeLessThan(1);
+      expect(Math.abs(shadow("frozenMoved").meanX - live.meanX)).toBeLessThan(1);
+      expect(shadow("frozenMoved").count).toBe(live.count);
+      // One requested update: the shadow is under the caster's new position, and stays there.
+      expect(shadow("requested").meanX).toBeGreaterThan(180);
+      expect(Math.abs(shadow("afterRequest").meanX - shadow("requested").meanX)).toBeLessThan(1);
+      // Updates back on: the shadow follows the caster again (now in front of the camera, at the centre column).
+      expect(Math.abs(shadow("liveAgain").meanX - 128)).toBeLessThan(12);
+      // An app created with `lighting.shadowAutoUpdate: false` behaves the same from its first frame.
+      expect(Math.abs(shadow("seededStart").meanX - live.meanX)).toBeLessThan(1);
+      expect(Math.abs(shadow("seededMoved").meanX - live.meanX)).toBeLessThan(1);
+
+      // Counters. A live frame draws the caster into the shadow map (one draw more than a frozen frame).
+      const m = metrics;
+      expect(m.live!.drawCalls! - m.frozenMoved!.drawCalls!).toBe(1);
+      expect(m.frozenStart!.drawCalls).toBe(m.frozenMoved!.drawCalls);
+      expect(m.requested!.drawCalls).toBe(m.live!.drawCalls);
+      expect(m.afterRequest!.drawCalls).toBe(m.frozenMoved!.drawCalls);
+      expect(m.liveAgain!.drawCalls).toBe(m.live!.drawCalls);
+      // Shadow passes: turning updates off renders once more, then every frame reuses; the request adds exactly one.
+      expect(m.frozenStart!.shadowRenders! - m.live!.shadowRenders!).toBe(1);
+      expect(m.frozenMoved!.shadowRenders).toBe(m.frozenStart!.shadowRenders);
+      expect(m.frozenMoved!.shadowReuses! - m.frozenStart!.shadowReuses!).toBeGreaterThanOrEqual(3);
+      expect(m.requested!.shadowRenders! - m.frozenMoved!.shadowRenders!).toBe(1);
+      expect(m.afterRequest!.shadowRenders).toBe(m.requested!.shadowRenders);
+      expect(m.liveAgain!.shadowRenders! - m.afterRequest!.shadowRenders!).toBeGreaterThanOrEqual(3);
+      expect(m.seededStart!.shadowRenders).toBe(1);
+      expect(m.seededMoved!.shadowRenders).toBe(1);
+      expect(m.seededMoved!.shadowReuses!).toBeGreaterThanOrEqual(6);
+
+      // A point light's kept cube block: the post moved toward the camera, its shadow still starts where the post was
+      // (right of the centre column, rows around the old post), and the frozen frame draws two casters fewer.
+      const band = (name: string): number => {
+        let count = 0;
+        for (let y = 112; y < 142; y += 1) for (let x = 150; x < 250; x += 1) if (luma(frames[name]!, x, y) < 25) count += 1;
+        return count;
+      };
+      expect(band("lampLive")).toBeGreaterThan(400);
+      expect(Math.abs(band("lampFrozen") - band("lampLive"))).toBeLessThan(0.05 * band("lampLive"));
+      expect(m.lampLive!.drawCalls! - m.lampFrozen!.drawCalls!).toBe(2);
+    });
   });
 }
