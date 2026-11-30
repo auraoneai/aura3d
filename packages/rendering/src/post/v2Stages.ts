@@ -43,6 +43,7 @@ import { getRenderTargetTextureOwner, type Texture } from "../Texture";
 import { assertExpectedPreviousDepthBindingsCurrent, type TemporalGpuBindings } from "../TemporalHistory";
 import { temporalCanAccumulate } from "../TemporalMath";
 import { rendererQrFlags } from "../renderer/FrameGraph";
+import { bindCustomPassGlTextures, collectCustomPassTextures, releaseCustomPassGlTextures, setCustomPassGlUniform, type CustomPassGlTexture } from "./CustomPassTextures";
 import { beginPostStageTrace, clearPostSkipped, markTaaHistoryWritten, recordPostSkipped, recordPostStage, registerNativePostEffectLifecycle, type NativePostEffectLifecycle } from "../renderer/postSkipped";
 import type { PostDiagnosticToken } from "../renderer/PostDiagnosticsScope";
 import { PostResources, type PostTargetLease } from "./PostResources";
@@ -721,6 +722,7 @@ function bloomMipsTag(bloom: unknown): string {
 export function customPassFragmentSource(glsl: string, reactive = false, normal = false): string {
   return `#version 300 es
 precision highp float;
+precision highp sampler3D;
 uniform sampler2D u_color;
 uniform sampler2D u_depthLinear;
 uniform sampler2D u_velocity;
@@ -988,6 +990,12 @@ function runCustomPassOnTexture(
   const wantsReactive = pass.inputs.includes("reactive");
   const wantsNormal = pass.inputs.includes("normal");
   if (wantsReactive) assertCustomReactiveInput(host, aux.reactive, pass.id);
+  // App textures are resolved (and uploaded) before any unit of this draw is bound; a dead one skips the pass.
+  const appTextures = collectCustomPassTextures(pass, frame, bag?.diagnosticToken);
+  if (appTextures === null) return null;
+  const appGlTextures: CustomPassGlTexture[] = appTextures.map(({ name, texture }) => ({
+    name, handle: host.textureRegistry.getTextureHandle(texture), target: texture.dimension === "3d" ? gl.TEXTURE_3D : gl.TEXTURE_2D
+  }));
   recordPostStage(`custom:${pass.id}@${pass.insertAt}`, bag?.diagnosticToken);
   const lease = scratch.acquire({
     width: input.width,
@@ -1010,7 +1018,10 @@ function runCustomPassOnTexture(
     if (wantsReactive) textures.push(aux.reactive!.handle);
     const normalUnit = textures.length;
     if (wantsNormal) textures.push(asGlTarget(aux.normal!).colorHandle);
+    const appTextureUnit = textures.length;
+    try {
     draw(host, state, prog, asGlTarget(target), textures, (g) => {
+      bindCustomPassGlTextures(g, prog, state, appGlTextures, appTextureUnit);
       g.uniform1i(g.getUniformLocation(prog, "u_color"), 0);
       g.uniform1i(g.getUniformLocation(prog, "u_depthLinear"), 1);
       g.uniform1i(g.getUniformLocation(prog, "u_velocity"), 2);
@@ -1021,24 +1032,15 @@ function runCustomPassOnTexture(
       const declared = pass.uniforms?.(frame);
       assertPostStateCurrent(host, state, asGlTarget(target));
       if (declared) {
-        for (const [name, value] of Object.entries(declared)) {
-          const loc = g.getUniformLocation(prog, name);
-          if (!loc) continue;
-          const arr = Array.isArray(value) ? value as readonly number[] : null;
-          if (arr) {
-            if (arr.length === 2) g.uniform2f(loc, arr[0]!, arr[1]!);
-            else if (arr.length === 3) g.uniform3f(loc, arr[0]!, arr[1]!, arr[2]!);
-            else if (arr.length >= 4) g.uniform4f(loc, arr[0]!, arr[1]!, arr[2]!, arr[3]!);
-            else g.uniform1f(loc, arr[0] ?? 0);
-          } else {
-            g.uniform1f(loc, value as number);
-          }
-        }
+        for (const [name, value] of Object.entries(declared)) setCustomPassGlUniform(g, prog, name, value);
       }
     }, wantsReactive ? () => {
       if (!pass.inputs.includes("reactive")) throw new Error(`POSTPROCESS_INPUT_UNAVAILABLE:${pass.id}:reactive:changed-pass`);
       assertCustomReactiveInput(host, aux.reactive, pass.id, target);
     } : undefined);
+    } finally {
+      releaseCustomPassGlTextures(gl, appGlTextures, appTextureUnit);
+    }
     return lease;
   } catch (error) {
     try { scratch.release(lease); } catch { /* Preserve the pass failure. */ }

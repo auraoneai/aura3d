@@ -28,6 +28,9 @@ afterEach(() => {
   resetPostSkipped();
 });
 
+/** GLSL the WGSL generator rejects (a struct), so a pass carrying only this source has no WebGPU program. */
+const UNTRANSLATABLE_GLSL = "struct Lobe { float weight; }; void main(){}";
+
 const WGSL = "/* @aura3d-bindings */\n@fragment fn fs_custom(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> { return vec4<f32>(1.0); }";
 
 function register(id: string, overrides: Partial<PostPassDescriptor> = {}): PostPassDescriptor {
@@ -126,8 +129,8 @@ function stubDevice() {
 const source = () => nativeTarget("src") as unknown as RenderTarget;
 
 describe("WebGPU custom pass execution (WGSL contract + diagnostics)", () => {
-  it("a pass with no WGSL is skipped with a named WGSL_PROGRAM_MISSING reason — never silent, never a GLSL fallback", () => {
-    const pass = register("no-wgsl", { fragment: { glsl: "void main(){}" } });
+  it("a pass with no WGSL and GLSL the generator rejects is skipped with a named WGSL_PROGRAM_MISSING reason, never silently", () => {
+    const pass = register("no-wgsl", { fragment: { glsl: UNTRANSLATABLE_GLSL } });
     const { self, draws } = stubDevice();
     expect(execute(self, pass, source())).toBeNull();
     expect(draws).toHaveLength(0);
@@ -135,7 +138,7 @@ describe("WebGPU custom pass execution (WGSL contract + diagnostics)", () => {
   });
 
   it("a blank WGSL string is treated as missing", () => {
-    const pass = register("blank-wgsl", { fragment: { glsl: "void main(){}", wgsl: "   " } });
+    const pass = register("blank-wgsl", { fragment: { glsl: UNTRANSLATABLE_GLSL, wgsl: "   " } });
     const { self } = stubDevice();
     expect(execute(self, pass, source())).toBeNull();
     expect(postSkippedReasons()).toContain("WGSL_PROGRAM_MISSING:test.webgpu.blank-wgsl");
@@ -196,7 +199,7 @@ describe("WebGPU custom pass execution (WGSL contract + diagnostics)", () => {
 
   it("records every missing declared input and the missing shader without claiming a draw", () => {
     const pass = register("several-missing", { inputs: ["color", "depth", "velocity", "normal", "reactive"],
-      fragment: { glsl: "void main(){}" } });
+      fragment: { glsl: UNTRANSLATABLE_GLSL } });
     const { self, created, draws } = stubDevice();
     expect(execute(self, pass, source())).toBeNull();
     expect(postSkippedReasons()).toEqual([

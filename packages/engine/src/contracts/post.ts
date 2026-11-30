@@ -6,7 +6,7 @@
 import type { PostInsertAt, PostGraphReport } from "@aura3d/rendering/contracts";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
 import type { AuraNodeBuilder } from "../agent-api/nodes/builder.js";
-import type { AuraEffectNode } from "../agent-api/nodes/types.js";
+import type { AuraEffectNode, AuraTextureRef } from "../agent-api/nodes/types.js";
 import type { AuraOutputOptions } from "./output";
 
 export type AuraAntiAliasMode = "auto" | "msaa" | "taa" | "smaa" | "fxaa" | "off";
@@ -57,17 +57,41 @@ export type AuraPostPassInput = "color" | "depth" | "velocity" | "normal" | "rea
  * may not retain, dispose, or sample from that output while writing it. The
  * graph releases intermediate targets at the end of the frame; caller-owned
  * textures passed through effect options remain the caller's responsibility.
- * The WGSL fragment is required for a native WebGPU pass.
+ * On WebGPU a pass without a WGSL fragment runs through WGSL generated from its GLSL; supply `fragment.wgsl` only
+ * for a source the generator rejects (structs, `switch`, `#if`), which is otherwise skipped with a console warning.
  */
 export interface AuraCustomPostPass { readonly name: string; readonly insertAt: PostInsertAt; readonly fragment: { readonly glsl: string; readonly wgsl?: string }; readonly uniforms?: Readonly<Record<string, number | readonly number[]>>; readonly inputs?: readonly AuraPostPassInput[];
   /** threejs-parity SH-03: ordering inside the chosen insertAt stage; omitted = registration order (today's behavior). */
   readonly order?: AuraPostPassOrder;
   /** threejs-parity SH-03: `false` keeps the pass registered but skips execution. */
   readonly enabled?: boolean;
+  /**
+   * App-supplied textures, keyed by the sampler uniform that reads each one. Declare the uniform in the fragment
+   * (`uniform sampler2D u_noise;`, or `sampler3D` for a 3D texture) and pass a live texture handle
+   * (`texture.data(...)`, `texture.canvas(...)`, a loaded texture). Sampled with linear filtering and clamp-to-edge
+   * on both back ends. Replace one at runtime with `app.post.setPassTexture(passName, key, texture)`.
+   *
+   * @example
+   * const noise = texture.data({ width: 2, height: 2, data: new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]) });
+   * app.post.addPostPass(effects.shaderPass({
+   *   name: "tint",
+   *   glsl: "uniform sampler2D u_noise; void main() { outColor = vec4(texture(u_color, v_uv).rgb * texture(u_noise, v_uv).rgb, 1.0); }",
+   *   textures: { u_noise: noise }
+   * }));
+   */
+  readonly textures?: Readonly<Record<string, AuraTextureRef>>;
 }
 export interface AuraPostSurface { addPostPass(p: AuraCustomPostPass): () => void; setQualityTier(t: AuraQualityTier | "auto"): void;
   /** SH-03: mutate one numeric uniform of a registered custom pass by name; staged onto the live descriptor — no re-registration or shader rebuild. Optional on stub surfaces. */
   setPassUniform?(passName: string, key: string, value: number | readonly number[]): void;
+  /**
+   * Replace (or, with `null`, remove) one texture of a registered custom pass by its sampler uniform name. Applied
+   * on the next frame with no re-registration or shader rebuild. Optional on surfaces without a GPU post chain.
+   *
+   * @example
+   * app.post.setPassTexture?.("tint", "u_noise", texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) }));
+   */
+  setPassTexture?(passName: string, key: string, texture: AuraTextureRef | null): void;
   /**
    * GU47 E-C: patch one post effect at runtime — `bloom`, `colorGrade`, `depthOfField`, `motionBlur`,
    * `chromaticAberration`, `volumetricFog`, `vignette`, `ambientOcclusion`, `filmGrain` or `outline` (`{ targets: [nodeName] }`
