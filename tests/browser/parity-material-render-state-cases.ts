@@ -36,19 +36,21 @@ function expectColor(actual: Rgba, expected: readonly [number, number, number], 
   }
 }
 
-export async function runHarness(page: Page, origin: string, backend: "webgl2" | "webgpu"): Promise<readonly CaseResult[]> {
+/** Runs the harness on one back end. `prefix` limits the run to the cases whose id starts with it. */
+export async function runHarness(page: Page, origin: string, backend: "webgl2" | "webgpu", prefix?: string): Promise<readonly CaseResult[]> {
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.goto(`${origin}/tests/browser/parity-material-render-state-harness.html?backend=${backend}`, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => { delete (window as unknown as { __PARITY_S04__?: unknown }).__PARITY_S04__; });
+  await page.goto(`${origin}/tests/browser/parity-material-render-state-harness.html?backend=${backend}${prefix ? `&prefix=${encodeURIComponent(prefix)}` : ""}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => (window as unknown as { __PARITY_S04__?: unknown }).__PARITY_S04__ !== undefined, undefined, { timeout: 240_000 });
   const result = await page.evaluate(() => (window as unknown as { __PARITY_S04__: HarnessResult }).__PARITY_S04__);
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   if (result.status !== "ready") throw new Error("harness did not finish");
-  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(35);
+  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(prefix ? 1 : 42);
 
   const out = process.env.PARITY_S04_OUT;
-  if (out) {
+  if (out && !prefix) {
     const dir = join(out, backend);
     mkdirSync(dir, { recursive: true });
     for (const entry of result.cases) if (entry.dataUrl) writeFileSync(join(dir, `${entry.id}.png`), Buffer.from(entry.dataUrl.split(",")[1]!, "base64"));
@@ -77,6 +79,8 @@ export function assertCases(cases: readonly CaseResult[], backend: string): void
   expectColor(reference.probes.center, GREEN, label("depth-default", "center"));
   expectColor(reference.probes.ring, RED, label("depth-default", "ring"));
   expectColor(reference.probes.outer, BLACK, label("depth-default", "outer"));
+  // The black background is black (a float scene target presented it as [6, 6, 6]).
+  expectColor(reference.probes.corner, BLACK, label("depth-default", "corner"), 1);
 
   // depthFunc "always" and depthTest false: the far red quad, drawn last, covers the nearer green quad.
   // Control for the custom shader: without the option the far red quad loses the depth test in the middle.
@@ -181,6 +185,58 @@ export function assertCases(cases: readonly CaseResult[], backend: string): void
   expect(Math.max(...softbox.slice(0, 3)), label("alpha-red-over-environment", `the softbox is drawn as the background, ring [${softbox.join(", ")}]`)).toBeGreaterThan(100);
   expect(Math.max(...softbox.slice(0, 3)), label("alpha-red-over-environment", `the softbox has arrived, ring [${softbox.join(", ")}]`)).toBeLessThan(240);
   expectColor(redOverEnvironment.probes.center, halfOf(softbox, [1, 0, 0]), label("alpha-red-over-environment", "center"), 6);
+}
+
+/**
+ * The neutral tone curve (s04b). A plain app presents through Khronos PBR Neutral: white (1, 1, 1) loses the 0.04 dark
+ * offset and is compressed above the 0.76 knee to 0.869, which is 238 after the sRGB transfer; the background shows
+ * as authored. An authored `toneMapping: "neutral"` keeps the per-channel curve x (1 + x / 7.5) / (1 + x), which maps
+ * white to 0.567, 196 after the transfer.
+ */
+export function assertToneCases(cases: readonly CaseResult[], backend: string): void {
+  const byId = new Map(cases.map((entry) => [entry.id, entry]));
+  const at = (id: string): CaseResult => {
+    const entry = byId.get(id);
+    if (!entry) throw new Error(`harness did not report case ${id}`);
+    expect(entry.failure ?? "", `${backend} ${id}: the case must mount and draw`).toBe("");
+    expect(entry.errors, `${backend} ${id}: renderer errors`).toEqual([]);
+    expect(entry.shaderFailures, `${backend} ${id}: shader failures`).toEqual([]);
+    expect(entry.backend, `${backend} ${id}: back end`).toBe(backend);
+    return entry;
+  };
+  const expected: Readonly<Record<string, readonly [number, number, number]>> = {
+    "tone-plain-red": [240, 28, 28], "tone-plain-white": [238, 238, 238], "tone-plain-grey": [113, 113, 113],
+    "tone-neutral-red": [196, 0, 0], "tone-neutral-white": [196, 196, 196], "tone-neutral-grey": [116, 116, 116]
+  };
+  for (const [id, colour] of Object.entries(expected)) expectColor(at(id).probes.center, colour, `${backend} ${id} center`, 3);
+  // The plain background is pre-inverted through the same curve, so it presents as authored.
+  expectColor(at("tone-plain-background").probes.ring, [64, 64, 128], `${backend} tone-plain-background ring`, 3);
+  expectColor(at("tone-plain-background").probes.corner, [64, 64, 128], `${backend} tone-plain-background corner`, 3);
+}
+
+/**
+ * Compares the cases whose id starts with `prefix` between two back ends, probe by probe. `tolerance` is in levels
+ * of 255 per channel.
+ */
+export function assertBackendsAgree(left: readonly CaseResult[], right: readonly CaseResult[], prefix: string, tolerance: number): number {
+  const other = new Map(right.map((entry) => [entry.id, entry]));
+  let compared = 0;
+  let worst = 0;
+  for (const entry of left) {
+    if (!entry.id.startsWith(prefix)) continue;
+    const twin = other.get(entry.id);
+    if (!twin) throw new Error(`the other back end did not report case ${entry.id}`);
+    for (const name of ["center", "ring", "outer", "corner"] as const) {
+      for (let channel = 0; channel < 3; channel += 1) {
+        const difference = Math.abs(entry.probes[name][channel]! - twin.probes[name][channel]!);
+        worst = Math.max(worst, difference);
+        expect(difference, `${entry.id} ${name} channel ${channel}: ${entry.backend} [${entry.probes[name].join(", ")}] against ${twin.backend} [${twin.probes[name].join(", ")}]`).toBeLessThanOrEqual(tolerance);
+      }
+    }
+    compared += 1;
+  }
+  expect(compared, `cases starting with ${prefix}`).toBeGreaterThan(0);
+  return worst;
 }
 
 const toLinear = (value: number): number => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };

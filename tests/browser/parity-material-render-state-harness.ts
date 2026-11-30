@@ -72,6 +72,10 @@ const CUSTOM_RED = {
   }
 } as const;
 
+/** The colours of the tone-curve cases, and the unlit box they are drawn on (its front face fills the middle). */
+const TONE_COLOURS: readonly (readonly [string, string])[] = [["red", RED], ["white", WHITE], ["grey", "#808080"]];
+const toneBox = (color: string) => primitives.box({ name: "tone-box", size: [1.2, 1.2, 1.2], material: flat(color) });
+
 /** A custom shader that paints red at alpha 0.5 (see `CUSTOM_RED` for the WGSL vertex stage). */
 const CUSTOM_HALF_RED = {
   glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(1.0, 0.0, 0.0, 0.5); }" },
@@ -89,7 +93,13 @@ const base = (background = "#000000"): AuraSceneBuilder => scene()
   .camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1, near: 0.1, far: 20 }));
 
 /** Each case: the scene, and the point of the option under test in one line. */
-const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuilder; readonly settle?: boolean }[] = [
+/**
+ * `output`: the renderer output of the case. Left out, the case draws with tone mapping off, so a pixel is a pure
+ * material colour. `"plain"` passes no output at all (an app with no authored look or output, which presents through
+ * Khronos PBR Neutral); an object is passed through as the authored output.
+ */
+type CaseOutput = "plain" | { readonly toneMapping: "neutral" | "aces" | "none"; readonly exposure: number; readonly dither: boolean };
+const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuilder; readonly settle?: boolean; readonly output?: CaseOutput }[] = [
   // Reference: a near green quad over a far red quad. Depth testing shows green in the middle.
   { id: "depth-default", build: () => base().add(quad("far-red", flat(RED), 0, 1.2, { renderOrder: 2 })).add(quad("near-green", flat(GREEN), 1, 0.7, { renderOrder: 1 })) },
   // depthFunc "always": the far red quad is drawn last and passes the depth test anyway, so it covers green.
@@ -172,7 +182,13 @@ const CASES: readonly { readonly id: string; readonly build: () => AuraSceneBuil
   // `settle`: the environment arrives a few frames after mount (a plain white background is drawn until then), so
   // these cases are read once the frame has stopped changing.
   { id: "alpha-over-environment", settle: true, build: () => base().add(environments.preset("outdoor")).add(quad("half-black", flat("#000000", { opacity: 0.5 }), 1, 0.7)) },
-  { id: "alpha-red-over-environment", settle: true, build: () => base().add(environments.preset("softbox")).add(quad("half-red", flat(RED, { opacity: 0.5 }), 1, 0.7)) }
+  { id: "alpha-red-over-environment", settle: true, build: () => base().add(environments.preset("softbox")).add(quad("half-red", flat(RED, { opacity: 0.5 }), 1, 0.7)) },
+  // The neutral tone curve. A plain app (no authored look or output) presents through Khronos PBR Neutral on both
+  // back ends: an unlit colour keeps its brightness (white near 238) and the background shows as authored.
+  ...TONE_COLOURS.map(([name, colour]) => ({ id: `tone-plain-${name}`, output: "plain" as const, build: () => base().add(toneBox(colour)) })),
+  { id: "tone-plain-background", output: "plain", build: () => base("#404080").add(quad("grey", flat("#808080"), 0, 0.4)) },
+  // An authored `toneMapping: "neutral"` keeps the per-channel curve it always had (white near 196), on both back ends.
+  ...TONE_COLOURS.map(([name, colour]) => ({ id: `tone-neutral-${name}`, output: { toneMapping: "neutral", exposure: 1, dither: false } as const, build: () => base().add(toneBox(colour)) }))
 ];
 
 async function readPresented(app: { screenshotAsync?(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }): Promise<{ data: Uint8ClampedArray; width: number; height: number; dataUrl: string }> {
@@ -271,7 +287,7 @@ async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
     renderer: {
       qualityProfile: "production",
       ...(requested === "webgpu" ? { backend: "webgpu" as const, allowFallback: false } : {}),
-      output: { toneMapping: "none", exposure: 1, dither: false }
+      ...(entry.output === "plain" ? {} : { output: entry.output ?? { toneMapping: "none" as const, exposure: 1, dither: false } })
     }
   });
   try {
@@ -311,9 +327,12 @@ async function renderCase(entry: (typeof CASES)[number]): Promise<CaseResult> {
 
 async function main(): Promise<void> {
   const only = new URLSearchParams(location.search).get("case");
+  // `?prefix=tone-` runs the cases whose id starts with the prefix.
+  const prefix = new URLSearchParams(location.search).get("prefix");
   const cases: CaseResult[] = [];
   for (const entry of CASES) {
     if (only && entry.id !== only) continue;
+    if (prefix && !entry.id.startsWith(prefix)) continue;
     try {
       cases.push(await renderCase(entry));
     } catch (error) {

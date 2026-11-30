@@ -120,6 +120,8 @@ import { warmNativePipelineVariants, type NativePipelineWarmupJob, type NativePi
 import { PostViewHistory, type PostHistoryLease } from "./post/PostGraph";
 import { WebGPUAutoExposure, normalizeWebGPUAutoExposure, type WebGPUExposureDraw, type WebGPUExposureResult } from "./post/WebGPUAutoExposure";
 import { createOutputWgsl } from "./output/ToneMappingOperators.wgsl";
+import { neutralToneCurve } from "./output/neutralToneCurve";
+import { WEBGPU_TONE_NEUTRAL_KHRONOS_WGSL, webgpuNeutralToneOperatorId } from "./webgpu/NativeToneNeutral";
 import { WebGPULinearDepth, linearizeWebGPUDepthSample, type WebGPULinearDepthDraw } from "./post/WebGPULinearDepth";
 import { NATIVE_DOF_CA_WGSL, NATIVE_DOF_FINALIZE_WGSL, NATIVE_DOF_VIGNETTE_WGSL, nativeDofCustomAnchorPrecedesDof, type NativeDofDisplayStages } from "./webgpu/NativeDofDisplayStages";
 import { WebGPUDepthOfField, nativeDofVertexColorSupported, validateWebGPUDepthOfFieldOptions, type WebGPUDepthOfFieldDraw } from "./post/WebGPUDepthOfField";
@@ -394,13 +396,15 @@ fn a3dNativeUnchartedCurve(x: vec3<f32>) -> vec3<f32> {
 fn a3dNativeToneUncharted2(c: vec3<f32>) -> vec3<f32> {
  return clamp(a3dNativeUnchartedCurve(max(c, vec3<f32>(0.0)) * 2.0) / a3dNativeUnchartedCurve(vec3<f32>(11.2)), vec3<f32>(0.0), vec3<f32>(1.0));
 }
+${WEBGPU_TONE_NEUTRAL_KHRONOS_WGSL}
 @group(0) @binding(0) var<uniform> params: vec4<f32>;
 @group(0) @binding(1) var linearSampler: sampler;
 @group(0) @binding(2) var source: texture_2d<f32>;
 @fragment fn fs_tone(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
  let sample = textureSample(source, linearSampler, uv);
  var c = max(sample.rgb * params.x / params.w, vec3<f32>(0.0));
- if (params.y > 6.5) { let x = max(c - vec3<f32>(0.004), vec3<f32>(0.0)); c = clamp(pow((x * (6.2 * x + vec3<f32>(0.5))) / (x * (6.2 * x + vec3<f32>(1.7)) + vec3<f32>(0.06)), vec3<f32>(2.2)), vec3<f32>(0.0), vec3<f32>(1.0)); }
+ if (params.y > 7.5) { c = a3dNativeToneNeutralKhronos(c); }
+ else if (params.y > 6.5) { let x = max(c - vec3<f32>(0.004), vec3<f32>(0.0)); c = clamp(pow((x * (6.2 * x + vec3<f32>(0.5))) / (x * (6.2 * x + vec3<f32>(1.7)) + vec3<f32>(0.06)), vec3<f32>(2.2)), vec3<f32>(0.0), vec3<f32>(1.0)); }
  else if (params.y > 5.5) { c = min(vec3<f32>(1.0), (c * (vec3<f32>(1.0) + c / 7.5)) / (vec3<f32>(1.0) + c)); }
  else if (params.y > 4.5) { c = a3dNativeToneUncharted2(c); }
  else if (params.y > 3.5) { c = a3dNativeToneAgx(c); }
@@ -7088,7 +7092,7 @@ export class WebGPUDevice implements RenderDevice {
         } else if (pass.name === "tone-mapping") {
           const tone = { ...options.toneMappingDefaults, ...pass.options };
           const operator = tone.operator ?? "reinhard";
-          const operatorId = operator === "linear" || operator === "none" ? 0 : operator === "reinhard" ? 1 : operator === "aces" || operator === "aces-filmic" ? 2 : operator === "filmic" ? 3 : operator === "agx" ? 4 : operator === "uncharted2" ? 5 : operator === "neutral" ? 6 : operator === "cineon" ? 7 : -1;
+          const operatorId = operator === "linear" || operator === "none" ? 0 : operator === "reinhard" ? 1 : operator === "aces" || operator === "aces-filmic" ? 2 : operator === "filmic" ? 3 : operator === "agx" ? 4 : operator === "uncharted2" ? 5 : operator === "neutral" ? webgpuNeutralToneOperatorId(neutralToneCurve(this)) : operator === "cineon" ? 7 : -1;
           if (operatorId < 0) throw new RenderDeviceError(`Unsupported native WebGPU tone operator ${String(operator)}`, "WEBGPU_POSTPROCESS_UNSUPPORTED");
           const exposure = typeof tone.exposure === "number" ? tone.exposure : 1;
           const whitePoint = typeof tone.whitePoint === "number" ? tone.whitePoint : 1;
