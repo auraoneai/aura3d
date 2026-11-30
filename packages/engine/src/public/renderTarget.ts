@@ -1,7 +1,20 @@
 import { RenderDeviceError } from "@aura3d/rendering";
 import type { RenderDevice, RenderTarget, RenderTargetDescriptor, RenderTargetFormatSupport, RenderTargetPixelReadOptions, RenderTargetPixels } from "@aura3d/rendering";
 
-/** Anything that owns a render device: a `Renderer`, or `{ device }`. */
+/**
+ * Anything that owns a render device: a `Renderer`, or `{ device }`.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget } from "@aura3d/engine/renderer";
+ * import type { Renderer, RenderTargetHost } from "@aura3d/engine/renderer";
+ *
+ * function scratchTarget(renderer: Renderer) {
+ *   const host: RenderTargetHost = renderer; // or { device: renderer.device }
+ *   return createRenderTarget(host, { width: 64, height: 64 });
+ * }
+ * ```
+ */
 export interface RenderTargetHost {
   readonly device: RenderDevice;
 }
@@ -107,7 +120,9 @@ export function readRenderTargetPixels(
  *   try {
  *     renderer.render({ source: scene, target: hdr });
  *     const pixels = readRenderTargetPixelsSync(renderer, hdr); // Float32Array, values above 1 kept
- *     return pixels.reduce((max, value) => Math.max(max, value), 0);
+ *     let brightest = 0;
+ *     for (const value of pixels) brightest = Math.max(brightest, value);
+ *     return brightest;
  *   } finally {
  *     hdr.dispose();
  *   }

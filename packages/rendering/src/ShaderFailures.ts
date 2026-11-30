@@ -58,7 +58,18 @@ export class ShaderFailureStore {
   readonly announced = new Set<string>();
 }
 
-/** Called once per distinct shader failure (one shader and stage), with the sanitized record. */
+/**
+ * Called once per distinct shader failure (one shader and stage), with the sanitized record.
+ *
+ * @example
+ * ```ts
+ * import { onShaderFailure } from "@aura3d/engine/renderer";
+ * import type { ShaderFailureListener } from "@aura3d/engine/renderer";
+ *
+ * const report: ShaderFailureListener = (failure) => console.warn(failure.code, failure.material, failure.stage);
+ * const stop = onShaderFailure(report);
+ * ```
+ */
 export type ShaderFailureListener = (failure: ShaderFailureRecord) => void;
 
 /**

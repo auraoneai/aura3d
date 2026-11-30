@@ -16,22 +16,68 @@ import { equirectRgbImage, equirectToCubeFaces } from "./HdrEquirect.js";
 import { buildProbeFromFaces, cubeFaceViewProjection, halfToFloat } from "./probeBuild.js";
 import { lodToRoughness, mipCountForFaceSize, roughnessToLod } from "./workers/cpuPrefilter.js";
 
-/** Cube face edge lengths a prefiltered environment can have. */
+/**
+ * Cube face edge lengths a prefiltered environment can have.
+ *
+ * @example
+ * ```ts
+ * import { pmremMipCount } from "@aura3d/engine/renderer";
+ * import type { PmremFaceSize } from "@aura3d/engine/renderer";
+ *
+ * const sizes: readonly PmremFaceSize[] = [64, 128, 256, 512, 1024];
+ * sizes.map((size) => pmremMipCount(size)); // [3, 4, 5, 6, 7]
+ * ```
+ */
 export type PmremFaceSize = EnvironmentProbe["faceSize"];
 
-/** Equirectangular radiance: `width * height` linear RGB or RGBA float texels, row 0 at the top (+Y). */
+/**
+ * Equirectangular radiance: `width * height` linear RGB or RGBA float texels, row 0 at the top (+Y).
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremEquirectSource } from "@aura3d/engine/renderer";
+ *
+ * const sky: PmremEquirectSource = { width: 8, height: 4, data: new Float32Array(8 * 4 * 3).fill(0.5) };
+ * const environment = createPmremGenerator().fromEquirectangular(sky, { faceSize: 64 });
+ * ```
+ */
 export interface PmremEquirectSource {
   readonly width: number;
   readonly height: number;
   readonly data: Float32Array;
 }
 
-/** Cube radiance: six square RGBA float faces in the order +X, -X, +Y, -Y, +Z, -Z, each `faceSize * faceSize * 4` values. */
+/**
+ * Cube radiance: six square RGBA float faces in the order +X, -X, +Y, -Y, +Z, -Z, each `faceSize * faceSize * 4` values.
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremCubeSource } from "@aura3d/engine/renderer";
+ *
+ * const face = (radiance: number) => new Float32Array(64 * 64 * 4).fill(radiance);
+ * const cube: PmremCubeSource = { faceSize: 64, faces: [face(4), face(0.1), face(1), face(0.1), face(0.5), face(0.5)] };
+ * const environment = createPmremGenerator().fromCubemap(cube);
+ * ```
+ */
 export interface PmremCubeSource {
   readonly faceSize: number;
   readonly faces: readonly Float32Array[];
 }
 
+/**
+ * Options of one prefilter call; a generator's defaults apply to what a call leaves out.
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremOptions } from "@aura3d/engine/renderer";
+ *
+ * const quality: PmremOptions = { faceSize: 256, samples: 128, label: "showroom" };
+ * const pmrem = createPmremGenerator(quality);
+ * ```
+ */
 export interface PmremOptions {
   /** Edge of mip 0 in texels (64, 128, 256, 512 or 1024). Defaults to 256 for an equirect, the source size for a cube, 128 for a scene. */
   readonly faceSize?: PmremFaceSize;
@@ -40,6 +86,20 @@ export interface PmremOptions {
   readonly label?: string;
 }
 
+/**
+ * Options of a scene capture: where the capture stands and its depth range.
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremSceneOptions, Renderer, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * async function captureRoom(renderer: Renderer, room: RenderSource) {
+ *   const options: PmremSceneOptions = { faceSize: 128, position: [0, 1.6, 0], near: 0.1, far: 50 };
+ *   return createPmremGenerator().fromSceneAsync(renderer, room, options);
+ * }
+ * ```
+ */
 export interface PmremSceneOptions extends PmremOptions {
   /** World position of the capture (default the origin). */
   readonly position?: readonly [number, number, number];
@@ -47,13 +107,38 @@ export interface PmremSceneOptions extends PmremOptions {
   readonly far?: number;
 }
 
-/** What `fromScene` needs from a renderer: its device and its cube-face capture. `Renderer` satisfies it. */
+/**
+ * What `fromScene` needs from a renderer: its device and its cube-face capture. `Renderer` satisfies it.
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremSceneRenderer, Renderer, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * async function capture(renderer: Renderer, source: RenderSource) {
+ *   const host: PmremSceneRenderer<RenderSource> = renderer; // a Renderer is one
+ *   return createPmremGenerator().fromSceneAsync(host, source);
+ * }
+ * ```
+ */
 export interface PmremSceneRenderer<TSource = unknown> {
   readonly device: RenderDevice;
   renderProbeFace(source: TSource, face: 0 | 1 | 2 | 3 | 4 | 5, target: RenderTarget, viewProjection: Float32Array | readonly number[]): unknown;
 }
 
-/** One mip of a prefiltered environment, decoded to floats: six RGBA faces in the order +X, -X, +Y, -Y, +Z, -Z. */
+/**
+ * One mip of a prefiltered environment, decoded to floats: six RGBA faces in the order +X, -X, +Y, -Y, +Z, -Z.
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremMipLevel } from "@aura3d/engine/renderer";
+ *
+ * const environment = createPmremGenerator().fromEquirectangular({ width: 8, height: 4, data: new Float32Array(8 * 4 * 3).fill(1) }, { faceSize: 64 });
+ * const roughest: PmremMipLevel = environment.readMip(environment.mipCount - 1);
+ * console.log(roughest.faceSize, roughest.roughness, roughest.faces.length); // 16 1 6
+ * ```
+ */
 export interface PmremMipLevel {
   readonly level: number;
   readonly faceSize: number;
@@ -68,6 +153,19 @@ export interface PmremMipLevel {
  * cube with `mipCount` levels) in a custom material at
  * `lod = mipOfRoughness(roughness)`. The caller owns it: `dispose()` releases
  * its textures.
+ *
+ * @example
+ * ```ts
+ * import { environments, scene } from "@aura3d/engine";
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PrefilteredEnvironment } from "@aura3d/engine/renderer";
+ *
+ * const environment: PrefilteredEnvironment = createPmremGenerator().fromEquirectangular(
+ *   { width: 8, height: 4, data: new Float32Array(8 * 4 * 3).fill(0.8) }, { faceSize: 64 });
+ * const lit = scene().add(environments.prefiltered(environment));
+ * console.log(environment.mipOfRoughness(0.5)); // the mip a material of roughness 0.5 samples
+ * // When no scene uses it any more: environment.dispose();
+ * ```
  */
 export interface PrefilteredEnvironment {
   readonly kind: "aura-prefiltered-environment";
@@ -90,7 +188,19 @@ export interface PrefilteredEnvironment {
   dispose(): void;
 }
 
-/** Builds prefiltered environments. Create one with {@link createPmremGenerator}. */
+/**
+ * Builds prefiltered environments. Create one with {@link createPmremGenerator}.
+ *
+ * @example
+ * ```ts
+ * import { createPmremGenerator } from "@aura3d/engine/renderer";
+ * import type { PmremGenerator } from "@aura3d/engine/renderer";
+ *
+ * const pmrem: PmremGenerator = createPmremGenerator({ faceSize: 128 });
+ * const environment = pmrem.fromEquirectangular({ width: 8, height: 4, data: new Float32Array(8 * 4 * 3).fill(0.5) });
+ * pmrem.dispose(); // the environment stays valid until its own dispose()
+ * ```
+ */
 export interface PmremGenerator {
   /** Prefilter an equirectangular (latitude / longitude) radiance image. */
   fromEquirectangular(source: PmremEquirectSource | Texture, options?: PmremOptions): PrefilteredEnvironment;

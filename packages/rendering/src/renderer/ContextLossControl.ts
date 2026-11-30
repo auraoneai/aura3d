@@ -9,7 +9,21 @@ import { RenderDeviceError, type RenderDevice } from "../RenderDevice";
 import { webgl2DeviceHost } from "../webgl2/Counters";
 import { rendererDeviceIsLost } from "./DeviceLifecycle";
 
-/** What a device can do about a forced loss. */
+/**
+ * What a device can do about a forced loss.
+ *
+ * @example
+ * ```ts
+ * import { Renderer } from "@aura3d/engine/renderer";
+ * import type { ContextLossSupport } from "@aura3d/engine/renderer";
+ *
+ * async function describe(canvas: HTMLCanvasElement): Promise<string> {
+ *   const renderer = await Renderer.create({ canvas });
+ *   const support: ContextLossSupport = renderer.contextLossSupport();
+ *   return `${support.method}: loss ${support.loss}, restore ${support.restore}`;
+ * }
+ * ```
+ */
 export interface ContextLossSupport {
   /** `forceContextLoss()` works on this device. */
   readonly loss: boolean;

@@ -100,9 +100,27 @@ function messageElement(id: string, text: string, linkText: string, href: string
   return element;
 }
 
-/** Text of the WebGL2 message: one sentence for the case where the API is missing, another where it is blocked. */
+/**
+ * Text of the WebGL2 message: one sentence for the case where the API is missing, another where it is blocked.
+ *
+ * @example
+ * ```ts
+ * import { WEBGL2_ERROR_TEXT, isWebGL2Available } from "@aura3d/engine/renderer";
+ *
+ * if (!isWebGL2Available()) console.error(WEBGL2_ERROR_TEXT); // for a console or a custom dialog
+ * ```
+ */
 export const WEBGL2_ERROR_TEXT = "This page needs WebGL 2 to draw 3D graphics, and this browser or graphics driver does not provide it. Updating the browser or the graphics driver usually fixes this";
-/** Text of the WebGPU message. */
+/**
+ * Text of the WebGPU message.
+ *
+ * @example
+ * ```ts
+ * import { WEBGPU_ERROR_TEXT, isWebGPUAvailable } from "@aura3d/engine/renderer";
+ *
+ * if (!isWebGPUAvailable()) console.error(WEBGPU_ERROR_TEXT); // for a console or a custom dialog
+ * ```
+ */
 export const WEBGPU_ERROR_TEXT = "This page needs WebGPU to draw 3D graphics, and this browser or device does not provide it. A current version of Chrome, Edge, Safari or Firefox on a supported device does";
 
 /**
