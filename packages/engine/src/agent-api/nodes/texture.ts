@@ -1128,5 +1128,68 @@ export const texture = lazyNamespace(() => ({
       fail({ url, error: safe, message: safe.message });
       throw safe;
     }
+  },
+
+  /**
+   * `new THREE.CubeTextureLoader().load([px, nx, py, ny, pz, nz])`: fetch six face images and build a cube texture.
+   * Faces are given in the order +X, -X, +Y, -Y, +Z, -Z and must be square and of one size. Progress and error
+   * events go to the owning app when `options.app` is set, as for `texture.load`.
+   *
+   * @example
+   * import { texture } from "@aura3d/engine";
+   *
+   * const sky = await texture.loadCube([
+   *   "/sky/px.png", "/sky/nx.png", "/sky/py.png", "/sky/ny.png", "/sky/pz.png", "/sky/nz.png"
+   * ]);
+   */
+  async loadCube(urls: readonly string[], options: AuraTextureLoadOptions = {}): Promise<TextureHandle> {
+    if (!Array.isArray(urls) || urls.length !== 6 || urls.some((url) => typeof url !== "string" || url.length === 0)) {
+      throw new AuraRuntimeError("unsupported-texture", `texture.loadCube requires exactly six face URLs in the order px, nx, py, ny, pz, nz (got ${Array.isArray(urls) ? urls.length : typeof urls})`);
+    }
+    const eventScope = options.app ? assetEventScopeForApp(options.app) : undefined;
+    if (options.app && !eventScope) throw textureOwnerClosed();
+    const signal = eventScope?.signal;
+    const progress: typeof emitAppAssetProgress = options.app ? (event) => eventScope?.emitProgress(event) : emitAppAssetProgress;
+    const fail: typeof emitAppAssetError = options.app ? (event) => eventScope?.emitError(event) : emitAppAssetError;
+    const manager = sharedTextureAssets();
+    const releases: (() => Promise<void>)[] = [];
+    const releaseAll = (): void => { for (const release of releases.splice(0)) void release().catch(() => { /* No subscriber remains. */ }); };
+    let failedUrl = urls[0]!;
+    try {
+      ensureTextureOwnerActive(signal);
+      // Wait for all six so a failure cannot leave a face lease behind.
+      const settled = await Promise.allSettled(urls.map((url) => awaitOwnedTextureWork(manager.load<TextureDescriptorAsset>(url, {
+        type: "texture",
+        signal,
+        onProgress: (event) => progress({ url, item: url, loaded: event.loadedBytes, total: event.totalBytes ?? event.loadedBytes })
+      }), signal, (late) => { void textureLeaseRelease(manager, late)().catch(() => { /* No subscriber remains. */ }); })));
+      const faces: unknown[] = [];
+      let failure: { readonly reason: unknown } | undefined;
+      settled.forEach((result, index) => {
+        if (result.status === "fulfilled") {
+          releases.push(textureLeaseRelease(manager, result.value));
+          faces.push(result.value.value.source);
+        } else if (!failure) {
+          failure = { reason: result.reason };
+          failedUrl = urls[index]!;
+        }
+      });
+      if (failure) throw failure.reason;
+      ensureTextureOwnerActive(signal);
+      // The face pixels are copied into the cube texture, so the decoded images can be released at once.
+      const handle = this.cube({ faces, colorSpace: options.colorSpace ?? "srgb" });
+      releaseAll();
+      if (signal?.aborted) {
+        handle.dispose();
+        throw textureOwnerClosed();
+      }
+      return handle;
+    } catch (error) {
+      releaseAll();
+      if (signal?.aborted) throw textureOwnerClosed();
+      const safe = safeAssetError(error, failedUrl);
+      fail({ url: failedUrl, error: safe, message: safe.message });
+      throw safe;
+    }
   }
 }));

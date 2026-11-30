@@ -339,3 +339,35 @@ const json = JSON.parse(loaderUtils.decodeText(await response.arrayBuffer()));
 One difference from three.js: with a `basePath` that is not an http(s) URL, a root-relative URL is returned as it is (`"/shared/env.hdr"`). three.js prepends the base path there and produces `"/models//shared/env.hdr"`.
 
 Verified by `tests/unit/loading/loader-utils.test.ts` (8 tests). No rendering is involved.
+
+## Cube texture from six image URLs: `texture.loadCube(urls)`
+
+three.js: `new CubeTextureLoader().load([px, nx, py, ny, pz, nz])`.
+
+```ts
+import { texture } from "@aura3d/engine";
+
+const sky = await texture.loadCube([
+  "/sky/px.png", "/sky/nx.png", "/sky/py.png", "/sky/ny.png", "/sky/pz.png", "/sky/nz.png"
+]);
+```
+
+The six URLs are given in the order +X, -X, +Y, -Y, +Z, -Z. The faces must be square and of one size, in any format the browser decodes (PNG, JPEG, WebP, AVIF). The second argument takes the options of `texture.load`: `colorSpace` (default `"srgb"`) and `app`, which ties the load to an app's lifetime and sends its progress and error events to that app.
+
+```ts
+import { createAuraApp, scene, texture } from "@aura3d/engine";
+
+const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+const faces = ["px", "nx", "py", "ny", "pz", "nz"].map((name) => `/sky/${name}.png`);
+const sky = await app.loading!.track("/sky/", texture.loadCube(faces, { app, colorSpace: "srgb" }));
+```
+
+Failure behaviour: a wrong number of URLs is rejected before anything is fetched. When one face fails to load, or the faces differ in size, the promise rejects, one error event names the failing URL, and the faces that did load are released.
+
+To show six images as the scene background, `scene().background({ cube: { faces: [...] } })` already takes URLs directly and needs no loader call.
+
+### Verified
+
+- Unit: `tests/unit/loading/cube-texture-urls.test.ts` (6 tests): face order kept whatever order the requests finish in, colour space option, argument validation before any fetch, one error event and no leaked face on failure, mismatched sizes, per-face progress.
+- Rendered, software WebGL2: `tests/browser/parity-loading-cube.spec.ts` (1 test). Six 4x4 PNG faces of different colours are fetched and decoded by the browser; uploaded as a cube map and read back per face through a framebuffer, each face holds exactly its own colour.
+- Not verified: WebGPU; a real GPU; sampling the result in a lit material (the check reads the faces back, it does not draw with them).

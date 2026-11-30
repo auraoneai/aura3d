@@ -127,3 +127,24 @@ Existing calls are unaffected: the typed `texture` form is unchanged, the old ca
 ## `texture.load` decodes Radiance `.hdr` files
 
 Before, `texture.load("/x.hdr")` went to the browser image decoder and failed, because browsers do not decode `.hdr`. Now it returns a linear half-float texture. Code that caught that failure for `.hdr` URLs will now receive a texture. Other formats are unchanged.
+
+## New: `texture.loadCube(urls)` and `loaderUtils`
+
+Both are additions and change nothing for existing code.
+
+`texture.loadCube([px, nx, py, ny, pz, nz])` fetches six face images and returns a cube texture. Before, an app had to fetch and decode the six images itself and pass the decoded faces to `texture.cube`.
+
+Before:
+
+```ts
+const images = await Promise.all(urls.map(async (url) => createImageBitmap(await (await fetch(url)).blob())));
+const sky = texture.cube(images);
+```
+
+After:
+
+```ts
+const sky = await texture.loadCube(urls);
+```
+
+`loaderUtils` (`extractUrlBase`, `resolveUrl`, `decodeText`) is exported from `@aura3d/assets` for code that writes its own loader.
