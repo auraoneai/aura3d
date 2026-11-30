@@ -151,7 +151,9 @@ test.describe("direct path vs HDR path (software WebGL2)", () => {
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
 
-  for (const scene of ["cube", "lit", "fog", "pbr"] as const) {
+  // `bare` authors no light at all: the engine's cold-start stage (shadowed key, room environment, floor, fade) and the
+  // plain output are what draw it, on both routes.
+  for (const scene of ["cube", "lit", "fog", "pbr", "bare"] as const) {
     test(`${scene}: same frame on both paths`, async ({ browser }) => {
       const contextA = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
       const contextB = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });

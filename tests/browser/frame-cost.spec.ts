@@ -272,6 +272,9 @@ test.describe("frame cost: CPU profiles (unminified dev-server modules, direct p
     const report = { firstFrame: topSelfTimes(first), steadyFrames: topSelfTimes(steady, 40) };
     results["cube/auto/profile"] = report;
     console.log(`FRAME_COST_PROFILE ${JSON.stringify(report)}`);
+    // Cold start: inclusive time per function from navigation to the first finished frame (what a plain scene pays for
+    // before it draws). The module-graph load and its top-level initialisers are in here too, under `__init`.
+    console.log(`FRAME_COST_FIRST_FRAME_INCLUSIVE ${JSON.stringify(inclusiveReport(first, 160).inclusive)}`);
     const steadyInclusive = inclusiveReport(steady);
     console.log(`FRAME_COST_PROFILE_INCLUSIVE ${JSON.stringify(steadyInclusive.inclusive)}`);
     for (const line of steadyInclusive.tree) console.log(`FRAME_COST_PROFILE_TREE ${line}`);
@@ -388,6 +391,137 @@ test.describe("frame cost: GL call census (direct path)", () => {
     console.log(`GL_TRACE ${JSON.stringify(census.trace)}`);
     await context.close();
   });
+});
+
+/** Every WebGL2 call from page start, plus what was compiled and allocated: the GPU-side work behind the first frame. */
+const FIRST_FRAME_GL_HOOK = `(() => {
+  const state = { counts: {}, ms: {}, shaders: [], storage: [], contexts: 0, contextCallers: [] };
+  window.__FIRST_FRAME_GL__ = state;
+  const seenCanvases = new WeakSet();
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    // A canvas hands out one context however often it is asked, so a context is counted once per canvas.
+    if (type === "webgl2" && !seenCanvases.has(this)) {
+      seenCanvases.add(this);
+      state.contexts += 1;
+      // Who asked first: the engine functions on the stack (the page is one bundle, so names are what identifies them).
+      const frames = String(new Error().stack).split("\\n").slice(2, 7).map((line) => (/at ([^ (]+)/.exec(line) || [])[1] || "?");
+      state.contextCallers.push((this.isConnected ? "page canvas" : "detached canvas") + ": " + frames.join(" < "));
+    }
+    return getContext.call(this, type, ...rest);
+  };
+  const proto = WebGL2RenderingContext.prototype;
+  const readPixels = proto.readPixels;
+  const getParameter = proto.getParameter;
+  let firstDrawPending = true;
+  for (const name of Object.getOwnPropertyNames(proto)) {
+    let fn;
+    try { fn = proto[name]; } catch { continue; }
+    if (typeof fn !== "function" || name === "constructor") continue;
+    proto[name] = function (...a) {
+      state.counts[name] = (state.counts[name] || 0) + 1;
+      // The first draw into the canvas, bracketed by two blocking reads: the first read waits for everything submitted
+      // before the draw (texture uploads, shader compile and link), the second for the draw itself (on a software
+      // rasteriser that includes building the pipeline's routines). Only when the draw targets the default framebuffer,
+      // where a read is always legal.
+      if (firstDrawPending && name.startsWith("draw") && name !== "drawBuffers" && getParameter.call(this, 0x8ca6) === null) {
+        firstDrawPending = false;
+        const sink = new Uint8Array(4);
+        const t0 = performance.now();
+        readPixels.call(this, 0, 0, 1, 1, 0x1908, 0x1401, sink);
+        const t1 = performance.now();
+        const result = fn.apply(this, a);
+        readPixels.call(this, 0, 0, 1, 1, 0x1908, 0x1401, sink);
+        state.split = { beforeFirstDrawMs: t1 - t0, firstDrawMs: performance.now() - t1, sinceNavigationMs: t0 };
+        return result;
+      }
+      if (name === "shaderSource") {
+        const source = String(a[1]);
+        if (source.length > (state.largestShader || "").length) state.largestShader = source;
+        const label = (source.split("\\n").find((line) => line.startsWith("// ")) || "").slice(3, 90);
+        state.shaders.push({ bytes: source.length, label });
+      } else if (name === "texStorage2D" || name === "texStorage3D" || name === "renderbufferStorage" || name === "renderbufferStorageMultisample") {
+        state.storage.push(name + "(" + a.filter((v) => typeof v === "number").join(",") + ")");
+      } else if (name === "texImage2D" && typeof a[3] === "number" && typeof a[4] === "number") {
+        state.storage.push("texImage2D(" + a[0] + "," + a[1] + "," + a[2] + "," + a[3] + "x" + a[4] + ")");
+      }
+      // Time spent inside the call: the calls that block on the GPU process (link status, readPixels, uploads) show here.
+      const started = performance.now();
+      try { return fn.apply(this, a); } finally { state.ms[name] = (state.ms[name] || 0) + (performance.now() - started); }
+    };
+  }
+})();`;
+
+test.describe("frame cost: GL work before the first frame", () => {
+  test.setTimeout(10 * 60_000);
+  let server: ExampleDevServer;
+  test.beforeAll(async () => { server = await startExampleDevServer(); });
+  test.afterAll(async () => { await server.close(); });
+
+  /**
+   * What the engine asks of the GPU from page start to the first finished frame: contexts created, shaders compiled (count
+   * and source bytes), programs linked, textures, renderbuffers and framebuffers allocated. These are counters, so they
+   * compare between builds on any machine; the time they cost on software WebGL2 is `mountMs` in the "auto quality" test.
+   * `production` is the HDR multisampled route. Reported as FIRST_FRAME_GL lines; the direct route's upper bounds are gated.
+   */
+  for (const quality of ["auto", "production"] as const) {
+    test(`cube (${quality}): GL calls up to the first frame`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
+      const page = await context.newPage();
+      await page.addInitScript(FIRST_FRAME_GL_HOOK);
+      await page.goto(`${server.origin}/tests/browser/frame-cost-harness.html?scene=cube&quality=${quality}`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Boolean((window as unknown as { __FRAME_COST__?: unknown }).__FRAME_COST__), undefined, { timeout: 120_000 });
+      const seen = await page.evaluate(() => {
+        const state = (window as unknown as { __FIRST_FRAME_GL__: { counts: Record<string, number>; ms: Record<string, number>; shaders: { bytes: number; label: string }[]; storage: string[]; contexts: number; contextCallers: string[]; split?: { beforeFirstDrawMs: number; firstDrawMs: number; sinceNavigationMs: number }; largestShader?: string } }).__FIRST_FRAME_GL__;
+        const api = (window as unknown as { __FRAME_COST__: { renderPath: { path?: string } | null; mountMs: number } }).__FRAME_COST__;
+        return { counts: { ...state.counts }, ms: { ...state.ms }, shaders: [...state.shaders], storage: [...state.storage], contexts: state.contexts, contextCallers: [...state.contextCallers], split: state.split ?? null, largestShader: state.largestShader ?? "", renderPath: api.renderPath?.path ?? null, mountMs: api.mountMs };
+      });
+      const count = (name: string): number => seen.counts[name] ?? 0;
+      const summary = {
+        scene: "cube",
+        quality,
+        renderPath: seen.renderPath,
+        // Instrumented: every GL call is wrapped and the first draw is bracketed by blocking reads, so this is not the
+        // figure of the "auto quality" test.
+        instrumentedMountMs: Math.round(seen.mountMs),
+        // Where the first frame waits on the GPU process (direct route only; ms, software WebGL2, noisy).
+        gpuWaitMs: seen.split ? { beforeFirstDraw: Math.round(seen.split.beforeFirstDrawMs), firstDraw: Math.round(seen.split.firstDrawMs) } : null,
+        totalCalls: Object.values(seen.counts).reduce((a, b) => a + b, 0),
+        webgl2Contexts: seen.contexts,
+        webgl2ContextCallers: seen.contextCallers,
+        shadersCompiled: count("compileShader"),
+        shaderSourceBytes: seen.shaders.reduce((sum, shader) => sum + shader.bytes, 0),
+        programsLinked: count("linkProgram"),
+        textures: count("createTexture"),
+        framebuffers: count("createFramebuffer"),
+        renderbuffers: count("createRenderbuffer"),
+        buffers: count("createBuffer"),
+        vertexArrays: count("createVertexArray"),
+        getError: count("getError"),
+        getParameter: count("getParameter"),
+        getExtension: count("getExtension"),
+        shaders: seen.shaders,
+        storage: seen.storage,
+        top: Object.entries(seen.counts).sort((a, b) => b[1] - a[1]).slice(0, 24),
+        // Milliseconds inside each GL call (software WebGL2, noisy): which calls the first frame waits in.
+        slowestCallsMs: Object.entries(seen.ms).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, ms]) => [name, Math.round(ms * 10) / 10])
+      };
+      // FRAME_COST_DUMP_DIR=<dir> writes the largest shader the first frame compiled, for reading what a plain scene compiles.
+      if (process.env.FRAME_COST_DUMP_DIR) writeFileSync(`${process.env.FRAME_COST_DUMP_DIR}/first-frame-${quality}-largest-shader.glsl`, seen.largestShader);
+      results[`cube/${quality}/firstFrameGl`] = summary;
+      console.log(`FIRST_FRAME_GL ${JSON.stringify(summary)}`);
+      expect(seen.renderPath).toBe(quality === "auto" ? "direct" : "hdr-msaa");
+      if (quality === "auto") {
+        // A plain scene on the direct path allocates no offscreen target before it draws.
+        expect(summary.framebuffers, "framebuffers created before the first frame").toBe(0);
+        expect(summary.renderbuffers, "renderbuffers created before the first frame").toBe(0);
+        // One program (a vertex and a fragment shader): no output-pass program is compiled for a scene that never uses it.
+        expect(summary.programsLinked, "programs linked before the first frame").toBeLessThanOrEqual(1);
+        expect(summary.shadersCompiled, "shaders compiled before the first frame").toBeLessThanOrEqual(2);
+      }
+      await context.close();
+    });
+  }
 });
 
 interface HeapNode { callFrame: { functionName: string; url: string; lineNumber: number }; selfSize: number; children?: HeapNode[] }
