@@ -361,6 +361,10 @@ interface GLTFLight {
   };
 }
 
+/**
+ * The top-level object of a glTF 2.0 JSON document, as parsed from a `.gltf` file or the JSON chunk of a
+ * `.glb`. Indices refer to the arrays of the same document. Nothing in it has been validated.
+ */
 export interface GLTFJson {
   readonly asset?: { readonly version?: string; readonly minVersion?: string; readonly generator?: string; readonly copyright?: string; readonly extras?: unknown };
   readonly extensionsUsed?: readonly string[];
@@ -391,6 +395,11 @@ export interface GLTFJson {
   };
 }
 
+/**
+ * One glTF mesh primitive with its vertex data read into plain arrays, one row per vertex. Strips, fans and
+ * line loops are already expanded, so `indices`, when present, lists separate points, line segments or triangles.
+ * An attribute the primitive does not have is an empty array.
+ */
 export interface GLTFMeshAsset {
   /**
    * Key of this mesh primitive in the geometry, morph-target and skin lookups; distinct within one asset. It is the
@@ -456,6 +465,7 @@ export interface GLTFMorphTargetAsset {
   readonly tangents: readonly (readonly [number, number, number])[];
 }
 
+/** Size and local-space bounding box of one mesh primitive. `indexCount` is 0 for a primitive without indices. */
 export interface GLTFGeometryAsset {
   readonly vertexCount: number;
   readonly indexCount: number;
@@ -465,6 +475,11 @@ export interface GLTFGeometryAsset {
   };
 }
 
+/**
+ * What a loaded document contains and what the loader could not use: feature tags, the extensions it
+ * declares, counts of meshes, vertices, materials, textures, animations and skins, and which compression
+ * schemes it uses. Check `unsupportedExtensions` and `unsupportedFeatures` before assuming the asset renders as authored.
+ */
 export interface GLTFLoaderDiagnostics {
   readonly schemaVersion: "gltf-loader-diagnostics";
   readonly features: readonly string[];
@@ -583,6 +598,21 @@ export function inspectRequiredEmissiveDefaultTrackLoss(
   return undefined;
 }
 
+/**
+ * A loaded glTF document held as CPU data: images, materials, meshes, cameras, lights, skins and animation
+ * clips. It owns no GPU resources. `createScene()` builds a new scene graph from it each time, and the loader
+ * that produced it must `dispose` it, after which both methods throw.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const loader = new GLTFLoader();
+ * const asset: GLTFAsset = await loader.load({ url: "/models/shoe.glb" }, new LoadContext());
+ * console.log(asset.scenes.map((scene) => scene.name), asset.materialVariants.map((variant) => variant.name));
+ * const scene = asset.createScene({ materialVariant: asset.materialVariants[0]?.name });
+ * console.log(scene.root.children.length);
+ * loader.dispose(asset);
+ */
 export interface GLTFAsset {
   readonly url: string;
   readonly disposed: boolean;
@@ -635,7 +665,12 @@ export interface GLTFAsset {
   readonly animations: readonly AnimationClip[];
   /** @internal Images whose authored texture transforms have required pointer channels. */
   readonly requiredTextureAnimationTargets?: readonly GLTFRequiredTextureAnimationTarget[];
+  /**
+   * Build a new scene graph for one scene of the document. The caller owns the returned scene. Throws when the
+   * asset is disposed, the scene index or name does not exist, or the material variant is not defined.
+   */
   createScene(options?: GLTFSceneCreateOptions): Scene;
+  /** A JSON-safe copy of the asset, with image bytes replaced by their length. Throws when the asset is disposed. */
   toJSON(): SerializedGLTFAsset;
 }
 
@@ -653,12 +688,20 @@ interface DisposableGLTFAsset extends GLTFAsset {
   [DISPOSE_GLTF_ASSET](): void;
 }
 
+/**
+ * Which scene of the document to build and which material variant to apply. Without `sceneIndex` or
+ * `sceneName` the document's default scene is used. Passing both throws.
+ */
 export interface GLTFSceneCreateOptions {
   readonly materialVariant?: string;
   readonly sceneIndex?: number;
   readonly sceneName?: string;
 }
 
+/**
+ * One image of the document. `data` holds the encoded bytes for buffer-view and `data:` images, and for
+ * external images when the load had an integrity policy. Otherwise the image is fetched from `uri` when render resources are created.
+ */
 export interface GLTFImageAsset {
   readonly name: string;
   readonly uri?: string;
@@ -682,6 +725,7 @@ export function gltfImageRequestProgress(asset: GLTFAsset): AssetLoadRequest["on
   return imageRequestContexts.get(asset)?.onProgress;
 }
 
+/** One glTF texture: the index of its image in `images`, the index of its sampler, and that sampler resolved to filter and wrap modes. */
 export interface GLTFTextureAsset {
   readonly name: string;
   readonly source: number;
@@ -689,11 +733,13 @@ export interface GLTFTextureAsset {
   readonly samplerDescriptor?: GLTFSamplerAsset;
 }
 
+/** One scene of the document: its name (`scene-<index>` when unnamed) and the indices of its root nodes. */
 export interface GLTFSceneAsset {
   readonly name: string;
   readonly nodeIndices: readonly number[];
 }
 
+/** Filtering and wrapping of a texture. A sampler that omits a field gets trilinear minification, linear magnification and `"repeat"`. */
 export interface GLTFSamplerAsset {
   readonly minFilter: "nearest" | "linear" | "nearest-mipmap-nearest" | "linear-mipmap-nearest" | "nearest-mipmap-linear" | "linear-mipmap-linear";
   readonly magFilter: "nearest" | "linear";
@@ -701,6 +747,10 @@ export interface GLTFSamplerAsset {
   readonly addressV: "clamp-to-edge" | "repeat" | "mirror-repeat";
 }
 
+/**
+ * One glTF material with every factor resolved to its value or the glTF default, and each texture reference
+ * resolved to texture, image and UV-set indices. Extension blocks are present only when the document has them.
+ */
 export interface GLTFMaterialAsset {
   /**
    * Unique within the asset. glTF material names are not unique (the Khronos
@@ -750,10 +800,12 @@ export interface GLTFDocumentMetadata {
   readonly extras?: unknown;
 }
 
+/** One `KHR_materials_variants` variant. Pass its `name` as `materialVariant` to `createScene`. */
 export interface GLTFMaterialVariantAsset {
   readonly name: string;
 }
 
+/** For one mesh primitive, the material it uses when a given variant is selected. */
 export interface GLTFMaterialVariantMappingAsset {
   readonly variantIndex: number;
   readonly variant: string;
@@ -761,6 +813,7 @@ export interface GLTFMaterialVariantMappingAsset {
   readonly material: string;
 }
 
+/** `KHR_materials_clearcoat` values of a material: layer strength and roughness from 0 to 1, with optional textures. */
 export interface GLTFClearcoatMaterialExtension {
   readonly factor: number;
   readonly texture?: GLTFResolvedTextureInfo;
@@ -781,6 +834,7 @@ export interface GLTFBumpMaterialExtension {
   readonly texture?: GLTFResolvedTextureInfo;
 }
 
+/** `KHR_materials_transmission` values of a material: the fraction of light passing through, from 0 to 1. */
 export interface GLTFTransmissionMaterialExtension {
   readonly factor: number;
   readonly texture?: GLTFResolvedTextureInfo;
@@ -793,6 +847,7 @@ export interface GLTFDiffuseTransmissionMaterialExtension {
   readonly colorTexture?: GLTFResolvedTextureInfo;
 }
 
+/** `KHR_materials_volume` values of a material: thickness, and the colour and distance of absorption inside the volume. */
 export interface GLTFVolumeMaterialExtension {
   readonly thicknessFactor: number;
   readonly thicknessTexture?: GLTFResolvedTextureInfo;
@@ -800,6 +855,7 @@ export interface GLTFVolumeMaterialExtension {
   readonly attenuationColor: readonly [number, number, number];
 }
 
+/** `KHR_materials_specular` values of a material: specular strength from 0 to 1 and a linear RGB tint. */
 export interface GLTFSpecularMaterialExtension {
   readonly factor: number;
   readonly texture?: GLTFResolvedTextureInfo;
@@ -807,6 +863,7 @@ export interface GLTFSpecularMaterialExtension {
   readonly colorTexture?: GLTFResolvedTextureInfo;
 }
 
+/** The archived `KHR_materials_pbrSpecularGlossiness` values of a material. The loader also converts them to a metallic-roughness material. */
 export interface GLTFPBRSpecularGlossinessMaterialExtension {
   readonly diffuseFactor: readonly [number, number, number, number];
   readonly diffuseTexture?: GLTFResolvedTextureInfo;
@@ -826,6 +883,7 @@ function createSpecularFromSpecularGlossiness(
   };
 }
 
+/** `KHR_materials_sheen` values of a material: a linear RGB sheen colour and its roughness from 0 to 1. */
 export interface GLTFSheenMaterialExtension {
   readonly colorFactor: readonly [number, number, number];
   readonly colorTexture?: GLTFResolvedTextureInfo;
@@ -848,6 +906,10 @@ export interface GLTFIridescenceMaterialExtension {
   readonly thicknessTexture?: GLTFResolvedTextureInfo;
 }
 
+/**
+ * One `KHR_lights_punctual` light definition. `color` is linear RGB and `intensity` is as authored. Point and
+ * spot lights without a range get 10, and spot cone angles are in radians (defaults 0 inner and pi / 4 outer).
+ */
 export interface GLTFLightAsset {
   readonly name: string;
   readonly type: "directional" | "point" | "spot";
@@ -860,6 +922,7 @@ export interface GLTFLightAsset {
   };
 }
 
+/** One glTF camera definition. `yfov` is in radians. A perspective camera without `zfar` gets 1000 and without `aspectRatio` gets 1. */
 export interface GLTFCameraAsset {
   readonly name: string;
   readonly type: "perspective" | "orthographic";
@@ -877,6 +940,10 @@ export interface GLTFCameraAsset {
   };
 }
 
+/**
+ * A material's reference to a texture: its index in `textures`, the index of that texture's image in
+ * `images`, the UV set it samples, and its `KHR_texture_transform` when present.
+ */
 export interface GLTFResolvedTextureInfo {
   readonly texture: number;
   readonly image: number;
@@ -890,6 +957,7 @@ export interface GLTFResolvedTextureTransform {
   readonly rotation: number;
 }
 
+/** One glTF skin: joint node indices and names in palette order, inverse bind matrices, and a `Skeleton` built from them. */
 export interface GLTFSkinAsset {
   readonly name: string;
   readonly joints: readonly number[];
@@ -901,6 +969,10 @@ export interface GLTFSkinAsset {
   readonly skinningPalette?: SkinningPalette;
 }
 
+/**
+ * The JSON-safe form of a {@link GLTFAsset} returned by `toJSON()`. Image bytes are reduced to `byteLength`,
+ * skeletons to plain bone records and animation clips to their serialized form.
+ */
 export interface SerializedGLTFAsset {
   readonly url: string;
   readonly loaderDiagnostics: GLTFLoaderDiagnostics;
@@ -936,6 +1008,7 @@ export interface SerializedGLTFAsset {
   readonly animations: readonly SerializedAnimationClip[];
 }
 
+/** What the loader tells a meshopt decoder about one compressed buffer view: how many elements of `byteStride` bytes to produce, and the meshopt mode and filter. */
 export interface GLTFMeshoptDecodeDescriptor {
   readonly bufferViewIndex: number;
   readonly byteStride: number;
@@ -944,11 +1017,13 @@ export interface GLTFMeshoptDecodeDescriptor {
   readonly filter: "NONE" | "OCTAHEDRAL" | "QUATERNION" | "EXPONENTIAL" | "COLOR";
 }
 
+/** Callback that decompresses one meshopt-compressed buffer view and returns exactly `count * byteStride` bytes. Build one with {@link createMeshoptDecoder}. */
 export type GLTFMeshoptDecoder = (
   source: Uint8Array,
   descriptor: GLTFMeshoptDecodeDescriptor
 ) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>;
 
+/** What the loader tells a Draco decoder about one compressed primitive: where it is in the document and the Draco attribute id of each glTF attribute. */
 export interface GLTFDracoDecodeDescriptor {
   readonly meshIndex: number;
   readonly primitiveIndex: number;
@@ -956,16 +1031,19 @@ export interface GLTFDracoDecodeDescriptor {
   readonly attributes: Readonly<Record<string, number>>;
 }
 
+/** A Draco decoder's output: one row of numbers per vertex for each requested attribute, and triangle indices when the mesh has faces. */
 export interface GLTFDracoDecodedPrimitive {
   readonly attributes: Readonly<Record<string, readonly (readonly number[])[]>>;
   readonly indices?: readonly number[];
 }
 
+/** Callback that decodes one `KHR_draco_mesh_compression` primitive. Build one with {@link createDracoDecoder}. */
 export type GLTFDracoDecoder = (
   source: Uint8Array,
   descriptor: GLTFDracoDecodeDescriptor
 ) => GLTFDracoDecodedPrimitive | Promise<GLTFDracoDecodedPrimitive>;
 
+/** Decoders for compressed geometry. A document that uses meshopt or Draco compression fails to load unless the matching decoder is supplied. */
 export interface GLTFLoaderOptions {
   readonly meshoptDecoder?: GLTFMeshoptDecoder;
   readonly dracoDecoder?: GLTFDracoDecoder;
@@ -1011,6 +1089,24 @@ function createGLTFAssetIdentity(): string {
   return `gltf-${gltfAssetIdentityNamespace}-${nextGLTFAssetIdentity++}`;
 }
 
+/**
+ * Asset loader of type `"gltf"` for `.gltf` and `.glb` URLs and `data:model/gltf` URIs. It reads glTF 2.x:
+ * all seven primitive modes, sparse accessors, skins, morph targets, animations, cameras and the extensions
+ * in {@link GLTF_SUPPORTED_EXTENSION_NAMES}. A required extension outside
+ * {@link GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES}, another glTF version or a malformed document rejects the
+ * load. Optional content it cannot use is listed in `loaderDiagnostics`. Call `dispose(asset)` when done.
+ *
+ * @example
+ * import { AssetManager, GLTFLoader, type GLTFAsset } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager({ credentials: "omit" });
+ * manager.register(new GLTFLoader());
+ * const robot = await manager.load<GLTFAsset>("/models/robot.glb");
+ * const scene = robot.value.createScene();
+ * console.log(robot.value.meshes.length, robot.value.animations.length, scene.root.children.length);
+ * console.log(robot.value.loaderDiagnostics.unsupportedFeatures);
+ * await robot.release(); // disposes the asset
+ */
 export class GLTFLoader implements AssetLoader<GLTFAsset> {
   readonly type = "gltf";
 
@@ -2286,6 +2382,13 @@ export interface GLTFMaterialVariantSceneState {
  * Save step: validate a variant switch against the loaded variant list and produce the
  * persisted scene-state JSON value. Throws naming the variant when it is not defined —
  * no silent no-ops.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, serializeMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const state = serializeMaterialVariantSelection("midnight", asset.materialVariants);
+ * localStorage.setItem("shoe-variant", JSON.stringify(state)); // {"schemaVersion":"gltf-material-variant-state","selectedVariant":"midnight"}
  */
 export function serializeMaterialVariantSelection(
   selectedVariant: string | undefined,
@@ -2302,6 +2405,14 @@ export function serializeMaterialVariantSelection(
 /**
  * Reload step: parse persisted scene-state JSON back into a selection the loader's scene
  * options (`selectedVariant`) accept. Throws on schema mismatch or unknown variant names.
+ *
+ * @example
+ * import { GLTFLoader, LoadContext, parseMaterialVariantSelection } from "@aura3d/engine/assets";
+ *
+ * const asset = await new GLTFLoader().load({ url: "/models/shoe.glb" }, new LoadContext());
+ * const saved: unknown = JSON.parse(localStorage.getItem("shoe-variant") ?? '{"schemaVersion":"gltf-material-variant-state"}');
+ * const materialVariant = parseMaterialVariantSelection(saved, asset.materialVariants);
+ * const scene = asset.createScene({ materialVariant });
  */
 export function parseMaterialVariantSelection(
   state: unknown,
@@ -2374,6 +2485,10 @@ function validateQuantizedAttributeComponentType(
   );
 }
 
+/**
+ * Running totals that {@link normalizeSkinWeights} adds to: vertices whose weights were all zero and were
+ * bound rigidly to the first joint, and vertices whose weights were rescaled.
+ */
 export interface SkinWeightNormalizationStats {
   degenerate: number;
   rescaled: number;
@@ -2401,6 +2516,14 @@ const SKIN_WEIGHT_QUANTIZATION_TOLERANCE = 0.05;
  * Component proportions are preserved regardless of the source accessor
  * componentType (FLOAT 5126, or normalized UNSIGNED_BYTE 5121 / UNSIGNED_SHORT
  * 5123), so integer-encoded weights normalize correctly without extra handling.
+ *
+ * @example
+ * import { normalizeSkinWeights } from "@aura3d/engine/assets";
+ *
+ * const stats = { degenerate: 0, rescaled: 0 };
+ * normalizeSkinWeights([2, 2, 0, 0], stats); // [0.5, 0.5, 0, 0]
+ * normalizeSkinWeights([0, 0, 0, 0], stats); // [1, 0, 0, 0]
+ * console.log(stats); // { degenerate: 1, rescaled: 1 }
  */
 export function normalizeSkinWeights(
   weights: readonly [number, number, number, number],
@@ -3611,6 +3734,19 @@ function hasMaterialTextureTransformPointerTarget(json: GLTFJson, pointer: strin
   return true;
 }
 
+/**
+ * Maps a `KHR_animation_pointer` JSON pointer to the animation track target the runtime uses, and the value
+ * type of that track. Returns `undefined` for a pointer outside the supported subset or one that names a
+ * missing node, material or light. It reads the document only and performs no I/O.
+ *
+ * @example
+ * import { resolveAnimationPointerBinding, type GLTFJson } from "@aura3d/engine/assets";
+ *
+ * const json: GLTFJson = { asset: { version: "2.0" }, nodes: [{ name: "door" }], materials: [{ name: "paint" }] };
+ * resolveAnimationPointerBinding(json, "/nodes/0/rotation");
+ * // { pointer: "/nodes/0/rotation", target: "door.rotation", valueType: "quaternion" }
+ * resolveAnimationPointerBinding(json, "/cameras/0/perspective/yfov"); // undefined
+ */
 export function resolveAnimationPointerBinding(json: GLTFJson, pointer: string): GLTFAnimationPointerBinding | undefined {
   if (!pointer.startsWith("/") || pointer.endsWith("/") || pointer.includes("//")) return undefined;
   const segments = pointer.slice(1).split("/");
@@ -3982,6 +4118,23 @@ interface GLTFPendingByteFetch {
 }
 const pendingGltfFetchesByUrl = new Map<string, Set<GLTFPendingByteFetch>>();
 
+/**
+ * Downloads a glTF document, buffer or image under the request's policy. Concurrent calls for the same URL
+ * with the same shareable request identity use one transport, and each caller receives its own copy of the
+ * bytes. An HTTP error rejects with `describeFailure(status)` as the message and a `status` property. A
+ * network failure is retried once with `cache: "no-store"`. Aborting rejects only that caller.
+ *
+ * @example
+ * import { fetchGltfBytesShared } from "@aura3d/engine/assets";
+ *
+ * const bytes = await fetchGltfBytesShared(
+ *   "https://cdn.example.com/models/robot.glb",
+ *   "document",
+ *   { url: "https://cdn.example.com/models/robot.glb", credentials: "omit", onProgress: (event) => console.log(event.loadedBytes) },
+ *   (status) => `robot.glb request failed with ${status}`
+ * );
+ * console.log(bytes.byteLength);
+ */
 export async function fetchGltfBytesShared(
   url: string,
   phase: AssetLoadProgress["phase"],
@@ -5281,6 +5434,18 @@ export interface GLBDocumentInspection {
   readonly byteLength: number;
 }
 
+/**
+ * Reads the header and JSON chunk of a binary glTF (GLB version 2) container. It throws when the buffer is
+ * shorter than 20 bytes, the magic or version is wrong, the declared length differs from the buffer length,
+ * or the chunk layout is malformed. It does not validate the document or read the binary chunk. `url` is only a label.
+ *
+ * @example
+ * import { parseGlbDocument } from "@aura3d/engine/assets";
+ *
+ * const data = await (await fetch("/models/robot.glb")).arrayBuffer();
+ * const { json, version, jsonChunkBytes, byteLength } = parseGlbDocument(data, "/models/robot.glb");
+ * console.log(version, jsonChunkBytes, byteLength, json.meshes?.length, json.extensionsUsed);
+ */
 export function parseGlbDocument(data: ArrayBuffer, url = "memory://glb"): GLBDocumentInspection {
   const document = parseGLB(data, url);
   return { json: document.json, version: document.version, jsonChunkBytes: document.jsonChunkBytes, byteLength: document.byteLength };

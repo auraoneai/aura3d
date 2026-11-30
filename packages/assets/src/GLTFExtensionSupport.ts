@@ -1,3 +1,4 @@
+/** The area of glTF an extension affects. */
 export type GLTFExtensionSupportFamily =
   | "texture"
   | "geometry"
@@ -6,6 +7,11 @@ export type GLTFExtensionSupportFamily =
   | "scene"
   | "compression";
 
+/**
+ * Overall support level of an extension: `"runtime-supported"` is used when rendering, `"decoder-required"`
+ * needs a decoder supplied by the caller, `"parsed-with-limits"` is read and mapped with the limits listed on
+ * its entry, `"diagnostic-only"` is recognised and reported, and `"unsupported"` is not known to the loader.
+ */
 export type GLTFExtensionSupportStatus =
   | "runtime-supported"
   | "decoder-required"
@@ -13,6 +19,11 @@ export type GLTFExtensionSupportStatus =
   | "diagnostic-only"
   | "unsupported";
 
+/**
+ * What the loader does with one glTF extension, stage by stage. `requiredAccepted` says whether a document
+ * that lists the extension under `extensionsRequired` still loads. `knownLimits` describes, in sentences,
+ * what is not covered.
+ */
 export interface GLTFExtensionSupportEntry {
   readonly name: string;
   readonly family: GLTFExtensionSupportFamily;
@@ -30,6 +41,10 @@ export interface GLTFExtensionSupportEntry {
   readonly knownLimits: readonly string[];
 }
 
+/**
+ * The support entries for the extensions one document declares, grouped by status, plus the names that are
+ * not supported at all (`unsupportedUsed`) and the required ones that make the load fail (`unsupportedRequired`).
+ */
 export interface GLTFExtensionSupportEvaluation {
   readonly schemaVersion: "gltf-extension-support";
   readonly requested: readonly GLTFExtensionSupportEntry[];
@@ -51,6 +66,16 @@ const limitedRender: StageSupport = { parseSupport: "supported", runtimeSupport:
 const limitedAll: StageSupport = { parseSupport: "limited", runtimeSupport: "limited", renderSupport: "limited" };
 const decodedGeometry: StageSupport = { parseSupport: "decoder-required", runtimeSupport: "decoder-required", renderSupport: "decoder-required" };
 const decodedTexture: StageSupport = { parseSupport: "supported", runtimeSupport: "decoder-required", renderSupport: "decoder-required" };
+/**
+ * One entry per glTF extension the loader knows, with its support level at parse, runtime and render time
+ * and its known limits. An extension that is absent from this list is not supported.
+ *
+ * @example
+ * import { GLTF_EXTENSION_SUPPORT_MATRIX } from "@aura3d/engine/assets";
+ *
+ * const needDecoder = GLTF_EXTENSION_SUPPORT_MATRIX.filter((entry) => entry.decoder !== undefined);
+ * for (const entry of needDecoder) console.log(entry.name, entry.decoder, entry.knownLimits[0]);
+ */
 export const GLTF_EXTENSION_SUPPORT_MATRIX: readonly GLTFExtensionSupportEntry[] = [
   entry("EXT_texture_avif", "texture", "runtime-supported", ["GLTFLoader"], ["Image decoding depends on the host's AVIF support."], limitedRender),
   entry("EXT_texture_webp", "texture", "runtime-supported", ["GLTFLoader"], ["Image decoding depends on the host's WebP support."], limitedRender),
@@ -98,14 +123,30 @@ export const GLTF_SUPPORTED_EXTENSION_NAMES = GLTF_EXTENSION_SUPPORT_MATRIX
   .filter((extension) => extension.status !== "diagnostic-only" && extension.status !== "unsupported")
   .map((extension) => extension.name);
 
+/** Names of the extensions whose status is `"runtime-supported"`. */
 export const GLTF_RUNTIME_SUPPORTED_EXTENSION_NAMES = extensionNamesByStatus("runtime-supported");
+/** Names of the extensions that load only when the caller supplies a Draco, meshopt or KTX2 decoder. */
 export const GLTF_DECODER_REQUIRED_EXTENSION_NAMES = extensionNamesByStatus("decoder-required");
+/** Names of the extensions that are read and mapped to materials or animation with documented limits. */
 export const GLTF_PARSED_WITH_LIMITS_EXTENSION_NAMES = extensionNamesByStatus("parsed-with-limits");
+/** Names of the extensions that are recognised and reported but not applied. Empty when the matrix has no such entry. */
 export const GLTF_DIAGNOSTIC_ONLY_EXTENSION_NAMES = extensionNamesByStatus("diagnostic-only");
+/** Names of the extensions a document may list under `extensionsRequired`. Any other required extension makes {@link GLTFLoader} reject the document. */
 export const GLTF_REQUIRED_ACCEPTED_EXTENSION_NAMES = GLTF_EXTENSION_SUPPORT_MATRIX
   .filter((extension) => extension.requiredAccepted)
   .map((extension) => extension.name);
 
+/**
+ * Looks up one extension by its exact name. An unknown name returns an entry with status `"unsupported"` and
+ * `requiredAccepted: false`, never `undefined`.
+ *
+ * @example
+ * import { getGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const basis = getGLTFExtensionSupport("KHR_texture_basisu");
+ * console.log(basis.status, basis.decoder); // "decoder-required" "ktx2-basis"
+ * console.log(getGLTFExtensionSupport("VENDOR_custom").status); // "unsupported"
+ */
 export function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry {
   return GLTF_EXTENSION_SUPPORT_MATRIX.find((entry) => entry.name === name)
     ?? {
@@ -121,6 +162,18 @@ export function getGLTFExtensionSupport(name: string): GLTFExtensionSupportEntry
     };
 }
 
+/**
+ * Classifies the `extensionsUsed` and `extensionsRequired` lists of a glTF document against the support
+ * matrix. {@link GLTFLoader} runs this on every load, rejects when `unsupportedRequired` is not empty, and
+ * puts the result in `loaderDiagnostics.extensionSupport`.
+ *
+ * @example
+ * import { evaluateGLTFExtensionSupport } from "@aura3d/engine/assets";
+ *
+ * const report = evaluateGLTFExtensionSupport(["KHR_draco_mesh_compression", "VENDOR_custom"], ["KHR_draco_mesh_compression"]);
+ * console.log(report.decoderRequired.map((entry) => entry.decoder)); // ["draco"]
+ * console.log(report.unsupportedUsed, report.unsupportedRequired);   // ["VENDOR_custom"] []
+ */
 export function evaluateGLTFExtensionSupport(
   extensionsUsed: readonly string[] = [],
   extensionsRequired: readonly string[] = []
