@@ -283,6 +283,8 @@ scene().add(environments.hdri({ texture: assets.sky }));
 Passing an HDR image by URL used to need a type cast, because the option accepted only a branded asset ref:
 
 ```ts
+import { environments } from "@aura3d/engine";
+
 // Before
 environments.hdri({ texture: { type: "texture", format: "hdr", url: "/hdri/studio.hdr" } as never });
 
@@ -297,11 +299,11 @@ The old call with the cast still compiles and still runs. `Parameters<typeof env
 `texture.load` now decodes Radiance `.hdr` URLs. The result is a linear half-float RGBA data texture with no mipmaps, the shape three.js `HDRLoader` produces. Values above 1 are kept.
 
 ```ts
-import { createAuraApp, material, primitives, scene, texture } from "@aura3d/engine";
+import { createAuraApp, scene, texture } from "@aura3d/engine";
 
 const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
 const glow = await texture.load("/textures/glow.hdr", { app });
-app.setScene(scene().add(primitives.plane({ material: material.unlit({ map: glow }) })));
+console.log(glow.texture.format, glow.texture.width, glow.texture.height); // "rgba16f", then the image size
 ```
 
 Supported layout: `FORMAT=32-bit_rle_rgbe` with a `-Y height +X width` resolution line, flat or run-length encoded. Any other file is rejected with an error. `.exr` URLs were already supported and are unchanged.
@@ -310,7 +312,7 @@ Supported layout: `FORMAT=32-bit_rle_rgbe` with a `-Y height +X width` resolutio
 
 - Unit: `tests/unit/loading/hdr-texture-url.test.ts` (10 tests): half-float encoding against an independent decoder; decode of a 2x2 file to the exact linear values (including 4, 2, 1) with the bottom row first; rejection of non-Radiance bytes; `texture.load` of a `.hdr` URL; the URL form of `environments.hdri`, its format rules, the reflection URL, and the unchanged typed form.
 - Rendered, software WebGL2: `tests/browser/parity-loading-hdr.spec.ts` (2 tests). A `.hdr` URL holding the uniform colour (4, 2, 1) loads to an `rgba16f` texture; uploaded to the GPU and read back through a float framebuffer, the pixel is exactly (4, 2, 1, 1). A white rough sphere lit only by `environments.hdri({ url })` takes the colour of the image: centre pixel (248, 75, 65) under a red image and (68, 54, 228) under a blue one, with `hdriStatus: "ready"` and `iblPixelBacked: true`.
-- Not verified: WebGPU; a real GPU; an `.exr` URL through `environments.hdri({ url })` in a browser; a `-Y`/`-X` flipped or XYZE Radiance file (rejected, not decoded).
+- Not verified: WebGPU; a real GPU; drawing a material that samples the loaded half-float texture (the check uploads it and reads it back, it does not draw with it); an `.exr` URL through `environments.hdri({ url })` in a browser; a `-Y`/`-X` flipped or XYZE Radiance file (rejected, not decoded).
 
 ## URL and text helpers for custom loaders: `loaderUtils`
 
