@@ -131,7 +131,7 @@ const NODE_SLOTS = ["colorNode", "emissiveNode", "opacityNode", "positionNode", 
  * @example
  * import { material, tsl } from "@aura3d/engine";
  *
- * // A lit node material may use the rewritten functions: material.node applies this step for it.
+ * // A lit node material may use the rewritten functions: the shader graph migration applies this step for it.
  * material.node({ colorNode: tsl.vec3(1, 0.4, 0.2), roughnessNode: tsl.tanh(tsl.uv().x.mul(2)) });
  */
 export function lowerTslOptionsForShaderGraph(options: TslMaterialNodeOptions): TslMaterialNodeOptions {
