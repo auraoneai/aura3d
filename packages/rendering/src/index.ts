@@ -150,6 +150,8 @@ export { resolveCanvasPixelRatio, resolveCanvasContextAttributes, watchDevicePix
 export type { AuraResolutionOptions, AuraCanvasContextAttributes } from "./renderer/PixelRatio";
 export { applyMorphTargets, computeMorphTargetEnvelopeBounds, computeMorphTargetWeightedBounds } from "./MorphTarget";
 export type { MorphTargetDelta } from "./MorphTarget";
+export { morphTargetsToAbsolute, morphTargetsToRelative } from "./MorphTargetModes";
+export type { MorphTargetBase } from "./MorphTargetModes";
 export { computeAnimatedSkinnedBoundsUnion, computeSkinnedGeometryBounds, computeSkinnedMorphTargetEnvelopeBounds, computeSkinnedMorphTargetWeightedBounds } from "./SkinningBounds";
 export type { SkinningBoundsPalette } from "./SkinningBounds";
 export { Texture, bytesPerPixel, compressedBlockByteLength, compressedTextureByteLength, isCompressedTextureFormat } from "./Texture";

@@ -276,6 +276,48 @@ const sameCurve = new AnimationTrack<number>({ target: "door.angle", valueType: 
 A `bezier` keyframe without control times keeps its earlier meaning: the control values are blended
 at the plain fraction of the segment.
 
+### Morph target influences on a mesh
+
+A scene `Mesh` holds one weight per morph target. `updateMorphTargets` declares the targets;
+`morphTargetInfluences` is the array the renderer reads, `morphTargetDictionary` maps names to
+indices, and each mesh (and each clone) has its own weights.
+
+```ts
+import { AnimationClip, AnimationMixer, NumberKeyframeTrack } from "@aura3d/animation";
+import { Mesh } from "@aura3d/scene";
+
+const face = new Mesh({ name: "face", renderable: { geometry: "face-geometry", material: "skin" } });
+face.updateMorphTargets(["smile", "blink"]);     // names in geometry order
+face.morphTargetDictionary;                      // { smile: 0, blink: 1 }
+face.setMorphTargetInfluence("smile", 0.8);
+face.morphTargetInfluences;                      // [0.8, 0]
+face.morphTargetInfluences![1] = 1;              // by index
+
+// A clip drives one influence by name or index, or all of them with a "weights" track.
+const mixer = new AnimationMixer(undefined, { root: face });
+const blink = new AnimationClip({ name: "blink", tracks: [
+  NumberKeyframeTrack("face.morphTargetInfluences[blink]", [0, 0.1, 0.2], [0, 1, 0])
+] });
+mixer.clipAction(blink).play();
+mixer.update(0.05);                              // face.morphTargetInfluences[1] === 0.5
+```
+
+Geometry morph targets are offsets from the base shape. Targets authored as complete shapes are
+converted once with `morphTargetsToRelative`; `morphTargetsToAbsolute` goes the other way.
+
+```ts
+import { morphTargetsToRelative } from "@aura3d/rendering";
+
+const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0];
+const wideShape = { name: "wide", positions: [0, 0, 0, 3, 0, 0, 0, 1, 0] };
+const [wide] = morphTargetsToRelative({ positions }, [wideShape]);
+wide!.positions;                                 // [0, 0, 0, 2, 0, 0, 0, 0, 0]
+```
+
+On a model loaded with `model(assets.x)` the same weights are set by name on the runtime node:
+`node.morphInfluence("smile", 0.8)`, `node.setMorphTargets({ smile: 0.8 })`,
+`node.morphTargetDictionary()`.
+
 ### Clips from morph targets
 
 A list of morph targets becomes a flip-book clip: each target fades up to 1 as the previous one

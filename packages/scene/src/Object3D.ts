@@ -71,6 +71,110 @@ export class Mesh extends Object3D {
     this.renderable = toRenderable(renderable);
     return this;
   }
+
+  /**
+   * The weight of each morph target, by index: 0 leaves the target out, 1 applies it fully. This
+   * is the mesh's own array (`renderable.morphWeights`), so writing an entry changes what is
+   * drawn, and an animation mixer whose root contains this mesh drives it from `weights` tracks
+   * and from tracks named `<mesh>.morphTargetInfluences[<target>]`. `undefined` for a mesh
+   * without a renderable.
+   *
+   * @example
+   * import { Mesh } from "@aura3d/engine/scene";
+   *
+   * const face = new Mesh({ name: "face", renderable: { geometry: "face-geometry", material: "skin" } });
+   * face.updateMorphTargets(["smile", "blink"]);
+   * face.morphTargetInfluences![0] = 0.8; // 80 % smile
+   */
+  get morphTargetInfluences(): number[] | undefined {
+    return this.renderable?.morphWeights;
+  }
+
+  /**
+   * Morph target name to index in `morphTargetInfluences`, from the names given to
+   * `updateMorphTargets`. Empty when the targets have no names.
+   *
+   * @example
+   * import { Mesh } from "@aura3d/engine/scene";
+   *
+   * const face = new Mesh({ name: "face", renderable: { geometry: "face-geometry", material: "skin" } });
+   * face.updateMorphTargets(["smile", "blink"]);
+   * face.morphTargetDictionary; // { smile: 0, blink: 1 }
+   */
+  get morphTargetDictionary(): Record<string, number> {
+    const dictionary: Record<string, number> = {};
+    morphTargetNamesOf(this).forEach((name, index) => {
+      if (name !== "" && dictionary[name] === undefined) dictionary[name] = index;
+    });
+    return dictionary;
+  }
+
+  /**
+   * Declares this mesh's morph targets: pass their names in geometry order (or a count for
+   * unnamed targets). `morphTargetInfluences` is resized to match; weights already set are kept
+   * by index and new ones start at 0. The names are stored in `userData.morphTargetNames`, so
+   * they are cloned and serialized with the node.
+   *
+   * @example
+   * import { Mesh } from "@aura3d/engine/scene";
+   *
+   * const face = new Mesh({ name: "face", renderable: { geometry: "face-geometry", material: "skin" } });
+   * face.updateMorphTargets(["smile", "blink"]);
+   * face.morphTargetInfluences; // [0, 0]
+   */
+  updateMorphTargets(targets: readonly string[] | number): this {
+    if (!this.renderable) throw new Error("Mesh requires a renderable before morph targets can be declared.");
+    const count = typeof targets === "number" ? targets : targets.length;
+    if (!Number.isInteger(count) || count < 0) throw new Error("Mesh.updateMorphTargets: the target count must be a non-negative integer.");
+    const weights = this.renderable.morphWeights;
+    while (weights.length < count) weights.push(0);
+    weights.length = count;
+    if (typeof targets === "number") delete this.userData.morphTargetNames;
+    else this.userData.morphTargetNames = [...targets];
+    return this;
+  }
+
+  /**
+   * Sets one morph target's weight by name or index. Throws for a target the mesh does not have.
+   *
+   * @example
+   * import { Mesh } from "@aura3d/engine/scene";
+   *
+   * const face = new Mesh({ name: "face", renderable: { geometry: "face-geometry", material: "skin" } });
+   * face.updateMorphTargets(["smile", "blink"]).setMorphTargetInfluence("blink", 1);
+   */
+  setMorphTargetInfluence(target: string | number, weight: number): this {
+    if (!Number.isFinite(weight)) throw new Error("Mesh.setMorphTargetInfluence: the weight must be a finite number.");
+    this.renderable!.morphWeights[this.morphTargetIndex(target)] = weight;
+    return this;
+  }
+
+  /**
+   * One morph target's weight by name or index. Throws for a target the mesh does not have.
+   *
+   * @example
+   * import { Mesh } from "@aura3d/engine/scene";
+   *
+   * const face = new Mesh({ name: "face", renderable: { geometry: "face-geometry", material: "skin" } });
+   * face.updateMorphTargets(["smile", "blink"]).getMorphTargetInfluence("smile"); // 0
+   */
+  getMorphTargetInfluence(target: string | number): number {
+    return this.renderable!.morphWeights[this.morphTargetIndex(target)]!;
+  }
+
+  private morphTargetIndex(target: string | number): number {
+    const weights = this.renderable?.morphWeights;
+    const index = typeof target === "number" ? target : morphTargetNamesOf(this).indexOf(target);
+    if (!weights || !Number.isInteger(index) || index < 0 || index >= weights.length) {
+      throw new Error(`Mesh ${this.name} has no morph target ${JSON.stringify(target)}.`);
+    }
+    return index;
+  }
+}
+
+function morphTargetNamesOf(mesh: Mesh): readonly string[] {
+  const names = mesh.userData.morphTargetNames;
+  return Array.isArray(names) ? names.map(name => typeof name === "string" ? name : "") : [];
 }
 
 export class SkinnedMesh extends Mesh {

@@ -14161,8 +14161,8 @@ fn ${vertexEntry}(@location(0) position: vec3<f32>, @builtin(vertex_index) verte
   var output: VertexOutput;
   var delta = vec3<f32>(0.0);
   if (vertexIndex < ${NATIVE_MORPH_MAX_VERTICES}u) {
-    for (var target = 0u; target < u32(u_morph.params.x); target += 1u) {
-      delta += u_morph.deltas[target * ${NATIVE_MORPH_MAX_VERTICES}u + vertexIndex].xyz * u_morph.weights[target];
+    for (var morphIndex = 0u; morphIndex < u32(u_morph.params.x); morphIndex += 1u) {
+      delta += u_morph.deltas[morphIndex * ${NATIVE_MORPH_MAX_VERTICES}u + vertexIndex].xyz * u_morph.weights[morphIndex];
     }
   }
   let clip = u_morph.modelViewProjection * vec4<f32>(position + delta, 1.0);
