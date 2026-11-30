@@ -24,7 +24,6 @@ export type { PointerLockControlsOptions } from "./engine/PointerLockControls.js
  */
 export class PointerLockControls extends FirstPersonControls {
   private readonly pointerLockDelegate: InputPointerLockControls;
-  private readonly lockListeners = new Map<PointerLockControlsEventType, Set<(event: { readonly type: PointerLockControlsEventType }) => void>>();
 
   constructor(camera?: FlyCameraLike, options: PointerLockControlsOptions = {}) {
     super(camera, options);
@@ -33,7 +32,7 @@ export class PointerLockControls extends FirstPersonControls {
       moveSpeed: 1,
       onLockChange: (locked) => {
         options.onLockChange?.(locked);
-        this.emit(locked ? "lock" : "unlock");
+        this.dispatchEvent(locked ? "lock" : "unlock");
       }
     });
     this.replaceDelegate(this.pointerLockDelegate, options.lookSpeed ?? 0.002);
@@ -120,40 +119,6 @@ export class PointerLockControls extends FirstPersonControls {
     this.strafe(distance);
   }
 
-  /**
-   * Subscribes to `lock`, `unlock` or `change`. Returns a function that removes the listener.
-   *
-   * @example
-   * import { PointerLockControls } from "@aura3d/engine/controls";
-   *
-   * declare const controls: PointerLockControls;
-   * declare const menu: { show(): void };
-   * controls.addEventListener("unlock", () => menu.show());
-   */
-  addEventListener(type: PointerLockControlsEventType, listener: (event: { readonly type: PointerLockControlsEventType }) => void): () => void {
-    let listeners = this.lockListeners.get(type);
-    if (!listeners) {
-      listeners = new Set();
-      this.lockListeners.set(type, listeners);
-    }
-    listeners.add(listener);
-    return () => this.removeEventListener(type, listener);
-  }
-
-  /**
-   * Removes a listener added with `addEventListener`.
-   *
-   * @example
-   * import { PointerLockControls } from "@aura3d/engine/controls";
-   *
-   * declare const controls: PointerLockControls;
-   * declare const onChange: () => void;
-   * controls.removeEventListener("change", onChange);
-   */
-  removeEventListener(type: PointerLockControlsEventType, listener: (event: { readonly type: PointerLockControlsEventType }) => void): void {
-    this.lockListeners.get(type)?.delete(listener);
-  }
-
   override applyInput(snapshot: InputSnapshot, deltaSeconds: number): void {
     this.reportingChange(() => super.applyInput(snapshot, deltaSeconds));
   }
@@ -164,23 +129,11 @@ export class PointerLockControls extends FirstPersonControls {
     this.reportingChange(() => super.look(deltaX / speed, deltaY / speed));
   }
 
-  override dispose(): void {
-    super.dispose();
-    this.lockListeners.clear();
-  }
-
   private reportingChange(run: () => void): void {
     const pitch = this.state.rotation.x;
     const yaw = this.state.rotation.y;
     run();
-    if (this.state.rotation.x !== pitch || this.state.rotation.y !== yaw) this.emit("change");
-  }
-
-  private emit(type: PointerLockControlsEventType): void {
-    const listeners = this.lockListeners.get(type);
-    if (!listeners) return;
-    const event = { type };
-    for (const listener of Array.from(listeners)) listener(event);
+    if (this.state.rotation.x !== pitch || this.state.rotation.y !== yaw) this.reportChange();
   }
 
   get locked(): boolean {

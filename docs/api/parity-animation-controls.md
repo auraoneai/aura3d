@@ -834,8 +834,78 @@ const fly = new FlyControls(createSceneCameraControlAdapter(camera), {
 });
 ```
 
-Both are driven with `applyInput(snapshot, deltaSeconds)`. All of these options default to the
-behaviour the controls had before.
+Both can be driven with `applyInput(snapshot, deltaSeconds)`, as before. All of these options
+default to the behaviour the controls had before.
+
+### Bind fly and first-person controls to a canvas
+
+Pass `element` (or call `connect(element)`) and the control reads the keyboard and the pointer
+itself. Call `update(deltaSeconds)` once per frame; it returns `true` and dispatches `change` when
+the camera moved or turned.
+
+```ts
+import { FirstPersonControls, FlyControls, createSceneCameraControlAdapter } from "@aura3d/controls";
+
+const pilot = new FlyControls(createSceneCameraControlAdapter(camera), { element: canvas, movementSpeed: 6 });
+pilot.addEventListener("change", () => draw());
+
+function tick(): void {
+  pilot.update(1 / 60);     // W A S D move, Q E descend and climb, R F roll, Shift goes faster
+  requestAnimationFrame(tick);
+}
+tick();
+
+pilot.enabled = false;      // ignore input, drop held keys
+pilot.disconnect();         // remove the listeners; connect(canvas) attaches them again
+pilot.dispose();
+
+const walker = new FirstPersonControls(createSceneCameraControlAdapter(camera), { element: canvas, moveSpeed: 2 });
+walker.update(1 / 60);      // W A S D walk, a left-button drag looks around
+```
+
+`FlyControls` looks while the middle or right button is held (every pointer movement with
+`dragToLook: false`); `FirstPersonControls` looks while the left button is held. Keys are read from
+the window of the element, so the canvas does not need focus. The listeners exist only between
+`connect` and `disconnect`.
+
+## One base class for every control
+
+`OrbitControls`, `MapControls`, `TrackballControls`, `FlyControls`, `FirstPersonControls`,
+`PointerLockControls`, `ArcballControls`, `TransformControls` and `DragControls` all extend
+`Controls`: `object` is what the control changes, `domElement` is the element it listens on (or
+`null`), `enabled` switches input off without removing listeners, `connect(element)` and
+`disconnect()` attach and remove the listeners, `dispose()` releases everything, and
+`addEventListener(type, listener)` returns a function that removes the listener.
+
+```ts
+import { ArcballControls, DragControls, OrbitControls, TransformControls, type TransformControlRay } from "@aura3d/controls";
+import { Scene } from "@aura3d/scene";
+
+declare const sceneGraph: Scene;
+declare const crate: { position: { x: number; y: number; z: number } };
+declare function rayThroughPixel(x: number, y: number): TransformControlRay;
+
+const arcball = new ArcballControls(createSceneCameraControlAdapter(camera));
+arcball.connect(canvas);
+arcball.addEventListener("change", () => draw());
+
+// A gizmo that handles the pointer itself and pauses the camera control while it drags.
+const gizmo = new TransformControls({ rayFromPointer: event => rayThroughPixel(event.clientX, event.clientY) });
+gizmo.attach(crate as never);
+gizmo.connect(canvas);
+gizmo.addEventListener("dragging-changed", () => { controls.enabled = !gizmo.dragging; });
+gizmo.addEventListener("objectChange", () => draw());
+
+const drag = new DragControls({ camera, root: sceneGraph.root });
+drag.connect(canvas);
+drag.addEventListener("dragend", () => draw());
+```
+
+Events: `change`, `start`, `end` on orbit, map, trackball and arcball controls; `change`, `lock`,
+`unlock` on fly, first-person and pointer-lock controls; `change`, `objectChange`,
+`dragging-changed`, `mouseDown`, `mouseUp` on `TransformControls`; `dragstart`, `drag`, `dragend`,
+`dragcancel`, `hoverenter`, `hoverleave` on `DragControls` (its `subscribe(listener)` still
+delivers the full event with the object and the hit point).
 
 ## Writing a control
 

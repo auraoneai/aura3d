@@ -1,6 +1,7 @@
 /** Camera orbit, cursor-centered zoom and pointer gestures. */
 
 import { createDefaultControlState, type ThreeCompatControlState } from "./ControlState";
+import { Controls, type ControlsElementLike } from "./Controls";
 import type { Vector3Like } from "./NativeControlTypes";
 import { measurePointerContentBox } from "./PointerCoordinates";
 import { acquirePointerCapture, acquireTouchAction, releasePointerCaptureLease, releaseTouchAction } from "./PointerLeases";
@@ -123,7 +124,18 @@ function rotateAboutAxis(v: Vector3Like, k: Vector3Like, angle: number): Vector3
  * yaw/pitch/roll bookkeeping on `state.rotation` and dolly on
  * `state.position.z`, matching the sibling detached convention.
  */
-export class ArcballControls {
+/**
+ * Events of `ArcballControls`: `start` when a pointer goes down, `change` when the camera moved,
+ * `end` when the last pointer is released.
+ *
+ * @example
+ * import { type ArcballControlsEventType } from "@aura3d/engine/controls";
+ *
+ * const type: ArcballControlsEventType = "change";
+ */
+export type ArcballControlsEventType = "change" | "start" | "end";
+
+export class ArcballControls extends Controls<ArcballCameraLike, ArcballControlsEventType> {
   readonly state: ThreeCompatControlState = createDefaultControlState();
   enableDamping: boolean;
   dampingFactor: number;
@@ -152,8 +164,10 @@ export class ArcballControls {
   private originalNear: number | undefined;
   private appliedNear: number | undefined;
   private touchActionAcquired = false;
+  private reportDepth = 0;
 
   constructor(camera?: ArcballCameraLike, options: ArcballControlsOptions = {}) {
+    super(camera);
     this.minDistance = options.minDistance ?? 0.5;
     this.maxDistance = options.maxDistance ?? 60;
     this.enableDamping = options.enableDamping ?? false;
@@ -205,6 +219,10 @@ export class ArcballControls {
   }
 
   rotate(deltaX: number, deltaY: number): void {
+    return this.reporting(() => this.rotateUnreported(deltaX, deltaY));
+  }
+
+  private rotateUnreported(deltaX: number, deltaY: number): void {
     assertFinite(deltaX, "deltaX");
     assertFinite(deltaY, "deltaY");
     if (this.disposed || !this.state.enabled) return;
@@ -216,6 +234,10 @@ export class ArcballControls {
   }
 
   roll(delta: number): void {
+    return this.reporting(() => this.rollUnreported(delta));
+  }
+
+  private rollUnreported(delta: number): void {
     assertFinite(delta, "roll delta");
     if (this.disposed || !this.state.enabled) return;
     this.applyRotation(0, 0, delta);
@@ -223,6 +245,10 @@ export class ArcballControls {
   }
 
   pan(deltaX: number, deltaY: number): void {
+    return this.reporting(() => this.panUnreported(deltaX, deltaY));
+  }
+
+  private panUnreported(deltaX: number, deltaY: number): void {
     assertFinite(deltaX, "pan deltaX");
     assertFinite(deltaY, "pan deltaY");
     if (this.disposed || !this.state.enabled) return;
@@ -233,6 +259,10 @@ export class ArcballControls {
   }
 
   dolly(scale: number): void {
+    return this.reporting(() => this.dollyUnreported(scale));
+  }
+
+  private dollyUnreported(scale: number): void {
     assertFinite(scale, "dolly scale");
     if (this.disposed || !this.state.enabled) return;
     if (scale <= 0) throw new RangeError("ArcballControls dolly scale must be > 0.");
@@ -246,6 +276,10 @@ export class ArcballControls {
    * must expose projection parameters or a rayFromScreen callback.
    */
   dollyToCursor(scale: number, clientX: number, clientY: number, viewport: ArcballViewport): void {
+    return this.reporting(() => this.dollyToCursorUnreported(scale, clientX, clientY, viewport));
+  }
+
+  private dollyToCursorUnreported(scale: number, clientX: number, clientY: number, viewport: ArcballViewport): void {
     assertFinite(scale, "dolly scale");
     if (this.disposed || !this.state.enabled) return;
     if (scale <= 0) throw new RangeError("ArcballControls dolly scale must be > 0.");
@@ -294,10 +328,29 @@ export class ArcballControls {
     this.dollyVelocity = 0;
   }
 
+  /**
+   * When `false` the control ignores input; listeners stay attached. Same switch as `state.enabled`.
+   *
+   * @example
+   * import { ArcballControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: ArcballControls;
+   * controls.enabled = false;
+   */
+  override get enabled(): boolean { return this.state.enabled; }
+  override set enabled(value: boolean) {
+    this.state.enabled = value;
+    if (!value) this.cancelContacts();
+  }
+
   /** Attach browser events. Reconnecting first cancels and detaches the old target. */
-  connect(element: HTMLElement): void {
-    if (this.disposed || this.element === element) return;
-    this.disconnect();
+  override connect(element: ControlsElementLike): void {
+    if (this.disposed) return;
+    super.connect(element);
+  }
+
+  protected override onConnect(target: ControlsElementLike): void {
+    const element = target as HTMLElement;
     this.element = element;
     this.touchActionAcquired = acquireTouchAction(element, this);
     element.addEventListener("pointerdown", this.onPointerDown);
@@ -312,9 +365,13 @@ export class ArcballControls {
   }
 
   /** Release all owned captures and listeners; can be connected again. */
-  disconnect(): void {
-    const element = this.element;
+  override disconnect(): void {
     this.cancelContacts();
+    super.disconnect();
+  }
+
+  protected override onDisconnect(): void {
+    const element = this.element;
     if (!element) return;
     element.removeEventListener("pointerdown", this.onPointerDown);
     element.removeEventListener("pointermove", this.onPointerMove);
@@ -347,6 +404,10 @@ export class ArcballControls {
    * either ends, avoiding jumps when other fingers join or leave.
    */
   pointerMove(pointer: ArcballPointer, viewport?: ArcballViewport): void {
+    return this.reporting(() => this.pointerMoveUnreported(pointer, viewport));
+  }
+
+  private pointerMoveUnreported(pointer: ArcballPointer, viewport?: ArcballViewport): void {
     if (this.disposed || !this.state.enabled) return;
     validatePointer(pointer);
     const contact = this.contacts.get(pointer.pointerId);
@@ -402,7 +463,11 @@ export class ArcballControls {
    * Damping tick. Returns true while velocity remains. With damping off this
    * is a no-op returning false (mirrors the `TrackballControls` contract).
    */
-  update(deltaSeconds = 1 / 60): boolean {
+  override update(deltaSeconds = 1 / 60): boolean {
+    return this.reporting(() => this.updateUnreported(deltaSeconds));
+  }
+
+  private updateUnreported(deltaSeconds = 1 / 60): boolean {
     if (this.disposed || !this.state.enabled || !this.enableDamping) return false;
     assertFinite(deltaSeconds, "deltaSeconds");
     const damping = Math.max(0, Math.min(1, this.dampingFactor * deltaSeconds * 60));
@@ -429,7 +494,7 @@ export class ArcballControls {
    * Cancel active pointers, release captures and listeners, restore an
    * adjusted near plane, and detach the camera. Idempotent.
    */
-  dispose(): void {
+  override dispose(): void {
     if (this.disposed) return;
     this.disconnect();
     this.restoreNearPlane();
@@ -437,6 +502,27 @@ export class ArcballControls {
     this.state.enabled = false;
     this.camera = undefined;
     this.clearVelocity();
+    super.dispose();
+  }
+
+  /** Runs one mutation and dispatches `change` when it moved or turned the camera. */
+  private reporting<TResult>(run: () => TResult): TResult {
+    if (this.reportDepth > 0) return run();
+    this.reportDepth += 1;
+    const before = this.poseKey();
+    try {
+      return run();
+    } finally {
+      this.reportDepth -= 1;
+      if (this.poseKey() !== before) this.dispatchEvent("change");
+    }
+  }
+
+  private poseKey(): string {
+    const position = this.camera?.position ?? this.state.position;
+    const { target, rotation } = this.state;
+    const up = this.camera?.up;
+    return `${position.x},${position.y},${position.z},${target.x},${target.y},${target.z},${rotation.x},${rotation.y},${rotation.z},${up?.x},${up?.y},${up?.z},${this.camera?.zoom},${this.camera?.near}`;
   }
 
   private applyRotation(yaw: number, pitch: number, roll: number): void {
