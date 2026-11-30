@@ -22,6 +22,8 @@ import { collectPrd02Lights, physicalLightDescriptor } from "../../../packages/e
 import { applyModelTintBridge } from "../../../packages/engine/src/agent-api/compiler/modelMaterials";
 import { Prd03PostSurface, mapBloomOptionsV2 } from "../../../packages/engine/src/agent-api/postBridge";
 import { registeredPostPasses } from "../../../packages/rendering/src/contracts/post";
+import { resolvePostAntiAlias } from "../../../packages/rendering/src/post/PostAntiAlias";
+import { QUALITY_TIERS } from "../../../packages/rendering/src/contracts/quality";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { collectAuraSceneEvidence } from "../../../packages/engine/src/agent-api/sceneEvidence";
@@ -76,6 +78,7 @@ function build(row: OptionCoverageRow, value: unknown): any {
     case "material.shadow": return material.shadow(option);
     // s10-post: the pass source is supplied unless the probed field is the source itself.
     case "effects.shaderPass": return effects.shaderPass({ ...(row.field === "glsl" || row.field === "fragment" ? {} : { glsl: "void main() { outColor = texture(u_color, v_uv); }" }), ...option });
+    case "effects.antiAlias": return effects.antiAlias(option);
     case "effects.chain": return effects.chain({ passes: [effects.shaderPass({ name: "probe-default", glsl: "void main() { outColor = texture(u_color, v_uv); }" })], ...option });
     default: throw new Error(`No consumer fixture for ${row.builder}`);
   }
@@ -121,6 +124,11 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
         default: throw new Error(`No shader pass consumer for ${row.observation}`);
       }
     } finally { surface.dispose(); }
+  }
+  if (row.builder === "effects.antiAlias") {
+    // The consumer is the resolver the compiler calls with the authored mode (high tier, 1 megapixel, static scene).
+    const node = built.toJSON() as { readonly mode?: string };
+    return resolvePostAntiAlias({ settings: QUALITY_TIERS.high, tier: "high", authored: node.mode as never, renderPixels: 1_000_000, velocity: { moving: 0, movingWithHistory: 0 } });
   }
   if (row.builder === "effects.chain") {
     const surface = new Prd03PostSurface(resolveQrFlags({ options: { A3D_QR_POST: true } }));
@@ -262,6 +270,8 @@ describe("typed option probes and real consumers", () => {
     expect(observe(row("effects.shaderPass", "insertAt"), "after-tonemap")).toEqual(["after-tonemap", "display"]);
     expect(observe(row("effects.shaderPass", "enabled"), false)).toBe(false);
     expect(observe(row("effects.chain", "order"), 500)).toEqual([500]);
+    expect(observe(row("effects.antiAlias", "mode"), "smaa")).toEqual({ mode: "smaa", sampleCount: 1 });
+    expect(observe(row("effects.antiAlias", "mode"), "off")).toEqual({ mode: "off", sampleCount: 1 });
     expect(observe(row("effects.chain", "passes"), [effects.shaderPass({ name: "b", glsl: "void main() { outColor = vec4(1.0); }" }), effects.shaderPass({ name: "a", glsl: "void main() { outColor = vec4(0.5); }" })]))
       .toEqual([expect.stringMatching(/\.b$/), expect.stringMatching(/\.a$/)]);
     const instanceMatrix = observe(row("instances.cylinder", "transforms"), [{ position: [2, 1, -1] }]) as number[];

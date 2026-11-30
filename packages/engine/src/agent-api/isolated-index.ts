@@ -278,7 +278,7 @@ export type { AuraBatchedGeometryInput, AuraBatchedMeshMode } from "./nodes/batc
 export type { AuraColorGradeOptions, AuraGradeRgb, AuraLutAssetRef } from "./nodes/effects.post.js";
 export type { AuraPostChain, AuraPostChainEntry, AuraPostChainHandle, AuraPostChainOptions, AuraPostChainPosition } from "./post/postChain.js";
 export type { AuraBloomPassOptions, AuraBlurPassOptions, AuraColorCorrectionPassOptions, AuraEdgePassOptions, AuraFilterPassOptions, AuraPostPassCommonOptions } from "./nodes/effects.passes.js";
-export type { AuraShaderPassOptions } from "./nodes/effects.post.js";
+export type { AuraAntiAliasOptions, AuraShaderPassOptions } from "./nodes/effects.post.js";
 export type { AuraPostPassMask, AuraPostPassOutput } from "../contracts/post.js";
 export type { AuraDepthOfFieldOptions, AuraDepthOfFieldTiltShift, AuraOutlineOptions, AuraScreenSpaceReflectionsOptions, AuraVolumetricFogOptions, AuraWeatherEffectOptions } from "./nodes/effects.js";
 export type { AuraInstancedBufferView, AuraInstancedGeometryInput, AuraInstancedMeshBoundingSphere, AuraInstancedMeshHandle } from "./nodes/instancedMesh.js";

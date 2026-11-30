@@ -2,7 +2,7 @@
 
 import type { AuraEffectNode, AuraTextureRef } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraCustomPostPass, AuraPostPassMask, AuraPostPassOrder, AuraPostPassOutput } from "../../contracts/post.js";
+import type { AuraAntiAliasMode, AuraCustomPostPass, AuraPostPassMask, AuraPostPassOrder, AuraPostPassOutput } from "../../contracts/post.js";
 import { validatedPostChainFields } from "../post/postChain.js";
 import type { PostInsertAt } from "@aura3d/rendering/contracts";
 import { AuraRuntimeError } from "../compiler/errors.js";
@@ -79,6 +79,21 @@ import { shadows } from "./shadows.js";
  * the v2 bridge (`mapBloomOptionsV2`) reads them (GU47 E-A handoff).
  */
 type BloomBuilderOptions = Omit<AuraEffectNode, "kind" | "effect"> & { readonly knee?: number; readonly clampLuminance?: number };
+
+/**
+ * `effects.antiAlias` options. `mode` accepts every anti-aliasing mode the post chain resolves: `fxaa`, `smaa`
+ * (morphological, three passes), `taa`, `msaa`, `auto` (the quality tier decides) and `off`. The engine may answer
+ * with another mode when the requested one cannot run, and reports it in `app.diagnostics().post.antiAlias`.
+ *
+ * @example
+ * import { effects, scene, type AuraAntiAliasOptions } from "@aura3d/engine";
+ *
+ * const options: AuraAntiAliasOptions = { mode: "smaa" };
+ * scene().add(effects.antiAlias(options));
+ */
+export interface AuraAntiAliasOptions extends Omit<AuraEffectNode, "kind" | "effect" | "mode"> {
+  readonly mode?: AuraAntiAliasMode;
+}
 
 export interface AuraNativePostBaseOptions { readonly name?: string }
 export interface AuraPixelationOptions extends AuraNativePostBaseOptions { readonly size?: number }
@@ -253,12 +268,13 @@ export const postEffectBuilders = {
    * `off` submits nothing; `taa` uses renderer-owned velocity/history for opaque
    * rigid triangles. Unsupported deforming/transparent geometry emits a named warning.
    */
-  antiAlias: (options: Omit<AuraEffectNode, "kind" | "effect"> = {}) =>
+  antiAlias: (options: AuraAntiAliasOptions = {}) =>
     new AuraNodeBuilder<AuraEffectNode>({
       kind: "effect",
       effect: "anti-alias",
       name: options.name ?? "anti alias",
-      mode: options.mode ?? "fxaa",
+      // The node type lists three modes; the post bridge reads all six (`AuraAntiAliasMode`).
+      mode: (options.mode ?? "fxaa") as AuraEffectNode["mode"],
       intensity: options.intensity ?? 1,
       // `postAuthored` — not `mode` — carries the authored/default split: the
       // factory keeps its legacy `mode ?? "fxaa"` fill, so the bridge reads

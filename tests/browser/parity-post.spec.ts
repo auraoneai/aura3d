@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
-import { assertChainCases, assertCustomPassCases, runHarness, runPendingWindow } from "./parity-post-cases";
+import { assertAntiAliasCases, assertChainCases, assertCustomPassCases, runHarness, runPendingWindow } from "./parity-post-cases";
 
 /**
  * three.js r187 parity (s10): post-processing on the WebGL2 back end. Software WebGL2 (SwiftShader) is the only
@@ -26,5 +26,9 @@ test.describe("r187 parity s10: post-processing on WebGL2", () => {
     const without = window.before.filter((frame) => !frame.ran).length;
     test.info().annotations.push({ type: "frames-without-the-pass", description: `${without} of ${window.before.length} frames drawn without waiting` });
     console.log(`PENDING_WINDOW webgl2 ${JSON.stringify(window)}`);
+  });
+  test("WebGL2: SMAA smooths a slanted edge towards its true coverage and leaves everything else alone", async ({ page }) => {
+    test.setTimeout(300_000);
+    assertAntiAliasCases(await runHarness(page, server.origin, "webgl2", "aa"), "webgl2");
   });
 });

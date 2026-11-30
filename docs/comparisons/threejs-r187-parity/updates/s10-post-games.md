@@ -47,6 +47,34 @@ app.post?.addPostPass(effects.shaderPass({
 app.post?.setPassTexture?.("dirt", "u_dirt", otherTexture);
 ```
 
+## SMAA edges look different (sharper, and closer to the true outline)
+
+This changes pixels for an existing app in three cases: it asks for `effects.antiAlias({ mode: "smaa" })`; it
+renders more than 2.4 megapixels, where the engine uses SMAA because multisampling is blocked; or it asks for
+temporal anti-aliasing and the engine falls back to SMAA.
+
+Before: both pixels on either side of every edge were blended by the same amount. Edges looked soft, and pixels
+next to an edge changed colour even where the shape covered them fully or not at all.
+
+After: only the pixel the true boundary crosses is blended, by the share of it the boundary cuts off. Slanted
+edges are smoother and closer to the real outline; corners and edges on pixel boundaries stay sharp. On the test
+shape the mean error against true coverage fell from 8.86e-3 to 2.53e-3 (software WebGL2).
+
+`effects.antiAlias({ mode })` is now typed with every mode the engine resolves (`"smaa"`, `"msaa"` and `"auto"`
+as well as `"fxaa"`, `"taa"` and `"off"`). Before, `mode: "smaa"` worked at runtime and needed a type cast in
+TypeScript:
+
+```ts
+import { effects, scene } from "@aura3d/engine";
+
+// Before: scene().add(effects.antiAlias({ mode: "smaa" as never }));
+scene().add(effects.antiAlias({ mode: "smaa" }));
+```
+
+No other code change is needed. A game that tuned its look around the old softness, or a screenshot test with stored
+images of an SMAA frame, will see a difference along edges and should refresh its reference images. Apps that use
+MSAA, FXAA or TAA are unaffected.
+
 ## On WebGPU, wait for a pass before the frame that must show it
 
 A GLSL-only custom pass draws on WebGPU only after its generated WGSL has been checked, which finishes

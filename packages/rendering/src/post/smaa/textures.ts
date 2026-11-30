@@ -1,9 +1,12 @@
 /**
  * Aura3D-owned lookup data for the bounded morphological antialiasing pass.
  *
- * The area lookup is indexed by two integer distances in [0, 8]. It stores
- * twice the fraction of a one-pixel triangular coverage estimate on the
- * shorter side of the run: 2 * (min(a, b) + 0.5) / (a + b + 1).
+ * The area lookup is indexed by two integer distances in [0, 8], the distances
+ * from a pixel to the two ends of the edge run it lies on. It stores
+ * (2 * min(a, b) + 1) / (a + b + 1): 1 in the middle of a run and 1 / length at
+ * its ends. A straight boundary crosses a run from half a pixel on one side
+ * to half a pixel on the other, so the part of the pixel it covers is
+ * 0.5 * (1 - that value).
  * The search lookup is a linear 8-bit contrast response. Both are generated
  * from these equations; neither contains externally sourced image data.
  *
@@ -21,7 +24,7 @@ export function generateSmaaAreaData(): Uint8Array {
   const data = new Uint8Array(SMAA_AREA_WIDTH);
   for (let positive = 0; positive <= SMAA_MAX_RUN; positive += 1) {
     for (let negative = 0; negative <= SMAA_MAX_RUN; negative += 1) {
-      const fraction = 2 * (Math.min(negative, positive) + 0.5) / (negative + positive + 1);
+      const fraction = (2 * Math.min(negative, positive) + 1) / (negative + positive + 1);
       data[negative + (SMAA_MAX_RUN + 1) * positive] = Math.round(fraction * 255);
     }
   }

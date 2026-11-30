@@ -354,6 +354,50 @@ the right half to output 1 and blue on the top half to output 2, read back by th
 left, 0, 255, 255 top right, 255, 0, 0 bottom left and 0, 255, 0 bottom right. The same pass alone leaves the frame
 white. At a linear HDR anchor an `rgba16f` output holds 2.0 and an `rgba8` output of the same pass clamps it to 1.0.
 
+## SMAA
+
+`effects.antiAlias({ mode: "smaa" })` runs a three-stage morphological anti-aliasing pass on both back ends. It is
+also what the engine substitutes when multisampling is not possible: above 2.4 megapixels, or when temporal
+anti-aliasing is requested and cannot run.
+
+```ts
+import { createAuraApp, effects, primitives, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", {
+  scene: scene().add(primitives.box({ name: "box" })).add(effects.antiAlias({ mode: "smaa" }))
+});
+await app.ready();
+```
+
+The pass was repaired in this release. Before, it blended both pixels of every edge pair by the same amount,
+which softened edges without moving them towards the shape's true outline. Now, for each stair-step run of an edge
+it works out which pixel the true boundary crosses and how much of it the boundary cuts off, and blends only that
+pixel by that amount. Corners of a shape and edges that lie on pixel boundaries are left sharp.
+
+Measured on a white quad turned 20 degrees on black, 64x64, against the quad's exact coverage per pixel (mean
+absolute error in linear light, lower is better):
+
+| | Software WebGL2 | Software WebGPU |
+| --- | --- | --- |
+| No anti-aliasing | 8.65e-3 | 8.65e-3 |
+| SMAA before the repair | 8.86e-3, and 100 pixels changed that the quad covers fully or not at all | not measured |
+| SMAA now | 2.53e-3, 0 such pixels | 2.19e-3, 0 such pixels |
+| 4x MSAA on the same scene | 3.80e-3 | 3.56e-3 |
+
+Limits: it works from one colour sample per pixel, so it cannot know where inside a pixel a boundary crosses and
+assumes the middle of each run; it searches eight pixels each way, so a slope shallower than about 1 in 17 is only
+smoothed near its steps; it does not recover detail thinner than a pixel, which multisampling does. The MSAA
+comparison above is one shape with four long straight edges and is not a general ranking.
+
+Cost: 3 full-screen draws and 3 `rgba8` targets at the frame size (edges, weights, result), plus two small lookup
+textures (81x1 and 256x1) created once. Unchanged by the repair.
+
+`mode` is typed as `"auto" | "msaa" | "taa" | "smaa" | "fxaa" | "off"` (`AuraAntiAliasOptions`). Before this
+release the type listed only `fxaa`, `taa` and `off`, although the engine already resolved all six.
+
+Note on `mode: "fxaa"`: at a quality tier that can multisample (the default), an FXAA request is answered with 4x
+MSAA and `app.diagnostics().post.antiAlias.reason` is `FXAA_OVERRIDDEN_BY_MSAA`. That is existing behaviour.
+
 ## Ready-made passes
 
 `effects.pass.*` are passes to list in a chain. Each is one GLSL source that runs on both back ends. A pass costs

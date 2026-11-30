@@ -16,7 +16,7 @@ import type { postEffectBuilders } from "../nodes/effects.post.js";
 import type { material } from "../nodes/material.js";
 import type { AuraToonOptions } from "../nodes/effects.toon.js";
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
-import type { AuraShaderPassOptions } from "../nodes/effects.post.js";
+import type { AuraAntiAliasOptions, AuraShaderPassOptions } from "../nodes/effects.post.js";
 import type { AuraPostChainOptions } from "../post/postChain.js";
 import type { AuraTextureRef } from "../nodes/types.js";
 
@@ -854,6 +854,9 @@ registerOptionCoverage(OPTION_COVERAGE_ROWS);
 // `effects.chain` reaches the post-pass descriptor the renderer runs. Probe values are plain data: a texture is
 // named by a handle-shaped literal, so nothing is allocated when this module loads.
 const shaderPass = forOptions<AuraShaderPassOptions>();
+// `effects.antiAlias` inherits the whole effect-node field bag; `mode` is the option it documents and the post
+// chain reads, so the probe type is narrowed to it.
+const antiAliasMode = forOptions<Pick<AuraAntiAliasOptions, "mode">>();
 const postChain = forOptions<AuraPostChainOptions>();
 const PROBE_PASS_GLSL_A = "void main() { outColor = texture(u_color, v_uv); }";
 const PROBE_PASS_GLSL_B = "void main() { outColor = texture(u_color, v_uv).bgra; }";
@@ -876,6 +879,7 @@ const S10_POST_ROWS: OptionCoverageRow[] = [
   shaderPass("effects.shaderPass", "scale", 0.5, 0.25, "shaderPass.descriptor.scale"),
   shaderPass("effects.shaderPass", "mask", { buffer: "probe-near" }, { buffer: "probe-far", invert: true, opacity: 0.5 }, "shaderPass.descriptor.mask"),
   shaderPass("effects.shaderPass", "outputs", ["probe-normals"], ["probe-normals", { name: "probe-ids", format: "rgba8" }], "shaderPass.descriptor.outputs"),
+  antiAliasMode("effects.antiAlias", "mode", "smaa", "off", "antiAlias.resolved.mode"),
   postChain("effects.chain", "name", "probe-chain-a", "probe-chain-b", "postChain.descriptors.id"),
   postChain("effects.chain", "insertAt", "before-tonemap", "after-tonemap", "postChain.descriptors.insertAt"),
   postChain("effects.chain", "passes",
