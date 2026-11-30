@@ -347,6 +347,25 @@ export function isTexturedPbrTextureSlotShaderActive(slot: TexturedPBRTextureSlo
   return texturedPbrShaderActiveTextureSlots(shaderVariant).includes(slot);
 }
 
+/**
+ * A physically based material with texture maps: base colour, normal, metallic-roughness, occlusion and
+ * emissive, plus maps for the glTF extension terms. Each map is a `Texture` with an optional `Sampler`
+ * and UV transform. The geometry needs `position`, `normal` and `uv` attributes, and `tangent` as well
+ * when a normal or clearcoat-normal map is set. The material does not own its textures.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, Texture, TexturedPBRMaterial } from "@aura3d/engine/renderer";
+ *
+ * const checker = new Texture({
+ *   width: 2, height: 2, colorSpace: "srgb",
+ *   data: new Uint8Array([255, 255, 255, 255, 40, 40, 40, 255, 40, 40, 40, 255, 255, 255, 255, 255])
+ * });
+ * const material = new TexturedPBRMaterial({ baseColorTexture: checker, roughness: 0.8 });
+ * const item = { geometry: Geometry.box(), material };
+ * console.log(item.material.requiredAttributes); // ["a_position", "a_normal", "a_uv"]
+ * ```
+ */
 export class TexturedPBRMaterial extends Material {
   /** PRD-04 P2-8: `hardwareWrap` was requested but the legacy shader lacks the Q-01-2 passthrough. */
   public readonly hardwareWrapPending: boolean;
