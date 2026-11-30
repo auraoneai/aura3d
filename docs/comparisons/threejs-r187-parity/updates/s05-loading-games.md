@@ -84,3 +84,26 @@ const app = createAuraApp(canvas, {
 ```
 
 `onAssetProgress` and `onAssetError` are unchanged. An app that does not pass `loading` behaves as before: no URL is rewritten and no request setting is added. `app.loading` is present on every main-thread app and reports its model loads.
+
+## Behaviour fix: glTF meshes that share a name no longer overwrite each other
+
+This defect predates the parity work. When two meshes in one glTF file had the same name (many exporters write "Primitive", "Mesh" or "Cube" for every mesh), the loader keyed geometry by that name, so the last mesh replaced the others: every node that used one of those meshes drew the last one, and the model's bounds were wrong. A glTF with a 10-wide mesh at z = 5 and a 7-tall mesh on a node at x = 20 reported bounds max (21, 7, 0) when both were named "Primitive", against (21, 7, 5) with distinct names.
+
+Now each mesh keeps its own geometry. A model that was affected will look different after this change: the missing parts appear, and its bounds, and so any `scaleMode: "fit"` or `targetHeight` sizing, are computed from the whole model. A model whose mesh names are all distinct is unchanged.
+
+What stays the same for code: the scene node names you pass to `hiddenNodeNames` and `nodeTransforms` are still the authored names.
+
+What changes for code that reads the loaded asset: in `asset.meshes`, a mesh that repeats an earlier mesh's name now has `name` suffixed with `#<mesh index>` (for example `"Primitive#1"`), so `name` is distinct within an asset. The authored name is in the new optional field `authoredName`, which is set only on a renamed mesh. Morph-target aliases built from the mesh name (`"<mesh>-morph-1"`, `"<mesh>.target-0"`) follow the suffixed name for a renamed mesh; named morph targets are unaffected.
+
+Before (both nodes drew the triangle, the quad was lost):
+
+```ts
+asset.meshes.map((mesh) => mesh.name); // ["Primitive", "Primitive"]
+```
+
+After:
+
+```ts
+asset.meshes.map((mesh) => mesh.name);                      // ["Primitive", "Primitive#1"]
+asset.meshes.map((mesh) => mesh.authoredName ?? mesh.name); // ["Primitive", "Primitive"]
+```
