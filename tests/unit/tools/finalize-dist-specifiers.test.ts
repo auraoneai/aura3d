@@ -3,7 +3,7 @@
 // hello-world template failed to resolve it. These pin the narrower pattern and the build guard.
 
 import { describe, expect, it } from "vitest";
-import { directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, specifierPattern } from "../../../tools/finalize-dist/specifiers";
+import { declarationCommentRanges, directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, offsetInRanges, specifierPattern } from "../../../tools/finalize-dist/specifiers";
 
 const source = [
   'markTextureStage(resource, "scalar-atlas import");',
@@ -35,5 +35,36 @@ describe("finalize-dist specifiers", () => {
     expect(specifiers.map(directoryIndexSpecifier)).toEqual(["../index.js", "./index.js"]);
     expect(isDirectorySpecifier("../index.js")).toBe(false);
     expect(isDirectorySpecifier("./sibling.js")).toBe(false);
+  });
+
+  // A declaration file's `@example` is read by the developer in an editor. It must keep the public specifier:
+  // rewriting it shipped examples that import from "../../index.js", which no consumer can resolve.
+  it("finds the comments of a declaration file, so specifiers inside an @example are left alone", () => {
+    const declaration = [
+      "/**",
+      " * @example",
+      ' * import { instances } from "@aura3d/engine";',
+      ' * const lazy = await import("@aura3d/engine/game");',
+      " */",
+      'export declare function cone(): import("../index.js").Node;',
+      'export type Glob = "assets/**"; // from "@aura3d/math" in a line comment',
+      "export declare const quoted: 'it\\'s /* not a comment */';",
+      'export { x } from "@aura3d/math";'
+    ].join("\n");
+    const comments = declarationCommentRanges(declaration);
+    const rewritable = [...declaration.matchAll(specifierPattern())]
+      .filter((match) => !offsetInRanges(match.index!, comments))
+      .map((match) => match[2]);
+    // The code specifiers are still found; the three inside comments are not.
+    expect(rewritable).toEqual(["../index.js", "@aura3d/math"]);
+    expect(comments.map(([start, end]) => declaration.slice(start, end).split("\n")[0])).toEqual([
+      "/**",
+      '// from "@aura3d/math" in a line comment'
+    ]);
+  });
+
+  it("does not treat comment-like text inside a string or template literal as a comment", () => {
+    expect(declarationCommentRanges('export type A = "a // b"; export type B = `c /* d */`;')).toEqual([]);
+    expect(declarationCommentRanges("const unterminated = 'x\n// real comment")).toHaveLength(1);
   });
 });
