@@ -40,18 +40,73 @@ export type AuraCustomVertexAttributeData = Float32Array | Int8Array | Uint8Arra
 /**
  * Author-named per-vertex data. Stride and offset are measured in components,
  * not bytes. Integer data can be mapped to normalized shader values.
+ *
+ * @example
+ * import { geometry } from "@aura3d/engine";
+ * import type { AuraCustomVertexAttributeSpec } from "@aura3d/engine/geometry-tools";
+ *
+ * // One "sway" strength per vertex, stored as bytes and read in the shader as 0..1.
+ * const sway: AuraCustomVertexAttributeSpec = { itemSize: 1, data: new Uint8Array([0, 128, 255]), normalized: true };
+ * const blade = geometry.define({
+ *   positions: [-0.05, 0, 0, 0.05, 0, 0, 0, 1, 0],
+ *   indices: [0, 1, 2],
+ *   attributes: { sway }
+ * });
  */
 export interface AuraCustomVertexAttributeSpec {
+  /** Components per vertex: 1 for a single number, up to 4 for a vec4. */
   readonly itemSize: 1 | 2 | 3 | 4;
+  /**
+   * The values, `itemSize` per vertex in vertex order unless `stride` and `offset` say otherwise. Every value
+   * must be finite.
+   */
   readonly data: AuraCustomVertexAttributeData;
+  /**
+   * For integer typed arrays only: divide each value by the largest value of its type, so the shader reads
+   * `0..1` (unsigned) or `-1..1` (signed). Default `false`.
+   */
   readonly normalized?: boolean;
+  /** Components from one vertex to the next in `data`, at least `itemSize`. Default `itemSize` (tightly packed). */
   readonly stride?: number;
+  /**
+   * Components to skip before this attribute within each vertex. Default `0`; `offset + itemSize` must not
+   * exceed `stride`.
+   */
   readonly offset?: number;
 }
 
+/**
+ * A mesh described as plain data: positions, an index list and optional per-vertex streams. It is what
+ * `geometry.define` returns, what `geometry.custom` draws, and what the geometry tools and the procedural and
+ * sculpt builders exchange. Write `kind` by hand only when building a spec without `geometry.define`, which
+ * adds it and validates the rest.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import type { AuraCustomGeometrySpec } from "@aura3d/engine";
+ *
+ * // One upward-facing square made of two triangles.
+ * const tile: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [-0.5, 0, 0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, -0.5],
+ *   normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+ *   uvs: [0, 0, 1, 0, 1, 1, 0, 1],
+ *   indices: [0, 1, 2, 0, 2, 3]
+ * };
+ * const node = geometry.custom(tile, { material: material.pbr({ color: "#8a9a5b" }) });
+ */
 export interface AuraCustomGeometrySpec {
+  /** Marks the object as a custom geometry spec. */
   readonly kind: "aura-custom-geometry";
+  /**
+   * Vertex positions in the geometry's local coordinates: a flat `x, y, z` array (`Float32Array` or
+   * `number[]`) or a list of `[x, y, z]` tuples.
+   */
   readonly positions: AuraVec3Attribute;
+  /**
+   * Optional unit normals, one per position. When omitted, triangle geometry is drawn with normals computed
+   * from its faces.
+   */
   readonly normals?: AuraVec3Attribute;
   /** Optional UVs (one per position) — the decal batch path samples pages with them. */
   readonly uvs?: AuraVec2Attribute;
@@ -59,9 +114,17 @@ export interface AuraCustomGeometrySpec {
   readonly uv1s?: AuraVec2Attribute;
   /** SG-05: per-vertex RGBA colors (Float32Array or `[r,g,b,a]` tuples/`AuraColor` list). */
   readonly colors?: Float32Array | readonly number[] | readonly AuraColor[];
+  /**
+   * Vertex indices, three per triangle (two per segment for `"lines"`). An empty list means the vertices are
+   * used in order with no sharing.
+   */
   readonly indices: AuraIndexAttribute;
   /** R-23: author-named per-vertex attributes (max 11), bound by name in `material.custom` GLSL. */
   readonly attributes?: Readonly<Record<string, AuraCustomVertexAttributeSpec>>;
+  /**
+   * Optional axis-aligned box around the positions, in local coordinates. When omitted it is computed from the
+   * positions; a supplied box is used as given and is not checked against them.
+   */
   readonly bounds?: { readonly min: AuraRootVec3; readonly max: AuraRootVec3 };
   /** SG-05: three's geometry.groups — material-index index ranges. */
   readonly groups?: readonly AuraGeometryGroupSpec[];

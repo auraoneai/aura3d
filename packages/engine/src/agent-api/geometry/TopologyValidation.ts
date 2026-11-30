@@ -1,6 +1,16 @@
 import type { AuraCustomGeometrySpec } from "../RootGeometry.js";
 
-/** Limits apply to the whole base-geometry stream, not just the draw range. */
+/**
+ * Limits apply to the whole base-geometry stream, not just the draw range.
+ *
+ * @example
+ * import { validateAuraGeometryTopology, type AuraTopologyValidationOptions } from "@aura3d/engine/geometry-tools";
+ * import { latheGeometry } from "@aura3d/engine/procedural";
+ *
+ * // Allow a larger mesh than the default 16,384 triangles.
+ * const options: AuraTopologyValidationOptions = { maxTriangles: 40000 };
+ * const report = validateAuraGeometryTopology(latheGeometry({ profile: [[0, 0], [1, 0], [1, 2], [0, 2]], segments: 96 }), options);
+ */
 export interface AuraTopologyValidationOptions {
   /** Maximum source vertices; default and hard maximum are 196,608. */
   readonly maxVertices?: number;
@@ -14,32 +24,76 @@ export interface AuraTopologyValidationOptions {
   readonly relativeAreaTolerance?: number;
 }
 
+/**
+ * Why `validateAuraGeometryTopology` threw: `"INVALID_INPUT"` for a malformed geometry or option,
+ * `"CAPACITY"` when the mesh exceeds `maxVertices` or `maxTriangles`, and `"UNSUPPORTED_TOPOLOGY"` for line
+ * or point geometry.
+ */
 export type AuraTopologyValidationErrorCode = "INVALID_INPUT" | "CAPACITY" | "UNSUPPORTED_TOPOLOGY";
 
-/** Malformed input, unsupported topology, and exceeded budgets fail explicitly. */
+/**
+ * Malformed input, unsupported topology, and exceeded budgets fail explicitly.
+ * `validateAuraGeometryTopology` throws it; read `code` to tell the cases apart. Problems found in a
+ * well-formed mesh are reported in the result and do not throw.
+ *
+ * @example
+ * import { AuraTopologyValidationError, validateAuraGeometryTopology, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * function isClosedSolid(geometry: AuraCustomGeometrySpec): boolean {
+ *   try {
+ *     const report = validateAuraGeometryTopology(geometry);
+ *     return report.valid && report.boundaryEdges.length === 0;
+ *   } catch (error) {
+ *     if (error instanceof AuraTopologyValidationError && error.code === "CAPACITY") return false; // too large to check
+ *     throw error;
+ *   }
+ * }
+ */
 export class AuraTopologyValidationError extends Error {
+  /**
+   * Creates the error.
+   *
+   * @param code Which kind of failure this is; stored on the error as `code`.
+   * @param message What went wrong. The error's `message` is this text after the prefix `Aura3D topology validation: `.
+   */
   constructor(public readonly code: AuraTopologyValidationErrorCode, message: string) {
     super(`Aura3D topology validation: ${message}`);
     this.name = "AuraTopologyValidationError";
   }
 }
 
+/** One index entry that cannot be used, as reported in `AuraTopologyValidationResult.invalidIndices`. */
 export interface AuraTopologyInvalidIndex {
   /** Offset in the original index stream, or the implicit sequential stream. */
   readonly offset: number;
+  /** Number of the triangle the entry belongs to. */
   readonly triangle: number;
   /** Retains the original value, including malformed non-number entries. */
   readonly value: unknown;
+  /**
+   * `"not-a-safe-integer"` when the entry is not an integer number; `"out-of-range"` when it is negative or
+   * not below the vertex count.
+   */
   readonly reason: "not-a-safe-integer" | "out-of-range";
 }
 
+/** One triangle with no usable area, as reported in `AuraTopologyValidationResult.degenerateFaces`. */
 export interface AuraTopologyDegenerateFace {
   /** Triangle number in the original stream. */
   readonly triangle: number;
+  /** The triangle's three vertex indices. */
   readonly vertices: readonly [number, number, number];
+  /**
+   * `"repeated-index"` when two corners use the same vertex, `"zero-area"` when the three positions are in
+   * line or coincide, and `"near-zero-area"` when the area is within `relativeAreaTolerance`.
+   */
   readonly reason: "repeated-index" | "zero-area" | "near-zero-area";
 }
 
+/**
+ * One mesh edge and the triangles that use it, as listed in the edge reports of
+ * `AuraTopologyValidationResult`.
+ */
 export interface AuraTopologyEdge {
   /** Original vertex indices in ascending order; coincident positions stay distinct. */
   readonly vertices: readonly [number, number];
@@ -47,19 +101,30 @@ export interface AuraTopologyEdge {
   readonly triangles: readonly number[];
 }
 
+/**
+ * The report returned by `validateAuraGeometryTopology`: counts for the mesh and lists of the problems
+ * found. Check `valid` first, then `boundaryEdges` if the mesh must also be closed.
+ */
 export interface AuraTopologyValidationResult {
+  /** Always `"triangles"`: only triangle lists are analysed. */
   readonly topology: "triangles";
   /** Groups, draw ranges, and morph targets do not restrict or deform this analysis. */
   readonly scope: "all-base-triangles";
   /** An empty index list means a sequential, non-indexed stream. */
   readonly indexed: boolean;
+  /** Number of vertices in the geometry. */
   readonly vertexCount: number;
+  /** Number of triangles in the index stream, including invalid and degenerate ones. */
   readonly triangleCount: number;
   /** Only triangles with valid indices and non-degenerate positions contribute edges. */
   readonly analyzedTriangleCount: number;
+  /** Number of distinct edges among the analysed triangles. */
   readonly edgeCount: number;
+  /** The tolerance that was applied when classifying near-degenerate faces. */
   readonly relativeAreaTolerance: number;
+  /** Index entries that are not usable vertex numbers, in source order. */
   readonly invalidIndices: readonly AuraTopologyInvalidIndex[];
+  /** Triangles with no usable area, in source order. */
   readonly degenerateFaces: readonly AuraTopologyDegenerateFace[];
   /** Edges with exactly one incident analyzed triangle. */
   readonly boundaryEdges: readonly AuraTopologyEdge[];
@@ -197,6 +262,19 @@ function degeneracy(
  * and three invalid-index records are produced per triangle. Edge lists follow
  * first occurrence in the source stream; face and index diagnostics follow
  * source order. Capacity is checked before allocating the working buffers.
+ *
+ * Throws an `AuraTopologyValidationError` for malformed input, line or point geometry, or a mesh over the
+ * vertex or triangle limit. Problems found in a well-formed mesh are reported in the result, not thrown.
+ *
+ * @example
+ * import { validateAuraGeometryTopology, weldAuraGeometry } from "@aura3d/engine/geometry-tools";
+ * import { latheGeometry } from "@aura3d/engine/procedural";
+ *
+ * // The lathe repeats vertices along its seam and at hard edges, so join them by position before testing.
+ * const solid = latheGeometry({ profile: [[0, 0], [1, 0], [1, 2], [0, 2]], segments: 16 });
+ * const { geometry } = weldAuraGeometry({ ...solid, normals: undefined, uvs: undefined });
+ * const report = validateAuraGeometryTopology(geometry);
+ * const watertight = report.valid && report.boundaryEdges.length === 0;
  */
 export function validateAuraGeometryTopology(
   source: AuraCustomGeometrySpec,

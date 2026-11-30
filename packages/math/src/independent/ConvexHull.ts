@@ -101,31 +101,141 @@ function triangle(a: number, b: number, c: number, points: Point[], interior: Po
   return { a, b, c, normal };
 }
 
+/**
+ * One input point of a hull, wrapped so it can sit in a `VertexList`. A hull holds one node per point it was
+ * given, in `ConvexHull.vertices`; add or remove nodes there and call `compute()` to change the hull.
+ *
+ * @example
+ * import { ConvexHull, VertexNode } from "@aura3d/engine/v5/math/hull";
+ *
+ * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+ * // Add a fifth point and rebuild.
+ * hull.vertices.push(new VertexNode({ x: 1, y: 1, z: 1 }));
+ * hull.compute();
+ * console.log(hull.containsPoint({ x: 0.6, y: 0.6, z: 0.6 })); // true: outside the old tetrahedron, inside the new hull
+ */
 export class VertexNode {
+  /** The node before this one in its `VertexList`, or `null` at the head or when the node is in no list. */
   prev: VertexNode | null = null;
+  /** The node after this one in its `VertexList`, or `null` at the tail or when the node is in no list. */
   next: VertexNode | null = null;
+  /**
+   * A slot for a caller's own bookkeeping. The hull build never sets it, so it stays `null` unless you assign
+   * it.
+   */
   face: ConvexHullFace | null = null;
+  /**
+   * Wraps a point without copying it.
+   *
+   * @param point The coordinates, kept by reference as the read-only `point`. If you change this object after
+   * a build, queries on the hull throw until `compute()` is called.
+   */
   constructor(readonly point: HullPoint3) {}
 }
 
+/**
+ * One directed edge of a triangular face. Each face has three, linked in a cycle by `next` and `prev`, and on
+ * a built hull every edge has a `twin`: the same edge on the neighbouring face, running the other way. Follow
+ * twins to walk from face to face.
+ *
+ * @example
+ * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+ *
+ * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+ * const face = hull.faces[0]!;
+ * // The three faces that share an edge with the first face.
+ * const neighbours = [0, 1, 2].map((i) => face.getEdge(i).twin!.face);
+ * console.log(neighbours.length, neighbours.includes(face)); // 3 false
+ */
 export class HalfEdge {
+  /** The edge before this one around its face, or `null` on an edge that has not been linked. */
   prev: HalfEdge | null = null;
+  /** The edge after this one around its face, or `null` on an edge that has not been linked. */
   next: HalfEdge | null = null;
+  /**
+   * The matching edge on the neighbouring face, which runs in the opposite direction, or `null` when none has
+   * been set.
+   */
   twin: HalfEdge | null = null;
+  /**
+   * Creates an unlinked edge.
+   *
+   * @param vertex The vertex the edge ends at, stored as the read-only `vertex`.
+   * @param face The face the edge belongs to, stored as the read-only `face`.
+   */
   constructor(readonly vertex: VertexNode, readonly face: ConvexHullFace) {}
 
+  /**
+   * The vertex this edge ends at; the same as `vertex`.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * // The three corner points of the first face, in winding order.
+   * const corners = [0, 1, 2].map((i) => hull.faces[0]!.getEdge(i).head().point);
+   */
   head(): VertexNode { return this.vertex; }
+  /**
+   * The vertex this edge starts from, which is where the previous edge ends. Returns `null` when the edge has
+   * no `prev`.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * const edge = hull.faces[0]!.getEdge(0);
+   * const from = edge.tail()!.point; // start of the edge
+   * const to = edge.head().point; // end of the edge
+   */
   tail(): VertexNode | null { return this.prev?.vertex ?? null; }
+  /**
+   * Squared distance between the edge's two ends, or `0` when the edge has no `prev`. Cheaper than `length()`
+   * when you only need to compare edges.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * const edges = hull.faces.flatMap((face) => [0, 1, 2].map((i) => face.getEdge(i)));
+   * const longest = edges.reduce((best, edge) => (edge.lengthSquared() > best.lengthSquared() ? edge : best));
+   */
   lengthSquared(): number {
     const tail = this.tail();
     if (!tail) return 0;
     const d = sub(this.vertex.point, tail.point);
     return dot(d, d);
   }
+  /**
+   * Distance between the edge's two ends, in the units of the input points. Returns `0` when the edge has no
+   * `prev`.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * // Perimeter of the first face.
+   * const perimeter = [0, 1, 2].reduce((sum, i) => sum + hull.faces[0]!.getEdge(i).length(), 0);
+   */
   length(): number {
     const tail = this.tail();
     return tail ? magnitude(sub(this.vertex.point, tail.point)) : 0;
   }
+  /**
+   * Pairs this edge with `edge` in both directions and returns this edge. A twin either edge had before is
+   * unpaired first. Throws a `RangeError` when `edge` is this edge. Changing twins on a built hull makes its
+   * queries throw until the hull is rebuilt.
+   *
+   * @example
+   * import { ConvexHullFace, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const a = new VertexNode({ x: 0, y: 0, z: 0 }), b = new VertexNode({ x: 1, y: 0, z: 0 });
+   * const c = new VertexNode({ x: 0, y: 1, z: 0 }), d = new VertexNode({ x: 0, y: -1, z: 0 });
+   * // Two triangles on either side of the edge between a and b.
+   * const upper = ConvexHullFace.create(a, b, c); // its edge 1 runs a -> b
+   * const lower = ConvexHullFace.create(b, a, d); // its edge 1 runs b -> a
+   * upper.getEdge(1).setTwin(lower.getEdge(1));
+   */
   setTwin(edge: HalfEdge): this {
     if (edge === this) throw new RangeError("HalfEdge.setTwin: an edge cannot be its own twin");
     if (this.twin && this.twin.twin === this) this.twin.twin = null;
@@ -136,15 +246,63 @@ export class HalfEdge {
   }
 }
 
+/**
+ * One triangular face of a hull, with its plane and its ring of three half-edges. `ConvexHull.faces` holds
+ * the faces of the last build; read them freely, but do not edit them, because a hull whose faces were
+ * changed rejects queries until it is rebuilt.
+ *
+ * @example
+ * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+ *
+ * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+ * // Total surface area, and the face that points most nearly upward (+Y).
+ * const surfaceArea = hull.faces.reduce((sum, face) => sum + face.area, 0);
+ * const top = hull.faces.reduce((best, face) => (face.normal.y > best.normal.y ? face : best));
+ */
 export class ConvexHullFace {
+  /**
+   * Unit vector perpendicular to the face. On a built hull it points away from the inside. It is `(0, 0, 0)`
+   * for a face with no area.
+   */
   normal = new HullVector3();
+  /** The average of the face's three corner points. */
   midpoint = new HullVector3();
+  /** Area of the triangle, in squared units of the input points. */
   area = 0;
+  /**
+   * The face's plane offset: the dot product of `normal` with any point on the face, which is the signed
+   * distance from the origin to the plane.
+   */
   constant = 0;
+  /**
+   * A slot for a caller's own bookkeeping. The hull build never sets it, so it stays `null` unless you assign
+   * it.
+   */
   outside: VertexNode | null = null;
+  /** A slot for a caller's own bookkeeping, such as a visited flag. The hull build leaves it at `0`. */
   mark = 0;
+  /**
+   * One of the face's three half-edges; reach the others through `next`, or with `getEdge`. `null` only on a
+   * face made with `new ConvexHullFace()`.
+   */
   edge: HalfEdge | null = null;
 
+  /**
+   * Builds a stand-alone triangle from three vertices, with its three half-edges linked in a ring and its
+   * normal, midpoint, area and plane computed. The normal follows the right-hand rule for the order `a`, `b`,
+   * `c`. The edges have no twins, and the face is not part of any hull. Throws a `RangeError` when a coordinate
+   * is not finite.
+   *
+   * @example
+   * import { ConvexHullFace, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const face = ConvexHullFace.create(
+   *   new VertexNode({ x: 0, y: 0, z: 0 }),
+   *   new VertexNode({ x: 2, y: 0, z: 0 }),
+   *   new VertexNode({ x: 0, y: 2, z: 0 })
+   * );
+   * console.log(face.area, face.normal.z); // 2 1
+   */
   static create(a: VertexNode, b: VertexNode, c: VertexNode): ConvexHullFace {
     const face = new ConvexHullFace();
     const edges = [new HalfEdge(a, face), new HalfEdge(b, face), new HalfEdge(c, face)];
@@ -156,6 +314,18 @@ export class ConvexHullFace {
     return face.compute();
   }
 
+  /**
+   * Returns one of the face's three half-edges, counted from `edge` along `next`. The index wraps, so `3` is
+   * edge `0` and `-1` is edge `2`. Throws a `RangeError` for a non-integer index and an `Error` when the face
+   * has no edges.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * const face = hull.faces[0]!;
+   * const corners = [face.getEdge(0), face.getEdge(1), face.getEdge(2)].map((edge) => edge.head().point);
+   */
   getEdge(i: number): HalfEdge {
     if (!Number.isInteger(i)) throw new RangeError("ConvexHullFace.getEdge: index must be an integer");
     if (!this.edge) throw new Error("ConvexHullFace.getEdge: face has no edge");
@@ -169,6 +339,20 @@ export class ConvexHullFace {
     return edge;
   }
 
+  /**
+   * Recomputes `normal`, `midpoint`, `area` and `constant` from the face's three corner points and returns the
+   * face. Throws an `Error` when the face does not have three linked edges and a `RangeError` when a coordinate
+   * is not finite. It is for faces you assemble yourself; a hull computes its own faces.
+   *
+   * @example
+   * import { ConvexHullFace, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const apex = { x: 0, y: 2, z: 0 };
+   * const face = ConvexHullFace.create(new VertexNode({ x: 0, y: 0, z: 0 }), new VertexNode({ x: 2, y: 0, z: 0 }), new VertexNode(apex));
+   * apex.y = 4; // the point object is shared, so the face's stored area is now out of date
+   * face.compute();
+   * console.log(face.area); // 4
+   */
   compute(): this {
     if (!this.edge?.next?.next) throw new Error("ConvexHullFace.compute: face requires three linked edges");
     const a = this.edge.vertex.point;
@@ -185,6 +369,19 @@ export class ConvexHullFace {
     return this;
   }
 
+  /**
+   * Signed distance from the face's plane to `point`, in the units of the input points: positive on the side
+   * the normal points to, negative behind it. For a face of a hull, a positive value means the point is outside
+   * the hull. Returns `0` for a face with no edges.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * const probe = { x: 2, y: 2, z: 2 };
+   * // How far outside the hull the probe is: its largest distance in front of any face.
+   * const outsideBy = Math.max(...hull.faces.map((face) => face.distanceToPoint(probe)));
+   */
   distanceToPoint(point: HullPoint3): number {
     if (!this.edge) return 0;
     const a = this.edge.vertex.point;
@@ -258,18 +455,83 @@ function clearOwnedNodes(list: VertexList, nodes: VertexNode[]): void {
  * Attempts to mutate a different list's nodes throw without changing either
  * list. Public links are observable, but manually changing them can invalidate
  * the list and is rejected by operations that encounter the inconsistency.
+ *
+ * @example
+ * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+ *
+ * const list = new VertexList();
+ * const a = new VertexNode({ x: 0, y: 0, z: 0 }), b = new VertexNode({ x: 1, y: 0, z: 0 });
+ * list.append(a).append(b);
+ * // Walk the list from head to tail.
+ * for (let node = list.first(); node; node = node.next) console.log(node.point.x); // 0, then 1
  */
 export class VertexList {
+  /** First node of the list, or `null` when it is empty. Read it; change the list through its methods. */
   head: VertexNode | null = null;
+  /** Last node of the list, or `null` when it is empty. Read it; change the list through its methods. */
   tail: VertexNode | null = null;
+  /**
+   * Returns the first node, or `null` when the list is empty.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const list = new VertexList().append(new VertexNode({ x: 5, y: 0, z: 0 }));
+   * const firstX = list.first()?.point.x; // 5
+   */
   first(): VertexNode | null { return this.head ?? null; }
+  /**
+   * Returns the last node, or `null` when the list is empty.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const list = new VertexList().append(new VertexNode({ x: 5, y: 0, z: 0 })).append(new VertexNode({ x: 9, y: 0, z: 0 }));
+   * const lastX = list.last()?.point.x; // 9
+   */
   last(): VertexNode | null { return this.tail ?? null; }
+  /**
+   * Returns `true` when the list holds no nodes.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const list = new VertexList();
+   * console.log(list.isEmpty()); // true
+   * list.append(new VertexNode({ x: 0, y: 0, z: 0 }));
+   * console.log(list.isEmpty()); // false
+   */
   isEmpty(): boolean { return !this.head; }
 
+  /**
+   * Empties the list, releases its nodes and returns the list. The released nodes keep their `prev` and `next`
+   * links to each other, so set those to `null` on a node before inserting it into a list again; otherwise the
+   * insert throws.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const node = new VertexNode({ x: 0, y: 0, z: 0 });
+   * const list = new VertexList().append(node).append(new VertexNode({ x: 1, y: 0, z: 0 }));
+   * list.clear();
+   * node.next = null; // drop the leftover link before reusing the node
+   * const other = new VertexList().append(node);
+   */
   clear(): this {
     clearOwnedNodes(this, nodesForClear(this));
     return this;
   }
+  /**
+   * Inserts `vertex` directly before `target` and returns the list. `target` must be in this list and `vertex`
+   * must be in no list, or a `RangeError` is thrown and nothing changes.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const first = new VertexNode({ x: 0, y: 0, z: 0 }), last = new VertexNode({ x: 2, y: 0, z: 0 });
+   * const list = new VertexList().append(first).append(last);
+   * list.insertBefore(last, new VertexNode({ x: 1, y: 0, z: 0 })); // order by x is now 0, 1, 2
+   */
   insertBefore(target: VertexNode, vertex: VertexNode): this {
     requireMember(this, target);
     requireDetached(vertex);
@@ -281,6 +543,17 @@ export class VertexList {
     vertexOwners.set(vertex, this);
     return this;
   }
+  /**
+   * Inserts `vertex` directly after `target` and returns the list. `target` must be in this list and `vertex`
+   * must be in no list, or a `RangeError` is thrown and nothing changes.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const first = new VertexNode({ x: 0, y: 0, z: 0 }), last = new VertexNode({ x: 2, y: 0, z: 0 });
+   * const list = new VertexList().append(first).append(last);
+   * list.insertAfter(first, new VertexNode({ x: 1, y: 0, z: 0 })); // order by x is now 0, 1, 2
+   */
   insertAfter(target: VertexNode, vertex: VertexNode): this {
     requireMember(this, target);
     requireDetached(vertex);
@@ -292,6 +565,17 @@ export class VertexList {
     vertexOwners.set(vertex, this);
     return this;
   }
+  /**
+   * Adds `vertex` at the end of the list and returns the list, so calls can be chained. Throws a `RangeError`
+   * when the vertex is already in a list, including this one.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const list = new VertexList();
+   * list.append(new VertexNode({ x: 0, y: 0, z: 0 })).append(new VertexNode({ x: 1, y: 0, z: 0 }));
+   * console.log(list.last()?.point.x); // 1
+   */
   append(vertex: VertexNode): this {
     requireDetached(vertex);
     if (this.tail) requireMember(this, this.tail);
@@ -304,6 +588,21 @@ export class VertexList {
     vertexOwners.set(vertex, this);
     return this;
   }
+  /**
+   * Adds a whole chain of nodes at the end of the list: `vertex` and every node reachable from it through
+   * `next`. `vertex` must be the head of the chain (its `prev` is `null`) and no node of the chain may belong
+   * to a list, or a `RangeError` is thrown. Returns the list.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * // Move the nodes numbered 1 and 2 out of one list and into another, still linked to each other.
+   * const nodes = [0, 1, 2, 3].map((x) => new VertexNode({ x, y: 0, z: 0 }));
+   * const source = new VertexList();
+   * for (const node of nodes) source.append(node);
+   * source.removeSubList(nodes[1]!, nodes[2]!);
+   * const target = new VertexList().appendChain(nodes[1]!);
+   */
   appendChain(vertex: VertexNode): this {
     if (vertex.prev) throw new RangeError("VertexList: chain must begin with a detached head");
     const nodes = collectChain(vertex, null, null);
@@ -317,6 +616,18 @@ export class VertexList {
     for (const node of nodes) vertexOwners.set(node, this);
     return this;
   }
+  /**
+   * Takes `vertex` out of the list, clears its `prev` and `next` links and returns the list. The node can then
+   * be inserted into any list. Throws a `RangeError` when the vertex is not in this list.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const node = new VertexNode({ x: 0, y: 0, z: 0 });
+   * const list = new VertexList().append(node).append(new VertexNode({ x: 1, y: 0, z: 0 }));
+   * list.remove(node);
+   * console.log(list.first()?.point.x); // 1
+   */
   remove(vertex: VertexNode): this {
     requireMember(this, vertex);
     if (vertex.prev) vertex.prev.next = vertex.next;
@@ -328,6 +639,19 @@ export class VertexList {
     vertexOwners.delete(vertex);
     return this;
   }
+  /**
+   * Takes the run of nodes from `a` through `b` out of the list and returns the list. `a` must come before `b`
+   * (or be the same node), or a `RangeError` is thrown. The removed nodes stay linked to each other, ready for
+   * `appendChain`.
+   *
+   * @example
+   * import { VertexList, VertexNode } from "@aura3d/engine/v5/math/hull";
+   *
+   * const nodes = [0, 1, 2, 3].map((x) => new VertexNode({ x, y: 0, z: 0 }));
+   * const list = new VertexList();
+   * for (const node of nodes) list.append(node);
+   * list.removeSubList(nodes[1]!, nodes[2]!); // the list now holds the nodes numbered 0 and 3
+   */
   removeSubList(a: VertexNode, b: VertexNode): this {
     requireMember(this, a);
     requireMember(this, b);
@@ -676,24 +1000,105 @@ function containsNormalized(b: Built, p: Point, eps: number): boolean {
  * setFromPoints(), to replace the snapshot. Changes to vertices take effect on
  * the next compute(); newFaces, assigned, and unassigned are bookkeeping and
  * do not affect queries.
+ *
+ * @example
+ * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+ *
+ * // The eight corners of a unit cube, plus a point inside it, which does not change the hull.
+ * const corners = [0, 1].flatMap((x) => [0, 1].flatMap((y) => [0, 1].map((z) => ({ x, y, z }))));
+ * const hull = ConvexHull.fromPoints([...corners, { x: 0.5, y: 0.5, z: 0.5 }]);
+ * console.log(hull.faces.length); // 12 triangles, two per side
+ * console.log(hull.containsPoint({ x: 0.2, y: 0.9, z: 0.5 })); // true
+ * const hit = hull.intersectRay({ origin: { x: -2, y: 0.5, z: 0.5 }, direction: { x: 1, y: 0, z: 0 } });
+ * // hit is about (0, 0.5, 0.5): where the ray enters the cube
  */
 export class ConvexHull {
+  /**
+   * Distance, in the units of the input points, within which a point still counts as on the hull in
+   * `containsPoint` and the ray queries. Every build resets it to a tiny value scaled to the hull's size (`0`
+   * for an empty or single-point hull); raise it afterwards to make the queries more lenient. Queries throw a
+   * `RangeError` when it is negative or not finite.
+   */
   tolerance = 0;
+  /**
+   * The triangles of the last successful build. A solid has at least four; a flat polygon gets both of its
+   * sides; a point, a segment and an empty hull have none. Read-only in practice: queries throw if this array
+   * or its faces were edited.
+   */
   faces: ConvexHullFace[] = [];
+  /** A list for a caller's own bookkeeping. Every build empties it and no query reads it. */
   newFaces: ConvexHullFace[] = [];
+  /** A vertex list for a caller's own bookkeeping. Every build empties it and no query reads it. */
   readonly assigned = new VertexList();
+  /** A vertex list for a caller's own bookkeeping. Every build empties it and no query reads it. */
   readonly unassigned = new VertexList();
+  /**
+   * One node per input point of the last build, in input order, including duplicates and points inside the
+   * hull. Add or remove nodes here and call `compute()` to rebuild from the new set.
+   */
   vertices: VertexNode[] = [];
+  /**
+   * Creates an empty hull: it has no faces, contains no point and no ray hits it. Fill it with
+   * `setFromPoints`.
+   */
   constructor() { hullStates.set(this, build([])); hullFaceSnapshots.set(this, []); }
 
+  /**
+   * Builds a new hull around the given points; the same as `new ConvexHull().setFromPoints(points)`. Fewer than
+   * four points, or points that all lie on a line or in a plane, give a point, segment or flat polygon hull.
+   * Throws a `RangeError` for a non-finite coordinate or more than 100,000 points (8,192 distinct ones).
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * console.log(hull.faces.length); // 4
+   */
   static fromPoints(points: readonly HullPoint3[]): ConvexHull { return new ConvexHull().setFromPoints(points); }
+  /**
+   * Replaces the hull with one built around the given points and returns the hull. The point objects are kept
+   * by reference, not copied. If the build throws (a non-finite coordinate, too many points, or a numerical
+   * failure) the previous hull is left as it was.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = new ConvexHull();
+   * hull.setFromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * console.log(hull.containsPoint({ x: 0.1, y: 0.1, z: 0.1 })); // true
+   */
   setFromPoints(points: readonly HullPoint3[]): this {
     if (points.length > MAX_INPUT_POINTS) throw new RangeError(`ConvexHull: at most ${MAX_INPUT_POINTS} input points are supported`);
     const nodes = points.map((point) => new VertexNode(point));
     rebuildHull(this, nodes);
     return this;
   }
+  /**
+   * Rebuilds the hull from the current `vertices` and returns the hull. Call it after adding or removing
+   * vertex nodes, or after changing the coordinates of a point object the hull holds. If the build throws, the
+   * previous hull is left as it was.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const points = [{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }];
+   * const hull = ConvexHull.fromPoints(points);
+   * points[3]!.z = 3; // move the apex up: queries would throw until the hull is rebuilt
+   * hull.compute();
+   * console.log(hull.containsPoint({ x: 0.1, y: 0.1, z: 2 })); // true
+   */
   compute(): this { rebuildHull(this, this.vertices); return this; }
+  /**
+   * Discards the vertices and faces, resets `tolerance` to `0` and returns the hull, which then contains no
+   * point.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * hull.makeEmpty();
+   * console.log(hull.faces.length, hull.containsPoint({ x: 0.1, y: 0.1, z: 0.1 })); // 0 false
+   */
   makeEmpty(): this {
     const assignedNodes = nodesForClear(this.assigned);
     const unassignedNodes = nodesForClear(this.unassigned);
@@ -708,6 +1113,18 @@ export class ConvexHull {
     return this;
   }
 
+  /**
+   * Returns `true` when the point is inside the hull or within `tolerance` of its surface. A point with a
+   * non-finite coordinate is never contained. Throws a `RangeError` when the faces were edited since the last
+   * build or `tolerance` is invalid.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * console.log(hull.containsPoint({ x: 0.1, y: 0.1, z: 0.1 })); // true
+   * console.log(hull.containsPoint({ x: 1, y: 1, z: 1 })); // false
+   */
   containsPoint(point: HullPoint3): boolean {
     if (!finite(point)) return false;
     const built = hullStates.get(this)!;
@@ -719,6 +1136,22 @@ export class ConvexHull {
     return containsNormalized(built, normalize(built, point), eps);
   }
 
+  /**
+   * Returns the first point where the ray meets the hull, or `undefined` when it misses, points away, or has a
+   * zero or non-finite direction; the direction need not be unit length. A ray that starts inside a solid hull
+   * returns the point where it leaves. For a solid the point lies on the surface moved outward by `tolerance`,
+   * so expect it a hair outside the true surface (about 1e-14 for a hull one unit across). Throws a `RangeError`
+   * when the origin is extremely far from the hull (more than 2^48 times its size) or the faces were edited
+   * since the last build.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * const hit = hull.intersectRay({ origin: { x: 0.1, y: 0.1, z: -2 }, direction: { x: 0, y: 0, z: 1 } });
+   * // The ray enters through the face in the z = 0 plane, at about (0.1, 0.1, 0).
+   * if (hit) console.log(Math.abs(hit.z) < 1e-9); // true
+   */
   intersectRay(ray: HullRayLike): HullVector3 | undefined {
     const b = hullStates.get(this)!;
     requireUnchangedFaces(this);
@@ -803,5 +1236,16 @@ export class ConvexHull {
     const hit = hitPoint ?? addScaled(p, d, s);
     return new HullVector3(b.center.x + hit.x * b.scale, b.center.y + hit.y * b.scale, b.center.z + hit.z * b.scale);
   }
+  /**
+   * Returns `true` when the ray meets the hull; the same as `intersectRay(ray) !== undefined`, and it throws in
+   * the same cases.
+   *
+   * @example
+   * import { ConvexHull } from "@aura3d/engine/v5/math/hull";
+   *
+   * const hull = ConvexHull.fromPoints([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }]);
+   * const blocked = hull.intersectsRay({ origin: { x: 0.1, y: 0.1, z: -2 }, direction: { x: 0, y: 0, z: 1 } }); // true
+   * const clear = hull.intersectsRay({ origin: { x: 5, y: 5, z: -2 }, direction: { x: 0, y: 0, z: 1 } }); // false
+   */
   intersectsRay(ray: HullRayLike): boolean { return this.intersectRay(ray) !== undefined; }
 }

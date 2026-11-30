@@ -2,17 +2,37 @@ import { normalizeGeometryAttributes, validateGeometryMetadata } from "../RootGe
 import type { AuraCustomGeometrySpec, AuraCustomVertexAttributeData, AuraCustomVertexAttributeSpec, AuraRootVec3 } from "../RootGeometry.js";
 import { assertGeometryMorphChannels } from "./MorphChannels.js";
 
+/**
+ * The array type an interleaved attribute came from, recorded so `deinterleaveAuraAttributes` can restore it:
+ * `"number"` for a plain `number[]`, otherwise the name of the typed array.
+ */
 export type AuraAttributeStorage = "number" | "float32" | "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32";
 
-/** A tightly interleaved numeric buffer. Stride and offsets are measured in scalar values. */
+/**
+ * A tightly interleaved numeric buffer. Stride and offsets are measured in scalar values.
+ * `interleaveAuraAttributes` returns one and `deinterleaveAuraAttributes` takes it back.
+ */
 export interface AuraInterleavedAttributes {
+  /** All attributes of vertex 0, then all of vertex 1, and so on: `vertexCount * stride` numbers. */
   readonly data: readonly number[];
+  /** Number of vertices in `data`. */
   readonly vertexCount: number;
+  /** Numbers per vertex: the sum of every attribute's `itemSize`. */
   readonly stride: number;
+  /**
+   * Where each named attribute sits inside a vertex: its component count, its offset from the start of the
+   * vertex, the array type it came from, and its `normalized` flag when one was given.
+   */
   readonly attributes: Readonly<Record<string, { readonly itemSize: 1 | 2 | 3 | 4; readonly offset: number; readonly storage: AuraAttributeStorage; readonly normalized?: boolean }>>;
 }
 
+/**
+ * The result of `estimateAuraGeometryMemory`, in bytes. `cpu` sizes the arrays the spec holds in JavaScript;
+ * `logicalUpload` sizes the vertex, index and morph data the renderer would build from it. Both are computed
+ * from array lengths and types, not measured from the heap or the GPU.
+ */
 export interface AuraGeometryMemoryEstimate {
+  /** Bytes held by the spec's own arrays. Each distinct array or backing buffer is counted once. */
   readonly cpu: {
     /** Logical eight-byte numbers in unique source arrays, including interleaved padding. */
     readonly numberArrayBytes: number;
@@ -25,10 +45,13 @@ export interface AuraGeometryMemoryEstimate {
     /** numberArrayBytes + colorStringBytes + typedBufferBytes, not a JS heap measurement. */
     readonly estimatedBytes: number;
   };
+  /** Bytes of the packed vertex, index and morph data built for drawing. */
   readonly logicalUpload: {
     /** Fresh production custom-geometry vertex stride, including alignment and generated normals. */
     readonly vertexStrideBytes: number;
+    /** `vertexStrideBytes` times the vertex count. */
     readonly vertexBytes: number;
+    /** Index data: 2 bytes per index, or 4 when any index is above 65535. `0` for non-indexed geometry. */
     readonly indexBytes: number;
     /** Float32-equivalent authored morph channels, not the renderer's morph allocation. */
     readonly morphBytes: number;
@@ -91,6 +114,15 @@ function memoryMultiply(a: number, b: number, field: string): number {
  * copies, sharing with other geometries, and actual GPU residency vary. The
  * shared geometry validators may allocate temporary normalized arrays, which
  * are not included. This validates stream and metadata shape, not drawability.
+ *
+ * @example
+ * import { estimateAuraGeometryMemory } from "@aura3d/engine/geometry-tools";
+ * import { heightfieldGeometry } from "@aura3d/engine/procedural";
+ *
+ * const terrain = heightfieldGeometry({ heightAt: (x, z) => Math.sin(x) * Math.cos(z), size: 64, segments: 128 });
+ * const { cpu, logicalUpload } = estimateAuraGeometryMemory(terrain);
+ * // 16,641 vertices of 32 bytes each, plus 98,304 two-byte indices.
+ * console.log(`${(cpu.estimatedBytes / 1024).toFixed(0)} KiB in JS, ${(logicalUpload.totalBytes / 1024).toFixed(0)} KiB to upload`);
  */
 export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGeometryMemoryEstimate {
   if (!spec || typeof spec !== "object" || Array.isArray(spec)) memoryEstimateError("geometry", "geometry must be an object.");
@@ -293,7 +325,23 @@ function layout(attribute: AttributeLayout, count?: number): { stride: number; o
   return { stride, offset, count: actualCount };
 }
 
-/** Pack attributes in sorted name order into an owned buffer without changing their numeric values. */
+/**
+ * Pack attributes in sorted name order into an owned buffer without changing their numeric values.
+ * Attributes are laid out vertex by vertex, and each one's source array type is recorded so
+ * `deinterleaveAuraAttributes` can restore it. Every attribute must describe the same number of vertices; pass
+ * `requestedVertexCount` to read only that many. Throws for unequal counts, a non-finite value, or
+ * `normalized` on float data.
+ *
+ * @example
+ * import { interleaveAuraAttributes } from "@aura3d/engine/geometry-tools";
+ *
+ * const packed = interleaveAuraAttributes({
+ *   wind: { itemSize: 2, data: [0, 0, 1, 0, 1, 1] },
+ *   heat: { itemSize: 1, data: new Uint8Array([10, 20, 30]), normalized: true }
+ * });
+ * // packed.stride is 3 and packed.data is [10, 0, 0, 20, 1, 0, 30, 1, 1]: "heat" sorts before "wind".
+ * const heatOffset = packed.attributes.heat!.offset; // 0
+ */
 export function interleaveAuraAttributes(attributes: Readonly<Record<string, AuraCustomVertexAttributeSpec>>, requestedVertexCount?: number): AuraInterleavedAttributes {
   if (requestedVertexCount !== undefined && (!Number.isSafeInteger(requestedVertexCount) || requestedVertexCount < 0)) {
     throw new Error("Requested vertex count must be a non-negative safe integer.");
@@ -329,7 +377,22 @@ export function interleaveAuraAttributes(attributes: Readonly<Record<string, Aur
   return { data, vertexCount: count, stride, attributes: fields };
 }
 
-/** Reverse interleaving into independent packed arrays; no input buffer is shared. */
+/**
+ * Reverse interleaving into independent packed arrays; no input buffer is shared.
+ * Each array is rebuilt in the array type recorded for its attribute. Throws when the dimensions do not match
+ * `data`, fields overlap, a value is not finite, or a value does not fit the recorded array type (for example
+ * 300 in a `Uint8Array`).
+ *
+ * @example
+ * import { deinterleaveAuraAttributes, interleaveAuraAttributes } from "@aura3d/engine/geometry-tools";
+ *
+ * const packed = interleaveAuraAttributes({
+ *   wind: { itemSize: 2, data: new Float32Array([0, 0, 1, 0, 1, 1]) },
+ *   heat: { itemSize: 1, data: new Uint8Array([10, 20, 30]) }
+ * });
+ * const separate = deinterleaveAuraAttributes(packed);
+ * const heat = separate.heat!.data; // Uint8Array [10, 20, 30]
+ */
 export function deinterleaveAuraAttributes(input: AuraInterleavedAttributes): Readonly<Record<string, AuraCustomVertexAttributeSpec>> {
   if (!Number.isSafeInteger(input.vertexCount) || input.vertexCount < 0 || !Number.isInteger(input.stride) || input.stride < 0 || input.data.length !== input.vertexCount * input.stride) {
     throw new Error("Invalid interleaved buffer dimensions.");
@@ -412,10 +475,24 @@ function conservativeBounds(positions: ArrayLike<number>, authored: AuraCustomGe
 }
 
 /**
- * Copy vertices according to new-to-old indices, including morphs and custom attributes.
- * `indexRemap`, when supplied, provides one output index for each original index entry.
- * Without it, references use the first copy of each old vertex. Group and draw ranges
- * address index entries, so they remain unchanged. Unreferenced vertices may be omitted.
+ * Copy vertices according to new-to-old indices (`newToOld[i]` is the source vertex of output vertex `i`),
+ * including morphs and custom attributes; standard streams come back as `Float32Array` data and custom
+ * attributes keep their array type. `indexRemap`, when supplied, provides one output index for each original
+ * index entry; without it, references use the first copy of each old vertex. Group and draw ranges address
+ * index entries, so they remain unchanged, and unreferenced vertices may be omitted. Throws when an index
+ * entry refers to a vertex that `newToOld` leaves out.
+ *
+ * @example
+ * import { remapAuraGeometryVertices, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * const quad: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+ *   indices: [0, 1, 2, 0, 2, 3]
+ * };
+ * // Give the second triangle its own copies of vertices 0 and 2, so the two triangles share nothing.
+ * const unshared = remapAuraGeometryVertices(quad, [0, 1, 2, 3, 0, 2], [0, 1, 2, 4, 5, 3]);
+ * // unshared has 6 vertices and indices [0, 1, 2, 4, 5, 3].
  */
 export function remapAuraGeometryVertices(spec: AuraCustomGeometrySpec, newToOld: readonly number[], indexRemap?: readonly number[]): AuraCustomGeometrySpec {
   const normalized = normalizeGeometryAttributes(spec);
@@ -459,7 +536,9 @@ export function remapAuraGeometryVertices(spec: AuraCustomGeometrySpec, newToOld
   };
 }
 
+/** The result of `weldAuraGeometry`: the welded geometry and the two maps between old and new vertex numbers. */
 export interface AuraWeldResult {
+  /** The welded copy, with indices that point at the merged vertices. */
   readonly geometry: AuraCustomGeometrySpec;
   /** For each original vertex, the resulting vertex index. */
   readonly oldToNew: readonly number[];
@@ -467,7 +546,24 @@ export interface AuraWeldResult {
   readonly newToOld: readonly number[];
 }
 
-/** Weld nearby positions only when every other attribute and morph value agrees exactly. */
+/**
+ * Weld nearby positions only when every other attribute and morph value agrees exactly.
+ * "Nearby" means within `tolerance` (default `0.000001`, in the geometry's units), and "exactly" is strict:
+ * `0` and `-0` count as different values. A hard edge whose two sides carry different normals therefore
+ * stays split; remove the normals first to weld by position alone. The source is not modified.
+ *
+ * @example
+ * import { weldAuraGeometry, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * // Two triangles that repeat the two vertices of their shared edge.
+ * const soup: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0],
+ *   indices: []
+ * };
+ * const { geometry, oldToNew } = weldAuraGeometry(soup);
+ * // 4 vertices remain, and oldToNew is [0, 1, 2, 0, 2, 3].
+ */
 export function weldAuraGeometry(spec: AuraCustomGeometrySpec, tolerance = 1e-6): AuraWeldResult {
   if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error("Weld tolerance must be finite and non-negative.");
   const normalized = normalizeGeometryAttributes(spec);
@@ -526,7 +622,23 @@ export function weldAuraGeometry(spec: AuraCustomGeometrySpec, tolerance = 1e-6)
   return { geometry: { ...retained, indices: newToOld.length > 65536 ? Uint32Array.from(indices) : Uint16Array.from(indices), groups: spec.groups?.map((g) => ({ ...g })), drawRange: spec.drawRange ? { ...spec.drawRange } : undefined }, oldToNew, newToOld };
 }
 
-/** Merge adjacent groups without reordering draw calls. Unchanged geometry buffers are shared. */
+/**
+ * Merge adjacent groups without reordering draw calls. Unchanged geometry buffers are shared.
+ * Two groups merge when the second starts where the first ends and both use the same material; a missing
+ * `materialIndex` counts as `0`. Fewer groups means fewer draw calls.
+ *
+ * @example
+ * import { mergeAuraGeometryGroups, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * const twoGroups: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+ *   indices: [0, 1, 2, 0, 2, 3],
+ *   groups: [{ start: 0, count: 3, materialIndex: 0 }, { start: 3, count: 3, materialIndex: 0 }]
+ * };
+ * const merged = mergeAuraGeometryGroups(twoGroups);
+ * // merged.groups is [{ start: 0, count: 6, materialIndex: 0 }].
+ */
 export function mergeAuraGeometryGroups(spec: AuraCustomGeometrySpec): AuraCustomGeometrySpec {
   validateGeometryMetadata(spec, normalizeGeometryAttributes(spec));
   const merged: { start: number; count: number; materialIndex?: number }[] = [];
@@ -539,7 +651,24 @@ export function mergeAuraGeometryGroups(spec: AuraCustomGeometrySpec): AuraCusto
   return { ...spec, groups: spec.groups ? merged : undefined };
 }
 
-/** Convert a triangle strip or fan to indexed triangles, preserving winding. */
+/**
+ * Convert a triangle strip or fan to indexed triangles, preserving winding.
+ * `sourceTopology` says how to read the geometry's index list (or its vertex order when it has none);
+ * `"triangles"` just returns a copy. Triangles that repeat a vertex are dropped. Throws for geometry with
+ * groups or a draw range, or when no triangle is left.
+ *
+ * @example
+ * import { convertAuraTriangleTopology, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * // Four vertices in strip order: bottom-left, top-left, bottom-right, top-right.
+ * const strip: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0],
+ *   indices: []
+ * };
+ * const list = convertAuraTriangleTopology(strip, "triangle-strip");
+ * // list.indices is [0, 1, 2, 2, 1, 3].
+ */
 export function convertAuraTriangleTopology(spec: AuraCustomGeometrySpec, sourceTopology: "triangles" | "triangle-strip" | "triangle-fan"): AuraCustomGeometrySpec {
   if (spec.topology && spec.topology !== "triangles") throw new Error("Triangle conversion requires triangle geometry.");
   const normalized = normalizeGeometryAttributes(spec);
@@ -568,7 +697,24 @@ export function convertAuraTriangleTopology(spec: AuraCustomGeometrySpec, source
   return { ...copied, topology: "triangles", indices: normalized.vertexCount > 65536 ? Uint32Array.from(triangles) : Uint16Array.from(triangles) };
 }
 
-/** Evaluate relative morph deltas (the geometry default), or absolute targets, into an owned array. */
+/**
+ * Evaluate relative morph deltas (the geometry default), or absolute targets, into an owned array.
+ * Pass one weight per morph target. By default each target holds offsets that are scaled by its weight and
+ * added to the base positions; with `relative: false` each target holds final positions and the result moves
+ * toward them. Throws when the weight count does not match the target count.
+ *
+ * @example
+ * import { evaluateAuraMorphPositions, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * const flag: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+ *   indices: [0, 1, 2, 0, 2, 3],
+ *   morphTargets: [{ name: "lift", positions: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1] }]
+ * };
+ * const halfLifted = evaluateAuraMorphPositions(flag, [0.5]);
+ * // Every vertex has moved 0.5 along Z: [0, 0, 0.5, 1, 0, 0.5, 1, 1, 0.5, 0, 1, 0.5].
+ */
 export function evaluateAuraMorphPositions(spec: AuraCustomGeometrySpec, weights: readonly number[], options: { readonly relative?: boolean } = {}): Float32Array {
   const normalized = normalizeGeometryAttributes(spec);
   assertGeometryMorphChannels(spec.morphTargets, normalized.vertexCount);
@@ -589,9 +735,24 @@ export function evaluateAuraMorphPositions(spec: AuraCustomGeometrySpec, weights
 }
 
 /**
- * Calculate area-weighted normals at each triangle corner. A corner averages only
- * faces incident on the same source vertex and within creaseAngle radians of its
- * own face. The output duplicates corners, retaining groups, attributes and morphs.
+ * Calculate area-weighted normals at each triangle corner. A corner averages only faces incident on the same
+ * source vertex and within `creaseAngle` radians (`0` to pi) of its own face, so sharper edges shade hard and
+ * gentler ones stay smooth. The output duplicates corners, retaining groups, attributes and morphs, so its
+ * vertex count equals the index count. Throws when a morph target carries normal or tangent deltas, which
+ * cannot be kept.
+ *
+ * @example
+ * import { computeAuraCreasedNormals, type AuraCustomGeometrySpec } from "@aura3d/engine/geometry-tools";
+ *
+ * // Two faces of a box meeting at a right angle along the edge between vertices 1 and 2.
+ * const corner: AuraCustomGeometrySpec = {
+ *   kind: "aura-custom-geometry",
+ *   positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, -1, 1, 1, -1],
+ *   indices: [0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2]
+ * };
+ * // 30 degrees is less than the 90 degree fold, so the edge stays sharp.
+ * const creased = computeAuraCreasedNormals(corner, Math.PI / 6);
+ * // creased has 12 vertices: one per triangle corner.
  */
 export function computeAuraCreasedNormals(spec: AuraCustomGeometrySpec, creaseAngle: number): AuraCustomGeometrySpec {
   if (!Number.isFinite(creaseAngle) || creaseAngle < 0 || creaseAngle > Math.PI) throw new Error("Crease angle must be between zero and pi radians.");

@@ -294,11 +294,12 @@ export function latheMesh(
 }
 
 /**
- * Sweeps a circular tube along a spine of `[x, y, z, radius]` points, so the radius can change along the
- * length; `radialSegments` defaults to `8` (minimum `3`). Each end gets a flat cap unless its radius is
- * `0.0001` or less, which makes a point. Fewer than two spine points returns an empty mesh. Unlike the other
- * builders here, the triangles are ordered clockwise when seen from outside: smooth normals still point
- * outward, but `flatShaded` normals follow the triangle order and point inward.
+ * Sweeps a circular tube along a spine of `[x, y, z, radius]` points with parallel-transport frames, so the
+ * radius can change along the length and the ring does not twist; `radialSegments` defaults to `8` (minimum
+ * `3`). Each end gets a flat cap unless its radius is `0.0001` or less, which makes a point. Fewer than two
+ * spine points returns an empty mesh. Unlike the other builders here, the triangles are ordered clockwise
+ * when seen from outside: smooth normals still point outward, but `flatShaded` normals follow the triangle
+ * order and point inward.
  *
  * @example
  * import { catmullRomSpline3, tubeSweepMesh, type V4 } from "@aura3d/engine/sculpt";

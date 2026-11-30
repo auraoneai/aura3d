@@ -32,11 +32,12 @@ export interface ParametricSurfaceOptions {
 }
 
 /**
- * Builds a surface from a function that maps `(u, v)`, each from 0 to 1, to a 3D point, sampled on a grid of
- * `(uSegments + 1) * (vSegments + 1)` vertices. Normals are measured from the function itself (four extra
- * calls per vertex), so they stay smooth on a coarse grid, and triangles that collapse at a pole are left
- * out. The surface faces along `du x dv`, which may be the side you did not intend: check it, and pass `flip`
- * to reverse it. Throws a `RangeError` when `fn` returns a non-finite number or a segment count is below 1.
+ * Builds a surface from a function that maps `(u, v)`, each from 0 to 1, to a 3D point (the three.js
+ * `ParametricGeometry` equivalent), sampled on a grid of `(uSegments + 1) * (vSegments + 1)` vertices. Normals
+ * come from central differences of the function itself (four extra calls per vertex), so they stay smooth on a
+ * coarse grid, and triangles that collapse at a pole are left out. The surface faces along `du x dv`, which
+ * may be the side you did not intend: check it, and pass `flip` to reverse it. Throws a `RangeError` when `fn`
+ * returns a non-finite number or a segment count is below 1.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";
@@ -150,12 +151,12 @@ export interface HeightfieldOptions {
 }
 
 /**
- * Builds a terrain mesh from a height function over a rectangle centred on the origin in X and Z, with Y up.
- * Normals are measured from `heightAt` itself, so neighbouring tiles built from the same function meet
- * without a shading seam; expect five calls of `heightAt` per vertex, about 47,000 at the default 96
- * segments. `colorAt` adds vertex colours and `base` closes the surface into a solid slab with side walls and
- * a bottom. Throws a `RangeError` for a non-positive size, a segment count below 1, a non-finite height, or a
- * `base` that is not below every height.
+ * Builds a terrain mesh from a height function over a rectangle centred on the origin in X and Z, with Y
+ * up. Normals come from central differences of `heightAt` itself, so neighbouring tiles built from the same
+ * function meet without a shading seam; expect five calls of `heightAt` per vertex, about 47,000 at the
+ * default 96 segments. `colorAt` adds vertex colours and `base` closes the surface into a solid slab with
+ * side walls and a bottom. Throws a `RangeError` for a non-positive size, a segment count below 1, a
+ * non-finite height, or a `base` that is not below every height.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";

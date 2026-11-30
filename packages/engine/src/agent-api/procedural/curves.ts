@@ -108,10 +108,11 @@ export function catmullRomCurve(points: readonly ProceduralVec3[], options: { re
 }
 
 /**
- * Makes a curve from a chain of cubic Bezier segments. Pass `3n + 1` points in the order `[p0, c1, c2, p1,
- * c3, c4, p2, ...]`: the curve passes through every `p` and is pulled toward the `c` control points. Each
- * segment takes an equal share of `t`, and segments meet at a corner unless the control points on either side
- * of the joint are in line. Throws a `RangeError` for fewer than four points or a count that is not `3n + 1`.
+ * Makes a curve from a chain of cubic Bezier segments. Pass `3n + 1` points in the order
+ * `[p0, c1, c2, p1, c3, c4, p2, ...]`: the curve passes through every `p` and is pulled toward the `c` control
+ * points. Each segment takes an equal share of `t`, and segments meet at a corner unless the control points on
+ * either side of the joint are in line. Throws a `RangeError` for fewer than four points or a count that is
+ * not `3n + 1`.
  *
  * @example
  * import { cubicBezierCurve, sweepGeometry } from "@aura3d/engine/procedural";

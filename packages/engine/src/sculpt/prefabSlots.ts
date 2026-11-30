@@ -265,10 +265,10 @@ export function archwayVoussoirSlots(opts: {
 
 /**
  * Builds a broadleaf tree crown from overlapping lumpy spheres: one central mass and `puffs - 1` smaller ones
- * in two rings (default `11` puffs, minimum `7`). The crown is centred on the Y axis, spans roughly `y = 0.06
- * * height` to a little above `height`, and reaches about `1.15 * radius` sideways. Normals are biased
- * outward and upward so the crown shades as one soft mass. `seed` (default `11`) picks the arrangement; the
- * same options always give the same mesh.
+ * in two rings (default `11` puffs, minimum `7`). The crown is centred on the Y axis, spans roughly
+ * `y = 0.06 * height` to a little above `height`, and reaches about `1.15 * radius` sideways. Normals are
+ * biased outward and upward so the crown shades as one soft mass. `seed` (default `11`) picks the arrangement;
+ * the same options always give the same mesh.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";
@@ -412,9 +412,9 @@ export function coniferBoughTierMesh(opts: {
 /**
  * Builds a stepped rock outcrop: an oval column that narrows upward in `terraces` ledges (default `5`,
  * minimum `3`), with an irregular outline from `fbm3` noise and flat-shaded faces. `radiusX` and `radiusZ`
- * are nominal half-sizes at the base (the outline varies from about 0.8 to 1.2 times them) and the top is at
- * `y = height`; the base sits a little above `y = 0`, so sink it slightly into the ground. `seed` (default
- * `17`) changes the outline.
+ * are nominal half-sizes at the base (the outline varies from about 0.8 to 1.2 times them) and the top is
+ * at `y = height`; the base sits a little above `y = 0`, so sink it slightly into the ground. `seed`
+ * (default `17`) changes the outline. It is meant to be drawn with `material.strata(...)`.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";

@@ -250,10 +250,11 @@ export function fbm3(x: number, y: number, z: number, seed = 1): number {
 }
 
 /**
- * Samples a smooth curve that passes through every point of `points`. Each span gets `segmentsPerSpan` steps
- * (default `8`, minimum `1`). An open curve returns `(points.length - 1) * segmentsPerSpan + 1` points and
- * includes both ends; a `closed` curve returns `points.length * segmentsPerSpan` points and does not repeat
- * the first. No points gives `[]`, one point gives a copy of it.
+ * Samples a smooth Catmull-Rom spline that passes through every point of `points`. Each span gets
+ * `segmentsPerSpan` steps (default `8`, minimum `1`). An open curve returns
+ * `(points.length - 1) * segmentsPerSpan + 1` points and includes both ends; a `closed` curve returns
+ * `points.length * segmentsPerSpan` points and does not repeat the first. No points gives `[]`, one point
+ * gives a copy of it.
  *
  * @example
  * import { catmullRomSpline3, tubeSweepMesh, type V4 } from "@aura3d/engine/sculpt";
