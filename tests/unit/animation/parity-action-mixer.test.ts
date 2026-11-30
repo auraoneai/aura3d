@@ -660,6 +660,35 @@ describe("AnimationMixer time", () => {
   });
 });
 
+describe("AnimationMixer state capture", () => {
+  it("saves and restores the mixer clock, and leaves a fresh mixer's snapshot unchanged", () => {
+    const clip = ramp("a", "x.v", 0, 10, 10);
+    const make = (): AnimationMixer => {
+      const mixer = new AnimationMixer();
+      mixer.clipAction(clip).play();
+      return mixer;
+    };
+    expect(make().serialize().state).not.toHaveProperty("time");
+
+    const source = make();
+    source.update(0.75);
+    // A start scheduled against the clock must mean the same moment after a restore.
+    source.clipAction(clip).startAt(source.time + 0.5);
+    const data = JSON.parse(JSON.stringify(source.serialize()));
+    expect(data.state.time).toBe(0.75);
+    const restored = make().restore(data);
+    expect(restored.time).toBe(0.75);
+    source.update(0.25);
+    restored.update(0.25);
+    expect(restored.time).toBe(source.time);
+    expect(restored.snapshot()).toEqual(source.snapshot());
+    // A snapshot written before the clock was saved restores with the clock at 0.
+    const { time: _time, ...older } = data.state;
+    expect(make().restore({ ...data, state: older }).time).toBe(0);
+    expect(() => make().restore({ ...data, state: { ...data.state, time: "soon" } })).toThrow(/time/);
+  });
+});
+
 describe("AnimationAction additive blending", () => {
   it("adds an additive action on top of the normal blend, scaled by its weight", () => {
     const mixer = new AnimationMixer();

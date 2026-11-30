@@ -71,6 +71,8 @@ export type AnimationMixerSnapshot = {
     readonly layers: readonly { readonly actionIndices: readonly number[]; readonly baseWeights: readonly number[] }[];
     readonly inertialTransition: { readonly from: number; readonly to: number; readonly elapsed: number; readonly halfLife: number } | null;
     readonly warnedEmptyUpdate: boolean;
+    /** Mixer clock in seconds. Present only when it is not 0, so older snapshots are unchanged. */
+    readonly time?: number;
   };
 };
 
@@ -751,7 +753,8 @@ export class AnimationMixer {
         target: mixerTarget(this.target),
         layers,
         inertialTransition,
-        warnedEmptyUpdate: this.warnedEmptyUpdate
+        warnedEmptyUpdate: this.warnedEmptyUpdate,
+        ...(this.time !== 0 ? { time: this.time } : {})
       }
     };
     this.prepareRestore(serialized);
@@ -788,6 +791,7 @@ export class AnimationMixer {
       elapsed: plan.transition.elapsed, halfLife: plan.transition.halfLife
     } : undefined;
     this.warnedEmptyUpdate = plan.warnedEmptyUpdate;
+    this.time = plan.time;
     return this;
   }
 
@@ -814,8 +818,11 @@ export class AnimationMixer {
     let layerStates: unknown[] | undefined;
     let transition: MixerRestorePlan["transition"] = null;
     let warnedEmptyUpdate = false;
+    let time = 0;
     if (versioned) {
-      const state = mixerRecord(snapshot.state, "state", ["version", "options", "target", "layers", "inertialTransition", "warnedEmptyUpdate"]);
+      const stateKeys = ["version", "options", "target", "layers", "inertialTransition", "warnedEmptyUpdate"];
+      const state = mixerRecord(snapshot.state, "state", [...stateKeys, "time"], stateKeys);
+      if ("time" in state) time = mixerNumber(state.time, "time");
       if (state.version !== 1) throw new Error("AnimationMixer.restore: unsupported state version.");
       if (JSON.stringify(mixerReadOptions(state.options)) !== JSON.stringify(mixerOptions(this.options))) {
         throw new Error("AnimationMixer.restore: mixer options do not match.");
@@ -878,7 +885,7 @@ export class AnimationMixer {
       if (typeof record.target !== "string" || typeof record.message !== "string") throw new Error("AnimationMixer.restore: invalid apply error.");
       return { target: record.target, message: record.message };
     });
-    return { timeScale, actions, layers, values, applyErrors, transition, warnedEmptyUpdate };
+    return { timeScale, actions, layers, values, applyErrors, transition, warnedEmptyUpdate, time };
   }
 
   dispose(): void {
@@ -943,6 +950,7 @@ type MixerRestorePlan = {
   applyErrors: AnimationApplyError[];
   transition: { from: number; to: number; elapsed: number; halfLife: number } | null;
   warnedEmptyUpdate: boolean;
+  time: number;
 };
 
 function rejectMixerNegativeZero(value: unknown): void {
