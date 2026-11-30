@@ -220,6 +220,38 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       lambertDownBack: await run(sheet("down", "back", true))
     };
   }
+  ,
+  /**
+   * Contact hardening (PCSS): a tall thin wall lit from the side throws a long shadow across the floor. The shadow's
+   * side edges come from occluder points near the floor close to the wall and from points high up far from it, so
+   * the penumbra must widen with the distance from the wall. `fixed` is the same scene with the fixed kernel.
+   */
+  async contactHardening(backend) {
+    const run = async (shadow: Record<string, unknown>): Promise<Shot> => {
+      const session = await mount(backend, [
+        lights.directional({ name: "sun", position: [-6, 6, 0], target: [0, 0, 0], intensity: 2, shadow: { fit: { center: [0, 0, 0], extent: 8, depth: 40 }, mapSize: 1024, ...shadow } as never }),
+        floor(),
+        primitives.box({ name: "wall", size: [0.2, 6, 2.4], material: white(), castShadow: true, receiveShadow: false }).position(-3, 3, 0)
+      ], { camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    // A light 10 degrees above the floor: the floor is steep in light space, the worst case for self-shadowing.
+    const grazing = async (shadow: Record<string, unknown>): Promise<Shot> => {
+      const session = await mount(backend, [
+        lights.directional({ name: "sun", position: [-8, 1.5, 0], target: [0, 0, 0], intensity: 6, shadow: { fit: { center: [0, 0, 0], extent: 8, depth: 40 }, mapSize: 1024, ...shadow } as never }),
+        floor(),
+        primitives.box({ name: "post", size: [0.3, 0.6, 0.3], material: white(), castShadow: true, receiveShadow: false }).position(-3, 0.3, -3)
+      ], { camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      pcss: await run({ contactHardening: true, lightSize: 0.12 }),
+      wide: await run({ contactHardening: true, lightSize: 0.24 }),
+      fixed: await run({ filter: "pcss", lightSize: 0.12 }),
+      grazing: await grazing({ contactHardening: true, lightSize: 0.12 }),
+      grazingFixed: await grazing({})
+    };
+  }
 };
 
 window.__S09_LIGHTS__ = {
