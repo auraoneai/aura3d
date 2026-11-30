@@ -89,6 +89,9 @@ import { reflectShaderSources } from "./ShaderReflection";
 import { clearPostSkipped, recordPostSkipped, recordPostStage } from "./renderer/postSkipped";
 import type { PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { registeredPostPasses, type PostPassDescriptor } from "./contracts/post";
+import { collectCustomPassTextures } from "./post/CustomPassTextures";
+import type { PostWgslTranslation } from "./post/PostGlslToWgsl";
+import { customPassTextureView, planTranslatedCustomPassDraw, resolveTranslatedCustomPass, warnCustomPassTranslation } from "./webgpu/WebGPUCustomPassTranslation";
 import { parseCubeLut } from "./post/CubeLut";
 import type { LutTexture3D } from "./post/PostGraph";
 import type { FrameContributorContext } from "./contracts/frameGraph";
@@ -7952,10 +7955,25 @@ export class WebGPUDevice implements RenderDevice {
       recordPostSkipped(`POSTPROCESS_INPUT_UNAVAILABLE:${pass.id}:${input}`, diagnosticToken);
       missingInput = true;
     }
-    const wgsl = pass.fragment.wgsl;
+    let wgsl = pass.fragment.wgsl;
+    let translated: PostWgslTranslation | undefined;
     if (typeof wgsl !== "string" || !wgsl.trim()) {
-      recordPostSkipped(`WGSL_PROGRAM_MISSING:${pass.id}`, diagnosticToken);
-      return null;
+      // No authored WGSL: the pass's GLSL is translated once and checked before it may draw.
+      const glsl = pass.fragment.glsl;
+      const program = typeof glsl === "string" && glsl.trim() ? resolveTranslatedCustomPass(this.device ?? this, this.device ?? {}, glsl, pass.id) : undefined;
+      if (program?.status === "pending") {
+        recordPostSkipped(`WGSL_TRANSLATION_PENDING:${pass.id}`, diagnosticToken);
+        return null;
+      }
+      clearPostSkipped(`WGSL_TRANSLATION_PENDING:${pass.id}`, diagnosticToken);
+      if (program?.status !== "ready") {
+        if (program) warnCustomPassTranslation(pass.id, program.detail);
+        recordPostSkipped(`WGSL_PROGRAM_MISSING:${pass.id}`, diagnosticToken);
+        return null;
+      }
+      clearPostSkipped(`WGSL_PROGRAM_MISSING:${pass.id}`, diagnosticToken);
+      translated = program.translation;
+      wgsl = translated.wgsl;
     }
     if (missingInput) return null;
     const src = this.requireRenderTarget(source);
@@ -7964,7 +7982,7 @@ export class WebGPUDevice implements RenderDevice {
       throw new RenderDeviceError("WebGPU custom pass source target has no native view", "NATIVE_POST_UNSUPPORTED", { label: src.label });
     }
     if (typeof this.flushNativeRenderTargetClear === "function") this.flushNativeRenderTargetClear(src);
-    const wantsBinding3 = pass.inputs.includes("depth") && /@binding\(\s*3\s*\)/.test(wgsl);
+    const wantsBinding3 = !translated && pass.inputs.includes("depth") && /@binding\(\s*3\s*\)/.test(wgsl);
     let depthView: unknown | null = null;
     if (wantsBinding3) {
       depthView = frame.resolveLinearDepthView?.() ?? null;
@@ -7972,6 +7990,20 @@ export class WebGPUDevice implements RenderDevice {
         recordPostSkipped(`POSTPROCESS_INPUT_UNAVAILABLE:${pass.id}:depth`, diagnosticToken);
         return null;
       }
+    }
+    const appTextureView = (texture: Texture): unknown => customPassTextureView(this.getNativeEffectTexture(texture, pass.id), texture.dimension);
+    // A translated pass binds what its source reads, in the translation's order. An authored WGSL pass binds its app
+    // textures after the colour (and depth) views, in the order `textures` lists them.
+    const translatedDraw = translated ? planTranslatedCustomPassDraw({
+      translation: translated, pass, frame: frameContext, token: diagnosticToken, width: src.width, height: src.height, timeSeconds,
+      colorView: srcView, depthView: () => frame.resolveLinearDepthView?.() ?? null, textureView: appTextureView
+    }) : undefined;
+    if (translatedDraw === null) return null;
+    let authoredTextureViews: unknown[] = [];
+    if (!translated && pass.textures) {
+      const supplied = collectCustomPassTextures(pass, frameContext, diagnosticToken);
+      if (supplied === null) return null;
+      authoredTextureViews = supplied.map(({ texture }) => appTextureView(texture));
     }
     recordPostStage(`custom:${pass.id}@${pass.insertAt}`, diagnosticToken);
     const targetDescriptor = {
@@ -7984,13 +8016,16 @@ export class WebGPUDevice implements RenderDevice {
     const target = typeof this.transientPostTarget === "function"
       ? this.transientPostTarget(targetDescriptor)
       : this.createRenderTarget(targetDescriptor);
-    const views: unknown[] = wantsBinding3 && depthView ? [srcView, depthView] : [srcView];
-    const declared = pass.uniforms?.(frameContext) ?? {};
+    const views: unknown[] = translatedDraw ? [...translatedDraw.views]
+      : [srcView, ...(wantsBinding3 && depthView ? [depthView] : []), ...authoredTextureViews];
     const packed: number[] = [1 / src.width, 1 / src.height, timeSeconds, 0];
-    for (const value of Object.values(declared)) {
-      const scalars = Array.isArray(value) ? [...value] : [value];
-      for (let offset = 0; offset < Math.max(1, scalars.length); offset += 4) {
-        for (let lane = 0; lane < 4; lane += 1) packed.push(Number.isFinite(scalars[offset + lane]) ? scalars[offset + lane]! : 0);
+    if (!translatedDraw) {
+      const declared = pass.uniforms?.(frameContext) ?? {};
+      for (const value of Object.values(declared)) {
+        const scalars = Array.isArray(value) ? [...value] : [value];
+        for (let offset = 0; offset < Math.max(1, scalars.length); offset += 4) {
+          for (let lane = 0; lane < 4; lane += 1) packed.push(Number.isFinite(scalars[offset + lane]) ? scalars[offset + lane]! : 0);
+        }
       }
     }
     const entryPoint = wgsl.match(/@fragment\s*fn\s+([A-Za-z_]\w*)/)?.[1] ?? "fs_main";
@@ -7999,7 +8034,7 @@ export class WebGPUDevice implements RenderDevice {
         label: `webgpu-custom:${pass.id}`,
         fragment: wgsl,
         entryPoint,
-        uniforms: new Float32Array(packed),
+        uniforms: translatedDraw ? translatedDraw.uniforms : new Float32Array(packed),
         views,
         target
       });

@@ -309,8 +309,9 @@ export const postEffectBuilders = {
    * emits the contract object directly rather than an effect node.
    *
    * `options.fragment`/`options.glsl` accept the fragment GLSL (required —
-   * the live post graph is GLSL-first); `options.wgsl` is the optional WebGPU
-   * stage. `insertAt` defaults from a named `order` slot ("before-bloom" →
+   * the live post graph is GLSL-first). On WebGPU the pass runs through WGSL
+   * generated from that GLSL; `options.wgsl` overrides the generated stage.
+   * `options.textures` binds app textures to the fragment's sampler uniforms. `insertAt` defaults from a named `order` slot ("before-bloom" →
    * "after-taa", "after-bloom"/"before-tonemap" → "before-tonemap",
    * "after-tonemap" → "after-tonemap", number → "before-tonemap").
    */
@@ -361,6 +362,17 @@ export const postEffectBuilders = {
         throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass input ${String(input)} is not color|depth|velocity|normal|reactive`);
       }
     }
+    const textures = options.textures;
+    if (textures !== undefined) {
+      if (typeof textures !== "object" || textures === null) {
+        throw new AuraRuntimeError("invalid-material-spec", "effects.shaderPass textures must be a record of live texture handles");
+      }
+      for (const [key, value] of Object.entries(textures)) {
+        if (!/^[A-Za-z_]\w*$/.test(key) || !value || value.kind !== "aura-texture-ref") {
+          throw new AuraRuntimeError("invalid-material-spec", `effects.shaderPass texture "${key}" must be a live texture handle named after its sampler uniform`);
+        }
+      }
+    }
     return {
       name: options.name ?? `shader-pass-${customShaderPassSequence++}`,
       insertAt,
@@ -368,7 +380,8 @@ export const postEffectBuilders = {
       ...(uniforms ? { uniforms } : {}),
       ...(options.inputs ? { inputs } : {}),
       ...(order !== undefined ? { order } : {}),
-      ...(options.enabled !== undefined ? { enabled: options.enabled } : {})
+      ...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
+      ...(textures ? { textures } : {})
     };
   },
 };
@@ -396,4 +409,11 @@ export interface AuraShaderPassOptions {
   readonly order?: AuraPostPassOrder;
   /** `false` keeps the pass registered but skips execution. */
   readonly enabled?: boolean;
+  /**
+   * Textures the fragment samples, keyed by the sampler uniform name it declares (`uniform sampler2D u_noise;`).
+   *
+   * @example
+   * effects.shaderPass({ name: "dirt", glsl: "uniform sampler2D u_dirt; void main() { outColor = texture(u_color, v_uv) + texture(u_dirt, v_uv); }", textures: { u_dirt: dirtTexture } });
+   */
+  readonly textures?: Readonly<Record<string, AuraTextureRef>>;
 }

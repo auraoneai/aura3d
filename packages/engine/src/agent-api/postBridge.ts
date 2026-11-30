@@ -37,12 +37,12 @@ import {
   type AuraQualityTierSettings,
   type QrFlags
 } from "@aura3d/rendering/contracts";
-import type { BloomOptionsV2, PostTierResolution } from "@aura3d/rendering";
+import type { BloomOptionsV2, PostTierResolution, Texture } from "@aura3d/rendering";
 import type { AuraCustomPostPass, AuraPostPassOrder, AuraPostSurface } from "../contracts/post.js";
 import type { AuraOutputOptions } from "../contracts/output.js";
 import { AuraRuntimeError } from "./compiler/errors.js";
 import { groups } from "./nodes/groups.js";
-import type { AuraApp, AuraCreateAppOptions, AuraEffectNode, AuraSceneNode, AuraSceneSnapshot } from "./nodes/types.js";
+import type { AuraApp, AuraCreateAppOptions, AuraEffectNode, AuraSceneNode, AuraSceneSnapshot, AuraTextureRef } from "./nodes/types.js";
 import { expandPostPreset } from "./postPresets.js";
 import { mergeLookColorGrade } from "./looks/lookGrade.js";
 import { lookOutputPreset } from "./looks/looks.js";
@@ -497,12 +497,17 @@ const descriptorOrder = (order: AuraPostPassOrder | undefined): number | undefin
 /** SH-03 `setPassUniform` store: descriptor id → key → value, merged over authored uniforms. */
 const passUniformOverrides = new Map<string, Map<string, number | readonly number[]>>();
 
+/** `setPassTexture` store: descriptor id → sampler uniform → texture handle (`null` removes an authored one). */
+const passTextureOverrides = new Map<string, Map<string, AuraTextureRef | null>>();
+const NO_PASS_TEXTURES: Readonly<Record<string, Texture | null>> = Object.freeze({});
+
 /**
  * `AuraCustomPostPass` → `PostPassDescriptor`. Custom fragments are GPU-only by
  * contract (`AuraCustomPostPass` carries fragment/uniforms, never a cpu run).
  */
 function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | undefined, owner: object,
-  scopedOverrides: Map<string, Map<string, number | readonly number[]>>): PostPassDescriptor {
+  scopedOverrides: Map<string, Map<string, number | readonly number[]>>,
+  scopedTextureOverrides: Map<string, Map<string, AuraTextureRef | null>> = passTextureOverrides): PostPassDescriptor {
   customPassSequence += 1;
   const logicalId = `prd03.custom.${pass.name || `pass-${customPassSequence}`}`;
   let id = logicalId;
@@ -526,6 +531,14 @@ function customPassToDescriptor(pass: AuraCustomPostPass, canvas: PostCanvas | u
     // SH-03: `enabled:false` stays registered but skips execution (v2Stages /
     // WebGPU both evaluate this callback each frame).
     enabled: () => pass.enabled !== false,
+    textures: () => {
+      const overrides = (canvas ? scopedTextureOverrides : passTextureOverrides).get(logicalId);
+      if (!pass.textures && !overrides?.size) return NO_PASS_TEXTURES;
+      const resolved: Record<string, Texture | null> = {};
+      for (const [key, ref] of Object.entries(pass.textures ?? {})) resolved[key] = auraTextureRefTexture(ref);
+      if (overrides) for (const [key, ref] of overrides) { if (ref === null) delete resolved[key]; else resolved[key] = auraTextureRefTexture(ref); }
+      return resolved;
+    },
     ...(canvas ? { postScopeMatches: (scopeId: object | undefined) => {
       const binding = canvasDiagnosticReaders.get(canvas);
       return scopeId !== undefined && binding?.scopeId === scopeId && binding.owner === owner;
@@ -553,6 +566,7 @@ export class Prd03PostSurface implements AuraPostSurface {
   private readonly scopeOwner = {};
   private readonly scopedPassNames = new Set<string>();
   private readonly scopedUniformOverrides = new Map<string, Map<string, number | readonly number[]>>();
+  private readonly scopedTextureOverrides = new Map<string, Map<string, AuraTextureRef | null>>();
   private authoredPostContext: MutableAuthoredPostContext | undefined;
   private readonly unsubscribeQuality: (() => void) | undefined;
   private disposed = false;
@@ -580,7 +594,7 @@ export class Prd03PostSurface implements AuraPostSurface {
 
   addPostPass(pass: AuraCustomPostPass): () => void {
     if (!this.flags.on("A3D_QR_POST")) return () => { /* stub chain: release is a no-op */ };
-    const descriptor = customPassToDescriptor(pass, this.canvas, this.scopeOwner, this.scopedUniformOverrides);
+    const descriptor = customPassToDescriptor(pass, this.canvas, this.scopeOwner, this.scopedUniformOverrides, this.scopedTextureOverrides);
     const logicalId = scopedPassOwners.get(descriptor)?.logicalId ?? descriptor.id;
     if (this.canvas && this.scopedPassNames.has(logicalId)) throw new Error(`REGISTRY_DUPLICATE:${logicalId}`);
     const unregister = registerPostPass(descriptor);
@@ -590,6 +604,7 @@ export class Prd03PostSurface implements AuraPostSurface {
       // SH-03: removing a pass leaves no residue — registry entry AND staged
       // setPassUniform overrides both go away.
       (this.canvas ? this.scopedUniformOverrides : passUniformOverrides).delete(logicalId);
+      (this.canvas ? this.scopedTextureOverrides : passTextureOverrides).delete(logicalId);
       this.scopedPassNames.delete(logicalId);
       unregister();
     };
@@ -614,6 +629,7 @@ export class Prd03PostSurface implements AuraPostSurface {
     }
     try { this.unsubscribeQuality?.(); } catch (error) { failures.push(error); }
     this.scopedUniformOverrides.clear();
+    this.scopedTextureOverrides.clear();
     if (latestRuntimeOverrides === this.runtimeOverrides) latestRuntimeOverrides = new Map();
     if (this.canvas && canvasPostOwners.get(this.canvas) === this.scopeOwner) {
       canvasPostOwners.delete(this.canvas);
@@ -653,6 +669,31 @@ export class Prd03PostSurface implements AuraPostSurface {
       store.set(id, overrides);
     }
     overrides.set(key, value);
+  }
+
+  /**
+   * Replace or remove one texture of a registered custom pass
+   * (`app.post.setPassTexture("tint", "u_noise", texture.data({...}))`). The handle is resolved on the next frame;
+   * `null` removes the texture, which skips the pass while its fragment still declares the sampler.
+   */
+  setPassTexture(passName: string, key: string, texture: AuraTextureRef | null): void {
+    if (typeof passName !== "string" || !passName.trim()) {
+      throw new AuraRuntimeError("invalid-material-spec", "setPassTexture requires a pass name");
+    }
+    if (typeof key !== "string" || !/^[A-Za-z_]\w*$/.test(key)) {
+      throw new AuraRuntimeError("invalid-material-spec", `setPassTexture(${passName}) requires the sampler uniform name`);
+    }
+    if (texture !== null && (!texture || texture.kind !== "aura-texture-ref")) {
+      throw new AuraRuntimeError("invalid-material-spec", `setPassTexture(${passName}, ${key}) expects a live texture handle or null`);
+    }
+    const id = `prd03.custom.${passName}`;
+    const store = this.canvas ? this.scopedTextureOverrides : passTextureOverrides;
+    let overrides = store.get(id);
+    if (!overrides) {
+      overrides = new Map();
+      store.set(id, overrides);
+    }
+    overrides.set(key, texture);
   }
 
   /**
