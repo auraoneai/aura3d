@@ -6,6 +6,7 @@ import { isTrustedBatchExecutionDevice } from "./renderer/BatchExecutionTrust";
 import { GaussianSplatColorComposite } from "./GaussianSplatColorComposite";
 import { WeightedTransparency, weightedTransparencyState } from "./transparency/WeightedTransparency";
 import { rendererDeviceIsLost, subscribeRendererDeviceLost, subscribeRendererDeviceRestored } from "./renderer/DeviceLifecycle";
+import { contextLossSupport, forceDeviceContextLoss, forceDeviceContextRestore, type ContextLossSupport } from "./renderer/ContextLossControl";
 import { createRendererFrameHooks, toFrameCamera } from "./renderer/FrameGraph";
 import type { FrameProjectionMetadata } from "./renderer/FrameGraph";
 import type { DepthConvention } from "./DepthConvention";
@@ -1501,6 +1502,78 @@ export class Renderer {
 
   isDeviceLost(): boolean {
     return rendererDeviceIsLost(this.device);
+  }
+
+  /**
+   * Lose the rendering context now, to test recovery code (three's
+   * `forceContextLoss`). WebGL2 uses `WEBGL_lose_context`, so the browser
+   * dispatches the real `webglcontextlost` event and `onDeviceLost` listeners
+   * run as they would for a driver reset. WebGPU destroys its device, which
+   * resolves `GPUDevice.lost`. Returns false when the context is already lost.
+   * Throws a `RenderDeviceError` with code `CONTEXT_LOSS_UNSUPPORTED` when the
+   * device cannot force a loss; ask `contextLossSupport()` first.
+   *
+   * @example
+   * ```ts
+   * import { Renderer } from "@aura3d/engine/renderer";
+   *
+   * async function lossIsObserved(canvas: HTMLCanvasElement): Promise<boolean> {
+   *   const renderer = await Renderer.create({ backend: "webgl2", canvas });
+   *   let lost = false;
+   *   renderer.onDeviceLost(() => { lost = true; });
+   *   renderer.forceContextLoss();
+   *   await new Promise((resolve) => setTimeout(resolve, 0)); // the browser dispatches the event as a task
+   *   return lost && renderer.isDeviceLost();
+   * }
+   * ```
+   */
+  forceContextLoss(): boolean {
+    return forceDeviceContextLoss(this.device);
+  }
+
+  /**
+   * Ask the browser to restore a context lost by `forceContextLoss` (three's
+   * `forceContextRestore`). The restoration is asynchronous: `onDeviceRestored`
+   * listeners run when it completes. Returns false when the context is not
+   * lost. WebGL2 only: a destroyed WebGPU device cannot come back, so this
+   * throws `CONTEXT_RESTORE_UNSUPPORTED` there. It also refuses, with
+   * `CONTEXT_RESTORE_NOT_FORCED`, a loss this API did not cause.
+   *
+   * @example
+   * ```ts
+   * import { Renderer } from "@aura3d/engine/renderer";
+   *
+   * async function loseAndRestore(canvas: HTMLCanvasElement): Promise<void> {
+   *   const renderer = await Renderer.create({ backend: "webgl2", canvas });
+   *   const restored = new Promise<void>((resolve) => { renderer.onDeviceRestored(() => resolve()); });
+   *   renderer.forceContextLoss();
+   *   await new Promise((resolve) => setTimeout(resolve, 0));
+   *   renderer.forceContextRestore();
+   *   await restored; // GPU resources of the lost context are gone; render again from here
+   * }
+   * ```
+   */
+  forceContextRestore(): boolean {
+    return forceDeviceContextRestore(this.device);
+  }
+
+  /**
+   * What `forceContextLoss` and `forceContextRestore` can do on this
+   * renderer's device, and how the loss is produced.
+   *
+   * @example
+   * ```ts
+   * import { Renderer } from "@aura3d/engine/renderer";
+   *
+   * async function canTestRecovery(canvas: HTMLCanvasElement): Promise<boolean> {
+   *   const renderer = await Renderer.create({ canvas });
+   *   const support = renderer.contextLossSupport();
+   *   return support.loss && support.restore; // true on WebGL2 with WEBGL_lose_context
+   * }
+   * ```
+   */
+  contextLossSupport(): ContextLossSupport {
+    return contextLossSupport(this.device);
   }
 
   resize(width: number, height: number): void {

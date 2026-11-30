@@ -2079,6 +2079,23 @@ export class WebGPUDevice implements RenderDevice {
     return this.device;
   }
 
+  /** True when this render device owns a native device it may destroy (an injected, caller-owned device is left alone). */
+  get canForceNativeDeviceLoss(): boolean {
+    return !this.disposed && !this.deviceDisposing && !this.contextLost && (this.options.ownsDevice ?? !this.options.device) && typeof this.device.destroy === "function";
+  }
+
+  /**
+   * Destroy the owned native device so `GPUDevice.lost` resolves and every
+   * loss observer runs, exactly as for a real device loss. The render device
+   * stays allocated (it is not disposed): its owner disposes it and creates a
+   * replacement, which is the only recovery WebGPU has.
+   */
+  forceNativeDeviceLoss(): void {
+    this.assertAlive();
+    if (!this.canForceNativeDeviceLoss) throw new RenderDeviceError("This WebGPU device is not owned by the renderer and cannot be destroyed", "CONTEXT_LOSS_UNSUPPORTED");
+    this.device.destroy!();
+  }
+
   /** Check completion-fence capability without flushing an open draw batch or invalidating active stages. */
   supportsSubmittedWorkCompletion(): boolean {
     try {

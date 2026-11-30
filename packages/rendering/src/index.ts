@@ -1491,3 +1491,5 @@ export type { RenderTargetColorFormat, RenderTargetDepthFormat, RenderTargetPixe
 // r187 parity (s11): the public PMREM generator (prefiltered environment from an equirect, a cube map or a scene).
 export { createPmremGenerator, pmremMipCount } from "./environment/PmremGenerator.js";
 export type { PmremCubeSource, PmremEquirectSource, PmremFaceSize, PmremGenerator, PmremMipLevel, PmremOptions, PmremSceneOptions, PmremSceneRenderer, PrefilteredEnvironment } from "./environment/PmremGenerator.js";
+// r187 parity (s11): forced context loss and restore for testing recovery code.
+export type { ContextLossSupport } from "./renderer/ContextLossControl";
