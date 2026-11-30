@@ -62,6 +62,23 @@ function textureAnimationValueMatches(actual: unknown, expected: number | readon
  * material identity and a rendering-contract suffix; the material object's name alone is not
  * sufficient when one source material has several skinned or instanced runtime contracts.
  * Resolve current bindings on every operation so variants and disposal cannot leave stale sinks.
+ *
+ * The returned function maps a glTF material name to an object that writes uniform values (such as
+ * `u_baseColor`) to every runtime material made from it, or `undefined` when the model has no such
+ * material.
+ *
+ * @example
+ * ```ts
+ * import { createGLBActorAnimationMaterialResolver } from "@aura3d/engine/renderer";
+ * import type { A3DGltfScene } from "@aura3d/engine/renderer";
+ *
+ * function tintBody(scene: A3DGltfScene, rgba: readonly [number, number, number, number]): boolean {
+ *   const resolve = createGLBActorAnimationMaterialResolver(scene.resources, scene.asset);
+ *   const body = resolve("Body"); // the glTF material name
+ *   body?.setAnimationParameter("u_baseColor", rgba);
+ *   return body !== undefined;
+ * }
+ * ```
  */
 export function createGLBActorAnimationMaterialResolver(
   resources: {
@@ -470,6 +487,23 @@ export function createTypedGLBActorAnimationTrack(
   };
 }
 
+/**
+ * Build the evidence report of an actor: clip names, skinning, morph-target and render-item counts, and
+ * what `lastApply` (the result of the last animation step, if you pass it) changed. It collects the
+ * actor's render items to count them. `actor.evidence` calls this with the actor's own last result.
+ *
+ * @example
+ * ```ts
+ * import { createTypedGLBActorEvidence } from "@aura3d/engine/renderer";
+ * import type { TypedGLBActor } from "@aura3d/engine/renderer";
+ *
+ * function describeActor(actor: TypedGLBActor): string {
+ *   const applied = actor.playClip(actor.evidence.clips[0] ?? "Idle", 0);
+ *   const evidence = createTypedGLBActorEvidence(actor, applied);
+ *   return `${evidence.name}: ${evidence.renderItemCount} draws, ${evidence.lastTracksApplied} tracks, ${evidence.warnings.length} warnings`;
+ * }
+ * ```
+ */
 export function createTypedGLBActorEvidence(
   actor: TypedGLBActor,
   lastApply: GLTFSceneAnimationApplyResult | null = null,
