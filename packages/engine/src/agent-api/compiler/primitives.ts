@@ -782,6 +782,7 @@ import type { GltfBounds } from "../nodes/types/runtime.js";
 import { createPlaneGeometry, createBoxGeometry, createSphereGeometry, createCylinderGeometry, createTorusGeometry, createCapsuleApproxGeometry, createQrPrimitiveMesh, instancedDefaultSegmentScale, instancedShadowSegmentScale, INSTANCED_SHADOW_PROXY_MIN_INSTANCES, QrPrimitiveGeometryPool, qrPrimitiveGeometryKey, qrPrimitiveParamsPoolable, type QrPrimitiveGeometryOptions } from "./geometry.js";
 import { clamp01 } from "../sceneMath.js";
 import { appendCompileEvidence } from "./compileEvidence.js";
+import { primitiveCarriesSheen } from "./sheenOptions.js";
 
 /**
  * Build the production `PBRMaterial` for a primitive node.
@@ -994,6 +995,8 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     if (unlitCutoff > 0) unlit.setParameter("u_alphaCutoff", unlitCutoff);
     return unlit;
   }
+  // A material that authors no sheen is built without sheen factors, so its program carries no sheen lobe.
+  const carriesSheen = primitiveCarriesSheen(sheenColor, materialSpec?.sheenRoughness);
   /*
    * Native instance submission requires the renderer's instanced shader contract. The ordinary
    * PBR shader intentionally has no instance matrix inputs and ForwardPass therefore expands it.
@@ -1014,8 +1017,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
       emissiveStrength: Math.max(0, materialSpec?.emissiveIntensity ?? (materialSpec?.emissive ? 1.35 : 0)),
       clearcoatFactor: clearcoat,
       clearcoatRoughnessFactor: clamp01(materialSpec?.clearcoatRoughness ?? 0.34),
-      sheenColorFactor: sheenColor,
-      sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3),
+      ...(carriesSheen ? { sheenColorFactor: sheenColor, sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3) } : {}),
       anisotropyStrength: anisotropy,
       anisotropyRotation: materialSpec?.anisotropyRotation ?? 0,
       iridescenceFactor: iridescence,
@@ -1046,8 +1048,7 @@ export function createProductionPrimitiveMaterial(node: AuraPrimitiveNode): PBRM
     clearcoatFactor: clearcoat,
     clearcoatRoughnessFactor: clamp01(materialSpec?.clearcoatRoughness ?? 0.34),
     // WS-2.1a: everything below this line was previously dropped.
-    sheenColorFactor: sheenColor,
-    sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3),
+    ...(carriesSheen ? { sheenColorFactor: sheenColor, sheenRoughnessFactor: clamp01(materialSpec?.sheenRoughness ?? 0.3) } : {}),
     anisotropyStrength: anisotropy,
     anisotropyRotation: materialSpec?.anisotropyRotation ?? 0,
     iridescenceFactor: iridescence,
