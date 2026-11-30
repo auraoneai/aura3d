@@ -262,6 +262,40 @@ test.describe("parity: TSL node materials draw the same picture on WebGL2 and We
     }
   });
 
+  test("the added utility, colour, tone-mapping and blend functions match the CPU value on both back ends", async ({ page }) => {
+    await both(page, server.origin, "utilities");
+  });
+
+  test("the derivative-based tangent frame and normal mapping agree on both back ends", async ({ page }) => {
+    // On the quad the two back ends agree exactly. On the sphere the frame is built from screen-space derivatives,
+    // which the two software rasterizers evaluate differently where the surface turns away from the camera: 164
+    // pixels within 4 px of the silhouette differ by more than 8 / 255 (interior RMSE 1.30), so that frame's limit is
+    // 2. The silhouette itself is antialiased differently too (whole-frame number).
+    const { webgl2, webgpu } = await both(page, server.origin, "tangents", { rmse: 2, frameRmse: 4 });
+    for (const name of ["tangent", "bitangent", "flatNormal", "mapped", "halfStrength"]) {
+      expect(report[`tangents/${name}`]!.rmse, `quad frame ${name} is identical on both back ends`).toBeLessThanOrEqual(0.5);
+    }
+    const encoded = (x: number, y: number, z: number): Rgb => [srgb8(x * 0.5 + 0.5), srgb8(y * 0.5 + 0.5), srgb8(z * 0.5 + 0.5)];
+    const near = (actual: Rgb, expected: Rgb): boolean => actual.every((channel, index) => Math.abs(channel - expected[index]!) < 4);
+    for (const [backend, frames] of [["webgl2", webgl2.frames], ["webgpu", webgpu.frames]] as const) {
+      const centre = (name: string, x = 64): Rgb => mean(frames[name]!, x, 64);
+      // The tangent points where u grows (+x) and the bitangent where v grows (+y, up), on both back ends.
+      expect(near(centre("tangent"), encoded(1, 0, 0)), `${backend} tangent ${centre("tangent")}`).toBe(true);
+      expect(near(centre("bitangent"), encoded(0, 1, 0)), `${backend} bitangent ${centre("bitangent")}`).toBe(true);
+      // A flat normal map sample leaves the geometric normal (+z).
+      expect(near(centre("flatNormal"), encoded(0, 0, 1)), `${backend} flat ${centre("flatNormal")}`).toBe(true);
+      // Texel (255, 128, 128) decodes to (1, 0.004, 0.004): the normal tilts onto the tangent; the other onto the bitangent.
+      expect(near(centre("mapped", 38), encoded(1, 0.004, 0.004)), `${backend} mapped left ${centre("mapped", 38)}`).toBe(true);
+      expect(near(centre("mapped", 90), encoded(0.004, 1, 0.004)), `${backend} mapped right ${centre("mapped", 90)}`).toBe(true);
+      // Sample (1, 0.5, 0.75) decodes to (1, 0, 0.5); at half strength it is (0.5, 0, 0.5), normalized (0.7071, 0, 0.7071).
+      expect(near(centre("halfStrength"), encoded(Math.SQRT1_2, 0, Math.SQRT1_2)), `${backend} half ${centre("halfStrength")}`).toBe(true);
+      // The matcap coordinate of a sphere runs 0..1 left to right and bottom to top.
+      const matcap = frames.sphereMatcap!;
+      expect(mean(matcap, 100, 64)[0] - mean(matcap, 28, 64)[0], `${backend} matcap u`).toBeGreaterThan(120);
+      expect(mean(matcap, 64, 28)[1] - mean(matcap, 64, 100)[1], `${backend} matcap v`).toBeGreaterThan(120);
+    }
+  });
+
   test("Fn, If, Loop and local variables run the same on both back ends", async ({ page }) => {
     await both(page, server.origin, "controlFlow");
   });

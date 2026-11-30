@@ -32,6 +32,8 @@ export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
 import { TSL_MATH_NAMES, tslMath } from "./math.js";
 import { TSL_ACCESSOR_NAMES, tslAccessors, tslUv } from "./accessors.js";
+import { TSL_UTIL_NAMES, tslUtils } from "./utils.js";
+export type { TslSwitchChain, TslToneOperator } from "./utils.js";
 export { evaluateTsl };
 export type { TslEvalContext } from "./interpret.js";
 
@@ -129,7 +131,8 @@ export const TSL_SUPPORTED_NAMES = [
   "Fn", "If", "Loop",
   // r187 parity (s12)
   ...TSL_MATH_NAMES,
-  ...TSL_ACCESSOR_NAMES
+  ...TSL_ACCESSOR_NAMES,
+  ...TSL_UTIL_NAMES
 ] as const;
 
 const tslCore = {
@@ -170,6 +173,7 @@ const tslCore = {
   Loop,
   ...tslMath,
   ...tslAccessors,
+  ...tslUtils,
   /** `tsl.compile(options)`: the generated GLSL and WGSL, uniform list and `material.custom` spec for a node material. */
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */
