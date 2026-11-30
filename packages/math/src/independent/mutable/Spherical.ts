@@ -21,6 +21,7 @@ export interface SphericalLike {
  *
  * @example
  * import { Spherical, Vector3 } from "@aura3d/math/three";
+ *
  * const orbit = new Spherical().setFromVector3(new Vector3(0, 0, 5));
  * orbit.theta += 0.1;            // orbit sideways
  * orbit.makeSafe();              // keep away from the poles
@@ -41,6 +42,10 @@ export class Spherical {
    * Copy an immutable `@aura3d/math` `Spherical`.
    *
    * @example
+   * import { Spherical } from "@aura3d/math/three";
+   * import { Spherical as ImmutableSpherical } from "@aura3d/engine/math";
+   *
+   * const frozen = new ImmutableSpherical(2, 1, 0.5);
    * const mutable = new Spherical().fromImmutable(frozen);
    */
   fromImmutable(other: SphericalLike): this {
@@ -51,6 +56,9 @@ export class Spherical {
    * An immutable `@aura3d/math` `Spherical` with the same values.
    *
    * @example
+   * import { Spherical } from "@aura3d/math/three";
+   *
+   * const spherical = new Spherical(5, Math.PI / 3, 0);
    * const frozen = spherical.toImmutable();
    */
   toImmutable(): ImmutableSpherical {
@@ -61,6 +69,9 @@ export class Spherical {
    * Set all three components.
    *
    * @example
+   * import { Spherical } from "@aura3d/math/three";
+   *
+   * const spherical = new Spherical(5, Math.PI / 3, 0);
    * spherical.set(5, Math.PI / 2, 0);
    */
   set(radius: number, phi: number, theta: number): this {
@@ -74,6 +85,10 @@ export class Spherical {
    * Copy another spherical coordinate.
    *
    * @example
+   * import { Spherical } from "@aura3d/math/three";
+   *
+   * const spherical = new Spherical(5, Math.PI / 3, 0);
+   * const other = new Spherical(2, 1, 0.5);
    * spherical.copy(other);
    */
   copy(other: SphericalLike): this {
@@ -85,6 +100,8 @@ export class Spherical {
    * from the coordinate stays well defined. `radius` and `theta` are unchanged.
    *
    * @example
+   * import { Spherical } from "@aura3d/math/three";
+   *
    * new Spherical(2, 0, 0).makeSafe().phi; // 0.000001
    */
   makeSafe(): this {
@@ -97,6 +114,10 @@ export class Spherical {
    * Set from a Cartesian point.
    *
    * @example
+   * import { Spherical, Vector3 } from "@aura3d/math/three";
+   *
+   * const spherical = new Spherical(5, Math.PI / 3, 0);
+   * const camera = { position: new Vector3(0, 2, 5) };
    * spherical.setFromVector3(camera.position);
    */
   setFromVector3(vector: PointLike): this {
@@ -107,6 +128,8 @@ export class Spherical {
    * Set from Cartesian coordinates. The origin gives radius 0 with both angles 0.
    *
    * @example
+   * import { Spherical } from "@aura3d/math/three";
+   *
    * new Spherical().setFromCartesianCoords(2, 0, 0); // radius 2, phi π/2, theta π/2
    */
   setFromCartesianCoords(x: number, y: number, z: number): this {
@@ -125,6 +148,9 @@ export class Spherical {
    * A new coordinate with the same values.
    *
    * @example
+   * import { Spherical } from "@aura3d/math/three";
+   *
+   * const spherical = new Spherical(5, Math.PI / 3, 0);
    * const copy = spherical.clone();
    */
   clone(): this {

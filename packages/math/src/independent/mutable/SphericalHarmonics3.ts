@@ -34,6 +34,7 @@ const E22 = 0.429043;       // (π/4) · Y22
  *
  * @example
  * import { SphericalHarmonics3, Vector3 } from "@aura3d/math/three";
+ *
  * const probe = new SphericalHarmonics3();
  * probe.coefficients[0].set(1, 1, 1);                       // constant white light
  * const irradiance = probe.getIrradianceAt(new Vector3(0, 1, 0), new Vector3()); // about (0.886, 0.886, 0.886)
@@ -51,6 +52,10 @@ export class SphericalHarmonics3 {
    * Copy an immutable `@aura3d/math` `SphericalHarmonics3`.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   * import { SphericalHarmonics3 as ImmutableSphericalHarmonics3 } from "@aura3d/engine/math";
+   *
+   * const frozen = new ImmutableSphericalHarmonics3();
    * const mutable = new SphericalHarmonics3().fromImmutable(frozen);
    */
   fromImmutable(sh: SphericalHarmonics3Like): this {
@@ -61,6 +66,9 @@ export class SphericalHarmonics3 {
    * An immutable `@aura3d/math` `SphericalHarmonics3` with the same coefficients.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
    * const frozen = probe.toImmutable();
    */
   toImmutable(): ImmutableSphericalHarmonics3 {
@@ -71,6 +79,10 @@ export class SphericalHarmonics3 {
    * Copy nine coefficients.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
+   * const otherProbe = new SphericalHarmonics3();
    * probe.set(otherProbe.coefficients);
    */
   set(coefficients: readonly Vector3Like[]): this {
@@ -82,6 +94,9 @@ export class SphericalHarmonics3 {
    * Set every coefficient to zero.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
    * probe.zero();
    */
   zero(): this {
@@ -93,6 +108,9 @@ export class SphericalHarmonics3 {
    * Radiance in the direction of the unit vector `normal`.
    *
    * @example
+   * import { SphericalHarmonics3, Vector3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
    * probe.getAt(new Vector3(0, 0, 1), new Vector3());
    */
   getAt(normal: Vector3Like, target: Vector3): Vector3 {
@@ -110,6 +128,10 @@ export class SphericalHarmonics3 {
    * radiance convolved with the clamped cosine lobe.
    *
    * @example
+   * import { SphericalHarmonics3, Vector3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
+   * const surfaceNormal = new Vector3(0, 1, 0);
    * probe.getIrradianceAt(surfaceNormal, new Vector3());
    */
   getIrradianceAt(normal: Vector3Like, target: Vector3): Vector3 {
@@ -131,6 +153,10 @@ export class SphericalHarmonics3 {
    * Add another set of coefficients.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
+   * const skyProbe = new SphericalHarmonics3();
    * probe.add(skyProbe);
    */
   add(sh: SphericalHarmonics3Like): this {
@@ -142,6 +168,10 @@ export class SphericalHarmonics3 {
    * Add another set of coefficients multiplied by `scale`.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
+   * const sunProbe = new SphericalHarmonics3();
    * probe.addScaledSH(sunProbe, 0.5);
    */
   addScaledSH(sh: SphericalHarmonics3Like, scale: number): this {
@@ -153,6 +183,9 @@ export class SphericalHarmonics3 {
    * Multiply every coefficient by `scale`.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
    * probe.scale(2); // twice as bright
    */
   scale(scale: number): this {
@@ -164,6 +197,10 @@ export class SphericalHarmonics3 {
    * Blend towards another set of coefficients: 0 keeps this one, 1 gives `sh`.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
+   * const nightProbe = new SphericalHarmonics3();
    * probe.lerp(nightProbe, 0.25);
    */
   lerp(sh: SphericalHarmonics3Like, alpha: number): this {
@@ -175,6 +212,9 @@ export class SphericalHarmonics3 {
    * True when all nine coefficients are identical.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
    * probe.equals(probe.clone()); // true
    */
   equals(sh: SphericalHarmonics3Like): boolean {
@@ -186,6 +226,10 @@ export class SphericalHarmonics3 {
    * Copy another set of coefficients.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
+   * const other = new SphericalHarmonics3();
    * probe.copy(other);
    */
   copy(sh: SphericalHarmonics3Like): this {
@@ -196,6 +240,9 @@ export class SphericalHarmonics3 {
    * A new instance with copies of the coefficients.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
    * const copy = probe.clone();
    */
   clone(): this {
@@ -206,6 +253,10 @@ export class SphericalHarmonics3 {
    * Read 27 numbers (`r, g, b` for each of the nine coefficients) starting at `offset`.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
+   * const bakedProbeData = new Float32Array(27); // r, g, b for each of the nine coefficients
    * probe.fromArray(bakedProbeData);
    */
   fromArray(array: ArrayLike<number>, offset = 0): this {
@@ -217,6 +268,9 @@ export class SphericalHarmonics3 {
    * Write 27 numbers into `array` starting at `offset`.
    *
    * @example
+   * import { SphericalHarmonics3 } from "@aura3d/math/three";
+   *
+   * const probe = new SphericalHarmonics3();
    * const flat = probe.toArray();
    */
   toArray(array: number[] = [], offset = 0): number[] {
@@ -228,6 +282,8 @@ export class SphericalHarmonics3 {
    * Fill `shBasis` with the nine basis function values at the unit vector `normal` and return it.
    *
    * @example
+   * import { SphericalHarmonics3, Vector3 } from "@aura3d/math/three";
+   *
    * const basis = SphericalHarmonics3.getBasisAt(new Vector3(0, 1, 0), []);
    */
   static getBasisAt(normal: Vector3Like, shBasis: number[]): number[] {

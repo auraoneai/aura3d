@@ -7,6 +7,8 @@
  * Multiply degrees by this to get radians.
  *
  * @example
+ * import { DEG2RAD } from "@aura3d/engine/math";
+ *
  * const radians = 90 * DEG2RAD; // Math.PI / 2
  */
 export const DEG2RAD = Math.PI / 180;
@@ -14,6 +16,8 @@ export const DEG2RAD = Math.PI / 180;
  * Multiply radians by this to get degrees.
  *
  * @example
+ * import { RAD2DEG } from "@aura3d/engine/math";
+ *
  * const degrees = Math.PI * RAD2DEG; // 180
  */
 export const RAD2DEG = 180 / Math.PI;
@@ -165,6 +169,8 @@ function axisQuaternion(axis: number, radians: number): number[] {
  *
  * @example
  * import { Quaternion } from "@aura3d/math/three";
+ * import { setQuaternionFromProperEuler } from "@aura3d/engine/math";
+ *
  * const q = new Quaternion();
  * setQuaternionFromProperEuler(q, Math.PI / 2, Math.PI / 4, 0, "ZXZ");
  */
@@ -204,6 +210,8 @@ function arrayTag(array: unknown): string {
  * values are not scaled) and for anything else.
  *
  * @example
+ * import { getNormalizationScale } from "@aura3d/engine/math";
+ *
  * getNormalizationScale(new Uint8Array(1));   // 255
  * getNormalizationScale(new Float32Array(1)); // undefined
  */
@@ -232,8 +240,10 @@ function isFloatArray(array: unknown): boolean {
  * `TypeError` for an array type that cannot hold normalized data.
  *
  * @example
- * denormalize(255, new Uint8Array(1)); // 1
- * denormalize(-128, new Int8Array(1)); // -1
+ * import { MathUtils } from "@aura3d/engine/math";
+ *
+ * MathUtils.denormalize(255, new Uint8Array(1)); // 1
+ * MathUtils.denormalize(-128, new Int8Array(1)); // -1
  */
 export function denormalize(value: number, array: NormalizableArray): number {
   if (isFloatArray(array)) return value;
@@ -250,8 +260,10 @@ export function denormalize(value: number, array: NormalizableArray): number {
  * cannot hold normalized data.
  *
  * @example
- * normalize(1, new Uint8Array(1));   // 255
- * normalize(0.5, new Int16Array(1)); // 16384, from Math.round(16383.5)
+ * import { MathUtils } from "@aura3d/engine/math";
+ *
+ * MathUtils.normalize(1, new Uint8Array(1));   // 255
+ * MathUtils.normalize(0.5, new Int16Array(1)); // 16384, from Math.round(16383.5)
  */
 export function normalize(value: number, array: NormalizableArray): number {
   if (isFloatArray(array)) return value;

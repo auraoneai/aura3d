@@ -207,6 +207,8 @@ export class AudioContextManager {
    * The context of the shared manager; creates the manager (and its context) on first use.
    *
    * @example
+   * import { AudioContextManager } from "@aura3d/engine/audio";
+   *
    * const context = AudioContextManager.getContext();
    * const gain = context.createGain();
    */
@@ -220,6 +222,9 @@ export class AudioContextManager {
    * one output. Returns the shared manager.
    *
    * @example
+   * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
+   *
+   * declare const existingContext: AudioContext; // created by other code on the page
    * AudioContextManager.setContext(existingContext as unknown as AudioContextLike);
    * AudioContextManager.getContext() === existingContext; // true
    */
@@ -372,6 +377,9 @@ export class AudioContextManager {
    * still owns it. Nodes built on the previous context keep using it.
    *
    * @example
+   * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
+   *
+   * declare const myContext: AudioContextLike;
    * const manager = new AudioContextManager();
    * manager.setContext(myContext);
    * manager.context === myContext; // true
@@ -399,6 +407,8 @@ export class AudioContextManager {
    * context runs. Returns a function that removes the listeners early.
    *
    * @example
+   * import { AudioContextManager } from "@aura3d/engine/audio";
+   *
    * const manager = AudioContextManager.shared();
    * const stop = manager.unlockOnGesture();
    * // later, if the page is torn down before any gesture:

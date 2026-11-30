@@ -183,6 +183,11 @@ export interface PositionalEmitterOptions {
    * and master filter apply. Ignored when `destination` is given.
    *
    * @example
+   * import { AudioClip, AudioListener, PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
    * const listener = new AudioListener({ context });
    * const emitter = new PositionalEmitter({ context, clip, listener });
    */
@@ -191,6 +196,11 @@ export interface PositionalEmitterOptions {
    * Filter chain for the voice, placed before the emitter's own gain and panner.
    *
    * @example
+   * import { AudioClip, PositionalEmitter, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
    * const emitter = new PositionalEmitter({ context, clip, filters: [createAudioFilter(context, { type: "highpass", frequency: 200 })] });
    */
   readonly filters?: readonly AudioNode[];
@@ -287,6 +297,10 @@ export class PositionalEmitter {
    * Direction of the cone axis.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.setOrientation({ x: 0, y: 0, z: -1 });
    * emitter.orientation; // { x: 0, y: 0, z: -1 }
    */
@@ -298,6 +312,10 @@ export class PositionalEmitter {
    * Distance at which attenuation starts (panner `refDistance`).
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.setRefDistance(2);
    * emitter.getRefDistance(); // 2
    */
@@ -309,6 +327,10 @@ export class PositionalEmitter {
    * Set the reference distance on the live panner and in the reported attenuation.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.setRefDistance(5); // full volume within 5 units
    */
   setRefDistance(value: number): void {
@@ -322,6 +344,10 @@ export class PositionalEmitter {
    * How quickly volume falls with distance (panner `rolloffFactor`).
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.getRolloffFactor(); // 1 by default
    */
   getRolloffFactor(): number {
@@ -332,6 +358,10 @@ export class PositionalEmitter {
    * Set the roll-off factor on the live panner and in the reported attenuation.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.setRolloffFactor(2); // falls off twice as fast
    */
   setRolloffFactor(value: number): void {
@@ -345,6 +375,10 @@ export class PositionalEmitter {
    * Distance past which the linear model stops attenuating (panner `maxDistance`).
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.getMaxDistance(); // 10000 by default
    */
   getMaxDistance(): number {
@@ -355,6 +389,10 @@ export class PositionalEmitter {
    * Set the maximum distance on the live panner and in the reported attenuation.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.setDistanceModel("linear");
    * emitter.setMaxDistance(40); // silent at 40 units with roll-off 1
    */
@@ -369,6 +407,10 @@ export class PositionalEmitter {
    * The distance model: "inverse" (default), "linear" or "exponential".
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.getDistanceModel(); // "inverse"
    */
   getDistanceModel(): DistanceAttenuationModel {
@@ -379,6 +421,10 @@ export class PositionalEmitter {
    * Switch the distance model on the live panner and in the reported attenuation.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.setDistanceModel("exponential");
    */
   setDistanceModel(model: DistanceAttenuationModel): void {
@@ -395,6 +441,10 @@ export class PositionalEmitter {
    * degrees, `outerGain` outside `outerAngle` degrees, a linear blend between.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.setOrientation({ x: 0, y: 0, z: -1 });
    * emitter.setDirectionalCone(60, 120, 0.1); // a speaker facing -Z
    */
@@ -408,6 +458,10 @@ export class PositionalEmitter {
    * The current cone shape with the Web Audio defaults filled in.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.getDirectionalCone(); // { innerAngle: 360, outerAngle: 360, outerGain: 0 }
    */
   getDirectionalCone(): Required<ConeOptions> {
@@ -422,6 +476,10 @@ export class PositionalEmitter {
    * Replace the voice's filter chain; see `AudioSource.setFilters`.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.setFilters([createAudioFilter(context, { type: "bandpass", frequency: 900 })]);
    */
   setFilters(filters: readonly AudioNode[]): void {
@@ -432,6 +490,10 @@ export class PositionalEmitter {
    * The voice's filter chain in signal order.
    *
    * @example
+   * import { PositionalEmitter, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
    * emitter.getFilters().length;
    */
   getFilters(): readonly AudioNode[] {

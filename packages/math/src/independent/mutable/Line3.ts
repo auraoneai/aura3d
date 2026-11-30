@@ -19,6 +19,7 @@ function clamp01(value: number): number {
  *
  * @example
  * import { Line3, Plane, Vector3 } from "@aura3d/math/three";
+ *
  * const line = new Line3(new Vector3(0, 0, 0), new Vector3(0, 5, 0));
  * line.start.y = -1;                                   // endpoints are live vectors
  * const ground = new Plane(new Vector3(0, 1, 0), -2);
@@ -38,6 +39,10 @@ export class Line3 {
    * Copy the endpoints of an immutable `@aura3d/math` `Line3` (or any segment).
    *
    * @example
+   * import { Line3 } from "@aura3d/math/three";
+   * import { Line3 as ImmutableLine3, Vector3 as ImmutableVector3 } from "@aura3d/engine/math";
+   *
+   * const immutableLine = new ImmutableLine3(new ImmutableVector3(0, 0, 0), new ImmutableVector3(1, 0, 0));
    * const mutable = new Line3().fromImmutable(immutableLine);
    */
   fromImmutable(line: SegmentLike): this {
@@ -48,6 +53,9 @@ export class Line3 {
    * An immutable `@aura3d/math` `Line3` with the same endpoints.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * const frozen = line.toImmutable();
    */
   toImmutable(): ImmutableLine3 {
@@ -61,6 +69,9 @@ export class Line3 {
    * Copy both endpoints.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.set(new Vector3(0, 0, 0), new Vector3(1, 0, 0));
    */
   set(start: Vector3Like, end: Vector3Like): this {
@@ -74,6 +85,10 @@ export class Line3 {
    * Copy another segment.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
+   * const other = new Line3(new Vector3(0, 1, 0), new Vector3(4, 1, 0));
    * line.copy(other);
    */
   copy(line: SegmentLike): this {
@@ -84,6 +99,9 @@ export class Line3 {
    * A new segment with copies of both endpoints.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * const copy = line.clone();
    */
   clone(): this {
@@ -98,6 +116,9 @@ export class Line3 {
    * The midpoint.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.getCenter(new Vector3());
    */
   getCenter(target: Vector3): Vector3 {
@@ -112,6 +133,9 @@ export class Line3 {
    * The vector from `start` to `end` (not normalized).
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.delta(new Vector3());
    */
   delta(target: Vector3): Vector3 {
@@ -122,6 +146,9 @@ export class Line3 {
    * Squared length of the segment.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.distanceSq();
    */
   distanceSq(): number {
@@ -133,6 +160,9 @@ export class Line3 {
    * Length of the segment.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.distance();
    */
   distance(): number {
@@ -143,6 +173,9 @@ export class Line3 {
    * The point at fraction `t`: `start` at 0, `end` at 1, extrapolated outside that range.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.at(0.5, new Vector3()); // the midpoint
    */
   at(t: number, target: Vector3): Vector3 {
@@ -159,6 +192,8 @@ export class Line3 {
    * segment itself. A zero-length segment returns 0.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
    * new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0)).closestPointToPointParameter(new Vector3(6, 3, 0)); // 1.5
    */
   closestPointToPointParameter(point: Vector3Like, clampToLine = false): number {
@@ -173,6 +208,9 @@ export class Line3 {
    * The point of the line (or of the segment with `clampToLine`) closest to `point`.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.closestPointToPoint(new Vector3(6, 3, 0), true, new Vector3());
    */
   closestPointToPoint(point: Vector3Like, clampToLine: boolean, target: Vector3): Vector3 {
@@ -186,6 +224,10 @@ export class Line3 {
    * segments are treated as points.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const a = new Line3(new Vector3(0, 0, 0), new Vector3(2, 0, 0));
+   * const b = new Line3(new Vector3(1, 1, -1), new Vector3(1, 1, 1));
    * const onA = new Vector3(), onB = new Vector3();
    * const distanceSq = a.distanceSqToLine3(b, onA, onB);
    */
@@ -229,6 +271,9 @@ export class Line3 {
    * Transform both endpoints by a 4×4 matrix.
    *
    * @example
+   * import { Line3, Vector3, Matrix4 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.applyMatrix4(new Matrix4().makeTranslation(1, 0, 0));
    */
   applyMatrix4(matrix: { readonly elements: ArrayLike<number> }): this {
@@ -241,6 +286,9 @@ export class Line3 {
    * True when both endpoints are identical.
    *
    * @example
+   * import { Line3, Vector3 } from "@aura3d/math/three";
+   *
+   * const line = new Line3(new Vector3(0, 0, 0), new Vector3(4, 0, 0));
    * line.equals(line.clone()); // true
    */
   equals(line: SegmentLike): boolean {

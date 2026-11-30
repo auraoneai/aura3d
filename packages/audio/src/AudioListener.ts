@@ -18,6 +18,9 @@ export interface AudioListenerOptions {
    * Initial master volume, a linear gain applied to everything routed through `getInput()`.
    *
    * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
    * const listener = new AudioListener({ context, masterVolume: 0.8 });
    */
   readonly masterVolume?: number;
@@ -54,6 +57,11 @@ export class AudioListener {
    * destination. Created on first use; needs a bound context.
    *
    * @example
+   * import { AudioSource, AudioClip, AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
    * const listener = new AudioListener({ context });
    * const source = new AudioSource({ context, clip, destination: listener.getInput() });
    */
@@ -72,6 +80,10 @@ export class AudioListener {
    * Master volume as a linear gain; 1 is unchanged, 0 is silent.
    *
    * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
    * listener.setMasterVolume(0.25);
    * listener.getMasterVolume(); // 0.25
    */
@@ -85,6 +97,10 @@ export class AudioListener {
    * the change is immediate. The value is stored even before a context is bound.
    *
    * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
    * listener.setMasterVolume(0, 0.3); // fade everything out over about 0.3 s
    */
   setMasterVolume(value: number, rampSeconds = 0): void {
@@ -109,6 +125,10 @@ export class AudioListener {
    * The master filter, or undefined when the master input feeds the destination directly.
    *
    * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
    * listener.getFilter(); // undefined until setFilter is called
    */
   getFilter(): AudioNode | undefined {
@@ -120,6 +140,10 @@ export class AudioListener {
    * any earlier one. The node is borrowed and is not disposed by the listener.
    *
    * @example
+   * import { AudioListener, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
    * listener.setFilter(createAudioFilter(context, { type: "lowpass", frequency: 500 })); // underwater
    */
   setFilter(filter: AudioNode): void {
@@ -144,6 +168,10 @@ export class AudioListener {
    * Remove the master filter and reconnect the master input to the destination.
    *
    * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
    * listener.removeFilter();
    */
   removeFilter(): void {
@@ -160,6 +188,11 @@ export class AudioListener {
    * a listener velocity or matching a smoothing time to the frame interval.
    *
    * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
+   * const camera = { position: { x: 0, y: 1.6, z: 0 } };
    * listener.setTransform(camera.position);
    * const frameSeconds = listener.timeDelta;
    */
@@ -171,6 +204,10 @@ export class AudioListener {
    * Disconnect the master input and filter. The context and the filter node are borrowed and left alone.
    *
    * @example
+   * import { AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const listener = new AudioListener({ context });
    * listener.dispose();
    */
   dispose(): void {

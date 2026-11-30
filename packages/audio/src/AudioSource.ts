@@ -29,6 +29,11 @@ export interface AudioSourceOptions {
    * are borrowed: the source connects and disconnects them but never disposes them.
    *
    * @example
+   * import { AudioSource, AudioClip, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
    * const lowpass = createAudioFilter(context, { type: "lowpass", frequency: 800 });
    * const source = new AudioSource({ context, clip, filters: [lowpass] });
    */
@@ -38,6 +43,11 @@ export interface AudioSourceOptions {
    * given, and on every later `setClip`.
    *
    * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
    * const source = new AudioSource({ context, autoplay: true });
    * source.setClip(clip); // starts immediately
    */
@@ -46,6 +56,11 @@ export interface AudioSourceOptions {
    * Called when a voice reaches its natural end (not on `stop()` or `pause()`).
    *
    * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
    * const source = new AudioSource({ context, clip, onEnded: () => console.log("done") });
    */
   readonly onEnded?: () => void;
@@ -54,6 +69,11 @@ export interface AudioSourceOptions {
    * master volume and filter apply. Ignored when `destination` is given.
    *
    * @example
+   * import { AudioSource, AudioClip, AudioListener, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
    * const listener = new AudioListener({ context });
    * const source = new AudioSource({ context, clip, listener });
    * listener.setMasterVolume(0.5);
@@ -100,6 +120,12 @@ export class AudioSource {
    * Start playing whenever a clip is assigned with `setClip`.
    *
    * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
+   * const source = new AudioSource({ context });
    * source.autoplay = true;
    * source.setClip(clip);
    */
@@ -108,6 +134,11 @@ export class AudioSource {
    * Called when a voice reaches its natural end (not on `stop()` or `pause()`).
    *
    * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * const nextTrack = (): void => console.log("play the next track");
    * source.onEnded = () => nextTrack();
    */
   onEnded?: () => void;
@@ -136,6 +167,11 @@ export class AudioSource {
    * its transport belongs to the element, the stream or the node's owner.
    *
    * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * const video = document.querySelector("video")!;
    * source.setMediaElementSource(video);
    * source.hasPlaybackControl; // false: call video.play() yourself
    */
@@ -147,6 +183,11 @@ export class AudioSource {
    * What currently feeds this source.
    *
    * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const clip = new AudioClip({ buffer });
    * new AudioSource({ context, clip }).inputKind; // "buffer"
    */
   get inputKind(): AudioSourceInputKind {
@@ -157,6 +198,10 @@ export class AudioSource {
    * Current value of the output gain.
    *
    * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
    * source.setVolume(0.4);
    * source.volume; // 0.4
    */
@@ -168,6 +213,10 @@ export class AudioSource {
    * The filter chain between the voice and its gain, in signal order.
    *
    * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
    * source.getFilters().length; // 0 until setFilters or setFilter is called
    */
   getFilters(): readonly AudioNode[] {
@@ -180,6 +229,10 @@ export class AudioSource {
    * An empty list removes every filter. The nodes are borrowed.
    *
    * @example
+   * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
    * const highpass = createAudioFilter(context, { type: "highpass", frequency: 300 });
    * const notch = createAudioFilter(context, { type: "notch", frequency: 1000, Q: 8 });
    * source.setFilters([highpass, notch]);
@@ -201,6 +254,11 @@ export class AudioSource {
    * The first filter of the chain, or undefined when there is none.
    *
    * @example
+   * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const lowpass = createAudioFilter(context, { type: "lowpass", frequency: 800 });
+   * const source = new AudioSource({ context });
    * source.setFilter(lowpass);
    * source.getFilter() === lowpass; // true
    */
@@ -212,6 +270,10 @@ export class AudioSource {
    * Use one filter (or none) as the whole chain.
    *
    * @example
+   * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
    * source.setFilter(createAudioFilter(context, { type: "bandpass", frequency: 1200, Q: 2 }));
    * source.setFilter(undefined); // direct again
    */
@@ -224,6 +286,11 @@ export class AudioSource {
    * stops the current voice, and starts playing when `autoplay` is set.
    *
    * @example
+   * import { AudioSource, AudioClip, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * declare const buffer: AudioBuffer; // decoded audio, for example from AudioFileManager
+   * const source = new AudioSource({ context });
    * source.setClip(new AudioClip({ buffer }));
    * source.play();
    */
@@ -242,6 +309,10 @@ export class AudioSource {
    * and routing still apply. An element can belong to one context only.
    *
    * @example
+   * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
    * source.setMediaElementSource(document.querySelector("video")!);
    * source.setFilter(createAudioFilter(context, { type: "lowpass", frequency: 2000 }));
    */
@@ -259,6 +330,10 @@ export class AudioSource {
    * tracks are borrowed and are not stopped when the source is disposed.
    *
    * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
    * const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
    * source.setMediaStreamSource(stream);
    */
@@ -276,6 +351,11 @@ export class AudioSource {
    * is borrowed: start and stop it yourself.
    *
    * @example
+   * import { AudioSource, AudioContextManager } from "@aura3d/engine/audio";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const source = new AudioSource({ context });
+   * const nativeContext = context as unknown as AudioContext; // in a browser the managed context is a real AudioContext
    * const oscillator = nativeContext.createOscillator();
    * source.setNodeSource(oscillator);
    * oscillator.start();
@@ -717,6 +797,10 @@ const AUDIO_FILTER_TYPES: readonly BiquadFilterType[] = [
  * high-pass, band-pass, low-shelf, high-shelf, peaking, notch and all-pass.
  *
  * @example
+ * import { AudioSource, AudioContextManager, createAudioFilter } from "@aura3d/engine/audio";
+ *
+ * const context = AudioContextManager.shared().context;
+ * const source = new AudioSource({ context });
  * const lowpass = createAudioFilter(context, { type: "lowpass", frequency: 800, Q: 0.7 });
  * source.setFilter(lowpass);
  * lowpass.frequency.value = 400; // tune it live
