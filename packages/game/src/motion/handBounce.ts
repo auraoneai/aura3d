@@ -48,7 +48,8 @@ export interface HandBounceOptions {
 
 /**
  * Where the landmarks of one bounce fall, as fractions of the cycle from 0 (palm meets ball at the top) to 1.
- * They must increase in the order `rideEnd`, `palmTurn`, `floorAt`, `catchFrom`.
+ * Keep them in increasing order: `rideEnd`, `palmTurn`, `floorAt`, `catchFrom`. The order is not checked, and
+ * values out of order give a broken cycle.
  */
 export interface HandBouncePhases {
   /** Palm and ball ride together down to here. Default 0.35. */
@@ -131,8 +132,9 @@ export function resolveHandBounceConfig(options: HandBounceOptions = {}): HandBo
 
 /**
  * Palm height, ball height and body effort for phase `t` (0..1). `shoulderY` is the live world Y of the dribbling shoulder.
- * `moving` selects the running profile. The palm never rises within 0.3 m of the shoulder and never goes lower
- * than `armReach` below it, so a tall shoulder keeps the hand high.
+ * `moving` selects the running profile. The palm never rises within 0.3 m of the shoulder, and its push target is
+ * held to `armReach` below the shoulder (the palm dips a further 0.06 m as it turns), so a tall shoulder keeps
+ * the hand high.
  * @example
  * ```ts
  * import { handBounceCycle, resolveHandBounceConfig } from "@aura3d/engine/game";

@@ -46,7 +46,8 @@ export interface GameSessionOptions {
  * The session behind `game.session`: the game's state (`booting` through `disposed`), a stack of pause reasons,
  * and time control (time scale, slow motion, global and per-actor hit-stop). Illegal state changes throw
  * `GAME_SESSION_ILLEGAL_TRANSITION`. It has no clock: its owner calls `tick(realDt)` once per frame, and
- * `createGame` does that for you. Construct one yourself only to run game logic without a game shell, such as in a test.
+ * `createGame` does that for you. `tick` keeps advancing time while the session is paused, so pass 0 then, as
+ * `createGame` does. Construct one yourself only to run game logic without a game shell, such as in a test.
  * @example
  * ```ts
  * import { GameSessionImpl } from "@aura3d/engine/game";
