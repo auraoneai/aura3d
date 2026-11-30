@@ -64,7 +64,9 @@ const CUSTOM_MODEL_SHADER_KEYS = new Set([
   "glsl", "wgsl", "uniforms", "uniformAliases", "defines", "transparent", "depthWrite",
   "depthTest", "side", "blending", "fog", "patch", "receiveShadow", "castShadow",
   // The graph adapter supplies these paired programs internally.
-  "graphDepth", "graphSkinning", "graphStorage"
+  "graphDepth", "graphSkinning", "graphStorage",
+  // r187 parity (s04): per-material render state.
+  "depthFunc", "polygonOffset", "colorWrite", "stencil", "blendEquation"
 ]);
 
 /**

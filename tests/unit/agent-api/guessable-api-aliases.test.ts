@@ -90,9 +90,12 @@ describe("unknown options are reported with a suggestion", () => {
     expect(notes(primitives.box({ material: glass })).join("\n")).toMatch(/option "transparent".*opacity < 1/);
   });
 
-  it("material side: back is reported, not silently dropped", () => {
-    const messages = notes(primitives.box({ material: material.pbr({ side: "back" }) }));
-    expect(messages.join("\n")).toMatch(/option "side" value "back" has no effect/);
+  it("material side: back is kept on the spec (back faces only) and no longer reported as ignored", () => {
+    // r187 parity (s04): this used to assert an OPTION_IGNORED note; `side: "back"` now culls front faces.
+    expect(material.pbr({ side: "back" }).side).toBe("back");
+    expect(material.pbr({ side: 1 } as never).side).toBe("back");
+    expect(notes(primitives.box({ material: material.pbr({ side: "back" }) }))).toEqual([]);
+    expect(material.pbr({ side: "front" }).side).toBeUndefined();
   });
 
   it("the scene compiler collects light notes through ignoredOptionMessages (warn once per node)", () => {

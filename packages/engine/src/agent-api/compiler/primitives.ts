@@ -25,6 +25,7 @@ import { createLiveBuiltinTextFallbackGeometry } from "../nodes/text3d.js";
 import { material } from "../nodes/material.js";
 import { resolveIridescenceThickness } from "../../material-physical/PhysicalMaterialSpec.js";
 import { runtimeMaterialRevision } from "../app/runtimeNodes.js";
+import { applyMaterialRenderOptions, materialCullMode, type MaterialRenderStateWithOptions } from "./materialRenderState.js";
 
 /** Internal mount-owned hooks; standalone primitive callers need no observer. */
 export interface PrimitiveMaterialObserver {
@@ -880,8 +881,9 @@ export function resolveProductionPrimitiveScalars(node: AuraPrimitiveNode): Prod
 }
 
 /** Shared culling contract for primitive rendering and CPU scene queries. */
-export function productionPrimitiveCullMode(node: AuraPrimitiveNode, opacity: number): "none" | "back" {
-  return node.primitive === "plane" || node.material?.doubleSided === true || opacity < 0.999 ? "none" : "back";
+export function productionPrimitiveCullMode(node: AuraPrimitiveNode, opacity: number): "none" | "back" | "front" {
+  // r187 parity (s04): `side: "back"` culls front faces; every other spec keeps the mode it had.
+  return materialCullMode(node.material, node.primitive === "plane" || node.material?.doubleSided === true || opacity < 0.999 ? "none" : "back");
 }
 
 const PRIMITIVE_BLEND_MODES: ReadonlySet<string> = new Set(["opaque", "alpha", "premultiplied", "additive", "multiply"]);
@@ -894,11 +896,11 @@ const PRIMITIVE_BLEND_MODES: ReadonlySet<string> = new Set(["opaque", "alpha", "
  * `depthWrite: true` on a blended material is an authored opt-in.
  * `alphaToCoverage: true` requests MSAA alpha-to-coverage for a masked material.
  */
-export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity: number): {
-  blend: boolean; depthWrite: boolean; cullMode: "none" | "back";
+export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity: number): MaterialRenderStateWithOptions<{
+  blend: boolean; depthWrite: boolean; cullMode: "none" | "back" | "front";
   blendMode?: NonNullable<NonNullable<AuraPrimitiveNode["material"]>["blend"]>; blendedDepthWrite?: "allow";
   alphaToCoverage?: true;
-} {
+}> {
   const spec = node.material;
   const blendMode = spec?.blend;
   if (blendMode !== undefined && !PRIMITIVE_BLEND_MODES.has(blendMode)) {
@@ -908,7 +910,8 @@ export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity:
     : spec?.alphaMode !== undefined ? spec.alphaMode === "blend"
       : opacity < 0.999;
   const depthWrite = spec?.depthWrite ?? !blended;
-  return {
+  // r187 parity (s04): depthTest, depthFunc, polygonOffset, colorWrite, stencil and blendEquation ride on top.
+  return applyMaterialRenderOptions({
     blend: blended,
     ...(blendMode === undefined ? {} : { blendMode }),
     depthWrite,
@@ -918,7 +921,7 @@ export function productionPrimitiveRenderState(node: AuraPrimitiveNode, opacity:
     // (`u_alphaCutoff` > 0) on an MSAA tier and ignores it otherwise.
     ...(spec?.alphaToCoverage === true ? { alphaToCoverage: true as const } : {}),
     cullMode: productionPrimitiveCullMode(node, opacity)
-  };
+  }, spec, "material", node.geometry?.topology ?? "triangles");
 }
 
 /**
