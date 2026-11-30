@@ -82,8 +82,10 @@ export interface SkinnedLitMaterialOptions extends PBRSurfaceDetailOptions {
 /**
  * A lit, physically based material for meshes deformed by a skeleton. The geometry needs `position`,
  * `normal`, `joints` and `weights` attributes; `extraInfluences: true` selects eight joints per vertex and
- * also needs `joints1` and `weights1`. `maxJoints` (default 96, at most 1024) is the largest joint palette
- * the material accepts; the palette itself comes from the render item's `skinning`.
+ * also needs `joints1` and `weights1`. `maxJoints` (default 96, an integer from 1 to 1024) states the rig
+ * size the material is built for: above 96 its generated program reads the joint matrices from a data
+ * texture, otherwise from a uniform array. It is not compared with the joint count of a draw; the
+ * matrices come from the render item's `skinning`.
  *
  * @example
  * ```ts
