@@ -2,6 +2,25 @@ import { ValidationError } from "@aura3d/core";
 import { Bounds3 } from "./Bounds.js";
 import { Light } from "./Light.js";
 
+/**
+ * A light that shines in every direction from its position. `range` is the distance in world units
+ * the light reaches (default 10); assigning a value that is not positive and finite throws a
+ * `ValidationError`. `getWorldBounds()` returns the axis-aligned cube of side `2 * range` around the
+ * light's world position, as of the last world-matrix update.
+ *
+ * @example
+ * ```ts
+ * import { PointLight } from "@aura3d/engine/renderer";
+ *
+ * const lamp = new PointLight("lamp");
+ * lamp.transform.setPosition(0, 3, 0);
+ * lamp.range = 4;
+ * lamp.color = [1, 0.8, 0.6];
+ * lamp.updateWorldTransform();
+ * const bounds = lamp.getWorldBounds();
+ * console.log(bounds.min, bounds.max); // [-4, -1, -4] [4, 7, 4]
+ * ```
+ */
 export class PointLight extends Light {
   private currentRange = 10;
 
