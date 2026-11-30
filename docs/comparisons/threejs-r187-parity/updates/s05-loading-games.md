@@ -107,3 +107,23 @@ After:
 asset.meshes.map((mesh) => mesh.name);                      // ["Primitive", "Primitive#1"]
 asset.meshes.map((mesh) => mesh.authoredName ?? mesh.name); // ["Primitive", "Primitive"]
 ```
+
+## An HDR environment can be given by URL, without a cast
+
+Before, `environments.hdri` took only a branded texture asset ref, so passing a plain HDR URL needed `as never`:
+
+```ts
+environments.hdri({ texture: { type: "texture", format: "hdr", url: "/hdri/studio.hdr" } as never, intensity: 1 });
+```
+
+After:
+
+```ts
+environments.hdri({ url: "/hdri/studio.hdr", intensity: 1 });
+```
+
+Existing calls are unaffected: the typed `texture` form is unchanged, the old cast form still compiles and runs, and `Parameters<typeof environments.hdri>[0]` still names the typed-asset options (one game uses that type). Nothing renders differently.
+
+## `texture.load` decodes Radiance `.hdr` files
+
+Before, `texture.load("/x.hdr")` went to the browser image decoder and failed, because browsers do not decode `.hdr`. Now it returns a linear half-float texture. Code that caught that failure for `.hdr` URLs will now receive a texture. Other formats are unchanged.

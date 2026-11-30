@@ -243,3 +243,71 @@ A load that is cancelled because the app was disposed or the scene was replaced 
 - Unit: `tests/unit/loading/app-loading-manager.test.ts` (14 tests): counts and event order, one `onLoad` per batch, cancelled items, base path and modifier rules, redaction, request defaults, the model request rewrite with the asset's own settings and hash preserved, listener isolation, silence after the app closes, `track`, and `app.loading` on a real `createAuraApp`.
 - Rendered, software WebGL2: `tests/browser/parity-loading-manager.spec.ts` (2 tests). Two models declared as `first.glb` and `props/second.glb` are fetched from `/fixtures/parity-loading/manager/...?rev=7` with the configured header on every request, the counts end at 2 of 2 with one `onLoad`, and the models draw (more than 600 red pixels of 9216). With one URL answering 404, that item ends as `error`, `onError` names it and `onLoad` still fires.
 - Not verified: WebGPU; the worker renderer.
+
+## HDR images from a URL
+
+three.js: `new HDRLoader().load(url)` (formerly `RGBELoader`), and assigning the result to `scene.environment`.
+
+### As the scene environment: `environments.hdri({ url })`
+
+```ts
+import { createAuraApp, environments, material, primitives, scene } from "@aura3d/engine";
+
+const app = createAuraApp(document.querySelector("canvas")!, {
+  scene: scene()
+    .add(environments.hdri({ url: "/hdri/studio_small_08_1k.hdr", intensity: 1, background: true }))
+    .add(primitives.sphere({ material: material.pbr({ color: "#ffffff", roughness: 0.2, metalness: 1 }) }))
+});
+await app.ready();
+```
+
+| Option | Meaning |
+| --- | --- |
+| `url` | URL of a Radiance `.hdr` or OpenEXR `.exr` equirectangular image. |
+| `reflectionUrl` | Optional second image used for reflections; `url` keeps lighting the diffuse term. |
+| `format` | File format when the URL has no extension. Default: the URL extension, else `"hdr"`. |
+
+Every other option of `environments.hdri` (`intensity`, `diffuseIntensity`, `specularIntensity`, `rotation`, `background`, `name`) is unchanged. An empty URL throws an error whose `code` is `HDRI_URL_INVALID`.
+
+The file is fetched as it is served. To pin its bytes, declare a typed texture asset with a hash and pass it as `texture`, which works as before:
+
+```ts
+import { defineAuraAssets, environments, scene } from "@aura3d/engine";
+
+const assets = defineAuraAssets({ sky: { type: "texture", format: "hdr", url: "/aura-assets/sky.3f9a12bc.hdr", hash: "sha256-<64 hex digits>" } });
+scene().add(environments.hdri({ texture: assets.sky }));
+```
+
+### No cast is needed any more
+
+Passing an HDR image by URL used to need a type cast, because the option accepted only a branded asset ref:
+
+```ts
+// Before
+environments.hdri({ texture: { type: "texture", format: "hdr", url: "/hdri/studio.hdr" } as never });
+
+// After
+environments.hdri({ url: "/hdri/studio.hdr" });
+```
+
+The old call with the cast still compiles and still runs. `Parameters<typeof environments.hdri>[0]` still resolves to the typed-asset options, so code that names that type keeps compiling.
+
+### As a texture: `texture.load("*.hdr")`
+
+`texture.load` now decodes Radiance `.hdr` URLs. The result is a linear half-float RGBA data texture with no mipmaps, the shape three.js `HDRLoader` produces. Values above 1 are kept.
+
+```ts
+import { createAuraApp, material, primitives, scene, texture } from "@aura3d/engine";
+
+const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
+const glow = await texture.load("/textures/glow.hdr", { app });
+app.setScene(scene().add(primitives.plane({ material: material.unlit({ map: glow }) })));
+```
+
+Supported layout: `FORMAT=32-bit_rle_rgbe` with a `-Y height +X width` resolution line, flat or run-length encoded. Any other file is rejected with an error. `.exr` URLs were already supported and are unchanged.
+
+### Verified
+
+- Unit: `tests/unit/loading/hdr-texture-url.test.ts` (10 tests): half-float encoding against an independent decoder; decode of a 2x2 file to the exact linear values (including 4, 2, 1) with the bottom row first; rejection of non-Radiance bytes; `texture.load` of a `.hdr` URL; the URL form of `environments.hdri`, its format rules, the reflection URL, and the unchanged typed form.
+- Rendered, software WebGL2: `tests/browser/parity-loading-hdr.spec.ts` (2 tests). A `.hdr` URL holding the uniform colour (4, 2, 1) loads to an `rgba16f` texture; uploaded to the GPU and read back through a float framebuffer, the pixel is exactly (4, 2, 1, 1). A white rough sphere lit only by `environments.hdri({ url })` takes the colour of the image: centre pixel (248, 75, 65) under a red image and (68, 54, 228) under a blue one, with `hdriStatus: "ready"` and `iblPixelBacked: true`.
+- Not verified: WebGPU; a real GPU; an `.exr` URL through `environments.hdri({ url })` in a browser; a `-Y`/`-X` flipped or XYZE Radiance file (rejected, not decoded).
