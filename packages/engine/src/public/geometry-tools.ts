@@ -63,3 +63,6 @@ export type { AuraCustomGeometrySpec, AuraCustomVertexAttributeSpec } from "../a
 // three.js r187 parity: BufferGeometryUtils.computeMikkTSpaceTangents (docs/api/parity-geometry-addons-helpers.md).
 export { computeAuraMikkTSpaceTangents } from "../agent-api/geometry/MikkTSpaceTangents.js";
 export type { AuraMikkTSpaceModule, AuraMikkTSpaceOptions, AuraMikkTSpaceResult } from "../agent-api/geometry/MikkTSpaceTangents.js";
+// three.js r187 parity: FontLoader, Font.generateShapes and TextGeometry for typeface.json fonts.
+export { createAuraTextGeometry, parseTypeface } from "../agent-api/geometry/TypefaceText.js";
+export type { AuraTextGeometryOptions, AuraTextGeometryResult, AuraTextLayoutOptions, AuraTextShape, AuraTypeface, AuraTypefaceData } from "../agent-api/geometry/TypefaceText.js";

@@ -106,7 +106,7 @@ declare global {
 
 /** Registers every rendered check for one backend. */
 export function defineHelperTests(backend: Backend): void {
-  test.describe(`parity: live helpers (${backend})`, () => {
+  test.describe(`parity: helpers and addon geometry (${backend})`, () => {
     test.setTimeout(300_000);
     let server: ExampleDevServer;
     test.beforeAll(async () => { server = await startExampleDevServer(); });
@@ -243,6 +243,42 @@ export function defineHelperTests(backend: Backend): void {
       expect(Math.abs((boxAfter.x0 + boxAfter.x1) / 2 - 79.5)).toBeLessThanOrEqual(2);
       expect(boxAfter.x1 - boxAfter.x0).toBeGreaterThan(boxBefore.x1 - boxBefore.x0 + 3);
       expect(m.removedFromDocument).toBe(true);
+    });
+
+    test("extruded typeface text draws its glyph outlines, keeps holes open and shows its sides when turned", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "text", backend);
+      expect(m.shapeCount).toBe(2);
+      expect(m.width).toBe(2.4);
+      expect(m.groups).toHaveLength(2);
+      const front = frames.front!, turned = frames.turned!;
+      // Seen straight on, the red front faces dominate: 29.3 px per unit at the front face (z = 0.5, 7.5 from
+      // the camera). "I" is 0.4 x 1.4 units (12 x 41 px) spanning x = 51..62; "O" is 1.4 units across from x = 68.
+      const bar = extent(front, red, [40, 40, 66, 120])!;
+      expect(bar.x1 - bar.x0 + 1).toBeGreaterThanOrEqual(11);
+      expect(bar.x1 - bar.x0 + 1).toBeLessThanOrEqual(13);
+      expect(bar.y1 - bar.y0 + 1).toBeGreaterThanOrEqual(40);
+      expect(bar.y1 - bar.y0 + 1).toBeLessThanOrEqual(42);
+      // The bar is solid: every pixel inside its extent, one pixel in from the edge, is red.
+      expect(count(front, [bar.x0 + 1, bar.y0 + 1, bar.x1 - 1, bar.y1 - 1], red)).toBe((bar.x1 - bar.x0 - 1) * (bar.y1 - bar.y0 - 1));
+      const ring = extent(front, red, [67, 40, 130, 120])!;
+      expect(ring.x1 - ring.x0 + 1).toBeGreaterThanOrEqual(40);
+      expect(ring.x1 - ring.x0 + 1).toBeLessThanOrEqual(42);
+      // The hole of the "O" is open: the background shows through its centre, and the ring around it is red.
+      const cx = Math.round((ring.x0 + ring.x1) / 2), cy = Math.round((ring.y0 + ring.y1) / 2);
+      expect(count(front, [cx - 6, cy - 6, cx + 6, cy + 6], ([r, g, b]) => r < 10 && g < 10 && b < 10)).toBe(169);
+      expect(count(front, [ring.x0 + 2, cy - 2, ring.x0 + 5, cy + 2], red)).toBe(20);
+      // The blue sides are the extrusion walls. Head on, perspective shows only a sliver of the walls that face
+      // the view axis; turned 40 degrees about Y, the left walls and the inside of the hole face the camera.
+      const sliver = count(front, FULL, blue);
+      expect(sliver).toBeLessThan(120);
+      expect(count(turned, FULL, blue)).toBeGreaterThan(sliver + 400);
+      expect(count(turned, FULL, red)).toBeGreaterThan(400);
+      expect(count(turned, FULL, red)).toBeLessThan(count(front, FULL, red));
+      // Depth-correct: in the turned view the front faces are drawn over the side walls behind them, so red
+      // lies to the right of blue on the bar.
+      const turnedBar = extent(turned, blue, [40, 40, 72, 120])!;
+      const turnedFace = extent(turned, red, [40, 40, 76, 120])!;
+      expect(turnedBar.x0).toBeLessThan(turnedFace.x0);
     });
 
     test("a skeleton helper follows a skinned, animated glTF model", async ({ page }) => {

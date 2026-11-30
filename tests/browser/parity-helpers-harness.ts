@@ -1,4 +1,5 @@
-import { camera, createAuraApp, defineModelAssets, helpers, lights, material, model, primitives, scene } from "@aura3d/engine";
+import { camera, createAuraApp, defineModelAssets, geometry, helpers, lights, material, model, primitives, scene } from "@aura3d/engine";
+import { createAuraTextGeometry, parseTypeface } from "@aura3d/engine/geometry-tools";
 import type { AuraActorAnimationApi, AuraApp, AuraLiveHelper, AuraRuntimeNodeHandle } from "@aura3d/engine";
 
 /**
@@ -155,6 +156,36 @@ const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "back
       await app.stepAsync!(1 / 60);
       return { ...result, measurements: { ...result.measurements, after: buffers(app) } };
     } finally { app.dispose(); canvas.remove(); }
+  },
+
+  /**
+   * Extruded text from a typeface.json font authored here (1000 units per em): "I" is a bar, "O" a ring with a hole.
+   * Front and back faces are red, sides blue, both unlit.
+   */
+  async text(backend) {
+    const font = parseTypeface({
+      resolution: 1000,
+      boundingBox: { yMin: -200, yMax: 1000 },
+      glyphs: {
+        I: { ha: 400, o: "m 100 0 l 300 0 l 300 700 l 100 700 l 100 0" },
+        O: { ha: 800, o: "m 350 0 q 700 350 700 0 q 350 700 700 700 q 0 350 0 700 q 350 0 0 0 m 350 150 q 150 350 150 150 q 350 550 150 550 q 550 350 550 550 q 350 150 550 150" }
+      }
+    });
+    const built = createAuraTextGeometry("IO", font, { size: 2, depth: 0.5, curveSegments: 8, align: "center" });
+    const titleScene = (rotation: readonly [number, number, number]) => baseScene().add(
+      geometry.multiMaterial(built.geometry, [material.basic({ color: "#ff0000" }), material.basic({ color: "#0000ff" })], { name: "title", position: [0, -0.7, 0], rotation })
+    );
+    const measurements = { shapeCount: built.shapeCount, width: round(built.width), triangles: (built.geometry.positions as Float32Array).length / 9, groups: built.geometry.groups };
+    const first = await mount(backend, titleScene([0, 0, 0]));
+    let front: Frame;
+    let errors: string[];
+    try { front = await capture(first.app); errors = errorsOf(first.app); }
+    finally { first.app.dispose(); first.canvas.remove(); }
+    const second = await mount(backend, titleScene([0, 0.7, 0]));
+    try {
+      const turned = await capture(second.app);
+      return { frames: { front, turned }, measurements, errors: [...errors, ...errorsOf(second.app)] };
+    } finally { second.app.dispose(); second.canvas.remove(); }
   },
 
   /** A skeleton helper bound to a skinned, animated glTF model: bones track the rendered pose and the model's transform. */
