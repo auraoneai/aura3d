@@ -41,6 +41,12 @@ export interface GameCameraRigSnapshot {
   readonly fov: number;
 }
 
+/**
+ * The state of a game camera rig after its last update: position with shake applied, look-at target, field of view
+ * including any punch-in, shake energy and trauma, whether a punch-in is active, and for a collision orbit whether
+ * geometry pulled the camera in (`clipped`) and the distance it was allowed (`clearance`, infinite for the other
+ * rigs).
+ */
 export interface GameCameraEvidence {
   readonly kind: "aura-game-camera-evidence";
   readonly position: GameCameraRigVec3;
@@ -58,10 +64,30 @@ export interface GameCameraEvidence {
 // Collision-aware orbit (wall slide)
 // ---------------------------------------------------------------------------
 
+/**
+ * The answer of a collision orbit probe: the distance from the ray origin to the first surface hit, in world units.
+ */
 export interface CollisionOrbitProbeHit {
   readonly distance: number;
 }
 
+/**
+ * A ray query you supply to a collision orbit camera. It receives the orbit target as `origin`, a unit `direction`
+ * toward the wanted camera position and the wanted distance, and returns the first hit within that distance or
+ * `undefined` when the way is clear. The camera then stays in front of the hit by its probe radius.
+ *
+ * @example
+ * import type { CollisionOrbitProbe } from "@aura3d/engine/devtools";
+ *
+ * // A wall at x = 4: report where a ray travelling in +x meets it.
+ * const wallAtX = 4;
+ * const probe: CollisionOrbitProbe = (origin, direction, maxDistance) => {
+ *   if (direction[0] <= 0) return undefined;
+ *   const distance = (wallAtX - origin[0]) / direction[0];
+ *   return distance >= 0 && distance <= maxDistance ? { distance } : undefined;
+ * };
+ * console.log(probe([0, 1, 0], [1, 0, 0], 6)); // { distance: 4 }
+ */
 export type CollisionOrbitProbe = (
   origin: GameCameraRigVec3,
   direction: GameCameraRigVec3,

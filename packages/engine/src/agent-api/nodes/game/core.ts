@@ -153,6 +153,25 @@ export function createGameNamespaceWithPhysicsWorldAccess(access: PhysicsWorldAc
 }
 
 
+/**
+ * Builds the game-runtime evidence of an app from its frame counter and runtime node ids plus the subsystems you pass
+ * (input, bodies, collision, combat, events, effects, camera, HUD, accessibility and so on). Each subsystem you leave
+ * out is reported as not configured. `warnings` lists what a game is expected to have and lacks, such as no runtime
+ * nodes, a frame loop that has not advanced, or no HUD bindings. It reads state and changes nothing. The declared
+ * return type is the narrower `AuraGameRuntimeEvidence`, in which most sections are optional.
+ *
+ * @example
+ * import { createAuraApp, primitives, scene } from "@aura3d/engine";
+ * import { collectGameRuntimeEvidence } from "@aura3d/engine/devtools";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box({ name: "crate" })), autoStart: false });
+ * void app.ready().then(() => {
+ *   app.step(1 / 60);
+ *   const evidence = collectGameRuntimeEvidence(app, { stage: { id: "arena", safeZones: true } });
+ *   console.log(evidence.loop.frame, evidence.runtimeNodes.count, evidence.systems.stagePlan);
+ *   for (const warning of evidence.warnings ?? []) console.warn(warning);
+ * });
+ */
 export function collectGameRuntimeEvidence(
   app: Pick<AuraApp, "runtime" | "nodes">,
   options: GameRuntimeEvidenceOptions = {}

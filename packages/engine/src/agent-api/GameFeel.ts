@@ -62,6 +62,11 @@ export interface GameFeelOptions {
   readonly app?: { readonly feel?: Pick<AuraFeelBus, "define" | "emit"> };
 }
 
+/**
+ * What a game-feel effect call returns: whether the effect was accepted, a `reason` when it was not (the kit is
+ * turned off, or the effect needs an effects controller and none was passed), and the id of the spawned effect when
+ * the call created one.
+ */
 export interface GameFeelReceipt {
   readonly accepted: boolean;
   readonly reason?: string;

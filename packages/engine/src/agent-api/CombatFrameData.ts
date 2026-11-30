@@ -104,6 +104,10 @@ export interface CombatFrameCheck {
   readonly detail: string;
 }
 
+/**
+ * The result of `validateCombatFrameData`: each move with its frame advantage on hit and on block, every check with
+ * the move it belongs to, and `passes`, which is true only when all checks pass.
+ */
 export interface CombatFrameReport {
   readonly schema: "aura3d-combat-frame-data/1.0";
   readonly moves: readonly (CombatFrameData & { readonly advantage: CombatFrameAdvantage })[];

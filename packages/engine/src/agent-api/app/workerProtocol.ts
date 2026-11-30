@@ -29,6 +29,10 @@ export type AuraWorkerPointerEvent =
   | { readonly phase: "down" | "move" | "up"; readonly pointer: AuraWorkerPointer; readonly timestamp: number }
   | { readonly phase: "cancel"; readonly pointer: AuraWorkerPointer; readonly timestamp: number; readonly reason: "pointercancel" | "lostpointercapture" | "blur" };
 
+/**
+ * One keyboard transition forwarded to the worker: key down or up, the `KeyboardEvent.code` of the key, the event
+ * timestamp, and whether it is an auto-repeat. `reason: "blur"` marks a key released because the page lost focus.
+ */
 export interface AuraWorkerKeyEvent {
   readonly phase: "down" | "up";
   readonly code: string;
@@ -37,6 +41,10 @@ export interface AuraWorkerKeyEvent {
   readonly reason?: "blur";
 }
 
+/**
+ * The input state sent to the worker for a frame: the pointers and key codes currently down at `timestamp`, and
+ * optionally the ordered pointer and key events since the previous delivered frame.
+ */
 export interface AuraWorkerInput {
   /** Current pointer and keyboard state at `timestamp`. */
   readonly pointers: readonly AuraWorkerPointer[];
@@ -156,6 +164,11 @@ export function createWorkerPointerEventBuffer(): {
   };
 }
 
+/**
+ * A message the host page posts to the render worker. Every request carries a numeric `id`, and the worker answers
+ * with a `"result"` or `"error"` response for that id. `createWorkerRenderer` builds these for you; the type matters
+ * only when you write your own host or worker side.
+ */
 export type AuraWorkerRequest =
   | { readonly type: "init"; readonly id: number; readonly canvas: OffscreenCanvas; readonly scene: AuraSceneSnapshot; readonly renderer?: AuraCreateAppRendererOptions; readonly assets?: AuraAssetsOption; readonly size: OffscreenCanvasSize; readonly autoStart: boolean; readonly syncLocalScenes?: boolean; readonly flags?: AuraWorkerRenderFlags; /** 5.4: forward the worker app's asset progress and error events (`asset-progress` / `asset-error`). */ readonly assetEvents?: boolean; /** 5.4: the page's `globalThis.__A3D_*__` renderer switches (string, number or boolean values), installed in the worker before the first mount. */ readonly globals?: Readonly<Record<string, string | number | boolean>>; /** 5.5.6: whether the host device has a coarse/touch primary pointer, mirrored into the worker's `mediaMatches("(pointer: coarse)")` / `isCoarsePointerDevice()`. */ readonly coarsePointer?: boolean }
   | { readonly type: "scene"; readonly id: number; readonly scene: AuraSceneSnapshot }
@@ -173,6 +186,11 @@ export type AuraWorkerRequest =
   | { readonly type: "cancel"; readonly id: number; readonly targetId: number }
   | { readonly type: "dispose"; readonly id: number };
 
+/**
+ * What the worker reports for a rendered frame: the backend name, the draw calls, the canvas backing-store width and
+ * height in pixels, the frame time in milliseconds, the time step in seconds, and whether its own loop or a manual
+ * `step` produced it.
+ */
 export interface AuraWorkerFrameResult {
   readonly backend: string;
   readonly drawCalls: number;
@@ -199,12 +217,21 @@ export interface AuraWorkerFrameResult {
   readonly viewProjection?: Float32Array | readonly number[];
 }
 
+/**
+ * The worker's answer to a screenshot request: the image as a PNG `Blob` with its width and height in pixels.
+ * `screenshotAsync()` converts it to a data URL for you.
+ */
 export interface AuraWorkerScreenshotPayload {
   readonly blob: Blob;
   readonly width: number;
   readonly height: number;
 }
 
+/**
+ * A message the render worker posts to the host page. `"result"` and `"error"` answer the request with the same `id`;
+ * the others have `id` 0 and are events the worker sends on its own: device loss and restore, backend change,
+ * presented frames, scene proposals and asset progress or errors.
+ */
 export type AuraWorkerResponse =
   | { readonly type: "result"; readonly id: number; readonly result?: AuraWorkerFrameResult; readonly screenshot?: AuraWorkerScreenshotPayload; readonly backend?: AuraBackend; readonly sceneRevision?: number; readonly syncLocalScenes?: true }
   | { readonly type: "error"; readonly id: number; readonly message: string; readonly code: string; readonly severity: "recoverable" | "terminal"; readonly backend?: AuraBackend }
@@ -225,6 +252,11 @@ export interface AuraWorkerEndpoint<Incoming, Outgoing> {
   removeEventListener(type: "message", listener: (event: MessageEvent<Incoming>) => void): void;
 }
 
+/**
+ * The part of a dedicated `Worker` that `createWorkerRenderer` uses: `postMessage`, `message`, `error` and
+ * `messageerror` listeners, and `terminate`. A real `Worker` fits; implement it to drive the renderer through a test
+ * double.
+ */
 export interface AuraWorkerHostEndpoint {
   postMessage(message: AuraWorkerRequest, transfer?: Transferable[]): void;
   addEventListener(type: "message", listener: (event: MessageEvent<AuraWorkerResponse>) => void): void;

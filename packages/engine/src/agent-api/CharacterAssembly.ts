@@ -144,11 +144,19 @@ export interface CharacterAssemblyValidationPolicy {
   readonly maxAccessoryGap?: number | undefined;
 }
 
+/**
+ * The result of validating a character assembly plan, a base body plus attached parts: the checks run on the export
+ * name, body, scale, orientation, each part and each attachment, with the issues and a count summary.
+ */
 export interface CharacterAssemblyValidationReport<TBody extends AuraAssetRef<"model"> = AuraAssetRef<"model">> {
   readonly kind: "aura-character-assembly-validation-report";
   readonly contractId: string;
   readonly plan: CharacterAssemblyPlan<TBody>;
+  /** True when no issue is an error. */
   readonly ready: boolean;
+  /**
+   * Counts for the plan. `totalParts` includes the base body; `attachedParts` counts parts that have an attachment.
+   */
   readonly summary: {
     readonly status: GameAssetValidationStatus;
     readonly exportName: string;

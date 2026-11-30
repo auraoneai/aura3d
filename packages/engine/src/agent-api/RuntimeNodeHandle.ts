@@ -204,6 +204,28 @@ export interface RuntimeNodeHandleLike {
   snapshot(): unknown;
 }
 
+/**
+ * Builds the evidence record of an imported model from facts you supply: bone names, clip names, the skinning
+ * palette, morph targets, bounds and render item counts. Duplicate names are removed. Each name in `requiredClips`,
+ * `requiredBones` or `requiredMorphTargets` that is absent becomes an error diagnostic, and a record without bones,
+ * without a skinning palette or without render items gets a warning each. The input's `deformedBounds`,
+ * `footPlantingConfigured` and `last*` fields are not copied to the record. Pure and synchronous.
+ *
+ * @example
+ * import { createRuntimeNodeImportedAssetEvidence } from "@aura3d/engine/devtools";
+ *
+ * const evidence = createRuntimeNodeImportedAssetEvidence({
+ *   assetId: "hero",
+ *   nodeId: "player",
+ *   skeletonBones: ["Hips", "Spine", "Head"],
+ *   clips: ["Idle", "Run"],
+ *   activeClip: "Run",
+ *   skinningPalette: { jointCount: 3 },
+ *   renderItemCount: 2,
+ *   requiredClips: ["Idle", "Jump"]
+ * });
+ * console.log(evidence.skeleton?.boneCount, evidence.diagnostics.map((entry) => entry.code)); // 3 ["missing-clip"]
+ */
 export function createRuntimeNodeImportedAssetEvidence(
   input: AuraRuntimeNodeImportedAssetEvidenceInput
 ): AuraRuntimeNodeImportedAssetEvidence {

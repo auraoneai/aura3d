@@ -52,6 +52,11 @@ import type {
   AuraVec3
 } from "../types.js";
 
+/**
+ * A summary of what a scene declares, returned by `collectAuraSceneEvidence` and found at
+ * `app.diagnostics().evidence`: physics, interactions, camera, animation, labels, helper performance budgets, the
+ * game-runtime and renderer reports, and the provenance of each model asset.
+ */
 export interface AuraSceneEvidence {
   readonly physics: {
     readonly worldAttached: boolean;
@@ -266,6 +271,11 @@ export interface AuraRuntimeNodeHandle {
   morphTargetDictionary?(): Record<string, number>;
 }
 
+/**
+ * What is known about a model that was imported onto a runtime node: its asset id, skeleton, clips and active clip,
+ * skinning palette, morph targets and their weights, bounds, render item counts and diagnostics. Read it from a
+ * runtime node handle, or build one with `createRuntimeNodeImportedAssetEvidence`.
+ */
 export interface AuraRuntimeNodeImportedAssetEvidence {
   readonly kind: "aura-runtime-node-imported-asset-evidence";
   readonly assetId: string;
@@ -319,6 +329,11 @@ export interface AuraRuntimeNodeImportedAssetDiagnostic {
   readonly message: string;
 }
 
+/**
+ * The facts `createRuntimeNodeImportedAssetEvidence` turns into an evidence record. Only `assetId` is required. The
+ * three `required*` lists name clips, bones and morph targets that must be present; each missing one becomes an error
+ * diagnostic.
+ */
 export interface AuraRuntimeNodeImportedAssetEvidenceInput {
   readonly assetId: string;
   readonly nodeId?: string | undefined;

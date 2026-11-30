@@ -3,17 +3,38 @@
 // the result feeds `instances.*`, `instances.model` or `instances.mesh` (an empty result is a valid input there).
 import type { AuraTransformSpec, AuraVec3 } from "./types.js";
 
+/**
+ * An inclusive `[min, max]` pair that a value is drawn from uniformly. Both numbers must be finite with `max >= min`;
+ * pass the same number twice for a fixed value.
+ */
 export type AuraScatterRange = readonly [min: number, max: number];
+/**
+ * Which side of a path gets placements: `"left"` (negative lateral offset), `"right"` (positive), or `"both"`, which
+ * places one on each side per row.
+ */
 export type AuraScatterSide = "both" | "left" | "right";
 
+/**
+ * A zone on the ground (XZ) plane where no placement is allowed: a circle given by centre and radius, or an
+ * axis-aligned box given by its `[x, z]` minimum and maximum. Points on the edge count as inside.
+ */
 export type AuraScatterExclusion =
   | { readonly kind: "circle"; readonly center: readonly [number, number]; readonly radius: number }
   | { readonly kind: "box"; readonly min: readonly [number, number]; readonly max: readonly [number, number] };
 
+/**
+ * The region `scatterInArea` fills, on the ground (XZ) plane: a rectangle given by its `[x, z]` minimum and maximum,
+ * or a disc given by centre and radius. Placements are spread evenly over the region's area.
+ */
 export type AuraScatterArea =
   | { readonly kind: "rect"; readonly min: readonly [number, number]; readonly max: readonly [number, number] }
   | { readonly kind: "disc"; readonly center: readonly [number, number]; readonly radius: number };
 
+/**
+ * One placement produced by a scatter function: a world position, a rotation about the vertical axis, a scale, a
+ * variant index, and for path scatter where along and beside the path it sits. Pass a list of these to
+ * `scatterTransforms` to get instance transforms.
+ */
 export interface AuraScatterPoint {
   readonly position: AuraVec3;
   /** Rotation about +Y in radians. */
@@ -59,6 +80,10 @@ interface AuraScatterCommon {
   readonly maxCount?: number;
 }
 
+/**
+ * Options of `scatterAlongPath`. `path`, `start`, `end`, `step` and `lateral` are required; the rest add variety
+ * (scale, yaw, variants) and filters (exclusion zones, spacing, height, slope, a custom test).
+ */
 export interface AuraScatterAlongPathOptions extends AuraScatterCommon {
   /** World position at arc length `s` and signed lateral offset (positive is the side `side: "right"` uses). */
   readonly path: (s: number, lateral: number) => AuraVec3;
@@ -77,6 +102,10 @@ export interface AuraScatterAlongPathOptions extends AuraScatterCommon {
   readonly baseHeight?: (row: number, position: AuraVec3) => number;
 }
 
+/**
+ * Options of `scatterInArea`. `area` and `count` are required; the rest add variety (scale, yaw, variants) and
+ * filters (exclusion zones, spacing, height, slope, a custom test). Without `ground`, placements sit at height 0.
+ */
 export interface AuraScatterInAreaOptions extends AuraScatterCommon {
   readonly area: AuraScatterArea;
   /** Target number of accepted placements. */
@@ -86,6 +115,20 @@ export interface AuraScatterInAreaOptions extends AuraScatterCommon {
 }
 
 /** The 32-bit LCG the ported games share (Numerical Recipes constants); one number in `[0, 1)` per call. */
+/**
+ * Returns a seeded random function: each call gives the next number in `[0, 1)`, and the same seed always gives the
+ * same sequence. The seed is truncated to an unsigned 32-bit integer and defaults to 1. Pass the function as `random`
+ * to several scatter calls to continue one sequence across them.
+ *
+ * @example
+ * import { createScatterRandom, scatterInArea } from "@aura3d/engine/scatter";
+ *
+ * const random = createScatterRandom(42);
+ * // Two chunks drawn from one stream: the layout is the same on every run and differs between the chunks.
+ * const west = scatterInArea({ area: { kind: "rect", min: [-40, -20], max: [0, 20] }, count: 30, random });
+ * const east = scatterInArea({ area: { kind: "rect", min: [0, -20], max: [40, 20] }, count: 30, random });
+ * console.log(west.length, east.length); // 30 30
+ */
 export function createScatterRandom(seed = 1): () => number {
   let state = seed >>> 0;
   return () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0), state / 4294967296);
@@ -173,6 +216,22 @@ function makeFilter(options: AuraScatterCommon): { accepts(c: Candidate): boolea
  * documented so a given seed always yields the same layout: skip chance, lateral distance, along-path jitter,
  * kind, yOffset, scale, scaleDepth, yaw; then one `step` draw per row. Filters run after the draws, so adding a
  * filter never shifts the random stream and never moves the placements that survive.
+ *
+ * @example
+ * import { instances, material } from "@aura3d/engine";
+ * import { scatterAlongPath, scatterTransforms } from "@aura3d/engine/scatter";
+ *
+ * // A straight road along -Z: a lamp post 4 units to each side every 10 units.
+ * const posts = scatterAlongPath({
+ *   path: (s, lateral) => [lateral, 0, -s],
+ *   start: 0,
+ *   end: 100,
+ *   step: [10, 10],
+ *   lateral: [4, 4],
+ *   yaw: 0
+ * });
+ * console.log(posts.length, posts[0]?.lateral, posts[1]?.lateral); // 20 -4 4
+ * const lampPosts = instances.box({ name: "lamp posts", size: [0.2, 3, 0.2], transforms: scatterTransforms(posts), material: material.pbr({ color: "#3a3f47" }) });
  */
 export function scatterAlongPath(options: AuraScatterAlongPathOptions): AuraScatterPoint[] {
   validateCommon(options);
@@ -210,6 +269,22 @@ export function scatterAlongPath(options: AuraScatterAlongPathOptions): AuraScat
  * Scatter placements over a rectangle or disc. Draw order per attempt: position (x then z, or angle then
  * radius for discs), kind, yOffset, scale, scaleDepth, yaw. Stops at `count` accepted placements or after
  * `count * attemptsPerPoint` attempts, so impossible filters return fewer placements instead of hanging.
+ *
+ * @example
+ * import { instances, material } from "@aura3d/engine";
+ * import { scatterInArea, scatterTransforms } from "@aura3d/engine/scatter";
+ *
+ * // 40 trees over a 40 x 40 field, at least 2 apart, keeping a clearing of radius 6 in the middle.
+ * const trees = scatterInArea({
+ *   area: { kind: "rect", min: [-20, -20], max: [20, 20] },
+ *   count: 40,
+ *   seed: 3,
+ *   scale: [0.8, 1.4],
+ *   minDistance: 2,
+ *   exclude: [{ kind: "circle", center: [0, 0], radius: 6 }]
+ * });
+ * const forest = instances.cone({ name: "trees", size: [1.8, 3, 1.8], transforms: scatterTransforms(trees), material: material.pbr({ color: "#2f6b34" }) });
+ * console.log(trees.length); // 40
  */
 export function scatterInArea(options: AuraScatterInAreaOptions): AuraScatterPoint[] {
   validateCommon(options);
@@ -248,6 +323,14 @@ export function scatterInArea(options: AuraScatterInAreaOptions): AuraScatterPoi
  * Radius LOD: split placements into bands by XZ distance from `origin`. `radii` ascend; the result has
  * `radii.length + 1` arrays: `[0]` is closest (e.g. instanced GLB models), the last is beyond every radius
  * (e.g. the cheap procedural fallback). Order inside each band is preserved.
+ *
+ * @example
+ * import { scatterInArea, splitScatterByDistance } from "@aura3d/engine/scatter";
+ *
+ * const trees = scatterInArea({ area: { kind: "rect", min: [-20, -20], max: [20, 20] }, count: 40, seed: 3 });
+ * const [near, middle, far] = splitScatterByDistance(trees, [0, 0], [10, 20]);
+ * // near: within 10 of the origin, middle: 10 to 20, far: beyond 20.
+ * console.log(near!.length + middle!.length + far!.length === trees.length); // true
  */
 export function splitScatterByDistance(points: readonly AuraScatterPoint[], origin: readonly [number, number], radii: readonly number[]): AuraScatterPoint[][] {
   for (let i = 0; i < radii.length; i += 1) {
@@ -264,6 +347,21 @@ export function splitScatterByDistance(points: readonly AuraScatterPoint[], orig
 }
 
 /** Turn placements into `instances.*` transforms. `kind` keeps only that variant. `baseScale` multiplies the stored scale. */
+/**
+ * Converts placements into the `{ position, rotation, scale }` transforms that `instances.*` takes. The rotation is
+ * the placement's yaw about the vertical axis in radians. The scale is the placement's scale times `baseScale` (a
+ * number or a per-axis vector, default 1), with `depthScale` applied to Z as well. `kind` keeps only placements of
+ * that variant, so one scatter can feed several instanced models.
+ *
+ * @example
+ * import { instances, material } from "@aura3d/engine";
+ * import { scatterInArea, scatterTransforms } from "@aura3d/engine/scatter";
+ *
+ * // One scatter, two variants: kind 0 becomes rocks and kind 1 becomes bushes.
+ * const spots = scatterInArea({ area: { kind: "disc", center: [0, 0], radius: 25 }, count: 60, seed: 9, kinds: 2, scale: [0.6, 1.2] });
+ * const rocks = instances.box({ name: "rocks", size: [1, 0.6, 1], transforms: scatterTransforms(spots, { kind: 0 }), material: material.pbr({ color: "#6b6f76" }) });
+ * const bushes = instances.cone({ name: "bushes", size: [1, 1, 1], transforms: scatterTransforms(spots, { kind: 1, baseScale: 0.8 }), material: material.pbr({ color: "#3d7a3a" }) });
+ */
 export function scatterTransforms(points: readonly AuraScatterPoint[], options: { readonly kind?: number; readonly baseScale?: number | AuraVec3 } = {}): AuraTransformSpec[] {
   const base: AuraVec3 = options.baseScale === undefined ? [1, 1, 1] : typeof options.baseScale === "number" ? [options.baseScale, options.baseScale, options.baseScale] : options.baseScale;
   const out: AuraTransformSpec[] = [];

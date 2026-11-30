@@ -1456,6 +1456,13 @@ export interface AuraRendererFrameTiming {
   readonly views: readonly { readonly viewId: string | number; readonly gpuMs: number | null }[];
 }
 
+/**
+ * The renderer section of app diagnostics (`app.diagnostics().renderer`): renderer mode and quality profile, scene
+ * category, exposure and tone mapping, and the state of bloom, shadows, occlusion, fog, post-processing, the
+ * environment, text and the texture budget, with warnings. Fields named `requested` describe what the scene asks for;
+ * `runtime.mounted` and the `rendered`, `mapSampled` and `pixelBacked` flags describe what a mounted renderer
+ * reported.
+ */
 export interface AuraRendererDiagnosticReport {
   readonly kind: "aura-renderer-diagnostics";
   readonly backendSelection?: AuraBackendSelectionDiagnostics;
@@ -2036,6 +2043,10 @@ export interface AuraCityBlockOptions {
   readonly timeOfDay?: CityBlockTimeOfDay;
 }
 
+/**
+ * What the last time-of-day switch of a city block changed: the time of day before and after, the controller's
+ * revision number after the switch, and up to 18 names of nodes that exist in the new build and not in the old one.
+ */
 export interface AuraCityStateChangeEvidence {
   readonly from: CityBlockTimeOfDay;
   readonly to: CityBlockTimeOfDay;
@@ -2311,6 +2322,12 @@ export interface AuraGameInputController extends AuraGameInputPlan {
   dispose(): void;
 }
 
+/**
+ * A narrower typing of the game-runtime evidence record and the declared return type of `collectGameRuntimeEvidence`:
+ * the frame loop, the runtime node ids and a flag per wired system are required, and the input, physics, collision,
+ * animation, effects, camera, assets, stage, HUD and accessibility sections are optional. The object returned at run
+ * time is the full `GameRuntimeEvidence`.
+ */
 export interface AuraGameRuntimeEvidence {
   readonly kind: "aura-game-runtime-evidence";
   readonly source?: GameRuntimeSourceEvidence;
@@ -2655,6 +2672,11 @@ export interface AuraSceneKitFpsBudget {
   readonly calibrationSource: "benchmark/runner/fps-calibration.mjs";
 }
 
+/**
+ * One group of repeated objects in a scene kit, such as window panels or particle billboards: how many instances it
+ * has and the estimated draw calls with and without instancing. The estimates come from counting node names in the
+ * kit; they are not measured from the renderer.
+ */
 export interface AuraSceneKitInstancingFamilyEvidence {
   readonly family: string;
   readonly instanceCount: number;
@@ -2663,6 +2685,11 @@ export interface AuraSceneKitInstancingFamilyEvidence {
   readonly evidence: string;
 }
 
+/**
+ * The instancing estimate of a scene kit: its groups of repeated objects and the summed draw-call estimates with and
+ * without instancing. `applied` is true when at least one group has more than one instance. These are estimates from
+ * the kit's node names, not renderer measurements.
+ */
 export interface AuraSceneKitInstancingEvidence {
   readonly kind: "aura-scene-kit-instancing-evidence";
   readonly applied: boolean;
@@ -2672,6 +2699,10 @@ export interface AuraSceneKitInstancingEvidence {
   readonly estimatedDrawCallSavings: number;
 }
 
+/**
+ * The level-of-detail description of a scene kit: the strategy name and its levels in words. It is a fixed
+ * description chosen by kit id and is not measured from a running scene.
+ */
 export interface AuraSceneKitLodEvidence {
   readonly kind: "aura-scene-kit-lod-evidence";
   readonly applied: boolean;
@@ -2699,6 +2730,10 @@ export interface AuraSceneKitLazyLoadingPlan {
   readonly allOptional: boolean;
 }
 
+/**
+ * The load state of one subsystem the engine loads on demand: whether it was requested and loaded, how many times,
+ * the reason given for the last request and the duration of the last load in milliseconds.
+ */
 export interface AuraLazySystemEvidence {
   readonly kind: "aura-lazy-system-evidence";
   readonly system: AuraSceneKitLazySystemId;
@@ -2789,6 +2824,12 @@ export interface AuraPromptPlan {
   readonly negativeCriteria?: readonly string[];
 }
 
+/**
+ * The report that comes with a scene compiled from a prompt plan: the scene type and recipe used, the subject asset,
+ * the camera and lighting presets, the effects, the plan's acceptance and negative criteria, and warnings.
+ * `visualSystems` lists what the compiled scene contains, and `repairHints` holds the look-lint findings for it plus
+ * one line per plan value that was rejected.
+ */
 export interface AuraPromptPlanReport {
   readonly schema: "aura3d-prompt-plan-report/1.0";
   readonly sceneType: AuraPromptSceneType;

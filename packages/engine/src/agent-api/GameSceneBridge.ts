@@ -44,6 +44,11 @@ export interface GameSceneBridgeBodyLike {
   readonly grounded?: boolean;
 }
 
+/**
+ * What a game scene bridge knows about the runtime nodes of an app: their ids, a debug label and the tags of each,
+ * and how many can be changed at run time. The two `false` flags state that changing a runtime node never rebuilds
+ * the scene.
+ */
 export interface GameSceneBridgeEvidence {
   readonly kind: "aura-game-scene-bridge-evidence";
   readonly runtimeNodeCount: number;
