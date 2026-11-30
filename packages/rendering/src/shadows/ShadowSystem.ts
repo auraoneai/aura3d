@@ -71,11 +71,6 @@ export interface ShadowSystemConfigInput {
    * cascades, so the light matrix and the world size of a texel do not follow the camera. Unset keeps the camera fit.
    */
   readonly fit?: FixedDirectionalShadowBox;
-  /**
-   * Contact-hardening sun shadow (PCSS): receivers widen the penumbra with the distance to the occluder. Receiver-side
-   * only. Unset keeps the fixed kernel of `filter` and `softness`.
-   */
-  readonly contactHardening?: import("./ContactHardening").ContactHardeningConfig;
 }
 
 export interface ShadowSystemSun {

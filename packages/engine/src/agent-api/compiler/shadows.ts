@@ -229,29 +229,6 @@ export interface ShadowSystemConfig {
    * a shadow-map texel do not follow the camera. Absent for `fit: "camera"` or unset (the camera-fit cascades).
    */
   readonly fit?: ResolvedShadowFit;
-  /**
-   * The sun's `shadow.contactHardening` request with its resolved `lightSize` (angular diameter in radians). Absent
-   * unless the author set `contactHardening: true`.
-   */
-  readonly contactHardening?: { readonly lightSize: number };
-}
-
-/** Default `shadow.lightSize` of a contact-hardening sun shadow: an angular diameter of 0.05 rad (about 2.9 degrees). */
-export const DEFAULT_CONTACT_HARDENING_LIGHT_SIZE = 0.05;
-
-/**
- * `shadow.contactHardening` validated: anything but `true` is off (undefined). With it, `lightSize` must be unset or a
- * finite number > 0 (`SHADOW_LIGHT_SIZE_INVALID`).
- */
-export function resolveContactHardening(options: { readonly contactHardening?: unknown; readonly lightSize?: unknown } | undefined): { readonly lightSize: number } | undefined {
-  if (options?.contactHardening === undefined || options.contactHardening === false) return undefined;
-  if (options.contactHardening !== true) throw new TypeError(`SHADOW_CONTACT_HARDENING_INVALID: shadow.contactHardening must be a boolean, got ${String(options.contactHardening)}`);
-  const lightSize = options.lightSize;
-  if (lightSize === undefined) return { lightSize: DEFAULT_CONTACT_HARDENING_LIGHT_SIZE };
-  if (typeof lightSize !== "number" || !Number.isFinite(lightSize) || lightSize <= 0) {
-    throw new RangeError(`SHADOW_LIGHT_SIZE_INVALID: shadow.lightSize must be a finite number > 0 (radians) with contactHardening, got ${String(lightSize)}`);
-  }
-  return { lightSize };
 }
 
 /** `shadow.fit` normalised: `halfExtents` across the light (x, y) in world units, `depth` the full length along it. */
@@ -369,7 +346,7 @@ export function sceneShadowRadius(snapshot: AuraSceneSnapshot): number {
  */
 export function resolveShadowSystemConfig(
   snapshot: AuraSceneSnapshot,
-  descriptors: readonly { readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number; readonly filter?: "hard" | "pcf" | "pcss"; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown; readonly contactHardening?: unknown; readonly lightSize?: unknown } }[],
+  descriptors: readonly { readonly shadowRequested: boolean; readonly shadowDisabled?: boolean; readonly shadowOptions?: { readonly cascades?: number | "auto"; readonly maxDistance?: number; readonly splitLambda?: number; readonly blend?: number; readonly mapSize?: number; readonly filter?: "hard" | "pcf" | "pcss"; readonly bias?: number; readonly normalBias?: number; readonly softness?: number; readonly fit?: unknown } }[],
   tier: AuraQualityTier,
   options: { readonly cameraFar?: number } = {}
 ): ShadowSystemConfig {
@@ -396,7 +373,6 @@ export function resolveShadowSystemConfig(
   setCompileEvidence("__A3D_SHADOW_TAP_TIER__", { tier: tapTier.tier, reason: tapTier.reason, casterInstances: allCasterInstances, quality: tier });
   const texelWorld = (radius * 2) / mapSize;
   const softness = resolveShadowSoftness(sunOptions?.softness);
-  const contactHardening = resolveContactHardening(sunOptions);
   const enabled = descriptors.some((d) => d.shadowRequested && !d.shadowDisabled);
   return {
     enabled,
@@ -414,8 +390,7 @@ export function resolveShadowSystemConfig(
     pcfTapTier: tapTier.tier,
     pcfTapReason: tapTier.reason,
     ...(softness === undefined ? {} : { softness }),
-    ...(fit === undefined ? {} : { fit }),
-    ...(contactHardening === undefined ? {} : { contactHardening })
+    ...(fit === undefined ? {} : { fit })
   };
 }
 
