@@ -23,7 +23,7 @@ export type ColorMapName = "rainbow" | "cooltowarm" | "blackbody" | "grayscale";
  * @example
  * import type { ColorMapOptions } from "@aura3d/engine/procedural";
  *
- * const options: ColorMapOptions = { steps: 64, min: -10, max: 40 };
+ * const options: ColorMapOptions = { steps: 64, min: -10, max: 40, stopColorSpace: "srgb" };
  */
 export interface ColorMapOptions {
   /** Number of colour steps; the table holds `steps + 1` entries. Default 32. */
@@ -32,6 +32,13 @@ export interface ColorMapOptions {
   readonly min?: number;
   /** Data value mapped to the last colour. Default 1. */
   readonly max?: number;
+  /**
+   * How the stop colours are read. `"srgb"` (default): a stop is the colour seen on screen, and `color()`
+   * converts it to linear light. `"linear"`: a stop's channels are already linear values and `color()`
+   * returns them unconverted, which is what three's `Lut.getColor` returns (its mid-tones display lighter
+   * than the stop's hex).
+   */
+  readonly stopColorSpace?: "srgb" | "linear";
 }
 
 /**
@@ -48,7 +55,7 @@ export interface ColorMap {
   readonly steps: number;
   readonly min: number;
   readonly max: number;
-  /** Linear RGBA for a data value (clamped to the range), ready for a geometry `colors` attribute. */
+  /** RGBA in linear light for a data value (clamped to the range), ready for a geometry `colors` attribute. */
   color(value: number): ProceduralColor;
   /** sRGB bytes `[r, g, b]` for a data value. */
   rgb(value: number): readonly [number, number, number];
@@ -97,7 +104,10 @@ export function createColorMap(map: ColorMapName | readonly ColorMapStop[] = "ra
   if (!Number.isInteger(steps) || steps < 1 || steps > 65_536) throw new RangeError("procedural: colour map steps must be an integer from 1 to 65536");
   if (!Number.isFinite(min) || !Number.isFinite(max) || !(max > min)) throw new RangeError("procedural: colour map needs finite min < max");
 
-  const table = new Uint8Array((steps + 1) * 3);
+  const stopColorSpace = options.stopColorSpace ?? "srgb";
+  if (stopColorSpace !== "srgb" && stopColorSpace !== "linear") throw new RangeError("procedural: colour map stopColorSpace must be srgb or linear");
+  // Channel values in [0, 1], interpolated between the stops and kept unrounded.
+  const table = new Float64Array((steps + 1) * 3);
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     let k = 1;
@@ -107,7 +117,7 @@ export function createColorMap(map: ColorMapName | readonly ColorMapStop[] = "ra
     for (let channel = 0; channel < 3; channel += 1) {
       const shift = 16 - channel * 8;
       const a = (c0 >> shift) & 255, b = (c1 >> shift) & 255;
-      table[i * 3 + channel] = Math.round(a + (b - a) * f);
+      table[i * 3 + channel] = (a + (b - a) * f) / 255;
     }
   }
   const entry = (value: number): number => {
@@ -117,13 +127,14 @@ export function createColorMap(map: ColorMapName | readonly ColorMapStop[] = "ra
   };
   const rgb = (value: number): readonly [number, number, number] => {
     const i = entry(value);
-    return [table[i]!, table[i + 1]!, table[i + 2]!];
+    return [Math.round(table[i]! * 255), Math.round(table[i + 1]! * 255), Math.round(table[i + 2]! * 255)];
   };
+  const toLinear = stopColorSpace === "linear" ? (c: number): number => c : srgbToLinear;
   return {
     steps, min, max, rgb,
     color(value) {
-      const [r, g, b] = rgb(value);
-      return [srgbToLinear(r / 255), srgbToLinear(g / 255), srgbToLinear(b / 255), 1];
+      const i = entry(value);
+      return [toLinear(table[i]!), toLinear(table[i + 1]!), toLinear(table[i + 2]!), 1];
     },
     css(value) {
       return `#${rgb(value).map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
@@ -131,8 +142,8 @@ export function createColorMap(map: ColorMapName | readonly ColorMapStop[] = "ra
     colors(values) {
       const out = new Float32Array(values.length * 4);
       for (let i = 0; i < values.length; i += 1) {
-        const [r, g, b] = rgb(values[i]!);
-        out[i * 4] = srgbToLinear(r / 255); out[i * 4 + 1] = srgbToLinear(g / 255); out[i * 4 + 2] = srgbToLinear(b / 255); out[i * 4 + 3] = 1;
+        const k = entry(values[i]!);
+        out[i * 4] = toLinear(table[k]!); out[i * 4 + 1] = toLinear(table[k + 1]!); out[i * 4 + 2] = toLinear(table[k + 2]!); out[i * 4 + 3] = 1;
       }
       return out;
     },
@@ -141,7 +152,7 @@ export function createColorMap(map: ColorMapName | readonly ColorMapStop[] = "ra
       const pixels = new Uint8Array(width * 4);
       for (let x = 0; x < width; x += 1) {
         const i = Math.round((width === 1 ? 0 : x / (width - 1)) * steps) * 3;
-        pixels[x * 4] = table[i]!; pixels[x * 4 + 1] = table[i + 1]!; pixels[x * 4 + 2] = table[i + 2]!; pixels[x * 4 + 3] = 255;
+        pixels[x * 4] = Math.round(table[i]! * 255); pixels[x * 4 + 1] = Math.round(table[i + 1]! * 255); pixels[x * 4 + 2] = Math.round(table[i + 2]! * 255); pixels[x * 4 + 3] = 255;
       }
       return pixels;
     }

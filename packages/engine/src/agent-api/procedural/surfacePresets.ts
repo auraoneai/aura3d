@@ -47,11 +47,12 @@ export const surfacePresets = {
     };
   },
   /**
-   * The Klein bottle in its classic "bottle" immersion (it passes through itself at the neck). u runs along
-   * the bottle, v around the tube. Render it double-sided: the surface has one side.
+   * The Klein bottle in its classic "bottle" immersion (it passes through itself at the neck). u runs around
+   * the tube and v along the bottle, the parameter order of three's `ParametricFunctions.klein`. Use `wrapU`,
+   * and render it double-sided: the surface has one side.
    */
   klein: (): SurfaceFunction => (u, v) => {
-    const a = u * TAU, b = v * TAU;
+    const a = v * TAU, b = u * TAU;
     const r = 2 * (1 - Math.cos(a) / 2);
     const x = a < Math.PI
       ? 3 * Math.cos(a) * (1 + Math.sin(a)) + r * Math.cos(a) * Math.cos(b)

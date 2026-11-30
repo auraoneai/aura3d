@@ -5,8 +5,9 @@ import type { Noise3D } from "./noise.js";
 //
 // The algorithm is Ken Perlin's 2002 "Improving Noise": a lattice of pseudo-random gradients chosen by a
 // permutation table, blended with the quintic fade 6t^5 - 15t^4 + 10t^3. With no seed the table is the
-// permutation Perlin published with the algorithm, so values agree with every implementation that uses it
-// (the check value noise(3.14, 42, 7) = 0.13691995878400012 is the one quoted for the reference code).
+// permutation Perlin published with the algorithm, so values agree with other implementations that use it to
+// within floating-point rounding (the check value noise(3.14, 42, 7) = 0.13691995878400012 is the one quoted
+// for the reference code).
 // The simplex and fbm generators in noise.ts are a different function with a different look.
 
 const REFERENCE_PERMUTATION: readonly number[] = [
@@ -49,7 +50,8 @@ function grad(hash: number, x: number, y: number, z: number): number {
 /**
  * Classic Perlin noise in 3D (three's `ImprovedNoise().noise(x, y, z)`): smooth, 0 at every integer lattice
  * point, within [-1, 1]. Without a seed it uses Perlin's reference permutation, so values match other
- * implementations of the 2002 algorithm; a seed gives a different, repeatable field.
+ * implementations of the 2002 algorithm to within floating-point rounding; a seed gives a different,
+ * repeatable field.
  *
  * @example
  * import { createPerlinNoise3D, heightfieldGeometry } from "@aura3d/engine/procedural";
