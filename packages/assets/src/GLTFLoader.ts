@@ -25,6 +25,7 @@ import {
   registerGLTFLightAnimationTrack,
   registerGLTFLightSceneInstance
 } from "./GLTFLightPointerIdentity";
+import { readGLTFXmpMetadata, type GLTFXmpMetadata, type GLTFXmpSource } from "./GLTFXmpMetadata";
 import { LoadContext } from "./LoadContext";
 
 type GLTFComponentType = 5120 | 5121 | 5122 | 5123 | 5125 | 5126;
@@ -622,6 +623,8 @@ export interface GLTFAsset {
   readonly loaderDiagnostics: GLTFLoaderDiagnostics;
   /** Source document `asset` provenance; absent for structural assets from other adapters. */
   readonly documentMetadata?: GLTFDocumentMetadata;
+  /** `KHR_xmp_json_ld` metadata packets of the document; absent when the file carries none. */
+  readonly xmpMetadata?: GLTFXmpMetadata;
   readonly images: readonly GLTFImageAsset[];
   readonly textures: readonly GLTFTextureAsset[];
   readonly materials: readonly GLTFMaterialAsset[];
@@ -1065,6 +1068,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
     const materials = createMaterialAssets(json, textures);
     const materialVariants = createMaterialVariantAssets(json);
     const documentMetadata = createDocumentMetadata(json);
+    const xmpMetadata = readGLTFXmpMetadata(json as GLTFXmpSource);
     const scenes = createSceneAssets(json);
     const defaultScene = resolveDefaultSceneIndex(json);
     const cameras = createCameraAssets(json);
@@ -1229,6 +1233,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         Number.isSafeInteger(nodeIndex) && nodeIndex >= 0 ? skinBindingsByNode[nodeIndex] : undefined,
       loaderDiagnostics,
       ...(documentMetadata ? { documentMetadata } : {}),
+      ...(xmpMetadata ? { xmpMetadata } : {}),
       images,
       textures,
       materials,
