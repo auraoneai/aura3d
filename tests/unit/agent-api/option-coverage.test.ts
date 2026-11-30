@@ -7,6 +7,8 @@ import { OPTION_COVERAGE_ROWS } from "../../../packages/engine/src/agent-api/com
 import type { OptionCoverageRow } from "../../../packages/engine/src/contracts/compiler";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
 import { instances } from "../../../packages/engine/src/agent-api/nodes/instances";
+// Registers the factory behind `instances.mesh` (the engine entry does this on import).
+import "../../../packages/engine/src/agent-api/nodes/instancedMesh";
 import { interactions } from "../../../packages/engine/src/agent-api/nodes/interactions";
 import { geometry } from "../../../packages/engine/src/agent-api/nodes/geometry";
 import { lights } from "../../../packages/engine/src/agent-api/nodes/lights";
@@ -62,6 +64,7 @@ function build(row: OptionCoverageRow, value: unknown): any {
     case "primitives.box": return primitives.box(option);
     case "primitives.capsule": return primitives.capsule(option);
     case "primitives.cylinder": return primitives.cylinder(option);
+    case "primitives.cone": return primitives.cone(option);
     case "primitives.plane": return primitives.plane(option);
     case "primitives.sphere": return primitives.sphere(option);
     case "primitives.torusKnot": return primitives.torusKnot(option);
@@ -79,6 +82,15 @@ function build(row: OptionCoverageRow, value: unknown): any {
 }
 
 function observe(row: OptionCoverageRow, value: unknown): unknown {
+  if (row.observation === "instancedMesh.geometryBounds") {
+    // The geometry input of instances.mesh is its first argument, not an options object.
+    const input = row.field === "primitive" ? { primitive: value } : { primitive: "cone", params: value };
+    const mesh = instances.mesh(input as never, undefined, 1);
+    try {
+      const bounds = mesh.state.boundingBox();
+      return JSON.stringify({ vertices: mesh.state.geometries[0]!.vertexBuffer.vertexCount, width: Math.round((bounds.max[0] - bounds.min[0]) * 1e5) / 1e5 });
+    } finally { mesh.state.dispose(); }
+  }
   const built = build(row, value);
   if (row.builder === "effects.toon") {
     const surface = new Prd03PostSurface(resolveQrFlags({ options: { A3D_QR_POST: true } }));
@@ -167,6 +179,13 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
   }
   const primitiveNode = node as AuraPrimitiveNode;
   if (row.observation === "primitive.segments") return qrPrimitiveMeshFor(primitiveNode, qr)!.positions.length;
+  if (row.observation === "primitive.coneBaseWidth") {
+    // Width of the compiled cone mesh along X: twice `params.radius`.
+    const positions = qrPrimitiveMeshFor(primitiveNode, qr)!.positions;
+    let min = Infinity, max = -Infinity;
+    for (let i = 0; i < positions.length; i += 3) { min = Math.min(min, positions[i]!); max = Math.max(max, positions[i]!); }
+    return Math.round((max - min) * 1e5) / 1e5;
+  }
   const snapshot = scene().add(primitiveNode).toJSON();
   const entries = createProductionRuntimePrimitiveEntries([primitiveNode], qr);
   const input = createProductionRuntimeRendererInput(snapshot, { width: 640, height: 360 } as HTMLCanvasElement, [], entries, 0, undefined, new Set(), { color: [0, 0, 0], intensity: 0 }, []);
@@ -210,6 +229,12 @@ describe("typed option probes and real consumers", () => {
     expect(observe(row("lights.directional", "shadow"), true)).toBe(true);
     const instanceMatrix = observe(row("instances.cylinder", "transforms"), [{ position: [2, 1, -1] }]) as number[];
     expect(instanceMatrix.slice(12, 15)).toEqual([2, 1, -1]);
+    // The cone is unit-sized by default (base 1 across); params.radius sets the base radius of the mesh.
+    expect(observe(row("primitives.cone", "params"), undefined)).toBe(1);
+    expect(observe(row("primitives.cone", "params"), { radius: 1 })).toBe(2);
+    expect((observe(row("primitives.cone", "position"), [2, 1, -1]) as number[]).slice(12, 15)).toEqual([2, 1, -1]);
+    expect(JSON.parse(observe(row("instances.mesh", "params"), { radius: 1 }) as string).width).toBe(2);
+    expect(JSON.parse(observe(row("instances.mesh", "primitive"), "box") as string)).toEqual({ vertices: 24, width: 1 });
   });
 
   it("rejects unsupported shape parameters with actionable options", () => {
