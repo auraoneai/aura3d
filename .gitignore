@@ -330,6 +330,9 @@ test-data/
 # Pixel receipts bind frames by sha256 (tools/receipts/check.mjs), so the PNGs are tracked.
 !evidence/receipts/**/*.png
 
+# The three.js parity matrix and its per-step update records are source data, not generated output.
+!docs/comparisons/threejs-r187-parity/**/*.csv
+
 # GLB sidecar textures are runtime source dependencies and must travel with snapshots.
 !public/aura-assets/Textures/
 !public/aura-assets/Textures/*.png
