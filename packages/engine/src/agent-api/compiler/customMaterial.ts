@@ -234,6 +234,9 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
     if (isRecord(uniform) && uniform.value !== undefined) {
       normalizeCustomUniformValue(type as AuraCustomUniformType, uniform.value, name);
     }
+    if (isRecord(uniform) && uniform.colorSpace !== undefined && uniform.colorSpace !== "srgb" && uniform.colorSpace !== "linear") {
+      invalidSpec(owner, `uniform "${name}" colorSpace must be "srgb" or "linear"`);
+    }
   }
   const aliases = spec.uniformAliases ?? {};
   if (!isRecord(aliases)) invalidSpec(owner, "spec.uniformAliases must be a record of public names to declared uniform names");
