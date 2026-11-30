@@ -37,7 +37,8 @@ export const XR_HAND_JOINT_NAMES = [
 export type AuraXRHandJointName = typeof XR_HAND_JOINT_NAMES[number];
 
 /**
- * The part of a node registry the rig needs. `app.nodes` satisfies it.
+ * The part of a node registry the rig needs: `add` and `get` are required at
+ * run time, `remove` is used by `dispose()`. `app.nodes` satisfies it.
  *
  * @example
  * import { createAuraApp, scene, type AuraXRNodeRegistryLike } from "@aura3d/engine";
@@ -47,6 +48,7 @@ export type AuraXRHandJointName = typeof XR_HAND_JOINT_NAMES[number];
 export interface AuraXRNodeRegistryLike {
   add?(node: AuraSceneNode | AuraNodeBuilder<AuraSceneNode>, options?: { readonly parent?: string }): AuraRuntimeNodeHandle;
   remove?(idOrHandle: string | AuraRuntimeNodeHandle): boolean;
+  get?(id: string): AuraRuntimeNodeHandle | undefined;
 }
 
 /**
@@ -178,6 +180,12 @@ export interface AuraXRInputRigOptions {
  * One tracked input: a controller, a hand, or both. Its nodes are ordinary
  * runtime node handles, so anything can be parented to them.
  *
+ * Read `grip`, `targetRay`, `hand` and `joint(name)` from the slot each time
+ * you use them and do not store the handle. In an app whose scene has nothing
+ * else to draw, `app.nodes.add` replaces the scene and issues new handles; a
+ * stored one would then be ignored without an error. To parent an object, use
+ * the node's id (`{ parent: slot.grip.id }`): ids never change.
+ *
  * @example
  * import { createAuraApp, scene, xr } from "@aura3d/engine";
  *
@@ -238,9 +246,13 @@ export interface AuraXRInputRig {
   byHandedness(handedness: "left" | "right"): AuraXRInputSlot | undefined;
   /** Move the nodes to the poses of a frame sample. Called for you when `runtime` was given. */
   update(sample: WebXRFrameSample): void;
-  /** Disconnect every slot and hide its nodes; the nodes stay in the scene for the next session. */
+  /** Disconnect every slot and hide its nodes; the nodes stay in the scene, hidden, for the next session. */
   clear(): void;
-  /** Remove the rig's nodes from the registry and stop listening. */
+  /**
+   * Remove the rig's nodes from the registry and stop listening. Nodes the app
+   * parented under a grip, target-ray or joint node are removed with them;
+   * re-parent anything you want to keep first.
+   */
   dispose(): void;
 }
 
@@ -248,14 +260,9 @@ type SlotListener = (payload: AuraXRInputEvent) => void;
 
 interface SlotState {
   readonly index: number;
-  readonly grip: AuraRuntimeNodeHandle;
-  readonly targetRay: AuraRuntimeNodeHandle;
-  readonly hand: AuraRuntimeNodeHandle;
-  readonly joints: Map<AuraXRHandJointName, AuraRuntimeNodeHandle>;
+  /** Id of the slot's root node and prefix of every node under it, for example `xr-input/0`. */
+  readonly base: string;
   readonly jointRadii: Map<AuraXRHandJointName, number>;
-  readonly jointMeshes: Map<AuraXRHandJointName, AuraRuntimeNodeHandle>;
-  readonly gripExtras: AuraRuntimeNodeHandle[];
-  readonly rayExtras: AuraRuntimeNodeHandle[];
   readonly listeners: Map<string, Set<SlotListener>>;
   sourceId: number | undefined;
   handedness: A3DXRHandedness;
@@ -268,6 +275,12 @@ interface SlotState {
 }
 
 const SESSION_EVENTS = ["select", "selectstart", "selectend", "squeeze", "squeezestart", "squeezeend"] as const;
+const CONTROLLER_PARTS = ["handle", "head", "trigger"] as const;
+
+/** A node spec that starts hidden. The builders have no visibility setter; the registry reads the field. */
+function hiddenNode(builder: AuraNodeBuilder<AuraSceneNode>): AuraSceneNode {
+  return { ...builder.toJSON(), visible: false } as AuraSceneNode;
+}
 
 /**
  * Create scene nodes that follow the XR input sources: for each controller a
@@ -275,13 +288,17 @@ const SESSION_EVENTS = ["select", "selectstart", "selectend", "squeeze", "squeez
  * This is what three.js exposes as `renderer.xr.getControllerGrip(i)`,
  * `getController(i)` and `getHand(i)`.
  *
- * The nodes are created once and reused. A slot's nodes are hidden while its
- * source is absent or untracked, so a model parented to a grip disappears
- * when the controller is put down and reappears when it is picked up.
+ * Each slot's nodes are added once, as one subtree under a root node with the
+ * id `<idPrefix>/<slot index>`, and are added again if the app replaces its
+ * scene with `app.setScene`. A slot's nodes are hidden while its source is
+ * absent or untracked, so a model parented to a grip disappears when the
+ * controller is put down and reappears when it is picked up.
  * Positions are in metres in the session's reference space, which the scene
  * treats as world space.
  *
- * Tested with a simulated session that feeds poses; not verified on a headset.
+ * Tested with a simulated session that feeds poses, and drawn on software
+ * WebGL2 from frame samples passed to `update`. Not verified on a headset and
+ * not rendered inside an XR session.
  *
  * @example
  * import { createAuraApp, primitives, scene, xr } from "@aura3d/engine";
@@ -298,10 +315,11 @@ const SESSION_EVENTS = ["select", "selectstart", "selectend", "squeeze", "squeez
  */
 export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig {
   const registry = options.nodes;
-  if (!registry || typeof registry.add !== "function") {
-    throw new TypeError("createXRInputRig needs a node registry that can add nodes; pass app.nodes.");
+  if (!registry || typeof registry.add !== "function" || typeof registry.get !== "function") {
+    throw new TypeError("createXRInputRig needs a node registry that can add and look up nodes; pass app.nodes.");
   }
   const add = registry.add.bind(registry);
+  const get = registry.get.bind(registry);
   const prefix = options.idPrefix ?? "xr-input";
   const pinchDistance = options.pinchDistance ?? 0.015;
   if (!Number.isFinite(pinchDistance) || pinchDistance <= 0) throw new RangeError("XR pinch distance must be a positive number of metres.");
@@ -311,65 +329,88 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const pointer = options.pointers === true ? {} : options.pointers || undefined;
   const handModel = options.handModels === true ? {} : options.handModels || undefined;
   const fallbackRadius = handModel?.fallbackJointRadius ?? 0.008;
+  const pointerLength = pointer?.length ?? 5;
+  if (pointer && (!Number.isFinite(pointerLength) || pointerLength <= 0)) throw new RangeError("XR pointer length must be a positive number of metres.");
 
   const slots: SlotState[] = [];
-  const rootIds: string[] = [];
   let disposed = false;
 
-  const hidden = (id: string, name: string, parent?: string): AuraRuntimeNodeHandle => {
-    const handle = add(group(name, []).runtime({ id }), parent ? { parent } : undefined);
-    handle.setVisible(false);
+  /**
+   * The node tree of one slot, every tracked node hidden.
+   *
+   * It is added with ONE `add` call, every node carries a runtime id, and the
+   * rig never keeps a node handle. The reason is a property of the node
+   * registry in an app whose scene has nothing to draw (the usual state of an
+   * XR app before its content loads): there, every `add` and `remove` replaces
+   * the app's scene, and the registry then creates NEW handles for all nodes.
+   * A handle kept from before still accepts `setPosition` and `setVisible`
+   * without error, but it no longer affects what is drawn. Transforms and
+   * visibility set through the current handle do survive the replacement.
+   * So the rig looks every node up by id each time it touches it: see `live`.
+   */
+  const slotTree = (index: number): AuraNodeBuilder<AuraSceneNode> => {
+    const base = `${prefix}/${index}`;
+    const gripChildren: AuraSceneNode[] = [];
+    if (controllerModel) {
+      const material = { color: controllerModel.color ?? "#2c2f36", roughness: 0.6 };
+      // A generic controller in grip space: the handle lies along the grip axis, the head and trigger sit in front (-Z).
+      gripChildren.push(
+        hiddenNode(primitives.cylinder({ name: `xr controller handle ${index}`, scale: [0.034, 0.1, 0.034], rotation: [Math.PI / 2, 0, 0], position: [0, 0, 0.03], castShadow: false, material })
+          .runtime({ id: `${base}/grip/model/handle` })),
+        hiddenNode(primitives.sphere({ name: `xr controller head ${index}`, scale: [0.05, 0.036, 0.05], position: [0, 0.01, -0.035], castShadow: false, material })
+          .runtime({ id: `${base}/grip/model/head` })),
+        hiddenNode(primitives.box({ name: `xr controller trigger ${index}`, scale: [0.012, 0.022, 0.02], position: [0, -0.016, -0.045], castShadow: false, material })
+          .runtime({ id: `${base}/grip/model/trigger` }))
+      );
+    }
+    const rayChildren: AuraSceneNode[] = [];
+    if (pointer) {
+      // A unit box spans -0.5 to 0.5: scaled to the length and moved half its length forward, it runs from the origin along -Z.
+      rayChildren.push(hiddenNode(primitives.box({
+        name: `xr pointer ${index}`, scale: [0.002, 0.002, pointerLength], position: [0, 0, -pointerLength / 2], castShadow: false, receiveShadow: false,
+        material: { color: pointer.color ?? "#ffffff", emissive: pointer.color ?? "#ffffff", emissiveIntensity: 1 }
+      }).runtime({ id: `${base}/target-ray/pointer` })));
+    }
+    const jointNodes = XR_HAND_JOINT_NAMES.map((name) => hiddenNode(group(`xr ${name} ${index}`, handModel ? [
+      hiddenNode(primitives.sphere({
+        name: `xr ${name} model ${index}`, scale: fallbackRadius * 2, castShadow: false,
+        material: { color: handModel.color ?? "#e8c4a8", roughness: 0.7 }
+      }).runtime({ id: `${base}/hand/${name}/model` }))
+    ] : []).runtime({ id: `${base}/hand/${name}` })));
+    // The slot root stays visible at the origin; it only groups the three tracked nodes.
+    return group(`xr input ${index}`, [
+      hiddenNode(group(`xr grip ${index}`, gripChildren).runtime({ id: `${base}/grip` })),
+      hiddenNode(group(`xr target ray ${index}`, rayChildren).runtime({ id: `${base}/target-ray` })),
+      hiddenNode(group(`xr hand ${index}`, jointNodes).runtime({ id: `${base}/hand` }))
+    ]).runtime({ id: base });
+  };
+
+  /**
+   * The registry's current handle for one of the slot's nodes. Looked up on
+   * every use and never cached: see `slotTree`. If the node is gone because
+   * the app replaced its scene (`app.setScene` drops every node that was
+   * added at runtime), the slot's tree is added again, hidden; the next frame
+   * sample restores its poses.
+   */
+  const live = (slot: SlotState, suffix: string): AuraRuntimeNodeHandle => {
+    const id = suffix ? `${slot.base}/${suffix}` : slot.base;
+    let handle = get(id);
+    if (!handle && !disposed) {
+      add(slotTree(slot.index));
+      slot.gripTracked = false;
+      slot.targetRayTracked = false;
+      slot.handTracked = false;
+      handle = get(id);
+    }
+    if (!handle) throw new Error(`XR input rig node "${id}" is not in the node registry.`);
     return handle;
   };
 
   const createSlot = (index: number): SlotState => {
     const base = `${prefix}/${index}`;
-    const grip = hidden(`${base}/grip`, `xr grip ${index}`);
-    const targetRay = hidden(`${base}/target-ray`, `xr target ray ${index}`);
-    const hand = hidden(`${base}/hand`, `xr hand ${index}`);
-    rootIds.push(grip.id, targetRay.id, hand.id);
-    const joints = new Map<AuraXRHandJointName, AuraRuntimeNodeHandle>();
-    const jointMeshes = new Map<AuraXRHandJointName, AuraRuntimeNodeHandle>();
-    for (const name of XR_HAND_JOINT_NAMES) {
-      const joint = hidden(`${base}/hand/${name}`, `xr ${name} ${index}`, hand.id);
-      joints.set(name, joint);
-      if (handModel) {
-        const mesh = add(primitives.sphere({
-          name: `xr ${name} model ${index}`, scale: fallbackRadius * 2, castShadow: false,
-          material: { color: handModel.color ?? "#e8c4a8", roughness: 0.7 }
-        }).runtime({ id: `${base}/hand/${name}/model` }), { parent: joint.id });
-        mesh.setVisible(false);
-        jointMeshes.set(name, mesh);
-      }
-    }
-    const gripExtras: AuraRuntimeNodeHandle[] = [];
-    if (controllerModel) {
-      const material = { color: controllerModel.color ?? "#2c2f36", roughness: 0.6 };
-      // A generic controller in grip space: the handle lies along the grip axis, the head and trigger sit in front (-Z).
-      gripExtras.push(
-        add(primitives.cylinder({ name: `xr controller handle ${index}`, scale: [0.034, 0.1, 0.034], rotation: [Math.PI / 2, 0, 0], position: [0, 0, 0.03], castShadow: false, material })
-          .runtime({ id: `${base}/grip/model/handle` }), { parent: grip.id }),
-        add(primitives.sphere({ name: `xr controller head ${index}`, scale: [0.05, 0.036, 0.05], position: [0, 0.01, -0.035], castShadow: false, material })
-          .runtime({ id: `${base}/grip/model/head` }), { parent: grip.id }),
-        add(primitives.box({ name: `xr controller trigger ${index}`, scale: [0.012, 0.022, 0.02], position: [0, -0.016, -0.045], castShadow: false, material })
-          .runtime({ id: `${base}/grip/model/trigger` }), { parent: grip.id })
-      );
-      for (const extra of gripExtras) extra.setVisible(false);
-    }
-    const rayExtras: AuraRuntimeNodeHandle[] = [];
-    if (pointer) {
-      const length = pointer.length ?? 5;
-      if (!Number.isFinite(length) || length <= 0) throw new RangeError("XR pointer length must be a positive number of metres.");
-      // A unit box spans -0.5 to 0.5: scaled to `length` and moved half its length forward, it runs from the origin along -Z.
-      const ray = add(primitives.box({
-        name: `xr pointer ${index}`, scale: [0.002, 0.002, length], position: [0, 0, -length / 2], castShadow: false, receiveShadow: false,
-        material: { color: pointer.color ?? "#ffffff", emissive: pointer.color ?? "#ffffff", emissiveIntensity: 1 }
-      }).runtime({ id: `${base}/target-ray/pointer` }), { parent: targetRay.id });
-      ray.setVisible(false);
-      rayExtras.push(ray);
-    }
+    add(slotTree(index));
     const state: SlotState = {
-      index, grip, targetRay, hand, joints, jointRadii: new Map(), jointMeshes, gripExtras, rayExtras, listeners: new Map(),
+      index, base, jointRadii: new Map(), listeners: new Map(),
       sourceId: undefined, handedness: "none", controller: undefined,
       gripTracked: false, targetRayTracked: false, handTracked: false, pinching: false,
       api: undefined as unknown as AuraXRInputSlot
@@ -379,15 +420,16 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       get connected() { return state.sourceId !== undefined; },
       get handedness() { return state.handedness; },
       get controller() { return state.controller; },
-      grip, targetRay, hand,
+      get grip() { return live(state, "grip"); },
+      get targetRay() { return live(state, "target-ray"); },
+      get hand() { return live(state, "hand"); },
       get gripTracked() { return state.gripTracked; },
       get targetRayTracked() { return state.targetRayTracked; },
       get handTracked() { return state.handTracked; },
       get pinching() { return state.pinching; },
       joint(name) {
-        const joint = joints.get(name);
-        if (!joint) throw new RangeError(`Unknown XR hand joint "${String(name)}".`);
-        return joint;
+        if (!XR_HAND_JOINT_NAMES.includes(name)) throw new RangeError(`Unknown XR hand joint "${String(name)}".`);
+        return live(state, `hand/${name}`);
       },
       jointRadius(name) { return state.jointRadii.get(name) ?? 0; },
       on(event, listener) {
@@ -418,15 +460,28 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     }
   };
 
-  const show = (handles: readonly AuraRuntimeNodeHandle[], visible: boolean): void => {
-    for (const handle of handles) if (handle.visible !== visible) handle.setVisible(visible);
+  const show = (slot: SlotState, suffix: string, visible: boolean): void => {
+    const handle = live(slot, suffix);
+    if (handle.visible !== visible) handle.setVisible(visible);
+  };
+  const showGrip = (slot: SlotState, visible: boolean): void => {
+    show(slot, "grip", visible);
+    if (controllerModel) for (const part of CONTROLLER_PARTS) show(slot, `grip/model/${part}`, visible);
+  };
+  const showTargetRay = (slot: SlotState, visible: boolean): void => {
+    show(slot, "target-ray", visible);
+    if (pointer) show(slot, "target-ray/pointer", visible);
+  };
+  const showJoint = (slot: SlotState, name: AuraXRHandJointName, visible: boolean): void => {
+    show(slot, `hand/${name}`, visible);
+    if (handModel) show(slot, `hand/${name}/model`, visible);
   };
 
-  /** Write a rigid pose given as a column-major 4x4 matrix onto a node. Returns false when the matrix is unusable. */
-  const applyMatrix = (handle: AuraRuntimeNodeHandle, matrix: readonly number[] | null): boolean => {
+  /** Write a rigid pose given as a column-major 4x4 matrix onto a node. Returns false when there is no pose. */
+  const applyMatrix = (slot: SlotState, suffix: string, matrix: readonly number[] | null): boolean => {
     if (!matrix) return false;
     const rotation = quaternionToEulerZYX(quaternionFromRotationMatrix(matrix));
-    handle.setTransform({ position: [matrix[12]!, matrix[13]!, matrix[14]!], rotation });
+    live(slot, suffix).setTransform({ position: [matrix[12]!, matrix[13]!, matrix[14]!], rotation });
     return true;
   };
 
@@ -434,7 +489,10 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     slot.gripTracked = false;
     slot.targetRayTracked = false;
     slot.handTracked = false;
-    show([slot.grip, slot.targetRay, slot.hand, ...slot.gripExtras, ...slot.rayExtras, ...slot.joints.values(), ...slot.jointMeshes.values()], false);
+    showGrip(slot, false);
+    showTargetRay(slot, false);
+    show(slot, "hand", false);
+    for (const name of XR_HAND_JOINT_NAMES) showJoint(slot, name, false);
   };
 
   const disconnect = (slot: SlotState): void => {
@@ -451,27 +509,22 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const updateHand = (slot: SlotState, hand: WebXRHandSample | undefined): void => {
     const tracked = hand !== undefined && hand.tracked;
     slot.handTracked = tracked;
-    show([slot.hand], tracked);
+    show(slot, "hand", tracked);
     for (const name of XR_HAND_JOINT_NAMES) {
-      const node = slot.joints.get(name)!;
-      const mesh = slot.jointMeshes.get(name);
       const sample = tracked ? hand.joints[name] : undefined;
       if (!sample || !sample.position) {
-        show(mesh ? [node, mesh] : [node], false);
+        showJoint(slot, name, false);
         slot.jointRadii.delete(name);
         continue;
       }
-      node.setTransform({
+      live(slot, `hand/${name}`).setTransform({
         position: sample.position,
         ...(sample.orientation ? { rotation: quaternionToEulerZYX(normalizedQuaternion(sample.orientation)) } : {})
       });
       slot.jointRadii.set(name, sample.radius);
-      show([node], true);
-      if (mesh) {
-        // A unit sphere has radius 0.5, so a scale of two radii gives the joint's size.
-        mesh.setScale((sample.radius > 0 ? sample.radius : fallbackRadius) * 2);
-        show([mesh], true);
-      }
+      // A unit sphere has radius 0.5, so a scale of two radii gives the joint's size.
+      if (handModel) live(slot, `hand/${name}/model`).setScale((sample.radius > 0 ? sample.radius : fallbackRadius) * 2);
+      showJoint(slot, name, true);
     }
     const thumb = tracked ? hand.joints["thumb-tip"]?.position : undefined;
     const index = tracked ? hand.joints["index-finger-tip"]?.position : undefined;
@@ -490,8 +543,10 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     if (disposed) return;
     const hands = new Map<number, WebXRHandSample>();
     for (const hand of sample.hands) hands.set(hand.id, hand);
+    // Create any missing slots before posing the others: adding a slot can replace the scene.
+    if (sample.controllers.length > 0) ensureSlot(sample.controllers.length - 1);
     sample.controllers.forEach((controller, index) => {
-      const slot = ensureSlot(index);
+      const slot = slots[index]!;
       // The same slot index can be handed to a different source, for example when hands replace controllers.
       if (slot.sourceId !== undefined && slot.sourceId !== controller.id) disconnect(slot);
       const connecting = slot.sourceId === undefined;
@@ -499,10 +554,10 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       slot.handedness = controller.handedness;
       slot.controller = controller;
       if (connecting) emit(slot, "connected");
-      slot.gripTracked = applyMatrix(slot.grip, controller.gripMatrix);
-      show([slot.grip, ...slot.gripExtras], slot.gripTracked);
-      slot.targetRayTracked = applyMatrix(slot.targetRay, controller.targetRayMatrix);
-      show([slot.targetRay, ...slot.rayExtras], slot.targetRayTracked);
+      slot.gripTracked = applyMatrix(slot, "grip", controller.gripMatrix);
+      showGrip(slot, slot.gripTracked);
+      slot.targetRayTracked = applyMatrix(slot, "target-ray", controller.targetRayMatrix);
+      showTargetRay(slot, slot.targetRayTracked);
       updateHand(slot, hands.get(controller.id));
     });
     for (let index = sample.controllers.length; index < slots.length; index += 1) disconnect(slots[index]!);
@@ -545,9 +600,11 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       clear();
       disposed = true;
       for (const remove of removers) remove();
-      for (const slot of slots) slot.listeners.clear();
-      // Removing a root also removes everything parented under it.
-      for (const id of rootIds) registry.remove?.(id);
+      // Removing a slot's root also removes everything under it, including nodes the app parented to its grip.
+      for (const slot of slots) {
+        slot.listeners.clear();
+        registry.remove?.(slot.base);
+      }
       slots.length = 0;
     }
   };
