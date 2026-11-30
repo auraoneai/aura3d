@@ -7,6 +7,11 @@
  * `key baseline → value` diff block ready to paste into an agent or commit back to source.
  */
 
+/**
+ * A slider entry of a tune schema. `value` is the authored default (the baseline), `min` and `max` are the inclusive
+ * range, and `step` (greater than 0) is the increment every value snaps to, counted from `min`. `label` replaces the
+ * key as the row caption. An entry with a non-finite number, `step <= 0` or `min > max` is left out of the overlay.
+ */
 export interface AuraTuneNumberSpec {
   readonly value: number;
   readonly min: number;
@@ -15,15 +20,29 @@ export interface AuraTuneNumberSpec {
   readonly label?: string;
 }
 
+/**
+ * A switch entry of a tune schema, drawn as one button per option. `value` is the authored default and must be one of
+ * `options`; an entry with fewer than two options or a `value` outside them is left out of the overlay. `label`
+ * replaces the key as the row caption.
+ */
 export interface AuraTuneChoiceSpec<V extends string = string> {
   readonly value: V;
   readonly options: readonly V[];
   readonly label?: string;
 }
 
+/** One entry of a tune schema: a number slider or a choice switch. */
 export type AuraTuneSpec = AuraTuneNumberSpec | AuraTuneChoiceSpec;
+/**
+ * The schema passed to `createAuraTuneOverlay`: one entry per tunable constant. The keys are the names you read from
+ * `overlay.values`, and the insertion order is the order of the rows in the panel.
+ */
 export type AuraTuneSchema = Readonly<Record<string, AuraTuneSpec>>;
 
+/**
+ * The value object derived from a schema: `number` for each slider entry and the option union for each choice entry.
+ * It is the type of `overlay.values` and `overlay.baseline`.
+ */
 export type AuraTuneValues<S extends AuraTuneSchema> = {
   [K in keyof S]: S[K] extends AuraTuneChoiceSpec<infer V>
     ? V
@@ -32,6 +51,11 @@ export type AuraTuneValues<S extends AuraTuneSchema> = {
       : never;
 };
 
+/**
+ * What `onChange` receives, and the `detail` of the `aura:tune` event, each time one key changes: the overlay `id`,
+ * the changed `key`, its new `value`, its authored `baseline`, and `values`, the same live object as
+ * `overlay.values`.
+ */
 export interface AuraTuneChangeEvent<S extends AuraTuneSchema = AuraTuneSchema, K extends keyof S & string = keyof S & string> {
   readonly id: string;
   readonly key: K;
@@ -40,16 +64,27 @@ export interface AuraTuneChangeEvent<S extends AuraTuneSchema = AuraTuneSchema, 
   readonly values: Readonly<AuraTuneValues<S>>;
 }
 
+/**
+ * The part of the Web Storage API the overlay uses to keep saved overrides. `localStorage` fits; pass your own object
+ * to store them elsewhere or to test. `removeItem` is called when no override remains; without it the last saved
+ * entry stays in the store.
+ */
 export interface AuraTuneStorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem?(key: string): void;
 }
 
+/** The part of `navigator.clipboard` that `save()` uses to copy the diff block. */
 export interface AuraTuneClipboardLike {
   writeText(text: string): Promise<void>;
 }
 
+/**
+ * Options of `createAuraTuneOverlay`. Only `id` and `schema` are required; every browser dependency (host element,
+ * storage, clipboard, URL search string, event target) can be replaced or set to `null`, which is how the overlay
+ * runs in tests and outside a browser.
+ */
 export interface AuraTuneOverlayOptions<S extends AuraTuneSchema> {
   /** Stable game/scene identifier used for storage (`aura3d:tune:<id>`) and the exported diff header. */
   readonly id: string;
@@ -75,8 +110,14 @@ export interface AuraTuneOverlayOptions<S extends AuraTuneSchema> {
   readonly hideHint?: boolean;
 }
 
+/**
+ * The handle returned by `createAuraTuneOverlay`. Read `values` wherever the game uses the tuned constants, and call
+ * `dispose()` when the scene goes away to remove the panel, the hint and the key listener.
+ */
 export interface AuraTuneOverlay<S extends AuraTuneSchema = AuraTuneSchema> {
+  /** The trimmed `id` option, or `"scene"` when that was empty. */
   readonly id: string;
+  /** The storage key of the saved overrides: `aura3d:tune:<id>`. */
   readonly storageKey: string;
   /** Live current values (updated in place as controls move). */
   readonly values: Readonly<AuraTuneValues<S>>;
@@ -84,9 +125,16 @@ export interface AuraTuneOverlay<S extends AuraTuneSchema = AuraTuneSchema> {
   readonly baseline: Readonly<AuraTuneValues<S>>;
   /** Panel root element when mounted in a DOM host, else `null`. */
   readonly element: HTMLElement | null;
+  /** Whether the panel is currently shown. */
   readonly isOpen: boolean;
+  /**
+   * Shows the panel, building its DOM on first use. Does nothing after `dispose()`. Without a host there is no panel
+   * and only `isOpen` changes.
+   */
   open(): void;
+  /** Hides the panel and shows the corner hint again. Values are kept. */
   close(): void;
+  /** Flips the panel, or forces it open (`true`) or closed (`false`). Returns the resulting open state. */
   toggle(force?: boolean): boolean;
   /** Programmatically set one key (snapped/validated against the schema). Returns `true` when accepted. */
   set<K extends keyof S & string>(key: K, value: AuraTuneValues<S>[K]): boolean;
@@ -96,6 +144,7 @@ export interface AuraTuneOverlay<S extends AuraTuneSchema = AuraTuneSchema> {
   reset(options?: { readonly toBaseline?: boolean }): void;
   /** Multi-line agent-pastable diff block (`""` when every value matches its authored baseline). */
   diffBlock(): string;
+  /** Removes the panel, the hint and the window key listener. `values` stays readable afterwards. */
   dispose(): void;
 }
 
@@ -176,6 +225,29 @@ function defaultClipboard(): AuraTuneClipboardLike | null {
   return null;
 }
 
+/**
+ * Builds a dev-only tuning panel from a schema: a range slider per number entry and a button row per choice entry.
+ * Game code reads `overlay.values`, which changes in place as controls move. At creation it reads saved overrides
+ * from storage and applies each one only while its recorded baseline still equals the schema `value`, so editing the
+ * constant in source drops the stale override, and the stored entry is rewritten without it. Unless hidden, a corner
+ * hint is added to the host, and the window is listened to for the toggle key until `dispose()`; the panel DOM is
+ * built on first open.
+ *
+ * @example
+ * import { createAuraTuneOverlay } from "@aura3d/engine/devtools";
+ *
+ * const tune = createAuraTuneOverlay({
+ *   id: "drift-kart",
+ *   schema: {
+ *     gravity: { value: -24, min: -40, max: -5, step: 0.5 },
+ *     camera: { value: "chase", options: ["chase", "orbit", "hood"] }
+ *   },
+ *   onChange: (event) => console.log(event.key, event.baseline, "->", event.value)
+ * });
+ * tune.set("gravity", -27.24); // snaps to the 0.5 step: tune.values.gravity is now -27
+ * const gravity: number = tune.values.gravity;
+ * console.log(gravity, tune.diffBlock()); // "Tuned in Aura3D: drift-kart\ngravity -24 → -27"
+ */
 export function createAuraTuneOverlay<S extends AuraTuneSchema>(options: AuraTuneOverlayOptions<S>): AuraTuneOverlay<S> {
   const id = options.id.trim() || "scene";
   const storageKey = `aura3d:tune:${id}`;
