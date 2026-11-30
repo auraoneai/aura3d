@@ -21,7 +21,15 @@ import { AuraWorkerError } from "./workerError.js";
 
 export { AuraWorkerError } from "./workerError.js";
 
+/**
+ * Options of `createWorkerRenderer`. `canvas`, `worker` and `scene` are required. The canvas is transferred to the
+ * worker and the worker belongs to the returned handle, which terminates it on dispose.
+ */
 export interface AuraWorkerRendererOptions {
+  /**
+   * The canvas to render into. Control passes to the worker, so the page can no longer get a context from it or pass
+   * it to another renderer.
+   */
   readonly canvas: HTMLCanvasElement | OffscreenCanvas;
   /** A dedicated module worker whose entry calls installWorkerRenderer. Ownership passes to this handle. */
   readonly worker: AuraWorkerHostEndpoint;
@@ -33,24 +41,36 @@ export interface AuraWorkerRendererOptions {
    * handles receive worker-local IDs; repeated references share one handle.
    * At most 32 MiB of texture snapshots may be in flight per worker handle. */
   readonly sceneTransfer?: Transferable[];
+  /** Renderer options, as in `createAuraApp({ renderer })`. */
   readonly renderer?: AuraCreateAppRendererOptions;
   /** Quality-rebuild flags and animation mixer the worker renderer resolves (the host app's options). */
   readonly flags?: AuraWorkerRenderFlags;
   /** Asset/decoder options, including an explicit same-origin codec base when supplied. */
   readonly assets?: AuraAssetsOption;
+  /** Initial size. Default: `measureSize()` when given, otherwise measured from the canvas. */
   readonly size?: OffscreenCanvasSize;
+  /** Whether the worker starts its own frame loop. Default true. Pass `false` to drive frames with `step`. */
   readonly autoStart?: boolean;
   readonly resize?: boolean;
+  /** Called to measure the canvas when `size` is not given. */
   readonly measureSize?: () => OffscreenCanvasSize;
   /** Install resize, pointer, keyboard and page-visibility forwarding for an HTML canvas. Default true. */
   readonly bridgeEvents?: boolean;
+  /** Called when the worker's graphics device is lost or restored. */
   readonly onDevice?: (state: "lost" | "restored") => void;
+  /** Called when the worker reports the backend it is using. */
   readonly onBackend?: (backend: AuraBackend) => void;
   /** @internal Prepare a host-owned mirror before a worker-local replacement commits. */
   readonly prepareLocalScene?: (scene: AuraSceneSnapshot, revision: number, backend: AuraBackend, textures: ReadonlySet<TextureHandle>) => () => void;
+  /** Called on the page after each frame the worker's own loop presents. */
   readonly onFrame?: (frame: AuraWorkerFrameResult) => void;
   readonly onCaptureFrame?: (frame: AuraWorkerFrameResult) => void;
+  /**
+   * Called for a worker failure that no pending request receives, for example an error in the worker's own frame
+   * loop.
+   */
   readonly onError?: (error: AuraWorkerError) => void;
+  /** Called on the page with a copy of each input passed to `setInput`, before it is sent. */
   readonly onInput?: (input: AuraWorkerInput) => void;
   /** 5.4: asset progress of the worker renderer (the `createAuraApp` `onAssetProgress` event, sanitized in the worker). */
   readonly onAssetProgress?: (event: AuraAssetProgressEvent) => void;
@@ -62,29 +82,61 @@ export interface AuraWorkerRendererOptions {
   readonly disposeTimeoutMs?: number;
 }
 
+/**
+ * The page-side handle of a renderer running in a worker, returned by `createWorkerRenderer`. Every method posts a
+ * request and resolves when the worker answers; a rejection is an `AuraWorkerError` whose `severity` says whether the
+ * handle is still usable. At most 128 requests may be waiting at once. Call `dispose()` when done.
+ */
 export interface AuraWorkerRenderer {
+  /**
+   * Resolves when the worker has mounted the initial scene. Rejects when that fails, and the handle is then closed.
+   */
   readonly ready: Promise<void>;
+  /** The backend the worker reported last, or `undefined` before it has reported one and after disposal. */
   readonly backend: AuraBackend | undefined;
+  /**
+   * Replaces the scene in the worker. Resolves once the worker has answered the request. A value that is not a scene
+   * snapshot, or one that cannot be cloned, rejects with a recoverable error before anything is sent, so the previous
+   * scene stays in place. `signal` cancels the request; `transfer` lists buffers to move to the worker.
+   */
   setScene(scene: AuraSceneSnapshot, options?: {
     readonly signal?: AbortSignal;
     readonly transfer?: Transferable[];
     /** @internal Root scene revision synchronization. */
     readonly onCommit?: (revision: number | undefined) => void;
   }): Promise<void>;
+  /** Sends an input state to the worker for its next frame. */
   setInput(input: AuraWorkerInput): Promise<void>;
+  /**
+   * Sends pointer and key events the page-side bridge has collected and not yet delivered. Resolves at once when the
+   * bridge is not installed.
+   */
   flushInput(): Promise<void>;
   /**
    * K1: send batched node/camera changes; they apply between worker frames. Optional in the type (added in 5.3.0, a
    * minor release: existing implementations of this interface stay valid); every renderer the engine creates has it.
    */
   patch?(ops: readonly AuraWorkerNodePatchOp[]): Promise<void>;
+  /**
+   * Tells the worker the canvas size changed. Rejects with a `RangeError` for a size that is not positive and finite
+   * or that exceeds the backing-store limits.
+   */
   resize(size: OffscreenCanvasSize): Promise<void>;
+  /** Tells the worker whether the page is visible. */
   setVisible(visible: boolean): Promise<void>;
+  /** Pauses the worker's own frame loop. */
   pause(): Promise<void>;
+  /** Resumes the worker's own frame loop. */
   resume(): Promise<void>;
   /** Recreate the renderer and its scene resources after device loss. */
   recover(): Promise<void>;
+  /**
+   * Renders one frame now. `deltaSeconds` is the time step in seconds and must be finite and not negative; `time`
+   * optionally sets the frame time in milliseconds, which otherwise advances by the step. Resolves with the frame
+   * result.
+   */
   step(deltaSeconds: number, time?: number): Promise<AuraWorkerFrameResult>;
+  /** Captures the worker's canvas and resolves with a PNG data URL and its pixel size. */
   screenshotAsync(): Promise<AuraScreenshot>;
   /**
    * Request teardown and terminate the worker. Resolves only after the worker
@@ -94,10 +146,23 @@ export interface AuraWorkerRenderer {
    * `dispose-timeout`. Repeated calls share the same pending or settled result.
    */
   dispose(): Promise<void>;
+  /**
+   * Like `dispose()`, and also rejects when a cleanup step on the page failed, such as removing a listener or
+   * terminating the worker.
+   */
   disposeStrict(): Promise<void>;
 }
 
-/** A pre-transfer capability check; an unsupported canvas can still be used by a fallback. */
+/**
+ * A pre-transfer capability check; an unsupported canvas can still be used by a fallback.
+ *
+ * @example
+ * import { supportsWorkerRendering } from "@aura3d/engine/worker";
+ *
+ * const canvas = document.querySelector("canvas")!;
+ * if (supportsWorkerRendering(canvas)) console.log("this canvas can be handed to a render worker");
+ * else console.log("render on the main thread with createAuraApp");
+ */
 export function supportsWorkerRendering(canvas: HTMLCanvasElement | OffscreenCanvas): boolean {
   if (!canvas || typeof canvas !== "object") return false;
   if (typeof (canvas as HTMLCanvasElement).transferControlToOffscreen === "function") return true;
@@ -118,12 +183,37 @@ export function readWorkerCanvasCssSize(canvas: object): { readonly width: numbe
   return workerCanvasCssSizes.get(canvas);
 }
 
-/** Raw direct-module URL; bundled applications should use createWorkerRendererWorker instead. */
+/**
+ * Raw direct-module URL; bundled applications should use createWorkerRendererWorker instead.
+ *
+ * @example
+ * import { workerRendererUrl } from "@aura3d/engine/worker";
+ *
+ * // Without a bundler: start the packaged worker straight from its module URL.
+ * const worker = new Worker(workerRendererUrl(), { type: "module" });
+ * worker.addEventListener("error", (event) => console.error("render worker failed to start", event.message));
+ */
 export function workerRendererUrl(): URL {
   return new URL("./render.worker.js", import.meta.url);
 }
 
-/** Choose the explicit fallback before transferring ownership. */
+/**
+ * Choose the explicit fallback before transferring ownership.
+ *
+ * @example
+ * import { createAuraApp, scene } from "@aura3d/engine";
+ * import { createWorkerRendererOrFallback, createWorkerRendererWorker } from "@aura3d/engine/worker";
+ *
+ * const canvas = document.querySelector("canvas")!;
+ * const content = scene();
+ * const result = createWorkerRendererOrFallback(
+ *   { canvas, worker: createWorkerRendererWorker(), scene: content.toJSON() },
+ *   () => createAuraApp(canvas, { scene: content })
+ * );
+ * // On the fallback path the worker passed in has already been terminated.
+ * if (result.kind === "worker") await result.renderer.ready;
+ * console.log("rendering with", result.kind);
+ */
 export function createWorkerRendererOrFallback<T>(options: AuraWorkerRendererOptions, fallback: () => T): { readonly kind: "worker"; readonly renderer: AuraWorkerRenderer } | { readonly kind: "fallback"; readonly renderer: T } {
   if (!supportsWorkerRendering(options.canvas)) {
     options.worker.terminate();
@@ -132,6 +222,30 @@ export function createWorkerRendererOrFallback<T>(options: AuraWorkerRendererOpt
   return { kind: "worker", renderer: createWorkerRenderer(options) };
 }
 
+/**
+ * Hands a canvas to a render worker and returns the page-side handle. Before transferring anything it validates the
+ * worker, the scene and the size, and throws an `AuraWorkerError` (`"unsupported"`, `"already-transferred"`,
+ * `"invalid-worker"`, `"invalid-transfer"`) or a `RangeError` for a bad size or `disposeTimeoutMs`. It then transfers
+ * the canvas, which cannot be undone, sends the initial scene and, for an HTML canvas, forwards resize, pointer,
+ * keyboard, focus-loss and page-visibility events unless `bridgeEvents` is `false`. Await `renderer.ready` before
+ * relying on a frame.
+ *
+ * @example
+ * import { scene } from "@aura3d/engine";
+ * import { createWorkerRenderer, createWorkerRendererWorker } from "@aura3d/engine/worker";
+ *
+ * const renderer = createWorkerRenderer({
+ *   canvas: document.querySelector("canvas")!,
+ *   worker: createWorkerRendererWorker(),
+ *   scene: scene().toJSON(),
+ *   autoStart: false,
+ *   onError: (error) => console.error(error.code, error.message)
+ * });
+ * await renderer.ready;
+ * const frame = await renderer.step(1 / 60);
+ * console.log(frame.backend, frame.drawCalls, `${frame.width}x${frame.height}`);
+ * await renderer.dispose();
+ */
 export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWorkerRenderer {
   const { canvas, worker } = options;
   if (!supportsWorkerRendering(canvas)) throw new AuraWorkerError("OffscreenCanvas transfer is unavailable; use a main-thread renderer.", "unsupported");
@@ -526,6 +640,10 @@ export function createWorkerRenderer(options: AuraWorkerRendererOptions): AuraWo
   return api;
 }
 
+/**
+ * What a custom renderer factory receives when the worker mounts a scene: the asset options of the worker's owner,
+ * and the request's abort signal and security context to apply to any asset it loads.
+ */
 export interface AuraWorkerRendererMountContext {
   /** A snapshot of the worker owner's asset configuration. */
   readonly assets?: AuraAssetsOption;
@@ -535,6 +653,11 @@ export interface AuraWorkerRendererMountContext {
 
 type WorkerRendererFactory = (canvas: OffscreenCanvas, scene: AuraSceneSnapshot, options: AuraCreateAppRendererOptions | undefined, signal: AbortSignal, context?: AuraWorkerRendererMountContext) => Promise<WebGLSceneRenderer>;
 
+/**
+ * Options of `installWorkerRenderer`, used inside the worker: a custom renderer factory and a per-frame callback.
+ * Both are optional; the default compiles Aura3D scenes. Returning the scene it was given, or nothing, from `onFrame`
+ * keeps the current scene.
+ */
 export interface AuraWorkerRuntimeOptions {
   /**
    * Override for custom devices or browser-shaped source tests. The default
@@ -550,7 +673,23 @@ type WorkerRequestWithoutId = AuraWorkerRequest extends infer Request
   ? Request extends { id: number } ? Omit<Request, "id"> : never
   : never;
 
-/** Install a single renderer owner in a dedicated worker. Call the returned function to dispose the endpoint. */
+/**
+ * Install a single renderer owner in a dedicated worker. Call the returned function to dispose the endpoint.
+ *
+ * @example
+ * import { installWorkerRenderer } from "@aura3d/engine/worker";
+ * import type { AuraWorkerEndpoint, AuraWorkerRequest, AuraWorkerResponse } from "@aura3d/engine/worker";
+ *
+ * // The entry file of your own render worker. The page passes this worker to createWorkerRenderer.
+ * const endpoint = globalThis as unknown as AuraWorkerEndpoint<AuraWorkerRequest, AuraWorkerResponse>;
+ * const stop = installWorkerRenderer(endpoint, {
+ *   onFrame: (frame, current) => {
+ *     if (frame.input?.keys.includes("Space")) console.log("space is down at", frame.time);
+ *     return current;
+ *   }
+ * });
+ * export { stop };
+ */
 export function installWorkerRenderer(endpoint: AuraWorkerEndpoint<AuraWorkerRequest, AuraWorkerResponse>, options: AuraWorkerRuntimeOptions = {}): () => Promise<void> {
   let canvas: OffscreenCanvas | undefined;
   let scene: AuraSceneSnapshot | undefined;

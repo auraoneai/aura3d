@@ -135,6 +135,11 @@ export function configureCanvas(
   canvas.height = keepAuthoredSize ? canvas.height : height;
 }
 
+/**
+ * The size of a canvas as measured by the page that owns it: width and height in CSS pixels and the device pixel
+ * ratio. The worker multiplies them to get the backing-store size, which must stay within 16384 pixels per axis and
+ * 33,554,432 pixels in total. All three numbers must be finite and above 0.
+ */
 export interface OffscreenCanvasSize {
   /** CSS pixels measured by the canvas owner. */
   readonly width: number;
