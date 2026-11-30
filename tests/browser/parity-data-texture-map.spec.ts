@@ -18,6 +18,7 @@ test.use({
   }
 });
 
+interface FitResult { readonly fit: string; readonly repeat?: readonly number[]; readonly offset?: readonly number[]; readonly pixels?: readonly (readonly number[])[]; readonly errors?: readonly string[]; readonly failure?: string }
 interface CaseResult { readonly id: string; readonly backend: string; readonly format?: string; readonly linear: readonly number[]; readonly pixel?: readonly number[]; readonly errors?: readonly string[]; readonly failure?: string }
 const srgb = (linear: number): number => Math.round(255 * (linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055));
 
@@ -26,7 +27,7 @@ async function run(page: Page, origin: string, backend: "webgl2" | "webgpu"): Pr
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto(`${origin}/tests/browser/parity-data-texture-map-harness.html?backend=${backend}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => (window as unknown as { __PARITY_S11_DATA_MAP__?: unknown }).__PARITY_S11_DATA_MAP__ !== undefined, undefined, { timeout: 240_000 });
-  const result = await page.evaluate(() => (window as unknown as { __PARITY_S11_DATA_MAP__: { status: string; error?: string; cases: CaseResult[] } }).__PARITY_S11_DATA_MAP__);
+  const result = await page.evaluate(() => (window as unknown as { __PARITY_S11_DATA_MAP__: { status: string; error?: string; cases: CaseResult[]; fits: FitResult[]; dataUrl: { prefix: string; size: number[]; pixels: number[] } } }).__PARITY_S11_DATA_MAP__);
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   const out = process.env.PARITY_S11_OUT;
@@ -42,6 +43,23 @@ async function run(page: Page, origin: string, backend: "webgl2" | "webgpu"): Pr
     const wanted = [...entry.linear.map(srgb), 255];
     wanted.forEach((value, channel) => expect(Math.abs(entry.pixel![channel]! - value), `${label}: channel ${channel} of [${entry.pixel!.join(", ")}] should be ${value}`).toBeLessThanOrEqual(3));
   }
+
+  // texture.cover: a 4 x 1 strip (red, green, blue, white) on a square quad. Stretched, the quad's outer eighths show
+  // the outer texels (red and white). Fitted with cover, only the middle quarter of the strip is shown (green and blue).
+  const fit = (name: string): FitResult => {
+    const entry = result.fits.find((candidate) => candidate.fit === name)!;
+    expect(entry.failure ?? "", `${backend} ${name}: the case must mount and draw`).toBe("");
+    expect(entry.errors, `${backend} ${name}: renderer errors`).toEqual([]);
+    return entry;
+  };
+  const colours = (entry: FitResult): string[] => entry.pixels!.map((pixel) => pixel.slice(0, 3).join(",")).sort();
+  expect(colours(fit("fill")), `${backend}: a stretched strip shows its outer texels`).toEqual(["255,0,0", "255,255,255"]);
+  expect([fit("cover").repeat, fit("cover").offset], `${backend}: cover of a 4:1 image on a square`).toEqual([[0.25, 1], [0.375, 0]]);
+  expect(colours(fit("cover")), `${backend}: cover crops to the middle of the strip`).toEqual(["0,0,255", "0,255,0"]);
+
+  // texture.toDataURL: a PNG data URL that decodes back to the same pixels.
+  expect(result.dataUrl.prefix, "data URL type").toBe("data:image/png;base64,");
+  expect([result.dataUrl.size, result.dataUrl.pixels], "data URL decodes to the source pixels").toEqual([[2, 1], [255, 0, 0, 255, 0, 0, 255, 255]]);
 }
 
 test.describe("r187 parity s11: data textures as material maps", () => {

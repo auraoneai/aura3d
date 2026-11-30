@@ -30,6 +30,58 @@ const CASES = [
   { id: "r11f_g11f_b10f", linear: [0.5, 0.25, 0.75], make: () => texture.data({ width: 4, height: 4, format: "r11f_g11f_b10f", data: fill(new Uint32Array(16), [packR11G11B10F(0.5, 0.25, 0.75)]) }) }
 ] as const;
 
+/** Colour at a horizontal position across the quad (0 = its left edge, 1 = its right edge), on the middle row. */
+async function across(app: { screenshotAsync(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }, positions: readonly number[]): Promise<Rgba[]> {
+  const shot = await app.screenshotAsync();
+  const image = new Image();
+  image.src = shot.dataUrl;
+  await image.decode();
+  const copy = document.createElement("canvas");
+  copy.width = shot.width;
+  copy.height = shot.height;
+  const context = copy.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("2D context is required to read the presented frame");
+  context.drawImage(image, 0, 0);
+  // The quad is 1.6 units wide in a view 2 units wide: it spans 10% to 90% of the frame.
+  return positions.map((position) => {
+    const pixel = context.getImageData(Math.round((0.1 + 0.8 * position) * (shot.width - 1)), shot.height >> 1, 1, 1).data;
+    return [pixel[0]!, pixel[1]!, pixel[2]!, pixel[3]!] as const;
+  });
+}
+
+/** A 4 x 1 image (red, green, blue, white) on a square quad: stretched, then fitted with `texture.cover`. */
+async function fitCase(fit: "fill" | "cover"): Promise<Record<string, unknown>> {
+  const stage = document.createElement("canvas");
+  stage.width = stage.height = 64;
+  Object.assign(stage.style, { width: "64px", height: "64px", display: "block" });
+  document.body.append(stage);
+  const strip = texture.data({ width: 4, height: 1, data: new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]) });
+  strip.minFilter = "nearest";
+  strip.magFilter = "nearest";
+  if (fit === "cover") texture.cover(strip, 1);
+  const app = createAuraApp(stage, {
+    scene: scene()
+      .background("#000000")
+      .camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1, near: 0.1, far: 20 }))
+      .add(primitives.plane({ name: "quad", size: [1.6, 1, 1.6], material: material.pbr({ color: "#ffffff", unlit: true, texture: strip }) }).rotate(Math.PI / 2, 0, 0)),
+    autoStart: false, pixelRatio: 1, resize: false, preserveDrawingBuffer: true,
+    renderer: {
+      qualityProfile: "production",
+      ...(requested === "webgpu" ? { backend: "webgpu" as const, allowFallback: false } : {}),
+      output: { toneMapping: "none", exposure: 1, dither: false }
+    }
+  });
+  try {
+    await app.ready();
+    for (let frame = 0; frame < 3; frame += 1) await app.stepAsync(1 / 60);
+    return { fit, repeat: strip.repeat, offset: strip.offset, pixels: await across(app, [0.125, 0.875]), errors: [...app.diagnostics().errors] };
+  } finally {
+    await app.disposeAsync();
+    strip.dispose();
+    stage.remove();
+  }
+}
+
 async function centre(app: { screenshotAsync(): Promise<{ readonly dataUrl: string; readonly width: number; readonly height: number }> }): Promise<Rgba> {
   const shot = await app.screenshotAsync();
   const image = new Image();
@@ -84,7 +136,22 @@ async function main(): Promise<void> {
     try { cases.push(await renderCase(entry)); }
     catch (error) { cases.push({ id: entry.id, backend: requested, linear: entry.linear, failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) }); }
   }
-  window.__PARITY_S11_DATA_MAP__ = { status: "ready", requested, cases };
+  const fits: Record<string, unknown>[] = [];
+  for (const fit of ["fill", "cover"] as const) {
+    try { fits.push(await fitCase(fit)); } catch (error) { fits.push({ fit, failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) }); }
+  }
+  // texture.toDataURL on pixel data, decoded again by the browser.
+  const url = texture.toDataURL({ width: 2, height: 1, data: new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255]) });
+  const decoded = new Image();
+  decoded.src = url;
+  await decoded.decode();
+  const check = document.createElement("canvas");
+  check.width = decoded.width;
+  check.height = decoded.height;
+  const checkContext = check.getContext("2d")!;
+  checkContext.drawImage(decoded, 0, 0);
+  const dataUrl = { prefix: url.slice(0, 22), size: [decoded.width, decoded.height], pixels: Array.from(checkContext.getImageData(0, 0, 2, 1).data) };
+  window.__PARITY_S11_DATA_MAP__ = { status: "ready", requested, cases, fits, dataUrl };
 }
 
 void main().catch((error: unknown) => {
