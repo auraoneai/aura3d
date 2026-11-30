@@ -104,4 +104,11 @@ export interface RenderItem {
    * latest capture binds as `environmentCube` (three's `material.envMap`).
    */
   readonly cubeCameraEnvMap?: string;
+  /**
+   * Called once after this item's draw has been submitted. An item with this hook is treated as a
+   * callback item, like one with `onBeforeRender`: it is drawn on its own and never batched or replayed.
+   * `Renderer` arranges that. Code that builds a `ForwardPass` by hand must also set `onBeforeRender`
+   * (a no-op is enough), which is the field the draw fast paths test.
+   */
+  readonly onAfterRender?: (item: RenderItem) => void;
 }

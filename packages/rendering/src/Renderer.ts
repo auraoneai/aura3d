@@ -7152,6 +7152,13 @@ function collectRenderItemsWithDiagnostics(
   if (source.renderItems) {
     explicitItems.push(...source.renderItems);
   }
+  // An item with only an after-render hook is still a callback item. The draw fast paths test
+  // `onBeforeRender`, so give such an item an empty one and it is drawn on its own like any other.
+  for (let index = 0; index < explicitItems.length; index += 1) {
+    const item = explicitItems[index]!;
+    // The hook still receives the caller's own item, not this copy.
+    if (item.onAfterRender && !item.onBeforeRender) explicitItems[index] = { ...item, onBeforeRender: () => {}, onAfterRender: () => item.onAfterRender!(item) };
+  }
   const recoveredItems = recoverCombinedSourceItems(explicitItems);
   assertPackedLoopLogicalItems(recoveredItems);
   const preparedItems = prepareAdvancedItems ? prepareAdvancedItems(recoveredItems) : recoveredItems;
@@ -7271,8 +7278,13 @@ function collectSceneRenderItems(
       layerMask: node.layerMask,
       frustumCulled: node.frustumCulled,
       userData: node.userData,
-      ...(node.onBeforeRender
-        ? { onBeforeRender: () => node.onBeforeRender!(undefined, node) }
+      // A node with only an after-render hook still gets a before-render function: that field is what
+      // marks an item as a callback item for every batching and replay fast path.
+      ...(node.onBeforeRender || node.onAfterRender
+        ? { onBeforeRender: () => node.onBeforeRender?.(undefined, node) }
+        : {}),
+      ...(node.onAfterRender
+        ? { onAfterRender: () => node.onAfterRender!(undefined, node) }
         : {}),
       normalMatrix: normalMatrixFromModel(modelMatrix),
       modelViewProjectionMatrix: multiplyMat4(cameraViewProjection ?? identityMat4(), modelMatrix),

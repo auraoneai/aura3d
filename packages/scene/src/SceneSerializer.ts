@@ -834,6 +834,9 @@ function serializeNode(node: SceneNode, context: SerializationContext, parent: S
   if (node.onBeforeRender !== undefined) {
     throw new ValidationError("SCENE_CALLBACK", "Scene node onBeforeRender callbacks cannot be serialized.");
   }
+  if (node.onAfterRender !== undefined) {
+    throw new ValidationError("SCENE_CALLBACK", "Scene node onAfterRender callbacks cannot be serialized.");
+  }
   const renderable = node.renderable;
   const objectType = serializeObjectType(node);
   const userData = copyUserData(node.userData, context.userData);
@@ -958,7 +961,7 @@ const SERIALIZED_NODE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
 ]);
 const NODE_PROPERTIES = [
   "id", "name", "visible", "layers", "renderOrder", "frustumCulled", "onBeforeRender", "disposed",
-  "userData", "renderable", "transform", "propagateTransformDirty", "localBounds", "worldBounds", "children", "parent"
+  "userData", "renderable", "transform", "propagateTransformDirty", "localBounds", "worldBounds", "children", "parent", "onAfterRender"
 ];
 const RENDERABLE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
   "geometry", "material", "layerMask", "castShadow", "receiveShadow", "skinning", "morphWeights",

@@ -5,6 +5,8 @@ import { invertMat4, multiplyMat4, type Mat4 } from "./MathTypes.js";
 import { Renderable } from "./Renderable.js";
 import { TransformNode } from "./TransformNode.js";
 import { getTransformNodeAccess, type StagedWorldUpdate, type TransformNodeAccess } from "./TransformNodeInternals.js";
+import * as graph from "./SceneGraphOps.js";
+import type { Quat, Vec3 } from "./MathTypes.js";
 
 let nextSceneNodeId = 1n;
 const sceneCloneOwnerKey = Symbol.for("@aura3d/scene/clone-owner");
@@ -98,6 +100,20 @@ export class SceneNode {
    * opaque here so `@aura3d/scene` does not import the rendering package.
    */
   onBeforeRender?: (renderer: unknown, node: SceneNode) => void;
+  /**
+   * Called by the renderer right after this node's draw has been submitted, once per draw. Use it to
+   * undo what `onBeforeRender` set up, or to count draws. `renderer` is opaque here.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const mesh = new Mesh({ name: "probe" });
+   * let draws = 0;
+   * mesh.onAfterRender = () => { draws += 1; };
+   * ```
+   */
+  onAfterRender?: (renderer: unknown, node: SceneNode) => void;
   disposed = false;
   userData: Record<string, unknown> = {};
   renderable?: Renderable;
@@ -304,6 +320,433 @@ export class SceneNode {
     return this.addChild(child, { preserveWorldTransform: true });
   }
 
+  /**
+   * Detach a child and put it at the top level, keeping where it is in the world: its local transform
+   * becomes its former world transform. The opposite of `attach`. Returns false when `child` is not a
+   * child of this node.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const hand = new Group({ name: "hand" });
+   * hand.transform.setPosition(0, 1.4, 0);
+   * const ball = new Mesh({ name: "ball" });
+   * hand.addChild(ball);
+   * hand.detach(ball); // the ball stays at y = 1.4 and no longer follows the hand
+   * ```
+   */
+  detach(child: SceneNode): boolean {
+    this.assertAlive();
+    if (child.parent !== this) return false;
+    const world = graph.refreshWorldMatrix(child);
+    const removed = this.removeChild(child);
+    if (removed) child.transform.setLocalMatrix(world, { matrixAutoUpdate: true });
+    return removed;
+  }
+
+  /**
+   * Turn the node so it faces a point given in world coordinates. A camera or a light turns its view
+   * direction (local -Z) toward the point; every other node turns its local +Z toward it. `up` is the
+   * world direction the node's +Y should lean toward. A parent's rotation is accounted for. A target at
+   * the node's own position leaves the rotation unchanged.
+   *
+   * @example
+   * ```ts
+   * import { Mesh, PerspectiveCamera } from "@aura3d/engine/renderer";
+   *
+   * const turret = new Mesh({ name: "turret" });
+   * turret.lookAt([10, 0, 0]);                 // +Z now points along +X
+   *
+   * const camera = new PerspectiveCamera();
+   * camera.transform.setPosition(0, 2, 6);
+   * camera.lookAt([0, 1, 0]);                  // looks at the point
+   * ```
+   */
+  lookAt(target: Readonly<Vec3>, up: Readonly<Vec3> = [0, 1, 0]): this {
+    this.assertAlive();
+    graph.lookAtWorld(this, target, up, this.lookAtForward());
+    return this;
+  }
+
+  /** The local axis `lookAt` points at the target. Cameras and lights override it to "-z". */
+  protected lookAtForward(): "+z" | "-z" {
+    return "+z";
+  }
+
+  /**
+   * The first node in this sub-tree (this node included) with the given name, or `undefined`.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const car = new Group({ name: "car" });
+   * car.addChild(new Mesh({ name: "wheel-fl" }));
+   * const wheel = car.getObjectByName("wheel-fl");
+   * ```
+   */
+  getObjectByName(name: string): SceneNode | undefined {
+    return graph.findNode(this, (node) => node.name === name);
+  }
+
+  /**
+   * The node in this sub-tree (this node included) with the given id, or `undefined`.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const car = new Group({ name: "car" });
+   * const wheel = new Mesh({ name: "wheel" });
+   * car.addChild(wheel);
+   * console.log(car.getObjectById(wheel.id) === wheel); // true
+   * ```
+   */
+  getObjectById(id: string): SceneNode | undefined {
+    return graph.findNode(this, (node) => node.id === id);
+  }
+
+  /**
+   * The first node in this sub-tree whose property `name` equals `value`. The property is read from the
+   * node itself and, when the node has no such field, from its `userData`.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const level = new Group({ name: "level" });
+   * const door = new Mesh({ name: "door" });
+   * door.userData.role = "exit";
+   * level.addChild(door);
+   * console.log(level.getObjectByProperty("role", "exit") === door); // true
+   * console.log(level.getObjectByProperty("renderOrder", 0) === level); // true: a field of the node
+   * ```
+   */
+  getObjectByProperty(name: string, value: unknown): SceneNode | undefined {
+    return graph.findNode(this, (node) => graph.nodeProperty(node, name) === value);
+  }
+
+  /**
+   * Every node in this sub-tree whose property `name` equals `value`, in depth-first order.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const level = new Group({ name: "level" });
+   * for (const name of ["crate-a", "crate-b"]) {
+   *   const crate = new Mesh({ name });
+   *   crate.userData.kind = "crate";
+   *   level.addChild(crate);
+   * }
+   * console.log(level.getObjectsByProperty("kind", "crate").length); // 2
+   * ```
+   */
+  getObjectsByProperty(name: string, value: unknown): SceneNode[] {
+    return graph.findNodes(this, (node) => graph.nodeProperty(node, name) === value);
+  }
+
+  /**
+   * Visit this node and its descendants, skipping every sub-tree whose root is hidden (`visible` false).
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const root = new Group({ name: "root" });
+   * const hidden = new Group({ name: "hidden", visible: false });
+   * hidden.addChild(new Mesh({ name: "inside" }));
+   * root.addChild(hidden);
+   * const seen: string[] = [];
+   * root.traverseVisible((node) => seen.push(node.name)); // ["root"]
+   * ```
+   */
+  traverseVisible(visitor: (node: SceneNode) => void): void {
+    graph.traverseVisible(this, visitor);
+  }
+
+  /**
+   * Visit this node's parent, then its parent, up to the root. The node itself is not visited.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const root = new Group({ name: "root" });
+   * const arm = new Group({ name: "arm" });
+   * const hand = new Mesh({ name: "hand" });
+   * root.addChild(arm);
+   * arm.addChild(hand);
+   * const path: string[] = [];
+   * hand.traverseAncestors((node) => path.push(node.name)); // ["arm", "root"]
+   * ```
+   */
+  traverseAncestors(visitor: (node: SceneNode) => void): void {
+    graph.traverseAncestors(this, visitor);
+  }
+
+  /**
+   * The node's position in world coordinates. Ancestor transforms are brought up to date first, so the
+   * value is current without a scene update.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const parent = new Group({ name: "parent" });
+   * parent.transform.setPosition(5, 0, 0);
+   * const child = new Mesh({ name: "child" });
+   * child.transform.setPosition(0, 2, 0);
+   * parent.addChild(child);
+   * console.log(child.getWorldPosition()); // [5, 2, 0]
+   * ```
+   */
+  getWorldPosition(): Vec3 {
+    return graph.worldPosition(this);
+  }
+
+  /**
+   * The node's rotation in world coordinates, as a unit quaternion `[x, y, z, w]`.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const mesh = new Mesh({ name: "mesh" });
+   * console.log(mesh.getWorldQuaternion()); // [0, 0, 0, 1]
+   * ```
+   */
+  getWorldQuaternion(): Quat {
+    return graph.worldQuaternion(this);
+  }
+
+  /**
+   * The node's scale in world coordinates (its own scale combined with its ancestors').
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const parent = new Group({ name: "parent" });
+   * parent.transform.setScale(2, 2, 2);
+   * const child = new Mesh({ name: "child" });
+   * child.transform.setScale(1, 3, 1);
+   * parent.addChild(child);
+   * console.log(child.getWorldScale()); // [2, 6, 2]
+   * ```
+   */
+  getWorldScale(): Vec3 {
+    return graph.worldScale(this);
+  }
+
+  /**
+   * The direction the node faces in world coordinates, as a unit vector: its local +Z axis. A camera or
+   * a light returns its view direction (local -Z).
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const mesh = new Mesh({ name: "mesh" });
+   * mesh.lookAt([10, 0, 0]);
+   * console.log(mesh.getWorldDirection()); // [1, 0, 0]
+   * ```
+   */
+  getWorldDirection(): Vec3 {
+    const direction = graph.worldDirection(this);
+    return this.lookAtForward() === "-z" ? [-direction[0], -direction[1], -direction[2]] : direction;
+  }
+
+  /**
+   * Convert a point from this node's local coordinates to world coordinates.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const mesh = new Mesh({ name: "mesh" });
+   * mesh.transform.setPosition(1, 0, 0);
+   * mesh.transform.setScale(2, 2, 2);
+   * console.log(mesh.localToWorld([1, 0, 0])); // [3, 0, 0]
+   * ```
+   */
+  localToWorld(point: Readonly<Vec3>): Vec3 {
+    return graph.localToWorld(this, point);
+  }
+
+  /**
+   * Convert a point from world coordinates to this node's local coordinates.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const mesh = new Mesh({ name: "mesh" });
+   * mesh.transform.setPosition(1, 0, 0);
+   * mesh.transform.setScale(2, 2, 2);
+   * console.log(mesh.worldToLocal([3, 0, 0])); // [1, 0, 0]
+   * ```
+   */
+  worldToLocal(point: Readonly<Vec3>): Vec3 {
+    return graph.worldToLocal(this, point);
+  }
+
+  /**
+   * Rotate the node about one of its own axes by `angle` radians. `axis` is given in the node's local
+   * coordinates and need not be unit length.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const wheel = new Mesh({ name: "wheel" });
+   * wheel.rotateOnAxis([1, 0, 0], Math.PI / 8); // spin about its own X axis
+   * ```
+   */
+  rotateOnAxis(axis: Readonly<Vec3>, angle: number): this {
+    this.assertAlive();
+    graph.rotateOnLocalAxis(this, axis, angle);
+    return this;
+  }
+
+  /**
+   * Rotate the node about its own X axis by `angle` radians.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const hatch = new Mesh({ name: "hatch" }).rotateX(Math.PI / 2);
+   * ```
+   */
+  rotateX(angle: number): this { return this.rotateOnAxis([1, 0, 0], angle); }
+
+  /**
+   * Rotate the node about its own Y axis by `angle` radians.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const sign = new Mesh({ name: "sign" }).rotateY(Math.PI / 4);
+   * ```
+   */
+  rotateY(angle: number): this { return this.rotateOnAxis([0, 1, 0], angle); }
+
+  /**
+   * Rotate the node about its own Z axis by `angle` radians.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const dial = new Mesh({ name: "dial" }).rotateZ(-Math.PI / 6);
+   * ```
+   */
+  rotateZ(angle: number): this { return this.rotateOnAxis([0, 0, 1], angle); }
+
+  /**
+   * Move the node along one of its own axes by `distance`. `axis` is given in the node's local
+   * coordinates, so the move follows the node's rotation.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const car = new Mesh({ name: "car" }).rotateY(Math.PI / 2);
+   * car.translateOnAxis([0, 0, 1], 3); // 3 units forward, which is world +X after the turn
+   * ```
+   */
+  translateOnAxis(axis: Readonly<Vec3>, distance: number): this {
+    this.assertAlive();
+    graph.translateOnLocalAxis(this, axis, distance);
+    return this;
+  }
+
+  /**
+   * Move the node along its own X axis.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const crab = new Mesh({ name: "crab" }).translateX(2);
+   * ```
+   */
+  translateX(distance: number): this { return this.translateOnAxis([1, 0, 0], distance); }
+
+  /**
+   * Move the node along its own Y axis.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const lift = new Mesh({ name: "lift" }).translateY(1.5);
+   * ```
+   */
+  translateY(distance: number): this { return this.translateOnAxis([0, 1, 0], distance); }
+
+  /**
+   * Move the node along its own Z axis.
+   *
+   * @example
+   * ```ts
+   * import { Mesh } from "@aura3d/engine/renderer";
+   *
+   * const cart = new Mesh({ name: "cart" }).translateZ(-4);
+   * ```
+   */
+  translateZ(distance: number): this { return this.translateOnAxis([0, 0, 1], distance); }
+
+  /**
+   * Copy another node's own state onto this one: name, visibility, layers, render order, culling flag,
+   * render hooks, user data (deep copy of plain data), local transform and local bounds. With
+   * `recursive` (the default) the source's children are cloned and added. The id, the parent and this
+   * node's existing children are kept.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const template = new Group({ name: "lamp", renderOrder: 2 });
+   * template.transform.setPosition(0, 3, 0);
+   * template.addChild(new Mesh({ name: "bulb" }));
+   * const lamp = new Group().copy(template);
+   * console.log(lamp.name, lamp.children[0]!.name); // "lamp" "bulb"
+   * ```
+   */
+  copy(source: SceneNode, recursive = true): this {
+    this.assertAlive();
+    if (source === this) return this;
+    graph.copyNodeState(this, source);
+    if (recursive) for (const child of [...source.children]) this.addChild(child.clone(true));
+    return this;
+  }
+
+  /**
+   * This node and its sub-tree as plain JSON-safe data: id, name, class name, visibility, layers, render
+   * order, culling flag, local transform (position, quaternion, scale and the composed matrix), the
+   * names of its geometry and material, plain `userData` and the children. `JSON.stringify(node)` uses it.
+   * Render hooks, functions and class instances in `userData` are left out. To save a whole scene and
+   * load it again, use `serializeScene` and `deserializeScene`.
+   *
+   * @example
+   * ```ts
+   * import { Group, Mesh } from "@aura3d/engine/renderer";
+   *
+   * const rig = new Group({ name: "rig" });
+   * rig.transform.setPosition(0, 2, 0);
+   * rig.addChild(new Mesh({ name: "lamp", userData: { watts: 40 } }));
+   * const json = rig.toJSON();
+   * console.log(json.position, json.children[0]!.userData); // [0, 2, 0] { watts: 40 }
+   * ```
+   */
+  toJSON(): graph.SceneNodeJSON {
+    return graph.nodeToJSON(this);
+  }
+
   isAncestorOf(candidate: SceneNode): boolean {
     let current = candidate.parent;
     while (current) {
@@ -458,7 +901,7 @@ export class SceneNode {
 const sceneNodeFields = new Set<PropertyKey>([
   "id", "name", "visible", "layers", "renderOrder", "frustumCulled", "onBeforeRender",
   "disposed", "userData", "renderable", "transform", "propagateTransformDirty", "localBounds",
-  "worldBounds", "children", "parent"
+  "worldBounds", "children", "parent", "onAfterRender"
 ]);
 
 const renderableFields = new Set<PropertyKey>([
@@ -499,6 +942,7 @@ function copyNodeState(source: SceneNode, target: SceneNode, values: Map<object,
   target.renderOrder = source.renderOrder;
   target.frustumCulled = source.frustumCulled;
   target.onBeforeRender = cloneState(source.onBeforeRender, values) as SceneNode["onBeforeRender"];
+  target.onAfterRender = cloneState(source.onAfterRender, values) as SceneNode["onAfterRender"];
   getTransformNodeAccess().stageDirtyNotification(target.transform);
   target.transform.position.splice(0, 3, ...source.transform.position);
   target.transform.rotation.splice(0, 4, ...source.transform.rotation);

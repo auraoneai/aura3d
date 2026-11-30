@@ -1965,6 +1965,27 @@ export class ForwardPass extends BaseRenderPass {
   }
 
   private drawItem(device: RenderDevice, sourceItem: RenderItem, combined?: CombinedForwardSubmission, staticCapture?: StaticUnlitCapture): boolean | void {
+    const afterRender = sourceItem.onAfterRender;
+    // A capture-only call (static pair preflight) and a combined run never carry callback items. While one
+    // item's hook is pending, its internal re-draws (instance batches, the shader-failure debug item) copy
+    // the item and would carry the hook along; they draw without calling it again.
+    if (!afterRender || combined || staticCapture || this.afterRenderPending) return this.drawItemBody(device, sourceItem, combined, staticCapture);
+    this.afterRenderPending = true;
+    let result: boolean | void;
+    try {
+      result = this.drawItemBody(device, sourceItem, combined, staticCapture);
+    } finally {
+      this.afterRenderPending = false;
+    }
+    // Runs once, after the item's draws have been submitted. A draw that threw does not reach it.
+    afterRender(sourceItem);
+    return result;
+  }
+
+  /** True while an item's `onAfterRender` is waiting for that item's draws to finish. */
+  private afterRenderPending = false;
+
+  private drawItemBody(device: RenderDevice, sourceItem: RenderItem, combined?: CombinedForwardSubmission, staticCapture?: StaticUnlitCapture): boolean | void {
     let item = sourceItem;
     // An instanced item with zero instances draws nothing (never a contract throw that blanks the frame).
     if (item.instanceTransforms !== undefined && item.instanceTransforms.length === 0) return;

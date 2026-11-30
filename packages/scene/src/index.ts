@@ -2,6 +2,7 @@ export * from "./MathTypes.js";
 export * from "./TransformNode.js";
 export * from "./Bounds.js";
 export * from "./SceneNode.js";
+export type { SceneNodeJSON } from "./SceneGraphOps.js";
 export * from "./Object3D.js";
 export * from "./Hierarchy.js";
 export * from "./Camera.js";

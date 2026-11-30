@@ -142,3 +142,43 @@ const moved = geometry.translate(spec, [0, 2, 0]);
 ```
 
 `geometry.applyMatrix4` still works.
+
+## New: scene-graph queries on nodes
+
+Nothing changes for existing apps. Every method is new, and no existing default or behaviour moved.
+
+On a mounted node (`app.nodes.require(id)`), these are now available without hand-written matrix code:
+
+```ts
+// before: aim a node by computing Euler angles yourself
+const dx = target[0] - node.position[0], dz = target[2] - node.position[2];
+node.setRotation(0, Math.atan2(-dx, -dz), 0);   // yaw only, and wrong under a rotated parent
+
+// after
+node.lookAt?.(target);                           // any direction, parent rotation accounted for
+const facing = node.getWorldDirection?.();
+const tip = node.localToWorld?.([0, 0, -1]);
+const wheel = car.getObjectByName?.("wheel");    // search one sub-tree, not the whole scene
+const exit = level.getObjectByProperty?.("role", "exit");
+car.traverseVisible?.((child) => { /* hidden sub-trees are skipped */ });
+```
+
+The new handle methods are optional members (`lookAt?.(...)`), like the other optional handle
+members, so code that builds its own handle objects keeps compiling.
+
+`node.lookAt` on a handle points the node's local -Z at the target. That is the same axis the existing
+`lookAt` node option uses, so `primitives.cone({ lookAt: p })` and `handle.lookAt(p)` agree.
+
+For code that uses the scene-node classes directly (`Group`, `Mesh`, cameras, lights from
+`@aura3d/engine/renderer`), the nodes gained `lookAt`, `getObjectByName`, `getObjectById`,
+`getObjectByProperty`, `getObjectsByProperty`, `traverseVisible`, `traverseAncestors`,
+`getWorldPosition`, `getWorldQuaternion`, `getWorldScale`, `getWorldDirection`, `localToWorld`,
+`worldToLocal`, `rotateX` / `rotateY` / `rotateZ` / `rotateOnAxis`, `translateX` / `translateY` /
+`translateZ` / `translateOnAxis`, `detach`, `copy`, `toJSON` and the `onAfterRender` hook.
+
+One thing to know if you subclass `SceneNode`: a subclass that already defines a member with one of
+those names now overrides the new method. None of the classes in this repository does.
+
+`@aura3d/engine/renderer` also exports `VertexBuffer`, `VertexFormat`, `IndexBuffer` and
+`MockRenderDevice` now, so a geometry can be built from buffers and its uploads checked without
+importing `@aura3d/rendering`.
