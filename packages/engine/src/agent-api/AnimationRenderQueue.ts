@@ -52,6 +52,11 @@ export interface AnimationRenderPackageOutputs {
   readonly youtubeMetadata?: AnimationRenderOutput | undefined;
 }
 
+/**
+ * A kind of evidence a render queue is expected to produce for each captured frame, such as screenshot hashes or
+ * caption sync. `createAnimationRenderQueue` copies the list to the queue and puts every target id on every item;
+ * `required` is recorded and not enforced there.
+ */
 export interface AnimationEvidenceTarget {
   readonly id: PromptAnimationId;
   readonly kind:
@@ -263,6 +268,10 @@ export const requiredAnimationRenderPackageOutputKinds: readonly AnimationRender
 
 export const captionAnimationRenderOutputKinds: readonly AnimationRenderOutputKind[] = ["caption-vtt", "caption-srt"];
 
+/**
+ * The seven evidence targets a render queue gets when none are passed: screenshot hashes, timing drift, caption sync,
+ * viseme sync, deterministic capture, route health and accessibility, all marked required.
+ */
 export const defaultAnimationEvidenceTargets: readonly AnimationEvidenceTarget[] = [
   { id: "screenshot-hashes", kind: "screenshot-hash", required: true },
   { id: "timing-drift", kind: "timing-drift", required: true },

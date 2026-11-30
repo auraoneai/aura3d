@@ -8,6 +8,11 @@ export interface AnimationRenderPresetOptions {
   readonly reducedFlash?: boolean | undefined;
 }
 
+/**
+ * The record returned by `createAnimationRenderPreset`: the named look of an animation render with its resolution in
+ * pixels, light names, shadow and post-processing settings, material style, frame budget in milliseconds and the
+ * reduced-motion and reduced-flash flags. `debugOverlaysAllowedInExport` is always `false`.
+ */
 export interface AnimationRenderPresetEvidence {
   readonly kind: "animation-render-preset-evidence";
   readonly name: string;

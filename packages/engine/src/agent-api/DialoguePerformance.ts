@@ -115,16 +115,26 @@ export interface DubMapArtifact extends PromptAnimationArtifactBase<"dub-map"> {
   readonly entries: readonly DubMapEntry[];
 }
 
+/**
+ * What a dialogue track still lacks before it can drive animation: the ids of lines without an audio file, without
+ * word timings and without a caption, the largest caption drift in frames, and the issues found.
+ */
 export interface DialogueTimingReport {
   readonly lineCount: number;
   readonly missingAudioFiles: readonly PromptAnimationId[];
   readonly missingWordTimings: readonly PromptAnimationId[];
+  /** Lines with no caption cue. Every line is listed when no caption track was passed. */
   readonly missingCaptions: readonly PromptAnimationId[];
+  /** Largest start or end difference between a line and its caption, in frames, rounded up. */
   readonly captionDriftFrames: number;
   readonly maxAllowedDriftFrames: number;
   readonly issues: readonly PromptAnimationValidationIssue[];
 }
 
+/**
+ * The caption timing of one dialogue line: its caption id, how many frames the caption starts and ends away from the
+ * line, the larger of the two, and whether that is within the allowed drift. `"missing"` means no caption.
+ */
 export interface CaptionTimingProofLine {
   readonly lineId: PromptAnimationId;
   readonly captionId?: PromptAnimationId | undefined;
@@ -134,7 +144,15 @@ export interface CaptionTimingProofLine {
   readonly status: "pass" | "fail" | "missing";
 }
 
+/**
+ * The result of `createCaptionTimingProof`: whether every dialogue line has a caption that starts and ends within the
+ * allowed number of frames of the line.
+ */
 export interface CaptionTimingProof {
+  /**
+   * `"pass"` when no line lacks a caption and no drift exceeds the limit. It does not reflect other errors in
+   * `issues`, such as an empty caption text, so check `issues` as well.
+   */
   readonly status: "pass" | "fail";
   readonly frameRate: PromptAnimationFrameRate;
   readonly maxAllowedDriftFrames: number;
@@ -142,6 +160,7 @@ export interface CaptionTimingProof {
   readonly cueCount: number;
   readonly coveredLineIds: readonly PromptAnimationId[];
   readonly missingLineIds: readonly PromptAnimationId[];
+  /** Captions with no `lineId`, or with one that matches no dialogue line. Each is a warning. */
   readonly orphanCaptionIds: readonly PromptAnimationId[];
   readonly maxDriftFrames: number;
   readonly lines: readonly CaptionTimingProofLine[];
@@ -288,6 +307,26 @@ export function captionCuesForShot(
   return captions.cues.filter((cue) => cue.shotId === shotId);
 }
 
+/**
+ * Compares a caption track with a dialogue track line by line and reports the drift of each caption in frames at the
+ * given frame rate (default 30), allowing 1 frame by default. Drift is the start or end time difference in seconds
+ * times the frame rate, rounded up. A line without a caption and a drift over the limit are errors; a caption that
+ * belongs to no line is a warning. Pure and synchronous.
+ *
+ * @example
+ * import { compilePromptEpisodePlan } from "@aura3d/engine";
+ * import { createCaptionTimingProof } from "@aura3d/engine/devtools";
+ *
+ * const plan = compilePromptEpisodePlan({
+ *   episodeId: "moon-garden-01", title: "Moon Garden", prompt: "A robot finds a glowing seed.", language: "en",
+ *   runtime: { duration: 4, frameRate: 30, resolution: { width: 1280, height: 720 } },
+ *   characters: [{ id: "pip", name: "Pip" }], locations: [{ id: "garden", name: "Moon garden" }],
+ *   beats: [{ id: "beat-1", locationId: "garden", summary: "Pip finds a seed.", visualIntent: "Wide shot.", characters: ["pip"], dialogue: [{ speakerId: "pip", text: "Look, a seed!" }] }]
+ * });
+ * const late = { ...plan.captionTrack, cues: plan.captionTrack.cues.map((cue) => ({ ...cue, startTime: cue.startTime + 0.2 })) };
+ * const proof = createCaptionTimingProof(plan.dialogueTrack, late, { frameRate: 30, maxAllowedDriftFrames: 1 });
+ * console.log(proof.status, proof.maxDriftFrames); // "fail" 6
+ */
 export function createCaptionTimingProof(
   dialogue: DialogueTrackArtifact,
   captions: CaptionTrackArtifact,
@@ -553,6 +592,25 @@ export function validateAudioStemManifest(manifest: AudioStemManifestArtifact): 
   return issues;
 }
 
+/**
+ * Lists what a dialogue track is missing: lines without an audio file, without word timings and, when a caption track
+ * is passed, without a caption, plus the largest caption drift in frames at `frameRate` (default 30). A missing
+ * caption and a drift above `maxTimingDriftFrames` (default 1) are added as errors to the issues from validating both
+ * tracks. Pure and synchronous.
+ *
+ * @example
+ * import { compilePromptEpisodePlan } from "@aura3d/engine";
+ * import { createDialogueTimingReport } from "@aura3d/engine/devtools";
+ *
+ * const plan = compilePromptEpisodePlan({
+ *   episodeId: "moon-garden-01", title: "Moon Garden", prompt: "A robot finds a glowing seed.", language: "en",
+ *   runtime: { duration: 4, frameRate: 30, resolution: { width: 1280, height: 720 } },
+ *   characters: [{ id: "pip", name: "Pip" }], locations: [{ id: "garden", name: "Moon garden" }],
+ *   beats: [{ id: "beat-1", locationId: "garden", summary: "Pip finds a seed.", visualIntent: "Wide shot.", characters: ["pip"], dialogue: [{ speakerId: "pip", text: "Look, a seed!" }] }]
+ * });
+ * const report = createDialogueTimingReport(plan.dialogueTrack, plan.captionTrack, 30, 1);
+ * console.log(report.missingAudioFiles, report.missingCaptions, report.captionDriftFrames); // ["shot-1:line-1"] [] 0
+ */
 export function createDialogueTimingReport(
   dialogue: DialogueTrackArtifact,
   captions?: CaptionTrackArtifact,

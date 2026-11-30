@@ -120,8 +120,17 @@ export interface PromptAnimationRuntimeSpec {
   readonly maxTimingDriftFrames?: number | undefined;
 }
 
+/**
+ * Status of one accessibility area of an episode: `"pass"`, `"warn"`, `"fail"`, or `"not-evaluated"` when nobody has
+ * judged it yet.
+ */
 export type PromptAnimationAccessibilityProofStatus = "pass" | "warn" | "fail" | "not-evaluated";
 
+/**
+ * The caption settings an episode declares: whether captions are required and enabled, their language, the longest
+ * caption line in characters, the shortest caption duration in seconds and the allowed drift from the dialogue in
+ * frames. These are declared targets; the evidence collector reads `enabled` and `status` and measures nothing.
+ */
 export interface PromptAnimationCaptionAccessibilityProof {
   readonly required: boolean;
   readonly enabled: boolean;
@@ -133,6 +142,11 @@ export interface PromptAnimationCaptionAccessibilityProof {
   readonly notes?: readonly string[] | undefined;
 }
 
+/**
+ * The reduced-motion settings an episode declares: whether reduced motion is on by default, whether a runtime toggle
+ * is required, and the limits for camera shake and flash frequency (Hz). These are declared targets; the evidence
+ * collector reads `defaultEnabled` and `status`.
+ */
 export interface PromptAnimationReducedMotionAccessibilityProof {
   readonly defaultEnabled: boolean;
   readonly runtimeToggleRequired: boolean;
@@ -142,6 +156,11 @@ export interface PromptAnimationReducedMotionAccessibilityProof {
   readonly notes?: readonly string[] | undefined;
 }
 
+/**
+ * The high-contrast settings an episode declares: whether high contrast is on by default, the minimum text contrast
+ * ratio, and whether text needs a background plate. These are declared targets; the evidence collector reads
+ * `defaultEnabled` and `status`.
+ */
 export interface PromptAnimationHighContrastAccessibilityProof {
   readonly defaultEnabled: boolean;
   readonly minTextContrastRatio: number;
@@ -150,6 +169,10 @@ export interface PromptAnimationHighContrastAccessibilityProof {
   readonly notes?: readonly string[] | undefined;
 }
 
+/**
+ * The accessibility declaration of an episode plan: its caption, reduced-motion and high-contrast settings, each with
+ * a status. Build it with `createPromptAnimationAccessibilityProofMetadata`.
+ */
 export interface PromptAnimationAccessibilityProofMetadata {
   readonly captions: PromptAnimationCaptionAccessibilityProof;
   readonly reducedMotion: PromptAnimationReducedMotionAccessibilityProof;
@@ -184,16 +207,30 @@ export type PromptAnimationMotionMode = "source-only" | "static-preview" | "time
 export type PromptAnimationRenderOutputMode = "source-only" | "preview-only" | "render-ready" | "publish-ready";
 export type PromptAnimationReviewStatus = "not-reviewed" | "needs-review" | "approved" | "rejected";
 export type PromptAnimationPublishTarget = "none" | "internal-review" | "web" | "youtube" | "youtube-shorts";
+/**
+ * How far an episode has come: only source files, a preview, a render that can be reviewed, or a render that may be
+ * published.
+ */
 export type PromptAnimationReadinessStatus = "source-only" | "preview-only" | "render-ready" | "publish-ready";
 
+/**
+ * The readiness declaration of an episode plan: what kind of assets and motion it uses, how far its render output has
+ * come, the review state and the publish target, with the resulting `status`.
+ */
 export interface PromptAnimationEpisodeReadiness {
   readonly assetMode: PromptAnimationAssetMode;
   readonly motionMode: PromptAnimationMotionMode;
   readonly renderOutputMode: PromptAnimationRenderOutputMode;
   readonly reviewStatus: PromptAnimationReviewStatus;
   readonly publishTarget: PromptAnimationPublishTarget;
+  /**
+   * The overall readiness. `"publish-ready"` is only valid with publish-ready output, approved review, typed assets
+   * and timeline, clip or performance driven motion.
+   */
   readonly status: PromptAnimationReadinessStatus;
+  /** Always `false`: source files alone never count as proof that an episode can be published. */
   readonly sourceOnlyAcceptedAsPublishProof: false;
+  /** Whether a person still has to review the episode. Default: true unless the review status is `"approved"`. */
   readonly requiresHumanReview: boolean;
   readonly notes?: readonly string[] | undefined;
 }
@@ -386,6 +423,24 @@ export const promptAnimationChildSafeDefaults: PromptAnimationSafetyMetadata = {
   notes: ["Default Aura3D prompt-animation contract avoids flashing, gore, realistic weapons, and adult themes."]
 };
 
+/**
+ * Builds the accessibility declaration of an episode from a few switches. Defaults: captions required and enabled, 42
+ * characters per caption line, 1 second minimum caption duration, 1 frame of allowed drift, reduced motion and high
+ * contrast on, text contrast ratio 4.5. The caption status is `"fail"` when captions are required but not enabled;
+ * turning reduced motion or high contrast off by default gives `"warn"`. It records settings and measures nothing.
+ *
+ * @example
+ * import { createPromptAnimationAccessibilityProofMetadata } from "@aura3d/engine/devtools";
+ *
+ * const proof = createPromptAnimationAccessibilityProofMetadata({
+ *   language: "en",
+ *   reducedMotionDefault: false,
+ *   minTextContrastRatio: 7
+ * });
+ * console.log(proof.captions.status, proof.captions.lineSafeMaxChars); // "pass" 42
+ * console.log(proof.reducedMotion.status, proof.reducedMotion.maxCameraShake); // "warn" 0.35
+ * console.log(proof.highContrast.minTextContrastRatio); // 7
+ */
 export function createPromptAnimationAccessibilityProofMetadata(
   input: {
     readonly language?: PromptAnimationLanguageCode | undefined;
@@ -520,6 +575,24 @@ export function createPromptEpisodePlan(input: PromptAnimationEpisodePlanInput):
   return createPromptAnimationEpisodePlan(input);
 }
 
+/**
+ * Builds a readiness declaration and works out its `status` from the render output mode: source-only, preview-only
+ * and render-ready map to the same status, and publish-ready output becomes `"publish-ready"` only when the review
+ * status is `"approved"`, otherwise `"render-ready"`. A `status` you pass is kept as given and not checked here; use
+ * `validatePromptAnimationEpisodeReadiness` for that.
+ *
+ * @example
+ * import { createPromptAnimationEpisodeReadiness } from "@aura3d/engine/devtools";
+ *
+ * const readiness = createPromptAnimationEpisodeReadiness({
+ *   assetMode: "typed-assets",
+ *   motionMode: "clip-driven",
+ *   renderOutputMode: "publish-ready",
+ *   reviewStatus: "needs-review",
+ *   publishTarget: "youtube"
+ * });
+ * console.log(readiness.status, readiness.requiresHumanReview); // "render-ready" true
+ */
 export function createPromptAnimationEpisodeReadiness(
   input: Omit<PromptAnimationEpisodeReadiness, "status" | "sourceOnlyAcceptedAsPublishProof" | "requiresHumanReview"> & {
     readonly status?: PromptAnimationReadinessStatus | undefined;
@@ -541,6 +614,27 @@ export function createPromptAnimationEpisodeReadiness(
   };
 }
 
+/**
+ * Checks that a readiness declaration does not claim more than it has. A `"publish-ready"` status must come with
+ * publish-ready output, approved review, typed assets and motion that is not static. Each violation is an error issue
+ * whose `path` starts with the `path` argument (default `"readiness"`). Returns an empty array when the declaration
+ * is consistent.
+ *
+ * @example
+ * import { createPromptAnimationEpisodeReadiness, validatePromptAnimationEpisodeReadiness } from "@aura3d/engine/devtools";
+ *
+ * const readiness = createPromptAnimationEpisodeReadiness({
+ *   assetMode: "typed-assets",
+ *   motionMode: "static-preview",
+ *   renderOutputMode: "preview-only",
+ *   reviewStatus: "not-reviewed",
+ *   publishTarget: "none",
+ *   status: "publish-ready"
+ * });
+ * const issues = validatePromptAnimationEpisodeReadiness(readiness, "plan.readiness");
+ * console.log(issues.map((issue) => issue.code));
+ * // ["readiness-publish-output-mode", "readiness-publish-review", "readiness-publish-motion"]
+ */
 export function validatePromptAnimationEpisodeReadiness(
   readiness: PromptAnimationEpisodeReadiness,
   path = "readiness"
