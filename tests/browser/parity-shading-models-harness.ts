@@ -188,6 +188,42 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited
     };
   },
   /**
+   * Object-space normal map. The texel encodes the normal (0.8, 0, 0.6) and the light comes from +x. The map is read
+   * through the mirrored second UV set: an object-space normal ignores the UV direction and faces the light, a
+   * tangent-space normal follows the mirrored tangent and faces away.
+   */
+  async objectNormal(backend) {
+    const leaning = () => data(1, 1, [230, 128, 204, 255]);
+    const lit = { lights: [side()] };
+    return {
+      object: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff", normalMap: leaning(), normalMapType: "object", texCoords: { normalMap: 1 } }))], lit),
+      tangent: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff", normalMap: leaning(), texCoords: { normalMap: 1 } }))], lit),
+      flat: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff" }))], lit)
+    };
+  },
+  /**
+   * Refraction. The environment has four texels: green channel above the horizon, red below, and blue on the camera's
+   * side (+z). At a point above the sphere's centre a reflection goes up and back toward the camera, a refraction at
+   * ratio 0.98 goes almost straight on (up, away from the camera), and at ratio 0.5 it bends below the horizon.
+   */
+  async refraction(backend) {
+    const sky = () => data(2, 2, [0, 255, 0, 255, 0, 255, 255, 255, 255, 0, 0, 255, 255, 0, 255, 255]);
+    const surface = (options: Parameters<typeof material.basic>[0]) => material.basic({ color: "#ffffff", envMap: sky(), combine: "mix", ...options });
+    return {
+      reflection: await render(backend, [ball("s", surface({}))]),
+      straight: await render(backend, [ball("s", surface({ envMapMode: "refraction", refractionRatio: 0.98 }))]),
+      bent: await render(backend, [ball("s", surface({ envMapMode: "refraction", refractionRatio: 0.5 }))])
+    };
+  },
+  /** Instanced nodes: every instance of a classic material is drawn at its own transform. */
+  async instanced(backend) {
+    const transforms = [{ position: [-0.8, 0, 0] as [number, number, number] }, { position: [0.8, 0, 0] as [number, number, number] }];
+    return {
+      basic: await render(backend, [primitives.box({ name: "pair", size: 0.7, material: material.basic({ color: "#ff0000" }), instances: transforms }) as Node]),
+      lambert: await render(backend, [primitives.box({ name: "pair", size: 0.7, material: material.lambert({ color: "#ffffff" }), instances: transforms }) as Node], { lights: [front()] })
+    };
+  },
+  /**
    * Bump map: a two-texel height ramp read with linear filtering rises from u = 0.25 to u = 0.75 and is flat outside,
    * so the middle of a quad lit from the camera tilts away and darkens while its left edge stays as bright as before.
    */

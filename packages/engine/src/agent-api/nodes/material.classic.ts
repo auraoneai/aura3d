@@ -178,6 +178,8 @@ export interface AuraLambertMaterialOptions extends AuraClassicMaterialOptions {
   readonly normalMap?: AuraClassicTexture;
   /** Strength of `normalMap`, default 1. */
   readonly normalScale?: number;
+  /** "tangent" (default) reads `normalMap` in the surface's tangent frame; "object" reads it as object-space normals. */
+  readonly normalMapType?: "tangent" | "object";
   /** Height map (red channel) that tilts the shading normal without moving vertices. Applied after `normalMap`. */
   readonly bumpMap?: AuraClassicTexture;
   /** Height scale of `bumpMap` in world units, default 1. */
@@ -244,6 +246,7 @@ interface Plan {
   readonly displacementMap?: Slot;
   readonly gradientMap?: Slot;
   readonly gradientNearest: boolean;
+  readonly objectNormals: boolean;
   readonly combine: "multiply" | "mix" | "add";
   readonly refraction: boolean;
   readonly alphaTest: boolean;
@@ -433,8 +436,8 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.lightMap) texel("clLightTexel", plan.lightMap);
   if (plan.specularMap) texel("clSpecularTexel", plan.specularMap);
   if (plan.emissiveMap) texel("clEmissiveTexel", plan.emissiveMap);
-  if (plan.normalMap) {
-    texel("clNormalTexel", plan.normalMap);
+  if (plan.normalMap) texel("clNormalTexel", plan.normalMap);
+  if (plan.normalMap && !plan.objectNormals) {
     lines.push(
       "  vec3 clDp1 = dFdx(worldPosition);",
       "  vec3 clDp2 = dFdy(worldPosition);",
@@ -463,7 +466,11 @@ function fragmentGlsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   lines.push(...chunk(plan.needNormal ? [
     "  vec3 N = normalize(vClNormal) * (gl_FrontFacing ? 1.0 : -1.0);",
     "  vec3 V = normalize(u_cameraPosition - worldPosition);",
-    ...(plan.normalMap ? [
+    ...(plan.normalMap && plan.objectNormals ? [
+      "  vec3 clObjectN = normalMatrix * (clNormalTexel.xyz * 2.0 - 1.0);",
+      "  if (dot(clObjectN, clObjectN) > 0.0) N = normalize(clObjectN) * (gl_FrontFacing ? 1.0 : -1.0);"
+    ] : []),
+    ...(plan.normalMap && !plan.objectNormals ? [
       // Screen-space cotangent frame; the determinant sign keeps it right-handed under either derivative orientation.
       "  vec3 clDp2Perp = cross(clDp2, N);",
       "  vec3 clDp1Perp = cross(N, clDp1);",
@@ -805,8 +812,8 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
   if (plan.lightMap) texel("clLightTexel", plan.lightMap);
   if (plan.specularMap) texel("clSpecularTexel", plan.specularMap);
   if (plan.emissiveMap) texel("clEmissiveTexel", plan.emissiveMap);
-  if (plan.normalMap) {
-    texel("clNormalTexel", plan.normalMap);
+  if (plan.normalMap) texel("clNormalTexel", plan.normalMap);
+  if (plan.normalMap && !plan.objectNormals) {
     lines.push(
       "  let clDp1 = dpdx(worldPosition);",
       "  let clDp2 = dpdy(worldPosition);",
@@ -836,7 +843,11 @@ function fragmentWgsl(plan: Plan, hook: AuraShaderHookStages | undefined): strin
     "  var N = normalize(vClNormal);",
     "  if (!frontFacing) { N = -N; }",
     "  let V = normalize(aura.u_cameraPosition - worldPosition);",
-    ...(plan.normalMap ? [
+    ...(plan.normalMap && plan.objectNormals ? [
+      "  let clObjectN = (aura.u_normalMatrix * vec4<f32>(clNormalTexel.xyz * 2.0 - vec3<f32>(1.0), 0.0)).xyz;",
+      "  if (dot(clObjectN, clObjectN) > 0.0) { N = normalize(clObjectN) * select(-1.0, 1.0, frontFacing); }"
+    ] : []),
+    ...(plan.normalMap && !plan.objectNormals ? [
       "  let clDp2Perp = cross(clDp2, N);",
       "  let clDp1Perp = cross(N, clDp1);",
       "  let clT = clDp2Perp * clDuv1.x + clDp1Perp * clDuv2.x;",
@@ -962,7 +973,9 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   if (alphaTestValue > 0) scalar("clAlphaTest", "alphaTest", alphaTestValue);
   if (aoMap) scalar("clAoMapIntensity", "aoMapIntensity", finite(options.aoMapIntensity, 1, 0, 1, owner, "aoMapIntensity"));
   if (lightMap) scalar("clLightMapIntensity", "lightMapIntensity", finite(options.lightMapIntensity, 1, 0, 1024, owner, "lightMapIntensity"));
-  if (normalMap) scalar("clNormalScale", "normalScale", finite(options.normalScale, 1, -16, 16, owner, "normalScale"));
+  const normalMapType = options.normalMapType ?? "tangent";
+  if (normalMapType !== "tangent" && normalMapType !== "object") throw new RangeError(`${owner}: normalMapType must be tangent or object`);
+  if (normalMap && normalMapType === "tangent") scalar("clNormalScale", "normalScale", finite(options.normalScale, 1, -16, 16, owner, "normalScale"));
   if (bumpMap) scalar("clBumpScale", "bumpScale", finite(options.bumpScale, 1, -100, 100, owner, "bumpScale"));
   if (displacementMap) {
     scalar("clDisplacementScale", "displacementScale", finite(options.displacementScale, 1, -1e6, 1e6, owner, "displacementScale"));
@@ -1010,6 +1023,7 @@ function buildClassicMaterial(model: ClassicModel, owner: string, options: AllOp
   const plan: Plan = {
     model, lit, owner, map, alphaMap, aoMap, lightMap, specularMap, emissiveMap, normalMap, bumpMap, envMap, displacementMap, gradientMap,
     gradientNearest: gradientFilter === "nearest",
+    objectNormals: normalMapType === "object",
     combine,
     refraction: envMapMode === "refraction",
     alphaTest: alphaTestValue > 0,
@@ -1079,7 +1093,7 @@ const CLASSIC_TOON_KEYS: readonly string[] = [
   "gradientMap", "gradientMapFilter", "map", "opacity", "transparent", "alphaMap", "alphaTest", "aoMap", "aoMapIntensity",
   "lightMap", "lightMapIntensity", "envMap", "combine", "reflectivity", "envMapMode", "refractionRatio", "specularMap",
   "displacementMap", "displacementScale", "displacementBias", "vertexColors", "texCoords", "side", "fog", "shader",
-  "emissive", "emissiveIntensity", "emissiveMap", "normalMap", "normalScale", "bumpMap", "bumpScale"
+  "emissive", "emissiveIntensity", "emissiveMap", "normalMap", "normalScale", "normalMapType", "bumpMap", "bumpScale"
 ];
 
 /**

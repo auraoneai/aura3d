@@ -209,6 +209,44 @@ export function defineShadingModelTests(backend: Backend): void {
       expect(Math.abs(zero - flat)).toBeLessThan(3);
     });
 
+    test(`normalMapType object reads object-space normals, independent of the UV direction`, async ({ page }) => {
+      const f = await run(page, server.origin, "objectNormal", backend);
+      const flat = luma(mean(f.flat!, 64, 64));
+      const object = luma(mean(f.object!, 64, 64));
+      const tangent = luma(mean(f.tangent!, 64, 64));
+      // Light from +x: the flat quad is dim, the object-space normal leans toward the light, the mirrored tangent one away.
+      expect(object).toBeGreaterThan(flat + 40);
+      expect(tangent).toBeLessThan(flat - 20);
+    });
+
+    test(`environment map refraction bends the view ray through the surface by refractionRatio`, async ({ page }) => {
+      const f = await run(page, server.origin, "refraction", backend);
+      // 24 px above the sphere's centre. Environment channels: green = above the horizon, red = below, blue = camera side.
+      const upper = [64, 40] as const;
+      const reflection = mean(f.reflection!, ...upper);
+      const straight = mean(f.straight!, ...upper);
+      const bent = mean(f.bent!, ...upper);
+      // Reflection: up and back toward the camera.
+      expect(reflection[1]).toBeGreaterThan(245); expect(reflection[2]).toBeGreaterThan(245); expect(reflection[0]).toBeLessThan(10);
+      // Refraction at 0.98: nearly the view ray, still upward, now away from the camera.
+      expect(straight[1]).toBeGreaterThan(245); expect(straight[2]).toBeLessThan(10); expect(straight[0]).toBeLessThan(10);
+      // Refraction at 0.5: bent below the horizon.
+      expect(bent[0]).toBeGreaterThan(245); expect(bent[1]).toBeLessThan(10); expect(bent[2]).toBeLessThan(10);
+    });
+
+    test(`instanced nodes draw every instance of a classic material`, async ({ page }) => {
+      const f = await run(page, server.origin, "instanced", backend);
+      const left = mean(f.basic!, 40, 64);
+      const right = mean(f.basic!, 88, 64);
+      const gap = mean(f.basic!, 64, 64);
+      expect(left[0]).toBeGreaterThan(245); expect(left[1]).toBeLessThan(10);
+      expect(right[0]).toBeGreaterThan(245); expect(right[1]).toBeLessThan(10);
+      expect(luma(gap)).toBeLessThan(10);
+      expect(luma(mean(f.lambert!, 40, 64))).toBeGreaterThan(100);
+      expect(luma(mean(f.lambert!, 88, 64))).toBeGreaterThan(100);
+      expect(luma(mean(f.lambert!, 64, 64))).toBeLessThan(10);
+    });
+
     test(`bump map tilts the shading normal where the height changes, scaled by bumpScale`, async ({ page }) => {
       const f = await run(page, server.origin, "bumpMap", backend);
       const flat = luma(mean(f.flat!, 64, 64));
