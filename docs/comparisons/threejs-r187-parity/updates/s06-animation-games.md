@@ -150,3 +150,9 @@ the `onLockChange` option are unchanged.
 
 `new OrbitControls(camera, { up: { x: 0, y: 0, z: 1 } })` orbits a Z-up scene. The default is +Y.
 
+## Skeleton helpers
+
+`Skeleton` has `getBoneByName`, `getBoneIndex`, `calculateInverses()` (make the current pose the
+bind pose), `pose()` (return to the bind pose), `computeBoneTexture()` and `clone()`. Before,
+resetting a skeleton meant keeping a copy of every bone's rest transform.
+

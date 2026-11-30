@@ -230,6 +230,27 @@ flattenJSON(keys, times, values, "pos");
 const moved = VectorKeyframeTrack("hand.position", times, values);
 ```
 
+### Skeletons
+
+```ts
+import { Skeleton } from "@aura3d/animation";
+
+const skeleton = new Skeleton([
+  { name: "shoulder", parentIndex: -1, translation: [0, 1.4, 0] },
+  { name: "elbow", parentIndex: 0, translation: [0, -0.3, 0] }
+]);
+
+skeleton.calculateInverses();                 // the current pose becomes the bind pose
+const elbow = skeleton.getBoneByName("elbow");
+const joint = skeleton.getBoneIndex("elbow"); // the joint number used by skin weights
+
+if (elbow) elbow.rotation = [0.38, 0, 0, 0.92]; // animate...
+skeleton.pose();                              // ...and return to the bind pose
+
+const { data, size } = skeleton.computeBoneTexture(); // palette as RGBA float texels, size x size
+const twin = skeleton.clone();                // an independent copy in the same pose
+```
+
 ### Stop, jump and release
 
 ```ts
