@@ -79,6 +79,8 @@ export function assertCases(cases: readonly CaseResult[], backend: string): void
   expectColor(reference.probes.center, GREEN, label("depth-default", "center"));
   expectColor(reference.probes.ring, RED, label("depth-default", "ring"));
   expectColor(reference.probes.outer, BLACK, label("depth-default", "outer"));
+  // The black background is black (a float scene target presented it as [6, 6, 6]).
+  expectColor(reference.probes.corner, BLACK, label("depth-default", "corner"), 1);
 
   // depthFunc "always" and depthTest false: the far red quad, drawn last, covers the nearer green quad.
   // Control for the custom shader: without the option the far red quad loses the depth test in the middle.

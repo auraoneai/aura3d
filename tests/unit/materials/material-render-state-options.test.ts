@@ -339,14 +339,21 @@ describe("transparent materials over the background colour: the scene clear on W
     // A blended draw at alpha 0.5 over that background keeps half of 1, not half of 3.93 (which presents as full blue).
     const kept = postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue)[2] * 0.5;
     expect(kept).toBe(0.5);
-    expect(postprocessSceneClearColor(device("webgpu"), untoned, [-0.5, 0.25, 2, 1.5])).toEqual([0, 0.25, 1, 1]);
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, [-0.5, 51 / 255, 2, 1.5])).toEqual([0, 51 / 255, 1, 1]);
   });
 
   it("returns the same array for the same clear, so a steady frame allocates nothing", () => {
     const first = postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue);
     expect(postprocessSceneClearColor(device("webgpu"), untoned, preInvertedBlue)).toBe(first);
-    const inRange = [0.1, 0.2, 0.3, 1] as const;
-    expect(postprocessSceneClearColor(device("webgpu"), untoned, inRange)).toBe(inRange);
+    const exact = [0, 51 / 255, 1, 1] as const;
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, exact)).toBe(exact);
+  });
+
+  it("rounds the clear to the 256 steps the rgba8 target stores, so a black background presents as black", () => {
+    // "#000000" pre-inverted through the ACES toe is 0.00195: rgba8 stores 0, a float target presented it as sRGB 6.
+    expect(postprocessSceneClearColor(device("webgpu"), untoned, [0.0019518155420882827, 0.0019518155420882822, 0.0019518155420882822, 1])).toEqual([0, 0, 0, 1]);
+    const stored = postprocessSceneClearColor(device("webgpu"), untoned, [0.1, 0.2, 0.3, 1]);
+    expect(stored.map((value) => value * 255)).toEqual([26, 51, 77, 255].map((value) => expect.closeTo(value, 9)));
   });
 
   it("leaves every other frame's clear alone", () => {
