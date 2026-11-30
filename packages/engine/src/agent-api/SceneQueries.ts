@@ -27,6 +27,7 @@ import { eulerToQuaternion, identityMat4Into, localMatrixOf, multiplyMat4Into } 
 import { normalizeGeometryAttributes } from "./RootGeometry.js";
 import { hasPositionQueryCertificate } from "./compiler/customMaterial.js";
 import { createProductionPrimitiveGeometry, productionPrimitiveCullMode, resolveProductionPrimitiveScalars } from "./compiler/primitives.js";
+import { materialQuerySide } from "./compiler/materialRenderState.js";
 import { sourceSceneNodeOf, worldTransformOf } from "./compiler/sceneGraph.js";
 import { batchedStateForNode } from "./nodes/batchedState.js";
 import { runtimeNodeQueryState } from "./app/runtimeNodes.js";
@@ -639,7 +640,7 @@ function queryNodeMesh(node: AuraSceneNode, world: Float32Array, origin: AuraVec
     if (batch.disposed) return [];
     const hits: SceneQueryHit[] = [];
     const materialNode: AuraPrimitiveNode = { kind: "primitive", primitive: "box", material: node.material };
-    const side = productionPrimitiveCullMode(materialNode, resolveProductionPrimitiveScalars(materialNode).opacity) === "none" ? "double" : "front";
+    const side = materialQuerySide(productionPrimitiveCullMode(materialNode, resolveProductionPrimitiveScalars(materialNode).opacity));
     for (const slot of batch.liveSlots()) {
       const geometry = batch.geometries[batch.geometryIdAt(slot)];
       if (!geometry) continue;
@@ -666,7 +667,7 @@ function queryNodeMesh(node: AuraSceneNode, world: Float32Array, origin: AuraVec
       const key = target.name ?? String(index);
       return Object.hasOwn(weights, key) ? weights[key]! : 0;
     });
-    const side = productionPrimitiveCullMode(node, resolveProductionPrimitiveScalars(node).opacity) === "none" ? "double" : "front";
+    const side = materialQuerySide(productionPrimitiveCullMode(node, resolveProductionPrimitiveScalars(node).opacity));
     const hits: SceneQueryHit[] = [];
     const dense = state?.instanceMatrices;
     if (dense !== undefined || node.instances !== undefined) {

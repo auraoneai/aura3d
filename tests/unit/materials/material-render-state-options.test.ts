@@ -1,0 +1,319 @@
+// three.js r187 parity (s04): per-material render-state options.
+//
+// Three layers are checked here, none of them from source text:
+//   1. `lowerMaterialRenderOptions` / `applyMaterialRenderOptions`: the spec-to-render-state mapping.
+//   2. The materials the compiler really builds for `material.pbr`, its unlit and instanced forms, and
+//      `material.custom`: the option must be on `material.renderState`, which is what both devices consume.
+//   3. The WebGPU pipeline identity (`resolveNativeRenderState`): each fixed option must change the pipeline key,
+//      and the two dynamic values (stencil reference, blend constant) must not.
+// Rendered pixels on both back ends are in tests/browser/parity-material-render-state.spec.ts.
+import { describe, expect, it } from "vitest";
+import { material } from "../../../packages/engine/src/agent-api/nodes/material";
+import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
+import { instances } from "../../../packages/engine/src/agent-api/nodes/instances";
+import { geometry } from "../../../packages/engine/src/agent-api/nodes/geometry";
+import { materialIgnoredOptions } from "../../../packages/engine/src/agent-api/nodes/optionDiagnostics";
+import {
+  applyMaterialRenderOptions, lowerMaterialRenderOptions, materialCullMode, materialQuerySide
+} from "../../../packages/engine/src/agent-api/compiler/materialRenderState";
+import {
+  createProductionPrimitiveMaterial, productionPrimitiveCullMode, productionPrimitiveMaterialPoolKey, productionPrimitiveRenderState
+} from "../../../packages/engine/src/agent-api/compiler/primitives";
+import { assertAuraCustomMaterialSpec, createCustomShaderMaterial, customMaterialCacheKey } from "../../../packages/engine/src/agent-api/compiler/customMaterial";
+import type { AuraCustomMaterialSpec, AuraMaterialSpec, AuraPrimitiveNode } from "../../../packages/engine/src/agent-api/nodes/types";
+import type { RenderCommandState } from "../../../packages/rendering/src/RenderDevice";
+import { DEFAULT_RENDER_STATE, type RenderState } from "../../../packages/rendering/src/Material";
+import { resolveNativeRenderState, type NativeRenderStateInput } from "../../../packages/rendering/src/webgpu/NativeRenderState";
+import { renderPipelineStateKey } from "../../../packages/rendering/src/contracts/blend";
+import { resolveDepthDrawState } from "../../../packages/rendering/src/DepthConvention";
+
+const boxNode = (spec: AuraMaterialSpec): AuraPrimitiveNode => primitives.box({ name: "probe", material: spec }).toJSON() as AuraPrimitiveNode;
+
+/** The render state of the material the compiler builds for a `material.pbr` box. */
+function compiledState(options: AuraMaterialSpec): RenderState {
+  const built = createProductionPrimitiveMaterial(boxNode(material.pbr(options)));
+  try { return built.renderState; } finally { built.dispose(); }
+}
+
+const customSpec = (extra: Partial<AuraCustomMaterialSpec> = {}): AuraCustomMaterialSpec => ({
+  glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(1.0, 0.5, 0.25, 1.0); }" },
+  ...extra
+});
+
+function customState(extra: Partial<AuraCustomMaterialSpec>): RenderState {
+  const built = createCustomShaderMaterial(customSpec(extra), "probe");
+  try { return built.renderState; } finally { built.dispose(); }
+}
+
+/** WebGPU pipeline identity for a material render state, on the canvas formats the engine presents with. */
+const nativeInput = (state: RenderCommandState): NativeRenderStateInput => ({
+  state, topology: "triangles", colorFormats: ["bgra8unorm"], depthStencilFormat: "depth24plus-stencil8", sampleCount: 1,
+  targetWidth: 64, targetHeight: 64, deviceGeneration: 1, targetKey: "target:main", targetGeneration: 1, shaderKey: "shader:pbr", layoutKey: "auto"
+});
+const native = (state: RenderState) => resolveNativeRenderState(nativeInput(state as RenderCommandState));
+const pipelineKey = (options: AuraMaterialSpec): string => native(compiledState(options)).pipelineKey;
+
+describe("material render-state options: spec to render state", () => {
+  it("leaves the render state untouched when no option is set", () => {
+    const base = { blend: false, depthWrite: true, cullMode: "back" as const };
+    expect(applyMaterialRenderOptions(base, {})).toBe(base);
+    expect(applyMaterialRenderOptions(base, undefined)).toBe(base);
+    expect(applyMaterialRenderOptions(base, { side: "front" })).toBe(base);
+    expect(lowerMaterialRenderOptions({})).toEqual({});
+    // Options spelled with their default value are also a no-op, so the default fast paths stay eligible.
+    expect(applyMaterialRenderOptions(base, { depthFunc: "less-equal", colorWrite: true, polygonOffset: { factor: 0, units: 0 } })).toBe(base);
+    const plain = compiledState({ color: "#ffffff" });
+    expect(plain).toEqual({ ...DEFAULT_RENDER_STATE, cullMode: "back" });
+    expect(Object.keys(plain).sort()).toEqual(Object.keys({ ...DEFAULT_RENDER_STATE }).sort());
+  });
+
+  it("depthTest: false turns the depth test off and keeps depth write as authored", () => {
+    expect(compiledState({ depthTest: false })).toMatchObject({ depthTest: false, depthWrite: true });
+    expect(compiledState({ depthTest: false, depthWrite: false })).toMatchObject({ depthTest: false, depthWrite: false });
+    expect(compiledState({ depthTest: true }).depthTest).toBe(true);
+    expect(compiledState({}).depthTest).toBe(true);
+    expect(() => lowerMaterialRenderOptions({ depthTest: "no" as never })).toThrow(/depthTest must be a boolean/);
+  });
+
+  it.each(["never", "less", "equal", "greater", "not-equal", "greater-equal", "always"] as const)("depthFunc %s reaches depthCompareV2", (func) => {
+    const state = compiledState({ depthFunc: func });
+    expect(state.depthCompareV2).toBe(func);
+    // The legacy two-value field must not read "less-equal", or paths that only read it would treat the draw as default depth.
+    expect(state.depthCompare).toBe("always");
+    expect(native(state).depthStencil?.depthCompare).toBe(func);
+  });
+
+  it("depthFunc is authored in standard depth and flips under a reversed depth buffer", () => {
+    const state = compiledState({ depthFunc: "less" });
+    expect(resolveDepthDrawState(state, { mode: "reversed" }).depthCompareV2).toBe("greater");
+    expect(resolveDepthDrawState(state, { mode: "standard" }).depthCompareV2).toBe("less");
+    expect(() => lowerMaterialRenderOptions({ depthFunc: "lequal" as never }, "material.pbr")).toThrow(/material\.pbr: depthFunc must be one of never, less, equal, less-equal/);
+  });
+
+  it("polygonOffset carries factor and whole units, and is dropped for lines and points", () => {
+    expect(compiledState({ polygonOffset: { factor: -2, units: -4 } }).polygonOffset).toEqual({ factor: -2, units: -4 });
+    expect(compiledState({ polygonOffset: { factor: 1.5 } }).polygonOffset).toEqual({ factor: 1.5, units: 0 });
+    // The WebGPU depth bias is an integer: both back ends receive the rounded value.
+    expect(compiledState({ polygonOffset: { units: 2.6 } }).polygonOffset).toEqual({ factor: 0, units: 3 });
+    expect(compiledState({ polygonOffset: {} }).polygonOffset).toBeNull();
+    expect(lowerMaterialRenderOptions({ polygonOffset: { factor: -1, units: -1 } }, "material", "lines")).toEqual({});
+    expect(lowerMaterialRenderOptions({ polygonOffset: { factor: -1, units: -1 } }, "material", "points")).toEqual({});
+    expect(() => lowerMaterialRenderOptions({ polygonOffset: { factor: Number.NaN } })).toThrow(/finite/);
+    expect(() => lowerMaterialRenderOptions({ polygonOffset: { units: 3e9 } })).toThrow(/32-bit/);
+    // A line-topology primitive never receives a depth bias (WebGPU rejects one on a line pipeline).
+    const lineNode = geometry.custom({ positions: [[0, 0, 0], [1, 0, 0]], topology: "lines" } as never, { material: material.pbr({ polygonOffset: { factor: -1, units: -1 } }) }).toJSON() as AuraPrimitiveNode;
+    expect(productionPrimitiveRenderState(lineNode, 1)).not.toHaveProperty("polygonOffset");
+  });
+
+  it("colorWrite accepts a boolean or one flag per channel", () => {
+    expect(compiledState({ colorWrite: false }).colorWrite).toEqual([false, false, false, false]);
+    expect(compiledState({ colorWrite: [true, false, true, true] }).colorWrite).toEqual([true, false, true, true]);
+    expect(compiledState({ colorWrite: true }).colorWrite).toEqual([true, true, true, true]);
+    expect(() => lowerMaterialRenderOptions({ colorWrite: [true, false] as never })).toThrow(/four booleans/);
+    expect(() => lowerMaterialRenderOptions({ colorWrite: 1 as never })).toThrow(/four booleans/);
+  });
+
+  it("stencil maps func, ref, masks and the three operations, with three.js defaults", () => {
+    expect(compiledState({ stencil: {} }).stencil).toEqual({
+      compare: "always", reference: 0, readMask: 0xff, writeMask: 0xff, fail: "keep", depthFail: "keep", depthPass: "keep"
+    });
+    expect(compiledState({ stencil: { func: "equal", ref: 3, funcMask: 0x0f, writeMask: 0, fail: "zero", zFail: "invert", zPass: "increment-wrap" } }).stencil).toEqual({
+      compare: "equal", reference: 3, readMask: 0x0f, writeMask: 0, fail: "zero", depthFail: "invert", depthPass: "increment-wrap"
+    });
+    expect(compiledState({}).stencil).toBeNull();
+    expect(() => lowerMaterialRenderOptions({ stencil: { ref: 256 } })).toThrow(/stencil\.ref must be an integer from 0 to 255/);
+    expect(() => lowerMaterialRenderOptions({ stencil: { ref: 1.5 } })).toThrow(/stencil\.ref/);
+    expect(() => lowerMaterialRenderOptions({ stencil: { writeMask: -1 } })).toThrow(/stencil\.writeMask/);
+    expect(() => lowerMaterialRenderOptions({ stencil: { func: "eq" as never } })).toThrow(/stencil\.func must be one of/);
+    expect(() => lowerMaterialRenderOptions({ stencil: { zPass: "incr" as never } })).toThrow(/stencil\.zPass must be one of/);
+  });
+
+  it("blendEquation lowers to a custom blend mode, with alpha defaulting to the colour fields", () => {
+    const state = compiledState({ blendEquation: { equation: "reverse-subtract", src: "one", dst: "one" } });
+    expect(state.blendMode).toEqual({
+      kind: "custom", color: { equation: "reverse-subtract", src: "one", dst: "one" }, alpha: { equation: "reverse-subtract", src: "one", dst: "one" }
+    });
+    // A custom blend makes the material blended: no depth write, and it sorts with the transparent draws.
+    expect(state).toMatchObject({ blend: true, depthWrite: false });
+    expect(state.blendedDepthWrite).toBeUndefined();
+    expect(compiledState({ blendEquation: {} }).blendMode).toEqual({
+      kind: "custom", color: { equation: "add", src: "src-alpha", dst: "one-minus-src-alpha" }, alpha: { equation: "add", src: "src-alpha", dst: "one-minus-src-alpha" }
+    });
+    expect(compiledState({ blendEquation: { src: "dst-color", dst: "zero", equationAlpha: "max", srcAlpha: "one", dstAlpha: "one" } }).blendMode).toEqual({
+      kind: "custom", color: { equation: "add", src: "dst-color", dst: "zero" }, alpha: { equation: "max", src: "one", dst: "one" }
+    });
+    // `src-alpha-saturated` is a colour-source factor only, so the alpha source falls back to "one".
+    expect(compiledState({ blendEquation: { src: "src-alpha-saturated", dst: "one" } }).blendMode).toMatchObject({
+      color: { src: "src-alpha-saturated", dst: "one" }, alpha: { src: "one", dst: "one" }
+    });
+  });
+
+  it("blendEquation wins over blend and alphaMode, and an explicit depthWrite is an opt-in", () => {
+    const state = compiledState({ blend: "additive", alphaMode: "opaque", blendEquation: { equation: "min" } });
+    expect(state.blendMode).toMatchObject({ kind: "custom", color: { equation: "min" } });
+    expect(state.blend).toBe(true);
+    expect(compiledState({ blendEquation: { equation: "max" }, depthWrite: true })).toMatchObject({ depthWrite: true, blendedDepthWrite: "allow" });
+    expect(compiledState({ blendEquation: { src: "constant", dst: "one-minus-constant", constant: [0.25, 0.5, 0.75, 1] } }).blendConstant).toEqual([0.25, 0.5, 0.75, 1]);
+    expect(() => lowerMaterialRenderOptions({ blendEquation: { equation: "plus" as never } })).toThrow(/blendEquation\.equation must be one of add, subtract/);
+    expect(() => lowerMaterialRenderOptions({ blendEquation: { dst: "src-alpha-saturated" } })).toThrow(/valid only as blendEquation\.src/);
+    expect(() => lowerMaterialRenderOptions({ blendEquation: { constant: [2, 0, 0, 1] } })).toThrow(/four numbers in 0\.\.1/);
+  });
+
+  it("side: back culls front faces; doubleSided wins; front and double are unchanged", () => {
+    expect(compiledState({ side: "back" }).cullMode).toBe("front");
+    expect(compiledState({ side: "back", doubleSided: true }).cullMode).toBe("none");
+    expect(compiledState({ side: "double" }).cullMode).toBe("none");
+    expect(compiledState({ side: "front" }).cullMode).toBe("back");
+    expect(compiledState({}).cullMode).toBe("back");
+    // A plane and a see-through surface draw both faces by default; an authored side: "back" still wins.
+    expect(productionPrimitiveCullMode(primitives.plane({ material: material.pbr({}) }).toJSON() as AuraPrimitiveNode, 1)).toBe("none");
+    expect(productionPrimitiveCullMode(primitives.plane({ material: material.pbr({ side: "back" }) }).toJSON() as AuraPrimitiveNode, 1)).toBe("front");
+    expect(productionPrimitiveCullMode(boxNode(material.pbr({ side: "back", opacity: 0.5 })), 0.5)).toBe("front");
+    expect(materialCullMode({ side: "back" }, "back")).toBe("front");
+    expect(materialCullMode({ side: "back", doubleSided: true }, "none")).toBe("none");
+    expect(materialCullMode(undefined, "back")).toBe("back");
+    // Ray queries hit the faces that are drawn.
+    expect([materialQuerySide("none"), materialQuerySide("back"), materialQuerySide("front")]).toEqual(["double", "front", "back"]);
+  });
+
+  it("side: back and depthTest are no longer reported as ignored options", () => {
+    expect(materialIgnoredOptions(material.pbr({ side: "back", depthTest: false }))).toEqual([]);
+    expect(materialIgnoredOptions(material.metal({ side: "back", depthTest: false }))).toEqual([]);
+    expect(material.pbr({ depthTest: false }).depthTest).toBe(false);
+    expect(material.standard({ side: "back" }).side).toBe("back");
+  });
+
+  it("reaches the unlit, instanced and preset materials, not only plain PBR", () => {
+    const options: AuraMaterialSpec = { depthFunc: "always", colorWrite: [true, true, false, true], polygonOffset: { factor: -1, units: -2 }, stencil: { ref: 2, zPass: "replace" }, side: "back" };
+    const expected = {
+      depthCompareV2: "always", colorWrite: [true, true, false, true], polygonOffset: { factor: -1, units: -2 }, cullMode: "front",
+      stencil: { compare: "always", reference: 2, readMask: 0xff, writeMask: 0xff, fail: "keep", depthFail: "keep", depthPass: "replace" }
+    };
+    const nodes: AuraPrimitiveNode[] = [
+      boxNode(material.pbr({ ...options, unlit: true })),
+      instances.box({ transforms: [{ position: [0, 0, 0] }, { position: [2, 0, 0] }], material: material.pbr(options) }).toJSON() as AuraPrimitiveNode,
+      instances.box({ transforms: [{ position: [0, 0, 0] }, { position: [2, 0, 0] }], material: material.pbr({ ...options, unlit: true }) }).toJSON() as AuraPrimitiveNode,
+      boxNode(material.metal(options)), boxNode(material.rubber(options)), boxNode(material.clearcoat(options)), boxNode(material.emissive(options)), boxNode(material.physical(options))
+    ];
+    for (const node of nodes) {
+      const built = createProductionPrimitiveMaterial(node);
+      try { expect(built.renderState, built.name).toMatchObject(expected); } finally { built.dispose(); }
+    }
+  });
+
+  it("separates pooled materials that differ only in a render-state option", () => {
+    const key = (options: AuraMaterialSpec) => productionPrimitiveMaterialPoolKey(boxNode(material.pbr({ color: "#336699", ...options })));
+    const variants: AuraMaterialSpec[] = [
+      {}, { depthTest: false }, { depthFunc: "always" }, { polygonOffset: { factor: -1, units: -1 } }, { colorWrite: [true, false, true, true] },
+      { stencil: { ref: 1, zPass: "replace" } }, { stencil: { ref: 2, zPass: "replace" } }, { blendEquation: { equation: "max" } }, { side: "back" }
+    ];
+    expect(new Set(variants.map(key)).size).toBe(variants.length);
+    expect(key({ depthFunc: "always" })).toBe(key({ depthFunc: "always" }));
+  });
+});
+
+describe("material render-state options: material.custom", () => {
+  it("carries the same options through customRenderState", () => {
+    expect(customState({ depthFunc: "greater" })).toMatchObject({ depthCompareV2: "greater", depthCompare: "always" });
+    expect(customState({ polygonOffset: { factor: -1, units: -1 } }).polygonOffset).toEqual({ factor: -1, units: -1 });
+    expect(customState({ colorWrite: false }).colorWrite).toEqual([false, false, false, false]);
+    expect(customState({ stencil: { func: "not-equal", ref: 1 } }).stencil).toMatchObject({ compare: "not-equal", reference: 1 });
+    expect(customState({ side: "back" }).cullMode).toBe("front");
+    expect(customState({ depthTest: false }).depthTest).toBe(false);
+  });
+
+  it("blending: custom is accepted with a blendEquation and still rejected without one", () => {
+    expect(() => assertAuraCustomMaterialSpec(customSpec({ blending: "custom" }))).toThrowError(/blending "custom" needs blendEquation/);
+    const spec = customSpec({ blending: "custom", blendEquation: { equation: "subtract", src: "one", dst: "one" } });
+    expect(() => assertAuraCustomMaterialSpec(spec)).not.toThrow();
+    const state = customState({ blending: "custom", blendEquation: { equation: "subtract", src: "one", dst: "one" } });
+    expect(state.blendMode).toEqual({ kind: "custom", color: { equation: "subtract", src: "one", dst: "one" }, alpha: { equation: "subtract", src: "one", dst: "one" } });
+    expect(state).toMatchObject({ blend: true, depthWrite: false });
+    // A blendEquation alone selects custom blending as well.
+    expect(customState({ blendEquation: { equation: "max" } })).toMatchObject({ blend: true, depthWrite: false, blendMode: { kind: "custom", color: { equation: "max" } } });
+    expect(material.custom(spec).custom?.blendEquation).toEqual({ equation: "subtract", src: "one", dst: "one" });
+  });
+
+  it("validates the options at the builder with the invalid-material-spec error", () => {
+    expect(() => material.custom(customSpec({ depthFunc: "lequal" as never }))).toThrowError(/depthFunc must be one of/);
+    expect(() => material.custom(customSpec({ stencil: { ref: 999 } }))).toThrowError(/stencil\.ref/);
+    expect(() => material.custom(customSpec({ colorWrite: [true] as never }))).toThrowError(/four booleans/);
+    try { material.custom(customSpec({ polygonOffset: { factor: Number.NaN } })); expect.unreachable(); } catch (error) {
+      expect((error as { code?: string }).code).toBe("invalid-material-spec");
+    }
+  });
+
+  it("gives specs that differ only in a render-state option different program cache keys", () => {
+    const keys = [
+      customSpec(), customSpec({ depthFunc: "always" }), customSpec({ polygonOffset: { factor: -1, units: -1 } }), customSpec({ colorWrite: false }),
+      customSpec({ stencil: { ref: 1, zPass: "replace" } }), customSpec({ blendEquation: { equation: "max" } })
+    ].map(customMaterialCacheKey);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("material render-state options: WebGPU pipeline identity", () => {
+  const base = pipelineKey({});
+
+  it.each([
+    ["depthTest", { depthTest: false }],
+    ["depthFunc", { depthFunc: "always" }],
+    ["polygonOffset", { polygonOffset: { factor: -2, units: -4 } }],
+    ["colorWrite", { colorWrite: [true, false, true, true] }],
+    ["stencil", { stencil: { ref: 1, zPass: "replace" } }],
+    ["blendEquation", { blendEquation: { equation: "reverse-subtract", src: "one", dst: "one" } }],
+    ["side: back", { side: "back" }],
+    ["depthWrite", { depthWrite: false }]
+  ] as const)("%s changes the pipeline key", (_name, options) => {
+    const key = pipelineKey(options as AuraMaterialSpec);
+    expect(key).not.toBe(base);
+    // The same option twice is the same pipeline (the cache is reused, not grown per material).
+    expect(pipelineKey(options as AuraMaterialSpec)).toBe(key);
+  });
+
+  it("gives every option value its own pipeline", () => {
+    const keys = [
+      pipelineKey({ depthFunc: "always" }), pipelineKey({ depthFunc: "greater" }), pipelineKey({ depthFunc: "never" }),
+      pipelineKey({ polygonOffset: { factor: -1, units: -1 } }), pipelineKey({ polygonOffset: { factor: -1, units: -2 } }), pipelineKey({ polygonOffset: { factor: -2, units: -1 } }),
+      pipelineKey({ colorWrite: [false, true, true, true] }), pipelineKey({ colorWrite: [true, true, true, false] }), pipelineKey({ colorWrite: false }),
+      pipelineKey({ stencil: { func: "equal" } }), pipelineKey({ stencil: { func: "not-equal" } }), pipelineKey({ stencil: { funcMask: 0x0f } }),
+      pipelineKey({ stencil: { writeMask: 0x0f } }), pipelineKey({ stencil: { fail: "zero" } }), pipelineKey({ stencil: { zFail: "zero" } }), pipelineKey({ stencil: { zPass: "zero" } }),
+      pipelineKey({ blendEquation: { equation: "subtract", src: "one", dst: "one" } }), pipelineKey({ blendEquation: { equation: "add", src: "one", dst: "one" } }),
+      pipelineKey({ blendEquation: { equation: "add", src: "one", dst: "one", dstAlpha: "zero" } })
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("writes the options into the native pipeline descriptor", () => {
+    const depth = native(compiledState({ depthFunc: "greater", polygonOffset: { factor: -2, units: -4 }, stencil: { func: "equal", ref: 5, funcMask: 0x0f, writeMask: 0xf0, fail: "zero", zFail: "invert", zPass: "increment" } }));
+    expect(depth.depthStencil).toMatchObject({
+      depthCompare: "greater", depthBias: -4, depthBiasSlopeScale: -2, depthBiasClamp: 0, stencilReadMask: 0x0f, stencilWriteMask: 0xf0,
+      stencilFront: { compare: "equal", failOp: "zero", depthFailOp: "invert", passOp: "increment-clamp" },
+      stencilBack: { compare: "equal", failOp: "zero", depthFailOp: "invert", passOp: "increment-clamp" }
+    });
+    expect(native(compiledState({ depthTest: false })).depthStencil).toMatchObject({ depthCompare: "always", depthWriteEnabled: false });
+    expect(native(compiledState({ colorWrite: [true, false, true, true] })).colorTargets[0]?.writeMask).toBe(0b1101);
+    expect(native(compiledState({ colorWrite: false })).colorTargets[0]?.writeMask).toBe(0);
+    expect(native(compiledState({ side: "back" })).primitive.cullMode).toBe("front");
+    expect(native(compiledState({ blendEquation: { equation: "reverse-subtract", src: "one", dst: "one" } })).colorTargets[0]?.blend).toEqual({
+      color: { operation: "reverse-subtract", srcFactor: "one", dstFactor: "one" }, alpha: { operation: "reverse-subtract", srcFactor: "one", dstFactor: "one" }
+    });
+  });
+
+  it("keeps the stencil reference and the blend constant out of the pipeline key (they are set per draw)", () => {
+    const one = native(compiledState({ stencil: { func: "equal", ref: 1 } }));
+    const two = native(compiledState({ stencil: { func: "equal", ref: 2 } }));
+    expect(one.pipelineKey).toBe(two.pipelineKey);
+    expect([one.dynamic.stencilReference, two.dynamic.stencilReference]).toEqual([1, 2]);
+    const constant = (value: readonly [number, number, number, number]) => native(compiledState({ blendEquation: { src: "constant", dst: "one-minus-constant", constant: value } }));
+    expect(constant([0.25, 0.25, 0.25, 1]).pipelineKey).toBe(constant([0.75, 0.75, 0.75, 1]).pipelineKey);
+    expect(constant([0.25, 0.5, 0.75, 1]).dynamic.blendConstant).toEqual([0.25, 0.5, 0.75, 1]);
+  });
+
+  it("changes the back-end independent pipeline state key as well (used to decide whether draws can merge)", () => {
+    const key = (options: AuraMaterialSpec) => renderPipelineStateKey(compiledState(options) as RenderCommandState);
+    const keys = [key({}), key({ depthTest: false }), key({ depthFunc: "always" }), key({ polygonOffset: { factor: -1, units: -1 } }),
+      key({ colorWrite: false }), key({ stencil: { zPass: "replace" } }), key({ blendEquation: { equation: "max" } }), key({ side: "back" })];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});

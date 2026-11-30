@@ -112,6 +112,11 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
         case "blending": return output.renderState.blendMode;
         case "depthWrite": return output.renderState.depthWrite;
         case "depthTest": return output.renderState.depthTest;
+        case "depthFunc": return output.renderState.depthCompareV2;
+        case "polygonOffset": return output.renderState.polygonOffset;
+        case "colorWrite": return output.renderState.colorWrite;
+        case "stencil": return output.renderState.stencil;
+        case "blendEquation": return output.renderState.blendMode;
         default: throw new Error(`No custom material consumer for ${row.field}`);
       }
     } finally { output.dispose(); }

@@ -225,8 +225,8 @@ export interface AuraMaterialSpec {
   readonly emissiveIntensity?: number;
   readonly opacity?: number;
   /**
-   * three.js `side`. `material.pbr` / `material.metal` map `"double"` to `doubleSided: true` and `"front"` to the default; `"back"` has
-   * no equivalent and is reported as OPTION_IGNORED. An explicit `doubleSided` wins.
+   * three.js `side`. `material.pbr` / `material.metal` map `"double"` to `doubleSided: true` and `"front"` to the default; `"back"`
+   * draws back faces only (front faces are culled) on every material builder. An explicit `doubleSided` wins.
    */
   readonly side?: "front" | "back" | "double";
   readonly transmission?: number;
@@ -385,6 +385,19 @@ export interface AuraMaterialSpec {
    * 2 doubles an emissive lamp's glow. Values outside 0..2 are clamped.
    */
   readonly bloom?: number;
+  // three.js r187 parity (s04): per-material render state. Types and defaults: `nodes/materialRenderOptions.ts`.
+  /** `false` draws without testing against the depth buffer (three.js `depthTest`). Default `true`. */
+  readonly depthTest?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthTest"];
+  /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
+  readonly depthFunc?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
+  /** Depth offset for coplanar surfaces such as decals (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`). */
+  readonly polygonOffset?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["polygonOffset"];
+  /** Colour channels the material writes: `false` for none, or `[red, green, blue, alpha]` (three.js `colorWrite`). */
+  readonly colorWrite?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["colorWrite"];
+  /** Stencil test and write state (three.js `stencilWrite`, `stencilFunc`, `stencilRef`, masks and operations). */
+  readonly stencil?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["stencil"];
+  /** Custom blend equation and factors (three.js `CustomBlending`). Wins over `blend` and `alphaMode`. */
+  readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
 }
 
 /**
@@ -2990,6 +3003,17 @@ export interface AuraCustomMaterialSpec {
    * (today's behaviour). Whether the node casts at all is still the node's `castShadow`. GLSL only.
    */
   readonly castShadow?: boolean;
+  // three.js r187 parity (s04): per-material render state. Types and defaults: `nodes/materialRenderOptions.ts`.
+  /** Depth comparison (three.js `depthFunc`). Default `"less-equal"`. */
+  readonly depthFunc?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["depthFunc"];
+  /** Depth offset for coplanar surfaces such as decals (three.js `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits`). */
+  readonly polygonOffset?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["polygonOffset"];
+  /** Colour channels the shader writes: `false` for none, or `[red, green, blue, alpha]` (three.js `colorWrite`). */
+  readonly colorWrite?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["colorWrite"];
+  /** Stencil test and write state (three.js `stencilWrite`, `stencilFunc`, `stencilRef`, masks and operations). */
+  readonly stencil?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["stencil"];
+  /** Blend equation and factors for `blending: "custom"` (three.js `CustomBlending`). Setting it alone also selects custom blending. */
+  readonly blendEquation?: import("./materialRenderOptions.js").AuraMaterialRenderOptions["blendEquation"];
 }
 
 // ── SG-05 dynamic geometry (L2) ────────────────────────────────────────────

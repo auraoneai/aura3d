@@ -70,6 +70,7 @@ import {
 import type { BlendMode } from "@aura3d/rendering/contracts";
 import { shaderGraphGlslFieldNames } from "@aura3d/rendering/shader-graph";
 import { AuraRuntimeError } from "./errors.js";
+import { applyMaterialRenderOptions, lowerMaterialRenderOptions } from "./materialRenderState.js";
 import { parseAuraColorSrgb } from "../color.js";
 import { assertCustomAttributeName } from "../RootGeometry.js";
 import { auraTextureRefBackingStatus, auraTextureRefTexture } from "../nodes/texture.js";
@@ -259,10 +260,12 @@ export function assertAuraCustomMaterialSpec(spec: unknown, owner = "material.cu
   if (spec.blending !== undefined && (typeof spec.blending !== "string" || !["normal", "additive", "subtractive", "multiply", "custom"].includes(spec.blending))) {
     invalidSpec(owner, `blending "${String(spec.blending)}" is unsupported`);
   }
-  if (spec.blending === "custom") {
-    invalidSpec(owner, "blending \"custom\" needs a blend-factor channel that does not exist yet — use normal/additive/subtractive/multiply");
+  if (spec.blending === "custom" && spec.blendEquation === undefined) {
+    invalidSpec(owner, "blending \"custom\" needs blendEquation: { equation, src, dst } — or use normal/additive/subtractive/multiply");
   }
-  const transparent = spec.transparent === true || (spec.blending !== undefined && spec.blending !== "normal");
+  // r187 parity (s04): depthFunc, polygonOffset, colorWrite, stencil and blendEquation are validated here, at the builder.
+  try { lowerMaterialRenderOptions(spec, owner); } catch (error) { invalidSpec(owner, error instanceof Error ? error.message.replace(`${owner}: `, "") : String(error)); }
+  const transparent = spec.transparent === true || (spec.blending !== undefined && spec.blending !== "normal") || spec.blendEquation !== undefined;
   if (transparent && spec.depthWrite === true) {
     invalidSpec(owner, "transparent/blended materials cannot keep depthWrite — pass depthWrite:false or omit it");
   }
@@ -798,13 +801,14 @@ function customRenderState(spec: AuraCustomMaterialSpec): Partial<RenderState> {
     : spec.blending === "additive" ? "additive"
       : spec.blending === "multiply" ? "multiply"
         : "alpha"; // "normal"/"subtractive"→alpha (documented limit: no subtractive blend mode)
-  return {
+  // r187 parity (s04): the shared render-state options (and a custom blend equation) ride on top.
+  return applyMaterialRenderOptions({
     blend: transparent,
     blendMode,
     depthWrite: spec.depthWrite ?? !transparent,
     depthTest: spec.depthTest ?? true,
     cullMode: spec.side === "double" ? "none" : spec.side === "back" ? "front" : "back"
-  };
+  }, spec, "material.custom");
 }
 
 /** Deterministic JSON with sorted object keys — feeds the stable cache key. */
