@@ -160,11 +160,11 @@ export interface BoxLineOptions {
  * `geometry.custom`. With 1 segment per axis it is the 12 box edges. Typical use: the walls of an XR room.
  *
  * @example
- * import { geometry, material, scene } from "@aura3d/engine";
+ * import { geometry, scene } from "@aura3d/engine";
  * import { boxLineGeometry } from "@aura3d/engine/procedural";
  *
  * const room = boxLineGeometry({ width: 6, height: 3, depth: 6, widthSegments: 12, heightSegments: 6, depthSegments: 12 });
- * scene().add(geometry.custom(room, { name: "room", position: [0, 1.5, 0], material: material.basic({ color: "#808080" }) }));
+ * scene().add(geometry.custom(room, { name: "room", position: [0, 1.5, 0], material: { color: "#808080", unlit: true } }));
  */
 export function boxLineGeometry(options: BoxLineOptions = {}): ProceduralGeometry {
   const size = [options.width ?? 1, options.height ?? 1, options.depth ?? 1] as const;

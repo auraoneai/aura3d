@@ -16,8 +16,8 @@ import {
 } from "../compiler/liveLines.js";
 import { AuraNodeBuilder } from "./builder.js";
 import {
-  boxGlyph, cameraGlyph, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph,
-  rectLightGlyph, skeletonGlyph, spotLightGlyph, type CameraGlyphPose, type GlyphSink
+  boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph,
+  rectLightGlyph, skeletonGlyph, spotLightGlyph, type CameraGlyphMatrix, type CameraGlyphPose, type GlyphSink
 } from "./helperGlyphs.js";
 import { normalizeLinePositions } from "./lines.js";
 import type { AuraApp, AuraColor, AuraLightNode, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "./types.js";
@@ -638,6 +638,21 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
 export type AuraCameraHelperPose = CameraGlyphPose;
 
 /**
+ * A camera given by its view-projection matrix (column-major, clip z from -1 at the near plane to 1 at
+ * the far plane): the form to use for an off-axis, sheared or otherwise custom projection.
+ *
+ * @example
+ * import { createAuraApp, helpers, primitives, scene } from "@aura3d/engine";
+ * import type { AuraCameraHelperMatrix } from "@aura3d/engine";
+ *
+ * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box()) });
+ * // `app.camera.evidence().viewProjection` is the matrix the app's camera was presented with.
+ * const matrix: AuraCameraHelperMatrix = { viewProjection: app.camera!.evidence().viewProjection };
+ * helpers.cameraOf(app, { camera: matrix });
+ */
+export type AuraCameraHelperMatrix = CameraGlyphMatrix;
+
+/**
  * Options of `helpers.cameraOf`.
  *
  * @example
@@ -650,10 +665,11 @@ export type AuraCameraHelperPose = CameraGlyphPose;
  */
 export interface AuraCameraHelperOptions extends AuraLiveHelperOptions {
   /**
-   * The camera to draw: a pose, or a function returning the current pose (return `undefined` to draw
-   * nothing). Default: the app's presented camera (`app.camera.presented()`) with the canvas aspect.
+   * The camera to draw: a pose, a view-projection matrix, or a function returning either (return
+   * `undefined` to draw nothing). Default: the app's presented camera (`app.camera.presented()`) with
+   * the canvas aspect.
    */
-  readonly camera?: AuraCameraHelperPose | (() => AuraCameraHelperPose | undefined);
+  readonly camera?: AuraCameraHelperPose | AuraCameraHelperMatrix | (() => AuraCameraHelperPose | AuraCameraHelperMatrix | undefined);
   /** Frustum edge colour. Default `#ffaa00`. */
   readonly color?: AuraColor;
   /** Colour of the lines from the eye to the near plane. Default `#ff0000`. */
@@ -669,7 +685,8 @@ export interface AuraCameraHelperOptions extends AuraLiveHelperOptions {
 /**
  * A camera frustum helper that follows a camera (three's `new CameraHelper(camera)`): near and far
  * rectangles, side edges, the eye cone, the up triangle, the view axis and the centre crosses. An
- * orthographic pose (`orthographicSize`) draws a box.
+ * orthographic pose (`orthographicSize`) draws a box. A camera given as `{ viewProjection }` is drawn
+ * by unprojecting the clip cube, so an off-axis or sheared projection is shown exactly.
  *
  * With no `camera` option it draws the app's own presented camera, which is useful when the scene is
  * also shown from a second viewpoint or when the pose is frozen for inspection. Pass a function to
@@ -694,7 +711,7 @@ export function cameraOf(app: LiveApp & Pick<AuraApp, "camera" | "canvas">, opti
     cross: linear(options.crossColor ?? "#333333")
   };
   const source = options.camera;
-  const readPose = (): CameraGlyphPose | undefined => {
+  const readPose = (): CameraGlyphPose | CameraGlyphMatrix | undefined => {
     if (typeof source === "function") return source();
     if (source) return source;
     const presented = app.camera?.presented();
@@ -707,7 +724,7 @@ export function cameraOf(app: LiveApp & Pick<AuraApp, "camera" | "canvas">, opti
     const pose = readPose();
     if (!pose) return EMPTY;
     const sink: LiveSink = createGlyphSink();
-    cameraGlyph(sink, pose, colors);
+    cameraGlyphOf(sink, pose, colors);
     return sinkData(sink);
   });
 }

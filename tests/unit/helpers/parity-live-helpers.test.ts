@@ -393,6 +393,39 @@ describe("static helper glyphs", () => {
     expect(() => helpers.cameraFrustum({ camera: { position: [0, 0, 0], target: [0, 0, 1], near: 2, far: 1 } })).toThrow(/near/);
   });
 
+  it("cameraFrustum: a view-projection matrix is drawn by unprojecting the clip cube, off-axis included", () => {
+    // Column-major OpenGL frustum(left, right, bottom, top, near, far): off-axis when left != -right.
+    const frustum = (l: number, r: number, b: number, t: number, n: number, f: number) => [
+      (2 * n) / (r - l), 0, 0, 0, 0, (2 * n) / (t - b), 0, 0, (r + l) / (r - l), (t + b) / (t - b), -(f + n) / (f - n), -1, 0, 0, (-2 * f * n) / (f - n), 0
+    ];
+    // Camera at the origin looking down -Z (view = identity), near 1, far 4, window x 0..2, y -1..1 on the near plane.
+    const positions = json(helpers.cameraFrustum({ camera: { viewProjection: frustum(0, 2, -1, 1, 1, 4) } })).positions as AuraVec3[];
+    expect(positions).toHaveLength(48);
+    const close = (actual: AuraVec3, expected: readonly number[]) => expected.forEach((value, axis) => expect(actual[axis]).toBeCloseTo(value, 9));
+    // First segment: near bottom-left to near bottom-right; second: the same edge on the far plane (4x larger).
+    close(positions[0]!, [0, -1, -1]);
+    close(positions[1]!, [2, -1, -1]);
+    close(positions[2]!, [0, -4, -4]);
+    close(positions[3]!, [8, -4, -4]);
+    // The whole frustum lies at x >= 0: nothing is drawn left of the view axis.
+    for (const p of positions) expect(p[0]).toBeGreaterThanOrEqual(-1e-9);
+    // The same symmetric frustum as a pose and as a matrix has the same near, far and side edges. Segments
+    // come in fours per corner (near edge, far edge, side edge, cone line); the cone line starts at the eye
+    // for a pose and at the near plane's centre for a matrix, so it is left out.
+    const edges = (all: readonly AuraVec3[]) => all.slice(0, 32).filter((_, i) => Math.floor(i / 2) % 4 !== 3);
+    const pose = bounds(edges(json(helpers.cameraFrustum({ camera: { position: [0, 0, 0], target: [0, 0, -1], fov: 90, aspect: 1, near: 1, far: 4 } })).positions as AuraVec3[]));
+    const matrix = bounds(edges(json(helpers.cameraFrustum({ camera: { viewProjection: frustum(-1, 1, -1, 1, 1, 4) } })).positions as AuraVec3[]));
+    pose.min.forEach((value, axis) => expect(matrix.min[axis]).toBeCloseTo(value, 9));
+    pose.max.forEach((value, axis) => expect(matrix.max[axis]).toBeCloseTo(value, 9));
+    // Orthographic: a box. Column-major ortho(-2, 2, -1, 1, 1, 5).
+    const ortho = [0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, -0.5, 0, 0, 0, -1.5, 1];
+    const box = bounds(json(helpers.cameraFrustum({ camera: { viewProjection: ortho } })).positions.slice(0, 24) as AuraVec3[]);
+    close(box.min as unknown as AuraVec3, [-2, -1, -5]);
+    close(box.max as unknown as AuraVec3, [2, 1, -1]);
+    expect(() => helpers.cameraFrustum({ camera: { viewProjection: new Array(16).fill(0) } })).toThrow(/singular/);
+    expect(() => helpers.cameraFrustum({ camera: { viewProjection: [1, 2, 3] } })).toThrow(/16 numbers/);
+  });
+
   it("positionalAudio: inner and outer cone fans at the given range", () => {
     const node = json(helpers.positionalAudio({ origin: [1, 0, 0], direction: [0, 0, -2], innerAngle: 90, outerAngle: 180, range: 2, divisionsInnerAngle: 8, divisionsOuterAngle: 3 }));
     const positions = node.positions as AuraVec3[];
