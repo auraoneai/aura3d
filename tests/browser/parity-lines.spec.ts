@@ -48,6 +48,12 @@ interface Evidence {
     readonly fixedRatio: number;
     readonly farShrank: boolean;
     readonly fixedStayed: boolean;
+    readonly attenuatedNearWidthPx: number;
+    readonly attenuatedFarWidthPx: number;
+    readonly expectedNearWidthPx: number;
+    readonly expectedFarWidthPx: number;
+    readonly cappedWidthPx: number;
+    readonly capWidthPx: number;
   };
   readonly sprite?: {
     readonly rendered: PixelStats;
