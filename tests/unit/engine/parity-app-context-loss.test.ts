@@ -144,3 +144,14 @@ describe("app.forceContextLoss / forceContextRestore / contextLossSupport", () =
     expect(controller.calls).toEqual([]);
   });
 });
+
+describe("app.onShaderError", () => {
+  it("is available before the renderer mounts and returns an unsubscribe function", async () => {
+    const app = makeApp();
+    await flush();
+    const stop = app.onShaderError!(() => undefined);
+    expect(stop).toBeTypeOf("function");
+    expect(() => stop()).not.toThrow();
+    app.dispose();
+  });
+});

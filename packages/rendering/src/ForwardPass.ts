@@ -25,7 +25,7 @@ import { BaseRenderPass, type RenderPassContext } from "./RenderPass";
 import { MAX_UNIFORM_SKINNING_JOINTS as SHADER_MAX_UNIFORM_SKINNING_JOINTS } from "./ShaderChunks";
 import { type SkinningCpuFallbackReason } from "./WebGPUSkinningLimits";
 import { ShaderModule } from "./ShaderModule";
-import { formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, type ShaderFailureMode } from "./ShaderFailures";
+import { announceShaderFailure, formatShaderFailure, isShaderFailureError, reportShaderFailure, resolveShaderFailureMode, shaderFailureStoreFor, type ShaderFailureMode } from "./ShaderFailures";
 import { createLeanCoreShaderLibrary, DEFAULT_SCREEN_SPACE_LINE_SHADER_NAME, DEFAULT_UNLIT_SHADER_NAME, type ShaderLibrary } from "./ShaderLibraryCore";
 import { type ShadowFilterKernel } from "./ShadowMap";
 import type { ShadowPcfTapTier } from "./shadows/ShadowFilterTier";
@@ -2912,6 +2912,8 @@ export class ForwardPass extends BaseRenderPass {
       mode,
       mode === "throw" ? "Strict mode: failing the frame." : mode === "magenta" ? "Drawing it magenta; other draws continue." : "The item is skipped; every other draw continues."
     );
+    // Tell the app that owns this device (its `onShaderError` callbacks). The record and the mode stay where they were.
+    announceShaderFailure(record, shaderFailureStoreFor(device));
     if (mode === "throw") {
       throw new RenderDeviceError(formatShaderFailure(record), record.code, { material: record.material, stage: record.stage, log: record.log, locations: record.locations });
     }

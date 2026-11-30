@@ -9,6 +9,11 @@ import { assertContextLoss, runContextLossHarness } from "./parity-context-loss-
  * The launch flags add `--enable-features=Vulkan --use-vulkan=swiftshader` to the repository's flags, which is what
  * gives this machine a working software WebGPU adapter. The adapter is software (SwiftShader): a pass is not evidence
  * for WebGPU on a hardware GPU.
+ *
+ * Shader errors on WebGPU: the callback is checked with a material that has no WGSL program, which the engine detects.
+ * A WGSL stage that is present but does not compile is not covered: measured here, the browser reports it
+ * asynchronously, the engine records no failure, and the invalid pipeline voids that frame's command buffer, so the
+ * other draws of the frame are lost too. That is a defect of the WebGPU back end, outside this step.
  */
 test.use({
   launchOptions: {

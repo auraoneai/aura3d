@@ -7,6 +7,7 @@
  * WebGPU: `app.forceContextLoss()` destroys the device; the app mounts a replacement device on its own.
  */
 import { camera, createAuraApp, material, primitives, scene } from "@aura3d/engine";
+import { Geometry, Renderer, UnlitMaterial, onShaderFailure } from "@aura3d/engine/renderer";
 
 const SIZE = 64;
 type Rgba = readonly [number, number, number, number];
@@ -45,6 +46,79 @@ async function waitFor(condition: () => boolean, timeoutMs: number): Promise<boo
     await sleep(20);
   }
   return true;
+}
+
+/**
+ * A material the back end cannot build, beside a healthy quad: `app.onShaderError` must be told once, with the failing
+ * material, and the healthy quad must still draw.
+ *
+ * The GLSL fragment stage names an undeclared identifier, so it fails to compile. WebGL2 only: see
+ * `rendererShaderErrorCase` for WebGPU.
+ */
+async function shaderErrorCase(): Promise<Record<string, unknown>> {
+  const stage = document.createElement("canvas");
+  stage.width = stage.height = SIZE;
+  Object.assign(stage.style, { width: `${SIZE}px`, height: `${SIZE}px`, display: "block" });
+  document.body.append(stage);
+  const broken = material.custom({ glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(notDeclaredAnywhere, 1.0); }" } });
+  const healthy = primitives.plane({ name: "healthy", size: [1.6, 1, 1.6], material: material.pbr({ color: "#00ff00", unlit: true }) }).rotate(Math.PI / 2, 0, 0);
+  const app = createAuraApp(stage, {
+    scene: scene()
+      .background("#000000")
+      .camera(camera.orthographic({ position: [0, 0, 5], target: [0, 0, 0], orthographicSize: 1, near: 0.1, far: 20 }))
+      .add(healthy)
+      .add(primitives.plane({ name: "broken", size: [0.4, 1, 0.4], material: broken }).rotate(Math.PI / 2, 0, 0).position(0.6, 0.6, 1)),
+    autoStart: false, pixelRatio: 1, resize: false, preserveDrawingBuffer: true,
+    renderer: {
+      qualityProfile: "production",
+      ...(requested === "webgpu" ? { backend: "webgpu" as const, allowFallback: false } : {}),
+      output: { toneMapping: "none", exposure: 1, dither: false }
+    }
+  });
+  const failures: { code: string; material: string; stage: string; message: string; lines: number }[] = [];
+  // Registered before the renderer has mounted.
+  const stop = app.onShaderError?.((failure) => failures.push({ code: failure.code, material: failure.material, stage: failure.stage, message: failure.message.slice(0, 160), lines: failure.locations.length }));
+  try {
+    await app.ready();
+    // Shader compilation can finish a few frames after the first draw (parallel compile).
+    for (let frame = 0; frame < 12; frame += 1) { await app.stepAsync(1 / 60); await sleep(20); }
+    const pixel = await centre(app);
+    const diagnostics = app.diagnostics();
+    const listed = (diagnostics.shaderFailures ?? []).length;
+    stop?.();
+    return { hasApi: typeof app.onShaderError === "function", failures, listed, pixel, errors: diagnostics.errors.slice(0, 4).map((line) => line.slice(0, 200)), drawCalls: diagnostics.drawCalls };
+  } finally {
+    await app.disposeAsync();
+    stage.remove();
+  }
+}
+
+/**
+ * WebGPU: `onShaderFailure` on a renderer no app owns. The low-level `UnlitMaterial` has GLSL only, so the WebGPU back
+ * end has no WGSL program for it: the renderer skips the item, records the failure and calls back once, however many
+ * frames draw it. (Through `createAuraApp` the same condition fails the mount instead, before any callback could run.
+ * A WGSL stage that is present but does not compile is a different case, described in the WebGPU spec's header.)
+ */
+async function rendererShaderErrorCase(): Promise<Record<string, unknown>> {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 16;
+  document.body.append(canvas);
+  const failures: { code: string; material: string; stage: string; message: string; lines: number }[] = [];
+  const stop = onShaderFailure((failure) => failures.push({ code: failure.code, material: failure.material, stage: failure.stage, message: failure.message.slice(0, 160), lines: failure.locations.length }));
+  const renderer = await Renderer.create({ backend: "webgpu", canvas, width: 16, height: 16, clearColor: [0, 0, 0, 1] });
+  try {
+    const item = { geometry: Geometry.triangle(), material: new UnlitMaterial({ name: "broken-unlit", color: [1, 0, 0, 1] }), modelMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], label: "broken" };
+    let drawError = "";
+    try { for (let frame = 0; frame < 3; frame += 1) renderer.render([item]); } catch (error) { drawError = error instanceof Error ? error.message.slice(0, 200) : String(error); }
+    const afterThreeFrames = failures.length;
+    stop();
+    renderer.render([{ ...item, material: new UnlitMaterial({ name: "broken-unlit-2", color: [0, 1, 0, 1] }) }]);
+    return { hasApi: true, backend: renderer.device.kind, failures, afterThreeFrames, afterUnsubscribe: failures.length, drawError };
+  } finally {
+    stop();
+    renderer.dispose();
+    canvas.remove();
+  }
 }
 
 async function main(): Promise<void> {
@@ -118,12 +192,16 @@ async function main(): Promise<void> {
   }
   const diagnostics = app.diagnostics();
 
-  window.__PARITY_S11_CONTEXT__ = {
+  const lossResults = {
     status: "ready", requested, backend: String(app.backend), supportBeforeMount, lossBeforeMount, support, before, lossResult, lostObserved, lostState, secondLoss,
     lostStep, restoreResult, restoreError, restoredObserved, restoredState, after, afterNewScene, secondCycle, events, native, readiness,
     errors: [...diagnostics.errors], warnings: recoveryWarnings
   };
   await app.disposeAsync();
+  let shaderError: Record<string, unknown>;
+  try { shaderError = requested === "webgpu" ? await rendererShaderErrorCase() : await shaderErrorCase(); } catch (error) { shaderError = { failure: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) }; }
+  // Published once, when every case has run.
+  window.__PARITY_S11_CONTEXT__ = { ...lossResults, shaderError };
 }
 
 void main().catch((error: unknown) => {

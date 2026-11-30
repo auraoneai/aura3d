@@ -507,6 +507,27 @@ export interface AuraApp {
   /** True while the WebGL context is lost, so a caller can check state rather than only react to events. */
   deviceLost(): boolean;
   /**
+   * Be told when a shader of this app fails to compile or link, or has no
+   * WGSL twin on WebGPU (three's `renderer.debug.onShaderError`). The callback
+   * runs once per distinct shader and stage with a record that carries a
+   * stable `code`, the material name, the stage, the driver log and the
+   * offending source lines. The failed item
+   * is skipped and every other draw continues, as before. Returns an
+   * unsubscribe function. Safe to call before the renderer has mounted.
+   *
+   * @example
+   * ```ts
+   * import { createAuraApp, material, primitives, scene } from "@aura3d/engine";
+   *
+   * const broken = material.custom({ glsl: { fragment: "out vec4 outColor; void main() { outColor = vec4(undefinedName, 1.0); }" } });
+   * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(primitives.box({ material: broken })) });
+   * app.onShaderError?.((failure) => {
+   *   console.warn(`${failure.code} in "${failure.material}" (${failure.stage}): ${failure.message}`);
+   * });
+   * ```
+   */
+  onShaderError?(listener: (failure: import("@aura3d/rendering").ShaderFailureRecord) => void): () => void;
+  /**
    * Lose the rendering context now, to test recovery code (three's
    * `renderer.forceContextLoss()`). On WebGL2 the browser dispatches the real
    * `webglcontextlost` event, so `onDeviceLost` handlers, `deviceLost()` and

@@ -37,6 +37,9 @@ export { RenderTargetFormatError, listColorTextureFormats, textureFormatInfo, to
 // r187 parity (s11): stand-alone availability checks (three's capabilities/WebGL.js and WebGPU.js).
 export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWebGL2ErrorMessage, getWebGPUErrorMessage, WEBGL2_ERROR_TEXT, WEBGPU_ERROR_TEXT } from "@aura3d/rendering";
 export type { ContextLossSupport } from "@aura3d/rendering";
+// r187 parity (s11): shader failure callback (three's renderer.debug.onShaderError); apps use `app.onShaderError`.
+export { onShaderFailure } from "@aura3d/rendering";
+export type { ShaderFailureListener, ShaderFailureRecord } from "@aura3d/rendering";
 // r187 parity (s11): the PMREM generator; `environments.pmrem()` / `environments.prefiltered()` on the root entry use it.
 export { createPmremGenerator, pmremMipCount } from "@aura3d/rendering";
 export type { PmremCubeSource, PmremEquirectSource, PmremFaceSize, PmremGenerator, PmremMipLevel, PmremOptions, PmremSceneOptions, PmremSceneRenderer, PrefilteredEnvironment } from "@aura3d/rendering";

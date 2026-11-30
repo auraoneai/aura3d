@@ -50,7 +50,7 @@ import { appExtensionsAll } from "../../contracts/app.js";
 import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import { diagnosticsSectionsAll } from "../../contracts/diagnostics.js";
 import type { AuraQualityTier } from "@aura3d/rendering/contracts";
-import { bindShaderFailureStore, createShaderFailureStore, RenderDeviceError, setShaderFailureMode } from "@aura3d/rendering";
+import { bindShaderFailureStore, createShaderFailureStore, onShaderFailure, RenderDeviceError, setShaderFailureMode } from "@aura3d/rendering";
 import { createAuraRuntimeNodeRegistry, prepareRuntimeNodeWorldPose, runtimeNodeHandleForSceneNode, runtimeNodeParentedTransform } from "./runtimeNodes.js";
 import { setPrd01ModelMatrixCache } from "../compiler/renderInput.js";
 import { createModelMatrixCache, decomposeMatrix } from "../sceneGraph.js";
@@ -2573,6 +2573,11 @@ export function createAuraAppWithPhysicsWorldAccess(
     },
     deviceLost() {
       return pendingWebGPURecovery !== undefined || (productionController?.deviceLost?.() ?? false);
+    },
+    onShaderError(listener) {
+      // The store belongs to this app and outlives a remount, so a callback registered before the renderer mounts,
+      // or kept across setScene, keeps receiving failures.
+      return onShaderFailure(listener, shaderFailures);
     },
     forceContextLoss() {
       const renderer = contextLossRenderer();

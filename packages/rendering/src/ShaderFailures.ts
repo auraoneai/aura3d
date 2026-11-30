@@ -52,6 +52,38 @@ const MAX_DIAGNOSTIC_TEXT = 4096;
 export class ShaderFailureStore {
   mode: ShaderFailureMode | undefined;
   readonly records = new Map<string, ShaderFailureRecord>();
+  /** Callbacks told about each distinct failure once, when it is first recorded. */
+  readonly listeners = new Set<ShaderFailureListener>();
+  /** Failures already announced to `listeners` without being recorded here (see `announceShaderFailure`). */
+  readonly announced = new Set<string>();
+}
+
+/** Called once per distinct shader failure (one shader and stage), with the sanitized record. */
+export type ShaderFailureListener = (failure: ShaderFailureRecord) => void;
+
+/**
+ * Be told about every shader that fails to compile or link, or has no WGSL
+ * twin on WebGPU (three's `renderer.debug.onShaderError`). The callback runs
+ * once per distinct shader and stage, with the record that also appears in
+ * the renderer's diagnostics: a stable `code`, the material name, the stage,
+ * the driver log and the offending source lines. Returns an unsubscribe
+ * function. A callback that throws does not stop the frame or the other
+ * callbacks. Without a store this listens on the store of renderers that no
+ * app owns; an app's own failures arrive through `app.onShaderError`.
+ *
+ * @example
+ * ```ts
+ * import { onShaderFailure } from "@aura3d/engine/renderer";
+ *
+ * const stop = onShaderFailure((failure) => {
+ *   console.warn(`${failure.code} in "${failure.material}" (${failure.stage}): ${failure.message}`);
+ * });
+ * // later: stop();
+ * ```
+ */
+export function onShaderFailure(listener: ShaderFailureListener, store: ShaderFailureStore = legacyStore): () => void {
+  store.listeners.add(listener);
+  return () => { store.listeners.delete(listener); };
 }
 
 const legacyStore = new ShaderFailureStore();
@@ -111,6 +143,24 @@ export function getShaderFailures(store: ShaderFailureStore = legacyStore): read
 
 export function clearShaderFailures(store: ShaderFailureStore = legacyStore): void {
   store.records.clear();
+  store.announced.clear();
+}
+
+/**
+ * Tell a store's listeners about a failure that is recorded in another store, once per shader and stage.
+ * The forward pass records its failures in the shared store (where the route state and the diagnostics overlay read
+ * them) and uses this to reach the callbacks of the app that owns the device. A store that already holds the record
+ * announced it when it recorded it, so nothing is repeated.
+ */
+export function announceShaderFailure(record: ShaderFailureRecord, store: ShaderFailureStore): void {
+  if (store === legacyStore || store.listeners.size === 0) return;
+  const key = `${record.shaderKey}|${record.stage}`;
+  if (store.records.has(key) || store.announced.has(key)) return;
+  if (store.announced.size >= MAX_RECORDS) store.announced.delete(store.announced.values().next().value as string);
+  store.announced.add(key);
+  for (const listener of [...store.listeners]) {
+    try { listener(record); } catch { /* A failing observer must not turn a reported shader failure into a frame failure. */ }
+  }
 }
 
 /** One-line summary, stable for `diagnostics().errors`, route health and the ?diag=1 panel. */
@@ -267,6 +317,12 @@ export function reportShaderFailure(
   store: ShaderFailureStore = legacyStore
 ): ShaderFailureRecord {
   const { first, record } = recordShaderFailure(buildShaderFailure(error, material, sources, mode), store);
-  if (first) console.error(describeShaderFailure(record, sanitizeShaderDiagnosticText(consequence)));
+  if (first) {
+    console.error(describeShaderFailure(record, sanitizeShaderDiagnosticText(consequence)));
+    // Snapshot: a callback may unsubscribe itself or another one.
+    for (const listener of [...store.listeners]) {
+      try { listener(record); } catch { /* A failing observer must not turn a reported shader failure into a frame failure. */ }
+    }
+  }
   return record;
 }
