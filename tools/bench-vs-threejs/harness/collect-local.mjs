@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Merge the per-scene parts of a local run (harness/run-local.sh) into one results file, a table and paired-frame contact sheets.
    Usage: node collect-local.mjs <reportsDir> <outDir> <label> [--before <reportsDir of a run on the scenes before equalisation>]
+          [--before-note <text saying which scene sources the --before run used>]
    Writes <outDir>/<label>.json, <label>.md, <label>.<scene>.png and, with --before, <label>.before-equalisation.json and
    <label>.before.<scene>.png. Uses sharp from the repository's node_modules for the contact sheets (no new dependency). */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,6 +12,8 @@ import { classifyRenderer } from "../shared/arms.mjs";
 const args = process.argv.slice(2);
 const beforeAt = args.indexOf("--before");
 const beforeDir = beforeAt >= 0 ? args.splice(beforeAt, 2)[1] : null;
+const noteAt = args.indexOf("--before-note");
+const beforeNote = noteAt >= 0 ? args.splice(noteAt, 2)[1] : null;
 const [reportsDir, outDir, label] = args;
 if (!reportsDir || !outDir || !label) throw new Error("usage: collect-local.mjs <reportsDir> <outDir> <label> [--before <reportsDir>]");
 const sharp = createRequire(import.meta.url)("sharp");
@@ -154,9 +157,9 @@ if (beforeDir) {
   const beforeParts = loadParts(beforeDir);
   const beforeRows = rowsOf(beforeParts);
   const beforeKey = new Map(beforeRows.map((r) => [`${r.scene}/${r.arm}`, r]));
-  writeFileSync(join(outDir, `${label}.before-equalisation.json`), `${JSON.stringify({ label: `${label} before equalisation`, env: Object.values(beforeParts)[0]?.env, installed: Object.values(beforeParts)[0]?.installed, generatedUtc: Object.values(beforeParts).map((p) => p.generatedUtc), rows: beforeRows }, null, 1)}\n`);
+  writeFileSync(join(outDir, `${label}.before-equalisation.json`), `${JSON.stringify({ label: `${label} before equalisation`, ...(beforeNote ? { sceneSources: beforeNote } : {}), env: Object.values(beforeParts)[0]?.env, installed: Object.values(beforeParts)[0]?.installed, generatedUtc: Object.values(beforeParts).map((p) => p.generatedUtc), rows: beforeRows }, null, 1)}\n`);
   out.push("## Before and after the scenes were made equal", "");
-  out.push(`"Before" is a run of the same harness, the same Aura3D sources and three.js ${Object.values(beforeParts)[0]?.installed.three} on the scene sources as they were (\`${label}.before-equalisation.json\`). \`aura-auto\` against \`three-msaa\`, capture A.`, "");
+  out.push(`"Before" is a run of the same harness, the same Aura3D sources and three.js ${Object.values(beforeParts)[0]?.installed.three} on the scene sources as they were (\`${label}.before-equalisation.json\`).${beforeNote ? ` ${beforeNote}` : ""} \`aura-auto\` against \`three-msaa\`, capture A.`, "");
   table(["Scene", "", "RMSE", "Mean luma Aura3D", "Mean luma three-msaa", "Triangles Aura3D", "Triangles three-msaa", "Draw calls Aura3D", "Frame ms Aura3D", "Frame ms three-msaa"],
     SCENES.filter((s) => beforeKey.has(`${s}/aura-auto`)).flatMap((s) => [["before", beforeKey], ["after", byKey]].map(([when, map]) => {
       const a = map.get(`${s}/aura-auto`), t = map.get(`${s}/${REF}`);

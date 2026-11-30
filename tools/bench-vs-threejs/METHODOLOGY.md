@@ -103,7 +103,7 @@ The captured frames are also written as PNG, one per scene, arm and capture, to 
 ## Running locally
 
 ```sh
-# all six scenes, four arms, candidate mode (the workspace sources of this checkout); about 15 minutes on a 64-core machine
+# all six scenes, four arms, candidate mode (the workspace sources of this checkout); about 10 minutes on a quiet 64-core machine
 BENCH_WORK=/tmp/bench-parity/work BENCH_REPORTS=/tmp/bench-parity/reports tools/bench-vs-threejs/harness/run-local.sh
 
 # the same thing spelled out
@@ -126,7 +126,7 @@ node tools/bench-vs-threejs/harness/collect-local.mjs /tmp/bench-parity/reports 
 
 With none of these set the spec behaves as before inside the container (`/repo`, `/tmp/bench`). Group L is the only new test; groups A to H keep their line-per-group layout for `tools/remote-acr/run.sh`.
 
-**A local run is software WebGL2 (SwiftShader), exactly like the remote runner. None of its numbers is real-GPU evidence.** On a CPU rasteriser fill cost dominates, so frame-time ratios can be very different on a GPU; CPU time, heap and bundle numbers depend on it less. The machine is shared, so repeat a run before reading a timing difference under about 10%. `results/BASELINE-r187-software-gl.md` is the baseline taken this way.
+**A local run is software WebGL2 (SwiftShader), exactly like the remote runner. None of its numbers is real-GPU evidence.** On a CPU rasteriser fill cost dominates, so frame-time ratios can be very different on a GPU; CPU time, heap and bundle numbers depend on it less. Two runs of the same build on a quiet machine differed by up to 11% in one app's frame-time median, and a run under heavy load from another job was up to 2.35 times slower, so check the load average and repeat a run before reading a timing difference under about 10%. `results/BASELINE-r187-software-gl.md` is the baseline taken this way.
 
 ## What this does not cover
 
