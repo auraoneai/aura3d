@@ -53,8 +53,20 @@ export function collectGeneratedCodeWarnings(
   };
   return [
     ...lookLint(snapshot, lintContext).map((finding: { message: string }) => finding.message),
-    ...collectSkippedInlineModelWarnings(snapshot)
+    ...collectSkippedInlineModelWarnings(snapshot),
+    ...collectUnverifiedUrlModelWarnings(snapshot)
   ];
+}
+
+/** One note per model declared with `model.unverifiedUrl(url)`, so the skipped SHA-256 check shows in diagnostics. */
+function collectUnverifiedUrlModelWarnings(snapshot: AuraSceneSnapshot): string[] {
+  const warnings: string[] = [];
+  for (const node of groups.flatten(snapshot.nodes)) {
+    if (isRenderableModelNode(node) && createAssetProvenance(node.asset).unverifiedOptIn === true) {
+      warnings.push(`Model "${node.name ?? node.asset.id}" loads through model.unverifiedUrl with no SHA-256 check. For a release build, admit it with assets add and use the typed asset.`);
+    }
+  }
+  return warnings;
 }
 
 function collectSkippedInlineModelWarnings(snapshot: AuraSceneSnapshot): string[] {
@@ -87,10 +99,11 @@ function legacyWarnings(snapshot: AuraSceneSnapshot): string[] {
     }
   }
   for (const node of snapshot.nodes) {
-    if (node.kind === "model" && createAssetProvenance(node.asset).source === "unsafe-url") {
+    if (node.kind === "model" && createAssetProvenance(node.asset).source === "unsafe-url" && createAssetProvenance(node.asset).unverifiedOptIn !== true) {
       warnings.push(`Model uses unsafeModelUrl("${node.asset.url}"). Suggested fix: run assets add and use typed assets.`);
     }
   }
   warnings.push(...collectSkippedInlineModelWarnings(snapshot));
+  warnings.push(...collectUnverifiedUrlModelWarnings(snapshot));
   return warnings;
 }

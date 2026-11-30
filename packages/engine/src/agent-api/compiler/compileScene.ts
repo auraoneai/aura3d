@@ -49,7 +49,7 @@ import { localMatrixOf, multiplyMat4Into } from "../sceneGraph.js";
 import { flattenTaggingMountedRoots, mountedGroupSpansOf, mountedRootOf, type MountedGroupSpan } from "./mountedRoots.js";
 import { ignoredOptionMessages } from "../nodes/optionDiagnostics.js";
 import { createRuntimeAddedCollectedLights, isRenderableModelNode, productionRenderErrorMessage, unsupportedLightModulationDegradations } from "./observations.js";
-import { createAssetProvenance } from "../diagnostics.js";
+import { createAssetProvenance, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { applyModelTintBridge } from "./modelMaterials.js";
 import { createProductionRuntimePrimitiveEntries, disposeProductionPrimitiveMaterial } from "./primitives.js";
@@ -1431,7 +1431,7 @@ export class CompiledSceneImpl implements CompiledScene {
       }
 
       const newModelNodes = flatNodes.filter((candidate): candidate is AuraModelNode =>
-        isMountableModelNode(candidate) && createAssetProvenance(candidate.asset).source === "typed-aura-assets-manifest"
+        isMountableModelNode(candidate) && isBridgeLoadableModelAsset(candidate.asset)
       );
       for (const [index, modelNode] of newModelNodes.entries()) {
         void (async () => {
@@ -1849,7 +1849,7 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
   })) recordDegrade(degradation);
 
   const modelNodes = flattened.filter((node): node is AuraModelNode =>
-    isMountableModelNode(node) && createAssetProvenance(node.asset).source === "typed-aura-assets-manifest"
+    isMountableModelNode(node) && isBridgeLoadableModelAsset(node.asset)
   );
   /*
    * Loaded here rather than imported at module scope (WS-2.2). This function is only reached when the

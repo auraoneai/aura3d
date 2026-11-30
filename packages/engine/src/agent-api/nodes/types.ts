@@ -106,6 +106,11 @@ export interface AuraAssetDefinition {
   readonly lods?: readonly import("../../contracts/assets").AuraAssetLodLevel[];
   readonly colliderUrl?: string;
   readonly budget?: import("../../contracts/assets").AuraAssetBudget;
+  /**
+   * Set by `model.unverifiedUrl(url)`: this model is fetched from its URL with no SHA-256 check. The typed path
+   * (`defineModelAssets`, `aura3d assets add`) leaves it unset and stays integrity-checked.
+   */
+  readonly unverifiedUrl?: true;
 }
 
 /** `model({ nodeTransforms })` entry: a named node's local position, Euler XYZ rotation (radians) and scale. */
@@ -2860,6 +2865,8 @@ export interface AuraAssetProvenance {
   readonly url: string;
   readonly hash?: string;
   readonly bounds?: AuraVec3;
+  /** True for a model declared with `model.unverifiedUrl(url)`: the renderer loads it with no SHA-256 check. */
+  readonly unverifiedOptIn?: true;
 }
 
 export interface AuraAssetLoadState {

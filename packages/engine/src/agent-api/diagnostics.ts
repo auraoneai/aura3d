@@ -102,17 +102,31 @@ export function createAssetProvenance(asset: AuraAssetRef): AuraAssetProvenance 
       typeof value === "string" && value.replaceAll("\\", "/").startsWith("public/aura-assets/")
     ));
   const trustedManifestAsset = !remote || hasDurableManifestProvenance;
+  // `model.unverifiedUrl(url)`: the developer chose to load this URL with no SHA-256. It is reported as an
+  // unverified URL (never as a typed manifest asset) and carries the opt-in so the renderer loads it.
+  const unverifiedOptIn = asset.type === "model" && asset.unverifiedUrl === true && asset.id !== "unsafe";
+  const source = asset.id === "unsafe" || !trustedManifestAsset
+    ? "unsafe-url"
+    : resolvedHash
+      ? "typed-aura-assets-manifest"
+      : unverifiedOptIn ? "unsafe-url" : "inline-definition";
   return {
-    source: asset.id === "unsafe" || !trustedManifestAsset
-      ? "unsafe-url"
-      : resolvedHash
-        ? "typed-aura-assets-manifest"
-        : "inline-definition",
+    source,
     id: asset.id,
     url: asset.url,
     ...(resolvedHash ? { hash: resolvedHash } : {}),
-    ...(asset.bounds ? { bounds: asset.bounds } : {})
+    ...(asset.bounds ? { bounds: asset.bounds } : {}),
+    ...(unverifiedOptIn && source === "unsafe-url" ? { unverifiedOptIn: true as const } : {})
   };
+}
+
+/**
+ * Models the production renderer loads: typed manifest assets (SHA-256 checked) and models declared with
+ * `model.unverifiedUrl(url)`. Every other raw or inline model stays blocked.
+ */
+export function isBridgeLoadableModelAsset(asset: AuraAssetRef): boolean {
+  const provenance = createAssetProvenance(asset);
+  return provenance.source === "typed-aura-assets-manifest" || provenance.unverifiedOptIn === true;
 }
 
 function validateMaterialTexture(materialSpec?: AuraMaterialSpec): void {

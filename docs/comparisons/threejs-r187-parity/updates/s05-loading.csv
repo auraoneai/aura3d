@@ -1,0 +1,2 @@
+area,group,capability,old_status,new_status,aura3d_reference,test,note
+loaders and asset formats,loading infrastructure,Raw URL loading into a scene (model by URL),weaker,equivalent,packages/engine/src/agent-api/nodes/model.ts:193,tests/unit/loading/model-unverified-url.test.ts,
