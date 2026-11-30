@@ -103,9 +103,10 @@ const room = geometry.custom(geometry.define({
 }), { name: "wall", material: wall });
 ```
 
-A light-map texel of 1.0 at `lightMapIntensity: 1` returns the surface colour unchanged, on every model. three.js
-r187 multiplies the light map by 1/pi. To match the brightness of a three.js scene, multiply its
-`lightMapIntensity` by 0.318.
+A light-map texel of 1.0 at `lightMapIntensity: 1` gives the surface colour at full brightness. On
+`material.basic` that is the whole result; on the lit models it is added to the other light. three.js r187
+multiplies the light map by 1/pi. To match the brightness of a three.js scene, multiply its `lightMapIntensity` by
+0.318.
 
 Built-in primitives generate their second UV set as the first one scaled by two. Supply `uv1s` on a custom
 geometry for a real bake.
@@ -141,9 +142,10 @@ const ground = primitives.plane({ name: "ground", size: [10, 1, 10], params: { w
 
 Displacement does not recompute normals. Add a `normalMap` or `bumpMap` for the lighting.
 
-Culling and the shadow map use the mesh's undisplaced bounds. In a test, a quad displaced by four times its own
-width lost its shadow, and the same quad displaced by less than half its width kept it. Keep the displacement
-small against the mesh, or build the geometry at its displaced size.
+A large displacement can lose the shadow. In a test, a quad displaced by 1.7 times its own width cast no shadow,
+and the same quad displaced by 0.4 times its width cast the right one. The cause was not investigated. Frustum
+culling was not tested with displacement. Keep the displacement small against the mesh, or build the geometry at
+its displaced size.
 
 ## Diffuse-only lit surface: `material.lambert`
 
@@ -315,14 +317,19 @@ A write changes a uniform only. It never recompiles the program. Adding or remov
   `model(...)` material.
 - **Instanced nodes.** Each instance is its own draw call: five instances measured five draw calls. `material.pbr`
   and the banded `material.toon` draw all instances in one call.
-- **Lights.** Up to 16 lights, the strongest when a scene has more. Rectangular area lights are not applied.
+- **Lights.** Up to 16 lights. Rectangular area lights are not applied.
+- **Brightness against `material.pbr`.** The models are not matched to `material.pbr`. Measured on a `#404040`
+  surface: under one directional light of intensity 3, `material.pbr` at roughness 1 read 85 and `material.lambert`
+  61; under ambient or hemisphere light both read 34; in a scene with no light at all, lit by the engine's default
+  environment, `material.pbr` read 79 and `material.lambert` 105.
 - **Shadows.** The key directional light's shadow is received. Point-light and spot-light shadows are not.
 - **Environment.** `envMap` takes an equirectangular texture. Cube textures, a `cameras.cube` capture and an
   environment rotation are not accepted. `material.lambert` and `material.phong` take diffuse light from the scene
   environment and no specular reflection of it. The textured `material.toon` takes hemisphere light only.
 - **Slots on `material.pbr`.** `alphaMap`, `displacementMap`, `lightMap` with an intensity, object-space normal maps
   and the shader hook exist on the materials on this page only.
-- **Bundle size.** The four builders add 34.5 kB minified (9.3 kB gzipped) to an app that imports `material`.
+- **Bundle size.** The module that holds the four builders is 34.5 kB minified and 9.3 kB gzipped, measured on
+  that file alone with esbuild. The effect on a built app was not measured.
 - **Transparent surfaces on WebGPU.** The WebGPU backend adds every transparent surface on top of the scene
   background instead of blending over it. This affects all materials, and these ones too.
 

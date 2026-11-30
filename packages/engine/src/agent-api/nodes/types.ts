@@ -2961,20 +2961,22 @@ export interface AuraTextureLoadOptions { readonly colorSpace?: AuraTextureColor
 export type AuraCustomUniformType = "f32" | "i32" | "u32" | "bool" | "vec2" | "vec3" | "vec4" | "color3" | "mat3" | "mat4" | "texture2d" | "texture3d" | "depth2d";
 /** Recursive data requires an explicit schema and initial value; WebGL cannot upload it. */
 export type AuraCustomUniformSpec = AuraCustomUniformType
-  | {
-    readonly type: AuraCustomUniformType;
-    readonly value?: unknown;
-    /**
-     * Texture uniforms whose value is a typed asset: `"srgb"` uploads the image as sRGB, so the sampler returns linear
-     * colour and filters in linear space. Default `"linear"`: the stored bytes are sampled as they are. A `texture.*`
-     * handle carries its own `colorSpace` and ignores this field.
-     *
-     * @example
-     * const uniforms = { albedo: { type: "texture2d", value: assets.bricks, colorSpace: "srgb" } } as const;
-     */
-    readonly colorSpace?: "srgb" | "linear";
-  }
+  | { readonly type: AuraCustomUniformType; readonly value?: unknown }
+  | AuraCustomTextureAssetUniformSpec
   | { readonly type: "data"; readonly dataType: ShaderDataType; readonly value: UniformDataValue };
+/**
+ * A texture uniform with an upload colour space. `"srgb"` uploads a typed texture asset as sRGB, so the sampler returns
+ * linear colour and filters in linear space. `"linear"` (the default without this field) samples the stored bytes as
+ * they are. A `texture.*` handle carries its own `colorSpace` and ignores this field.
+ *
+ * @example
+ * const uniforms = { albedo: { type: "texture2d", value: assets.bricks, colorSpace: "srgb" } } as const;
+ */
+export interface AuraCustomTextureAssetUniformSpec {
+  readonly type: AuraCustomUniformType;
+  readonly value?: unknown;
+  readonly colorSpace: "srgb" | "linear";
+}
 /** Runtime material uniform write (handle.setUniform). */
 export type AuraUniformValue = UniformDataValue | AuraVec3 | readonly AuraVec3[] | AuraTextureRef | AuraAssetRef<"texture"> | Texture;
 

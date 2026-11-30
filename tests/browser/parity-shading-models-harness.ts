@@ -329,7 +329,8 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited
    * units wide) whose normals point along +x; a mid-grey height map (128 / 255) at scale 2 moves it 1.0039 object
    * units, 0.3012 world units at the node's 0.3 scale. `moved` is the same quad without displacement, placed 0.3012
    * units along +x. Each is rendered with and without shadows, so the difference isolates the shadow.
-   * The displacement stays inside the mesh's own extent on purpose: the shadow map is fitted to the undisplaced bounds.
+   * The displacement is 0.42 of the quad's width on purpose: at 1.67 widths (scale 8) the quad cast no shadow at all,
+   * on both backends. The cause of that was not investigated.
    */
   async displacedShadow(backend) {
     const normals = [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0];
