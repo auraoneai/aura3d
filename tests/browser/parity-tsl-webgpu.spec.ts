@@ -313,6 +313,33 @@ test.describe("parity: TSL node materials draw the same picture on WebGL2 and We
     }
   });
 
+  test("scene fog reaches a node material with fog: true on both back ends", async ({ page }) => {
+    const { webgl2, webgpu } = await both(page, server.origin, "fog");
+    for (const [backend, frames] of [["webgl2", webgl2.frames], ["webgpu", webgpu.frames]] as const) {
+      const centre = (name: string): Rgb => mean(frames[name]!, 64, 64);
+      // Without fog (opted out, or no fog in the scene) the quad is pure red.
+      for (const name of ["optedOut", "noSceneFog"]) {
+        expect(centre(name)[0], `${backend} ${name} ${centre(name)}`).toBeGreaterThan(250);
+        expect(centre(name)[1], `${backend} ${name} ${centre(name)}`).toBeLessThan(5);
+      }
+      // With fog the white fog colour is mixed in: green and blue rise well above zero, red stays high.
+      for (const name of ["plain", "ownVertex", "varyings"]) {
+        expect(centre(name)[1], `${backend} ${name} ${centre(name)}`).toBeGreaterThan(60);
+        expect(centre(name)[2], `${backend} ${name} ${centre(name)}`).toBeGreaterThan(60);
+        expect(centre(name)[0], `${backend} ${name} ${centre(name)}`).toBeGreaterThan(200);
+      }
+      // `effects.fog({ density })` is exponential-squared fog: at distance 4 the factor is 1 - exp(-(0.2 * 4)^2) = 0.473,
+      // so white is mixed into red by that much.
+      const expected = srgb8(1 - Math.exp(-0.64));
+      expect(Math.abs(centre("plain")[1] - expected), `${backend} fog amount ${centre("plain")} against ${expected.toFixed(1)}`).toBeLessThan(3);
+      // The three ways of supplying the vertex stage fog identically.
+      for (let c = 0; c < 3; c += 1) {
+        expect(Math.abs(centre("plain")[c]! - centre("ownVertex")[c]!), `${backend} channel ${c}`).toBeLessThan(2);
+        expect(Math.abs(centre("plain")[c]! - centre("varyings")[c]!), `${backend} channel ${c}`).toBeLessThan(2);
+      }
+    }
+  });
+
   test("time advances on both back ends", async ({ page }) => {
     // `time` is each renderer's own wall clock, so a frame is compared with a later frame of the same back end.
     for (const backend of ["webgl2", "webgpu"] as const) {

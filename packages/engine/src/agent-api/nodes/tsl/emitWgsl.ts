@@ -43,13 +43,56 @@ export interface TslWgslInput {
   readonly opacity: TslNode | undefined;
   readonly position: TslNode | undefined;
   readonly alphaTest: number | undefined;
+  /** `fog: true`: mix the scene fog into the colour, as the GLSL path's fog wrapper does. */
+  readonly fog: boolean;
 }
 
 export interface TslWgslStages {
-  /** Empty when the graph has no vertex work: the material then keeps the default vertex stage. */
+  /** Empty when the graph has no vertex work of its own: the material then uses a default vertex stage (see `vertexNeed`). */
   readonly vertex: string;
   readonly fragment: string;
+  /**
+   * What the vertex stage must provide: `"own"` (the generated `vertex`), `"world"` (a default stage that passes the
+   * world position at location 0, for scene fog), or `"none"` (a plain default stage).
+   */
+  readonly vertexNeed: "own" | "world" | "none";
 }
+
+/**
+ * Scene fog, the WGSL form of the `environment_fog_common` GLSL chunk the fog wrapper includes: linear, exponential or
+ * exponential-squared by distance, height falloff, maximum opacity, and the volumetric inscatter lobe with its dither.
+ */
+const SCENE_FOG_WGSL = [
+  "fn tslSceneFog(color: vec3<f32>, world: vec3<f32>, screen: vec2<f32>) -> vec3<f32> {",
+  "  let toCamera = aura.u_cameraPosition - world;",
+  "  let distanceToCamera = length(toCamera);",
+  "  var height = 1.0;",
+  "  if (aura.u_environmentFogHeightFalloff > 0.0) {",
+  "    height = exp(-max(0.0, world.y - aura.u_environmentFogHeightReference) * aura.u_environmentFogHeightFalloff);",
+  "  }",
+  "  var factor = 0.0;",
+  "  if (aura.u_environmentFogEnabled >= 0.5) {",
+  "    if (aura.u_environmentFogMode < 1.5) {",
+  "      factor = (distanceToCamera - aura.u_environmentFogNear) / max(aura.u_environmentFogFar - aura.u_environmentFogNear, 0.000001);",
+  "    } else if (aura.u_environmentFogMode < 2.5) {",
+  "      factor = 1.0 - exp(-max(aura.u_environmentFogDensity, 0.0) * distanceToCamera);",
+  "    } else {",
+  "      let scaled = max(aura.u_environmentFogDensity, 0.0) * distanceToCamera;",
+  "      factor = 1.0 - exp(-(scaled * scaled));",
+  "    }",
+  "    factor = clamp(factor * height, 0.0, 1.0) * clamp(aura.u_environmentFogMaxOpacity, 0.0, 1.0);",
+  "  }",
+  "  var fogged = mix(color, aura.u_environmentFogColor, factor);",
+  "  if (aura.u_volumetricIntensity > 0.0) {",
+  "    let view = toCamera / max(distanceToCamera, 0.000001);",
+  "    let lobe = pow(max(dot(view, aura.u_volumetricLightDirection), 0.0), 6.0);",
+  "    let inscatter = aura.u_volumetricIntensity * height * lobe * aura.u_volumetricLightColor * (0.15 + 0.85 * factor);",
+  "    let dither = fract(sin(dot(screen, vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5;",
+  "    fogged += inscatter + vec3<f32>(dither * (1.0 / 255.0));",
+  "  }",
+  "  return fogged;",
+  "}"
+].join("\n");
 
 const WGSL_TYPE: Readonly<Record<TslType, string>> = {
   float: "f32", int: "i32", bool: "bool", vec2: "vec2<f32>", vec3: "vec3<f32>", vec4: "vec4<f32>", sampler2D: "texture_2d<f32>"
@@ -338,7 +381,7 @@ class WgslStage {
  * options, so every uniform node keeps one name in both languages.
  */
 export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
-  const { color, emissive, opacity, position, alphaTest } = input;
+  const { color, emissive, opacity, position, alphaTest, fog } = input;
 
   // Fragment first: it decides which varyings the vertex stage writes (the GLSL emitter does the same).
   const fe = new WgslStage(input.registry, "fragment");
@@ -349,10 +392,17 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   if (emissive) fe.line(`tslRgb += ${fe.expr(emissive)};`);
   if (opacity) fe.line(`tslAlpha *= ${fe.expr(opacity)};`);
   if (alphaTest !== undefined && alphaTest > 0) fe.line(`if (tslAlpha < ${wgslFloat(alphaTest)}) { discard; }`);
+  // The graph's own needs decide whether it writes a vertex stage (the GLSL emitter makes the same decision).
+  const ownVertex = position !== undefined || fe.varyings.size > 0;
+  if (fog) {
+    fe.varyings.add("positionWorld");
+    // GLSL window coordinates have y up; the dither reads the same pixel coordinate on both back ends.
+    fe.line(`tslRgb = tslSceneFog(tslRgb, input.${VARYING.positionWorld.name}, vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y));`);
+  }
   fe.line("return vec4<f32>(tslRgb, tslAlpha);");
 
   const varyings = [...fe.varyings].sort();
-  const needsVertex = position !== undefined || varyings.length > 0;
+  const needsVertex = varyings.length > 0 || position !== undefined;
   const varyingStruct = [
     "struct TslVaryings {",
     "  @builtin(position) position: vec4<f32>,",
@@ -364,11 +414,14 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     BINDINGS_MARKER,
     ...(needsVertex ? varyingStruct : []),
     ...tslHelperDeclarations(fe.helpers, "wgsl"),
+    ...(fog ? [SCENE_FOG_WGSL] : []),
     `@fragment fn fs_main(${needsVertex ? "input: TslVaryings" : ""}) -> @location(0) vec4<f32> {`,
     ...fe.body,
     "}"
   ].join("\n");
-  if (!needsVertex) return { vertex: "", fragment };
+  if (!needsVertex) return { vertex: "", fragment, vertexNeed: "none" };
+  // Fog alone needs only the world position, which a default stage supplies at location 0 (the only varying here).
+  if (!ownVertex) return { vertex: "", fragment, vertexNeed: "world" };
 
   const ve = new WgslStage(input.registry, "vertex");
   const positionExpr = position ? ve.expr(position) : "position";
@@ -401,5 +454,5 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     ...ve.body,
     "}"
   ].join("\n");
-  return { vertex, fragment };
+  return { vertex, fragment, vertexNeed: "own" };
 }

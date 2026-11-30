@@ -23,7 +23,7 @@ import {
 } from "./ir.js";
 import { emitTslWgsl } from "./emitWgsl.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
-import { DEPTH_REMAPPED_WGSL_VERTEX } from "../../compiler/customMaterial.js";
+import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../compiler/customMaterial.js";
 
 export interface TslMaterialNodeOptions {
   readonly colorNode?: TslInput;
@@ -420,12 +420,13 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
   }
 
   // The WGSL twin reuses the registry, so a uniform node has one name in both languages (all are registered by now).
-  const wgsl = emitTslWgsl({ registry: program, color, emissive, opacity, position, alphaTest: options.alphaTest });
+  const wgsl = emitTslWgsl({ registry: program, color, emissive, opacity, position, alphaTest: options.alphaTest, fog: options.fog === true });
+  const wgslVertex = wgsl.vertexNeed === "own" ? wgsl.vertex : wgsl.vertexNeed === "world" ? DEPTH_REMAPPED_WORLD_WGSL_VERTEX : DEPTH_REMAPPED_WGSL_VERTEX;
 
   const spec: AuraCustomMaterialSpec = {
     glsl: needsVertex ? { vertex, fragment } : { fragment },
     // A graph with no vertex work still names a vertex stage: the depth-correct default (see its declaration).
-    wgsl: { vertex: needsVertex ? wgsl.vertex : DEPTH_REMAPPED_WGSL_VERTEX, fragment: wgsl.fragment },
+    wgsl: { vertex: wgslVertex, fragment: wgsl.fragment },
     ...(Object.keys(uniforms).length > 0 ? { uniforms } : {}),
     ...(options.defines ? { defines: options.defines } : {}),
     ...(options.transparent !== undefined ? { transparent: options.transparent } : {}),
@@ -435,5 +436,5 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
     ...(options.blending !== undefined ? { blending: options.blending } : {}),
     ...(options.fog !== undefined ? { fog: options.fog } : {})
   };
-  return { spec, vertex, fragment, uniforms: compiled, wgsl };
+  return { spec, vertex, fragment, uniforms: compiled, wgsl: { vertex: wgsl.vertex, fragment: wgsl.fragment } };
 }

@@ -204,6 +204,42 @@ describe("tsl to WGSL lowering", () => {
     expect(fragment).toContain("return vec4<f32>(tslRgb, tslAlpha);");
   });
 
+  it("fog: true mixes the scene fog into the WGSL colour, whichever vertex stage the graph needs", () => {
+    const red = tsl.vec3(1, 0, 0);
+    // No fog requested: no fog code and no world-position varying.
+    const plain = material.node({ colorNode: red }).custom!;
+    expect(plain.wgsl!.fragment).not.toContain("tslSceneFog");
+    expect(plain.wgsl!.vertex).not.toContain("world");
+    // Fog on a graph with no vertex work: a default stage that passes the world position at location 0.
+    const fogged = material.node({ colorNode: red, fog: true }).custom!;
+    expect(fogged.glsl.vertex).toBeUndefined();
+    expect(fogged.wgsl!.fragment).toContain("fn tslSceneFog(color: vec3<f32>, world: vec3<f32>, screen: vec2<f32>) -> vec3<f32>");
+    expect(fogged.wgsl!.fragment).toContain("tslRgb = tslSceneFog(tslRgb, input.vTslPositionWorld, vec2<f32>(input.position.x, aura.u_resolution.y - input.position.y));");
+    expect(fogged.wgsl!.fragment).toContain("@location(0) vTslPositionWorld: vec3<f32>,");
+    expect(fogged.wgsl!.vertex).toContain("@location(0) world: vec3f,");
+    expect(fogged.wgsl!.vertex).toContain("output.world = (aura.u_modelMatrix * vec4f(position, 1.0)).xyz;");
+    expect(fogged.wgsl!.vertex).toContain("select(clip.z * 0.5 + clip.w * 0.5, clip.z, a3dZeroToOneProjection)");
+    // The three fog modes, the height falloff and the opacity cap of the GLSL chunk are all present.
+    for (const term of ["u_environmentFogEnabled", "u_environmentFogMode", "u_environmentFogNear", "u_environmentFogFar", "u_environmentFogDensity",
+      "u_environmentFogHeightFalloff", "u_environmentFogHeightReference", "u_environmentFogMaxOpacity", "u_environmentFogColor", "u_volumetricIntensity"]) {
+      expect(fogged.wgsl!.fragment, term).toContain(`aura.${term}`);
+    }
+    const instance = createCustomShaderMaterial(fogged);
+    expect(instance.customDiagnostics.some((line) => line.includes("CUSTOM_FOG_UNAPPLIED"))).toBe(false);
+    expect(instance.compile(new MockRenderDevice()).ok).toBe(true);
+    // The fog stage moves positions exactly as the default one, so ray queries still accept the material.
+    expect(hasPositionQueryCertificate(instance)).toBe(true);
+    instance.dispose();
+    // A graph that writes its own vertex stage carries the world position among its varyings.
+    const displaced = material.node({ colorNode: tsl.vec3(tsl.uv(), 0), positionNode: tsl.positionLocal.mul(2), fog: true }).custom!;
+    expect(displaced.wgsl!.vertex).toContain("output.vTslPositionWorld = (aura.u_modelMatrix * vec4<f32>(tslPosition, 1.0)).xyz;");
+    expect(displaced.wgsl!.fragment).toContain("tslSceneFog(tslRgb, input.vTslPositionWorld,");
+    expect(wgslProblems(displaced.wgsl!.fragment!)).toEqual([]);
+    const own = createCustomShaderMaterial(displaced);
+    expect(own.compile(new MockRenderDevice()).ok).toBe(true);
+    own.dispose();
+  });
+
   it("every graph of the material.node compile-through set bakes with both languages and compiles on the mock device", () => {
     const handle = texture.data({ width: 1, height: 1, data: new Uint8Array([255, 128, 0, 255]) });
     const graphs: Record<string, Options> = {

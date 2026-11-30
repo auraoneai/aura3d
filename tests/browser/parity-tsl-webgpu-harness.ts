@@ -1,4 +1,4 @@
-import { camera, createAuraApp, geometry, material, primitives, scene, texture, tsl } from "@aura3d/engine";
+import { camera, createAuraApp, effects, geometry, material, primitives, scene, texture, tsl } from "@aura3d/engine";
 
 /**
  * three.js r187 parity, step 12: renders TSL node materials on a requested backend and returns the frames as raw RGBA,
@@ -43,6 +43,8 @@ interface Shot {
   readonly pause?: number;
   /** Adds an unlit green quad of half the size at this z (the probe is at z = 0, the camera at z = 4). */
   readonly occluderZ?: number;
+  /** Adds scene fog of this colour and density (`effects.fog`). */
+  readonly sceneFog?: { readonly color: string; readonly density: number };
 }
 
 function quad(half = 1.2, z = 0) {
@@ -75,6 +77,7 @@ async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; sec
   let builder = scene().background(shot.background ?? BACKGROUND)
     .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }) as never)
     .add((node as { runtime(options: { id: string }): unknown }).runtime({ id: "probe" }) as never);
+  if (shot.sceneFog) builder = builder.add(effects.fog(shot.sceneFog) as never);
   if (shot.occluderZ !== undefined) {
     builder = builder.add(geometry.custom(quad(0.6, shot.occluderZ), { name: "occluder", material: material.basic({ color: "#00ff00" }) }) as never);
   }
@@ -324,6 +327,21 @@ const CASES: Record<string, () => Record<string, Shot>> = {
       fragmentOnlyBehind: { options: { colorNode: red }, occluderZ: -1 },
       ownVertexFront: { options: { colorNode: red, positionNode: own.mul(tsl.uniform(1, { name: "uScale" })) }, occluderZ: 1 },
       ownVertexBehind: { options: { colorNode: red, positionNode: own.mul(tsl.uniform(1, { name: "uScale" })) }, occluderZ: -1 }
+    };
+  },
+  /**
+   * Scene fog on a node material (`fog: true`): white fog over a red quad 4 units away. `plain` has no vertex work of
+   * its own, `ownVertex` writes one through `positionNode`, `optedOut` leaves fog off and must stay pure red.
+   */
+  fog: () => {
+    const red = tsl.vec3(1, 0, 0);
+    const sceneFog = { color: "#ffffff", density: 0.2 };
+    return {
+      plain: { options: { colorNode: red, fog: true }, sceneFog },
+      ownVertex: { options: { colorNode: red, fog: true, positionNode: tsl.positionLocal.mul(tsl.uniform(1, { name: "uScale" })) }, sceneFog },
+      varyings: { options: { colorNode: tsl.vec3(1, 0, 0).mul(tsl.step(-1, tsl.uv().x)), fog: true }, sceneFog },
+      optedOut: { options: { colorNode: red }, sceneFog },
+      noSceneFog: { options: { colorNode: red, fog: true } }
     };
   },
   /**
