@@ -255,6 +255,8 @@ mountUI();
 // Reduced motion / reduced flash: the session settings, or the OS preference when the session has none.
 const motionQuery = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 let vfxPrefs: VfxPrefs = { reducedMotion: false, reducedFlash: false };
+// `reducedMotion` is a boolean (a function would always read as true); the rig is rebuilt when the setting changes.
+let impactRig = createImpactRig({ reducedMotion: vfxPrefs.reducedMotion });
 const syncMotionPrefs = (): void => {
   const session = g.session as unknown as { reducedMotion?: boolean; reducedFlash?: boolean } | undefined;
   const osReduce = motionQuery?.matches === true;
@@ -262,6 +264,7 @@ const syncMotionPrefs = (): void => {
   setMotionPrefs(next);
   // DD47-V1: the preset pack follows the settings (halved counts on reduced motion, no flicker on reduced flash)
   if (next.reducedMotion !== vfxPrefs.reducedMotion || next.reducedFlash !== vfxPrefs.reducedFlash || !vfxRegistered) {
+    if (next.reducedMotion !== vfxPrefs.reducedMotion) impactRig = createImpactRig({ reducedMotion: next.reducedMotion });
     vfxPrefs = next;
     vfxRegistered = safeRegister(next);
   }
@@ -365,7 +368,6 @@ let lastMaze = st.mazeId;
 let humDucked = false;
 let simClockMs = 0;
 
-const impactRig = createImpactRig({ reducedMotion: () => vfxPrefs.reducedMotion });
 const presenter = createActorInterpolator();
 
 function handleStepEvents(): void {

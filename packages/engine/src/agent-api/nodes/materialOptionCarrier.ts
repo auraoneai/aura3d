@@ -9,7 +9,7 @@
 // written onto the spec it returned, where the compiler lowers them (`compiler/materialRenderState.ts`).
 
 import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
-import { lowerMaterialRenderOptions } from "../compiler/materialRenderState.js";
+import { lowerMaterialRenderOptions } from "../../contracts/materialRenderState.js";
 import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 import type { AuraMaterialSpec } from "./types.js";
 

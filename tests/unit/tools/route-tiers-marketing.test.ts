@@ -358,7 +358,8 @@ const expectedGameIds = [
   "showcase-ninja-runner-port", "showcase-last-train-port", "showcase-roadster-hours-port",
   "showcase-where-the-wind-wanders-port", "showcase-silt-and-signal-port", "showcase-cloud-runner-port",
   "showcase-shape-shift-sprint", "showcase-number-surge", "showcase-splat-turf", "showcase-polarity-orbs",
-  "showcase-beat-hopper"
+  "showcase-beat-hopper", "showcase-ramayan", "showcase-vault-breakers", "showcase-bank-shot",
+  "showcase-patrol-wing", "showcase-blockfall-reactor"
 ];
 const redirectedAliases: Readonly<Record<string, string>> = {
   "showcase-strange-orbit-port": "/apps/craterline-gp/",
@@ -375,7 +376,7 @@ const redirectedAliases: Readonly<Record<string, string>> = {
 };
 
 describe("live game inventory classification", () => {
-  it("covers exactly the 30 generated live game identities", () => {
+  it("covers exactly the 35 generated live game identities", () => {
     expect([...realGames.keys()].sort()).toEqual([...expectedGameIds].sort());
     expect([...realGames.values()].every((game) => game.kind === "game" && game.status === "live")).toBe(true);
     expect(realPlan.aliases.size).toBe(11);
@@ -408,6 +409,11 @@ describe("live game inventory classification", () => {
         gate: realGates.get(id), classificationLabel: realLabels.get(id)
       });
       expect(row.tier).toBe(3);
+      if (realGates.get(id)?.releaseClass === "prototype-blocked") {
+        // Restored after 5.7.2: the live game still has its historical blocked gate, which classifies it before the label.
+        expect(row.rationale).toMatch(/prototype-blocked/);
+        continue;
+      }
       expect(row.rationale).toBe("classification doc: development showcase");
       // Without the label the same route is still refused, so the label is the only thing classifying it.
       const unlabelled = classify(id, {
@@ -550,7 +556,9 @@ describe("live game inventory classification", () => {
   });
 
   it("requires the build to import, plan, copy and call its canonical alias implementation", () => {
-    expect(realReserved.has("showcase-blockfall-reactor")).toBe(true);
+    expect(realReserved.has("showcase-turbo-drift-circuit")).toBe(true);
+    // A catalogued game is admitted to the build and leaves the retired list, so it is never a reserved alias route.
+    expect(realReserved.has("showcase-blockfall-reactor")).toBe(false);
     expect(() => parseAliasBuildContract(realBuildSource.replace("../../tools/site/route-aliases.mjs", "../../tools/site/missing.mjs")))
       .toThrow(/helper import/);
     expect(() => parseAliasBuildContract(realBuildSource.replace(
@@ -559,7 +567,8 @@ describe("live game inventory classification", () => {
     expect(() => parseAliasBuildContract(realBuildSource.replace(
       'writeFileSync(redirectsPath, plan.text, "utf8")', 'writeFileSync(redirectsPath, "", "utf8")'
     ))).toThrow(/scoped alias rules/);
-    expect(() => parseAliasBuildContract(realBuildSource.replace(
+    // Every read of the catalog (the build, its built-route assertion and the catalogue admission) names the canonical file.
+    expect(() => parseAliasBuildContract(realBuildSource.replaceAll(
       'path.join(repoRoot, "tools", "site", "games.catalog.json")',
       'path.join(repoRoot, "tools", "site", "wrong.json")'
     ))).toThrow(/canonical site games catalog/);

@@ -305,8 +305,8 @@ export class AssetLoadError extends Error {
  * @example
  * import { redactAssetUrl } from "@aura3d/engine/assets";
  *
- * redactAssetUrl("https://user:pw@cdn.example.com/models/robot.glb?token=abc#lod1");
- * // "https://cdn.example.com/models/robot.glb"
+ * const signed = "https://user:pw@cdn.example.com/models/robot.glb" + "?token=abc#lod1";
+ * redactAssetUrl(signed); // "https://cdn.example.com/models/robot.glb"
  * redactAssetUrl("data:model/gltf-binary;base64,Z2xURg=="); // "data:<redacted>"
  */
 export function redactAssetUrl(url: string): string {

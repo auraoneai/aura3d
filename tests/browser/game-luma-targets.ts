@@ -103,7 +103,13 @@ export const EXTRA_VARIANT_PARAMS: Readonly<Record<string, readonly string[]>> =
   "number-surge": ["seed"],
   "splat-turf": ["seed"],
   "polarity-orbs": ["seed"],
-  "beat-hopper": ["seed"]
+  "beat-hopper": ["seed"],
+  // The five games added after 5.7.2 boot into their computer player with `?autoplay=1` (readAutoplayFlag).
+  ramayan: ["autoplay"],
+  "vault-breakers": ["autoplay"],
+  "bank-shot": ["autoplay"],
+  "patrol-wing": ["autoplay"],
+  "blockfall-reactor": ["autoplay"]
 };
 
 /** Aura Slam venues besides the boot venue `hard` (the `top-tennis--default` target). */
@@ -231,7 +237,12 @@ const GU47_DRAFTS: readonly Draft[] = [
   t("number-surge", "default", "/apps/showcase-number-surge/?seed=42&autostart=1&autopilot=1"),
   t("splat-turf", "default", "/apps/showcase-splat-turf/?seed=42&autostart=1&autopilot=1"),
   t("polarity-orbs", "default", "/apps/showcase-polarity-orbs/?seed=42&autostart=1&autopilot=1"),
-  t("beat-hopper", "default", "/apps/showcase-beat-hopper/?seed=42&autostart=1&autopilot=1")
+  t("beat-hopper", "default", "/apps/showcase-beat-hopper/?seed=42&autostart=1&autopilot=1"),
+  t("ramayan", "default", "/apps/showcase-ramayan/?autoplay=1"),
+  t("vault-breakers", "default", "/apps/showcase-vault-breakers/?autoplay=1"),
+  t("bank-shot", "default", "/apps/showcase-bank-shot/?autoplay=1"),
+  t("patrol-wing", "default", "/apps/showcase-patrol-wing/?autoplay=1"),
+  t("blockfall-reactor", "default", "/apps/showcase-blockfall-reactor/?autoplay=1")
 ];
 
 /** First run group of the GU47 rows: the pre-GU47 targets keep `@g1`..`@g8` exactly as on 4.6.0. */

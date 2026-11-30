@@ -24,6 +24,7 @@ Building or reworking a game? Read [`new-game-checklist.md`](new-game-checklist.
 | Retargeting mocap or HY-Motion clips onto a rig (5.6.0) | `docs/api/humanoid-motion.md`, `aura3d animation import` |
 | Game kits to use instead of hand-rolling (5.7.0): autoplay, render interpolation, humanoid clip player, hit feel, VFX sheets, painted sky, soft or boxed sun shadows, transparent canvas | [`recipes.md`](recipes.md) recipe 18, [`new-game-checklist.md`](new-game-checklist.md) section 1, `docs/api/game-autoplay.md`, `motion-snapshot-interpolator.md`, `humanoid-motion.md`, `game-feel.md`, `game-vfx-sheets.md`, `sky-gradient.md`, `shadow-softness.md`, `transparent-canvas.md` |
 | A lifelike model or motion clip nothing in the catalog covers (5.6.0, paid fal.ai) | [`asset-workflow.md`](asset-workflow.md) section 4: `aura3d assets generate` (Idol), `aura3d animation generate` (HY-Motion) |
+| Upgrading a project to 5.8.0 (cone width, direct render path, SMAA, non-glTF loading, post-pass timing) | [`docs/migration/games-update-threejs-parity.md`](../migration/games-update-threejs-parity.md), `aura3d codemod cone-radius`, [`api-surface.md`](api-surface.md) |
 | An FBX, OBJ, USD, PLY, STL or BVH file to bring in | `aura3d assets convert`, then `assets normalize` and `assets add` ([`asset-workflow.md`](asset-workflow.md) section 3) |
 | Which template to start from (26 shipped) | [`templates.md`](templates.md) |
 | Models (catalog, your GLB, fal.ai generation) | [`asset-workflow.md`](asset-workflow.md), [`asset-selection.md`](asset-selection.md) |

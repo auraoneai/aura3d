@@ -2,8 +2,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * WS-5.4 — the retired Blockfall, Turbo and Skyline prototypes stay blocked: their sources remain
- * explicitly absent and their historical gates remain unpublished.
+ * WS-5.4 — the Blockfall, Turbo and Skyline prototypes stay blocked: Turbo and Skyline sources remain
+ * explicitly absent, Blockfall's restored source is not a promotion, and their historical gates remain unpublished.
  *
  * R5 is unusual among the PRD's rules in that it forbids an action rather than requiring one, so
  * nothing fails when it is obeyed and nothing fails when it is quietly broken either. That is the
@@ -26,13 +26,16 @@ import { describe, expect, it } from "vitest";
  * These assertions must **fail** if a blocker is deleted. That is not a bug in the test.
  */
 
-/** Deleted after 4.0.1 without a retirement note in its gate; only the gate and source absence are checked. */
-const DELETED_ROUTES = ["showcase-blockfall-reactor"] as const;
+/**
+ * Blockfall Reactor was deleted after 4.0.1 and restored after 5.7.2 as a live game in the site catalog. Its
+ * source exists again; the legacy gate must still not offer it as a release build target or call it release-ready.
+ */
+const RESTORED_ROUTES = ["showcase-blockfall-reactor"] as const;
 const RETIRED_ROUTES = [
   "showcase-skyline-runner",
   "showcase-turbo-drift-circuit"
 ] as const;
-const BLOCKED_ROUTES = [...DELETED_ROUTES, ...RETIRED_ROUTES] as const;
+const BLOCKED_ROUTES = [...RESTORED_ROUTES, ...RETIRED_ROUTES] as const;
 
 interface GateRoute {
   readonly id: string;
@@ -56,10 +59,11 @@ describe("blocked routes stay blocked (R5)", () => {
     expect(route!.releaseClass).toBe("prototype-blocked");
   });
 
-  it.each(DELETED_ROUTES)("%s is unpublished because its app was deleted", (id) => {
+  it.each(RESTORED_ROUTES)("%s stays unpublished in the legacy gate although its app was restored", (id) => {
     const route = gates.routes.find((candidate) => candidate.id === id);
-    expect(route?.published, `${id} must not be offered as a build target`).toBe(false);
-    expect(existsSync(`apps/${id}`), `${id} source must not be silently treated as present`).toBe(false);
+    expect(route?.published, `${id} must not be offered as a release build target`).toBe(false);
+    expect(route?.releaseClass, `${id} must not be promoted by the restore`).toBe("prototype-blocked");
+    expect(existsSync(`apps/${id}`), `${id} source is restored`).toBe(true);
   });
 
   it.each(RETIRED_ROUTES)("%s is unpublished because its source and health were retired", (id) => {

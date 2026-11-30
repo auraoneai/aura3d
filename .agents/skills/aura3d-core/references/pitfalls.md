@@ -58,3 +58,36 @@ but passes in CI.
 - A game that pins post-processing or the compiler off for everyone hides a bug and
   makes the look worse. Fix the bug or let the safety net step down on the one
   machine that breaks.
+
+## Upgrading a project to 5.8.0
+
+The 5.8.0 engine tracks three.js r187. Existing scenes keep working; these are
+the places a picture or a console line changes. Full before and after code:
+https://github.com/auraoneai/aura3d/blob/main/docs/migration/games-update-threejs-parity.md
+
+- **Cones are half as wide.** `primitives.cone`, `instances.cone`, and the
+  `"cone"` forms of `batched.mesh().addGeometry` and `instances.mesh` now have a
+  base radius of 0.5 (it was 1). Run
+  `npx @aura3d/cli@latest codemod cone-radius "src/**/*.ts" --write` to add
+  `params: { radius: 1 }` and keep the old width, or leave a cone alone when the
+  narrower size is the one you meant. A cone that passes `params.radius` does not
+  change. `circle` and `ring` still default to radius 1.
+- **Plain scenes use a direct render path.** A scene with no look, output or post
+  effect under `quality: "auto"` draws straight to the canvas. If it later calls
+  `setOutput`, spawns effects or sets a transparent material it remounts once and
+  logs `DIRECT_PATH_REMOUNT:`; start with `quality: "production"` to avoid that.
+- **Sharper SMAA edges.** Stored reference screenshots of an SMAA frame, or a
+  frame above 2.4 megapixels, differ along edges; refresh them.
+- **Wait for a post pass before capturing it on WebGPU.** `app.ready()` waits for
+  passes added before it; after `addPostPass` later, `await app.post.whenReady()`
+  before a screenshot.
+- **Models.** Non-glTF files (OBJ, FBX, USD, PLY, STL and others) load through
+  `model(assets.x)` without a `formatRegistry`. Repeated glTF mesh names are kept
+  and `asset.meshes[i].name` gets a `#<index>` suffix.
+- **Low-level `Renderer` users** match `CONTEXT_LOST` (not
+  `TEMPORAL_FRAME_CANCELLED`) for a lost WebGL context, and `await
+  app.disposeAsync()` before creating the next app.
+- **Claims stay scoped.** The r187 parity matrix is 301 of 798 capabilities
+  equivalent, measured on software rendering only; never describe Aura3D as at
+  parity with three.js beyond a matrix row.
+

@@ -9,7 +9,7 @@
 // The pose math and the snap animation live in `createViewGizmoController`, which needs no DOM.
 
 import type { AuraCameraPose } from "../../contracts/camera.js";
-import { subscribeFrameCollected } from "../compiler/liveLines.js";
+import { subscribeFrameCollected } from "../../contracts/liveLines.js";
 import type { AuraApp, AuraColor, AuraVec3 } from "./types.js";
 
 /** One end of a world axis. */

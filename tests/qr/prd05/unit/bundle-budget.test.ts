@@ -43,6 +43,9 @@ const aliasPlugin: Plugin = {
 };
 
 async function bundle(stdinContents: string) {
+  // Code splitting on, so a dynamic `import()` becomes its own on-demand chunk. The initial
+  // bundle is the entry chunk plus every chunk it reaches through static imports; a lazily
+  // imported decoder (the meshopt `import("meshoptimizer/decoder")` fallback) is not part of it.
   const result = await build({
     stdin: { contents: stdinContents, resolveDir: root, loader: "ts" },
     bundle: true,
@@ -51,18 +54,34 @@ async function bundle(stdinContents: string) {
     platform: "browser",
     minify: true,
     metafile: true,
+    splitting: true,
+    outdir: "out",
     plugins: [aliasPlugin],
     external: ["three", "node:*"],
   });
-  const output = Object.values(result.metafile?.outputs ?? {})[0];
+  const outputs = result.metafile!.outputs;
+  // The stdin entry is the one output whose entry point is `<stdin>`; other outputs with an entry point are the
+  // engine's own dynamic-import chunks.
+  const entry = Object.keys(outputs).find((key) => outputs[key]!.entryPoint === "<stdin>");
+  expect(entry).toBeDefined();
+  const initial = new Set<string>();
+  const queue = [entry!];
+  while (queue.length > 0) {
+    const key = queue.pop()!;
+    if (initial.has(key) || !outputs[key]) continue;
+    initial.add(key);
+    for (const imported of outputs[key]!.imports) if (imported.kind === "import-statement" && !imported.external) queue.push(imported.path);
+  }
+  const fileFor = (key: string) => result.outputFiles!.find((file) => file.path === resolve(root, key));
   return {
-    gzipBytes: gzipSync(result.outputFiles[0]!.contents).length,
-    // Modules that contribute bytes to the emitted bundle. `metafile.inputs`
-    // also lists every parsed module (including ones esbuild drops), so it
-    // is not evidence of what ships in the initial chunk.
-    emitted: Object.entries(output?.inputs ?? {})
-      .filter(([, info]) => info.bytesInOutput > 0)
-      .map(([input]) => input.replaceAll("\\", "/")),
+    gzipBytes: [...initial].reduce((sum, key) => sum + gzipSync(fileFor(key)!.contents).length, 0),
+    // Modules that contribute bytes to the initial chunks. `metafile.inputs` also lists every
+    // parsed module (including ones esbuild drops), so it is not evidence of what ships.
+    emitted: [...initial].flatMap((key) =>
+      Object.entries(outputs[key]!.inputs)
+        .filter(([, info]) => info.bytesInOutput > 0)
+        .map(([input]) => input.replaceAll("\\", "/"))
+    ),
   };
 }
 

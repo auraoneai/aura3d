@@ -23,7 +23,9 @@ describe("aura-fc-3d TV match package (FC47-H1)", () => {
     }
     expect(readFileSync("apps/showcase-aura-fc-3d/public/fc-fonts/NOTICE.txt", "utf8")).toMatch(/Klim Type Foundry/);
     const hud = readFileSync("apps/showcase-aura-fc-3d/src/game/hud.ts", "utf8");
+    // invariant: registerFcHudFonts was a no-op stub (it counted FC_HUD_FONT_FACES but never created a FontFace); the HUD takes its faces from the shared game-kit `--font-ui` variables, so the helper stays deleted instead of coming back as dead code.
     expect(hud).not.toContain("registerFcHudFonts");
+    // invariant: the goal lower third (.fc-goal-l3) and the match-event ticker (.fc-ticker) both sit in the bottom-left corner; this rule hides the ticker while the lower third is up, so removing it makes them draw over each other.
     expect(hud).toContain('.fc-hud[data-goal-l3="1"] .fc-ticker');
   });
 

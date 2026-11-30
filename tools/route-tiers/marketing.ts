@@ -16,6 +16,17 @@ function rejectRouteListMutations(file: ts.SourceFile, names: ReadonlySet<string
     }
     return false;
   }
+  /** The build admits catalogued games in one named function (`publicRoutes.push(folder)`); `readMarketingRoutes` models it. */
+  const catalogueAdmission = "syncCatalogueDrivenPublicRoutes";
+  function isCatalogueAdmissionPush(node: ts.CallExpression): boolean {
+    const callee = node.expression;
+    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "push" ||
+        !ts.isIdentifier(callee.expression) || callee.expression.text !== "publicRoutes") return false;
+    for (let parent: ts.Node | undefined = node.parent; parent; parent = parent.parent) {
+      if (ts.isFunctionDeclaration(parent)) return parent.name?.text === catalogueAdmission && ts.isSourceFile(parent.parent);
+    }
+    return false;
+  }
   function rejectMutations(node: ts.Node): void {
     if (ts.isBinaryExpression(node) &&
         node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
@@ -26,7 +37,8 @@ function rejectRouteListMutations(file: ts.SourceFile, names: ReadonlySet<string
         isListTarget(node.operand)) throw new Error("marketing route lists must not be mutated");
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
-      if (ts.isPropertyAccessExpression(callee) && isListTarget(callee.expression) && mutators.has(callee.name.text)) {
+      if (ts.isPropertyAccessExpression(callee) && isListTarget(callee.expression) && mutators.has(callee.name.text) &&
+          !isCatalogueAdmissionPush(node)) {
         throw new Error("marketing route lists must not be mutated");
       }
       if (ts.isElementAccessExpression(callee) && isListTarget(callee.expression)) {
@@ -49,6 +61,11 @@ function rejectRouteListMutations(file: ts.SourceFile, names: ReadonlySet<string
  * import). Only static arrays and the public list's known spreads are supported; an unrecognised
  * or missing declaration must stop classification rather than imply that a gate is public.
  */
+/** True when the build admits catalogued games into its public routes (see `catalogueAdmission` above). */
+export function admitsCatalogueGames(source: string): boolean {
+  return /function syncCatalogueDrivenPublicRoutes\(/.test(source) && /\bsyncCatalogueDrivenPublicRoutes\(\s*catalog\s*\)/.test(source);
+}
+
 export function parseMarketingRoutes(source: string): MarketingRoutes {
   const file = ts.createSourceFile("build-showcase-routes.mjs", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   // TypeScript keeps parser diagnostics on the source file, although its public type omits them.

@@ -101,6 +101,7 @@ npx @aura3d/cli@latest assets certify-game-geometry --asset track --category rac
 npx @aura3d/cli@latest assets bind-game-route-evidence --route my-race --category racing --assets car,track --screenshot tests/reports/route.png --geometry-report tests/reports/topology.json --composition-report tests/reports/composition.json --visual-review docs/visual-review.json
 npx @aura3d/cli@latest assets assemble-character --name hero --body heroBody --part hair=heroHair
 npx @aura3d/cli@latest migrate three ./src
+npx @aura3d/cli@latest codemod cone-radius "src/**/*.ts" --write   # 5.8.0: keep pre-5.8 cone widths (the unit cone is half as wide)
 npx @aura3d/cli@latest check-deploy --dist dist
 npx @aura3d/cli@latest check-deploy --dist dist --browser --route / --route /play/
 npx @aura3d/cli@latest init --agent all

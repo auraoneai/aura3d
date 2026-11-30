@@ -714,13 +714,14 @@
     ]
   },
   "packages/math/src/independent/ConvexHull.ts": {
-    "sha256": "75fa3233f4e47e8f9b34b33b26d1ff7a7803e0c7be6a2f2682e9dc0e8a2c0ef2",
+    "sha256": "0e3d8a113d41fe367446902e019985d497c9a31cec17d2cb4603f0d3ef669ef4",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-29 (repair_math_hull)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Header records derivation from the declaration-only contract docs/prds/aura3d-independent-math-api.json; 4.8% containment vs 2de1ba18a ConvexHull.ts (longest run 69 tokens).",
-      "Tests: tests/unit/math/native-convex-hull.test.ts."
+      "Tests: tests/unit/math/native-convex-hull.test.ts.",
+      "Re-reviewed 2026-11-30 (agent, owner-delegated) after the 5.8.0 documentation pass: the diff against v5.7.2 is JSDoc and @example blocks only (0 code lines changed); independence status unchanged."
     ],
     "candidateReviews": [
       {
@@ -752,13 +753,14 @@
     ]
   },
   "packages/engine/src/agent-api/geometry/MeshCompression.ts": {
-    "sha256": "c49cfb9e7fbbf0d3ea42b0e9521d4f57d4e29120bf499e1dc33b1a03cf15c69d",
+    "sha256": "44af3d1a8a2dfc9353056723e11cbf2a9e1e0006f8bbd7fcbce0ef0aa176ca6b",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-13",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Authored 2026-11-02 for S5-WP13-02 (range quantization, signed-normalized normals, index narrowing); no reference implementation consulted.",
-      "Tests: tests/unit/geometry/native-mesh-contracts.test.ts."
+      "Tests: tests/unit/geometry/native-mesh-contracts.test.ts.",
+      "Re-reviewed 2026-11-30 (agent, owner-delegated) after the 5.8.0 documentation pass: the diff against v5.7.2 is JSDoc and @example blocks only (0 code lines changed); independence status unchanged."
     ]
   },
   "packages/math/src/three/Box3.ts": {
@@ -1193,13 +1195,23 @@
     ]
   },
   "packages/math/src/independent/mutable/Plane.ts": {
-    "sha256": "cd6bb856d04227a55ef4f91ee48c26830e42013ec0eb6e3a3739d3fb70877449",
+    "sha256": "3ebcca5acb0f5f0ac07ca0fb8d5dfba77f06c7d92fbf3240f1ba81b727ad4cd0",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-29 / WP-01 (math)",
     "replacementStatus": "independent",
     "reviewEvidence": [
       "Similarity vs the earlier three.js-following port (HEAD packages/math/src/three/Plane.ts): 28.0% token containment, longest shared run 71 tokens (node --experimental-strip-types tools/native-runtime-audit/revision-similarity.ts packages/math/src/independent/mutable/Plane.ts <rev>); shared runs are public API declarations and standard formulas.",
-      "Behavior is held to 4.x compatibility by tests/unit/math/three-compat-parity.test.ts against tests/support/independent-math-reference.mjs (independently authored textbook/spec reference, no compat or other-engine import)."
+      "Behavior is held to 4.x compatibility by tests/unit/math/three-compat-parity.test.ts against tests/support/independent-math-reference.mjs (independently authored textbook/spec reference, no compat or other-engine import).",
+      "Re-reviewed 2026-11-30 (agent, owner-delegated) for 5.8.0: the diff against v5.7.2 adds toJSON() and fromJSON() (plain {normal:[x,y,z],constant} serialization over setComponents) plus @example blocks; no formula or algorithm added, so the similarity evidence above still holds."
+    ],
+    "candidateReviews": [
+      {
+        "kind": "text-reference",
+        "detail": "three",
+        "disposition": "false-positive",
+        "reviewer": "agent (owner-delegated, 2026-11-02)",
+        "note": "The toJSON and fromJSON @example blocks import from the public `@aura3d/math/three` subpath that exports this class; it is a package path, not a reference to three.js source."
+      }
     ]
   },
   "packages/math/src/independent/mutable/Quaternion.ts": {
@@ -1300,12 +1312,13 @@
     ]
   },
   "packages/math/src/independent/mutable/index.ts": {
-    "sha256": "c0936db8117acfb53af6a13fb2555af7a5d91784ac80a43185f59640345c1f1b",
+    "sha256": "ec07e5c937bf2aa687b05cc4d0ec63f7b5e8b92a451d2ade9033eb61b5cdc40e",
     "license": "MIT (Aura3D package license)",
     "owner": "WP-29 / WP-01 (math)",
     "replacementStatus": "independent",
     "reviewEvidence": [
-      "Barrel re-exporting the independent mutable classes; contains declarations and the ColorManagement object identity only."
+      "Barrel re-exporting the independent mutable classes; contains declarations and the ColorManagement object identity only.",
+      "Re-reviewed 2026-11-30 (agent, owner-delegated) for 5.8.0: the diff against v5.7.2 adds seven re-export lines for the new independent classes Box2, Matrix2, Line3, Spherical, Cylindrical, SphericalHarmonics3 and FrustumArray; the barrel still contains declarations only."
     ],
     "candidateReviews": [
       {
@@ -1318,12 +1331,13 @@
     ]
   },
   "examples/aura-slam/audio/audio.ts": {
-    "sha256": "10c2d8caa2bc0e8ed408f206851e1e7ad6570905c5a763d7f292121675c22d84",
+    "sha256": "d3070589d8070d7684a76851a72991118efab8f457950a5c9f0429a865379533",
     "license": "MIT (Aura3D package license)",
     "owner": "Aura3D",
     "replacementStatus": "independent",
     "reviewEvidence": [
-      "First-party port of Aura's own earlier release: the originals are hand-written scripts committed in this repository (tests/fixtures/aura-slam-original/, copied unchanged from apps/showcase-top-tennis at 655a8e67c, release 4.1.2; README there). No third-party 3D engine code; examples/ is in no package archive."
+      "First-party port of Aura's own earlier release: the originals are hand-written scripts committed in this repository (tests/fixtures/aura-slam-original/, copied unchanged from apps/showcase-top-tennis at 655a8e67c, release 4.1.2; README there). No third-party 3D engine code; examples/ is in no package archive.",
+      "Re-reviewed 2026-11-30 (agent, owner-delegated) for 5.8.0: the diff against v5.7.2 (commit 5a372406a) adds optional playback of Aura-generated ElevenLabs sample packs through apps/showcase-port-shared/pack-audio, with the synth cues kept as the fallback; first-party code, no third-party 3D engine code."
     ],
     "candidateReviews": [
       {

@@ -527,11 +527,8 @@ describe("verification tools", () => {
       const publicDeploymentManifest = JSON.parse(readFileSync(join(process.cwd(), report.publicDeploymentManifestPath), "utf8"));
       expect(deploymentCommandPlan.filesToDeploy).toHaveLength(publicDeploymentManifest.files.length);
       expect(publicDeploymentManifest.sourceFileHashes.length).toBe(report.sourceFileHashes.length);
-      const workflow = readFileSync(join(process.cwd(), ".github", "workflows", "public-demo-deploy.yml"), "utf8");
-      expect(workflow).toContain("pnpm/action-setup@v4");
-      expect(workflow).toContain("version: 11.1.3");
-      expect(workflow).toContain("pnpm verify:public-demo-deployment");
-      expect(workflow).toContain("actions/deploy-pages@v4");
+      // The workflow file (.github/workflows/public-demo-deploy.yml) was removed on purpose when GitHub Actions stopped
+      // being used (6665f3fb0), so only the manifest and deployment-plan checks above remain.
     } finally {
       if (previousReport) {
         writeFileSync(reportPath, previousReport);

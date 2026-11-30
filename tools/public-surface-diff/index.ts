@@ -452,17 +452,23 @@ export type ClosureDeclarations = Map<string, ClosureDeclaration>;
 /** Top-level declarations (module, namespace or variable statement level) of the
  * compared packages reached from `root`. Compiler libraries and other files outside
  * the comparison's `before`/`after` trees are identical on both sides and skipped. */
-export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, temp: string, budget: DeclarationClosureBudget, label: string): ClosureDeclarations {
+/** What one symbol contributes to an attributed closure: the top-level declarations (keyed by location) it owns inside
+ * the compared packages and the symbols its declarations name. Built once per symbol and shared by every closure of
+ * one run, so a symbol's syntax is walked once however many changed exports reach it. */
+interface AttributionNode { readonly dependencies: readonly ts.Symbol[]; readonly declarations: readonly { readonly key: string; readonly text: string }[] }
+export type AttributionNodeCache = Map<ts.Symbol, AttributionNode>;
+export function createAttributionNodeCache(): AttributionNodeCache { return new Map(); }
+/** `budget.spent` counts the symbols whose syntax is walked (the expensive work), not graph steps: a minor release can
+ * name hundreds of changed exports that all reach one large type graph, and re-walking that graph for each one is what
+ * overran the global limit on 5.8.0. The per-closure cap still bounds one export's reach. */
+export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, temp: string, budget: DeclarationClosureBudget, label: string, nodes: AttributionNodeCache = createAttributionNodeCache()): ClosureDeclarations {
   const resolveAlias = (input: ts.Symbol): ts.Symbol => input.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(input) : input;
-  const result: ClosureDeclarations = new Map();
-  const visited = new Set<ts.Symbol>(), pending: ts.Symbol[] = [root];
-  while (pending.length) {
-    const symbol = resolveAlias(pending.pop()!);
-    if (visited.has(symbol)) continue;
-    visited.add(symbol);
+  const nodeOf = (symbol: ts.Symbol): AttributionNode => {
+    const cached = nodes.get(symbol);
+    if (cached) return cached;
     budget.spent += 1;
-    if (visited.size > budget.perEntrypoint) throw new Error(`Declaration dependency closure exceeds limit: ${label} reaches more than ${budget.perEntrypoint} symbols`);
     if (budget.spent > budget.global) throw new Error(`Declaration dependency closures exceed the global limit of ${budget.global} symbols at ${label}`);
+    const dependencies: ts.Symbol[] = [], declarations: { key: string; text: string }[] = [];
     for (const node of symbol.getDeclarations() ?? []) {
       const parts = relative(temp, node.getSourceFile().fileName).split(sep);
       if (parts[0] === "before" || parts[0] === "after") {
@@ -470,21 +476,36 @@ export function closureDeclarations(checker: ts.TypeChecker, root: ts.Symbol, te
         if (owner && (ts.isSourceFile(owner) || ts.isModuleBlock(owner) || ts.isVariableDeclarationList(owner))) {
           const scopes: string[] = [];
           for (let up: ts.Node | undefined = owner; up; up = up.parent) if (ts.isModuleDeclaration(up)) scopes.unshift(up.name.getText());
-          const key = `${parts.slice(1).join("/")}#${[...scopes, symbol.name].join(".")}#${ts.SyntaxKind[node.kind]}`;
-          const entry = result.get(key) ?? { symbol, texts: [] };
-          entry.texts.push(node.getText().replace(/\s+/g, " ").trim());
-          result.set(key, entry);
+          declarations.push({ key: `${parts.slice(1).join("/")}#${[...scopes, symbol.name].join(".")}#${ts.SyntaxKind[node.kind]}`, text: node.getText().replace(/\s+/g, " ").trim() });
         }
       }
       const visitNode = (child: ts.Node): void => {
         if (ts.isIdentifier(child)) {
           const dependency = checker.getSymbolAtLocation(child);
-          if (dependency) pending.push(dependency);
+          if (dependency) dependencies.push(dependency);
         }
         ts.forEachChild(child, visitNode);
       };
       ts.forEachChild(node, visitNode);
     }
+    const created = { dependencies, declarations };
+    nodes.set(symbol, created);
+    return created;
+  };
+  const result: ClosureDeclarations = new Map();
+  const visited = new Set<ts.Symbol>(), pending: ts.Symbol[] = [root];
+  while (pending.length) {
+    const symbol = resolveAlias(pending.pop()!);
+    if (visited.has(symbol)) continue;
+    visited.add(symbol);
+    if (visited.size > budget.perEntrypoint) throw new Error(`Declaration dependency closure exceeds limit: ${label} reaches more than ${budget.perEntrypoint} symbols`);
+    const node = nodeOf(symbol);
+    for (const declaration of node.declarations) {
+      const entry = result.get(declaration.key) ?? { symbol, texts: [] };
+      entry.texts.push(declaration.text);
+      result.set(declaration.key, entry);
+    }
+    for (const dependency of node.dependencies) pending.push(dependency);
   }
   return result;
 }
@@ -947,7 +968,7 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
       return result;
     };
     const closureBudget = createDeclarationClosureBudget(pairs.length), closureCache = createDeclarationClosureCache();
-    const attributionCache = new Map<ts.Symbol, ClosureDeclarations>();
+    const attributionCache = new Map<ts.Symbol, ClosureDeclarations>(), attributionNodes = createAttributionNodeCache();
     // Byte-identical declaration files on every package cannot hold a declaration change; the cross-program symbol
     // comparison is nominal for classes with private members and can report a false change for large namespace re-exports.
     const declarationsIdentical = allDeclarationsIdentical(oldDirs, newDirs);
@@ -997,7 +1018,7 @@ export function diffPackedSurfaces(baseline: Map<string, PackedPackage>, candida
         if (!compatible && !widening && release === "minor") {
           const closures = (root: ts.Symbol) => {
             let cached = attributionCache.get(root);
-            if (!cached) attributionCache.set(root, cached = closureDeclarations(checker, root, temp, closureBudget, label));
+            if (!cached) attributionCache.set(root, cached = closureDeclarations(checker, root, temp, closureBudget, label, attributionNodes));
             return cached;
           };
           widening = attributedWidening(checker, closures(symbol.symbol), closures(next.symbol));

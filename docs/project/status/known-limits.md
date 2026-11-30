@@ -241,6 +241,19 @@ candidate. Final release claims require regeneration and source-bound receipts.
   scripts were removed: the four `external-parity-*` scripts whose tools are
   quarantined are still invoked by `.github/workflows/public-demo-deploy.yml`
   and `tools/public-demo-deployment-artifacts`, so they are not dead.
+- **Bundle-size critical paths, 5.8.0 re-baseline** (`core-agent-api`, `presets-effects`, `template-product-viewer`,
+  `template-cinematic-scene`, `template-mini-game` in `tools/bundle-size/index.ts`, and the same literal in
+  `tools/release/budget-continuity.mjs` and `tests/unit/tools/native-installed-tree-shaking.test.ts`): re-baselined
+  2026-11-30 for 5.8.0 from 2,056,000 / 45,000 / 1,796,000 / 1,804,000 / 1,910,000 B to 2,198,000 / 55,000 / 1,909,000 /
+  1,939,000 / 2,023,000 B gzip (measured in the 5.8.0 ACR pass 2,133,681 / 53,162 / 1,852,585 / 1,882,483 / 1,963,564 B,
+  against 2,016,772 / 41,632 / 1,770,454 / 1,777,187 / 1,879,039 B at 5.7.2, +3% margin, rounded up to the next 1 KB).
+  `input-package` moved from 17,408 to 17,920 B (17,452 B measured, 17,235 B at 5.7.2). The growth is the three.js r187
+  parity code that sits on the critical path of `.`: the classic material builders, the ready-made post passes and pass
+  chain, the TSL WGSL emitter, the XR input rig, animation property binding, and a larger rendering core (named vertex
+  attributes in `Geometry`, standard-PBR slots in `PBRMaterial`, texture format info in `Texture`: about +11 KB gzip on
+  `presets-effects` alone). Open item: the OBJ, 3MF and PLY/STL loader modules (about 65 KB minified) land in a critical
+  chunk even though `BuiltinFormatRegistry` imports their parsers dynamically; the cause was not isolated (it is not the
+  `redactAssetUrl` import in `productionModels.ts` and not the new barrel exports), so that part may be recoverable.
 - **Bundle-size critical paths** (`core-agent-api`, `template-product-viewer`,
   `template-cinematic-scene`, `template-mini-game` in `tools/bundle-size/index.ts`; the budget-continuity baseline literal in
   `tools/release/budget-continuity.mjs` and the `native-installed-tree-shaking`

@@ -93,5 +93,13 @@
   "beat-hopper": { "path": "/apps/showcase-beat-hopper/", "settleMs": 8000, "steps": [
     { "click": "PLAY NOW", "wait": 2500, "shot": "start" }, { "press": "Space" }, { "burst": { "count": 5, "everyMs": 300, "label": "hop" } } ] },
   "ramayan": { "path": "/apps/showcase-ramayan/", "query": "?autoplay=1", "settleMs": 10000, "steps": [
-    { "shot": "valley" }, { "burst": { "count": 5, "everyMs": 400, "label": "action" } } ] }
+    { "shot": "valley" }, { "burst": { "count": 5, "everyMs": 400, "label": "action" } } ] },
+  "vault-breakers": { "path": "/apps/showcase-vault-breakers/", "query": "?autoplay=1", "settleMs": 10000, "steps": [
+    { "shot": "table" }, { "burst": { "count": 5, "everyMs": 400, "label": "action" } } ] },
+  "bank-shot": { "path": "/apps/showcase-bank-shot/", "query": "?autoplay=1", "settleMs": 10000, "steps": [
+    { "shot": "table" }, { "burst": { "count": 5, "everyMs": 400, "label": "action" } } ] },
+  "patrol-wing": { "path": "/apps/showcase-patrol-wing/", "query": "?autoplay=1", "settleMs": 10000, "steps": [
+    { "shot": "flight" }, { "burst": { "count": 5, "everyMs": 400, "label": "action" } } ] },
+  "blockfall-reactor": { "path": "/apps/showcase-blockfall-reactor/", "query": "?autoplay=1", "settleMs": 10000, "steps": [
+    { "shot": "well" }, { "burst": { "count": 5, "everyMs": 400, "label": "action" } } ] }
 }

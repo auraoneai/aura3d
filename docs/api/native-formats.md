@@ -121,10 +121,11 @@ unverified.
 **Typed VOX models — `prototype`; source and mock-device evidence.** The
 asynchronous asset admission path inspects bounded version 150 and 200 files,
 records the inspected digest and version, and produces a typed model entry.
-To load that entry in an app, register `createVOXFormatAdapter()` from
-`@aura3d/assets/importers` in the app's `formatRegistry`; the default registry
-does not register it automatically. The adapter checks a supplied version
-against the bytes loaded by the native loader. Preflight recognition alone does
+From 5.8.0 `model(assets.x)` loads `.vox` through the built-in loaders with no
+registration (see [Model formats and exporters](parity-model-formats.md)). Before
+5.8.0 the app had to register `createVOXFormatAdapter()` from
+`@aura3d/assets/importers` in its `formatRegistry`. That adapter still checks a
+supplied version against the bytes loaded by the native loader. Preflight recognition alone does
 not inspect a file or register the adapter.
 
 The adapter converts voxel coordinates to Aura's Y-up scene and flattens the

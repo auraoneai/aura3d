@@ -13,7 +13,7 @@ import { parseAuraColor } from "../color.js";
 import {
   bindLiveLine, liveLightState, liveNodeSpec, subscribeActorPose, subscribeFrameCollected, writeLiveLine,
   type ActorPoseNode, type ActorPoseSource, type LiveItemsReader, type LiveLineBinding, type LiveLineColor, type LiveLineData
-} from "../compiler/liveLines.js";
+} from "../../contracts/liveLines.js";
 import { AuraNodeBuilder } from "./builder.js";
 import {
   boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph,

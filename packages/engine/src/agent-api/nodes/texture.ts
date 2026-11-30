@@ -35,7 +35,7 @@ import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAss
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { loadNativeTexture, type AuraNativeTextureLoadOptions, type NativeTextureConversionLimits } from "./loadNativeTexture.js";
-import { loadHdrTextureData } from "./loadHdrTexture.js";
+import { loadHdrTextureData } from "../loadHdrTexture.js";
 import { textureUtilBuilders } from "../textureUtils.js";
 import type {
   AuraAssetRef,

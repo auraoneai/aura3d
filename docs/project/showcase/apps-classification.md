@@ -36,20 +36,21 @@ The starter example routes (`hello-world-typed-asset`, `material-lighting`, `cam
 
 | Route directory | Classification | Public use |
 | --- | --- | --- |
-| `showcase-blockfall-reactor` | prototype | Removed in 5.6.0: falling-block app source deleted. The retained historical gate keeps it `prototype-blocked` and non-public; marketing redirects its URL. |
+| `showcase-blockfall-reactor` | development showcase | Restored after 5.7.2 and live in the games catalog and the marketing build. The legacy `route-gates.json` entry stays `prototype-blocked` and unpublished: catalog membership is not release evidence, so this is a development showcase, not release-ready. |
 | `showcase-racing-game-layer-proof` | game-layer diagnostic | Retained geometry-contract/debug harness; not public showcase material. |
 | `showcase-platformer-game-layer-proof` | game-layer diagnostic | Retained geometry-contract/debug harness; not public showcase material. |
 | `showcase-skyline-runner` | prototype | Retired in 4.0.1: app source and route health are absent, and the marketing build redirects its URL to the showcase index. The retained `prototype-blocked` gate and platformer evidence are historical, not a current playable-route or approval claim. |
 | `showcase-turbo-drift-circuit` | prototype | Retired in 4.0.1: app source and route health are absent, and the marketing build redirects its URL to the showcase index. The retained `prototype-blocked` gate and arcade-racing evidence are historical, not a current playable-route or approval claim. |
-| `showcase-bank-shot` | prototype | Removed in 5.6.0: billiards app source deleted. Historical `prototype-blocked` gate, non-public; marketing redirects its URL. |
+| `examples/neon-corridor-strike` | prototype | Retired: the example source was deleted and no route serves it. The retired-game portfolio record (`docs/workflows/game-portfolio-consolidation.md`) names it as history only. |
+| `showcase-bank-shot` | development showcase | Restored after 5.7.2 and live in the games catalog and the marketing build. The legacy `route-gates.json` entry stays `prototype-blocked` and unpublished: catalog membership is not release evidence, so this is a development showcase, not release-ready. |
 | `showcase-deep-recovery` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and submarine-salvage evidence are historical. |
 | `showcase-gallery-shift` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and stealth-heist evidence are historical. |
 | `showcase-gravity-post` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and delivery evidence are historical. |
 | `showcase-neon-swarm` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and survival evidence are historical. |
-| `showcase-patrol-wing` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and flight-patrol evidence are historical. |
+| `showcase-patrol-wing` | development showcase | Restored after 5.7.2 and live in the games catalog and the marketing build. The legacy `route-gates.json` entry stays `prototype-blocked` and unpublished: catalog membership is not release evidence, so this is a development showcase, not release-ready. |
 | `showcase-rooftop-buckets` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and basketball evidence are historical. |
 | `showcase-siege-golf` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and golf evidence are historical. |
-| `showcase-vault-breakers` | prototype | Removed in 5.6.0: pinball app source deleted. Historical `prototype-blocked` gate, non-public; marketing redirects its URL. |
+| `showcase-vault-breakers` | development showcase | Restored after 5.7.2 and live in the games catalog and the marketing build. The legacy `route-gates.json` entry stays `prototype-blocked` and unpublished: catalog membership is not release evidence, so this is a development showcase, not release-ready. |
 | `showcase-courier-rush` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and courier evidence are historical. |
 | `showcase-aurora-lander` | prototype | Removed in 5.6.0: precision-landing app source deleted. Historical `prototype-blocked` gate, non-public; marketing redirects its URL. |
 | `showcase-pulse-tunnel` | prototype | Retired source and route health are absent; marketing redirects the URL. The blocked gate and rhythm evidence are historical. |
@@ -117,6 +118,7 @@ redirected by `marketing/public/_redirects`. They take the same `development sho
 | `showcase-splat-turf` | development showcase | Live in the games catalog and the marketing build (added 2026-11-07); no `route-gates.json` entry. Not release-ready. |
 | `showcase-polarity-orbs` | development showcase | Live in the games catalog and the marketing build (added 2026-11-07); no `route-gates.json` entry. Not release-ready. |
 | `showcase-beat-hopper` | development showcase | Live in the games catalog and the marketing build (added 2026-11-07); no `route-gates.json` entry. Not release-ready. |
+| `showcase-ramayan` | development showcase | Live in the games catalog and the marketing build (added after 5.7.2); no `route-gates.json` entry. Not release-ready. |
 
 ## Published Interactive Examples Without Release Gates
 

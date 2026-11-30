@@ -8,6 +8,7 @@ One page, current for 5.8.0. Entry ids (R1, M2, ...) point into [`lessons-learne
 - [ ] Pick a unique public name; add it to `docs/workflows/game-names.md` (N1). The game goes into `tools/site/games.catalog.json`; the site count is generated (`node tools/site/gen-game-inventory.mjs`), never typed (N3).
 - [ ] State the objective, the score and the end screen in one paragraph (G1). Player must see the objective from second one.
 - [ ] Start from the kits, not from scratch (P8): `installQaHooks`, `createFixedStepLoop` + `createFixedStepPresenter`, `installGameBeacon`, `installSafetyNet`, `createCueBank`, the impact kit, `attachToBone`, `createLocomotion`, the shared quick bar `apps/showcase-port-shared/quickbar.css`. See `docs/agents/build-a-game.md`.
+- [ ] 5.8.0: the unit cone is half as wide as before; a cone that must keep the old width passes `params: { radius: 1 }` (B14).
 - [ ] 5.7.0 kits replace code every game used to hand-roll; use them, do not write your own (P8):
 
   | Need | Use (import) | Doc |
