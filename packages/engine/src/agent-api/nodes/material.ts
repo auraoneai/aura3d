@@ -880,7 +880,7 @@ export function shadowMaterial(options: AuraShadowMaterialOptions = {}): AuraMat
   }, "material.shadow");
 }
 
-export const material = lazyNamespace(() => ({
+export const material = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * threejs-parity SH-02 (L1): three-style custom shader material. `spec.glsl`
    * is required (GLSL is authoritative — `createAuraApp` mounts WebGL2);

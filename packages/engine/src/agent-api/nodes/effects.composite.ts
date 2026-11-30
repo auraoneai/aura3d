@@ -8,7 +8,7 @@ import { toonEffectBuilders } from "./effects.toon.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
-export const effects = lazyNamespace(() => ({
+export const effects = /* @__PURE__ */ lazyNamespace(() => ({
   ...vfxEffectBuilders,
   ...postEffectBuilders,
   ...toonEffectBuilders,

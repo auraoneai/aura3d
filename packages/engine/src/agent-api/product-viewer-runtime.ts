@@ -30,7 +30,7 @@ export type ProductViewerScene = AuraSceneBuilder;
 export type ProductViewerSceneKit = AuraSceneKit;
 export type ProductViewerDiagnostics = ReturnType<AuraApp["diagnostics"]>;
 
-export const product = lazyNamespace(() => rootProduct);
+export const product = /* @__PURE__ */ lazyNamespace(() => rootProduct);
 
 export const sceneKits = {
   productViewer(asset: AuraAssetRef<"model">, options: ProductViewerOptions = {}): ProductViewerSceneKit {

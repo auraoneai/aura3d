@@ -15,7 +15,7 @@ export function neonPalette(preset: AuraNeonPalettePreset): readonly [AuraColor,
   return ["#22d3ee", "#ff42c8", "#ffd166", "#8b5cf6"];
 }
 
-export const neon = lazyNamespace(() => ({
+export const neon = /* @__PURE__ */ lazyNamespace(() => ({
   tunnel: (options: AuraNeonTunnelOptions = {}): readonly AuraSceneNode[] => prefabs.neonTunnel(options),
   palettes: (): readonly AuraNeonPalettePreset[] => ["cyan-magenta", "sunset-grid", "acid-aurora"],
   bloomPreset: (intensity = 0.72): AuraNodeBuilder<AuraEffectNode> => effects.bloom({ intensity: Math.min(0.92, Math.max(0.12, intensity)), threshold: 0.68, color: "#ff42c8" }),

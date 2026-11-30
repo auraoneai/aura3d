@@ -92,7 +92,7 @@ function sourceFields(source: AuraGodRaysOptions["source"]): Record<string, unkn
   throw new RangeError("effects.godRays: a light-like source needs a position or a direction");
 }
 
-export const visualEffectBuilders = lazyNamespace(() => ({
+export const visualEffectBuilders = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * Screen-space god rays: radial shafts march from the light toward each pixel through the scene depth and add onto the
    * HDR frame (the S4 stage, WebGL2 v2 post chain). Unlike `effects.volumetricFog` it adds no forward fog. It needs

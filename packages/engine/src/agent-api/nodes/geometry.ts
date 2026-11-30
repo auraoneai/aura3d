@@ -20,7 +20,7 @@ import { PRIMITIVE_OPTION_KEYS, primitive } from "./primitives.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
-export const geometry = lazyNamespace(() => ({
+export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
   /**
    * Define a mesh. Named attributes accept packed or interleaved typed data:
    * `itemSize` is the component count, while `stride` and `offset` are in

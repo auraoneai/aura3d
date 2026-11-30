@@ -177,7 +177,7 @@ export interface AuraInstancesModelBuilder {
   <TAsset extends AuraAssetRef<"model">>(asset: TAsset, options: AuraInstancedModelOptions): AuraNodeBuilder<AuraModelNode>;
 }
 
-export const instances = lazyNamespace(() => ({
+export const instances = /* @__PURE__ */ lazyNamespace(() => ({
   box: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("box", options),
   sphere: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("sphere", options),
   plane: (options: AuraInstancedPrimitiveOptions) => instancedPrimitive("plane", options),
