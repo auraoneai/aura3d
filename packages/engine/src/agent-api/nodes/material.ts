@@ -19,6 +19,7 @@ import type { AuraSolarPlanetMaterialPreset } from "../nodes/types.js";
 import { solarPlanetMaterial } from "../nodes/solar.js";
 import { resolveDepthPreviewMaterialOptions } from "@aura3d/rendering";
 import { assertAuraColorOption } from "../color.js";
+import { basicMaterial, classicToonMaterial, lambertMaterial, phongMaterial, usesClassicToonOptions, type AuraClassicToonOptions } from "./material.classic.js";
 
 
 /**
@@ -329,7 +330,21 @@ const clampFinite = (value: number | undefined, fallback: number, min: number, m
   typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 
 /** GU47 E-D (PRD §3.1): `material.toon(opts)` lowers to a `material.custom` spec over the `a3d_lights` / `a3d_toon` / `a3d_rim` chunks. */
-export function toonMaterial(options: AuraToonMaterialOptions = {}): AuraMaterialSpec {
+export function toonMaterial(options: AuraToonMaterialOptions | AuraClassicToonOptions = {}): AuraMaterialSpec {
+  if (usesClassicToonOptions(options)) return classicToonFrom(options);
+  return bandedToonMaterial(options as AuraToonMaterialOptions);
+}
+
+/** The textured form (gradient map, colour map and the other slots): see `material.classic.ts`. */
+function classicToonFrom(options: AuraToonMaterialOptions | AuraClassicToonOptions): AuraMaterialSpec {
+  const banded = options as AuraToonMaterialOptions;
+  if (banded.ramp !== undefined || banded.shadowColor !== undefined) {
+    throw new TypeError("material.toon: ramp and shadowColor belong to the banded form; with a gradientMap, a map or another texture slot, put the dark tones in the gradientMap");
+  }
+  return classicToonMaterial(options as AuraClassicToonOptions);
+}
+
+function bandedToonMaterial(options: AuraToonMaterialOptions): AuraMaterialSpec {
   const color = linearRgb(options.color ?? "#d7dee8");
   const shadow = options.shadowColor !== undefined ? linearRgb(options.shadowColor) : [color[0] * 0.35, color[1] * 0.35, color[2] * 0.35] as const;
   const uniforms: Record<string, AuraCustomUniformSpec> = {
@@ -896,7 +911,7 @@ export const material = lazyNamespace(() => ({
    * GU47 E-D: cel-shaded material (`AuraToonMaterialOptions`): every scene light banded into `steps` between
    * `shadowColor` and `color` (or through a `ramp` texture), hemisphere fill, optional `rim`, scene fog, shadows.
    */
-  toon: (options: AuraToonMaterialOptions = {}): AuraMaterialSpec => toonMaterial(options),
+  toon: (options: AuraToonMaterialOptions | AuraClassicToonOptions = {}): AuraMaterialSpec => toonMaterial(options),
   /** Lane 514: height-banded rock layers with slope-based cliff colouring (`AuraStrataMaterialOptions`). */
   strata: strataMaterial,
   /** Lane 514: lit floor with an animated water-caustic pattern (`AuraCausticsMaterialOptions`). */
@@ -1353,5 +1368,28 @@ export const material = lazyNamespace(() => ({
    */
   visualQA: (nodes: readonly AuraSceneNode[]): AuraMaterialVisualQAResult => validateMaterialVisualQA(nodes),
   capabilityDiagnostics: (input?: AuraMaterialCapabilityInput): AuraMaterialCapabilityDiagnostics =>
-    createMaterialCapabilityDiagnostics(input)
+    createMaterialCapabilityDiagnostics(input),
+  /**
+   * three.js r187 parity: unlit surface with maps (`MeshBasicMaterial`): colour map, alpha map, AO map, light map on
+   * the second UV set, environment map with `combine`, displacement, and the shader hook. See `AuraClassicMaterialOptions`.
+   *
+   * @example
+   * const sign = material.basic({ map: assets.sign, alphaMap: assets.signMask, alphaTest: 0.5 });
+   */
+  basic: basicMaterial,
+  /**
+   * three.js r187 parity: diffuse-only lit surface (`MeshLambertMaterial`). See `AuraLambertMaterialOptions`.
+   *
+   * @example
+   * const clay = material.lambert({ color: "#c96f4a" });
+   */
+  lambert: lambertMaterial,
+  /**
+   * three.js r187 parity: Blinn-Phong lit surface (`MeshPhongMaterial`) with `specular` and `shininess`. See
+   * `AuraPhongMaterialOptions`.
+   *
+   * @example
+   * const plastic = material.phong({ color: "#2255cc", specular: "#ffffff", shininess: 80 });
+   */
+  phong: phongMaterial
 } as const));

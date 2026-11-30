@@ -1,0 +1,263 @@
+import { camera, createAuraApp, geometry, lights, material, primitives, scene, texture } from "@aura3d/engine";
+
+/**
+ * three.js r187 parity, step 8: renders each classic shading model and texture slot on a requested backend and returns
+ * the frames as raw RGBA, so the spec asserts on pixels. Every frame is 128 x 128, tone mapping and dither off.
+ */
+type Backend = "webgl2" | "webgpu";
+interface Frame { readonly rgba: string; readonly png: string }
+interface CaseResult { readonly backend: string; readonly frames: Readonly<Record<string, Frame>>; readonly errors: readonly string[] }
+
+declare global {
+  interface Window { __S08_SHADING__?: { readonly cases: readonly string[]; run(id: string, backend: Backend): Promise<CaseResult> } }
+}
+
+const SIZE = 128;
+
+function data(width: number, height: number, bytes: readonly number[], filter: "nearest" | "linear" = "nearest") {
+  const handle = texture.data({ width, height, data: new Uint8Array(bytes), colorSpace: "linear" });
+  handle.minFilter = filter;
+  handle.magFilter = filter;
+  handle.generateMipmaps = false;
+  handle.wrapS = "clamp";
+  handle.wrapT = "clamp";
+  return handle;
+}
+
+/** A camera-facing quad, x and y in -1.2..1.2. `uv1s` mirror `uvs` left to right, so the two sets are told apart. */
+function quad(options: { readonly normals?: readonly number[]; readonly colors?: readonly number[]; readonly inset?: boolean } = {}) {
+  const lo = options.inset ? 0.25 : 0;
+  const hi = options.inset ? 0.75 : 1;
+  return geometry.dynamic({
+    positions: new Float32Array([-1.2, -1.2, 0, 1.2, -1.2, 0, 1.2, 1.2, 0, -1.2, 1.2, 0]),
+    ...(options.normals ? { normals: new Float32Array(options.normals) } : {}),
+    uvs: new Float32Array([lo, lo, hi, lo, hi, hi, lo, hi]),
+    uv1s: new Float32Array([hi, lo, lo, lo, lo, hi, hi, hi]),
+    ...(options.colors ? { colors: new Float32Array(options.colors) } : {}),
+    indices: [0, 1, 2, 0, 2, 3]
+  });
+}
+
+type Material = ReturnType<typeof material.basic>;
+type Node = ReturnType<typeof primitives.sphere>;
+
+async function render(
+  backend: Backend,
+  nodes: readonly Node[],
+  options: { readonly background?: string; readonly lights?: readonly unknown[]; readonly after?: (app: ReturnType<typeof createAuraApp>) => void | Promise<void> } = {}
+): Promise<{ frame: Frame; second?: Frame; errors: string[]; backend: string }> {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  document.body.append(canvas);
+  let builder = scene().background(options.background ?? "#000000")
+    .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }));
+  for (const light of options.lights ?? []) builder = builder.add(light as never);
+  for (const node of nodes) builder = builder.add(node);
+  const app = createAuraApp(canvas, {
+    autoStart: false, resize: false, pixelRatio: 1, strict: true,
+    renderer: { qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw" },
+    output: { toneMapping: "none", dither: false },
+    scene: builder
+  } as never);
+  try {
+    await app.ready();
+    if (app.backend !== backend) throw new Error(`BACKEND_MISMATCH:${backend}:${String(app.backend)}`);
+    const capture = async (): Promise<Frame> => {
+      for (let i = 0; i < 3; i += 1) await app.stepAsync!(1 / 60);
+      const blob = await app.capture?.({ type: "png-blob" });
+      if (!(blob instanceof Blob)) throw new Error("CAPTURE_MISSING");
+      const bitmap = await createImageBitmap(blob);
+      const surface = new OffscreenCanvas(SIZE, SIZE);
+      const context = surface.getContext("2d");
+      if (!context) throw new Error("CAPTURE_2D_MISSING");
+      context.drawImage(bitmap, 0, 0, SIZE, SIZE);
+      bitmap.close();
+      const pixels = context.getImageData(0, 0, SIZE, SIZE).data;
+      let binary = "";
+      for (let i = 0; i < pixels.length; i += 1) binary += String.fromCharCode(pixels[i]!);
+      const reader = new FileReader();
+      const png = await new Promise<string>((resolve, reject) => {
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      return { rgba: btoa(binary), png };
+    };
+    const frame = await capture();
+    let second: Frame | undefined;
+    if (options.after) {
+      await options.after(app);
+      second = await capture();
+    }
+    const errors = (app.diagnostics().errors ?? []).map(String);
+    return { frame, ...(second ? { second } : {}), errors, backend: String(app.backend) };
+  } finally {
+    app.dispose();
+    canvas.remove();
+  }
+}
+
+const front = () => lights.directional({ name: "front", position: [0, 0, 4], target: [0, 0, 0], intensity: 1 });
+const side = () => lights.directional({ name: "side", position: [4, 0, 1.5], target: [0, 0, 0], intensity: 1 });
+const quadNode = (name: string, surface: Material, options?: Parameters<typeof quad>[0]): Node =>
+  (geometry.custom(quad(options), { name, material: surface }) as Node).runtime({ id: name }) as Node;
+const ball = (name: string, surface: Material): Node => primitives.sphere({ name, material: surface, size: 2 }) as Node;
+
+const WHITE_BLACK = [255, 255, 255, 255, 0, 0, 0, 255];
+
+const CASES: Record<string, (backend: Backend) => Promise<Record<string, Awaited<ReturnType<typeof render>>>>> = {
+  /** Light map: left texel white, right texel dark. The second UV set is mirrored, so it lands right-bright on screen. */
+  async lightMap(backend) {
+    const bake = () => data(2, 1, [255, 255, 255, 255, 20, 20, 20, 255]);
+    return {
+      uv2: await render(backend, [quadNode("q", material.basic({ lightMap: bake() }))]),
+      uv1: await render(backend, [quadNode("q", material.basic({ lightMap: bake(), texCoords: { lightMap: 0 } }))]),
+      half: await render(backend, [quadNode("q", material.basic({ lightMap: bake(), lightMapIntensity: 0.25 }))]),
+      none: await render(backend, [quadNode("q", material.basic({ color: "#808080" }))])
+    };
+  },
+  /** Alpha map: green channel 255 on the left, 0 on the right; alphaTest cuts the right half out. */
+  async alphaMap(backend) {
+    const mask = () => data(2, 1, [0, 255, 0, 255, 0, 0, 0, 255]);
+    return {
+      cutout: await render(backend, [quadNode("q", material.basic({ color: "#ff0000", alphaMap: mask(), alphaTest: 0.5 }))], { background: "#0000ff" }),
+      blend: await render(backend, [quadNode("q", material.basic({ color: "#ff0000", alphaMap: data(1, 1, [0, 128, 0, 255]), transparent: true }))], { background: "#0000ff" }),
+      opaque: await render(backend, [quadNode("q", material.basic({ color: "#ff0000" }))], { background: "#0000ff" }),
+      // An existing transparent material writing the same alpha (128 / 255) as a constant: the blend reference.
+      reference: await render(backend, [quadNode("q", material.custom({
+        glsl: { fragment: "out vec4 outColor;\nvoid main() { outColor = vec4(1.0, 0.0, 0.0, 0.50196); }" },
+        wgsl: { fragment: "@fragment fn fs_main() -> @location(0) vec4f { return vec4f(1.0, 0.0, 0.0, 0.50196); }" },
+        transparent: true
+      }) as Material)], { background: "#0000ff" })
+    };
+  },
+  /** AO map: red channel 255 on the left, 0 on the right. */
+  async aoMap(backend) {
+    return {
+      full: await render(backend, [quadNode("q", material.basic({ aoMap: data(2, 1, WHITE_BLACK) }))]),
+      half: await render(backend, [quadNode("q", material.basic({ aoMap: data(2, 1, WHITE_BLACK), aoMapIntensity: 0.5 }))])
+    };
+  },
+  /** Colour map (uv set 1) with vertex colours: red on the left vertices, green on the right. */
+  async colorMap(backend) {
+    const colours = [1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1];
+    return {
+      map: await render(backend, [quadNode("q", material.basic({ map: data(2, 1, [255, 255, 0, 255, 0, 255, 255, 255]) }))]),
+      vertex: await render(backend, [quadNode("q", material.basic({ vertexColors: true }), { colors: colours })])
+    };
+  },
+  /**
+   * Displacement: the quad's normals point along +x and the height map is black on the bottom row, white on the top, so
+   * the top edge moves right by `displacementScale` and the silhouette becomes a parallelogram.
+   */
+  async displacement(backend) {
+    const normals = [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0];
+    const height = () => data(1, 2, [0, 0, 0, 255, 255, 255, 255, 255]);
+    return {
+      flat: await render(backend, [quadNode("q", material.basic({ color: "#ffffff" }), { normals, inset: true })]),
+      displaced: await render(backend, [quadNode("q", material.basic({ color: "#ffffff", displacementMap: height(), displacementScale: 0.8 }), { normals, inset: true })]),
+      biased: await render(backend, [quadNode("q", material.basic({ color: "#ffffff", displacementMap: height(), displacementScale: 0, displacementBias: -0.8 }), { normals, inset: true })])
+    };
+  },
+  /** Lambert has N.L falloff and no highlight; Phong adds a highlight whose size follows shininess. */
+  async phong(backend) {
+    const lit = { lights: [front()] };
+    return {
+      lambert: await render(backend, [ball("s", material.lambert({ color: "#101010" }))], lit),
+      wide: await render(backend, [ball("s", material.phong({ color: "#101010", specular: "#ffffff", shininess: 10 }))], lit),
+      tight: await render(backend, [ball("s", material.phong({ color: "#101010", specular: "#ffffff", shininess: 200 }))], lit),
+      tinted: await render(backend, [ball("s", material.phong({ color: "#101010", specular: "#ff0000", shininess: 10 }))], lit)
+    };
+  },
+  /** Lambert shades with the light; basic does not. */
+  async lambert(backend) {
+    return {
+      lambert: await render(backend, [ball("s", material.lambert({ color: "#ffffff" }))], { lights: [side()] }),
+      basic: await render(backend, [ball("s", material.basic({ color: "#ffffff" }))], { lights: [side()] }),
+      emissive: await render(backend, [quadNode("q", material.lambert({ color: "#000000", emissive: "#ffffff", emissiveMap: data(2, 1, WHITE_BLACK) }))])
+    };
+  },
+  /** Tangent-space normal map on a camera-facing quad lit from the camera: a tilted normal darkens it. */
+  async normalMap(backend) {
+    const tilted = () => data(1, 1, [230, 128, 204, 255]);
+    const lit = { lights: [front()] };
+    return {
+      flat: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff" }))], lit),
+      tilted: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff", normalMap: tilted() }))], lit),
+      zero: await render(backend, [quadNode("q", material.lambert({ color: "#ffffff", normalMap: tilted(), normalScale: 0 }))], lit)
+    };
+  },
+  /** Toon: the gradient map decides the bands. Four grey texels give at most four tones; a red/blue map recolours them. */
+  async toon(backend) {
+    const lit = { lights: [side()] };
+    const grey = (filter: "nearest" | "linear") => data(4, 1, [30, 30, 30, 255, 100, 100, 100, 255, 170, 170, 170, 255, 255, 255, 255, 255], filter);
+    return {
+      banded: await render(backend, [ball("s", material.toon({ color: "#ffffff", gradientMap: grey("linear") }))], lit),
+      smooth: await render(backend, [ball("s", material.toon({ color: "#ffffff", gradientMap: grey("linear"), gradientMapFilter: "linear" }))], lit),
+      twoTone: await render(backend, [ball("s", material.toon({ color: "#ffffff", gradientMap: data(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]) }))], lit),
+      steps: await render(backend, [ball("s", material.toon({ color: "#ffffff", steps: 2, map: data(1, 1, [255, 255, 255, 255]) }))], lit)
+    };
+  },
+  /** Environment map (a single green texel) combined three ways with a red surface. */
+  async envMap(backend) {
+    const green = () => data(1, 1, [0, 255, 0, 255]);
+    return {
+      mix: await render(backend, [ball("s", material.basic({ color: "#ff0000", envMap: green(), combine: "mix" }))]),
+      multiply: await render(backend, [ball("s", material.basic({ color: "#ff0000", envMap: green(), combine: "multiply" }))]),
+      add: await render(backend, [ball("s", material.basic({ color: "#ff0000", envMap: green(), combine: "add" }))]),
+      halfMix: await render(backend, [ball("s", material.basic({ color: "#ff0000", envMap: green(), combine: "mix", reflectivity: 0.5 }))])
+    };
+  },
+  /** Shader hook: an app uniform tints the colour chunk, a runtime write changes it, and a vertex chunk moves the mesh. */
+  async shaderHook(backend) {
+    const tint = material.basic({
+      color: "#ffffff",
+      shader: {
+        uniforms: { tint: { type: "vec3", value: [1, 0, 0] } },
+        glsl: { fragment: { color: "diffuseColor.rgb *= tint;" } },
+        wgsl: { fragment: { color: "diffuseColor = vec4<f32>(diffuseColor.rgb * aura.u_tint, diffuseColor.a);" } }
+      }
+    });
+    const shift = material.basic({
+      color: "#ffffff",
+      shader: {
+        uniforms: { shift: { type: "f32", value: 0.9 } },
+        glsl: { vertex: { position: "transformed.x += shift;" } },
+        wgsl: { vertex: { position: "transformed.x = transformed.x + aura.u_shift;" } }
+      }
+    });
+    const replaced = material.lambert({
+      color: "#ffffff",
+      shader: {
+        glsl: { fragment: { lighting: { replace: "vec3 outgoingLight = vec3(0.0, 1.0, 0.0);" } } },
+        wgsl: { fragment: { lighting: { replace: "var outgoingLight = vec3<f32>(0.0, 1.0, 0.0);" } } }
+      }
+    });
+    return {
+      plain: await render(backend, [quadNode("q", material.basic({ color: "#ffffff" }))]),
+      tint: await render(backend, [quadNode("q", tint)], { after: (app) => { app.nodes.require("q").setUniform!("tint", [0, 0, 1]); } }),
+      shift: await render(backend, [quadNode("q", shift)]),
+      replaced: await render(backend, [quadNode("q", replaced)], { lights: [front()] })
+    };
+  }
+};
+
+window.__S08_SHADING__ = {
+  cases: Object.keys(CASES),
+  async run(id, backend) {
+    if (backend === "webgpu") {
+      const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+      if (!await gpu?.requestAdapter()) throw new Error("WEBGPU_ADAPTER_MISSING");
+    }
+    const renders = await CASES[id]!(backend);
+    const frames: Record<string, Frame> = {};
+    const errors: string[] = [];
+    for (const [name, result] of Object.entries(renders)) {
+      frames[name] = result.frame;
+      if (result.second) frames[`${name}After`] = result.second;
+      errors.push(...result.errors.map((error) => `${name}: ${error}`));
+      if (result.backend !== backend) errors.push(`${name}: drew on ${result.backend}`);
+    }
+    return { backend, frames, errors };
+  }
+};
