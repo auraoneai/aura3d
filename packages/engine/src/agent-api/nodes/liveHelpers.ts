@@ -562,7 +562,9 @@ function authoredLightDirection(spec: AuraLightNode, position: AuraVec3, handle:
  * the values the light is rendered with: a square and aim line (directional, three's
  * `DirectionalLightHelper`), a wire sphere (point, `PointLightHelper`), a cone (spot,
  * `SpotLightHelper`), a two-coloured octahedron (hemisphere, ambient and probe lights,
- * `HemisphereLightHelper`) or an outlined rectangle (rect and softbox, `RectAreaLightHelper`).
+ * `HemisphereLightHelper`) or an outlined rectangle (rect and softbox, `RectAreaLightHelper`). A
+ * hemisphere light's sky half points along the direction of its authored position, the direction the
+ * renderer takes the sky colour from.
  *
  * The glyph follows `setPosition`, a moving parent group, `setLight({ direction, color, distance })`
  * and running `setLight` transitions, and is hidden while the light is hidden.
@@ -616,9 +618,12 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
         rectLightGlyph(sink, position, direction, spec.width ?? 1, spec.height ?? 1, color);
         break;
       default: {
-        // ambient, hemisphere and probe lights have no direction: sky half up, ground half down.
-        const ground = (spec as { readonly groundColor?: AuraColor }).groundColor;
-        hemisphereLightGlyph(sink, position, [0, 1, 0], options.size ?? 1, color, override ?? (ground === undefined ? color : linear(ground)));
+        // A hemisphere light's sky side is the direction of its authored position (the renderer's rule); an
+        // ambient or probe light has no direction and is drawn sky half up. The ground colour defaults to
+        // the renderer's (#352f28) for a hemisphere light and to the light's colour for the others.
+        const axis = spec.light === "hemisphere" ? glyphNormalize(spec.position ?? [0, 1, 0]) ?? [0, 1, 0] : [0, 1, 0] as const;
+        const ground = (spec as { readonly groundColor?: AuraColor }).groundColor ?? (spec.light === "hemisphere" ? "#352f28" : undefined);
+        hemisphereLightGlyph(sink, position, axis, options.size ?? 1, color, override ?? (ground === undefined ? color : linear(ground)));
       }
     }
     return sinkData(sink);

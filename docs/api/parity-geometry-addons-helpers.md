@@ -102,7 +102,9 @@ app.onFrame(() => { app.nodes.require("crate").translate(0.01, 0, 0); }); // the
 square and aim line (directional), a wire sphere (point), a cone (spot), a two-coloured octahedron
 (hemisphere, ambient and probe lights) or an outlined rectangle (rect and softbox). It follows
 `setPosition`, a moving parent group, `setLight({ direction, color, distance })` and running
-`setLight` transitions, and draws nothing while the light is hidden.
+`setLight` transitions, and draws nothing while the light is hidden. A hemisphere light's sky half
+points along the direction of its authored position, the direction the renderer takes the sky colour
+from.
 
 ```ts
 import { createAuraApp, helpers, lights, primitives, scene } from "@aura3d/engine";

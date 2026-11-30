@@ -241,6 +241,22 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     expect(hemi.segmentCount).toBe(12);
     expect(bounds(hemi.positions)).toEqual({ min: [-0.5, 1.5, -0.5], max: [0.5, 2.5, 0.5] });
 
+    // The sky half points along the light's authored position, the renderer's sky direction. Authored on +X:
+    // the sky-coloured apex is at +X of the light and the ground-coloured apex at -X.
+    const side = harness(scene().add(lights.hemisphere({ position: [3, 0, 0], skyColor: "#0000ff" }).runtime({ id: "side" })));
+    const tilted = helpers.lightOf(side.app, "side", { size: 1 });
+    expect(tilted.positions[0]).toEqual([4, 0, 0]);
+    expect(tilted.positions[2]).toEqual([2, 0, 0]);
+    const node = side.nodeOf(tilted.handle!);
+    const [item] = side.frame([tilted.handle]);
+    expect(item!.geometry.vertexBuffer.getAttribute(0, "color")).toEqual([0, 0, 1, 1]);
+    // No groundColor authored: the renderer's default ground (#352f28), not the sky colour.
+    const groundColor = item!.geometry.vertexBuffer.getAttribute(2, "color");
+    expect(groundColor[0]).toBeGreaterThan(groundColor[2]!);
+    expect(groundColor[2]).toBeLessThan(0.05);
+    tilted.dispose();
+    side.release(node);
+
     const sun = helpers.lightOf(h.app, "sun", { size: 2 });
     expect(sun.segmentCount).toBe(5);
     // The aim line reaches the authored target.
