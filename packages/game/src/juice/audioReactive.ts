@@ -12,6 +12,7 @@ import type { AudioAnalyser } from "@aura3d/audio";
 /** The read side of `AudioAnalyser` the binding uses (structural: any reused byte spectrum fits). */
 export type AudioReactiveSource = Pick<AudioAnalyser, "getFrequencyData">;
 
+/** Which part of the spectrum {@link audioReactive} follows, how fast it rises and falls, and what range it maps to. */
 export interface AudioReactiveOptions {
   /** Spectrum band as fractions of the bin count, `[from, to)` in 0..1. Default `[0, 1]` (whole spectrum). */
   readonly band?: readonly [number, number];
@@ -31,6 +32,7 @@ export interface AudioReactiveOptions {
   readonly apply?: (value: number) => void;
 }
 
+/** A smoothed audio level bound to a value range, made by {@link audioReactive}. Call `update` once per frame. */
 export interface AudioReactive {
   /** Reads the analyser once, advances the envelope by `dtSeconds` and returns the mapped value. Allocation-free. */
   update(dtSeconds: number): number;
@@ -57,6 +59,24 @@ function smoothing(dtSeconds: number, tau: number): number {
   return 1 - Math.exp(-dtSeconds / tau);
 }
 
+/**
+ * Turns one band of a live audio spectrum into a smoothed 0..1 level and maps it onto a range, for an emissive
+ * pulse, a light flicker or a HUD glow that follows the music. `update(dt)` reads the spectrum once, allocates
+ * nothing and returns the mapped value. Throws a `RangeError` when the band is empty or reversed.
+ * @example
+ * ```ts
+ * import { audioReactive } from "@aura3d/engine/game";
+ *
+ * const analyser = new AudioContext().createAnalyser(); // connect your music source to it
+ * const bins = new Uint8Array(analyser.frequencyBinCount);
+ * const bass = audioReactive(
+ *   { getFrequencyData: () => { analyser.getByteFrequencyData(bins); return bins; } },
+ *   { band: [0, 0.1], range: [0.2, 2], apply: (glow) => console.log(glow) }
+ * );
+ * function frame(dt: number): void { bass.update(dt); }
+ * frame(1 / 60);
+ * ```
+ */
 export function audioReactive(source: AudioReactiveSource, options: AudioReactiveOptions = {}): AudioReactive {
   const from = clamp01(finiteOr(options.band?.[0], 0));
   const to = clamp01(finiteOr(options.band?.[1], 1));
