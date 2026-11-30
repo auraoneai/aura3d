@@ -842,7 +842,11 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
     probeValueA: { widthSegments: 2 }, probeValueB: { radius: 2 }, ownerPrd: 19,
     disposition: "unsupported", observation: "primitive.unsupportedParams",
     reason: "plane dimensions are controlled by size; use widthSegments or heightSegments for tessellation"
-  }
+  },
+  // three.js r187 parity (s09): `shadowSide` lowers to the cull mode of the shadow pass (compiler/materialRenderState.ts).
+  pbr("material.pbr", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
+  metal("material.metal", "shadowSide", "front", "back", "renderItem.material.renderState.shadowCullMode"),
+  customMaterial("material.custom", "shadowSide", "front", "back", "custom.shadowSide")
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);

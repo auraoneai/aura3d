@@ -201,6 +201,11 @@ export function defineLightsShadowsTests(backend: Backend): void {
       expect(cast("downFront")).toBe(0);
       same("downBack");
       same("downDouble");
+      // The same on a classic material (`material.lambert`), whose shadow is drawn by its own depth program.
+      same("lambertUpDefault");
+      expect(cast("lambertUpBack")).toBe(0);
+      expect(cast("lambertDownDefault")).toBe(0);
+      same("lambertDownBack");
       // No extra draw: the option changes the cull mode of the caster's existing shadow draw.
       for (const name of ["upFront", "upBack", "upDouble", "downFront", "downBack", "downDouble"]) {
         expect(metrics[name]!.drawCalls, name).toBe(metrics.upDefault!.drawCalls);

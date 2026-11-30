@@ -188,11 +188,13 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
    * `down` faces away from it. Each is rendered with every `shadowSide` and without one.
    */
   async shadowSide(backend) {
-    const sheet = (facing: "up" | "down", shadowSide?: "front" | "back" | "double"): Node => geometry.custom(geometry.dynamic({
+    const sheet = (facing: "up" | "down", shadowSide?: "front" | "back" | "double", classic = false): Node => geometry.custom(geometry.dynamic({
       positions: new Float32Array([-1.5, 0, -1.5, -1.5, 0, 1.5, 1.5, 0, 1.5, 1.5, 0, -1.5]),
       normals: new Float32Array(facing === "up" ? [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0] : [0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0]),
       indices: facing === "up" ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
-    }), { name: "sheet", castShadow: true, receiveShadow: false, material: material.pbr({ color: "#ffffff", roughness: 1, ...(shadowSide ? { shadowSide } : {}) }) }).position(0, 3, 0) as Node;
+    }), { name: "sheet", castShadow: true, receiveShadow: false, material: classic
+      ? material.lambert({ color: "#ffffff", ...(shadowSide ? { shadowSide } : {}) })
+      : material.pbr({ color: "#ffffff", roughness: 1, ...(shadowSide ? { shadowSide } : {}) }) }).position(0, 3, 0) as Node;
     const run = async (node: Node | null): Promise<Shot> => {
       const session = await mount(backend, [
         lights.directional({ name: "sun", position: [0, 8, 0.01], target: [0, 0, 0], intensity: 2, shadow: { fit: { center: [0, 0, 0], extent: 8, depth: 30 }, mapSize: 1024 } }),
@@ -210,7 +212,12 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       downDefault: await run(sheet("down")),
       downFront: await run(sheet("down", "front")),
       downBack: await run(sheet("down", "back")),
-      downDouble: await run(sheet("down", "double"))
+      downDouble: await run(sheet("down", "double")),
+      // The same option on a classic material, which casts through its own depth program.
+      lambertUpDefault: await run(sheet("up", undefined, true)),
+      lambertUpBack: await run(sheet("up", "back", true)),
+      lambertDownDefault: await run(sheet("down", undefined, true)),
+      lambertDownBack: await run(sheet("down", "back", true))
     };
   }
 };
