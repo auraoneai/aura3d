@@ -472,11 +472,14 @@ function buildMesh(geometry: Node, materialIndexes: readonly number[], skin: Ski
   if (children(geometry, "LayerElementUV").length > 1) diagnostics.push({ code: "FBX_EXTRA_UV_SETS", message: "Only the first UV set is represented.", severity: "warning" });
   const normals = layer(child(geometry, "LayerElementNormal"), "Normals", ["NormalsIndex", "NormalIndex"], 3);
   const uvs = layer(child(geometry, "LayerElementUV"), "UV", ["UVIndex"], 2);
+  // Vertex colours are RGBA doubles in the same linear space as material colours.
+  if (children(geometry, "LayerElementColor").length > 1) diagnostics.push({ code: "FBX_EXTRA_COLOR_SETS", message: "Only the first vertex colour set is represented.", severity: "warning" });
+  const colors = layer(child(geometry, "LayerElementColor"), "Colors", ["ColorIndex"], 4);
   const materialsNode = child(geometry, "LayerElementMaterial");
   const materialMapping = scalar(child(materialsNode, "MappingInformationType"), "AllSame");
   if (materialsNode && materialMapping !== "AllSame" && materialMapping !== "ByPolygon") throw new Error(`FBX_UNSUPPORTED_MATERIAL_MAPPING: ${materialMapping}`);
   const polygonMaterials = array(child(materialsNode, "Materials"), "material index");
-  const groups = new Map<number, { p: number[]; n: number[]; uv: number[]; joints: number[]; weights: number[] }>();
+  const groups = new Map<number, { p: number[]; n: number[]; uv: number[]; color: number[]; joints: number[]; weights: number[] }>();
   let polygon = 0, start = 0;
   for (let cursor = 0; cursor < polygonIndices.length; cursor++) {
     if (!Number.isInteger(polygonIndices[cursor])) throw new Error("FBX_INVALID_MESH: non-integer polygon index");
@@ -493,13 +496,14 @@ function buildMesh(geometry: Node, materialIndexes: readonly number[], skin: Ski
     if (!Number.isInteger(slot) || slot < 0 || (materialIndexes.length && slot >= materialIndexes.length)) throw new Error("FBX_INVALID_MATERIAL: material index out of range");
     if (!materialIndexes.length && materialsNode && !diagnostics.some((d) => d.code === "FBX_MATERIAL_UNBOUND")) diagnostics.push({ code: "FBX_MATERIAL_UNBOUND", message: "Mesh material indices have no material connected to the model; default material is used.", severity: "warning" });
     const material = materialIndexes[slot] ?? -1;
-    const group = groups.get(material) ?? { p: [], n: [], uv: [], joints: [], weights: [] }; groups.set(material, group);
+    const group = groups.get(material) ?? { p: [], n: [], uv: [], color: [], joints: [], weights: [] }; groups.set(material, group);
     for (const tri of triangles) {
       const selected = tri.map((index) => corners[index]!); const faceNormal = triangleNormal(selected[0]!.position, selected[1]!.position, selected[2]!.position);
       for (const corner of selected) {
-        chargeElements(limit, 6 + (uvs ? 2 : 0) + (skin ? 8 : 0));
+        chargeElements(limit, 6 + (uvs ? 2 : 0) + (colors ? 4 : 0) + (skin ? 8 : 0));
         group.p.push(...corner.position); group.n.push(...(normals ? layerValue(normals, corner.vertex, corner.corner, polygon) : faceNormal));
         if (uvs) group.uv.push(...layerValue(uvs, corner.vertex, corner.corner, polygon));
+        if (colors) group.color.push(...layerValue(colors, corner.vertex, corner.corner, polygon).map((value) => Math.min(1, Math.max(0, value))));
         if (skin) {
           const influences = [...(skin.influences.get(corner.vertex) ?? [])].filter((entry) => entry.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 4);
           const total = influences.reduce((sum, item) => sum + item.weight, 0);
@@ -516,6 +520,7 @@ function buildMesh(geometry: Node, materialIndexes: readonly number[], skin: Ski
   const primitives = [...groups].map(([material, group]) => {
     const attributes: Record<string, number> = { POSITION: builder.add(group.p, 3, "float", true), NORMAL: builder.add(group.n, 3) };
     if (group.uv.length) attributes.TEXCOORD_0 = builder.add(group.uv, 2);
+    if (group.color.length) attributes.COLOR_0 = builder.add(group.color, 4);
     if (skin) { attributes.JOINTS_0 = builder.add(group.joints, 4, "ushort"); attributes.WEIGHTS_0 = builder.add(group.weights, 4); }
     return { attributes, ...(material >= 0 ? { material } : {}), mode: 4 };
   });
