@@ -1481,3 +1481,6 @@ export { RenderTargetFormatError } from "./textures/RenderTargetFormatError";
 export { textureFormatInfo, listColorTextureFormats, isColorTextureFormat, isIntegerTextureFormat, isTextureFormatData, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "./textures/TextureFormatInfo";
 export type { ColorTextureFormat, ExtendedColorTextureFormat, LegacyColorTextureFormat, RenderTargetFormatSupport, RenderTargetPixels, TextureFormatArray, TextureFormatInfo, TextureFormatKind, TextureFormatRenderability } from "./textures/TextureFormatInfo";
 export type { RenderTargetColorFormat, RenderTargetDepthFormat, RenderTargetPixelReadOptions } from "./RenderDevice";
+// r187 parity (s11): the public PMREM generator (prefiltered environment from an equirect, a cube map or a scene).
+export { createPmremGenerator, pmremMipCount } from "./environment/PmremGenerator.js";
+export type { PmremCubeSource, PmremEquirectSource, PmremFaceSize, PmremGenerator, PmremMipLevel, PmremOptions, PmremSceneOptions, PmremSceneRenderer, PrefilteredEnvironment } from "./environment/PmremGenerator.js";
