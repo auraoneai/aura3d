@@ -268,3 +268,23 @@ const twin = cloneSkinnedHierarchy(character);
 
 `bakeRetargetedClips` and `cloneSkinned` are unchanged.
 
+## Second pass (s06b): morph target influences on scene meshes; unlit morph shader on WebGPU
+
+Nothing changes for existing apps on WebGL2. A scene `Mesh` gains `morphTargetInfluences`,
+`morphTargetDictionary`, `updateMorphTargets`, `setMorphTargetInfluence` and
+`getMorphTargetInfluence`, and an animation mixer can drive the weights by target name.
+
+```ts
+// before: weights were an unnamed array on the renderable
+mesh.renderable.morphWeights[1] = 0.8;
+
+// after
+mesh.updateMorphTargets(["smile", "blink"]);
+mesh.setMorphTargetInfluence("blink", 0.8);
+mixer.clipAction(blinkClip).play(); // track "face.morphTargetInfluences[blink]"
+```
+
+One visible change on WebGPU: a draw that uses `MorphUnlitMaterial` (the low-level unlit morph
+material of `@aura3d/rendering`) drew nothing, because its WGSL shader did not compile. It now
+draws. Scenes built with `createAuraApp` and `material.*` did not use that shader.
+
