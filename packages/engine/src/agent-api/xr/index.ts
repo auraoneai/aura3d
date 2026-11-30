@@ -18,7 +18,8 @@ export const xr = Object.freeze({
    * Scene nodes that follow the XR controllers and hands: a grip node and a
    * target-ray node per controller and 25 joint nodes per hand, with optional
    * generic controller models, pointer rays and sphere hands. See
-   * `createXRInputRig`. Tested with a simulated session; not verified on a headset.
+   * `createXRInputRig`. Tested with a simulated session and drawn on software
+   * WebGL2 from frame samples; not verified on a headset.
    *
    * @example
    * import { createAuraApp, primitives, scene, xr } from "@aura3d/engine";
