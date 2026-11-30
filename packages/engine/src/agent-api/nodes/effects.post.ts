@@ -2,7 +2,8 @@
 
 import type { AuraEffectNode, AuraTextureRef } from "../nodes/types.js";
 import { AuraNodeBuilder } from "../nodes/builder.js";
-import type { AuraCustomPostPass, AuraPostPassOrder } from "../../contracts/post.js";
+import type { AuraCustomPostPass, AuraPostPassMask, AuraPostPassOrder } from "../../contracts/post.js";
+import { validatedPostChainFields } from "../post/postChain.js";
 import type { PostInsertAt } from "@aura3d/rendering/contracts";
 import { AuraRuntimeError } from "../compiler/errors.js";
 
@@ -381,7 +382,8 @@ export const postEffectBuilders = {
       ...(options.inputs ? { inputs } : {}),
       ...(order !== undefined ? { order } : {}),
       ...(options.enabled !== undefined ? { enabled: options.enabled } : {}),
-      ...(textures ? { textures } : {})
+      ...(textures ? { textures } : {}),
+      ...validatedPostChainFields(options)
     };
   },
 };
@@ -419,4 +421,16 @@ export interface AuraShaderPassOptions {
    * effects.shaderPass({ name: "dirt", glsl: "uniform sampler2D u_dirt; void main() { outColor = texture(u_color, v_uv) + texture(u_dirt, v_uv); }", textures: { u_dirt: dirtTexture } });
    */
   readonly textures?: Readonly<Record<string, AuraTextureRef>>;
+  /** Keep the output under these names for later passes of the same anchor (see `AuraCustomPostPass.saveAs`). */
+  readonly saveAs?: string | readonly string[];
+  /** Read this saved output as `u_color` (see `AuraCustomPostPass.source`). */
+  readonly source?: string;
+  /** Saved outputs to sample: sampler uniform name to saved name (see `AuraCustomPostPass.reads`). */
+  readonly reads?: Readonly<Record<string, string>>;
+  /** `false` keeps the output a side buffer (see `AuraCustomPostPass.swap`). */
+  readonly swap?: boolean;
+  /** Target size as a fraction of the frame, 0.0625 to 1 (see `AuraCustomPostPass.scale`). */
+  readonly scale?: number;
+  /** Limit the pass to a region (see `AuraCustomPostPass.mask`). */
+  readonly mask?: AuraPostPassMask;
 }

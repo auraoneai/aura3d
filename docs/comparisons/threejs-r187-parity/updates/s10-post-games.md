@@ -33,10 +33,90 @@ Before: a pass could read only the engine's inputs.
 After:
 
 ```ts
-app.post.addPostPass(effects.shaderPass({
+import { createAuraApp, effects, scene, texture } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene() });
+const dirtTexture = texture.data({ width: 1, height: 1, data: new Uint8Array([40, 40, 40, 255]) });
+const otherTexture = texture.data({ width: 1, height: 1, data: new Uint8Array([90, 60, 30, 255]) });
+
+app.post?.addPostPass(effects.shaderPass({
   name: "dirt",
   glsl: "uniform sampler2D u_dirt; void main() { outColor = texture(u_color, v_uv) + texture(u_dirt, v_uv) * 0.2; }",
   textures: { u_dirt: dirtTexture }
 }));
-app.post.setPassTexture?.("dirt", "u_dirt", otherTexture);
+app.post?.setPassTexture?.("dirt", "u_dirt", otherTexture);
 ```
+
+## On WebGPU, wait for a pass before the frame that must show it
+
+A GLSL-only custom pass draws on WebGPU only after its generated WGSL has been checked, which finishes
+asynchronously after the pass is added. Frames drawn before that do not have the pass and list
+`WGSL_TRANSLATION_PENDING:<pass id>` in `app.diagnostics().post.skipped`. On the software adapter, an app that drew
+8 frames immediately after `addPostPass` without yielding had no pass in any of them.
+
+`app.ready()` now also waits for the passes added before it is awaited, so an app that adds its passes first and
+then awaits `app.ready()` needs no change. An app that adds a pass later and takes a screenshot, records a video
+frame or compares pixels right away should wait first:
+
+Before:
+
+```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene(), autoStart: false });
+await app.ready();
+app.post?.addPostPass(effects.shaderPass({ name: "invert", glsl: "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }" }));
+app.step(1 / 60); // on WebGPU this frame may not have the pass
+```
+
+After:
+
+```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene(), autoStart: false });
+await app.ready();
+app.post?.addPostPass(effects.shaderPass({ name: "invert", glsl: "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }" }));
+await app.post?.whenReady?.();
+app.step(1 / 60); // this frame has the pass on both back ends
+```
+
+Nothing changes on WebGL2, where a pass draws from the first frame after it is added. An app that animates
+continuously and can accept an effect appearing a few frames late needs no change. `app.ready()` resolves slightly
+later than before only for an app on WebGPU that added GLSL-only passes before awaiting it.
+
+## A composable chain of passes and ready-made passes
+
+New, nothing to migrate. An app that registered several custom passes with numeric `order` values to keep them in
+sequence can use a chain instead, which also lets it switch, insert, move and remove passes while it runs:
+
+Before:
+
+```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene() });
+const glslA = "void main() { outColor = texture(u_color, v_uv).bgra; }";
+const glslB = "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }";
+app.post?.addPostPass(effects.shaderPass({ name: "a", insertAt: "after-tonemap", order: 1, glsl: glslA }));
+app.post?.addPostPass(effects.shaderPass({ name: "b", insertAt: "after-tonemap", order: 2, glsl: glslB }));
+```
+
+After:
+
+```ts
+import { createAuraApp, effects, scene } from "@aura3d/engine";
+
+const app = createAuraApp("#app", { scene: scene() });
+const glslA = "void main() { outColor = texture(u_color, v_uv).bgra; }";
+const glslB = "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }";
+const chain = app.post?.addChain?.(effects.chain({ name: "fx", passes: [
+  effects.shaderPass({ name: "a", glsl: glslA }),
+  effects.shaderPass({ name: "b", glsl: glslB }),
+  effects.pass.sharpen({ strength: 0.5 })
+] }));
+chain?.setEnabled("b", false);
+```
+
+Existing `addPostPass` calls keep working unchanged, and passes of a chain run after passes that use the named
+order slots at the same anchor.

@@ -33,6 +33,32 @@ export interface PostPassDescriptor extends RegistryEntry {
    * pass for the frame with `POSTPROCESS_INPUT_UNAVAILABLE:<id>:texture:<name>`.
    */
   readonly textures?: (frame: FrameContributorContext) => Readonly<Record<string, import("../Texture").Texture | null | undefined>>;
+  /**
+   * Keep this pass's output for later passes of the same anchor in this frame, under a name they list in `reads`
+   * (three's SavePass, and the write side of an explicit read and write buffer).
+   */
+  readonly saveAs?: string | readonly string[];
+  /**
+   * Read this saved output as `u_color` instead of the chain's current colour (an explicit read buffer). With
+   * `saveAs` and `swap: false` a group of passes can run entirely in side buffers and leave the frame untouched.
+   * A name no earlier pass saved this frame skips the pass with `POSTPROCESS_INPUT_UNAVAILABLE:<id>:buffer:<name>`.
+   */
+  readonly source?: string;
+  /**
+   * `false`: the output does not become the next pass's input (three's `needsSwap = false`); the next pass still
+   * reads what this pass read. Use it with `saveAs`. Default `true`.
+   */
+  readonly swap?: boolean;
+  /**
+   * Saved outputs this pass samples: sampler uniform name to the `saveAs` name of an earlier pass. A name no earlier
+   * pass saved this frame skips the pass with `POSTPROCESS_INPUT_UNAVAILABLE:<id>:buffer:<name>`.
+   */
+  readonly reads?: Readonly<Record<string, string>>;
+  /**
+   * Size of this pass's target as a fraction of the frame (0.0625 to 1, default 1). Later passes return to the
+   * frame size unless they set their own scale.
+   */
+  readonly scale?: number;
 }
 
 /**

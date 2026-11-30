@@ -118,7 +118,7 @@ describe("resolveTranslatedCustomPass", () => {
     const owner = {};
     const result = resolveTranslatedCustomPass(owner, { createShaderModule: () => ({}) }, GLSL, "p");
     expect(result.status).toBe("ready");
-    expect(result.status === "ready" && result.translation.uniforms).toEqual([{ name: "u_k", type: "float", slot: 1 }]);
+    expect(result.status === "ready" && result.translation.uniforms).toEqual([{ name: "u_k", type: "float", slot: 2 }]);
   });
 
   it("stays pending until the module's compilation check settles, then becomes ready", async () => {
@@ -184,7 +184,7 @@ describe("WebGPU custom pass: generated WGSL and app textures", () => {
     expect(draws).toHaveLength(1);
     expect(draws[0]).toMatchObject({ label: "webgpu-custom:test.s10.auto", entryPoint: "fs_main" });
     expect(String(draws[0]!.fragment)).toContain("fn fs_main(");
-    expect(Array.from(draws[0]!.uniforms as Float32Array)).toEqual([1 / 64, 1 / 32, 3, 0, 1, 2, 3, 0, 0.5, 0, 0, 0]);
+    expect(Array.from(draws[0]!.uniforms as Float32Array)).toEqual([1 / 64, 1 / 32, 3, 0, 64, 32, 0, 0, 1, 2, 3, 0, 0.5, 0, 0, 0]);
     expect(draws[0]!.views).toEqual([{ view: "src" }]);
     expect(postSkippedReasons()).toEqual([]);
   });

@@ -90,8 +90,10 @@ import { clearPostSkipped, recordPostSkipped, recordPostStage } from "./renderer
 import type { PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { registeredPostPasses, type PostPassDescriptor } from "./contracts/post";
 import { collectCustomPassTextures } from "./post/CustomPassTextures";
+import { postBufferSkipReason, postPassReadNames, postPassSaveNames, postPassTargetSize, resolvePostPassReads, savedPostBuffers } from "./post/PostChainBuffers";
 import type { PostWgslTranslation } from "./post/PostGlslToWgsl";
-import { customPassTextureView, planTranslatedCustomPassDraw, resolveTranslatedCustomPass, warnCustomPassTranslation } from "./webgpu/WebGPUCustomPassTranslation";
+import { notifyCustomPassDeviceChange, registerCustomPassPreparer } from "./post/CustomPassReadiness";
+import { customPassTextureView, planTranslatedCustomPassDraw, prepareTranslatedCustomPasses, resolveTranslatedCustomPass, warnCustomPassTranslation } from "./webgpu/WebGPUCustomPassTranslation";
 import { parseCubeLut } from "./post/CubeLut";
 import type { LutTexture3D } from "./post/PostGraph";
 import type { FrameContributorContext } from "./contracts/frameGraph";
@@ -1393,6 +1395,7 @@ function phasedNativeCleanup(resource: { destroy(): void }, bookkeeping: readonl
 }
 
 export class WebGPUDevice implements RenderDevice {
+  readonly #stopCustomPassPreparer: () => void;
   public readonly kind = "webgpu";
   public readonly info: RenderDeviceInfo;
   public disposed = false;
@@ -3107,6 +3110,10 @@ export class WebGPUDevice implements RenderDevice {
     private readonly managedCanvasLease?: ManagedWebGPUCanvasLease
   ) {
     this.resourceInterop = new WebGPUResourceInterop(device.queue, this.generation);
+    // GLSL-only custom post passes: start their generated-WGSL checks now and whenever readiness is asked for.
+    const customPassDeviceAlive = (): boolean => !this.disposed && !this.contextLost;
+    this.#stopCustomPassPreparer = registerCustomPassPreparer(() => { if (customPassDeviceAlive()) prepareTranslatedCustomPasses(device, registeredPostPasses(), customPassDeviceAlive); });
+    prepareTranslatedCustomPasses(device, registeredPostPasses(), customPassDeviceAlive);
     // `globalThis.__AURA3D_WEBGPU_DRAW_BATCHING__ = false` (set before the device is created) is a diagnostic opt-out.
     const batchingOverride = (globalThis as { __AURA3D_WEBGPU_DRAW_BATCHING__?: unknown }).__AURA3D_WEBGPU_DRAW_BATCHING__;
     this.#drawBatchingEnabled = options.nativeDrawBatching ?? (batchingOverride === false ? false
@@ -6820,6 +6827,7 @@ export class WebGPUDevice implements RenderDevice {
     };
     const customFrameWithDepth = {
       ...customFrame,
+      keepTarget: (target: RenderTarget): void => { owned.push(target); },
       canProvideLinearDepth,
       resolveLinearDepthView: () => resolveChainLinearDepth()?.view ?? null
     };
@@ -7922,6 +7930,8 @@ export class WebGPUDevice implements RenderDevice {
       readonly blackboard: Map<string, unknown>;
       readonly canProvideLinearDepth?: boolean;
       readonly resolveLinearDepthView?: () => unknown | null;
+      /** Keeps a `swap: false` output alive until the chain's targets are released. */
+      readonly keepTarget?: (target: RenderTarget) => void;
     }
   ): RenderTarget | null {
     const timeSeconds = frame.timeSeconds;
@@ -7960,7 +7970,7 @@ export class WebGPUDevice implements RenderDevice {
     if (typeof wgsl !== "string" || !wgsl.trim()) {
       // No authored WGSL: the pass's GLSL is translated once and checked before it may draw.
       const glsl = pass.fragment.glsl;
-      const program = typeof glsl === "string" && glsl.trim() ? resolveTranslatedCustomPass(this.device ?? this, this.device ?? {}, glsl, pass.id) : undefined;
+      const program = typeof glsl === "string" && glsl.trim() ? resolveTranslatedCustomPass(this.device ?? this, this.device ?? {}, glsl, pass.id, () => !this.disposed && !this.contextLost) : undefined;
       if (program?.status === "pending") {
         recordPostSkipped(`WGSL_TRANSLATION_PENDING:${pass.id}`, diagnosticToken);
         return null;
@@ -7976,7 +7986,16 @@ export class WebGPUDevice implements RenderDevice {
       wgsl = translated.wgsl;
     }
     if (missingInput) return null;
-    const src = this.requireRenderTarget(source);
+    // Saved outputs of earlier passes in this chain (`source`, `reads`); `frame` lives for exactly one chain execution.
+    const savedBuffers = savedPostBuffers<RenderTarget>(frame);
+    const chainReads = resolvePostPassReads(pass, savedBuffers);
+    if ("missing" in chainReads) {
+      recordPostSkipped(postBufferSkipReason(pass.id, chainReads.missing), diagnosticToken);
+      return null;
+    }
+    for (const name of postPassReadNames(pass)) clearPostSkipped(postBufferSkipReason(pass.id, name), diagnosticToken);
+    // `source`: read a saved output as the colour input instead of the chain's current colour.
+    const src = this.requireRenderTarget(chainReads.source ?? source);
     const srcView = src.nativeView;
     if (!srcView) {
       throw new RenderDeviceError("WebGPU custom pass source target has no native view", "NATIVE_POST_UNSUPPORTED", { label: src.label });
@@ -7991,12 +8010,16 @@ export class WebGPUDevice implements RenderDevice {
         return null;
       }
     }
+    const bufferViews = new Map<string, unknown>();
+    for (const [uniform, saved] of chainReads.buffers) bufferViews.set(uniform, this.requireRenderTarget(saved).nativeView);
+    const targetSize = postPassTargetSize(frame, src.width, src.height, pass.scale);
     const appTextureView = (texture: Texture): unknown => customPassTextureView(this.getNativeEffectTexture(texture, pass.id), texture.dimension);
     // A translated pass binds what its source reads, in the translation's order. An authored WGSL pass binds its app
     // textures after the colour (and depth) views, in the order `textures` lists them.
     const translatedDraw = translated ? planTranslatedCustomPassDraw({
       translation: translated, pass, frame: frameContext, token: diagnosticToken, width: src.width, height: src.height, timeSeconds,
-      colorView: srcView, depthView: () => frame.resolveLinearDepthView?.() ?? null, textureView: appTextureView
+      colorView: srcView, depthView: () => frame.resolveLinearDepthView?.() ?? null, textureView: appTextureView,
+      bufferViews, outputSize: [targetSize.width, targetSize.height]
     }) : undefined;
     if (translatedDraw === null) return null;
     let authoredTextureViews: unknown[] = [];
@@ -8005,10 +8028,11 @@ export class WebGPUDevice implements RenderDevice {
       if (supplied === null) return null;
       authoredTextureViews = supplied.map(({ texture }) => appTextureView(texture));
     }
+    if (!translated) authoredTextureViews.push(...bufferViews.values());
     recordPostStage(`custom:${pass.id}@${pass.insertAt}`, diagnosticToken);
     const targetDescriptor = {
-      width: src.width,
-      height: src.height,
+      width: targetSize.width,
+      height: targetSize.height,
       format: pass.space === "display" ? "rgba8" as const : "rgba16f" as const,
       label: `a3d-webgpu-custom-${pass.id}`,
       depth: false
@@ -8038,6 +8062,14 @@ export class WebGPUDevice implements RenderDevice {
         views,
         target
       });
+      const saveNames = postPassSaveNames(pass);
+      for (const name of saveNames) savedBuffers.set(name, target);
+      // `swap: false`: the output stays a side buffer and the next pass reads what this one read.
+      if (pass.swap === false) {
+        if (frame.keepTarget) frame.keepTarget(target);
+        else if (!saveNames.length) target.dispose();
+        return null;
+      }
       return target;
     } catch (error) {
       if (typeof this.releaseTransientPostTarget === "function") this.releaseTransientPostTarget(target);
@@ -8274,6 +8306,9 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   dispose(): void {
+    this.#stopCustomPassPreparer();
+    // Readiness waiters stop waiting for this device's program checks (checked again once `disposed` is set below).
+    queueMicrotask(notifyCustomPassDeviceChange);
     if (this.deviceDisposing) return;
     if (this.#drawBatch && !this.disposed && !this.contextLost && !this.#drawBatchRecording) {
       try { this.flushDrawBatch(); } catch { /* Disposal proceeds; the batch's resources are retired with the device. */ }
@@ -8534,6 +8569,7 @@ export class WebGPUDevice implements RenderDevice {
       this.nativeDestroyPending = false;
       this.nativeDestroyFailure = undefined;
       this.contextLost = true;
+      notifyCustomPassDeviceChange();
       this.frameToken = null;
       if (this.disposed) {
         this.nativeInteropInvalidationPending = true;
@@ -8584,6 +8620,7 @@ export class WebGPUDevice implements RenderDevice {
     }, (error: unknown) => {
       if (this.disposed) return;
       this.contextLost = true;
+      notifyCustomPassDeviceChange();
       this.frameToken = null;
       const temporalLossListeners = [...this.temporalLossListeners];
       const failures: unknown[] = [];

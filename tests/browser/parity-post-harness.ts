@@ -130,6 +130,8 @@ interface Case {
   readonly build: () => AuraSceneBuilder;
   /** Runs after the app is ready and before the frames that are captured. */
   readonly setup?: (app: AuraApp) => void | Promise<void>;
+  /** Resize the canvas to this CSS size after the first frames, then capture at the new size. */
+  readonly resizeTo?: readonly [number, number];
 }
 
 const CASES: readonly Case[] = [
@@ -173,6 +175,154 @@ const CASES: readonly Case[] = [
   } }
 ];
 
+/* ------------------------------------------------------------------------------------------------------------ */
+/* Composed chain and ready-made passes                                                                          */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+/** Multiplies colour by a constant: two of these in a row prove each pass reads the previous pass's output. */
+const scalePass = (name: string, factor: readonly [number, number, number]) => effects.shaderPass({
+  name, glsl: "uniform vec3 u_k; void main() { vec4 c = texture(u_color, v_uv); outColor = vec4(c.rgb * u_k, c.a); }", uniforms: { u_k: factor }
+});
+const addChain = (app: AuraApp, options: Parameters<typeof effects.chain>[0]) => {
+  const handle = app.post?.addChain?.(effects.chain(options));
+  if (!handle) throw new Error("app.post.addChain is not available");
+  return handle;
+};
+/** Left half white, right half black. */
+const halves = (): AuraSceneBuilder => base().add(quad("left-white", flat("#ffffff"), 0, 2, -1, 0));
+/** A white 0.5-unit square (16 px) in the centre of a black frame. */
+const whiteSquare = (): AuraSceneBuilder => base().add(quad("square", flat("#ffffff"), 0, 0.5));
+/** Left half red, right half green. */
+const redGreen = (): AuraSceneBuilder => base().add(quad("left-red", flat("#ff0000"), 0, 2, -1, 0)).add(quad("right-green", flat("#00ff00"), 0, 2, 1, 0));
+const greyFrame = (): AuraSceneBuilder => base().add(quad("grey", flat("#808080"), 0, 4));
+const colourFrame = (hex: string): AuraSceneBuilder => base().add(quad("fill", flat(hex), 0, 4));
+/** 1x2 mask: left texel 255 (apply), right texel 0. */
+const leftMask = () => texture.data({ width: 2, height: 1, data: new Uint8Array([255, 0, 0, 255, 0, 0, 0, 255]) });
+/** 2x2x2 3D LUT that inverts colour: texel (r, g, b) holds (1 - r, 1 - g, 1 - b). */
+const invertLut3d = () => {
+  const data = new Uint8Array(8 * 4);
+  for (let b = 0; b < 2; b += 1) for (let g = 0; g < 2; g += 1) for (let r = 0; r < 2; r += 1) data.set([(1 - r) * 255, (1 - g) * 255, (1 - b) * 255, 255], (b * 4 + g * 2 + r) * 4);
+  return texture.data3d({ width: 2, height: 2, depth: 2, data });
+};
+/** The same inverting LUT as a strip: 2 tiles of 2x2, red across a tile, green up it, blue across the tiles. */
+const invertLutStrip = () => {
+  const data = new Uint8Array(4 * 2 * 4);
+  for (let g = 0; g < 2; g += 1) for (let b = 0; b < 2; b += 1) for (let r = 0; r < 2; r += 1) data.set([(1 - r) * 255, (1 - g) * 255, (1 - b) * 255, 255], (g * 4 + b * 2 + r) * 4);
+  return texture.data({ width: 4, height: 2, data });
+};
+
+const CHAIN_CASES: readonly Case[] = [
+  // Order: (white * 0.5) * (1, 0.5, 0.25). Each pass reads the one before it.
+  { id: "chain-order", build: whiteFrame, setup: (app) => { addChain(app, { name: "c1", passes: [scalePass("half", [0.5, 0.5, 0.5]), scalePass("tint", [1, 0.5, 0.25])] }); } },
+  // Per-pass enable: with the first pass off only the tint applies.
+  { id: "chain-pass-disabled", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "c2", passes: [scalePass("half", [0.5, 0.5, 0.5]), scalePass("tint", [1, 0.5, 0.25])] }).setEnabled("half", false);
+  } },
+  // Whole chain off: the frame is untouched.
+  { id: "chain-disabled", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "c3", passes: [scalePass("half", [0.5, 0.5, 0.5])] }).setChainEnabled(false);
+  } },
+  // Insert between two passes, change a uniform, then remove the first pass: white * 0.5 * (0.2, 1, 1).
+  { id: "chain-edit", build: whiteFrame, setup: (app) => {
+    const chain = addChain(app, { name: "c4", passes: [scalePass("first", [0, 0, 0]), scalePass("last", [0.5, 0.5, 0.5])] });
+    chain.insert(scalePass("middle", [1, 1, 1]), { before: "last" });
+    chain.setUniform("middle", "u_k", [0.2, 1, 1]);
+    chain.remove("first");
+  } },
+  // A built-in effect and a chain together: pixelation in 6 px blocks moves the white edge from x = 32 to x = 30,
+  // and the chain tints the result.
+  { id: "chain-with-builtin", build: () => halves().add(effects.pixelation({ size: 6 })), setup: (app) => {
+    addChain(app, { name: "c5", passes: [scalePass("tint", [1, 0.5, 0.25])] });
+  } },
+  // Save the frame, blur it heavily, then read the saved frame back: the result is the saved frame, not the blur.
+  { id: "chain-save-read", build: halves, setup: (app) => {
+    addChain(app, { name: "c6", passes: [
+      effects.pass.save({ as: "scene" }), effects.pass.blur({ radius: 16, kernel: "box" }), effects.pass.blend({ buffer: "scene", mode: "mix", amount: 1 })
+    ] });
+  } },
+  // Explicit write buffer: a pass that paints red into a side buffer (swap: false) leaves the frame white;
+  // a later pass adds the side buffer's red to the blue-only frame.
+  { id: "chain-side-buffer", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "c7", passes: [
+      effects.shaderPass({ name: "side", saveAs: "side", swap: false, glsl: "void main() { outColor = vec4(1.0, 0.0, 0.0, 1.0); }" }),
+      scalePass("blue-only", [0, 0, 1]),
+      effects.pass.blend({ buffer: "side", mode: "add" })
+    ] });
+  } },
+  // Mask by texture: the invert applies on the left half only.
+  { id: "chain-mask", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "c8", passes: [effects.shaderPass({ name: "invert", mask: { texture: leftMask() }, glsl: "void main() { outColor = vec4(1.0 - texture(u_color, v_uv).rgb, 1.0); }" })] });
+  } },
+  // Render-to-screen control: the chain's last enabled pass is what reaches the canvas, at full size, after a half-size pass.
+  { id: "chain-scale", build: halves, setup: (app) => {
+    addChain(app, { name: "c9", passes: [effects.shaderPass({ name: "half-size", scale: 0.5, glsl: "void main() { outColor = texture(u_color, v_uv); }" }), effects.pass.copy()] });
+  } },
+  // Resize: the canvas goes from 64x64 to 96x48 while the chain (a half-size pass, a saved buffer, a blend) is live.
+  { id: "chain-resize", build: halves, resizeTo: [96, 48], setup: (app) => {
+    addChain(app, { name: "c11", passes: [
+      effects.pass.save({ as: "scene" }),
+      effects.shaderPass({ name: "half-size", scale: 0.5, glsl: "void main() { outColor = vec4(texture(u_color, v_uv).rgb * vec3(1.0, 0.5, 0.25), 1.0); }" }),
+      effects.pass.blend({ buffer: "scene", mode: "multiply" })
+    ] });
+  } },
+  // A chain in linear HDR (before tone mapping): white * 0.5 in linear light.
+  { id: "chain-hdr", build: whiteFrame, setup: (app) => { addChain(app, { name: "c10", insertAt: "before-tonemap", passes: [scalePass("half", [0.5, 0.5, 0.5])] }); } },
+
+  // Ready-made passes.
+  { id: "pass-blur-off", build: whiteSquare },
+  { id: "pass-blur", build: whiteSquare, setup: (app) => { addChain(app, { name: "p1", passes: [effects.pass.blur({ radius: 6 })] }); } },
+  { id: "pass-blur-scaled", build: whiteSquare, setup: (app) => { addChain(app, { name: "p1s", passes: [effects.pass.blur({ radius: 3, scale: 0.5 })] }); } },
+  // The three kernels on a step edge (white left of x = 32), radius 4: each has its own ramp.
+  { id: "pass-blur-box", build: halves, setup: (app) => { addChain(app, { name: "p1b", passes: [effects.pass.blur({ radius: 4, kernel: "box" })] }); } },
+  { id: "pass-blur-triangle", build: halves, setup: (app) => { addChain(app, { name: "p1t", passes: [effects.pass.blur({ radius: 4, kernel: "triangle" })] }); } },
+  { id: "pass-blur-gaussian", build: halves, setup: (app) => { addChain(app, { name: "p1g", passes: [effects.pass.blur({ radius: 4, kernel: "gaussian" })] }); } },
+  { id: "pass-hash-blur", build: whiteSquare, setup: (app) => { addChain(app, { name: "p1h", passes: [effects.pass.hashBlur({ radius: 8, samples: 32 })] }); } },
+  { id: "pass-radial-blur", build: halves, setup: (app) => { addChain(app, { name: "p1r", passes: [effects.pass.radialBlur({ center: [1, 0.5], strength: 0.5, samples: 32 })] }); } },
+  // Decay 0.5: the nearest taps dominate, so the left quarter stays almost white where the plain blur gives 167.
+  { id: "pass-radial-blur-decay", build: halves, setup: (app) => { addChain(app, { name: "p1d", passes: [effects.pass.radialBlur({ center: [1, 0.5], strength: 0.5, samples: 32, decay: 0.5, exposure: 0.5 })] }); } },
+  { id: "pass-sobel", build: whiteSquare, setup: (app) => { addChain(app, { name: "p2", passes: [effects.pass.sobel({ strength: 4 })] }); } },
+  { id: "pass-frei-chen", build: whiteSquare, setup: (app) => { addChain(app, { name: "p2f", passes: [effects.pass.freiChen({ overlay: true, color: "#ff0000", strength: 4 })] }); } },
+  { id: "pass-frei-chen-raw", build: whiteSquare, setup: (app) => { addChain(app, { name: "p2r", passes: [effects.pass.freiChen()] }); } },
+  // A faint square (grey 0.2 on black) scores the same as the white one: the measure does not depend on contrast.
+  { id: "pass-frei-chen-faint", build: () => base().add(quad("square", flat("#333333"), 0, 0.5)), setup: (app) => { addChain(app, { name: "p2q", passes: [effects.pass.freiChen()] }); } },
+  { id: "pass-chromatic-aberration", build: whiteSquare, setup: (app) => { addChain(app, { name: "p3c", passes: [effects.pass.chromaticAberration({ strength: 0.25 })] }); } },
+  // Scale 2 about the centre, no fringe: the 16 px square becomes 32 px.
+  { id: "pass-chromatic-aberration-scale", build: whiteSquare, setup: (app) => { addChain(app, { name: "p3s", passes: [effects.pass.chromaticAberration({ strength: 0, scale: 2 })] }); } },
+  { id: "pass-rgb-shift", build: whiteSquare, setup: (app) => { addChain(app, { name: "p3", passes: [effects.pass.rgbShift({ amount: 4 / 64, angle: 0 })] }); } },
+  { id: "pass-sharpen", build: halves, setup: (app) => { addChain(app, { name: "p4", passes: [effects.pass.blur({ radius: 2 }), effects.pass.sharpen({ strength: 1 })] }); } },
+  // On a hard edge the adaptive kernel has no room, so the image is unchanged (no ringing).
+  { id: "pass-sharpen-hard-edge", build: halves, setup: (app) => { addChain(app, { name: "p4h", passes: [effects.pass.sharpen({ strength: 1 })] }); } },
+  { id: "pass-sharpen-off", build: halves, setup: (app) => { addChain(app, { name: "p4o", passes: [effects.pass.blur({ radius: 2 })] }); } },
+  { id: "pass-greyscale", build: redGreen, setup: (app) => { addChain(app, { name: "p5", passes: [effects.pass.greyscale()] }); } },
+  { id: "pass-sepia", build: greyFrame, setup: (app) => { addChain(app, { name: "p6", passes: [effects.pass.sepia()] }); } },
+  { id: "pass-technicolor", build: () => colourFrame("#00ff00"), setup: (app) => { addChain(app, { name: "p7", passes: [effects.pass.technicolor()] }); } },
+  { id: "pass-bleach-bypass", build: () => colourFrame("#cc6633"), setup: (app) => { addChain(app, { name: "p8", passes: [effects.pass.bleachBypass()] }); } },
+  { id: "pass-colorify", build: whiteFrame, setup: (app) => { addChain(app, { name: "p9", passes: [effects.pass.colorify({ color: [0.2, 1, 0.4] })] }); } },
+  { id: "pass-hue", build: () => colourFrame("#ff0000"), setup: (app) => { addChain(app, { name: "p10", passes: [effects.pass.colorCorrection({ hue: (2 * Math.PI) / 3 })] }); } },
+  { id: "pass-brightness", build: greyFrame, setup: (app) => { addChain(app, { name: "p11", passes: [effects.pass.colorCorrection({ brightness: 0.2 })] }); } },
+  { id: "pass-contrast", build: () => colourFrame("#a0a0a0"), setup: (app) => { addChain(app, { name: "p11c", passes: [effects.pass.colorCorrection({ contrast: 0.5 })] }); } },
+  { id: "pass-saturation", build: () => colourFrame("#cc6633"), setup: (app) => { addChain(app, { name: "p11s", passes: [effects.pass.colorCorrection({ saturation: 0 })] }); } },
+  { id: "pass-pow-mul-add", build: greyFrame, setup: (app) => { addChain(app, { name: "p12p", passes: [effects.pass.colorCorrection({ addRgb: [0.1, 0, 0], powRgb: [1, 2, 1], mulRgb: [1, 1, 0.5] })] }); } },
+  { id: "pass-exposure", build: greyFrame, setup: (app) => { addChain(app, { name: "p12e", passes: [effects.pass.colorCorrection({ exposure: 1.5 })] }); } },
+  { id: "pass-cdl", build: greyFrame, setup: (app) => { addChain(app, { name: "p12", passes: [effects.pass.colorCorrection({ slope: [1.5, 1, 0.5], offset: [0, 0.1, 0], power: [1, 1, 2] })] }); } },
+  { id: "pass-film", build: whiteFrame, setup: (app) => { addChain(app, { name: "p13", passes: [effects.pass.film({ noise: 0, scanlines: 1, scanlineCount: 4 })] }); } },
+  { id: "pass-film-grain", build: greyFrame, setup: (app) => { addChain(app, { name: "p13g", passes: [effects.pass.film({ noise: 0.5, scanlines: 0, grayscale: true, animate: false })] }); } },
+  { id: "pass-mirror", build: redGreen, setup: (app) => { addChain(app, { name: "p14", passes: [effects.pass.mirror({ side: "left" })] }); } },
+  { id: "pass-kaleidoscope", build: redGreen, setup: (app) => { addChain(app, { name: "p15", passes: [effects.pass.kaleidoscope({ sides: 4 })] }); } },
+  { id: "pass-crt", build: whiteFrame, setup: (app) => { addChain(app, { name: "p16", passes: [effects.pass.crt({ curvature: 0.3, scanlines: 0, vignette: 0, aberration: 0 })] }); } },
+  { id: "pass-lut-3d", build: () => colourFrame("#ff0000"), setup: (app) => { addChain(app, { name: "p17", passes: [effects.pass.lut({ texture: invertLut3d() })] }); } },
+  { id: "pass-lut-strip", build: () => colourFrame("#ff0000"), setup: (app) => { addChain(app, { name: "p18", passes: [effects.pass.lut({ texture: invertLutStrip(), layout: "strip", size: 2 })] }); } },
+  { id: "pass-texture", build: whiteFrame, setup: (app) => { addChain(app, { name: "p19", passes: [effects.pass.texture({ texture: quadrants(), opacity: 1 })] }); } },
+  { id: "pass-blend-texture", build: greyFrame, setup: (app) => { addChain(app, { name: "p20", passes: [effects.pass.blend({ texture: solid(255, 0, 0), mode: "multiply" })] }); } },
+  // Two app textures blended: the first is drawn into the chain, the second mixed over it at 0.25, at opacity 0.5.
+  { id: "pass-blend-two-textures", build: whiteFrame, setup: (app) => {
+    addChain(app, { name: "p20b", passes: [effects.pass.texture({ texture: solid(255, 0, 0) }), effects.pass.blend({ texture: solid(0, 0, 255), mode: "mix", amount: 0.25, opacity: 0.5 })] });
+  } },
+  // Custom tone-mapping operator in linear HDR: Reinhard maps linear 1.0 to 0.5.
+  { id: "pass-tone-map", build: whiteFrame, setup: (app) => { addChain(app, { name: "p21", insertAt: "before-tonemap", passes: [effects.pass.toneMap({ glsl: "vec3 toneMap(vec3 color) { return color / (1.0 + color); }" })] }); } },
+  { id: "pass-bloom", build: whiteSquare, setup: (app) => { addChain(app, { name: "p22", passes: [effects.pass.bloom({ threshold: 0.8, intensity: 2, radius: 6, levels: 2 })] }); } }
+];
+
 const warnings: string[] = [];
 const originalWarn = console.warn;
 console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(" ").slice(0, 300)); originalWarn(...args); };
@@ -202,7 +352,7 @@ async function renderCase(entry: Case): Promise<CaseResult> {
   Object.assign(stage.style, { width: `${SIZE}px`, height: `${SIZE}px`, display: "block" });
   document.body.append(stage);
   const app = createAuraApp(stage, {
-    scene: entry.build(), autoStart: false, pixelRatio: 1, resize: false, preserveDrawingBuffer: true,
+    scene: entry.build(), autoStart: false, pixelRatio: 1, resize: entry.resizeTo !== undefined, preserveDrawingBuffer: true,
     renderer: {
       qualityProfile: "production",
       ...(requested === "webgpu" ? { backend: "webgpu" as const, allowFallback: false } : {}),
@@ -212,10 +362,20 @@ async function renderCase(entry: Case): Promise<CaseResult> {
   try {
     await app.ready();
     await entry.setup?.(app);
-    // A pass translated to WGSL is checked asynchronously before it may draw: give it frames to settle.
-    for (let frame = 0; frame < 6; frame += 1) {
-      await app.stepAsync(1 / 60);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+    // Passes are added after the app is ready, so wait for them: on WebGPU a GLSL-only pass draws only once its
+    // generated WGSL has been checked, and on WebGL2 the post stages load on demand.
+    await app.post?.whenReady?.();
+    for (let frame = 0; frame < 3; frame += 1) await app.stepAsync(1 / 60);
+    if (entry.resizeTo) {
+      Object.assign(stage.style, { width: `${entry.resizeTo[0]}px`, height: `${entry.resizeTo[1]}px` });
+      // The app follows the canvas's CSS size through its resize observer, which the browser delivers with a
+      // rendering frame: wait frame by frame until the backing store has the new size, then draw.
+      for (let waited = 0; waited < 600 && (stage.width !== entry.resizeTo[0] || stage.height !== entry.resizeTo[1]); waited += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        await app.stepAsync(1 / 60);
+      }
+      if (stage.width !== entry.resizeTo[0] || stage.height !== entry.resizeTo[1]) throw new Error(`the canvas did not resize to ${entry.resizeTo.join("x")}`);
+      for (let frame = 0; frame < 3; frame += 1) await app.stepAsync(1 / 60);
     }
     const frame = await readPresented(app);
     const diagnostics = app.diagnostics();
@@ -239,10 +399,59 @@ async function renderCase(entry: Case): Promise<CaseResult> {
   }
 }
 
+/** One frame of the pending-window probe: did the pass draw, and what the frame reported when it did not. */
+interface PendingFrame { readonly frame: number; readonly ran: boolean; readonly reasons: readonly string[] }
+
+/**
+ * What an app sees when it adds a GLSL-only pass and draws frames without waiting for `app.post.whenReady()`:
+ * steps frames right after `addPostPass`, recording per frame whether the pass drew, then waits for readiness and
+ * records the next frame.
+ */
+async function probePendingWindow(): Promise<{ readonly backend: string; readonly before: readonly PendingFrame[]; readonly after: PendingFrame }> {
+  const stage = document.createElement("canvas");
+  stage.width = SIZE;
+  stage.height = SIZE;
+  Object.assign(stage.style, { width: `${SIZE}px`, height: `${SIZE}px`, display: "block" });
+  document.body.append(stage);
+  const app = createAuraApp(stage, {
+    scene: whiteFrame(), autoStart: false, pixelRatio: 1, resize: false, preserveDrawingBuffer: true,
+    renderer: { qualityProfile: "production", ...(requested === "webgpu" ? { backend: "webgpu" as const, allowFallback: false } : {}), output: { toneMapping: "none", exposure: 1, dither: false } }
+  });
+  try {
+    await app.ready();
+    const read = (frame: number): PendingFrame => {
+      const post = (app.diagnostics() as unknown as { post?: { stagesRan?: readonly string[]; skipped?: readonly string[] } }).post;
+      return {
+        frame,
+        ran: (post?.stagesRan ?? []).some((name) => name.includes("s10-pending")),
+        reasons: (post?.skipped ?? []).filter((reason) => !reason.startsWith("POSTPROCESS_LEGACY_ROUTE"))
+      };
+    };
+    // A source no other case uses, so its program is not already checked on any device.
+    app.addPostPass?.(effects.shaderPass({ name: "s10-pending", insertAt: "after-tonemap", glsl: "void main() { outColor = vec4(texture(u_color, v_uv).rgb * vec3(0.31, 0.62, 0.93), 1.0); }" }));
+    const before: PendingFrame[] = [];
+    for (let frame = 0; frame < 8; frame += 1) {
+      await app.stepAsync(1 / 60);
+      before.push(read(frame));
+    }
+    await app.post?.whenReady?.();
+    await app.stepAsync(1 / 60);
+    return { backend: String(app.backend), before, after: read(before.length) };
+  } finally {
+    await app.disposeAsync();
+    stage.remove();
+  }
+}
+
 async function main(): Promise<void> {
+  if (new URLSearchParams(location.search).get("set") === "pending") {
+    (window as unknown as { __PARITY_S10_PENDING__?: unknown }).__PARITY_S10_PENDING__ = await probePendingWindow();
+    return;
+  }
   const only = new URLSearchParams(location.search).get("case");
   const cases: CaseResult[] = [];
-  for (const entry of CASES) {
+  const set = new URLSearchParams(location.search).get("set");
+  for (const entry of set === "chain" ? CHAIN_CASES : CASES) {
     if (only && entry.id !== only) continue;
     try {
       cases.push(await renderCase(entry));
@@ -258,5 +467,7 @@ async function main(): Promise<void> {
 }
 
 void main().catch((error: unknown) => {
-  window.__PARITY_S10__ = { status: "error", error: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) };
+  const failure = { status: "error" as const, error: error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error) };
+  window.__PARITY_S10__ = failure;
+  (window as unknown as { __PARITY_S10_PENDING__?: unknown }).__PARITY_S10_PENDING__ = failure;
 });
