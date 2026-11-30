@@ -23,7 +23,8 @@ interface BenchApi {
   /** Blocks until everything submitted so far has executed. */
   sync(): void;
   measure(frames: number, dt: number): { cpuMs: number[]; totalMs: number[] };
-  capture(dt: number): { luma: number[]; mean: number; std: number; jpeg: string };
+  /** `png` is the lossless frame; `rgb` its RGB bytes (base64, row-major from the top-left) for per-pixel comparison in the harness. */
+  capture(dt: number): { luma: number[]; mean: number; std: number; jpeg: string; png: string; rgb: string };
   state(): unknown;
   replay(frames: number): unknown;
 }
@@ -79,16 +80,20 @@ export async function runBench(name: string, start: StartFn): Promise<void> {
         ctx.drawImage(canvas, 0, 0);
         const data = ctx.getImageData(0, 0, WIDTH, HEIGHT).data;
         const luma: number[] = new Array(WIDTH * HEIGHT);
+        const rgb = new Uint8Array(WIDTH * HEIGHT * 3);
         let sum = 0;
         for (let i = 0, p = 0; i < data.length; i += 4, p++) {
           const l = 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
           luma[p] = Math.round(l);
           sum += l;
+          rgb[p * 3] = data[i]!; rgb[p * 3 + 1] = data[i + 1]!; rgb[p * 3 + 2] = data[i + 2]!;
         }
+        let binary = "";
+        for (let i = 0; i < rgb.length; i += 0x8000) binary += String.fromCharCode(...rgb.subarray(i, i + 0x8000));
         const mean = sum / luma.length;
         let v = 0;
         for (const l of luma) v += (l - mean) * (l - mean);
-        return { luma, mean, std: Math.sqrt(v / luma.length), jpeg: scratch.toDataURL("image/jpeg", 0.85) };
+        return { luma, mean, std: Math.sqrt(v / luma.length), jpeg: scratch.toDataURL("image/jpeg", 0.85), png: scratch.toDataURL("image/png"), rgb: btoa(binary) };
       },
       state: () => handle.state?.() ?? null,
       replay: (frames) => handle.replay?.(frames) ?? null

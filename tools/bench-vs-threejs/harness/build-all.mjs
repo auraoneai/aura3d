@@ -17,8 +17,8 @@ const work = realpathSync(workArg);
 // two Aura3D arms (aura-auto, aura-production) against the registry install of that version. The runner does not forward env vars, so the version rides in the marker.
 const MARKER = existsSync(join(benchRoot, "candidate.json")) ? JSON.parse(readFileSync(join(benchRoot, "candidate.json"), "utf8")) : null;
 const PUBLISHED = typeof MARKER?.published === "string" ? MARKER.published : null;
-const AURA_VERSION = PUBLISHED ?? process.env.BENCH_AURA_VERSION ?? "4.3.7";
-const THREE_VERSION = process.env.BENCH_THREE_VERSION ?? "0.185.1";
+const AURA_VERSION = PUBLISHED ?? process.env.BENCH_AURA_VERSION ?? "5.7.2";
+const THREE_VERSION = process.env.BENCH_THREE_VERSION ?? "0.187.0";
 const VITE_VERSION = "7.3.2";
 const ALL_SCENES = ["baseline", "pbr-viewer", "forest", "skinned-character", "game-loop", "shader-water"];
 const SCENES = sceneArg ? sceneArg.split(",") : ALL_SCENES;
@@ -45,7 +45,11 @@ rmSync(join(work, "apps"), { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 const auraDeps = CANDIDATE ? {} : { "@aura3d/engine": AURA_VERSION, "@aura3d/assets": AURA_VERSION };
 writeFileSync(join(work, "package.json"), JSON.stringify({ name: "bench-work", private: true, type: "module", dependencies: { ...auraDeps, three: THREE_VERSION }, devDependencies: { vite: VITE_VERSION } }, null, 2));
-if (!existsSync(join(work, "node_modules", ".bin", "vite")) || (!CANDIDATE && !existsSync(join(work, "node_modules", "@aura3d", "assets")))) run("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts"], work);
+const readPkg = (p) => JSON.parse(readFileSync(p, "utf8")).version;
+const installedVersion = (name) => { const p = join(work, "node_modules", name, "package.json"); return existsSync(p) ? readPkg(p) : null; };
+// Reinstall when a reused work directory holds another pin (a stale three.js would be measured under the new version's name).
+const stale = installedVersion("three") !== THREE_VERSION || (!CANDIDATE && (installedVersion("@aura3d/engine") !== AURA_VERSION || installedVersion("@aura3d/assets") !== AURA_VERSION));
+if (stale || !existsSync(join(work, "node_modules", ".bin", "vite"))) run("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts"], work);
 if (CANDIDATE) {
   // vite.aliases.generated.ts is `export const aliasEntries = [["@aura3d/x", "./packages/x/src/index.ts"], ...] as const;`
   const text = readFileSync(join(REPO_ROOT, "vite.aliases.generated.ts"), "utf8");
@@ -55,7 +59,6 @@ if (CANDIDATE) {
   process.env.BENCH_ALIASES = join(work, "bench-aliases.json");
   process.env.BENCH_AURA_SOURCE = REPO_ROOT;
 }
-const readPkg = (p) => JSON.parse(readFileSync(p, "utf8")).version;
 const installed = {
   vite: readPkg(join(work, "node_modules/vite/package.json")),
   aura: CANDIDATE ? `workspace ${readPkg(join(REPO_ROOT, "packages/engine/package.json"))} (sources, vite alias build)` : readPkg(join(work, "node_modules/@aura3d/engine/package.json")),
@@ -95,7 +98,8 @@ for (const scene of SCENES) {
     const t0 = Date.now();
     // BENCH_MINIFY=false keeps function names so the CPU profile (group G) is readable; never used for size or timing groups.
     const minifyArgs = process.env.BENCH_MINIFY === "false" ? ["--minify", "false"] : [];
-    run(join(work, "node_modules", ".bin", "vite"), ["build", dir, "--outDir", out, "--emptyOutDir", "--base", "./", "--logLevel", "warn", ...minifyArgs], work);
+    // `--base /`: each app is served from the root of its own dist directory, and @aura3d/assets/vite's decoder plugin rejects a relative base.
+    run(join(work, "node_modules", ".bin", "vite"), ["build", dir, "--outDir", out, "--emptyOutDir", "--base", "/", "--logLevel", "warn", ...minifyArgs], work);
     const buildMs = Date.now() - t0;
     const files = walk(out).map((f) => ({ path: relative(out, f), size: statSync(f).size }));
     const js = walk(out).filter((f) => f.endsWith(".js") || f.endsWith(".mjs"));

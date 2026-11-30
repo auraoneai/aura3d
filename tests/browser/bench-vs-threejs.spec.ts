@@ -3,19 +3,28 @@ import { cpus } from "node:os";
 import { readFileSync, statSync, createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { extname, join, normalize } from "node:path";
+import { gzipSync } from "node:zlib";
 import { test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 /**
- * Aura3D vs three.js 0.185.1 measured benchmark (tools/bench-vs-threejs; the Aura3D version is BENCH_AURA_VERSION in
- * harness/build-all.mjs, default 4.3.7). Remote only (tools/remote-acr/run.sh,
- * software WebGL2 on a CPU runner): timings are NOT GPU timings. Results leave the container through the run log as
- * base64 chunks between BENCH_RESULTS_JSON_BEGIN/END, reassembled by tools/bench-vs-threejs/harness/extract.mjs.
+ * Aura3D vs three.js 0.187.0 measured benchmark (tools/bench-vs-threejs; the versions are BENCH_AURA_VERSION and
+ * BENCH_THREE_VERSION in harness/build-all.mjs, defaults 5.7.2 and 0.187.0). Runs on the remote runner (tools/remote-acr/run.sh)
+ * or locally (tools/bench-vs-threejs/harness/run-local.sh); both are software WebGL2 on a CPU: timings are NOT GPU timings.
+ * Results leave the container through the run log as base64 chunks between BENCH_PART_BEGIN/END, reassembled by
+ * tools/bench-vs-threejs/harness/extract.mjs; a local run reads the same parts from REPORTS.
  * Groups G and H (CPU profiles and the capped forest stall run) emit BENCH_AUX chunks, reassembled into aux-<name>.json.
  */
+/** Repository root: BENCH_REPO, else the container checkout (/repo) when it exists, else the directory Playwright was started in. */
+const REPO = process.env.BENCH_REPO ?? (existsSync("/repo") ? "/repo" : process.cwd());
+const BENCH_ROOT = join(REPO, "tools/bench-vs-threejs");
+const BUILD_ALL = join(BENCH_ROOT, "harness/build-all.mjs");
+const FIXTURES = join(REPO, "fixtures");
 const WORK = process.env.BENCH_WORK ?? "/tmp/bench";
+/** Per-scene result parts and the captured frames (PNG per scene, arm and capture) land here. */
+const REPORTS = process.env.BENCH_REPORTS ?? join(REPO, "tests/reports/bench-vs-threejs");
 const ALL_SCENES = ["baseline", "pbr-viewer", "forest", "skinned-character", "game-loop", "shader-water"] as const;
 /** Candidate runs (harness/run-candidate.sh stages tools/bench-vs-threejs/candidate.json) measure the workspace build as two arms; release runs measure the published package as `aura`. */
-const CANDIDATE = existsSync("/repo/tools/bench-vs-threejs/candidate.json");
+const CANDIDATE = existsSync(join(BENCH_ROOT, "candidate.json"));
 const AURA_ARMS: readonly string[] = CANDIDATE ? ["aura-auto", "aura-production"] : ["aura"];
 const LIBS: readonly string[] = ["three", ...AURA_ARMS];
 const MEASURE_FRAMES = Number(process.env.BENCH_FRAMES ?? 60);
@@ -29,7 +38,7 @@ const MIME: Record<string, string> = {
 };
 
 interface Req { path: string; status: number; bytes: number }
-interface Capture { luma: number[]; mean: number; std: number; jpeg: string }
+interface Capture { luma: number[]; mean: number; std: number; jpeg: string; png: string; rgb: string }
 type BenchWin = Window & {
   __BENCH__?: {
     ready: boolean; firstFrameMs: number; errors: string[];
@@ -114,6 +123,78 @@ const emitChunks = (tag: string, base64: string): void => {
   for (let i = 0; i * size < base64.length; i++) console.log(`${tag}:${i}:${base64.slice(i * size, (i + 1) * size)}`);
 };
 
+/** RMSE over the RGB bytes of two captures of equal size, on a 0..1 scale (0 identical, 1 black against white). */
+const rgbRmse = (x: Buffer, y: Buffer): number => {
+  let sum = 0;
+  for (let i = 0; i < x.length; i++) { const d = (x[i]! - y[i]!) / 255; sum += d * d; }
+  return Math.sqrt(sum / x.length);
+};
+
+/** JS the browser fetched up to the first frame: file count, raw bytes and gzip (level 9) bytes of the built files. */
+function firstLoadJs(root: string, requests: readonly Req[]) {
+  const paths = [...new Set(requests.filter((r) => r.status === 200 && /\.m?js$/.test(r.path)).map((r) => r.path))];
+  let rawBytes = 0, gzipBytes = 0;
+  for (const path of paths) {
+    const buf = readFileSync(join(root, normalize(decodeURIComponent(path))));
+    rawBytes += buf.length;
+    gzipBytes += gzipSync(buf, { level: 9 }).length;
+  }
+  return { files: paths.length, rawBytes, gzipBytes };
+}
+
+/**
+ * JS heap of one app through CDP (Chromium): force a collection and read the used heap, step `frames` frames reading the heap after
+ * each one, force a collection again and read again.
+ *
+ * `garbageKbPerFrame` is the median heap growth of the frames in which V8 did not collect (a frame whose reading fell is counted in
+ * `collectionsDuringRun` and left out), minus the growth the same number of empty `page.evaluate` calls cause (`harnessKbPerCall`).
+ * The plain window figure, (heap after the frames - heap before) / frames, is kept as `windowKbPerFrame` for reference only: V8 scavenges
+ * inside the window whenever a scene allocates more than a few hundred KB per frame, so that figure under-reports exactly the heavy cases.
+ */
+async function measureHeap(context: BrowserContext, page: Page, frames: number, dt: number) {
+  const cdp = await context.newCDPSession(page);
+  try {
+    await cdp.send("HeapProfiler.enable");
+    const used = async () => (await cdp.send("Runtime.getHeapUsage")).usedSize;
+    const growth = async (step: () => Promise<unknown>) => {
+      const deltas: number[] = [];
+      let before = await used();
+      for (let i = 0; i < frames; i++) {
+        await step();
+        const after = await used();
+        deltas.push(after - before);
+        before = after;
+      }
+      const kept = deltas.filter((d) => d >= 0).sort((x, y) => x - y);
+      return { median: kept.length ? kept[Math.floor(kept.length / 2)]! : 0, dropped: deltas.length - kept.length };
+    };
+    await cdp.send("HeapProfiler.collectGarbage");
+    const afterGc = await used();
+    const harness = await growth(() => page.evaluate(() => 0));
+    await cdp.send("HeapProfiler.collectGarbage");
+    const beforeFrames = await used();
+    const run = await growth(() => page.evaluate((step) => (window as BenchWin).__BENCH__!.frame(step), dt));
+    const afterFrames = await used();
+    await cdp.send("HeapProfiler.collectGarbage");
+    const afterSecondGc = await used();
+    const kb = (bytes: number) => Math.round((bytes / 1024) * 10) / 10;
+    const mb = (bytes: number) => Math.round((bytes / 1048576) * 100) / 100;
+    return {
+      frames,
+      heapMbAfterGc: mb(afterGc),
+      heapMbAfterFramesAndGc: mb(afterSecondGc),
+      garbageKbPerFrame: kb(Math.max(0, run.median - harness.median)),
+      rawKbPerFrame: kb(run.median),
+      harnessKbPerCall: kb(harness.median),
+      collectionsDuringRun: run.dropped,
+      windowKbPerFrame: kb((afterFrames - beforeFrames) / frames),
+      usedBytes: { afterGc, beforeFrames, afterFrames, afterSecondGc }
+    };
+  } finally {
+    await cdp.detach().catch(() => undefined);
+  }
+}
+
 async function openApp(browser: Browser, origin: string, scene: string, lib: string) {
   const context: BrowserContext = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   await context.addInitScript(GL_HOOK);
@@ -132,12 +213,14 @@ async function openApp(browser: Browser, origin: string, scene: string, lib: str
 }
 
 async function runGroup(browser: Browser, scenes: readonly string[], libs: readonly string[] = LIBS): Promise<void> {
-  execFileSync("node", ["tools/bench-vs-threejs/harness/build-all.mjs", "/repo/tools/bench-vs-threejs", WORK, "/repo/fixtures", scenes.join(","), libs.join(",")], { stdio: "inherit", timeout: 900_000 });
+  execFileSync("node", [BUILD_ALL, BENCH_ROOT, WORK, FIXTURES, scenes.join(","), libs.join(",")], { stdio: "inherit", timeout: 900_000 });
   const build = JSON.parse(readFileSync(join(WORK, "build.json"), "utf8"));
   let env: unknown = null;
 
+  mkdirSync(join(REPORTS, "frames"), { recursive: true });
   for (const scene of scenes) {
     const captures: Record<string, { a: Capture; b: Capture }> = {};
+    const pixels: Record<string, { a: Buffer; b: Buffer }> = {};
     // The forest is orders of magnitude slower under software GL with 4x MSAA, so it gets a reduced frame plan (same plan for both libraries).
     const plan = scene === "forest" ? { loads: 1, warmA: 4, gapB: 10, measure: 12 } : { loads: COLD_LOADS, warmA: 19, gapB: scene === "skinned-character" ? 254 : 59, measure: MEASURE_FRAMES };
     const results: Record<string, unknown> = {};
@@ -160,6 +243,7 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
             if (!first.ready) { record = { failed: true, errors: first.errors, console: app.consoleMessages, requests: app.requests }; break; }
             ttff.push(first.ms);
             if (load > 0) continue;
+            const firstLoad = firstLoadJs(root, app.requests);
 
             if (!env) {
               env = await page.evaluate(() => {
@@ -186,14 +270,18 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
             frames[`${scene}-${lib}-a`] = a.jpeg;
             frames[`${scene}-${lib}-b`] = b.jpeg;
             captures[lib] = { a, b };
+            pixels[lib] = { a: Buffer.from(a.rgb, "base64"), b: Buffer.from(b.rgb, "base64") };
+            for (const [tag, capture] of [["a", a], ["b", b]] as const) writeFileSync(join(REPORTS, "frames", `${scene}-${lib}-${tag}.png`), Buffer.from(capture.png.split(",")[1]!, "base64"));
             // Steady-state frame time: per-frame CPU (JS + command submit) and total (after gl.finish).
             const timing = await page.evaluate(([n, step]) => (window as BenchWin).__BENCH__!.measure(n!, step!), [plan.measure, dt] as const);
+            // JS heap after the timing runs (CDP, Chromium only): a failure is recorded, it does not fail the app.
+            const memory = await measureHeap(app.context, page, plan.measure, dt).catch((error: unknown) => ({ failed: String(error).slice(0, 300) }));
             // Deterministic replay (scene 4 only): two replays of 1800 scripted steps must hash identically.
             const replay = scene === "game-loop"
               ? await page.evaluate(() => { const bench = (window as BenchWin).__BENCH__!; return { first: bench.replay(1800), second: bench.replay(1800), short: bench.replay(600) }; })
               : null;
             const state = await page.evaluate(() => (window as BenchWin).__BENCH__!.state());
-            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), replay, state, requests: app.requests, console: app.consoleMessages };
+            record = { perFrame, temporalDiffMeanLuma: temporalDiff, cpuMs: stats(timing.cpuMs), totalMs: stats(timing.totalMs), memory, firstLoadJs: firstLoad, replay, state, requests: app.requests, console: app.consoleMessages };
           } catch (error) {
             record = { failed: true, errors: [`measure failed: ${String(error).slice(0, 300)}`], console: app.consoleMessages, requests: app.requests };
             break;
@@ -226,9 +314,15 @@ async function runGroup(browser: Browser, scenes: readonly string[], libs: reado
         return { gain, jsdFrame25: jsd(histogram(t.a.luma), histogram(scaled)), meanAbsLumaDiffFrame25: t.a.luma.reduce((acc, l, i) => acc + Math.abs(l - scaled[i]!), 0) / t.a.luma.length };
       })()
     };
-    const part = { scene, generatedUtc: new Date().toISOString(), frames: plan.measure, coldLoads: plan.loads, plan, env, cpuCount: cpus().length, installed: build.installed, correctness, results };
-    mkdirSync("tests/reports/bench-vs-threejs", { recursive: true });
-    writeFileSync(`tests/reports/bench-vs-threejs/${scene}.json`, JSON.stringify(part));
+    // Equal-antialiasing image comparison: every arm against `three-msaa` at the same frame index. The `three` row is the noise
+    // floor (the same three.js scene with and without 4x MSAA); an Aura3D row below it is indistinguishable from an AA difference.
+    const ref = pixels["three-msaa"], refCapture = captures["three-msaa"];
+    const imageVsThreeMsaa = !ref || !refCapture ? null : Object.fromEntries(Object.keys(pixels).filter((lib) => lib !== "three-msaa").map((lib) => [lib, {
+      rmseA: rgbRmse(pixels[lib]!.a, ref.a), rmseB: rgbRmse(pixels[lib]!.b, ref.b),
+      meanLuma: [captures[lib]!.a.mean, captures[lib]!.b.mean], threeMsaaMeanLuma: [refCapture.a.mean, refCapture.b.mean]
+    }]));
+    const part = { scene, generatedUtc: new Date().toISOString(), frames: plan.measure, coldLoads: plan.loads, plan, env, cpuCount: cpus().length, installed: build.installed, correctness, imageVsThreeMsaa, results };
+    writeFileSync(join(REPORTS, `${scene}.json`), JSON.stringify(part));
     console.log(`BENCH_PART_BEGIN ${scene}`);
     emitChunks(`BENCH_PART:${scene}`, Buffer.from(JSON.stringify(part)).toString("base64"));
     console.log(`BENCH_PART_END ${scene}`);
@@ -297,7 +391,7 @@ async function profileGroup(browser: Browser, targets: ReadonlyArray<readonly [s
   const work = process.env.BENCH_PROFILE_WORK ?? "/tmp/bench-profile";
   for (const scene of new Set(targets.map((t) => t[0]))) {
     const libs = targets.filter((t) => t[0] === scene).map((t) => t[1]);
-    execFileSync("node", ["tools/bench-vs-threejs/harness/build-all.mjs", "/repo/tools/bench-vs-threejs", work, "/repo/fixtures", scene, libs.join(",")], { stdio: "inherit", timeout: 900_000, env: { ...process.env, BENCH_MINIFY: "false" } });
+    execFileSync("node", [BUILD_ALL, BENCH_ROOT, work, FIXTURES, scene, libs.join(",")], { stdio: "inherit", timeout: 900_000, env: { ...process.env, BENCH_MINIFY: "false" } });
   }
   for (const [scene, lib] of targets) {
     const { server, origin } = await serve(join(work, "dist", scene, lib));
@@ -375,7 +469,7 @@ const GL_TIMING_HOOK = `(() => {
 async function forestStall(browser: Browser): Promise<void> {
   const capMs = Number(process.env.BENCH_FOREST_CAP_MS ?? 600_000);
   const work = process.env.BENCH_FOREST_WORK ?? "/tmp/bench-forest";
-  execFileSync("node", ["tools/bench-vs-threejs/harness/build-all.mjs", "/repo/tools/bench-vs-threejs", work, "/repo/fixtures", "forest", AURA_ARMS[0]!], { stdio: "inherit", timeout: 900_000, env: { ...process.env, BENCH_MINIFY: "false" } });
+  execFileSync("node", [BUILD_ALL, BENCH_ROOT, work, FIXTURES, "forest", AURA_ARMS[0]!], { stdio: "inherit", timeout: 900_000, env: { ...process.env, BENCH_MINIFY: "false" } });
   const { server, origin } = await serve(join(work, "dist", "forest", AURA_ARMS[0]!));
   const context = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1 });
   await context.addInitScript(GL_HOOK);
@@ -438,4 +532,6 @@ test.describe("aura3d vs three.js benchmark", () => {
   test("group F: pbr-viewer, all three variants (exposure re-tuned after the first pass)", async ({ browser }) => runGroup(browser, ["pbr-viewer"], ["three", AURA_ARMS[0]!, "three-msaa"]));
   test("group G: CPU profiles (first frame and 60 steady frames), baseline cube and pbr-viewer", async ({ browser }) => profileGroup(browser, [["baseline", AURA_ARMS[0]!], ["baseline", "three-msaa"], ["pbr-viewer", AURA_ARMS[0]!]]));
   test("group H: forest stall hunt, Aura3D, 10-minute cap", async ({ browser }) => forestStall(browser));
+  // Local run (harness/run-local.sh): every arm of every scene in one process, so the image comparison against `three-msaa` is in each part.
+  test("group L: local run, BENCH_SCENES x BENCH_LIBS (default: all scenes, all arms)", async ({ browser }) => runGroup(browser, process.env.BENCH_SCENES?.split(",") ?? ALL_SCENES, process.env.BENCH_LIBS?.split(",") ?? ["three", "three-msaa", ...AURA_ARMS]));
 });

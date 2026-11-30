@@ -10,7 +10,7 @@ import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
 const [root, work] = process.argv.slice(2);
 if (!root || !work) throw new Error("usage: build.mjs <fullGameRoot> <workDir>");
-const THREE = "0.185.1";
+const THREE = "0.187.0";
 const VITE = "7.3.2";
 const run = (cmd, args, cwd) => {
   const r = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
