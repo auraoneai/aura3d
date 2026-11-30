@@ -78,14 +78,34 @@ Two things to know when you use the new names:
   `RENDER_ITEM_GEOMETRY_MATERIAL_CONTRACT`, as does `tsl.vertexColor()` on a geometry without colours.
 - `tsl.screenUV` has (0, 0) at the top-left corner of the frame on both back ends.
 
-## Lit node materials: checked on both back ends, with one limit to know
+## Lit node materials: checked on both back ends, and they accept more functions
 
 `normalNode`, `roughnessNode` and `metalnessNode` already made `material.node` a lit material. They are now checked
-by a rendered test on WebGL2 and WebGPU, and behave the same. The limit: a lit node material accepts the original 62
-names and what is composed from them (for example `remap`, `checker`, `luminance`). It still rejects `Fn`, `If`,
-`Loop`, `Switch`, the new single-operation math functions (`asin`, `hash`, `noise`, derivatives), matrices,
-`normalMap` and the new accessors other than `uv(1)`, with a `ShaderGraphError`. An unlit node material accepts
-everything.
+by a rendered test on WebGL2 and WebGPU, and behave the same.
+
+A lit node material used to accept the original 62 names only. It now also accepts the inverse trigonometric and
+hyperbolic functions, `exp2`, `log2`, `inverseSqrt`, `trunc`, `round`, `degrees`, `radians`, `reflect`, `refract`,
+`faceForward`, the comparisons and logic that were missing (`lessThanEqual`, `greaterThanEqual`, `notEqual`, `and`,
+`or`, `not`), an `Fn` that only returns an expression, and what is composed from them (the tone operators, colour
+adjustments, blend modes, `rotate`, the oscillators). A lit material whose tree was accepted before is built exactly
+as before.
+
+Before (threw `ShaderGraphError: legacy-unsupported: TSL operation lessThanEqual has no graph equivalent`):
+
+```ts
+import { material, tsl } from "@aura3d/engine";
+
+const surface = material.node({
+  colorNode: tsl.vec3(0.8, 0.2, 0.2),
+  roughnessNode: tsl.select(tsl.lessThanEqual(tsl.uv().x, 0.5), 0.2, 0.9)
+});
+```
+
+After: the same code builds a lit material.
+
+A lit node material still rejects, with a `ShaderGraphError` that names the operation: `If`, `Loop`, `Switch` and an
+`Fn` with statements, `hash` and `noise`, the derivatives (and so `normalMap` and the tangent frame), the bitwise
+functions, matrices, `varying`, and the new accessors other than `uv(1)`. An unlit node material accepts everything.
 
 ## A node material's shader key differs
 

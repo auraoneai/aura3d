@@ -30,11 +30,11 @@ export interface TslMaterialNodeOptions {
   readonly emissiveNode?: TslInput;
   readonly opacityNode?: TslInput;
   readonly positionNode?: TslInput;
-  /** Not supported: custom materials have no scene-light access. Rejected with `tsl-unsupported-output`. */
+  /** Shading normal in world space. Setting it makes the material a lit metallic-roughness one that reads the scene lights. */
   readonly normalNode?: TslInput;
-  /** Not supported (see `normalNode`). */
+  /** Roughness in 0..1. Setting it makes the material a lit one (see `normalNode`). */
   readonly roughnessNode?: TslInput;
-  /** Not supported (see `normalNode`). */
+  /** Metalness in 0..1. Setting it makes the material a lit one (see `normalNode`). */
   readonly metalnessNode?: TslInput;
   /** Discard fragments whose final alpha is below this value (three `alphaTest`). */
   readonly alphaTest?: number;
@@ -46,6 +46,7 @@ export interface TslMaterialNodeOptions {
   readonly side?: "front" | "back" | "double";
   readonly blending?: "normal" | "additive" | "subtractive" | "multiply" | "custom";
   readonly fog?: boolean;
+  /** Preprocessor defines for the GLSL stages. WGSL has no preprocessor, so they have no effect on the WebGPU back end. */
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
 }
 

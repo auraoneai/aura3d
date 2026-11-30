@@ -959,3 +959,38 @@ const S10_POST_ROWS: OptionCoverageRow[] = [
 ];
 OPTION_COVERAGE_ROWS.push(...S10_POST_ROWS);
 registerOptionCoverage(S10_POST_ROWS);
+
+/**
+ * docs/api/parity-tsl-webgpu.md (three.js r187 parity): `material.node` lowers a TSL node tree to a compiled
+ * `material.custom` program with paired GLSL and WGSL stages. Each row names what the option changes on that compiled
+ * material: the generated shader text of one stage (`nodeMaterial.glsl.fragment`, `nodeMaterial.glsl.vertex`,
+ * `nodeMaterial.wgsl.fragment`) or render state (`nodeMaterial.blend`, `nodeMaterial.blendMode`,
+ * `nodeMaterial.depthWrite`, `nodeMaterial.depthTest`, `nodeMaterial.cullMode`). The probe values are plain numbers
+ * and arrays, which a node slot accepts as constants. tests/unit/parity/tsl-option-probes.test.ts exercises every row
+ * against that consumer.
+ */
+const nodeMaterialOption = forOptions<import("../nodes/tsl/emit.js").TslMaterialNodeOptions>();
+
+export const NODE_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
+  nodeMaterialOption("material.node", "colorNode", [1, 0, 0], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "emissiveNode", [0.5, 0, 0], [0, 0.5, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "opacityNode", 0.25, 0.75, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "positionNode", [0, 0, 0], [0, 1, 0], "nodeMaterial.glsl.vertex"),
+  // The three lit slots select the shader graph adapter's metallic-roughness program.
+  nodeMaterialOption("material.node", "normalNode", [0, 0, 1], [0, 1, 0], "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "roughnessNode", 0.2, 0.8, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "metalnessNode", 0, 1, "nodeMaterial.glsl.fragment"),
+  nodeMaterialOption("material.node", "alphaTest", 0.25, 0.5, "nodeMaterial.glsl.fragment"),
+  // "wgsl" builds a tree the shader graph accepts through the graph adapter, whose WGSL differs from the direct emitter's.
+  nodeMaterialOption("material.node", "backend", "glsl", "wgsl", "nodeMaterial.wgsl.fragment"),
+  nodeMaterialOption("material.node", "transparent", false, true, "nodeMaterial.blend"),
+  nodeMaterialOption("material.node", "depthWrite", true, false, "nodeMaterial.depthWrite"),
+  nodeMaterialOption("material.node", "depthTest", true, false, "nodeMaterial.depthTest"),
+  nodeMaterialOption("material.node", "side", "front", "double", "nodeMaterial.cullMode"),
+  nodeMaterialOption("material.node", "blending", "additive", "multiply", "nodeMaterial.blendMode"),
+  // Scene fog is mixed in by a wrapper in GLSL and by a function in WGSL; the row observes the WGSL stage.
+  nodeMaterialOption("material.node", "fog", false, true, "nodeMaterial.wgsl.fragment"),
+  nodeMaterialOption("material.node", "defines", { A3D_NODE_PROBE: 1 }, { A3D_NODE_PROBE: 2 }, "nodeMaterial.glsl.fragment")
+];
+
+registerOptionCoverage(NODE_MATERIAL_OPTION_ROWS);

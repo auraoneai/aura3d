@@ -29,6 +29,7 @@ The spec renders each case on both back ends at 128 x 128 with tone mapping off,
 | `positionNode`, `emissiveNode`, `opacityNode`, `alphaTest` | 4 | 0.58 | checked against expected pixels |
 | scene fog with `fog: true` | 5 | 0.33 | fog amount checked against the formula |
 | lit slots (`normalNode`, `roughnessNode`, `metalnessNode`) | 8 | 3.48 | no CPU value |
+| a lit material using the rewritten functions (emissive slot) | 3 | 1.00 | 1.00 |
 | a node material on an instanced mesh (3 instances) | 3 | 0.82 | instance positions checked |
 | depth against other geometry | 4 | pixel assertions decide | no CPU value |
 
@@ -98,7 +99,19 @@ const brushed = material.node({
 });
 ```
 
-A lit node material is lowered through the shader graph adapter, which accepts a smaller set of operations than the direct emitter. See "Not supported" below.
+A lit node material is built by the shader graph adapter, which has operations for the original subset only. Functions added since are rewritten from their definitions into those operations, so a lit material can use them: the inverse trigonometric and hyperbolic functions, `exp2`, `log2`, `inverseSqrt`, `trunc`, `round`, `degrees`, `radians`, `reflect`, `refract`, `faceForward`, the comparisons and logic (`lessThanEqual`, `greaterThanEqual`, `notEqual`, `and`, `or`, `not`, `xor`, `equals`), an `Fn` that only returns an expression, and everything composed from them (the tone operators, colour adjustments, blend modes, `rotate`, the oscillators). A rendered check draws these as the emissive slot of a lit material and matches the CPU value within 1 of 255 on both back ends.
+
+```ts
+import { material, tsl } from "@aura3d/engine";
+
+const lit = material.node({
+  colorNode: tsl.vec3(0.8, 0.2, 0.2),
+  roughnessNode: tsl.tanh(tsl.uv().x.mul(2)),
+  emissiveNode: tsl.agxToneMapping(tsl.vec3(tsl.uv(), 0.5)).mul(0.2)
+});
+```
+
+What a lit material still cannot use is listed under "Not supported" below.
 
 ## Scene fog
 
@@ -166,7 +179,7 @@ These three.js TSL names and behaviours are not available. Reading one of the `t
 
 | Area | Not supported |
 |---|---|
-| Lit node materials | A lit material (`normalNode`, `roughnessNode` or `metalnessNode` set) accepts only the original subset's operations plus what composes from them (for example `remap`, `checker`, `luminance`). It rejects, with a `ShaderGraphError`: `Fn` / `If` / `Loop` / `Switch`, the added math functions that are single operations (`asin`, `hash`, `noise`, derivatives, bitwise), `normalMap` and the tangent frame, matrices, and the added accessors other than `uv(1)`. Unlit node materials accept everything on this page. |
+| Lit node materials | A lit material (`normalNode`, `roughnessNode` or `metalnessNode` set) rejects, with a `ShaderGraphError` that names the operation: `If` / `Loop` / `Switch` and an `Fn` with statements, `hash` and `noise`, the derivatives and so `normalMap` and the tangent frame, the bitwise functions and `int` conversions, matrices, `varying`, and the added accessors other than `uv(1)`. Unlit node materials accept everything on this page. |
 | Slots | `clearcoatNode`, `sheenNode`, `iridescenceNode`, `transmissionNode`, `aoNode`, `envNode`, `lightsNode`, `shadowNode`, `outputNode`, `fragmentNode`, `vertexNode`, `backdropNode`, `depthNode`. These do not throw: passing one to `material.node` is a TypeScript error, and at run time the option is ignored and the material is built without it. The slots that exist are `colorNode`, `emissiveNode`, `opacityNode`, `positionNode`, `normalNode`, `roughnessNode`, `metalnessNode` and `alphaTest`. |
 | Accessors | Instance accessors (`instanceIndex`, per-instance matrix and colour), skinning and morph accessors, a tangent or bitangent read from a geometry attribute, `reflectVector` and environment accessors, material property accessors (`materialColor`, `materialRoughness` ...), `cameraNear` / `cameraFar`, depth accessors (`depth`, `linearDepth`, `viewportDepthTexture`), `viewportTexture`, buffer and storage accessors, UV sets beyond the second. |
 | Core nodes | `property`, `context`, `bypass`, `cache`, `overloadingFn`, `struct`, `code` / `wgslFn` / `glslFn` (raw shader text), ivec / uvec / bvec vector types, non-square matrices, `mat` uniforms. |
@@ -176,6 +189,8 @@ These three.js TSL names and behaviours are not available. Reading one of the `t
 | Other | MaterialX nodes, post-processing nodes (`pass`, `bloom` ...: use `effects.*`), the GLSL to TSL transpiler, node material loaders, line / point / sprite / volume node materials. |
 
 On WebGPU, a texture sampled inside an `If` or `Loop` body reads mip level 0, because WGSL allows implicit-derivative sampling only in uniform control flow. Sample before the block to keep mip selection.
+
+`defines` adds preprocessor defines to the GLSL stages. WGSL has no preprocessor, so `defines` has no effect on the WebGPU back end.
 
 ## What was not verified
 

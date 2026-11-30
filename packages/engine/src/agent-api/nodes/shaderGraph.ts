@@ -23,6 +23,7 @@ import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } 
 import { cloneMaterialUniformValue, Texture, type NativeShaderStorageLayout, type NativeStorageBinding, type RenderBuffer, type ShaderDataType, type UniformDataValue } from "@aura3d/rendering";
 import { assertAuraCustomMaterialSpec, certifyCompiledGraphMaterialSpec, normalizeCustomUniformValue } from "../compiler/customMaterial.js";
 import { TslNode, parseHexColor, toNode, type TslInput, type TslOpName, type TslType } from "./tsl/ir.js";
+import { lowerTslOptionsForShaderGraph } from "./tsl/graphLowering.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
 
 export type {
@@ -190,8 +191,24 @@ const LEGACY_OUTPUTS: readonly [keyof TslMaterialNodeOptions, ShaderGraphMateria
  * Migrate the expression subset of the existing TSL API. Imperative blocks and
  * unsupported operations fail with the offending operation instead of silently
  * changing their semantics. Their existing GLSL material path remains usable.
+ *
+ * r187 parity (s12): a lit material (`normalNode`, `roughnessNode` or `metalnessNode` set) has no other path, so
+ * when its tree uses a function the graph has no operation for, the tree is rewritten from the functions'
+ * definitions into operations the graph has (`tsl/graphLowering.ts`) and migrated again. A tree that migrates as
+ * written is not rewritten, and an unlit tree is never rewritten (its caller falls back to the direct TSL emitter).
  */
 export function migrateTslShaderGraph(options: TslMaterialNodeOptions): LegacyShaderGraphMigration {
+  const lit = options.normalNode !== undefined || options.roughnessNode !== undefined || options.metalnessNode !== undefined;
+  if (!lit) return migrateTslTree(options);
+  try {
+    return migrateTslTree(options);
+  } catch (error) {
+    if (!(error instanceof ShaderGraphError) || !error.diagnostics.some((entry) => entry.code === "legacy-unsupported")) throw error;
+    return migrateTslTree(lowerTslOptionsForShaderGraph(options));
+  }
+}
+
+function migrateTslTree(options: TslMaterialNodeOptions): LegacyShaderGraphMigration {
   const nodes: ShaderGraphNode[] = [];
   const resources: ShaderGraphResource[] = [];
   const uniforms: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
