@@ -81,8 +81,10 @@ and the skeleton moved with it, and the device held the same number of GPU buffe
 
 ### Bounding box of an object
 
-The world-space box of what the object drew on that frame, including descendants that have a runtime
-id. A target that draws nothing (an empty group, a light) uses `handle.bounds()`.
+The world-space box of the object and all its descendants on that frame. A node with a runtime id is
+measured from what it drew; a descendant without one is measured from its world transform (a
+primitive by its `size` box). A target with nothing drawable (an empty group, a light) uses
+`handle.bounds()`.
 
 ```ts
 import { createAuraApp, helpers, primitives, scene } from "@aura3d/engine";

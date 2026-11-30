@@ -107,6 +107,34 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     outline.dispose();
   });
 
+  it("boxOf on a group encloses children that have no runtime id, under the group's transform", () => {
+    const h = harness(scene().add(group("rig", [
+      primitives.box({ name: "a", size: [1, 2, 1], position: [3, 0, 0] }),
+      group("inner", [primitives.sphere({ name: "b", size: 2, position: [0, 5, 0] })], { position: [0, 0, -4] })
+    ], { position: [10, 0, 0], rotation: [0, Math.PI / 2, 0] }).runtime({ id: "rig" })));
+    const outline = helpers.boxOf(h.app, "rig");
+    // A quarter turn about Y takes local +X to world -Z and local -Z to world -X.
+    // Box: centre (10, 0, -3), 1 x 2 x 1. Sphere (diameter 2): centre (6, 5, 0).
+    const box = bounds(outline.positions);
+    const expected = { min: [5, -1, -3.5], max: [10.5, 6, 1] };
+    box.min.forEach((value, axis) => expect(value).toBeCloseTo(expected.min[axis]!, 6));
+    box.max.forEach((value, axis) => expect(value).toBeCloseTo(expected.max[axis]!, 6));
+    // Moving and turning the group moves the box with it.
+    h.registry.require("rig").setPosition(0, 0, 0).setRotation(0, 0, 0);
+    h.frame([outline.handle]);
+    const moved = bounds(outline.positions);
+    const local = { min: [-1, -1, -5], max: [3.5, 6, 0.5] };
+    moved.min.forEach((value, axis) => expect(value).toBeCloseTo(local.min[axis]!, 6));
+    moved.max.forEach((value, axis) => expect(value).toBeCloseTo(local.max[axis]!, 6));
+    // A rotated box child is measured by its rotated corners, not as an axis-aligned box.
+    const tilted = harness(scene().add(group("g", [primitives.box({ size: [2, 2, 2], rotation: [0, 0, Math.PI / 4] })]).runtime({ id: "g" })));
+    const diamond = bounds(helpers.boxOf(tilted.app, "g").positions);
+    expect(diamond.max[0]).toBeCloseTo(Math.SQRT2, 6);
+    expect(diamond.max[1]).toBeCloseTo(Math.SQRT2, 6);
+    expect(diamond.max[2]).toBeCloseTo(1, 6);
+    outline.dispose();
+  });
+
   it("skeletonOf draws one line per bone from the pose the model is rendered with", () => {
     // The group stands for the model node: the helper clears its bones when its target is hidden or gone.
     const h = harness(scene().add(group("robot", []).runtime({ id: "robot" })));
