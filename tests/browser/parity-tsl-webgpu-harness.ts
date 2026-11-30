@@ -1,4 +1,4 @@
-import { camera, createAuraApp, effects, geometry, material, primitives, scene, texture, tsl } from "@aura3d/engine";
+import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene, texture, tsl } from "@aura3d/engine";
 
 /**
  * three.js r187 parity, step 12: renders TSL node materials on a requested backend and returns the frames as raw RGBA,
@@ -52,6 +52,8 @@ interface Shot {
   readonly attributes?: boolean;
   /** Reverses the quad's winding, so it faces away from the camera. */
   readonly flipped?: boolean;
+  /** Adds a dim hemisphere light and a directional light from the upper right, for the lit slots. */
+  readonly lit?: boolean;
 }
 
 /** Vertex colours of the attribute quad: red, green, blue and white at the four corners (bottom left first, anticlockwise). */
@@ -83,7 +85,7 @@ async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; sec
   document.body.append(canvas);
   const surface = material.node(shot.options);
   const node = shot.shape === "sphere"
-    ? primitives.sphere({ name: "probe", material: surface, size: 2 })
+    ? primitives.sphere({ name: "probe", material: surface, size: 2, castShadow: false })
     : geometry.custom(quad(1.2, 0, shot), {
       name: "probe", material: surface,
       ...(shot.transform ? { position: shot.transform.position, scale: shot.transform.scale } : {})
@@ -92,6 +94,9 @@ async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; sec
     .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }) as never)
     .add((node as { runtime(options: { id: string }): unknown }).runtime({ id: "probe" }) as never);
   if (shot.sceneFog) builder = builder.add(effects.fog(shot.sceneFog) as never);
+  if (shot.lit) {
+    builder = builder.add(lights.hemisphere({ intensity: 0.12 }) as never).add(lights.directional({ position: [4, 2, 5], intensity: 3 }) as never);
+  }
   if (shot.occluderZ !== undefined) {
     builder = builder.add(geometry.custom(quad(0.6, shot.occluderZ), { name: "occluder", material: material.basic({ color: "#00ff00" }) }) as never);
   }
@@ -436,6 +441,24 @@ const CASES: Record<string, () => Record<string, Shot>> = {
       // On a sphere the frame turns with the surface: the two back ends are compared with each other.
       sphereTangent: { options: { colorNode: encode(tsl.tangentWorld()) }, shape: "sphere" },
       sphereMatcap: { options: { colorNode: tsl.vec3(tsl.matcapUV(), 0.5) }, shape: "sphere" }
+    };
+  },
+  /**
+   * The lit slots: `normalNode`, `roughnessNode` and `metalnessNode` make `material.node` a lit metallic-roughness
+   * material (through the shader graph adapter). A sphere under one directional light from the upper right.
+   */
+  litSlots: () => {
+    const red = tsl.vec3(0.8, 0.2, 0.2);
+    const lit = (options: NodeOptions, extra: Partial<Shot> = {}): Shot => ({ options, shape: "sphere", lit: true, ...extra });
+    return {
+      smooth: lit({ colorNode: red, roughnessNode: tsl.float(0.25), metalnessNode: tsl.float(0) }),
+      rough: lit({ colorNode: red, roughnessNode: tsl.float(0.95), metalnessNode: tsl.float(0) }),
+      metal: lit({ colorNode: red, roughnessNode: tsl.float(0.25), metalnessNode: tsl.float(1) }),
+      // The shading normal is pulled toward -x, away from the light: the lit side darkens.
+      normal: lit({ colorNode: red, roughnessNode: tsl.float(0.95), normalNode: tsl.normalize(tsl.normalWorld.add(tsl.vec3(-1.5, 0, 0))) }),
+      emissive: lit({ colorNode: red, roughnessNode: tsl.float(0.95), emissiveNode: tsl.vec3(0, 0.4, 0) }),
+      displaced: lit({ colorNode: red, roughnessNode: tsl.float(0.95), positionNode: tsl.positionLocal.mul(0.6) }),
+      uniform: lit({ colorNode: red, roughnessNode: tsl.uniform(0.25, { name: "uRoughness" }), metalnessNode: tsl.float(0) }, { writes: { uRoughness: 0.95 } })
     };
   },
   /** `Fn`, `If`, `Loop`, local variables and compound assignment. */
