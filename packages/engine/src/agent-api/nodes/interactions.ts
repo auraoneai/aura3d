@@ -54,6 +54,23 @@ function orbit(arg: AuraOrbitOptions | AuraOrbitTarget = {}): InteractionBuilder
 const interaction = (builder: string, options: unknown, valid: readonly string[]) => ignoredOptionsNote(`interactions.${builder}`, options, valid);
 
 export const interactions = {
+  /**
+   * Marks the scene as orbit-controlled and configures its orbit camera. A world point as `target`, a `position`
+   * and `autoRotate` (radians per second; `true` is 0.5) are written into the scene's `camera.orbit` when the scene
+   * is built, and have no effect with any other camera mode. A node name as `target` is stored on the node and does
+   * not move the camera. The node attaches no pointer or wheel handling.
+   *
+   * @example
+   * ```ts
+   * import { camera, interactions, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.box({ name: "cube", position: [0, 0.5, 0] }))
+   *   // Pivot around the cube's centre and turn slowly.
+   *   .add(interactions.orbit({ target: [0, 0.5, 0], autoRotate: 0.3 }))
+   *   .camera(camera.orbit({ distance: 5 }));
+   * ```
+   */
   orbit,
   /**
    * Declares pointer input for the scene. With `target` (a node name or runtime id) pointer events are routed only
@@ -67,6 +84,20 @@ export const interactions = {
       target: options.target,
       ...interaction("pointer", options, ["target"])
     }),
+  /**
+   * Records that the scene expects keyboard control, optionally of the node named `target`. The engine does not
+   * read keys for it: the node is reported by scene evidence (`interactions.modes`), and you read input yourself,
+   * for example with `app.input(...)`.
+   *
+   * @example
+   * ```ts
+   * import { interactions, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.capsule({ name: "player", size: [0.5, 1.7, 0.5], position: [0, 0.85, 0] }))
+   *   .add(interactions.keyboard({ target: "player" }));
+   * ```
+   */
   keyboard: (options: { readonly target?: string } = {}): InteractionBuilder =>
     new AuraNodeBuilder({
       kind: "interaction",
@@ -74,6 +105,21 @@ export const interactions = {
       target: options.target,
       ...interaction("keyboard", options, ["target"])
     }),
+  /**
+   * Records that the node named `target` reacts to the pointer hovering over it, and optionally that the node
+   * named `selected` is currently shown as selected. Both names are reported by scene evidence
+   * (`interactions.hoverTargets` and `hoverSelections`); the engine does not detect the hover or change the node's
+   * look for you.
+   *
+   * @example
+   * ```ts
+   * import { interactions, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.box({ name: "door", size: [1, 2, 0.1], position: [0, 1, 0] }))
+   *   .add(interactions.hover({ target: "door", selected: "door" }));
+   * ```
+   */
   hover: (options: { readonly target?: string; readonly selected?: string } = {}): InteractionBuilder =>
     new AuraNodeBuilder({
       kind: "interaction",
@@ -82,16 +128,57 @@ export const interactions = {
       selected: options.selected,
       ...interaction("hover", options, ["target", "selected"])
     }),
+  /**
+   * The same declaration as `interactions.hover` (it produces a `hover` node with the same `target` and
+   * `selected`); only the name the option diagnostics report differs.
+   *
+   * @example
+   * ```ts
+   * import { interactions, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.sphere({ name: "planet", position: [0, 1, 0] }))
+   *   .add(interactions.raycastHover({ target: "planet" }));
+   * ```
+   */
   raycastHover: (options: { readonly target?: string; readonly selected?: string } = {}): InteractionBuilder =>
     new AuraNodeBuilder({
       ...interactions.hover({ target: options.target, selected: options.selected }).toJSON(),
       ...interaction("raycastHover", options, ["target", "selected"])
     }),
+  /**
+   * `interactions.hover` with `selected` defaulting to `target`, so one call declares a node as both hoverable and
+   * selected.
+   *
+   * @example
+   * ```ts
+   * import { interactions, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.box({ name: "chest", position: [0, 0.5, 0] }))
+   *   // Same as interactions.hover({ target: "chest", selected: "chest" }).
+   *   .add(interactions.highlight({ target: "chest" }));
+   * ```
+   */
   highlight: (options: { readonly target?: string; readonly selected?: string } = {}): InteractionBuilder =>
     new AuraNodeBuilder({
       ...interactions.hover({ target: options.target, selected: options.selected ?? options.target }).toJSON(),
       ...interaction("highlight", options, ["target", "selected"])
     }),
+  /**
+   * Records that the node named `target` can be dragged along `vector` (a world direction, default `[1, 0, 0]`).
+   * The name is reported by scene evidence (`interactions.dragTargets`); the engine does not move the node, so
+   * apply the drag yourself.
+   *
+   * @example
+   * ```ts
+   * import { interactions, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.box({ name: "slider", size: [0.4, 0.4, 0.4], position: [0, 0.2, 0] }))
+   *   .add(interactions.dragVector({ target: "slider", vector: [0, 0, 1] }));
+   * ```
+   */
   dragVector: (options: { readonly target?: string; readonly vector?: AuraVec3 } = {}): InteractionBuilder =>
     new AuraNodeBuilder({
       kind: "interaction",
@@ -100,6 +187,20 @@ export const interactions = {
       vector: options.vector ?? [1, 0, 0],
       ...interaction("dragVector", options, ["target", "vector"])
     }),
+  /**
+   * Records that clicking the node named `target` should push it with strength `impulse` (default 1) along
+   * `vector` (default `[1, 0, 0]`). The name is reported by scene evidence (`interactions.impulseTargets`); the
+   * engine applies no force, so apply the impulse yourself when the click arrives.
+   *
+   * @example
+   * ```ts
+   * import { interactions, primitives, scene } from "@aura3d/engine";
+   *
+   * const world = scene()
+   *   .add(primitives.sphere({ name: "ball", size: 0.4, position: [0, 0.2, 0] }))
+   *   .add(interactions.clickImpulse({ target: "ball", impulse: 4, vector: [0, 1, 0] }));
+   * ```
+   */
   clickImpulse: (options: { readonly target?: string; readonly impulse?: number; readonly vector?: AuraVec3 } = {}): InteractionBuilder =>
     new AuraNodeBuilder({
       kind: "interaction",
