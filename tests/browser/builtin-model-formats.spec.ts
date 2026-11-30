@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+import { CATALOG_SCENE_FIXTURES } from "../fixtures/native-capabilities/catalog-scenes";
 
 /**
  * `model(assets.x)` with a built-in non-glTF format and no `formatRegistry`.
@@ -34,6 +35,16 @@ function triangleGLB(): Buffer {
   return Buffer.concat([header, chunk(0x4e4f534a, paddedJson), chunk(0x004e4942, positions)]);
 }
 
+// The repository's catalog fixtures describe the same +Z-facing triangle in six more formats.
+const CATALOG_PARSERS: Readonly<Record<string, string>> = { svg: "svg", vtk: "scientific", dae: "collada", usda: "usd", wrl: "legacy", ldr: "legacy" };
+const CATALOG: readonly Fixture[] = CATALOG_SCENE_FIXTURES.map((value) => {
+  const parser = CATALOG_PARSERS[value.format];
+  if (!parser) throw new Error(`No parser module is listed for catalog format ${value.format}`);
+  return { id: value.id, format: value.format, mediaType: value.mediaType, body: Buffer.from(value.source, "utf8"), parser };
+});
+const PLY = ["ply", "format ascii 1.0", "element vertex 3", "property float x", "property float y", "property float z",
+  "element face 1", "property list uchar int vertex_indices", "end_header", "-1 -1 0", "1 -1 0", "0 1 0", "3 0 1 2", ""].join("\n");
+
 const FIXTURES: readonly Fixture[] = [
   { id: "glb", format: "glb", mediaType: "model/gltf-binary", body: triangleGLB(), parser: null },
   { id: "obj", format: "obj", mediaType: "model/obj", body: Buffer.from("o tri\nv -1 -1 0\nv 1 -1 0\nv 0 1 0\nvn 0 0 1\nf 1//1 2//1 3//1\n"), parser: "obj" },
@@ -51,7 +62,10 @@ Objects: {
 }
 Connections: { C: "OO", 1,2 }
 `)
-  }
+  },
+  // PLY shares the parser module STL already fetched.
+  { id: "ply", format: "ply", mediaType: "application/ply", body: Buffer.from(PLY), parser: "mesh" },
+  ...CATALOG
 ];
 
 interface Probe {
@@ -106,7 +120,7 @@ test.describe("built-in model formats through model(assets.x) without a format r
   test.describe.configure({ mode: "serial" });
 
   for (const fixture of FIXTURES) {
-    test(`renders ${fixture.id} and fetches ${fixture.parser ? `only the ${fixture.parser} parser module` : "no parser module"}`, async () => {
+    test(`renders ${fixture.id} and fetches ${fixture.parser ? `at most the ${fixture.parser} parser module` : "no parser module"}`, async () => {
       const before = [...parserRequests];
       const result = await probe(page, server.origin, fixture);
       if (result.image) {
@@ -132,7 +146,9 @@ test.describe("built-in model formats through model(assets.x) without a format r
       expect(delta).toBeGreaterThan(60);
       expect(result.disposeError).toBeNull();
       const requested = parserRequests.slice(before.length);
-      expect([...new Set(requested)]).toEqual(fixture.parser ? [fixture.parser] : []);
+      // A parser module is requested by the first file of its format and is cached after that.
+      const firstUse = fixture.parser !== null && !before.includes(fixture.parser);
+      expect([...new Set(requested)]).toEqual(firstUse ? [fixture.parser] : []);
       // Nothing was fetched for a format that no test has loaded yet.
       const allowed = new Set(FIXTURES.slice(0, FIXTURES.indexOf(fixture) + 1).map((value) => value.parser).filter(Boolean));
       expect(parserRequests.filter((name) => !allowed.has(name))).toEqual([]);

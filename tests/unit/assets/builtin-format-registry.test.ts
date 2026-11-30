@@ -16,6 +16,32 @@ import type { GLTFAsset } from "../../../packages/assets/src/GLTFLoader";
 import { LoadContext } from "../../../packages/assets/src/LoadContext";
 import { loadRenderableAsset } from "../../../packages/assets/src/loadRenderableAsset";
 import { NATIVE_FORMAT_CATALOG } from "../../../packages/assets/src/loaders/NativeFormatCatalog";
+import { readFileSync } from "node:fs";
+import { CATALOG_SCENE_FIXTURES } from "../../fixtures/native-capabilities/catalog-scenes";
+
+/** The repository's native conformance fixtures; the 3MF entry is a real stored-ZIP package. */
+const MANIFEST = JSON.parse(readFileSync("tests/fixtures/native-capabilities/manifest.json", "utf8")) as {
+  readonly fixtures: readonly { readonly id: string; readonly format: string; readonly dataBase64: string; readonly expected: { readonly outcome: string } }[];
+};
+const fixtureBytes = (id: string): Uint8Array => Uint8Array.from(Buffer.from(MANIFEST.fixtures.find((fixture) => fixture.id === id)!.dataBase64, "base64"));
+
+/** One independently encoded MD2 triangle and frame (IDP2 version 8), with no skins or GL commands. */
+function triangleMD2(): Uint8Array {
+  const headerSize = 68, uvOffset = headerSize, triangleOffset = uvOffset + 3 * 4, frameOffset = triangleOffset + 12, frameSize = 40 + 3 * 4, endOffset = frameOffset + frameSize;
+  const bytes = new Uint8Array(endOffset);
+  const view = new DataView(bytes.buffer);
+  [0x32504449, 8, 16, 16, frameSize, 0, 3, 3, 1, 0, 1, headerSize, uvOffset, triangleOffset, frameOffset, endOffset, endOffset]
+    .forEach((value, index) => view.setInt32(index * 4, value, true));
+  [[0, 0], [16, 0], [0, 16]].forEach(([u, v], index) => { view.setInt16(uvOffset + index * 4, u!, true); view.setInt16(uvOffset + index * 4 + 2, v!, true); });
+  [0, 1, 2].forEach((index) => {
+    view.setUint16(triangleOffset + index * 2, index, true);
+    view.setUint16(triangleOffset + 6 + index * 2, index, true);
+    view.setFloat32(frameOffset + index * 4, 1, true);
+  });
+  bytes.set(new TextEncoder().encode("frame0"), frameOffset + 24);
+  bytes.set([0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0], frameOffset + 40);
+  return bytes;
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -145,6 +171,47 @@ describe("built-in model format registry", () => {
     } finally { await loaded.dispose?.(); }
   });
 
+  // The repository's catalog fixtures (SVG, VTK, COLLADA, USDA, VRML, LDraw), each one triangle.
+  it.each(CATALOG_SCENE_FIXTURES.map((fixture) => [fixture.format, fixture] as const))("loads the catalog %s fixture through the on-demand parser", async (_format, fixture) => {
+    const registry = createBuiltinFormatRegistry();
+    const lease = await registry.load<GLTFAsset>({ url: `data:${fixture.mediaType},${encodeURIComponent(fixture.source)}`, format: fixture.format }, new LoadContext(), { format: fixture.format });
+    try {
+      expect(lease.format).toBe(findBuiltinModelFormat(fixture.format)!.id);
+      expect(lease.gltfRenderable).toBe(true);
+      expect(summarize(lease.asset).vertices).toBeGreaterThanOrEqual(3);
+      expect(lease.asset.createScene().collectRenderables().length).toBeGreaterThan(0);
+    } finally { await lease.dispose(); }
+  });
+
+  // Point and toolpath formats that share the scientific parser module with VTK.
+  it.each([
+    ["xyz", "0 0 0\n1 0 0\n0 1 0\n", 3],
+    ["pcd", ["# .PCD v0.7", "VERSION 0.7", "FIELDS x y z", "SIZE 4 4 4", "TYPE F F F", "COUNT 1 1 1", "WIDTH 3", "HEIGHT 1", "VIEWPOINT 0 0 0 1 0 0 0", "POINTS 3", "DATA ascii", "0 0 0", "1 0 0", "0 1 0", ""].join("\n"), 3],
+    ["gcode", "G21\nG90\nG1 X0 Y0 Z0\nG1 X10 Y0 Z0\nG1 X10 Y10 Z0\n", 2]
+  ] as const)("loads %s through the on-demand parser", async (format, source, minimumVertices) => {
+    serve({ [`/part.${format}`]: source });
+    const loaded = await loadRenderableAsset(`https://assets.test/part.${format}`);
+    try {
+      expect(loaded.selectedFormat).toBe(format);
+      const asset = loaded.format!.asset as GLTFAsset;
+      expect(summarize(asset).vertices).toBeGreaterThanOrEqual(minimumVertices);
+      expect(asset.createScene().collectRenderables().length).toBeGreaterThan(0);
+    } finally { await loaded.dispose?.(); }
+  });
+
+  it("loads the repository 3MF package and an MD2 file through the on-demand parsers", async () => {
+    serve({ "/part.3mf": fixtureBytes("triangle-3mf-stored"), "/actor.md2": triangleMD2() });
+    for (const [path, id] of [["/part.3mf", "model3mf"], ["/actor.md2", "md2"]] as const) {
+      const loaded = await loadRenderableAsset(`https://assets.test${path}`);
+      try {
+        expect(loaded.selectedFormat, path).toBe(id);
+        const asset = loaded.format!.asset as GLTFAsset;
+        expect(summarize(asset).vertices, path).toBe(3);
+        expect(asset.createScene().collectRenderables(), path).toHaveLength(1);
+      } finally { await loaded.dispose?.(); }
+    }
+  });
+
   it("still loads glTF through the same default path", async () => {
     const positions = new Uint8Array(new Float32Array([0, 0, 0, 2, 0, 0, 0, 1, 0]).buffer);
     const gltf = JSON.stringify({
@@ -188,9 +255,21 @@ describe("built-in model format registry", () => {
     // Installing again does not collide with what is already registered.
     expect(createBuiltinFormatRegistry({ registry: existing }).list()).toHaveLength(BUILTIN_MODEL_FORMATS.length + 1);
 
-    serve({ "/tri.stl": binarySTL() });
-    const tiny = createBuiltinFormatRegistry({ formats: ["stl"], limits: { maxFileBytes: 100 } });
-    await expect(tiny.load({ url: "https://assets.test/tri.stl" }, new LoadContext())).rejects.toThrow(/limit|exceed|bytes/i);
+    serve({ "/tri.stl": binarySTL(), "/tri.obj": OBJ, "/tri.ply": PLY, "/tri.fbx": FBX });
+    // The file limit applies to every format, including the ones whose parser takes it from the request.
+    const tiny = createBuiltinFormatRegistry({ limits: { maxFileBytes: 20 } });
+    for (const name of ["tri.stl", "tri.obj", "tri.ply", "tri.fbx"]) {
+      await expect(tiny.load({ url: `https://assets.test/${name}` }, new LoadContext()), name).rejects.toThrow(/limit|exceed|bytes|size/i);
+    }
+    // The same files load when the limit allows them.
+    const roomy = createBuiltinFormatRegistry({ limits: { maxFileBytes: 4096 } });
+    for (const name of ["tri.stl", "tri.obj", "tri.ply", "tri.fbx"]) {
+      const lease = await roomy.load<GLTFAsset>({ url: `https://assets.test/${name}` }, new LoadContext());
+      expect(summarize(lease.asset).vertices, name).toBe(3);
+      await lease.dispose();
+    }
+    // A lower limit on the request is kept; the registry limit does not raise it.
+    await expect(roomy.load({ url: "https://assets.test/tri.obj", maxBytes: 10 }, new LoadContext())).rejects.toThrow(/limit|exceed|bytes|size/i);
   });
 
   it("resolves and validates built-in formats from the data-only table", () => {
