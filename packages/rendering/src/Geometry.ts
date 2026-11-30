@@ -183,7 +183,7 @@ function disposeUnownedGeometryBuffer(buffer: GeometryBuffer): void {
  * const box = Geometry.box({ widthSegments: 2 });
  * console.log(box.attributeNames);      // ["position", "normal", "tangent", "uv"]
  * console.log(box.bounds.min, box.bounds.max); // [-0.5, -0.5, -0.5] [0.5, 0.5, 0.5]
- * console.log(box.indexBuffer?.count);  // 72 indices
+ * console.log(box.indexBuffer?.count);  // 60: ten quads of two triangles
  * box.dispose();
  * ```
  */
