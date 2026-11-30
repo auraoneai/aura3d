@@ -1,5 +1,10 @@
 import { evaluateFrameVisualQuality, type FrameVisualMetrics, type FrameVisualQualityThresholds } from "../FrameVisualMetrics.js";
 
+/**
+ * One captured frame to judge with `createAnimationVisualQualityReport`: an `id` for the report, the
+ * frame's measured metrics, how many characters are visible in it, and flags for the three things that
+ * fail a frame outright (a caption over the action, visible page chrome, a visible debug overlay).
+ */
 export interface AnimationFrameVisualInput {
   readonly id: string;
   readonly metrics: FrameVisualMetrics;
@@ -9,6 +14,10 @@ export interface AnimationFrameVisualInput {
   readonly debugOverlayVisible?: boolean | undefined;
 }
 
+/**
+ * The verdict for one frame in an animation visual quality report: its id, `ok`, and the reasons it
+ * failed (empty when it passed).
+ */
 export interface AnimationFrameVisualQuality {
   readonly id: string;
   readonly ok: boolean;
@@ -28,6 +37,10 @@ export interface AnimationVisualQualityReport {
   readonly blockers: readonly string[];
 }
 
+/**
+ * Options of `createAnimationVisualQualityReport`: metric thresholds that replace the defaults, and the
+ * least number of characters that must be visible in the best frame (default 2).
+ */
 export interface AnimationVisualQualityOptions {
   readonly thresholds?: FrameVisualQualityThresholds | undefined;
   readonly minVisibleCharacters?: number | undefined;
