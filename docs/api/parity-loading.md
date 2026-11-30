@@ -79,3 +79,83 @@ A scene that mixes an opted-in model with a blocked one is rejected for the bloc
 - Unit: `tests/unit/loading/model-unverified-url.test.ts` (13 tests).
 - Rendered, software WebGL2: `tests/browser/parity-loading-model-url.spec.ts` (5 tests). A 96x96 canvas shows the red test triangle from a same-origin URL and from a second origin (centre pixel `240, 30, 30`; 1752 red pixels of 9216). A `.gltf` document loads its external `.bin` buffer through a URI relative to the document. The typed path with the right digest renders the same image; with a wrong digest it draws nothing. An inline model with no opt-in draws nothing and its file is never requested.
 - Not verified: WebGPU. The admission check is shared by both backends, but no WebGPU device exists on the test machine.
+
+## Compressed glTF: decoders
+
+three.js: `loader.setMeshoptDecoder(MeshoptDecoder)`, `DRACOLoader.setDecoderPath(...)`, `KTX2Loader.setTranscoderPath(...)`.
+
+### Meshopt needs no configuration
+
+A glTF that uses `EXT_meshopt_compression` loads in a stock Vite app: no Aura3D plugin, no `assets.decoders` option, no copied files. The loader first asks for a decoder file at the decoder URL (so a deployed file still wins). When none is served there, it loads the Meshopt decoder that ships as a dependency of `@aura3d/assets`. A bundler emits that decoder as a separate on-demand chunk of about 29 kB, fetched only when a Meshopt-compressed model is loaded.
+
+```ts
+// vite.config.ts: nothing Aura3D-specific is needed for Meshopt.
+import { defineConfig } from "vite";
+
+export default defineConfig({});
+```
+
+```ts
+import { createAuraApp, model, scene } from "@aura3d/engine";
+
+const terrain = model.unverifiedUrl("/models/terrain-meshopt.glb");
+const app = createAuraApp(document.querySelector("canvas")!, { scene: scene().add(model(terrain)) });
+await app.ready();
+```
+
+### Draco and KTX2/Basis still need their decoder files deployed
+
+These two decoders are WebAssembly files loaded by URL. Add the plugin and they are served in development and copied on build. This is the same requirement three.js has (it needs the files hosted and a decoder path set).
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+import { auraDecodersPlugin } from "@aura3d/assets/vite";
+
+export default defineConfig({ plugins: [auraDecodersPlugin()] });
+```
+
+Without the files, the load fails with a named error and nothing is drawn. It does not hang:
+
+```text
+AssetDecoderUnavailable:draco:/aura-decoders/draco/draco_decoder.js
+```
+
+### The plugin and a relative Vite base (`base: "./"`)
+
+With `base: "./"` a built site loads from wherever it is served, so the plugin cannot derive the decoder URL. Behaviour by command:
+
+| Command | With `base: "./"` or `""` |
+| --- | --- |
+| `vite` (dev server), `vite preview`, server-side build | Works with no options. Vite resolves the base to `/`, so the decoders are served at `/aura-decoders/`. |
+| `vite build` | Needs `basePath` and `outputPath`. Without both, the build stops with the message below. |
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+import { auraDecodersPlugin } from "@aura3d/assets/vite";
+
+export default defineConfig({
+  base: "./",
+  plugins: [auraDecodersPlugin({ basePath: "/my-app/aura-decoders/", outputPath: "aura-decoders" })]
+});
+```
+
+`outputPath` is the directory inside Vite's output directory that receives the files. `basePath` is the absolute URL that directory is served from. The error when they are missing names both:
+
+```text
+Vite base "./" is relative, so the URL of the decoder files is not known at build time. Either set an absolute base (for example base: "/my-app/"), or keep the relative base and pass both options: auraDecodersPlugin({ basePath: "/my-app/aura-decoders/", outputPath: "aura-decoders" }), where basePath is the absolute URL that <outDir>/aura-decoders is served from.
+```
+
+`outputPath` is rejected with an absolute base, where the output directory already follows `basePath`. Absolute bases behave exactly as before.
+
+### Stubs for Node built-ins are no longer needed
+
+A stock `vite build` of an app that imports `@aura3d/engine` succeeds against the current packages with no plugin that stubs Node built-ins. The failure recorded in `tools/bench-vs-threejs/README.md` was against the published 4.1.2 packages. No source change was needed for this; it was checked by building.
+
+### Verified
+
+- Unit: `tests/unit/loading/zero-config-decoders.test.ts` (13 tests): Meshopt loads from the bundled decoder on a main thread and in a module worker and decodes the repository fixture to the expected two spheres (323 and 115 vertices, radius 1.000); a deployed decoder file is preferred; a missing Draco decoder rejects with `AssetDecoderUnavailable`; the plugin's relative-base behaviour for serve, build and server-side build.
+- Rendered, software WebGL2: `tests/browser/parity-loading-decoders.spec.ts` (3 tests). With every request under `/aura-decoders/` answered 404, `meshopt-spheres.glb` renders an orange sphere (more than 400 subject pixels of 9216) and reports no error. Under the same condition `draco-spheres.glb` draws nothing and reports the named error. With the decoder directory served, `draco-spheres.glb` and `ktx2-spheres.glb` both render.
+- A stock Vite 7.3.2 production build of a one-file app (no plugin, no stubs, built against `dist`) rendered `meshopt-spheres.glb` on software WebGL2 (1707 subject pixels, no errors). This check was run by hand and is not a repository test.
+- Not verified: WebGPU; a real GPU; `KHR_meshopt_compression` (no fixture with that extension name is in the repository); a Basis-compressed KTX2 texture in a browser (`ktx2-spheres.glb` holds an uncompressed RGBA KTX2 image).

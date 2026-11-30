@@ -39,6 +39,21 @@ export interface AuraDecodersPluginOptions {
   readonly basePath?: string;
   /** Families to deploy; omitted means all. KTX2 requires `basis`. */
   readonly codecs?: readonly AuraDecoderCodec[];
+  /**
+   * Directory inside Vite's output directory that receives the decoder files. Used only with a relative Vite `base`
+   * (`"./"` or `""`): the public URL of the output directory is then not known at build time, so `basePath` must be
+   * the absolute URL this directory is served from.
+   *
+   * @example
+   * import { defineConfig } from "vite";
+   * import { auraDecodersPlugin } from "@aura3d/assets/vite";
+   *
+   * export default defineConfig({
+   *   base: "./",
+   *   plugins: [auraDecodersPlugin({ basePath: "/my-app/aura-decoders/", outputPath: "aura-decoders" })]
+   * });
+   */
+  readonly outputPath?: string;
 }
 
 export interface AuraDecoderDeployment {
@@ -72,8 +87,57 @@ function urlPath(parts: readonly string[]): string {
   return `/${parts.map((part) => encodeURIComponent(part)).join("/")}${parts.length ? "/" : ""}`;
 }
 
+/** Vite treats exactly these two values as a relative base: built files then load from wherever the page is served. */
+function isRelativeViteBase(value: string): boolean {
+  return value === "" || value === "./";
+}
+
+/** What to set when the decoder URL cannot be derived from a relative Vite base. */
+function relativeBaseMessage(viteBase: string): string {
+  return `Vite base ${JSON.stringify(viteBase)} is relative, so the URL of the decoder files is not known at build time. `
+    + `Either set an absolute base (for example base: "/my-app/"), or keep the relative base and pass both options: `
+    + `auraDecodersPlugin({ basePath: "/my-app/aura-decoders/", outputPath: "aura-decoders" }), `
+    + `where basePath is the absolute URL that <outDir>/aura-decoders is served from.`;
+}
+
+/**
+ * Deployment for one Vite command. `rawBaseRelative` is true when the user's own configuration had a relative base:
+ * Vite resolves that to "/" for the dev server, static preview and server-side builds, and keeps it for a client build.
+ */
+function resolvePluginDeployment(
+  viteBase: string | undefined,
+  options: AuraDecodersPluginOptions,
+  command: "build" | "serve" | undefined,
+  rawBaseRelative = false
+): AuraDecoderDeployment {
+  const base = viteBase ?? "/";
+  const relative = isRelativeViteBase(base);
+  if (!relative && !rawBaseRelative) {
+    if (options.outputPath !== undefined) {
+      throw new Error('auraDecodersPlugin outputPath applies only to a relative Vite base ("./" or ""); with an absolute base the output directory follows basePath');
+    }
+    return resolveAuraDecodersDeployment(base, options.basePath);
+  }
+  let outputPath: string | undefined;
+  if (options.outputPath !== undefined) {
+    if (options.outputPath.startsWith("/")) throw new Error("Decoder outputPath must be a directory relative to the Vite output directory");
+    const parts = pathSegments(`/${options.outputPath}`, "Decoder outputPath");
+    if (parts.length === 0) throw new Error("Decoder outputPath must name a directory inside the Vite output directory");
+    outputPath = parts.join(path.sep);
+  }
+  if (!relative || command === "serve") {
+    const served = resolveAuraDecodersDeployment(relative ? "/" : base, options.basePath);
+    return outputPath === undefined ? served : { basePath: served.basePath, outputPath };
+  }
+  if (options.basePath === undefined || outputPath === undefined) throw new Error(relativeBaseMessage(base));
+  const decoder = pathSegments(options.basePath, "Decoder basePath");
+  if (decoder.length === 0) throw new Error("Decoder basePath must name a directory");
+  return { basePath: urlPath(decoder), outputPath };
+}
+
 /** Resolve one URL/output mapping for dev, build and static preview. */
 export function resolveAuraDecodersDeployment(viteBase = "/", decoderBasePath?: string): AuraDecoderDeployment {
+  if (isRelativeViteBase(viteBase)) throw new Error(relativeBaseMessage(viteBase));
   const base = pathSegments(viteBase, "Vite base");
   const decoder = decoderBasePath === undefined
     ? [...base, "aura-decoders"]
@@ -147,6 +211,7 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
   let isBuild = false;
   let configIsResolved = false;
   let injectedBase: string | undefined;
+  let rawBaseRelative = false;
 
   function middleware(root: () => string, workspaceWorker = false): Middleware {
     return (req, res, next) => {
@@ -198,8 +263,10 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
     // never mutable state on globalThis.
     config: {
       order: "post" as const,
-      handler(config: { base?: string; define?: Record<string, unknown>; optimizeDeps?: { esbuildOptions?: { define?: Record<string, string> } } }) {
-        const resolved = resolveAuraDecodersDeployment(config.base ?? "/", options.basePath);
+      handler(config: { base?: string; define?: Record<string, unknown>; optimizeDeps?: { esbuildOptions?: { define?: Record<string, string> } } }, env?: { command?: "build" | "serve"; isSsrBuild?: boolean }) {
+        rawBaseRelative = isRelativeViteBase(config.base ?? "/");
+        // Vite resolves a relative base to "/" for the dev server, static preview and server-side builds.
+        const resolved = resolvePluginDeployment(config.base, options, env?.isSsrBuild ? "serve" : env?.command);
         const literal = JSON.stringify(resolved.basePath);
         const existing = config.define?.[DEPLOYMENT_DEFINE];
         const optimized = config.optimizeDeps?.esbuildOptions?.define?.[DEPLOYMENT_DEFINE];
@@ -212,7 +279,7 @@ export function auraDecodersPlugin(options: AuraDecodersPluginOptions = {}) {
     },
     configResolved(config: { command?: "build" | "serve"; root?: string; base?: string; build?: { outDir?: string }; define?: Record<string, unknown>; optimizeDeps?: { esbuildOptions?: { define?: Record<string, string> } } }) {
       configIsResolved = false;
-      deployment = resolveAuraDecodersDeployment(config.base ?? "/", options.basePath);
+      deployment = resolvePluginDeployment(config.base, options, config.command, rawBaseRelative);
       if (injectedBase !== undefined && (injectedBase !== deployment.basePath
         || config.define?.[DEPLOYMENT_DEFINE] !== JSON.stringify(injectedBase)
         || config.optimizeDeps?.esbuildOptions?.define?.[DEPLOYMENT_DEFINE] !== JSON.stringify(injectedBase))) {
