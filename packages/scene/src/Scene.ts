@@ -15,6 +15,25 @@ import { SpotLight } from "./SpotLight.js";
 
 const sceneCloneOwnerKey = Symbol.for("@aura3d/scene/clone-owner");
 
+/**
+ * A scene graph: a fixed `root` node, a registry of nodes by id and a `metadata` record. The `create*`
+ * methods build a node and register it but leave it without a parent (only `createInstancedMesh` can
+ * attach it), so add it under `root` for it to be traversed, collected and drawn. `update()` refreshes
+ * world matrices and bounds; `dispose()` disposes every registered node.
+ *
+ * @example
+ * ```ts
+ * import { Scene } from "@aura3d/engine/renderer";
+ *
+ * const scene = new Scene();
+ * const crate = scene.createMesh({ name: "crate", renderable: { geometry: "box", material: "wood" } });
+ * console.log(scene.collectRenderables().length); // 0: registered, but not under the root yet
+ * scene.root.addChild(crate);
+ * crate.transform.setPosition(0, 0.5, 0);
+ * scene.update();
+ * console.log(scene.collectRenderables().length, scene.getNodeById(crate.id) === crate); // 1 true
+ * ```
+ */
 export class Scene {
   readonly [sceneCloneOwnerKey] = true;
   readonly root = new SceneNode({ id: "root", name: "root" });
