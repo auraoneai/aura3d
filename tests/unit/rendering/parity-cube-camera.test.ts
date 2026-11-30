@@ -120,4 +120,43 @@ describe("createCubeCamera", () => {
     expect(() => cube.update(marker)).toThrow(/lobby is disposed/);
     expect(() => cube.dispose()).not.toThrow();
   });
+
+  it("updateAsync gives the same faces as update and works on a device without a synchronous read", async () => {
+    const sync = createCubeCamera(standInRenderer({ position: [5, 2, 3] }), { position: [0, 2, 3], resolution: 4 });
+    const expected = sync.update(items).texture.cubeFaces.map(face => [...face.mipLevels[0]!.data!]);
+
+    const renderer = standInRenderer({ position: [5, 2, 3] });
+    const cube = createCubeCamera(renderer, { position: [0, 2, 3], resolution: 4 });
+    const result = await cube.updateAsync(items);
+    expect(result.texture.cubeFaces.map(face => [...face.mipLevels[0]!.data!])).toEqual(expected);
+    // Only the +X face sees the object.
+    expect(result.texture.cubeFaces.map(face => face.mipLevels[0]!.data![0])).toEqual([240, 4, 4, 4, 4, 4]);
+    expect(cube.texture).toBe(result.texture);
+    expect(cube.environmentLighting).toBe(result.environmentLighting);
+    expect(cube.renderTargets).toHaveLength(6);
+    expect(cube.revision).toBe(1);
+    expect(renderer.calls).toHaveLength(6);
+
+    // A device whose synchronous read throws, as the WebGPU device does: update() fails with the
+    // device's error, updateAsync() reads through readPixelsAsync.
+    const asyncOnly = standInRenderer({ position: [0, 9, 0] });
+    const device = asyncOnly.device as unknown as { readPixels: (...rect: number[]) => Uint8Array; readPixelsAsync?: (...rect: number[]) => Promise<Uint8Array> };
+    const read = device.readPixels.bind(asyncOnly.device);
+    let asyncReads = 0;
+    device.readPixelsAsync = async (x, y, width, height) => { asyncReads += 1; return read(x!, y!, width!, height!); };
+    device.readPixels = () => { throw new Error("synchronous read is not supported on this device"); };
+    const probe = createCubeCamera(asyncOnly, { resolution: 4 });
+    expect(() => probe.update(items)).toThrow(/synchronous read is not supported/);
+    const captured = await probe.updateAsync(items);
+    expect(asyncReads).toBe(6);
+    // The object is straight up: the +Y face.
+    expect(captured.texture.cubeFaces.map(face => face.mipLevels[0]!.data![0])).toEqual([4, 4, 240, 4, 4, 4]);
+
+    // Moving the cube camera and disposing behave as with update().
+    probe.position = [0, 20, 0];
+    const moved = await probe.updateAsync(items);
+    expect(moved.texture.cubeFaces.map(face => face.mipLevels[0]!.data![0])).toEqual([4, 4, 4, 240, 4, 4]);
+    probe.dispose();
+    await expect(probe.updateAsync(items)).rejects.toThrow(/is disposed/);
+  });
 });
