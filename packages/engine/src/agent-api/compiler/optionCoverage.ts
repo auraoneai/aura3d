@@ -842,7 +842,16 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
     probeValueA: { widthSegments: 2 }, probeValueB: { radius: 2 }, ownerPrd: 19,
     disposition: "unsupported", observation: "primitive.unsupportedParams",
     reason: "plane dimensions are controlled by size; use widthSegments or heightSegments for tessellation"
-  }
+  },
+  // docs/api/parity-geometry-scene-graph.md: the cone builder's documented options reach the compiled primitive.
+  { builder: "primitives.cone", field: "name", probeValueA: "cone-a", probeValueB: "cone-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
+  { builder: "primitives.cone", field: "material", probeValueA: aMaterial, probeValueB: bMaterial, ownerPrd: 19, disposition: "runtime", observation: "primitive.material.color" },
+  { builder: "primitives.cone", field: "size", probeValueA: 1, probeValueB: 2, ownerPrd: 19, disposition: "runtime", observation: "primitive.size" },
+  { builder: "primitives.cone", field: "position", probeValueA: [0, 0, 0], probeValueB: [2, 1, -1], ownerPrd: 19, disposition: "runtime", observation: "primitive.size" },
+  { builder: "primitives.cone", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "primitive.coneBaseWidth" },
+  // instances.mesh(geometry, material, count): the documented `{ primitive, params }` geometry input selects and shapes the instanced mesh.
+  { builder: "instances.mesh", field: "primitive", probeValueA: "cone", probeValueB: "box", ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" },
+  { builder: "instances.mesh", field: "params", probeValueA: { radius: 0.5 }, probeValueB: { radius: 1 }, ownerPrd: 19, disposition: "runtime", observation: "instancedMesh.geometryBounds" }
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);
