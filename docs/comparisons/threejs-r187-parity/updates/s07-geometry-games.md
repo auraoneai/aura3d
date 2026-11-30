@@ -101,3 +101,44 @@ const id = mesh.addGeometry("cone");
 // after: any generator parameter
 const id = mesh.addGeometry({ primitive: "cone", params: { radius: 0.3, height: 2, radialSegments: 6 } });
 ```
+
+## New: named vertex attributes and partial uploads on `Geometry`
+
+Nothing changes for existing apps: every method below is new, and existing geometry, buffers and
+uploads behave as before (a plain `VertexBuffer` write still uploads one range from the first changed
+byte to the last).
+
+What is now possible without a workaround, on the `Geometry` object from `@aura3d/engine/renderer`:
+
+```ts
+// before: rebuild the vertex buffer, or write bytes by hand with offsets you computed yourself
+const vertices = geometry.vertexBuffer;
+vertices.setAttribute(2, "position", [0, 0.8, 0]);
+
+// after: named attributes, with only the changed bytes uploaded
+const position = geometry.getAttribute("position")!;
+position.setXYZ(2, 0, 0.8, 0);                 // uploads 12 bytes
+geometry.setAttribute("heat", { data: new Float32Array(count), itemSize: 1 }); // add an attribute later
+geometry.deleteAttribute("heat");
+geometry.computeVertexNormals().computeTangents();
+geometry.translate(0, 1, 0).rotateY(0.5).scale(2, 2, 2);
+const merged = Geometry.merge([a, b], { useGroups: true });
+```
+
+Two writes far apart in one buffer now upload as two small ranges when they go through an attribute
+(`setXYZ`, `set`, `addUpdateRange`). Before, the only tracking was one range per buffer, so moving the
+first and the last vertex of a 1000-vertex buffer uploaded all 12,000 bytes; it now uploads 24.
+
+For scenes built from geometry descriptions, the `geometry` namespace gained `translate`, `scale`,
+`rotate`, `center`, `computeBoundingSphere`, `computeTangents`, `fromPoints`, `addGroup`,
+`clearGroups` and `setDrawRange`:
+
+```ts
+// before
+const moved = geometry.applyMatrix4(spec, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 2, 0, 1]);
+
+// after
+const moved = geometry.translate(spec, [0, 2, 0]);
+```
+
+`geometry.applyMatrix4` still works.

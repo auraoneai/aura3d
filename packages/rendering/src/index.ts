@@ -1,5 +1,7 @@
 export type {
   BufferUsage,
+  BufferUsageHint,
+  BufferUploadStats,
   DrawCommand,
   IndexType,
   NativeShaderStages,
@@ -33,7 +35,7 @@ export type {
   ShaderDataType,
   ShaderDataValue
 } from "./webgpu/ShaderDataLayout";
-export { MockRenderBuffer, MockRenderDevice, MockRenderTarget, MockShaderProgram, RenderDeviceError, getRenderAttachmentIdentity, validateRenderAttachmentAccess, validateRenderTargetDescriptor } from "./RenderDevice";
+export { BufferUploadCounter, MockRenderBuffer, MockRenderDevice, MockRenderTarget, MockShaderProgram, RenderDeviceError, getRenderAttachmentIdentity, validateRenderAttachmentAccess, validateRenderTargetDescriptor } from "./RenderDevice";
 export type { RenderAttachmentIdentity, RenderResourceCopyOptions, RenderResourceReadbackOptions, RenderOutputColorSpace, RenderOutputColorSpaceNegotiation, NativeStorageBinding } from "./RenderDevice";
 export {
   buildGpuTargetInventory,
@@ -84,6 +86,9 @@ export { CUSTOM_ATTRIBUTE_LOCATION_POOL, assignCustomAttributeLocations, customA
 export { VertexBuffer } from "./VertexBuffer";
 export { IndexBuffer } from "./IndexBuffer";
 export { Geometry, computeBounds } from "./Geometry";
+export { GeometryAttribute } from "./geometry/GeometryAttribute";
+export type { GeometryAttributeData, GeometryAttributeSource } from "./geometry/GeometryAttribute";
+export type { BoundingSphere3, GeometryJSON } from "./geometry/GeometryOps";
 export type { Bounds3, BoxGeometryOptions, CapsuleGeometryOptions, CylinderGeometryOptions, GeometryDrawRange, GeometryGroup, GeometryMorphTarget, PlaneGeometryOptions, ScreenSpaceLineSegment, TorusGeometryOptions, UVSphereGeometryOptions } from "./Geometry";
 export { createPrimitiveGeometry, clearPrimitiveGeometryCache, primitiveGeometryCacheSize } from "./geometry/Primitives";
 export type { AuraPrimitiveKind, AuraParityPrimitiveParams } from "./geometry/Primitives";

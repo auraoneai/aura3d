@@ -23,6 +23,8 @@ import { invertSsrProjection } from "./ProjectionMath";
 import type { TemporalGpuBindings } from "./TemporalHistory";
 import {
   type BufferUsage,
+  type BufferUsageHint,
+  type BufferUploadStats,
   type DrawCommand,
   type GpuTargetInventoryEntry,
   type InstanceVertexAttribute,
@@ -2429,7 +2431,7 @@ export class WebGL2Device implements RenderDevice {
     return submitted ? "submitted" : "declined";
   }
 
-  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView): RenderBuffer {
+  createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, usageHint?: BufferUsageHint): RenderBuffer {
     this.host.lifecycle.assertAlive();
     if (usage === "storage") {
       throw new RenderDeviceError("Storage buffers are unavailable on WebGL2", "UNSUPPORTED_BUFFER_USAGE", { usage });
@@ -2477,7 +2479,7 @@ export class WebGL2Device implements RenderDevice {
     try {
       this.host.drawBinder.bindNoVertexArray();
       this.stateCache.bindBuffer(target, handle, () => this.gl.bindBuffer(target, handle));
-      this.gl.bufferData(target, byteLength, this.gl.DYNAMIC_DRAW);
+      this.gl.bufferData(target, byteLength, usageHint === "static" ? this.gl.STATIC_DRAW : usageHint === "stream" ? this.gl.STREAM_DRAW : this.gl.DYNAMIC_DRAW);
       if (initialData) this.gl.bufferSubData(target, 0, initialData);
     } catch (error) {
       this.gl.deleteBuffer(handle);
@@ -2571,6 +2573,11 @@ export class WebGL2Device implements RenderDevice {
       this.staticGeneratedUniformMirrorBytes += copied.byteLength;
     }
     this.host.counters.bufferUpdateCount += 1;
+    this.host.counters.bufferUploads.record(webglBuffer.usage, data.byteLength);
+  }
+
+  getBufferUploadStats(): BufferUploadStats {
+    return this.host.counters.bufferUploads.stats();
   }
 
   bindUniformBuffer(buffer: RenderBuffer, binding: number): void {
