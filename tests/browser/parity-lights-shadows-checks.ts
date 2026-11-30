@@ -389,5 +389,38 @@ export function defineLightsShadowsTests(backend: Backend): void {
         for (let channel = 0; channel < 3; channel += 1) expect(Math.abs(rightFogged[channel]! - clear[channel]!), `${kind} channel ${channel}`).toBeLessThanOrEqual(1);
       }
     });
+
+    test(`a hemisphere light shades with its sky colour from above and its ground colour from below`, async ({ page }) => {
+      const { frames } = await run(page, server.origin, "hemisphere", backend);
+      const rgb = (name: string, y: number): [number, number, number] => {
+        const frame = frames[name]!; const offset = (y * SIZE + 128) * 4;
+        return [frame[offset]!, frame[offset + 1]!, frame[offset + 2]!];
+      };
+      // A white sphere seen from the side, lit only by a blue sky and a red ground: rows 80, 128 and 176 of the
+      // centre column are its upper part, its equator and its lower part.
+      const linear = (value: number): number => { const v = value / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      for (const name of ["pbr", "lambert"]) {
+        const [top, middle, bottom] = [rgb(name, 80), rgb(name, 128), rgb(name, 176)];
+        // Sky colour from above, ground colour from below, an even mix at the equator, and no green anywhere.
+        expect(top[2] - top[0], name).toBeGreaterThan(50);
+        expect(bottom[0] - bottom[2], name).toBeGreaterThan(50);
+        expect(Math.abs(middle[0] - middle[2]), name).toBeLessThan(12);
+        for (const pixel of [top, middle, bottom]) expect(pixel[1], name).toBeLessThan(8);
+        // The upper and the lower part mirror each other.
+        expect(Math.abs(top[2] - bottom[0]), name).toBeLessThanOrEqual(3);
+        expect(Math.abs(top[0] - bottom[2]), name).toBeLessThanOrEqual(4);
+      }
+      // A classic material receives the same irradiance as material.pbr.
+      for (const y of [80, 128, 176]) for (let channel = 0; channel < 3; channel += 1) {
+        expect(Math.abs(rgb("lambert", y)[channel]! - rgb("pbr", y)[channel]!)).toBeLessThanOrEqual(3);
+      }
+      // Half the intensity is half the light.
+      const ratio = linear(rgb("pbrHalf", 80)[2]) / linear(rgb("pbr", 80)[2]);
+      expect(ratio).toBeGreaterThan(0.42);
+      expect(ratio).toBeLessThan(0.58);
+      // `position` is the light's up axis: turned over, the sky colour comes from below.
+      expect(rgb("pbrFlipped", 80)[0] - rgb("pbrFlipped", 80)[2]).toBeGreaterThan(50);
+      expect(rgb("pbrFlipped", 176)[2] - rgb("pbrFlipped", 176)[0]).toBeGreaterThan(50);
+    });
   });
 }

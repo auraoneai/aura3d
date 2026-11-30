@@ -290,6 +290,27 @@ Measured on WebGL2 and WebGPU with dense red fog over two white boxes: the box t
 and the box with `fog: false` reads rgb(209, 209, 209), the same as in the scene without fog. A material that opts
 out draws with the fog-free program, so the option adds no cost.
 
+## Hemisphere light: what was checked
+
+`lights.hemisphere` was not changed in this step. It was rendered on both back ends to confirm what it does:
+
+```ts
+import { lights, material, primitives, scene } from "@aura3d/engine";
+
+const stage = scene()
+  .add(lights.hemisphere({ skyColor: "#0000ff", groundColor: "#ff0000", intensity: 1 }))
+  .add(primitives.sphere({ size: 2, material: material.pbr({ color: "#ffffff", roughness: 1 }) }));
+```
+
+A white sphere lit only by that light reads rgb(61, 0, 143) on its upper part, rgb(112, 0, 110) at its equator and
+rgb(143, 0, 59) on its lower part: the sky colour from above, the ground colour from below, an even mix between.
+`intensity: 0.5` halves the light. `position` is the light's up axis, so `position: [0, -1, 0]` turns the two
+colours over. `material.lambert` receives the same values as `material.pbr`.
+
+Known gaps: `aura3d migrate three` still rewrites a three.js `HemisphereLight` to `lights.ambient` and drops the
+ground colour; write `lights.hemisphere` by hand after migrating. The ground colour cannot be changed at runtime
+with `setLight`.
+
 ## Point-light falloff: what was checked, and one known gap
 
 This step added no falloff option, but it rendered the existing ones on both back ends:

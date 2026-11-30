@@ -361,6 +361,27 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       lambertFog: await run("lambert", true)
     };
   }
+  ,
+  /**
+   * Hemisphere light (three.js `HemisphereLight`): a white sphere lit only by a blue sky and a red ground, seen from
+   * the side, for `material.pbr` and for a classic material. `flipped` turns the light's up axis over.
+   */
+  async hemisphere(backend) {
+    const run = async (kind: "pbr" | "lambert", light: Record<string, unknown> | null): Promise<Shot> => {
+      const surface = kind === "pbr" ? material.pbr({ color: "#ffffff", roughness: 1, metalness: 0 }) : material.lambert({ color: "#ffffff" });
+      const session = await mount(backend, [
+        ...(light ? [lights.hemisphere({ skyColor: "#0000ff", groundColor: "#ff0000", intensity: 1, ...light } as never)] : []),
+        primitives.sphere({ name: "ball", size: 2, material: surface, castShadow: false })
+      ], { camera: camera.perspective({ position: [0, 0, 6], target: [0, 0, 0], fov: 40 }) });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    return {
+      pbr: await run("pbr", {}),
+      pbrHalf: await run("pbr", { intensity: 0.5 }),
+      pbrFlipped: await run("pbr", { position: [0, -1, 0] }),
+      lambert: await run("lambert", {})
+    };
+  }
 };
 
 window.__S09_LIGHTS__ = {
