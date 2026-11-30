@@ -155,7 +155,8 @@ test("typed asset remount, resize, recovery and concurrent-app disposal stay iso
           const countAfterFirstDispose = (window as unknown as { __AURA3D_LIVE_APPS__?: { count(): number } }).__AURA3D_LIVE_APPS__?.count() ?? -1;
           await appB.disposeAsync();
           const remaining = { a: a.snapshot(), b: b.snapshot() };
-          const appCount = (window as unknown as { __AURA3D_LIVE_APPS__?: { count(): number } }).__AURA3D_LIVE_APPS__?.count() ?? -1;
+          // The page-global registry is removed with the last publishing app (liveApps.ts), so its absence here means no live app.
+          const appCount = (window as unknown as { __AURA3D_LIVE_APPS__?: { count(): number } }).__AURA3D_LIVE_APPS__?.count() ?? 0;
           cycles.push({ before, resized, survivor, survivorAfterDispose, unloaded, recovered, afterFirstDispose, countAfterFirstDispose, remaining, appCount, errors });
         } finally {
           await Promise.all([appA.disposeAsync(), appB.disposeAsync()]);
@@ -180,7 +181,9 @@ test("typed asset remount, resize, recovery and concurrent-app disposal stay iso
       expect({ width: cycle.resized.width, height: cycle.resized.height }).toEqual({ width: 128, height: 96 });
       for (const frame of [cycle.before, cycle.resized, cycle.survivor, cycle.survivorAfterDispose]) {
         const buffer = { ...frame, data: Uint8Array.from(frame.data) };
-        expect(checkExpectedBackground(buffer, { x: 0, y: 0, width: 8, height: 8 }, { r: 0, g: 0, b: 0, a: 255, tolerance: 8 }).passed).toBe(true);
+        // readPixels row 0 is the bottom of the image, where the default cold-start look draws its floor. The authored
+        // background is sampled from the top rows, which the floor never reaches.
+        expect(checkExpectedBackground(buffer, { x: 0, y: frame.height - 8, width: 8, height: 8 }, { r: 0, g: 0, b: 0, a: 255, tolerance: 8 }).passed).toBe(true);
         expect(checkExpectedSubject(buffer, {
           region: { x: Math.floor(frame.width / 4), y: Math.floor(frame.height / 4), width: Math.floor(frame.width / 2), height: Math.floor(frame.height / 2) },
           background: { r: 0, g: 0, b: 0, a: 255, tolerance: 8 },

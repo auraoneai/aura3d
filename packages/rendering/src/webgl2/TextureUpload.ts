@@ -21,6 +21,10 @@ interface NativeRetirement {
   sync?: WebGLSync;
   timer?: ReturnType<typeof setTimeout>;
   finishing?: boolean;
+  /** Registered, with its fence start still queued behind the current stack. */
+  queued?: boolean;
+  /** Callers waiting for this retirement to finish or to stop making progress. */
+  settledWaiters?: (() => void)[];
 }
 
 interface NativeTextureOwner {
@@ -127,6 +131,7 @@ export class WebGL2TextureRegistry {
       return this.retirements.has(retirement) && lossEpoch === this.nativeLossEpoch;
     };
     const start = (): void => {
+      retirement.queued = false;
       try {
         if (!stillCurrent()) return;
         const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -160,10 +165,12 @@ export class WebGL2TextureRegistry {
             }
             // WAIT_FAILED and unknown statuses prove nothing; retain the charge.
           } catch { /* An uncertain wait or deletion retains the charge. */ }
+          finally { this.notifyRetirementSettled(retirement); }
         };
         retirement.timer = setTimeout(poll, 0);
         (retirement.timer as unknown as { unref?: () => void }).unref?.();
       } catch { /* A missing or failed fence is not evidence of reclamation. */ }
+      finally { this.notifyRetirementSettled(retirement); }
     };
     try {
       // Do not wait for the microtask to notice an already-lost context.
@@ -174,6 +181,7 @@ export class WebGL2TextureRegistry {
     }
     // Register synchronously so teardown waits for the pending fence, but put
     // the GL fence after any draw currently binding this texture on the stack.
+    retirement.queued = true;
     if (afterStack) void Promise.resolve().then(start).catch(() => {});
     else start();
     return completion;
@@ -182,6 +190,43 @@ export class WebGL2TextureRegistry {
   onNativeRetirementsDrained(listener: () => void): void {
     if (this.retirements.size === 0 && this.nativeTextureOwners.size === 0) listener();
     else this.retirementDrainedListeners.add(listener);
+  }
+
+  /**
+   * Resolve once every retirement registered so far has either finished or can
+   * no longer make progress. A retirement makes progress while its fence start
+   * is queued or its poll timer is armed. One whose fence could not be created
+   * or waited on keeps its charge until context loss, exactly as before, but
+   * does not hold this wait: nothing would ever resolve it on a live context.
+   *
+   * Only the retirements in flight at the time of the call are observed, so a
+   * peer that keeps retiring textures on a shared device cannot starve the
+   * caller. Native texture owners are not part of this wait; use
+   * `onNativeRetirementsDrained` for those.
+   */
+  whenNativeRetirementsSettled(): Promise<void> {
+    const inFlight = [...this.retirements].filter((retirement) => this.retirementProgressing(retirement));
+    if (inFlight.length === 0) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      let remaining = inFlight.length;
+      const settled = (): void => {
+        remaining -= 1;
+        if (remaining === 0) resolve();
+      };
+      for (const retirement of inFlight) (retirement.settledWaiters ??= []).push(settled);
+    });
+  }
+
+  private retirementProgressing(retirement: NativeRetirement): boolean {
+    return this.retirements.has(retirement) && (retirement.queued === true || retirement.timer !== undefined);
+  }
+
+  /** Release this retirement's waiters once it has finished or stalled. */
+  private notifyRetirementSettled(retirement: NativeRetirement): void {
+    if (!retirement.settledWaiters || this.retirementProgressing(retirement)) return;
+    const waiters = retirement.settledWaiters;
+    retirement.settledWaiters = undefined;
+    for (const settled of waiters) settled();
   }
 
   private notifyNativeRetirementsDrained(): void {
@@ -205,11 +250,13 @@ export class WebGL2TextureRegistry {
     } catch {
       // Keep a failed debit and the device loss listener for a later retry.
       retirement.finishing = false;
+      this.notifyRetirementSettled(retirement);
       return;
     }
     this.retirements.delete(retirement);
     retirement.finishing = false;
     retirement.resolve();
+    this.notifyRetirementSettled(retirement);
     this.notifyNativeRetirementsDrained();
   }
 

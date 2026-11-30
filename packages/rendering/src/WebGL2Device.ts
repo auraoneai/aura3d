@@ -4044,6 +4044,28 @@ export class WebGL2Device implements RenderDevice {
     }
   }
 
+  /**
+   * Observe this device's disposal, including the fenced deletion of its
+   * native textures. `dispose()` closes the device at once, but WebGL2 deletes
+   * a texture name only after a GPU fence signals, one or more tasks later.
+   * This resolves when every texture retirement in flight has deleted its
+   * names, or can no longer make progress (no fence could be created or
+   * waited on; such a retirement keeps its charge until context loss).
+   *
+   * It never starts or retries disposal, and rejects with
+   * `DISPOSAL_NOT_STARTED` before `dispose()` has been called.
+   *
+   * @example
+   * device.dispose();
+   * await device.whenDisposed(); // native texture names are deleted now
+   */
+  whenDisposed(): Promise<void> {
+    if (!this.host.disposed) {
+      return Promise.reject(new RenderDeviceError("Render device disposal has not started.", "DISPOSAL_NOT_STARTED"));
+    }
+    return this.host.textureRegistry.whenNativeRetirementsSettled();
+  }
+
   private disposeResources(): void {
     if (this.host.disposed) {
       const errors: unknown[] = [];
