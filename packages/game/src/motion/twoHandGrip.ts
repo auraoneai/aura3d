@@ -8,37 +8,116 @@
  * is the bottom hand (at the grip point), "L" the top hand; a left-handed stance uses `mirrorTwoHandGripRig`.
  */
 
+/**
+ * A 3-vector `[x, y, z]` in the actor's local frame (+Y up, +X the character's left, +Z forward): a position in
+ * metres or a direction, depending on the field.
+ */
 export type GripVec3 = [number, number, number];
+/** A rotation as a quaternion tuple `[x, y, z, w]`, the order the `gripQ*` helpers and the solver use. */
 export type GripQuat = [number, number, number, number];
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smoothstep = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
+/**
+ * The identity rotation `[0, 0, 0, 1]`. It is one shared, unfrozen array (`gripQFromTo` returns this same object
+ * for parallel vectors), so copy it before writing to it.
+ */
 export const GRIP_Q_ID: GripQuat = [0, 0, 0, 1];
 
+/**
+ * Scales a quaternion to unit length and returns a new tuple. An all-zero input comes back as zeros.
+ * @example
+ * ```ts
+ * import { gripQNorm, type GripQuat } from "@aura3d/engine/game";
+ *
+ * const drifted: GripQuat = [0, 0, 0, 2];
+ * const unit = gripQNorm(drifted); // [0, 0, 0, 1]
+ * console.log(unit);
+ * ```
+ */
 export const gripQNorm = (q: GripQuat): GripQuat => {
   const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
   return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
 };
+/**
+ * Hamilton product `a * b`: the rotation that applies `b` first, then `a`. Returns a new tuple; it is not
+ * normalised, so renormalise after long chains.
+ * @example
+ * ```ts
+ * import { gripQAxis, gripQMul } from "@aura3d/engine/game";
+ *
+ * const quarterTurn = gripQAxis([0, 1, 0], Math.PI / 2);
+ * const halfTurn = gripQMul(quarterTurn, quarterTurn); // about [0, 1, 0, 0]: 180 degrees about +Y
+ * console.log(halfTurn);
+ * ```
+ */
 export const gripQMul = (a: GripQuat, b: GripQuat): GripQuat => {
   const [ax, ay, az, aw] = a;
   const [bx, by, bz, bw] = b;
   return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz];
 };
+/**
+ * Conjugate `[-x, -y, -z, w]`: the inverse rotation when `q` is unit length.
+ * @example
+ * ```ts
+ * import { gripQAxis, gripQConj, gripQMul } from "@aura3d/engine/game";
+ *
+ * const chest = gripQAxis([0, 1, 0], 0.4);
+ * const armInActorFrame = gripQAxis([1, 0, 0], 1.1);
+ * // Rotation of the arm relative to its parent (the chest), as a bone's local rotation.
+ * const armLocal = gripQMul(gripQConj(chest), armInActorFrame);
+ * console.log(armLocal);
+ * ```
+ */
 export const gripQConj = (q: GripQuat): GripQuat => [-q[0], -q[1], -q[2], q[3]];
+/**
+ * Unit quaternion for a turn of `angle` radians about `axis` (right-hand rule). The axis need not be unit length.
+ * @example
+ * ```ts
+ * import { gripQAxis, gripQRot } from "@aura3d/engine/game";
+ *
+ * const quarterTurn = gripQAxis([0, 1, 0], Math.PI / 2);
+ * console.log(gripQRot(quarterTurn, [1, 0, 0])); // about [0, 0, -1]
+ * ```
+ */
 export const gripQAxis = (axis: GripVec3, angle: number): GripQuat => {
   const l = Math.hypot(axis[0], axis[1], axis[2]) || 1;
   const h = angle / 2;
   const s = Math.sin(h);
   return gripQNorm([(axis[0] / l) * s, (axis[1] / l) * s, (axis[2] / l) * s, Math.cos(h)]);
 };
+/**
+ * Rotates vector `v` by the unit quaternion `q` and returns a new vector.
+ * @example
+ * ```ts
+ * import { gripQFromTo, gripQRot, type GripVec3 } from "@aura3d/engine/game";
+ *
+ * const batAxis: GripVec3 = [1, 0, 0];
+ * const raise = gripQFromTo([1, 0, 0], [0, 1, 0]);
+ * console.log(gripQRot(raise, batAxis)); // about [0, 1, 0]
+ * ```
+ */
 export const gripQRot = (q: GripQuat, v: GripVec3): GripVec3 => {
   const t: GripVec3 = [2 * (q[1] * v[2] - q[2] * v[1]), 2 * (q[2] * v[0] - q[0] * v[2]), 2 * (q[0] * v[1] - q[1] * v[0])];
   const c: GripVec3 = [q[1] * t[2] - q[2] * t[1], q[2] * t[0] - q[0] * t[2], q[0] * t[1] - q[1] * t[0]];
   return [v[0] + t[0] * q[3] + c[0], v[1] + t[1] * q[3] + c[1], v[2] + t[2] * q[3] + c[2]];
 };
-/** Robust rotation taking normalized vector a to normalized vector b. */
+/**
+ * Robust rotation taking normalized vector a to normalized vector b.
+ * Both inputs must be unit length. Parallel vectors return the shared `GRIP_Q_ID` array; opposite vectors return
+ * a half turn about a perpendicular axis.
+ * @example
+ * ```ts
+ * import { gripQFromTo, gripUnit } from "@aura3d/engine/game";
+ *
+ * const bindForearm = gripUnit([-0.16, -0.3, 0.06]);
+ * const wantedForearm = gripUnit([0, -0.2, 1]);
+ * const forearmRotation = gripQFromTo(bindForearm, wantedForearm);
+ * console.log(forearmRotation);
+ * ```
+ */
 export const gripQFromTo = (a: GripVec3, b: GripVec3): GripQuat => {
   const d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   if (d > 0.99999) return GRIP_Q_ID;
@@ -50,7 +129,17 @@ export const gripQFromTo = (a: GripVec3, b: GripVec3): GripQuat => {
   }
   return gripQNorm([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + d]);
 };
-/** Quaternion to XYZ-intrinsic Euler radians (the engine's `eulerXYZFromQuat` convention). */
+/**
+ * Quaternion to XYZ-intrinsic Euler radians (the engine's `eulerXYZFromQuat` convention).
+ * @example
+ * ```ts
+ * import { gripQAxis, gripQToEulerXYZ } from "@aura3d/engine/game";
+ *
+ * const yaw = gripQAxis([0, 1, 0], 0.5);
+ * const [x, y, z] = gripQToEulerXYZ(yaw); // about [0, 0.5, 0]
+ * console.log(x, y, z);
+ * ```
+ */
 export const gripQToEulerXYZ = (q: GripQuat): GripVec3 => {
   const [x, y, z, w] = gripQNorm(q);
   const m13 = 2 * (x * z + y * w);
@@ -66,7 +155,17 @@ export const gripQToEulerXYZ = (q: GripQuat): GripVec3 => {
   const m33 = 1 - 2 * (x * x + y * y);
   return [Math.atan2(-m23, m33), pitch, Math.atan2(-m12, m11)];
 };
-/** Quaternion to Euler radians for the engine's default node rotation order "ZYX" (matrix Rz*Ry*Rx), which `setRotation(x, y, z)` on a route node uses. Applying XYZ angles to a ZYX node tilts the object the wrong way. */
+/**
+ * Quaternion to Euler radians for the engine's default node rotation order "ZYX" (matrix Rz*Ry*Rx), which `setRotation(x, y, z)` on a route node uses. Applying XYZ angles to a ZYX node tilts the object the wrong way.
+ * @example
+ * ```ts
+ * import { gripQAxis, gripQMul, gripQToEulerZYX } from "@aura3d/engine/game";
+ *
+ * const objectRot = gripQMul(gripQAxis([0, 0, 1], 0.5), gripQAxis([1, 0, 0], 0.3));
+ * const [rx, ry, rz] = gripQToEulerZYX(objectRot); // about [0.3, 0, 0.5]
+ * console.log(rx, ry, rz); // pass these to the held object's node rotation
+ * ```
+ */
 export const gripQToEulerZYX = (q: GripQuat): GripVec3 => {
   const [x, y, z, w] = gripQNorm(q);
   const m11 = 1 - 2 * (y * y + z * z);
@@ -80,18 +179,52 @@ export const gripQToEulerZYX = (q: GripQuat): GripVec3 => {
   if (Math.abs(m31) < 0.9999999) return [Math.atan2(m32, m33), ry, Math.atan2(m21, m11)];
   return [0, ry, Math.atan2(-m12, m22)];
 };
+/**
+ * Scales a vector to unit length and returns a new tuple. A zero vector comes back as zeros.
+ * @example
+ * ```ts
+ * import { gripUnit } from "@aura3d/engine/game";
+ *
+ * const direction = gripUnit([3, 0, 4]); // [0.6, 0, 0.8]
+ * console.log(direction);
+ * ```
+ */
 export const gripUnit = (v: GripVec3): GripVec3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
-/** Rotate about +Y (positive angle turns +X toward -Z, the chest-yaw convention of the solver). */
+/**
+ * Rotate about +Y (positive angle turns +X toward -Z, the chest-yaw convention of the solver).
+ * @example
+ * ```ts
+ * import { gripRotY, type GripVec3 } from "@aura3d/engine/game";
+ *
+ * const shoulderAtBind: GripVec3 = [-0.2, 0.15, 0];
+ * const chestYaw = 0.2;
+ * const shoulder = gripRotY(chestYaw, shoulderAtBind); // the shoulder offset after the chest turns
+ * console.log(shoulder);
+ * ```
+ */
 export const gripRotY = (angle: number, v: GripVec3): GripVec3 => {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c];
 };
 
-/** Two-bone IK: elbow position for shoulder to target with an elbow-hint pole direction; targets past the arm's reach are clamped to it. */
+/**
+ * Two-bone IK: elbow position for shoulder to target with an elbow-hint pole direction; targets past the arm's reach are clamped to it.
+ * `l1` is the upper-arm length and `l2` the elbow-to-palm length. `pole` need not be unit length; when it lies
+ * along the shoulder-to-target line an arbitrary perpendicular is used.
+ * @example
+ * ```ts
+ * import { solveGripTwoBone, type GripVec3 } from "@aura3d/engine/game";
+ *
+ * const shoulder: GripVec3 = [0, 1.4, 0];
+ * const hand: GripVec3 = [0, 1.0, 0.3];
+ * const elbow = solveGripTwoBone(shoulder, hand, [0, -1, -1], 0.28, 0.26); // elbow hint: down and back
+ * console.log(elbow); // about [0, 1.13, 0.075]
+ * ```
+ */
 export function solveGripTwoBone(shoulder: GripVec3, target: GripVec3, pole: GripVec3, l1: number, l2: number): GripVec3 {
   const to: GripVec3 = [target[0] - shoulder[0], target[1] - shoulder[1], target[2] - shoulder[2]];
   const dRaw = Math.hypot(to[0], to[1], to[2]);
@@ -106,7 +239,20 @@ export function solveGripTwoBone(shoulder: GripVec3, target: GripVec3, pole: Gri
   return [shoulder[0] + n[0] * a + b[0] * h, shoulder[1] + n[1] * a + b[1] * h, shoulder[2] + n[2] * a + b[2] * h];
 }
 
-/** Elbow for shoulder to target with the hint pole rotated by `gamma` about the shoulder-to-target axis (the elbow's circle of solutions). */
+/**
+ * Elbow for shoulder to target with the hint pole rotated by `gamma` about the shoulder-to-target axis (the elbow's circle of solutions).
+ * `gamma` is in radians; 0 returns the {@link solveGripTwoBone} elbow.
+ * @example
+ * ```ts
+ * import { orbitGripElbow, type GripVec3 } from "@aura3d/engine/game";
+ *
+ * const shoulder: GripVec3 = [0, 1.4, 0];
+ * const hand: GripVec3 = [0, 1.0, 0.3];
+ * // The same reach with the elbow swung to the opposite side of the arm.
+ * const elbow = orbitGripElbow(shoulder, hand, [0, -1, -1], 0.28, 0.26, Math.PI);
+ * console.log(elbow); // about [0, 1.25, 0.24]
+ * ```
+ */
 export function orbitGripElbow(shoulder: GripVec3, target: GripVec3, pole: GripVec3, l1: number, l2: number, gamma: number): GripVec3 {
   const e0 = solveGripTwoBone(shoulder, target, pole, l1, l2);
   if (gamma === 0) return e0;
@@ -126,7 +272,20 @@ export function orbitGripElbow(shoulder: GripVec3, target: GripVec3, pole: GripV
   ];
 }
 
-/** Twist (radians) about `axis` that rolls the rotated grip axis `a` onto `d`, compared as azimuths about `axis` and unwrapped against `prev`. */
+/**
+ * Twist (radians) about `axis` that rolls the rotated grip axis `a` onto `d`, compared as azimuths about `axis` and unwrapped against `prev`.
+ * The result is within PI of `prev`, so feeding each frame's result back as `prev` gives a continuous angle
+ * that can grow past a full turn.
+ * @example
+ * ```ts
+ * import { gripAzimuthTwist } from "@aura3d/engine/game";
+ *
+ * // The grip axis points along +X, the forearm along +Y and the object should point along -Z.
+ * const twist = gripAzimuthTwist([1, 0, 0], [0, 1, 0], [0, 0, -1], 0); // Math.PI / 2
+ * const unwrapped = gripAzimuthTwist([1, 0, 0], [0, 1, 0], [0, 0, -1], 6); // 2.5 * Math.PI: the turn nearest 6
+ * console.log(twist, unwrapped);
+ * ```
+ */
 export function gripAzimuthTwist(a: GripVec3, axis: GripVec3, d: GripVec3, prev: number): number {
   const aDot = a[0] * axis[0] + a[1] * axis[1] + a[2] * axis[2];
   const dDot = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2];
@@ -139,6 +298,10 @@ export function gripAzimuthTwist(a: GripVec3, axis: GripVec3, d: GripVec3, prev:
   return tau;
 }
 
+/**
+ * The bone names of one skeleton that the grip solver writes to. Pass your rig's own names as
+ * `TwoHandGripBodyRig.boneNames`; the returned pose is keyed by them.
+ */
 export interface TwoHandGripBoneNames {
   readonly hips: string;
   readonly spine: string;
@@ -149,6 +312,10 @@ export interface TwoHandGripBoneNames {
   readonly leftForearm: string;
 }
 
+/**
+ * Bone names used when a rig gives none: `Hips`, `Spine`, `Chest`, `RightUpperArm`, `RightForearm`,
+ * `LeftUpperArm` and `LeftForearm`.
+ */
 export const DEFAULT_GRIP_BONE_NAMES: TwoHandGripBoneNames = {
   hips: "Hips",
   spine: "Spine",
@@ -159,7 +326,23 @@ export const DEFAULT_GRIP_BONE_NAMES: TwoHandGripBoneNames = {
   leftForearm: "LeftForearm"
 };
 
-/** The body half of the rig: bind skeleton measurements in the actor's local frame (+X = the character's left, +Z forward). */
+/**
+ * The body half of the rig: bind skeleton measurements in the actor's local frame (+X = the character's left, +Z forward).
+ * @example
+ * ```ts
+ * import { calibrateGripSocket, gripUnit, type TwoHandGripBodyRig } from "@aura3d/engine/game";
+ *
+ * const body: TwoHandGripBodyRig = {
+ *   chestBind: [0, 0.4, 0], hipsBind: [0, 0.94, 0],
+ *   shoulderR: [-0.2, 0.15, 0], shoulderL: [0.2, 0.15, 0],
+ *   palmR: [-0.16, -0.3, 0.06], palmL: [0.16, -0.3, 0.06],
+ *   bindDirUA: gripUnit([-0.05, -0.25, 0.01]), bindDirUAL: gripUnit([0.05, -0.25, 0.01]),
+ *   bindDirFA: gripUnit([-0.16, -0.3, 0.06]), bindDirFAL: gripUnit([0.16, -0.3, 0.06]),
+ *   upperArm: 0.26, foreHand: 0.34, poleL: gripUnit([0.2, -1, 0.35])
+ * };
+ * console.log(calibrateGripSocket(body, { K: [-0.08, 0.58, 0.4], D: gripUnit([0.2, 0.5, -0.84]), phi: 0.2, pole: gripUnit([-0.3, -1, -0.3]) }));
+ * ```
+ */
 export interface TwoHandGripBodyRig {
   /** Chest bone position at bind (hip shifts add onto it). */
   readonly chestBind: GripVec3;
@@ -181,6 +364,7 @@ export interface TwoHandGripBodyRig {
   readonly hipsBind: GripVec3;
   /** Elbow hint for the top arm (hangs down and slightly back). */
   readonly poleL: GripVec3;
+  /** This skeleton's bone names. Default {@link DEFAULT_GRIP_BONE_NAMES}. */
   readonly boneNames?: TwoHandGripBoneNames;
 }
 
@@ -199,50 +383,82 @@ export interface TwoHandGripRig extends TwoHandGripBodyRig {
 
 /** One pose target: the grip point, the object's direction, chest yaw, hip shift and the elbow hint of the bottom arm. */
 export interface TwoHandGripTarget {
+  /** Where the bottom hand grips: the object's grip point, in the actor's local frame (metres). */
   readonly K: GripVec3;
+  /** Unit direction the object should point, from the grip point toward its far end. */
   readonly D: GripVec3;
+  /** Chest yaw about +Y in radians. A positive angle turns the chest's +X toward -Z. */
   readonly phi: number;
+  /** Offset in metres added to the bind positions of the hips and chest (a stride or weight shift). `[0, 0, 0]` for none. */
   readonly hip: GripVec3;
+  /** Elbow hint for the bottom arm: the direction its elbow bulges toward before the orbit search adjusts it. */
   readonly pole: GripVec3;
 }
 
+/**
+ * The `tau`, `tauL` and `gamma` of the previous frame's {@link TwoHandGripPose}, so the twists unwrap
+ * continuously and the elbow stays near where it was. Leave it empty for the first frame.
+ */
 export interface TwoHandGripPrev {
   readonly tau?: number;
   readonly tauL?: number;
   readonly gamma?: number;
 }
 
+/**
+ * One bone's local transform from the solver: `rotation` is an `[x, y, z, w]` quaternion relative to the parent
+ * bone, and `position` (set for the hips only) is the bone's local translation.
+ */
 export interface TwoHandGripBone {
   position?: GripVec3;
   rotation?: GripQuat;
 }
 
+/**
+ * A solved pose from {@link solveTwoHandGrip}: the bone transforms to apply, where the object sits, and the
+ * joint positions for debugging or measuring. Positions are in the actor's local frame, in metres.
+ */
 export interface TwoHandGripPose {
-  /** Bone transforms keyed by the rig's bone names; feed them to `poseBonesForEngine`. */
+  /**
+   * Bone transforms keyed by the rig's bone names; convert them with `twoHandGripBonesForEngine` before handing them to the engine.
+   */
   readonly bones: Readonly<Record<string, TwoHandGripBone>>;
+  /** Forearm twist of the bottom arm in radians. Pass it back as `prev.tau` on the next frame. */
   readonly tau: number;
+  /** Forearm twist of the top arm in radians. Pass it back as `prev.tauL`. */
   readonly tauL: number;
+  /** Elbow orbit angle of the bottom arm in radians. Pass it back as `prev.gamma`. */
   readonly gamma: number;
+  /** Rotation of the bottom forearm in the actor frame. */
   readonly qFa: GripQuat;
   /** Object orientation in the actor frame (forearm rotation times the socket): its +X is `objectDir`. */
   readonly objectRot: GripQuat;
+  /** Unit direction the object actually points. It tracks the requested `D` closely but is not forced onto it. */
   readonly objectDir: GripVec3;
   /** The bottom palm (the object's grip point), the top palm and the top hand's target. */
   readonly palm: GripVec3;
   readonly palmL: GripVec3;
   readonly targetL: GripVec3;
+  /** Elbow of the bottom arm. */
   readonly elbow: GripVec3;
+  /** Elbow of the top arm. */
   readonly elbowL: GripVec3;
+  /** Chest bone position after the hip shift. */
   readonly chest: GripVec3;
+  /** Shoulder of the bottom arm. */
   readonly shoulder: GripVec3;
+  /** Shoulder of the top arm. */
   readonly shoulderL: GripVec3;
+  /** The point `sweetSpot` along the object from the bottom palm: where a bat or racket should meet the ball. */
   readonly sweetPoint: GripVec3;
+  /** The far end of the object: `objectLength` along it from the bottom palm. */
   readonly tipPoint: GripVec3;
   /** Elbow flexion in radians (0 = straight). */
   readonly flexR: number;
   readonly flexL: number;
 }
 
+/** Per-pose options for {@link solveTwoHandGrip}. */
 export interface SolveTwoHandGripOptions {
   /** 0 to 1: the top hand lets go and relaxes toward its rest position (follow-through of a one-handed finish). Default 0. */
   readonly release?: number;
@@ -254,7 +470,22 @@ const flexOf = (sh: GripVec3, el: GripVec3, hand: GripVec3): number => {
   return Math.acos(clamp(ua[0] * fa[0] + ua[1] * fa[1] + ua[2] * fa[2], -1, 1));
 };
 
-/** Where the relaxed top hand hangs (actor frame), relative to its shoulder: down the arm, slightly forward. */
+/**
+ * Where the relaxed top hand hangs (actor frame), relative to its shoulder: down the arm, slightly forward.
+ * The point is 85% of the full arm length below the shoulder, 0.04 to the side and 0.1 forward.
+ * @example
+ * ```ts
+ * import { relaxedTopHand, type TwoHandGripBodyRig } from "@aura3d/engine/game";
+ *
+ * function restingHand(body: TwoHandGripBodyRig): [number, number, number] {
+ *   const shoulderL: [number, number, number] = [
+ *     body.chestBind[0] + body.shoulderL[0], body.chestBind[1] + body.shoulderL[1], body.chestBind[2] + body.shoulderL[2]
+ *   ];
+ *   return relaxedTopHand(body, shoulderL);
+ * }
+ * console.log(restingHand);
+ * ```
+ */
 export function relaxedTopHand(rig: TwoHandGripBodyRig, shoulderL: GripVec3): GripVec3 {
   const reach = (rig.upperArm + rig.foreHand) * 0.85;
   return [shoulderL[0] + 0.04, shoulderL[1] - reach, shoulderL[2] + 0.1];
@@ -263,6 +494,18 @@ export function relaxedTopHand(rig: TwoHandGripBodyRig, shoulderL: GripVec3): Gr
 /**
  * Calibrate the object socket from a stance: the rotation that puts the object's axis along `stanceDir` while the bottom hand holds `stanceK`
  * with the given elbow hint, and the forearm-to-axis cosine the elbow orbit then holds for every other pose.
+ * Run it once per body and held object, at load time, with the stance in which the object was fitted to the hand.
+ * @example
+ * ```ts
+ * import { calibrateGripSocket, gripUnit, type TwoHandGripBodyRig, type TwoHandGripRig } from "@aura3d/engine/game";
+ *
+ * function batRig(body: TwoHandGripBodyRig): TwoHandGripRig {
+ *   const stance = { K: [-0.08, 0.58, 0.4] as [number, number, number], D: gripUnit([0.2, 0.5, -0.84]), phi: 0.2, pole: gripUnit([-0.3, -1, -0.3]) };
+ *   const socket = calibrateGripSocket(body, stance);
+ *   return { ...body, ...socket, gripSpread: 0.09, objectLength: 0.85, sweetSpot: 0.6 };
+ * }
+ * console.log(batRig);
+ * ```
  */
 export function calibrateGripSocket(
   body: TwoHandGripBodyRig,
@@ -282,6 +525,21 @@ export function calibrateGripSocket(
  * Solve one pose. The bottom hand IKs onto `K`; the elbow is swung round its circle of solutions until the forearm sits at the grip's
  * fixed angle to the wanted object direction `D` (preferring the elbow nearest the previous frame's, `prev.gamma`); a forearm twist rolls
  * the socketed object onto `D`; the top hand then IKs onto the point `gripSpread` up the object's real axis and rolls onto it the same way.
+ * Stateless: pass the previous pose's `tau`, `tauL` and `gamma` as `prev` for continuity, or use
+ * {@link createTwoHandGrip}, which keeps them. Each call tries 96 elbow positions.
+ * @example
+ * ```ts
+ * import { gripUnit, solveTwoHandGrip, type TwoHandGripRig } from "@aura3d/engine/game";
+ *
+ * function stancePose(rig: TwoHandGripRig) {
+ *   const pose = solveTwoHandGrip(rig, {
+ *     K: [-0.08, 0.58, 0.4], D: gripUnit([0.2, 0.5, -0.84]), phi: 0.2, hip: [0, 0, 0], pole: gripUnit([-0.3, -1, -0.3])
+ *   });
+ *   console.log(pose.palm, pose.objectDir, pose.tipPoint); // both palms are on the handle; the object points along D
+ *   return pose;
+ * }
+ * console.log(stancePose);
+ * ```
  */
 export function solveTwoHandGrip(rig: TwoHandGripRig, target: TwoHandGripTarget, prev: TwoHandGripPrev = {}, options: SolveTwoHandGripOptions = {}): TwoHandGripPose {
   const { K, D, phi, hip, pole: poleR } = target;
@@ -377,7 +635,22 @@ export function solveTwoHandGrip(rig: TwoHandGripRig, target: TwoHandGripTarget,
   };
 }
 
-/** The same grip for the mirror-image stance (left-handed batter, golfer, hitter): x is flipped and the two arms swap roles. */
+/**
+ * The same grip for the mirror-image stance (left-handed batter, golfer, hitter): x is flipped and the two arms swap roles.
+ * Mirror the body first, then calibrate the socket for the mirrored stance; the returned rig's `boneNames` have
+ * the two arms swapped so the "bottom hand" drives the left arm.
+ * @example
+ * ```ts
+ * import { calibrateGripSocket, gripUnit, mirrorTwoHandGripBodyRig, type TwoHandGripBodyRig } from "@aura3d/engine/game";
+ *
+ * function leftHandedSocket(body: TwoHandGripBodyRig) {
+ *   const lefty = mirrorTwoHandGripBodyRig(body);
+ *   // The stance is mirrored too: x is flipped and the chest yaw changes sign.
+ *   return calibrateGripSocket(lefty, { K: [0.08, 0.58, 0.4], D: gripUnit([-0.2, 0.5, -0.84]), phi: -0.2, pole: gripUnit([0.3, -1, -0.3]) });
+ * }
+ * console.log(leftHandedSocket);
+ * ```
+ */
 export function mirrorTwoHandGripBodyRig(rig: TwoHandGripBodyRig): TwoHandGripBodyRig {
   const m = (v: GripVec3): GripVec3 => [-v[0], v[1], v[2]];
   const n = rig.boneNames ?? DEFAULT_GRIP_BONE_NAMES;
@@ -403,7 +676,21 @@ export function mirrorTwoHandGripBodyRig(rig: TwoHandGripBodyRig): TwoHandGripBo
   };
 }
 
-/** The engine's animation pose reads `{x,y,z}` and `{x,y,z,w}` objects: tuple arrays would leave every bone untouched. */
+/**
+ * The engine's animation pose reads `{x,y,z}` and `{x,y,z,w}` objects: tuple arrays would leave every bone untouched.
+ * Returns a new record; bones keep their names, and a missing `position` or `rotation` stays missing.
+ * @example
+ * ```ts
+ * import { twoHandGripBonesForEngine, type TwoHandGripPose } from "@aura3d/engine/game";
+ *
+ * function enginePose(pose: TwoHandGripPose) {
+ *   const bones = twoHandGripBonesForEngine(pose.bones);
+ *   console.log(bones.Chest?.rotation); // { x, y, z, w }
+ *   return bones;
+ * }
+ * console.log(enginePose);
+ * ```
+ */
 export function twoHandGripBonesForEngine(
   bones: Readonly<Record<string, { position?: readonly number[]; rotation?: readonly number[] }>>
 ): Record<string, { position?: { x: number; y: number; z: number }; rotation?: { x: number; y: number; z: number; w: number } }> {
@@ -417,6 +704,10 @@ export function twoHandGripBonesForEngine(
   return out;
 }
 
+/**
+ * The continuity values a {@link TwoHandGrip} carries between steps, with the last pose. `steps` counts `step`
+ * calls since creation or `reset`; `pose` is `null` before the first step.
+ */
 export interface TwoHandGripState {
   readonly tau: number;
   readonly tauL: number;
@@ -426,15 +717,37 @@ export interface TwoHandGripState {
   readonly pose: TwoHandGripPose | null;
 }
 
+/** A stateful grip solver made by {@link createTwoHandGrip}. */
 export interface TwoHandGrip {
+  /** The rig this solver was created with. */
   readonly rig: TwoHandGripRig;
   /** Solve one fixed step, carrying the elbow and twist continuity between steps. `release` (0 to 1) lets the top hand go. */
   step(target: TwoHandGripTarget, release?: number): TwoHandGripPose;
+  /** The carried twist and elbow angles, the last `release`, the step count and the last pose. */
   state(): TwoHandGripState;
   /** Forget the continuity (a new swing from the stance). */
   reset(): void;
 }
 
+/**
+ * Stateful wrapper around {@link solveTwoHandGrip}: it feeds each step's twist and elbow angles into the next,
+ * so consecutive poses stay continuous. Call `step` once per fixed simulation step, apply the returned bones
+ * (through {@link twoHandGripBonesForEngine}) and place the held object at `pose.palm` with `pose.objectRot`.
+ * Call `reset` when a new swing starts from the stance.
+ * @example
+ * ```ts
+ * import { createTwoHandGrip, twoHandGripBonesForEngine, type TwoHandGripRig, type TwoHandGripTarget } from "@aura3d/engine/game";
+ *
+ * function swingDriver(rig: TwoHandGripRig) {
+ *   const grip = createTwoHandGrip(rig);
+ *   return (target: TwoHandGripTarget, followThrough: number) => {
+ *     const pose = grip.step(target, followThrough); // followThrough 0..1 lets the top hand go
+ *     return { bones: twoHandGripBonesForEngine(pose.bones), objectPosition: pose.palm, objectRotation: pose.objectRot };
+ *   };
+ * }
+ * console.log(swingDriver);
+ * ```
+ */
 export function createTwoHandGrip(rig: TwoHandGripRig): TwoHandGrip {
   let tau = 0;
   let tauL = 0;
@@ -465,7 +778,18 @@ export function createTwoHandGrip(rig: TwoHandGripRig): TwoHandGrip {
   };
 }
 
-/** Where the drawn palm centres: the mean of the hand's skinned vertices (a flat xyz array or a list of points). Use it so grip is measured against what the screen shows. */
+/**
+ * Where the drawn palm centres: the mean of the hand's skinned vertices (a flat xyz array or a list of points). Use it so grip is measured against what the screen shows.
+ * Returns `[0, 0, 0]` for an empty input.
+ * @example
+ * ```ts
+ * import { handCentroid } from "@aura3d/engine/game";
+ *
+ * const skinnedHand = new Float32Array([0.1, 1.0, 0.2, 0.12, 1.02, 0.22, 0.14, 0.98, 0.18]); // xyz, xyz, xyz
+ * const palm = handCentroid(skinnedHand); // about [0.12, 1.0, 0.2]
+ * console.log(palm);
+ * ```
+ */
 export function handCentroid(vertices: ArrayLike<number> | ReadonlyArray<readonly [number, number, number]>): GripVec3 {
   const flat = vertices.length > 0 && typeof (vertices as ArrayLike<unknown>)[0] === "number";
   let x = 0;
@@ -491,6 +815,10 @@ export function handCentroid(vertices: ArrayLike<number> | ReadonlyArray<readonl
   return n === 0 ? [0, 0, 0] : [x / n, y / n, z / n];
 }
 
+/**
+ * One recorded frame for {@link measureGrip}: where the object's grip point and axis are, and where the two
+ * palms were drawn. All positions are in one common frame, in metres.
+ */
 export interface GripSample {
   /** Label used to group samples ("stance", "load", "swing", "follow-through"). */
   readonly phase?: string;
@@ -503,6 +831,7 @@ export interface GripSample {
   readonly topPalm: readonly [number, number, number];
 }
 
+/** The largest palm-to-object distances {@link measureGrip} accepts, in metres. */
 export interface GripLimits {
   /** Bottom palm to the grip point. Default 0.06 m. */
   readonly knobToBottomPalm: number;
@@ -514,22 +843,36 @@ export interface GripLimits {
   readonly tail: number;
 }
 
+/**
+ * Limits {@link measureGrip} uses unless overridden: 0.06 m for both palms, loosened to 0.08 m during the
+ * `"follow-through"` phase.
+ */
 export const DEFAULT_GRIP_LIMITS: GripLimits = { knobToBottomPalm: 0.06, topPalmToAxis: 0.06, tailPhases: ["follow-through"], tail: 0.08 };
 
+/** Grip distances for the samples of one phase label, in metres. Samples without a phase are grouped as `"all"`. */
 export interface GripPhaseReport {
   readonly phase: string;
   readonly samples: number;
+  /** Largest distance from the bottom palm to the grip point. */
   readonly knobToBottomPalmMax: number;
+  /** 95th percentile of the bottom-palm distance. */
   readonly knobToBottomPalmP95: number;
+  /** Largest perpendicular distance from the top palm to the object's axis. */
   readonly topPalmToAxisMax: number;
+  /** 95th percentile of the top-palm distance. */
   readonly topPalmToAxisP95: number;
   /** Top palm distance along the axis from the knob (should sit about `gripSpread`, inside the handle). */
   readonly topAlongMin: number;
   readonly topAlongMax: number;
+  /** The limit shown for this phase: `tail` for a tail phase, otherwise the larger of the two palm limits. */
   readonly limit: number;
   readonly ok: boolean;
 }
 
+/**
+ * Result of {@link measureGrip}: one entry per phase, the worst distances overall (NaN with no samples), and
+ * one readable line per limit exceeded in `failures`. `ok` is true when `failures` is empty.
+ */
 export interface GripReport {
   readonly samples: number;
   readonly phases: readonly GripPhaseReport[];
@@ -541,7 +884,20 @@ export interface GripReport {
 
 const p95 = (xs: number[]): number => (xs.length === 0 ? Number.NaN : [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * 0.95))]!);
 
-/** Per-phase grip numbers for a recorded plate appearance, round of golf, tennis point or sword exchange: palms against the object's axis. */
+/**
+ * Per-phase grip numbers for a recorded plate appearance, round of golf, tennis point or sword exchange: palms against the object's axis.
+ * An empty input fails with "no grip samples". Pass `limits` to override any of {@link DEFAULT_GRIP_LIMITS}.
+ * @example
+ * ```ts
+ * import { measureGrip, type GripSample } from "@aura3d/engine/game";
+ *
+ * const samples: GripSample[] = [
+ *   { phase: "swing", knob: [0, 1, 0], axis: [0, 1, 0], bottomPalm: [0, 1.01, 0], topPalm: [0.1, 1.1, 0] }
+ * ];
+ * const report = measureGrip(samples);
+ * console.log(report.ok, report.failures); // false, ["swing: top palm 0.100 m from the object axis > 0.06 m"]
+ * ```
+ */
 export function measureGrip(samples: readonly GripSample[], limits: Partial<GripLimits> = {}): GripReport {
   const lim: GripLimits = { ...DEFAULT_GRIP_LIMITS, ...limits };
   const groups = new Map<string, { k: number[]; a: number[]; along: number[] }>();

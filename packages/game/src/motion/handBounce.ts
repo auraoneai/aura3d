@@ -1,7 +1,9 @@
 import { resolveBone } from "./boneAttach";
 
+/** A world-space point as an `[x, y, z]` tuple in metres, used throughout the hand-bounce (dribble) helpers. */
 export type HandBounceVec3 = readonly [number, number, number];
 
+/** The timing and palm heights of one dribble profile (standing or running). Heights are metres above the floor. */
 export interface HandBounceGait {
   /** Seconds per bounce. */
   readonly period: number;
@@ -11,6 +13,10 @@ export interface HandBounceGait {
   readonly palmPush: number;
 }
 
+/**
+ * Options for {@link createHandBounce}, {@link resolveHandBounceConfig} and {@link measureHandBall}. Every field
+ * is optional; the defaults describe a basketball dribbled by an adult-sized character, in metres and seconds.
+ */
 export interface HandBounceOptions {
   /** Which hand bounces the ball. Mirrors the overlay's bone roles. Default "right". */
   readonly hand?: "left" | "right";
@@ -32,6 +38,7 @@ export interface HandBounceOptions {
   readonly maxOffset?: number;
   /** Running only: the ball lands ahead of the hand along the direction of travel by `speed * leadGain`, at most `leadMax`. Defaults 0.02 s and 0.10 m. */
   readonly leadGain?: number;
+  /** Upper limit of the running lead in metres. Default 0.10. */
   readonly leadMax?: number;
   /** Skeleton bone names; the overlay then names the bones that actually exist. */
   readonly boneNames?: readonly string[];
@@ -39,6 +46,10 @@ export interface HandBounceOptions {
   readonly phases?: Partial<HandBouncePhases>;
 }
 
+/**
+ * Where the landmarks of one bounce fall, as fractions of the cycle from 0 (palm meets ball at the top) to 1.
+ * They must increase in the order `rideEnd`, `palmTurn`, `floorAt`, `catchFrom`.
+ */
 export interface HandBouncePhases {
   /** Palm and ball ride together down to here. Default 0.35. */
   readonly rideEnd: number;
@@ -50,6 +61,11 @@ export interface HandBouncePhases {
   readonly catchFrom: number;
 }
 
+/**
+ * A {@link HandBounceOptions} with every default filled in, plus the derived `floorBallY`. Returned by
+ * {@link resolveHandBounceConfig} and exposed as `HandBounce.config`; the pure cycle functions take it as their
+ * first argument.
+ */
 export interface HandBounceConfig {
   readonly hand: "left" | "right";
   readonly ballRadius: number;
@@ -67,6 +83,7 @@ export interface HandBounceConfig {
   readonly floorBallY: number;
 }
 
+/** Palm height, ball height and body effort at one phase of the bounce, from {@link handBounceCycle}. */
 export interface HandBounceCycle {
   /** Palm target height (world Y). */
   readonly palmY: number;
@@ -79,6 +96,19 @@ export interface HandBounceCycle {
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const smoothstep = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
+/**
+ * Fills in the defaults of a {@link HandBounceOptions} and returns the config the pure cycle functions take.
+ * Partial `standing`, `running` and `phases` objects are merged over their defaults. `boneNames` is not part of
+ * the config; only {@link createHandBounce} uses it.
+ * @example
+ * ```ts
+ * import { resolveHandBounceConfig } from "@aura3d/engine/game";
+ *
+ * const config = resolveHandBounceConfig({ hand: "left", ballRadius: 0.12, standing: { period: 0.5 } });
+ * console.log(config.floorBallY); // 0.12: ball centre height when it touches the floor
+ * console.log(config.standing); // { period: 0.5, palmTop: 1.02, palmPush: 0.5 }
+ * ```
+ */
 export function resolveHandBounceConfig(options: HandBounceOptions = {}): HandBounceConfig {
   const ballRadius = options.ballRadius ?? 0.13;
   const floorY = options.floorY ?? 0;
@@ -99,7 +129,20 @@ export function resolveHandBounceConfig(options: HandBounceOptions = {}): HandBo
   };
 }
 
-/** Palm height, ball height and body effort for phase `t` (0..1). `shoulderY` is the live world Y of the dribbling shoulder. */
+/**
+ * Palm height, ball height and body effort for phase `t` (0..1). `shoulderY` is the live world Y of the dribbling shoulder.
+ * `moving` selects the running profile. The palm never rises within 0.3 m of the shoulder and never goes lower
+ * than `armReach` below it, so a tall shoulder keeps the hand high.
+ * @example
+ * ```ts
+ * import { handBounceCycle, resolveHandBounceConfig } from "@aura3d/engine/game";
+ *
+ * const config = resolveHandBounceConfig();
+ * const meet = handBounceCycle(config, 0, 1.4); // { palmY: 1.02, ballY: 0.93, effort: 0 }
+ * const floor = handBounceCycle(config, config.phases.floorAt, 1.4); // ballY 0.13: the ball is on the floor
+ * console.log(meet.palmY, floor.ballY, floor.effort);
+ * ```
+ */
 export function handBounceCycle(config: HandBounceConfig, t: number, shoulderY: number, moving = false): HandBounceCycle {
   const gait = moving ? config.running : config.standing;
   const { rideEnd, palmTurn, floorAt } = config.phases;
@@ -132,6 +175,16 @@ export function handBounceCycle(config: HandBounceConfig, t: number, shoulderY: 
  * cannot leave a hand that could not follow its target); `releaseY` is the ball height when it leaves the palm and `catchY`
  * the height of the palm that receives it. In the air the ball falls to the floor and rebounds, so the bounce point is always
  * `config.floorBallY`.
+ * @example
+ * ```ts
+ * import { handBounceBallY, resolveHandBounceConfig } from "@aura3d/engine/game";
+ *
+ * const config = resolveHandBounceConfig();
+ * const renderedPalmY = 0.9;
+ * const riding = handBounceBallY(config, 0.1, renderedPalmY, 0.41, 0.93); // 0.81: the palm height minus ballGap
+ * const bounce = handBounceBallY(config, config.phases.floorAt, renderedPalmY, 0.41, 0.93); // 0.13: on the floor
+ * console.log(riding, bounce);
+ * ```
  */
 export function handBounceBallY(config: HandBounceConfig, t: number, palmY: number, releaseY: number, catchY: number): number {
   const { rideEnd, floorAt, catchFrom } = config.phases;
@@ -149,6 +202,17 @@ export function handBounceBallY(config: HandBounceConfig, t: number, palmY: numb
  * 1 while the palm is on the ball (riding down, and the catch at the top), 0 while the ball is free in the air. Anything that
  * offsets the ball from the palm (stride lead, outward nudge) is scaled by `1 - weight`, so the ball is glued to the palm at the
  * contact points however fast the handler runs.
+ * `phase` may be any number; it is wrapped into 0..1.
+ * @example
+ * ```ts
+ * import { handBounceContactWeight, resolveHandBounceConfig } from "@aura3d/engine/game";
+ *
+ * const config = resolveHandBounceConfig();
+ * const onPalm = handBounceContactWeight(config, 0.1); // 1
+ * const inAir = handBounceContactWeight(config, config.phases.floorAt); // 0
+ * const ikWeight = handBounceContactWeight(config, 0.95); // 1 again: the catch
+ * console.log(onPalm, inAir, ikWeight);
+ * ```
  */
 export function handBounceContactWeight(config: HandBounceConfig, phase: number): number {
   const { rideEnd, floorAt, catchFrom } = config.phases;
@@ -163,6 +227,17 @@ export function handBounceContactWeight(config: HandBounceConfig, phase: number)
  * Horizontal ball position: directly under the palm. While the ball is in the air a runner's ball lands a little ahead of the
  * hand, only along the direction of travel and at most `leadMax`; a stationary handler gets no lead. The result is never more
  * than `maxOffset` from the palm.
+ * @example
+ * ```ts
+ * import { handBounceBallXZ, resolveHandBounceConfig } from "@aura3d/engine/game";
+ *
+ * const config = resolveHandBounceConfig();
+ * const palm: [number, number, number] = [0.3, 0.9, 0.2];
+ * const runner = { x: 0, z: 0, vx: 0, vz: 4 }; // running at 4 m/s along +Z
+ * const inAir = handBounceBallXZ(config, palm, runner, config.phases.floorAt); // { x: 0.3, z: 0.28 }: 8 cm ahead
+ * const onPalm = handBounceBallXZ(config, palm, runner, 0.1); // { x: 0.3, z: 0.2 }: under the palm
+ * console.log(inAir, onPalm);
+ * ```
  */
 export function handBounceBallXZ(
   config: HandBounceConfig,
@@ -184,7 +259,19 @@ export function handBounceBallXZ(
   return { x: palm[0] + lx * k, z: palm[2] + lz * k };
 }
 
-/** Clamp a palm target into the arm's reach sphere around the shoulder (a target the arm cannot reach makes the hand miss the ball). */
+/**
+ * Clamp a palm target into the arm's reach sphere around the shoulder (a target the arm cannot reach makes the hand miss the ball).
+ * Returns a new tuple: the target itself when it is in reach, otherwise the point on the reach sphere toward it.
+ * @example
+ * ```ts
+ * import { clampPalmReach } from "@aura3d/engine/game";
+ *
+ * const shoulder: [number, number, number] = [0, 1.4, 0];
+ * const wanted: [number, number, number] = [0, 0.4, 0]; // 1 m below the shoulder
+ * const reachable = clampPalmReach(shoulder, wanted, 0.55); // [0, 0.85, 0]
+ * console.log(reachable);
+ * ```
+ */
 export function clampPalmReach(shoulder: HandBounceVec3, target: HandBounceVec3, reach: number): [number, number, number] {
   const dx = target[0] - shoulder[0];
   const dy = target[1] - shoulder[1];
@@ -195,7 +282,18 @@ export function clampPalmReach(shoulder: HandBounceVec3, target: HandBounceVec3,
   return [shoulder[0] + dx * k, shoulder[1] + dy * k, shoulder[2] + dz * k];
 }
 
-/** Upper-body pitch angles (radians, forward positive) for a handler bouncing the ball: stationary handlers crouch into the push, runners bend at the waist. */
+/**
+ * Upper-body pitch angles (radians, forward positive) for a handler bouncing the ball: stationary handlers crouch into the push, runners bend at the waist.
+ * `effort` is 0..1 (see `HandBounceCycle.effort`); `leanScale` scales the spine and chest (and, when moving, the head).
+ * @example
+ * ```ts
+ * import { handBounceOverlayAngles } from "@aura3d/engine/game";
+ *
+ * const standing = handBounceOverlayAngles(1, false); // { spine: 0.85, chest: 0.6, head: -0.22 }
+ * const running = handBounceOverlayAngles(0, true, 0.5); // half the default waist bend
+ * console.log(standing.spine, running.spine);
+ * ```
+ */
 export function handBounceOverlayAngles(effort: number, moving: boolean, leanScale = 1): { spine: number; chest: number; head: number } {
   if (moving) {
     const lean = (1.28 + 0.77 * effort) * leanScale;
@@ -204,44 +302,68 @@ export function handBounceOverlayAngles(effort: number, moving: boolean, leanSca
   return { spine: (0.3 + 0.55 * effort) * leanScale, chest: (0.2 + 0.4 * effort) * leanScale, head: -0.22 };
 }
 
+/** The extra rotation {@link HandBounceOverlay} asks for on one upper-body bone. */
 export interface HandBounceOverlayBone {
   /** Pitch about the actor's local X (radians, positive bends forward over the ball). */
   readonly pitch: number;
 }
 
+/**
+ * How the upper body should bend over the ball this frame, from `HandBounce.overlay`. It names bones and angles
+ * only; applying them to the rig is up to the game.
+ */
 export interface HandBounceOverlay {
   /** "overlay" for a runner (apply on top of the locomotion clip), "pose" for a stationary handler (replace the pose). */
   readonly mode: "overlay" | "pose";
   /** Upper-body bones only. Leg, hip and foot bones are never named, so the clip keeps owning the stride. */
   readonly bones: Readonly<Record<string, HandBounceOverlayBone>>;
+  /** 0 to 1: how hard the body is working into the push this frame. */
   readonly effort: number;
   /** Bone names for the dribbling arm (resolved against `boneNames` when given) for the game's arm solver. */
   readonly arm: { readonly upper: string; readonly forearm: string };
 }
 
+/**
+ * What `HandBounce.step` needs each fixed step: the handler's speed and position, the live shoulder height and,
+ * when the rig is live, the rendered palm.
+ */
 export interface HandBounceInput {
   /** Horizontal speed in m/s or an explicit flag. */
   readonly moving?: boolean;
+  /** Horizontal speed in m/s. Above `runSpeed` the running profile applies. Ignored when `moving` is set. */
   readonly speed?: number;
   /** World Y of the dribbling shoulder (live from the rig). */
   readonly shoulderY: number;
   /** The palm as rendered this frame, if the rig is live; the ball rides it. Without it the cycle's palm height is used. */
   readonly palm?: HandBounceVec3;
+  /** The handler's world position (`x`, `z`) and velocity (`vx`, `vz`, m/s) on the ground plane. */
   readonly holder: { readonly x: number; readonly z: number; readonly vx: number; readonly vz: number };
   /** Dead ball (check, inbound): phase is held at the meet and the ball sits in the palm. */
   readonly hold?: boolean;
 }
 
+/** Where the ball is after one `HandBounce.step` or `place`, with the phase data that produced it. */
 export interface HandBounceFrame {
+  /** Position in the bounce cycle, 0 to 1 (0 is the palm meeting the ball at the top). */
   readonly phase: number;
+  /** True when the running profile was used. */
   readonly moving: boolean;
+  /** 1 while the palm is on the ball, 0 while the ball is in the air (see {@link handBounceContactWeight}). */
   readonly contact: number;
+  /** 0 to 1: how hard the body works into the push. */
   readonly effort: number;
+  /** World Y of the palm: the rendered palm when one was passed, otherwise the cycle's target. */
   readonly palmY: number;
+  /** Ball centre in world space. A fresh array each call. */
   readonly ball: [number, number, number];
+  /** True on the steps where the ball centre is within 0.02 m of its floor height: the moment for a bounce sound. */
   readonly floorContact: boolean;
 }
 
+/**
+ * A snapshot of the dribble from `HandBounce.state`: the fields of {@link HandBounceFrame} plus `releaseY` (ball
+ * height when it last left the palm) and `active` (false before the first step and after `release` or `reset`).
+ */
 export interface HandBounceState {
   readonly phase: number;
   readonly moving: boolean;
@@ -254,7 +376,9 @@ export interface HandBounceState {
   readonly active: boolean;
 }
 
+/** The ball as it leaves the hand, from `HandBounce.release`. */
 export interface HandBounceRelease {
+  /** Ball centre in world space at the moment of release. */
   readonly position: [number, number, number];
   /** Finite-difference velocity of the ball at the hand: hand it to the pass or shot so the ball leaves without a pop. */
   readonly velocity: [number, number, number];
@@ -265,10 +389,16 @@ export interface HandBouncePlaceInput {
   readonly holder: { readonly x: number; readonly z: number; readonly vx: number; readonly vz: number };
 }
 
+/**
+ * A stateful dribble made by {@link createHandBounce}: it advances the bounce phase each fixed step and says
+ * where the ball is.
+ */
 export interface HandBounce {
+  /** The resolved options this dribble runs on. */
   readonly config: HandBounceConfig;
   /** Advance one fixed step (dt > 0, no wall clock) and place the ball. */
   step(dt: number, input: HandBounceInput): HandBounceFrame;
+  /** Current phase, ball position and flags, without advancing anything. */
   state(): HandBounceState;
   /**
    * Re-place the ball for the CURRENT phase from a fresher palm without advancing the cycle. Call it after the rig has been
@@ -281,11 +411,32 @@ export interface HandBounce {
   release(): HandBounceRelease;
   /** Take a loose ball: the cycle resumes at the catch so the palm receives the ball where it is. */
   pickup(ball: HandBounceVec3): void;
+  /** Return to phase 0 with the ball at the origin on the floor, inactive, for a new possession. */
   reset(): void;
 }
 
 const SIDE_PREFIX = { left: "left", right: "right" } as const;
 
+/**
+ * A dribble: one hand bounces a ball off the floor in time, with a standing and a running profile. Each `step`
+ * advances the cycle by a fixed `dt` (no wall clock, so replays match) and returns the ball position; pass the
+ * rendered palm so the ball stays under the hand that is drawn. It computes positions and bend angles only:
+ * moving the ball node and posing the arm are up to the game. `step` throws when `dt` is not positive.
+ * @example
+ * ```ts
+ * import { createHandBounce } from "@aura3d/engine/game";
+ *
+ * const dribble = createHandBounce({ hand: "right" });
+ * const handler = { x: 0, z: 0, vx: 0, vz: 0 };
+ * function fixedStep(dt: number, shoulderY: number): void {
+ *   const frame = dribble.step(dt, { shoulderY, holder: handler, speed: Math.hypot(handler.vx, handler.vz) });
+ *   console.log(frame.ball, frame.floorContact); // move the ball node here; play the bounce on floorContact
+ *   const body = dribble.overlay();
+ *   console.log(body.mode, body.bones); // spine, chest and head pitch to apply to the rig
+ * }
+ * fixedStep(1 / 60, 1.05);
+ * ```
+ */
 export function createHandBounce(options: HandBounceOptions = {}): HandBounce {
   const config = resolveHandBounceConfig(options);
   const side = SIDE_PREFIX[config.hand];
@@ -391,7 +542,12 @@ export function createHandBounce(options: HandBounceOptions = {}): HandBounce {
   };
 }
 
+/**
+ * One recorded frame of a dribble for {@link measureHandBall}: the phase and the world positions of the palm
+ * and the ball centre as drawn.
+ */
 export interface HandBounceSample {
+  /** Bounce phase of the frame, as reported by `HandBounceFrame.phase`. */
   readonly phase: number;
   /** True for a running handler: the running limits apply to the sample. */
   readonly moving?: boolean;
@@ -401,7 +557,9 @@ export interface HandBounceSample {
   readonly dribbling?: boolean;
 }
 
+/** Distances measured over a recorded dribble by {@link measureHandBall}, in metres. */
 export interface HandBounceReport {
+  /** Samples counted (those not marked `dribbling: false`). */
   readonly samples: number;
   /** Max palm-to-ball-centre distance at the meet and the catch (m). */
   readonly meetMax: number;
@@ -417,10 +575,16 @@ export interface HandBounceReport {
   readonly maxDistance: number;
   /** Max horizontal palm-to-ball distance over every dribble sample. */
   readonly maxXZ: number;
+  /** Samples in which the ball was at the floor. */
   readonly floorSamples: number;
+  /** Samples at the meet and the catch (phase below 0.04 or just past `catchFrom`). */
   readonly meetSamples: number;
 }
 
+/**
+ * The largest distances {@link measureHandBall} accepts, in metres. See {@link DEFAULT_HAND_BOUNCE_LIMITS} and
+ * {@link RUNNING_HAND_BOUNCE_LIMITS}.
+ */
 export interface HandBounceLimits {
   /** Palm to ball centre at the meet and the catch: the ball surface touches the palm (ball radius + 0.05 m by default). */
   readonly meet: number;
@@ -430,9 +594,11 @@ export interface HandBounceLimits {
   readonly floorXZ: number;
   /** Highest the palm may be above the floor at the floor contact: the hand follows the ball down. */
   readonly floorPalmHeight: number;
+  /** How far the lowest ball centre may be from floor plus ball radius: the ball must bounce on the floor. */
   readonly floorError: number;
   /** The ball never strays further than this horizontally from the palm while dribbling. */
   readonly maxXZ: number;
+  /** The ball never strays further than this (3D) from the palm while dribbling. */
   readonly maxDistance: number;
 }
 
@@ -446,7 +612,24 @@ export const RUNNING_HAND_BOUNCE_LIMITS: HandBounceLimits = {
   meet: 0.18, floorContact: 0.65, floorXZ: 0.2, floorPalmHeight: 0.6, floorError: 0.02, maxXZ: 0.25, maxDistance: 0.9
 };
 
-/** Probe: feed per-frame palm and ball world positions of a dribble; returns the distances the game must keep small. Call it from QA hooks and tools/game-checks. */
+/**
+ * Probe: feed per-frame palm and ball world positions of a dribble; returns the distances the game must keep small. Call it from QA hooks and tools/game-checks.
+ * Returns the report plus `ok` and one readable line per limit exceeded in `failures`. Samples flagged `moving`
+ * are held to `runningLimits`, the rest to `limits`. An empty input fails with "no dribble samples".
+ * @example
+ * ```ts
+ * import { createHandBounce, measureHandBall, type HandBounceSample } from "@aura3d/engine/game";
+ *
+ * const dribble = createHandBounce();
+ * const samples: HandBounceSample[] = [];
+ * for (let i = 0; i < 120; i += 1) {
+ *   const frame = dribble.step(1 / 120, { shoulderY: 1.05, holder: { x: 0, z: 0, vx: 0, vz: 0 } });
+ *   samples.push({ phase: frame.phase, palm: [0, frame.palmY, 0], ball: frame.ball }); // in a game: the rendered palm
+ * }
+ * const report = measureHandBall(samples);
+ * if (!report.ok) console.warn(report.failures.join("; "));
+ * ```
+ */
 export function measureHandBall(
   samples: readonly HandBounceSample[],
   options: HandBounceOptions & {
