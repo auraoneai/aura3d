@@ -14,6 +14,7 @@
  * of that engine's output or source is stored in this repository.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PerspectiveCamera } from "@aura3d/scene";
 import {
   DEG2RAD,
   RAD2DEG,
@@ -819,6 +820,44 @@ describe("FrustumArray", () => {
     frustums.setFromArrayCamera({ cameras: [] });
     expect(clone.containsPoint(new Vector3(100, 0, 0))).toBe(true);
     expect(new FrustumArray().copy(clone).containsPoint(new Vector3(0, 0, 0))).toBe(true);
+  });
+
+  it("takes Aura3D scene cameras as they are (projectionMatrix and viewMatrix as 16-number arrays)", () => {
+    const cameraAt = (x: number, clipRange?: "zero-to-one") => {
+      const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 3, aspect: 1, near: 1, far: 10, ...(clipRange ? { depth: { clipRange } } : {}) });
+      camera.transform.setPosition(x, 0, 5);
+      camera.updateCameraMatrices();
+      return camera;
+    };
+    const frustums = new FrustumArray().setFromArrayCamera({ cameras: [cameraAt(0), cameraAt(100)] });
+    const seen = (x: number, y: number, z: number) => frustums.containsPoint(new Vector3(x, y, z));
+    expect(seen(0, 0, 0)).toBe(true);      // 5 in front of the first camera
+    expect(seen(100, 0, 0)).toBe(true);    // 5 in front of the second
+    expect(seen(50, 0, 0)).toBe(false);    // outside both
+    expect(seen(0, 0, 10)).toBe(false);    // behind the first camera
+    expect(seen(0, 0, 4.5)).toBe(false);   // 0.5 away: nearer than the near plane at 1
+    expect(seen(0, 0, -5.5)).toBe(false);  // 10.5 away: past the far plane at 10
+    // The camera's combined matrix gives the same answers.
+    const combined = new FrustumArray().setFromArrayCamera({ cameras: [{ viewProjectionMatrix: cameraAt(0).viewProjectionMatrix }] });
+    expect([combined.containsPoint(new Vector3(0, 0, 0)), combined.containsPoint(new Vector3(0, 0, 4.5))]).toEqual([true, false]);
+    // A camera with a zero-to-one depth range needs the matching coordinate system: a point 0.75 in front of
+    // it is inside the near plane and must be rejected.
+    const zeroToOne = cameraAt(0, "zero-to-one");
+    const matched = new FrustumArray().setFromArrayCamera({ cameras: [zeroToOne], coordinateSystem: WebGPUCoordinateSystem });
+    expect(matched.containsPoint(new Vector3(0, 0, 4.25))).toBe(false);
+    expect(matched.containsPoint(new Vector3(0, 0, 0))).toBe(true);
+    const mismatched = new FrustumArray().setFromArrayCamera({ cameras: [zeroToOne] });
+    expect(mismatched.containsPoint(new Vector3(0, 0, 4.25))).toBe(true); // wrong convention: near plane read at half the distance
+  });
+
+  it("the stereo example of the API documentation gives the documented answer", () => {
+    const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+    const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+    const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+    const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
+    expect(frustums.intersectsSphere(new Sphere(new Vector3(0, 0, -3), 0.5))).toBe(true);
+    expect(frustums.length).toBe(2);
+    expect(frustums.intersectsSphere(new Sphere(new Vector3(0, 0, 3), 0.5))).toBe(false); // behind both eyes
   });
 
   it("rejects a view without enough matrices", () => {
