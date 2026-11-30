@@ -44,6 +44,19 @@ function normalizeFrameInput(input: ProductionRendererInput | A3DRenderFrameSour
 /**
  * Former `A3DRenderer.renderFrame` / `ProductionWebGL2Renderer.renderInteractiveFrame`:
  * synchronous frame render returning backend + diagnostics + feature rows.
+ *
+ * @example
+ * ```ts
+ * import { a3dRenderFrame } from "@aura3d/engine/renderer";
+ * import type { A3DGltfScene, Renderer } from "@aura3d/engine/renderer";
+ *
+ * function drawWithReport(renderer: Renderer, scene: A3DGltfScene): number {
+ *   const { source, camera } = scene.createRendererInput({ viewport: { width: 1280, height: 720 } });
+ *   const frame = a3dRenderFrame(renderer, { source, camera, metadata: scene.metadata });
+ *   console.log(frame.backend, frame.features.filter((feature) => feature.state === "supported").length);
+ *   return frame.diagnostics.drawCalls;
+ * }
+ * ```
  */
 export function a3dRenderFrame(renderer: Renderer, input: ProductionRendererInput): RendererFrameResult {
   const frame = normalizeFrameInput(input);
@@ -55,7 +68,21 @@ export function a3dRenderFrame(renderer: Renderer, input: ProductionRendererInpu
   };
 }
 
-/** Former `renderFrameAsync` — the async dispatch used by the WebGPU backend route. */
+/**
+ * Former `renderFrameAsync` — the async dispatch used by the WebGPU backend route.
+ *
+ * @example
+ * ```ts
+ * import { a3dRenderFrameAsync } from "@aura3d/engine/renderer";
+ * import type { A3DGltfScene, Renderer } from "@aura3d/engine/renderer";
+ *
+ * async function drawOnWebGPU(renderer: Renderer, scene: A3DGltfScene): Promise<number> {
+ *   const { source, camera } = scene.createRendererInput({ viewport: { width: 1280, height: 720 } });
+ *   const frame = await a3dRenderFrameAsync(renderer, { source, camera, metadata: scene.metadata });
+ *   return frame.diagnostics.drawCalls;
+ * }
+ * ```
+ */
 export async function a3dRenderFrameAsync(renderer: Renderer, input: ProductionRendererInput): Promise<RendererFrameResult> {
   const frame = normalizeFrameInput(input);
   const diagnostics = await renderer.renderAsync(frame.source, frame.camera);
