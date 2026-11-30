@@ -34,6 +34,7 @@ import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAss
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { loadNativeTexture, type AuraNativeTextureLoadOptions, type NativeTextureConversionLimits } from "./loadNativeTexture.js";
+import { textureUtilBuilders } from "./textureUtils.js";
 import type {
   AuraAssetRef,
   AuraTextureCanvasOptions,
@@ -787,6 +788,8 @@ function textureLeaseRelease(manager: AssetManager, asset: AssetHandle<TextureDe
 // graph (compiler/textures reads `auraTextureRefTexture` from here); deferring
 // the literal avoids an initialization-order read in the packed dist.
 export const texture = /* @__PURE__ */ lazyNamespace(() => ({
+  // r187 parity (s11): contain / cover / fill, byteLength, half-float and sRGB conversion, toDataURL.
+  ...textureUtilBuilders,
   /**
    * `new THREE.DataTexture(data, width, height)` — raw pixel data. `format`
    * accepts the frozen option strings; `rgb8`/`r8` expand to RGBA8 (the

@@ -1486,3 +1486,5 @@ export { createPmremGenerator, pmremMipCount } from "./environment/PmremGenerato
 export type { PmremCubeSource, PmremEquirectSource, PmremFaceSize, PmremGenerator, PmremMipLevel, PmremOptions, PmremSceneOptions, PmremSceneRenderer, PrefilteredEnvironment } from "./environment/PmremGenerator.js";
 // r187 parity (s11): forced context loss and restore for testing recovery code.
 export type { ContextLossSupport } from "./renderer/ContextLossControl";
+// r187 parity (s11): stand-alone availability checks with a ready-made message element.
+export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWebGL2ErrorMessage, getWebGPUErrorMessage, WEBGL2_ERROR_TEXT, WEBGPU_ERROR_TEXT } from "./capabilities/Availability";
