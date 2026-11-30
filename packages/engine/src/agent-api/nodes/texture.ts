@@ -27,14 +27,15 @@ import {
   type TextureCubeFaceDescriptor,
   type TextureFormat,
   type TextureMipUpdateOptions,
-  type TexturePixelData
+  type TexturePixelData,
+  type TextureUpdateRegion
 } from "@aura3d/rendering";
 import { AssetManager, EXRLoader, ImageLoader, LoadContext, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { loadNativeTexture, type AuraNativeTextureLoadOptions, type NativeTextureConversionLimits } from "./loadNativeTexture.js";
-import { textureUtilBuilders } from "./textureUtils.js";
+import { textureUtilBuilders } from "../textureUtils.js";
 import type {
   AuraAssetRef,
   AuraTextureCanvasOptions,
@@ -231,6 +232,35 @@ export class TextureHandle implements AuraTextureRef {
   /** Replace a mip or a CPU-retained 3D region without regenerating other levels. */
   updateMip(level: number, data: TexturePixelData, options: TextureMipUpdateOptions = {}): void {
     this.texture.updateMip(level, data, options);
+  }
+
+  /**
+   * Replace the pixels of a data texture, or of one rectangle of it, and
+   * upload only that rectangle on the next frame (three's `updateRanges` /
+   * `renderer.copyTextureToTexture` for a CPU source). `data` holds
+   * `region.width * region.height` texels in the texture's format, rows
+   * bottom-to-top like the texture itself; without a region it holds the whole
+   * texture. `region.layer` selects the first layer of a `texture.dataArray`
+   * texture; a 3D texture takes `{ x, y, z, width, height, depth }`. The
+   * texture must be a `texture.data`, `texture.dataArray` or `texture.data3d`
+   * texture without authored mip levels; canvas, video, compressed and cube
+   * textures throw.
+   *
+   * @example
+   * ```ts
+   * import { texture } from "@aura3d/engine";
+   *
+   * const heat = texture.data({ width: 256, height: 256, format: "r8", expand: false, data: new Uint8Array(256 * 256) });
+   * // Later: one 16 x 16 tile changed. Only those 256 bytes are uploaded.
+   * heat.update(new Uint8Array(16 * 16).fill(255), { x: 32, y: 64, width: 16, height: 16 });
+   * ```
+   */
+  update(data: TexturePixelData, region?: TextureUpdateRegion | NonNullable<TextureMipUpdateOptions["region"]>): void {
+    try {
+      this.texture.update(data, region);
+    } catch (error) {
+      throw new AuraRuntimeError("unsupported-texture", `texture update: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   dispose(): void {

@@ -123,3 +123,40 @@ describe("texture.data formats", () => {
     expect([volume.texture.format, volume.texture.dimension, volume.texture.depth]).toEqual(["r8", "3d", 2]);
   });
 });
+
+describe("TextureHandle.update (partial updates)", () => {
+  it("replaces one rectangle and marks only that rectangle for upload", () => {
+    const handle = texture.data({ width: 4, height: 2, format: "r8", expand: false, data: new Uint8Array(8) });
+    const revision = handle.texture.revision;
+    handle.update(new Uint8Array([7, 8]), { x: 2, y: 1, width: 2, height: 1 });
+    expect(Array.from(handle.texture.getMipLevel(0)!.data)).toEqual([0, 0, 0, 0, 0, 0, 7, 8]);
+    expect(handle.texture.pendingUpdateRegion).toEqual({ x: 2, y: 1, width: 2, height: 1 });
+    expect(handle.texture.revision).toBe(revision + 1);
+    expect(handle.needsUpdate).toBe(true);
+    // Without a region the whole texture is replaced.
+    handle.update(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]));
+    expect(Array.from(handle.texture.getMipLevel(0)!.data)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(handle.texture.pendingUpdateRegion).toBeNull();
+  });
+
+  it("updates one layer of an array texture and one box of a 3D texture", () => {
+    const layers = texture.dataArray({ width: 2, height: 1, depth: 2, format: "rg8", data: new Uint8Array(8) });
+    layers.update(new Uint8Array([9, 9]), { x: 1, y: 0, width: 1, height: 1, layer: 1 });
+    expect(Array.from(layers.texture.getMipLevel(0)!.data)).toEqual([0, 0, 0, 0, 0, 0, 9, 9]);
+    const volume = texture.data3d({ width: 2, height: 1, depth: 2, format: "r8", data: new Uint8Array(4) });
+    volume.update(new Uint8Array([5]), { x: 1, y: 0, z: 1, width: 1, height: 1, depth: 1 });
+    expect(Array.from(volume.texture.getMipLevel(0)!.data)).toEqual([0, 0, 0, 5]);
+  });
+
+  it("reports a bad region, the wrong array type and an unsupported texture as unsupported-texture errors", () => {
+    const handle = texture.data({ width: 2, height: 2, format: "rg16f", data: new Uint16Array(8) });
+    const unsupported = expect.objectContaining({ name: "AuraRuntimeError", code: "unsupported-texture" });
+    expect(() => handle.update(new Uint16Array(2), { x: 2, y: 0, width: 1, height: 1 })).toThrowError(unsupported);
+    expect(() => handle.update(new Float32Array(2), { x: 0, y: 0, width: 1, height: 1 })).toThrowError(unsupported);
+    expect(() => handle.update(new Uint16Array(4), { x: 0, y: 0, width: 1, height: 1 })).toThrowError(unsupported);
+    const cube = texture.cube([0, 1, 2, 3, 4, 5].map(() => new Uint8Array(4)));
+    expect(() => cube.update(new Uint8Array(4))).toThrowError(unsupported);
+    handle.dispose();
+    expect(() => handle.update(new Uint16Array(8))).toThrowError(unsupported);
+  });
+});

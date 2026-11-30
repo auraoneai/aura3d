@@ -241,20 +241,23 @@ async function run(): Promise<Record<string, unknown>> {
   }
 
   // 7. Data textures in the new formats: upload, fetch every texel in a pass, read the result back.
+  // The fragment position counts rows from the bottom in GLSL and from the top in WGSL. The WGSL stages flip the row,
+  // so the same texel of the texture lands on the same pixel of the target on both back ends.
+  const texel = "vec2<i32>(i32(p.x), i32(textureDimensions(u_texTexture).y) - 1 - i32(p.y))";
   const sampleFloat = shader(device, "sample-float",
     "uniform sampler2D u_tex;\nout vec4 o;\nvoid main() { o = texelFetch(u_tex, ivec2(gl_FragCoord.xy), 0); }",
-    "@fragment fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> { return textureLoad(u_texTexture, vec2<i32>(p.xy), 0); }",
+    `@fragment fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> { return textureLoad(u_texTexture, ${texel}, 0); }`,
     [{ name: "u_tex", kind: "texture2d", required: true }]);
   const sampleUint = shader(device, "sample-uint",
     "uniform highp usampler2D u_tex;\nout uvec4 o;\nvoid main() { o = texelFetch(u_tex, ivec2(gl_FragCoord.xy), 0); }",
-    "@fragment fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<u32> { return textureLoad(u_texTexture, vec2<i32>(p.xy), 0); }",
+    `@fragment fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<u32> { return textureLoad(u_texTexture, ${texel}, 0); }`,
     [{ name: "u_tex", kind: "texture2d", required: true, sampleType: "uint" }]);
   const half = (values: readonly number[]) => new Uint16Array(values.map(toHalfFloat));
   // 3 texels wide and 2 rows high (both rows equal): rows of 3, 6 and 9 bytes are not a multiple of the default unpack alignment.
   const twice = <T extends { length: number; set(values: ArrayLike<number>, offset?: number): void }>(row: T & ArrayLike<number>, make: (length: number) => T): T => { const out = make(row.length * 2); out.set(row); out.set(row, row.length); return out; };
   const sampleSint = shader(device, "sample-sint",
     "uniform highp isampler2D u_tex;\nout ivec4 o;\nvoid main() { o = texelFetch(u_tex, ivec2(gl_FragCoord.xy), 0); }",
-    "@fragment fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<i32> { return textureLoad(u_texTexture, vec2<i32>(p.xy), 0); }",
+    `@fragment fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<i32> { return textureLoad(u_texTexture, ${texel}, 0); }`,
     [{ name: "u_tex", kind: "texture2d", required: true, sampleType: "sint" }]);
   const dataCases: readonly { readonly format: string; readonly data: ArrayBufferView; readonly integer?: boolean; readonly signed?: boolean }[] = [
     { format: "r8", data: twice(new Uint8Array([10, 128, 255]), (length) => new Uint8Array(length)) },
@@ -364,6 +367,31 @@ async function run(): Promise<Record<string, unknown>> {
     }) });
   }
 
+  // 7e. Partial update: one rectangle of a live data texture is replaced; the other texels keep their values.
+  const partial: unknown[] = [];
+  for (const entry of [
+    { format: "r8", make: (values: readonly number[]) => new Uint8Array(values), start: [10, 20, 30, 40, 50, 60], patch: [200, 250], integer: false },
+    { format: "rg16f", make: (values: readonly number[]) => half(values), start: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], patch: [100, -100, 200, -200], integer: false },
+    { format: "r32ui", make: (values: readonly number[]) => new Uint32Array(values), start: [1, 2, 3, 4, 5, 6], patch: [4000000000, 7], integer: true }
+  ]) {
+    partial.push({ format: entry.format, result: await attempt(async () => {
+      const texture = new Texture({ width: 3, height: 2, format: entry.format as never, data: entry.make(entry.start) as never, dynamic: true, generateMipmaps: false, label: `parity-s11-partial-${entry.format}` });
+      const target = device.createRenderTarget({ width: 3, height: 2, format: entry.integer ? "rgba32ui" : "rgba32f", depth: false, label: `parity-s11-partial-${entry.format}-out` });
+      const draw = async (): Promise<number[]> => {
+        fill(target, entry.integer ? sampleUint : sampleFloat,
+          new Map<string, unknown>([["u_z", 0.5], ["u_tex", new TextureBinding({ name: "u_tex", texture, sampler: NEAREST, required: true })]]), [0, 0, 0, 0]);
+        return Array.from(await read(target));
+      };
+      try {
+        const before = await draw();
+        // Columns 1 and 2 of row 1 (the second row of the data).
+        texture.update(entry.make(entry.patch) as never, { x: 1, y: 1, width: 2, height: 1 });
+        const after = await draw();
+        return { before, after };
+      } finally { target.dispose(); texture.dispose(); }
+    }) });
+  }
+
   // 8. Mip chain of a single-channel target: generation is accepted, and refused for an integer format.
   const mips = {
     r8: await attempt(() => {
@@ -388,7 +416,7 @@ async function run(): Promise<Record<string, unknown>> {
 
   const diagnostics = device.getDiagnostics();
   device.dispose();
-  return { status: "ready", backend: device.kind, requested, renderer: device.info.renderer, vendor: device.info.vendor, formats, unknownFormat, mrt, msaa, depth, layered, data, dataLayered, targetSampling, edges, mips, availability,
+  return { status: "ready", backend: device.kind, requested, renderer: device.info.renderer, vendor: device.info.vendor, formats, unknownFormat, mrt, msaa, depth, layered, data, dataLayered, targetSampling, edges, partial, mips, availability,
     lastError: (diagnostics as { lastError?: unknown }).lastError ?? null };
 }
 

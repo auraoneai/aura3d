@@ -3,7 +3,7 @@
 import type { AuraEnvironmentMapPreset } from "./types.js";
 import { envSourceBuilders } from "./environments.js";
 import { worldEnvBuilders } from "./environments.world.js";
-import { prefilteredEnvBuilders } from "./environments.prefiltered.js";
+import { prefilteredEnvBuilders } from "../environmentsPrefiltered.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 

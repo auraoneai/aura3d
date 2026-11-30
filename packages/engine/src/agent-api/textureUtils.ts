@@ -1,10 +1,11 @@
 // r187 parity (s11): texture helpers of three's TextureUtils, ImageUtils and DataUtils, as members of `texture`.
+// This module lives beside nodes/, not inside it: node builders may only type-import the renderer, and these helpers call it.
 
 import {
   bytesPerPixel, compressedTextureByteLength, fromHalfFloat, isCompressedTextureFormat, linearToSrgbChannel, srgbToLinearChannel, toHalfFloat,
   type TextureFormat
 } from "@aura3d/rendering";
-import { AuraRuntimeError } from "../../contracts/runtimeError.js";
+import { AuraRuntimeError } from "../contracts/runtimeError.js";
 
 /** The UV transform fields these helpers set, and the texel size they read. `TextureHandle` satisfies it. */
 export interface AuraFittableTexture {

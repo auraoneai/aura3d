@@ -16,7 +16,7 @@ import { dropShadowedLookFill } from "../looks/lookFill.js";
 import { resolveRendererSceneCategory } from "../rendererDiagnostics.js";
 import { createExternalParityEnvironmentLighting, linearToSrgbChannel, type EnvironmentLightingOptions } from "@aura3d/rendering";
 import type { PrefilteredEnvironment } from "@aura3d/rendering";
-import { isPrefilteredEnvironmentNode } from "../nodes/environments.prefiltered.js";
+import { isPrefilteredEnvironmentNode } from "../environmentsPrefiltered.js";
 
 /**
  * #1141 / 02-S2: the legacy scene-category environment of a scene with no

@@ -1,9 +1,10 @@
 // r187 parity (s11): a prefiltered environment (PMREM) as a scene environment, and the generator that builds one.
+// This module lives beside nodes/, not inside it: node builders may only type-import the renderer, and the generator calls it.
 
 import { createPmremGenerator, type PmremCubeSource, type PmremEquirectSource, type PmremGenerator, type PmremOptions, type PrefilteredEnvironment, type Texture } from "@aura3d/rendering";
-import { AuraNodeBuilder } from "./builder.js";
-import type { AuraEnvironmentNode } from "./types.js";
-import type { AuraEnvironmentNodeV2, AuraEnvironmentOptionsV2 } from "./environments.js";
+import { AuraNodeBuilder } from "./nodes/builder.js";
+import type { AuraEnvironmentNode } from "./nodes/types.js";
+import type { AuraEnvironmentNodeV2, AuraEnvironmentOptionsV2 } from "./nodes/environments.js";
 
 /** Scene node emitted by `environments.prefiltered(...)`: it carries the live environment the compiler binds. */
 export interface AuraPrefilteredEnvironmentNode extends Omit<AuraEnvironmentNodeV2, "environment"> {

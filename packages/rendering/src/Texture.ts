@@ -744,8 +744,13 @@ export class Texture {
 
 function mergeTextureUpdate(texture: Texture, data: TexturePixelData, region?: TextureUpdateRegion): TextureMipLevel {
   const previous = texture.getMipLevel(0)?.data;
-  const elements = texture.width * texture.height * (texture.dimension === "2d-array" ? texture.layers : 1) * (texture.format === "r32f" ? 1 : 4);
-  const full = previous ? clonePixelData(previous) : texture.format === "rgba32f" || texture.format === "r32f" ? new Float32Array(elements)
+  const texels = texture.width * texture.height * (texture.dimension === "2d-array" ? texture.layers : 1);
+  const elements = texels * (texture.format === "r32f" ? 1 : 4);
+  // A table format has its own element count and typed array; the four earlier formats keep their allocation.
+  const tableFormat = isExtendedColorTextureFormat(texture.format) ? textureFormatInfo(texture.format) : undefined;
+  const full = previous ? clonePixelData(previous)
+    : tableFormat ? emptyPixelData(tableFormat.array, texels * tableFormat.elementsPerPixel)
+    : texture.format === "rgba32f" || texture.format === "r32f" ? new Float32Array(elements)
     : texture.format === "rgba16f" ? new Uint16Array(elements) : new Uint8Array(elements);
   const dst = new Uint8Array(full.buffer, full.byteOffset, full.byteLength);
   const src = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
@@ -980,6 +985,19 @@ function cloneCubeFaces(faces: readonly TextureCubeFaceDescriptor[]): TextureCub
     face: face.face,
     mipLevels: cloneMipLevels(face.mipLevels, `cubeFaces.${face.face}.mipLevels`)
   }));
+}
+
+/** A zero-filled array of the class a table format stores its texels in. */
+function emptyPixelData(array: import("./textures/TextureFormatInfo").TextureFormatArray, elements: number): TexturePixelData {
+  switch (array) {
+    case "int8": return new Int8Array(elements);
+    case "uint16": return new Uint16Array(elements);
+    case "int16": return new Int16Array(elements);
+    case "uint32": return new Uint32Array(elements);
+    case "int32": return new Int32Array(elements);
+    case "float32": return new Float32Array(elements);
+    default: return new Uint8Array(elements);
+  }
 }
 
 function clonePixelData(data: TexturePixelData): TexturePixelData {
