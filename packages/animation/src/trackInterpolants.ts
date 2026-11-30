@@ -12,6 +12,8 @@ import { AnimationValidationError, type AnimationCurveEndings, type AnimationVal
  * - `CubicSpline`: cubic Hermite curve with authored slopes (the glTF spline).
  *
  * @example
+ * import { InterpolationModes, NumberKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * const track = NumberKeyframeTrack("door.angle", [0, 1], [0, 90], InterpolationModes.Smooth);
  */
 export const InterpolationModes = {
@@ -26,6 +28,8 @@ export const InterpolationModes = {
  * Hold the earlier keyframe's value until the next keyframe.
  *
  * @example
+ * import { InterpolateDiscrete, NumberKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * const track = NumberKeyframeTrack("lamp.on", [0, 1], [0, 1], InterpolateDiscrete);
  */
 export const InterpolateDiscrete = InterpolationModes.Discrete;
@@ -33,6 +37,8 @@ export const InterpolateDiscrete = InterpolationModes.Discrete;
  * Blend in a straight line between keyframes.
  *
  * @example
+ * import { InterpolateLinear, NumberKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * const track = NumberKeyframeTrack("door.angle", [0, 1], [0, 90], InterpolateLinear);
  */
 export const InterpolateLinear = InterpolationModes.Linear;
@@ -40,6 +46,8 @@ export const InterpolateLinear = InterpolationModes.Linear;
  * Blend along a cubic curve that passes through every keyframe.
  *
  * @example
+ * import { InterpolateSmooth, NumberKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * const track = NumberKeyframeTrack("door.angle", [0, 1, 2], [0, 90, 0], InterpolateSmooth);
  */
 export const InterpolateSmooth = InterpolationModes.Smooth;
@@ -47,6 +55,9 @@ export const InterpolateSmooth = InterpolationModes.Smooth;
  * Blend along a cubic Bezier curve with authored control points.
  *
  * @example
+ * import { AnimationTrack, InterpolateBezier } from "@aura3d/engine/animation";
+ *
+ * declare const track: AnimationTrack<number>;
  * const eased = track.setInterpolation(InterpolateBezier);
  */
 export const InterpolateBezier = InterpolationModes.Bezier;
@@ -64,6 +75,8 @@ const NUMERIC_CODES: ReadonlyMap<number, InterpolationMode> = new Map([
  * A mode name is returned unchanged. Throws for any other value.
  *
  * @example
+ * import { interpolationModeFromCode } from "@aura3d/engine/animation";
+ *
  * interpolationModeFromCode(2301); // "linear"
  */
 export function interpolationModeFromCode(code: number | InterpolationMode): InterpolationMode {
@@ -82,6 +95,8 @@ export function interpolationModeFromCode(code: number | InterpolationMode): Int
  * and returns `undefined`.
  *
  * @example
+ * import { interpolationModeToCode } from "@aura3d/engine/animation";
+ *
  * interpolationModeToCode("smooth"); // 2302
  */
 export function interpolationModeToCode(mode: InterpolationMode): number | undefined {
@@ -94,6 +109,8 @@ export function interpolationModeToCode(mode: InterpolationMode): number | undef
  * where the time falls between them, and the whole track for interpolants that look further.
  *
  * @example
+ * import { type TrackInterpolantSegment } from "@aura3d/engine/animation";
+ *
  * const halfway = (segment: TrackInterpolantSegment<number>) => (segment.from.value + segment.to.value) / 2;
  */
 export interface TrackInterpolantSegment<T extends AnimationValue = AnimationValue> {
@@ -119,6 +136,8 @@ export interface TrackInterpolantSegment<T extends AnimationValue = AnimationVal
  * keyframe; at and beyond the ends the track returns the end keyframe's value.
  *
  * @example
+ * import { NumberKeyframeTrack, type TrackInterpolant } from "@aura3d/engine/animation";
+ *
  * // Ease in and out between every pair of keyframes.
  * const easeInOut: TrackInterpolant<number> = ({ from, to, t }) => {
  *   const k = t * t * (3 - 2 * t);
@@ -146,6 +165,8 @@ function bezierValue(s: number, p0: number, p1: number, p2: number, p3: number):
  * tries Newton's method and falls back to halving the bracket when the step leaves it.
  *
  * @example
+ * import { solveBezierParameter } from "@aura3d/engine/animation";
+ *
  * solveBezierParameter(0.5, 0, 1); // 0.5 by symmetry
  * solveBezierParameter(0.15625, 0, 1); // 0.25
  */
@@ -176,6 +197,8 @@ const controlTime = (time: number | readonly number[] | undefined, component: nu
  * `AnimationTrack.sample` calls this when either keyframe has a control time.
  *
  * @example
+ * import { sampleTimedBezier } from "@aura3d/engine/animation";
+ *
  * const from = { time: 0, value: 0, interpolation: "bezier", outTangent: 0, outTangentTime: 0 } as const;
  * const to = { time: 1, value: 8, inTangent: 8, inTangentTime: 1 } as const;
  * sampleTimedBezier(from, to, 0.15625); // 8 * 0.15625 = 1.25: both controls sit on their keyframes
@@ -199,6 +222,8 @@ export function sampleTimedBezier(from: Keyframe, to: Keyframe, t: number): Anim
  * segment gives. `trimClip` uses this when a cut falls inside such a segment.
  *
  * @example
+ * import { splitTimedBezier } from "@aura3d/engine/animation";
+ *
  * const from = { time: 0, value: 0, interpolation: "bezier", outTangent: 0, outTangentTime: 0.5 } as const;
  * const to = { time: 1, value: 8, inTangent: 0, inTangentTime: 0.5 } as const;
  * const part = splitTimedBezier(from, to, 0.25, 0.75);
@@ -241,6 +266,8 @@ export function splitTimedBezier(from: Keyframe, to: Keyframe, u: number, v: num
  * component. Throws an `AnimationValidationError` naming the field.
  *
  * @example
+ * import { validateTangentTime } from "@aura3d/engine/animation";
+ *
  * validateTangentTime(0.4, 3, "keyframes[0].outTangentTime");
  */
 export function validateTangentTime(time: number | readonly number[] | undefined, valueSize: number, field: string): void {
@@ -262,6 +289,8 @@ export function validateTangentTime(time: number | readonly number[] | undefined
  * `time` in seconds on the track's own clock. Each array holds `keyframes * valueSize * 2` numbers.
  *
  * @example
+ * import { type BezierTrackTangents } from "@aura3d/engine/animation";
+ *
  * const tangents: BezierTrackTangents = { inTangents: [0, 0, 0.8, 10], outTangents: [0.2, 0, 1, 10] };
  */
 export interface BezierTrackTangents {
@@ -279,6 +308,8 @@ export interface BezierTrackTangents {
  * per keyframe (1 gives a scalar track, 3 a vector track, anything else a number array).
  *
  * @example
+ * import { BezierKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * // Slow start, fast finish: both control points sit late in the segment.
  * const track = BezierKeyframeTrack("door.angle", [0, 1], [0, 90], {
  *   inTangents: [0, 0, 0.9, 20],
@@ -342,6 +373,8 @@ export function BezierKeyframeTrack(target: string, times: readonly number[], va
  * take precedence over the ones given here.
  *
  * @example
+ * import { averagedSlopeInterpolant, NumberKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * const track = NumberKeyframeTrack("lift.height", [0, 1, 3], [0, 2, 3]).withInterpolant(averagedSlopeInterpolant());
  */
 export function averagedSlopeInterpolant<T extends number | NumberArray = number>(endings: AnimationCurveEndings = {}): TrackInterpolant<T> {

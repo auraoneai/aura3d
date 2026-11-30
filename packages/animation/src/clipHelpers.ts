@@ -7,6 +7,9 @@ import { optimizeTrack, trimTrack, validateTrack } from "./trackEditing.js";
  * Finds a clip by name in a list of clips, or in the `animations` of an object.
  *
  * @example
+ * import { AnimationClip, findClipByName } from "@aura3d/engine/animation";
+ *
+ * declare const model: { animations: AnimationClip[] };
  * const walk = findClipByName(model.animations, "Walk");
  */
 export function findClipByName(source: readonly AnimationClip[] | { readonly animations?: readonly AnimationClip[] }, name: string): AnimationClip | undefined {
@@ -18,6 +21,9 @@ export function findClipByName(source: readonly AnimationClip[] | { readonly ani
  * A clip whose duration is exactly the end of its last keyframe. Use it after editing tracks.
  *
  * @example
+ * import { AnimationClip, resetClipDuration } from "@aura3d/engine/animation";
+ *
+ * declare const clip: AnimationClip;
  * const tight = resetClipDuration(clip);
  */
 export function resetClipDuration(clip: AnimationClip): AnimationClip {
@@ -31,6 +37,9 @@ export function resetClipDuration(clip: AnimationClip): AnimationClip {
  * clip's duration without touching its tracks.
  *
  * @example
+ * import { AnimationClip, trimClipTracks } from "@aura3d/engine/animation";
+ *
+ * declare const clip: AnimationClip;
  * const trimmed = trimClipTracks(clip);
  */
 export function trimClipTracks(clip: AnimationClip): AnimationClip {
@@ -43,6 +52,9 @@ export function trimClipTracks(clip: AnimationClip): AnimationClip {
  * True when every track of the clip can be sampled.
  *
  * @example
+ * import { AnimationClip, validateClip } from "@aura3d/engine/animation";
+ *
+ * declare const clip: AnimationClip;
  * if (!validateClip(clip)) console.warn(`clip ${clip.name} has a broken track`);
  */
 export function validateClip(clip: AnimationClip): boolean {
@@ -53,6 +65,9 @@ export function validateClip(clip: AnimationClip): boolean {
  * A clip without the keyframes that do not change its curves (see `optimizeTrack`).
  *
  * @example
+ * import { AnimationClip, optimizeClip } from "@aura3d/engine/animation";
+ *
+ * declare const clip: AnimationClip;
  * const lean = optimizeClip(clip);
  */
 export function optimizeClip(clip: AnimationClip): AnimationClip {
@@ -65,6 +80,9 @@ export function optimizeClip(clip: AnimationClip): AnimationClip {
  * A copy of a clip that shares no track data with the original.
  *
  * @example
+ * import { AnimationClip, cloneClip } from "@aura3d/engine/animation";
+ *
+ * declare const clip: AnimationClip;
  * const copy = cloneClip(clip, "Walk (copy)");
  */
 export function cloneClip(clip: AnimationClip, name = clip.name): AnimationClip {
@@ -80,6 +98,8 @@ export function cloneClip(clip: AnimationClip, name = clip.name): AnimationClip 
  * A morph target as a clip sequence sees it: only the name is used.
  *
  * @example
+ * import { type MorphTargetSequenceEntry } from "@aura3d/engine/animation";
+ *
  * const targets: MorphTargetSequenceEntry[] = [{ name: "smile_001" }, { name: "smile_002" }];
  */
 export interface MorphTargetSequenceEntry {
@@ -94,6 +114,10 @@ export interface MorphTargetSequenceEntry {
  * frame so it loops without a jump.
  *
  * @example
+ * import { AnimationMixer, createClipFromMorphTargetSequence } from "@aura3d/engine/animation";
+ *
+ * declare const mixer: AnimationMixer;
+ * declare const face: { name: string; morphTargetDictionary: Record<string, number>; morphTargetInfluences: number[] };
  * const blink = createClipFromMorphTargetSequence("blink", [{ name: "open" }, { name: "half" }, { name: "shut" }], 12);
  * mixer.clipAction(blink, face).play();
  */
@@ -130,6 +154,9 @@ export function createClipFromMorphTargetSequence(name: string, sequence: readon
  * a trailing number are skipped.
  *
  * @example
+ * import { createClipsFromMorphTargetSequences, findClipByName, type MorphTargetSequenceEntry } from "@aura3d/engine/animation";
+ *
+ * declare const mesh: { morphTargets: MorphTargetSequenceEntry[] };
  * const clips = createClipsFromMorphTargetSequences(mesh.morphTargets, 24);
  * const walk = findClipByName(clips, "walk");
  */
@@ -159,6 +186,8 @@ function escapeTrackSegment(name: string): string {
  * One keyframe of a hand-written or exported animation: a time and any number of named values.
  *
  * @example
+ * import { type FlatKeyframeSource } from "@aura3d/engine/animation";
+ *
  * const keys: FlatKeyframeSource[] = [{ time: 0, pos: [0, 0, 0] }, { time: 1, pos: [1, 2, 3] }];
  */
 export interface FlatKeyframeSource {
@@ -172,6 +201,8 @@ export interface FlatKeyframeSource {
  * a number, an array of numbers, or an object with `toArray()`.
  *
  * @example
+ * import { flattenJSON, VectorKeyframeTrack } from "@aura3d/engine/animation";
+ *
  * const times: number[] = [];
  * const values: number[] = [];
  * flattenJSON([{ time: 0, pos: [0, 0, 0] }, { time: 1, pos: [1, 2, 3] }], times, values, "pos");
@@ -208,6 +239,10 @@ const AXIS_INDEX = { x: 0, y: 1, z: 2 } as const;
  * properties and its material's `color`.
  *
  * @example
+ * import { AnimationClipCreator, AnimationMixer } from "@aura3d/engine/animation";
+ *
+ * declare const mixer: AnimationMixer;
+ * declare const propeller: { name: string; rotation: [number, number, number, number] };
  * const spin = AnimationClipCreator.createRotationAnimation(4, "y");
  * mixer.clipAction(spin, propeller).play();
  */
@@ -216,6 +251,8 @@ export const AnimationClipCreator = {
    * One full turn about an axis in `period` seconds.
    *
    * @example
+   * import { AnimationClipCreator } from "@aura3d/engine/animation";
+   *
    * const spin = AnimationClipCreator.createRotationAnimation(2, "z");
    */
   createRotationAnimation(period: number, axis: "x" | "y" | "z" = "x"): AnimationClip {
@@ -235,6 +272,8 @@ export const AnimationClipCreator = {
    * Stretches the object to twice its size along one axis over `period` seconds.
    *
    * @example
+   * import { AnimationClipCreator } from "@aura3d/engine/animation";
+   *
    * const stretch = AnimationClipCreator.createScaleAxisAnimation(1, "y");
    */
   createScaleAxisAnimation(period: number, axis: "x" | "y" | "z" = "x"): AnimationClip {
@@ -251,6 +290,8 @@ export const AnimationClipCreator = {
    * starts and ends at the origin so it loops.
    *
    * @example
+   * import { AnimationClipCreator } from "@aura3d/engine/animation";
+   *
    * const shake = AnimationClipCreator.createShakeAnimation(1, [0.2, 0.1, 0]);
    */
   createShakeAnimation(duration: number, shakeScale: readonly [number, number, number]): AnimationClip {
@@ -275,6 +316,8 @@ export const AnimationClipCreator = {
    * Grows and shrinks the object between 1 and `1 + pulseScale`, `duration` seconds long.
    *
    * @example
+   * import { AnimationClipCreator } from "@aura3d/engine/animation";
+   *
    * const pulse = AnimationClipCreator.createPulsationAnimation(2, 0.25);
    */
   createPulsationAnimation(duration: number, pulseScale: number): AnimationClip {
@@ -292,6 +335,8 @@ export const AnimationClipCreator = {
    * Hides the object after `duration` seconds and shows it again at the end of the clip.
    *
    * @example
+   * import { AnimationClipCreator } from "@aura3d/engine/animation";
+   *
    * const blink = AnimationClipCreator.createVisibilityAnimation(0.5);
    */
   createVisibilityAnimation(duration: number): AnimationClip {
@@ -308,6 +353,8 @@ export const AnimationClipCreator = {
    * Steps a material's colour through `colors`, `duration` seconds in total.
    *
    * @example
+   * import { AnimationClipCreator } from "@aura3d/engine/animation";
+   *
    * const flash = AnimationClipCreator.createMaterialColorAnimation(2, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
    */
   createMaterialColorAnimation(duration: number, colors: readonly (readonly [number, number, number])[]): AnimationClip {

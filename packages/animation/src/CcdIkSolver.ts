@@ -5,6 +5,8 @@ import type { Skeleton } from "./Skeleton.js";
  * One joint of an IK chain and the limits on how it may turn.
  *
  * @example
+ * import { type CcdIkLink } from "@aura3d/engine/animation";
+ *
  * const elbow: CcdIkLink = { bone: "forearm", hinge: [1, 0, 0], rotationMin: [0, 0, 0], rotationMax: [2.4, 0, 0] };
  */
 export interface CcdIkLink {
@@ -27,6 +29,8 @@ export interface CcdIkLink {
  * One IK chain: the bone that should reach the target, the target, and the joints that may turn.
  *
  * @example
+ * import { type CcdIkChain } from "@aura3d/engine/animation";
+ *
  * const arm: CcdIkChain = {
  *   effector: "hand",
  *   target: [0.4, 1.2, 0.3],
@@ -61,6 +65,9 @@ export interface CcdIkChain {
  * What one chain did during an update.
  *
  * @example
+ * import { CcdIkSolver } from "@aura3d/engine/animation";
+ *
+ * declare const solver: CcdIkSolver;
  * const [result] = solver.update();
  * if (!result.reached) console.log(`hand is ${result.distance} away`);
  */
@@ -104,6 +111,8 @@ function quatSlerp(a: Quat, b: Quat, t: number): Quat {
  * the object's own axes. Used by the IK solver for `rotationMin` and `rotationMax`.
  *
  * @example
+ * import { quatToEulerXYZ } from "@aura3d/engine/animation";
+ *
  * quatToEulerXYZ([0, 0, Math.SQRT1_2, Math.SQRT1_2]); // [0, 0, Math.PI / 2]
  */
 export function quatToEulerXYZ(q: Quat): Vec3 {
@@ -121,6 +130,8 @@ export function quatToEulerXYZ(q: Quat): Vec3 {
  * The unit quaternion of XYZ Euler angles in radians (the inverse of `quatToEulerXYZ`).
  *
  * @example
+ * import { eulerXYZToQuat } from "@aura3d/engine/animation";
+ *
  * eulerXYZToQuat([0, 0, Math.PI / 2]); // [0, 0, 0.7071, 0.7071]
  */
 export function eulerXYZToQuat(euler: Vec3): Quat {
@@ -140,6 +151,8 @@ export function eulerXYZToQuat(euler: Vec3): Quat {
  * loses the sideways part. `hinge` is in the bone's own space and need not be unit length.
  *
  * @example
+ * import { limitToHinge } from "@aura3d/engine/animation";
+ *
  * // A quarter turn about a tilted axis becomes a quarter turn about Z.
  * limitToHinge([0.5, 0, -0.5, Math.SQRT1_2], [0, 0, 1]); // [0, 0, -0.7071, 0.7071]
  */
@@ -158,6 +171,8 @@ export function limitToHinge(rotation: Quat, hinge: Vec3): Quat {
  * minus PI (for example 2.8 to 3.6) clamps to the nearer limit.
  *
  * @example
+ * import { clampEulerXYZ } from "@aura3d/engine/animation";
+ *
  * // A quarter turn about Z limited to 45 degrees either way becomes 45 degrees.
  * clampEulerXYZ([0, 0, Math.SQRT1_2, Math.SQRT1_2], [0, 0, -Math.PI / 4], [0, 0, Math.PI / 4]);
  */
@@ -189,6 +204,8 @@ export function clampEulerXYZ(rotation: Quat, min: Vec3 | undefined, max: Vec3 |
  * by the inverse of the world matrix of the object that carries the skeleton.
  *
  * @example
+ * import { CcdIkSolver, Skeleton } from "@aura3d/engine/animation";
+ *
  * const skeleton = new Skeleton([
  *   { name: "upperArm", parentIndex: -1 },
  *   { name: "forearm", parentIndex: 0, translation: [0, 1, 0] },
@@ -207,6 +224,9 @@ export class CcdIkSolver {
    * The chains this solver updates. Assign `chain.target` to move a target.
    *
    * @example
+   * import { CcdIkSolver } from "@aura3d/engine/animation";
+   *
+   * declare const solver: CcdIkSolver;
    * solver.chains[0]!.target = [0.2, 1.5, 0];
    */
   readonly chains: readonly CcdIkChain[];
@@ -234,6 +254,9 @@ export class CcdIkSolver {
    * Solves every chain once. `blendFactor` applies to chains that do not set their own.
    *
    * @example
+   * import { CcdIkSolver } from "@aura3d/engine/animation";
+   *
+   * declare const solver: CcdIkSolver;
    * const results = solver.update();      // full strength
    * solver.update(0.5);                   // half-way between the current pose and the solved one
    */
@@ -245,6 +268,9 @@ export class CcdIkSolver {
    * Solves one chain. `blendFactor` is used when the chain does not set its own.
    *
    * @example
+   * import { CcdIkSolver } from "@aura3d/engine/animation";
+   *
+   * declare const solver: CcdIkSolver;
    * const result = solver.updateOne(solver.chains[0]!);
    */
   updateOne(chain: CcdIkChain, blendFactor = 1): CcdIkChainResult {
@@ -312,6 +338,9 @@ export class CcdIkSolver {
    * node and the points to markers to see what the solver is doing.
    *
    * @example
+   * import { CcdIkSolver } from "@aura3d/engine/animation";
+   *
+   * declare const solver: CcdIkSolver;
    * const { segments, effectors, targets } = solver.describe();
    */
   describe(): { readonly segments: readonly (readonly [Vec3, Vec3])[]; readonly links: readonly Vec3[]; readonly effectors: readonly Vec3[]; readonly targets: readonly Vec3[] } {

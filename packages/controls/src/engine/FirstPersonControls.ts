@@ -10,6 +10,9 @@ export interface FirstPersonControlsOptions {
    * Walk forward all the time, as if the forward key were held. Default `false`.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { autoForward: true });
    */
   readonly autoForward?: boolean;
@@ -17,6 +20,9 @@ export interface FirstPersonControlsOptions {
    * Let vertical pointer movement tilt the view. Default `true`.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { lookVertical: false });
    */
   readonly lookVertical?: boolean;
@@ -24,6 +30,9 @@ export interface FirstPersonControlsOptions {
    * Use `verticalMin` and `verticalMax` as the tilt limits. Default `false`.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { constrainVertical: true });
    */
   readonly constrainVertical?: boolean;
@@ -31,6 +40,9 @@ export interface FirstPersonControlsOptions {
    * Smallest angle from straight up, in radians, when `constrainVertical` is on. Default 0.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { verticalMin: Math.PI / 3 });
    */
   readonly verticalMin?: number;
@@ -38,6 +50,9 @@ export interface FirstPersonControlsOptions {
    * Largest angle from straight up, in radians, when `constrainVertical` is on. Default `Math.PI`.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { verticalMax: Math.PI * 2 / 3 });
    */
   readonly verticalMax?: number;
@@ -45,6 +60,9 @@ export interface FirstPersonControlsOptions {
    * Move faster the higher the camera is, between `heightMin` and `heightMax`. Default `false`.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { heightSpeed: true });
    */
   readonly heightSpeed?: boolean;
@@ -52,6 +70,9 @@ export interface FirstPersonControlsOptions {
    * Extra speed per unit of height above `heightMin` when `heightSpeed` is on. Default 1.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { heightCoef: 0.5 });
    */
   readonly heightCoef?: number;
@@ -59,6 +80,9 @@ export interface FirstPersonControlsOptions {
    * Height at which the height bonus starts. Default 0.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { heightMin: 0 });
    */
   readonly heightMin?: number;
@@ -66,6 +90,9 @@ export interface FirstPersonControlsOptions {
    * Height at which the height bonus stops growing. Default 1.
    *
    * @example
+   * import { type CameraTransformLike, FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const camera: CameraTransformLike;
    * const controls = new FirstPersonControls(camera, { heightMax: 20 });
    */
   readonly heightMax?: number;
@@ -82,6 +109,9 @@ export class FirstPersonControls {
    * Lowest pitch in radians (looking down is negative). May be changed at any time.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.minPitch = -Math.PI / 4;
    */
   minPitch: number;
@@ -89,6 +119,9 @@ export class FirstPersonControls {
    * Highest pitch in radians. May be changed at any time.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.maxPitch = Math.PI / 4;
    */
   maxPitch: number;
@@ -96,6 +129,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.autoForward}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.autoForward = true;
    */
   autoForward: boolean;
@@ -103,6 +139,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.lookVertical}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.lookVertical = false;
    */
   lookVertical: boolean;
@@ -110,6 +149,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.constrainVertical}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.constrainVertical = true;
    */
   constrainVertical: boolean;
@@ -117,6 +159,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.verticalMin}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.verticalMin = Math.PI / 3;
    */
   verticalMin: number;
@@ -124,6 +169,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.verticalMax}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.verticalMax = Math.PI * 2 / 3;
    */
   verticalMax: number;
@@ -131,6 +179,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.heightSpeed}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.heightSpeed = true;
    */
   heightSpeed: boolean;
@@ -138,6 +189,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.heightCoef}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.heightCoef = 0.5;
    */
   heightCoef: number;
@@ -145,6 +199,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.heightMin}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.heightMin = 0;
    */
   heightMin: number;
@@ -152,6 +209,9 @@ export class FirstPersonControls {
    * See {@link FirstPersonControlsOptions.heightMax}.
    *
    * @example
+   * import { FirstPersonControlsEngine as FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const controls: FirstPersonControls;
    * controls.heightMax = 20;
    */
   heightMax: number;

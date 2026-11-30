@@ -13,6 +13,8 @@ export type LoopMode = "once" | "repeat" | "pingpong";
  * clip should hold offsets from a reference pose (see `makeClipAdditive`).
  *
  * @example
+ * import { type AnimationBlendMode } from "@aura3d/engine/animation";
+ *
  * const mode: AnimationBlendMode = "additive";
  */
 export type AnimationBlendMode = "normal" | "additive";
@@ -135,6 +137,9 @@ export class AnimationAction {
    * `fadeOut` sets it to `false`; `fadeIn`, `reset` and `setEffectiveWeight` leave or set it `true`.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.enabled = false; // mute without losing the playhead
    */
   enabled = true;
@@ -142,6 +147,10 @@ export class AnimationAction {
    * `normal` blends this action by weight with the others; `additive` adds it on top of them.
    *
    * @example
+   * import { AnimationClip, AnimationMixer, makeClipAdditive } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const leanClip: AnimationClip;
    * const lean = mixer.clipAction(makeClipAdditive(leanClip));
    * lean.blendMode = "additive";
    */
@@ -153,6 +162,9 @@ export class AnimationAction {
    * and flat at both ends in ping-pong. The flag left unset then counts as `true`.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.zeroSlopeAtStart = true;
    * action.zeroSlopeAtEnd = true;
    */
@@ -161,6 +173,9 @@ export class AnimationAction {
    * Flatten `smooth` tracks at the clip end. See {@link AnimationAction.zeroSlopeAtStart}.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.setLoop("once").zeroSlopeAtEnd = true;
    */
   zeroSlopeAtEnd: boolean | undefined = undefined;
@@ -177,7 +192,11 @@ export class AnimationAction {
    * `weight` itself is not changed. Call `play()` as well: a fade only advances while playing.
    *
    * @example
-   * mixer.clipAction(walk).reset().fadeIn(0.3).play();
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const walkClip: AnimationClip;
+   * mixer.clipAction(walkClip).reset().fadeIn(0.3).play();
    */
   fadeIn(duration: number): this {
     this.enabled = true;
@@ -189,6 +208,9 @@ export class AnimationAction {
    * action (`enabled = false`) so it stops advancing.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const idle: AnimationAction;
    * idle.fadeOut(0.3);
    */
   fadeOut(duration: number): this {
@@ -202,6 +224,10 @@ export class AnimationAction {
    * incoming clip's pace, the incoming clip starts at the outgoing clip's pace).
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const run: AnimationAction;
+   * declare const walk: AnimationAction;
    * run.reset().play().crossFadeFrom(walk, 0.4, true);
    */
   crossFadeFrom(fadeOutAction: AnimationAction, duration: number, warp = false): this {
@@ -224,6 +250,10 @@ export class AnimationAction {
    * Fades this action out while `fadeInAction` fades in. See {@link AnimationAction.crossFadeFrom}.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const walk: AnimationAction;
+   * declare const run: AnimationAction;
    * walk.crossFadeTo(run.reset().play(), 0.4);
    */
   crossFadeTo(fadeInAction: AnimationAction, duration: number, warp = false): this {
@@ -236,6 +266,9 @@ export class AnimationAction {
    * Cancels a running `fadeIn`, `fadeOut` or `fadeTo`. The effective weight returns to `weight`.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.stopFading();
    */
   stopFading(): this {
@@ -249,6 +282,9 @@ export class AnimationAction {
    * Cancels a running `warp` or `halt`. Playback continues at `timeScale`.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.stopWarping();
    */
   stopWarping(): this {
@@ -261,6 +297,9 @@ export class AnimationAction {
    * pauses it with `timeScale` 0. To resume, set a time scale and call `play()`.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.halt(0.5);
    */
   halt(duration: number): this {
@@ -271,6 +310,9 @@ export class AnimationAction {
    * Sets `timeScale` so one pass of the clip takes `seconds`, and cancels any warp.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.setDuration(2); // a 1 s clip now plays at half speed
    */
   setDuration(seconds: number): this {
@@ -283,6 +325,10 @@ export class AnimationAction {
    * Copies the playhead and rate of `other` and cancels any warp, so two actions run in step.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const upperBody: AnimationAction;
+   * declare const lowerBody: AnimationAction;
    * upperBody.syncWith(lowerBody);
    */
   syncWith(other: AnimationAction): this {
@@ -297,7 +343,11 @@ export class AnimationAction {
    * delay in seconds from now. Until then the action holds its first frame at its weight.
    *
    * @example
-   * mixer.clipAction(wave).startAt(mixer.time + 0.5).play();
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * mixer.clipAction(waveClip).startAt(mixer.time + 0.5).play();
    */
   startAt(time: number): this {
     if (!Number.isFinite(time)) throw new Error("AnimationAction.startAt: time must be finite.");
@@ -311,6 +361,9 @@ export class AnimationAction {
    * `weight` from now on.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.setEffectiveWeight(0.25);
    */
   setEffectiveWeight(weight: number): this {
@@ -323,6 +376,9 @@ export class AnimationAction {
    * The weight the mixer blends with: `weight` scaled by a running fade, or 0 when disabled.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * const share = action.getEffectiveWeight();
    */
   getEffectiveWeight(): number {
@@ -333,6 +389,9 @@ export class AnimationAction {
    * Sets `timeScale` and cancels any warp.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.setEffectiveTimeScale(0.5);
    */
   setEffectiveTimeScale(timeScale: number): this {
@@ -345,6 +404,9 @@ export class AnimationAction {
    * otherwise `timeScale`.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * const rate = action.getEffectiveTimeScale();
    */
   getEffectiveTimeScale(): number {
@@ -356,6 +418,9 @@ export class AnimationAction {
    * and with a non-zero rate.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * if (!action.isRunning()) action.play();
    */
   isRunning(): boolean {
@@ -366,6 +431,9 @@ export class AnimationAction {
    * True once `play()` has been called and until the action stops or finishes without clamping.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * const active = action.isScheduled();
    */
   isScheduled(): boolean {
@@ -376,6 +444,9 @@ export class AnimationAction {
    * The mixer this action was created by or added to, if any.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * action.getMixer()?.stopAllAction();
    */
   getMixer(): AnimationMixer | undefined {
@@ -386,6 +457,9 @@ export class AnimationAction {
    * The clip this action plays.
    *
    * @example
+   * import { AnimationAction } from "@aura3d/engine/animation";
+   *
+   * declare const action: AnimationAction;
    * const seconds = action.getClip().duration;
    */
   getClip(): AnimationClip {
@@ -397,7 +471,12 @@ export class AnimationAction {
    * `mixer.clipAction(clip, root)`, else the mixer's root.
    *
    * @example
-   * const arm = mixer.clipAction(wave, armNode).getRoot();
+   * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
+   *
+   * declare const mixer: AnimationMixer;
+   * declare const waveClip: AnimationClip;
+   * declare const armNode: { name: string };
+   * const arm = mixer.clipAction(waveClip, armNode).getRoot();
    */
   getRoot(): AnimationActionRoot | undefined {
     const owner = actionOwnership.get(this);
@@ -409,6 +488,10 @@ export class AnimationAction {
    * `zeroSlopeAtStart` nor `zeroSlopeAtEnd` is set. Pass the result to `track.sample(time, endings)`.
    *
    * @example
+   * import { AnimationAction, AnimationTrack } from "@aura3d/engine/animation";
+   *
+   * declare const track: AnimationTrack<number>;
+   * declare const action: AnimationAction;
    * const value = track.sample(action.time, action.getCurveEndings());
    */
   getCurveEndings(): AnimationCurveEndings | undefined {

@@ -28,6 +28,8 @@ export interface CcdIkConstraintSpec {
    * Raises the cap on `iterations`. Without it the cap is 8.
    *
    * @example
+   * import { type CcdIkConstraintSpec } from "@aura3d/animation/lanes";
+   *
    * const spec: CcdIkConstraintSpec = { chain: ["hip", "knee", "foot"], iterations: 20, iterationCap: 20 };
    */
   readonly iterationCap?: number;
@@ -36,6 +38,8 @@ export interface CcdIkConstraintSpec {
    * like an elbow or a knee.
    *
    * @example
+   * import { type CcdIkConstraintSpec } from "@aura3d/animation/lanes";
+   *
    * const spec: CcdIkConstraintSpec = { chain: ["hip", "knee", "foot"], hinges: { knee: [1, 0, 0] } };
    */
   readonly hinges?: Readonly<Record<string, readonly [number, number, number]>>;
@@ -43,6 +47,8 @@ export interface CcdIkConstraintSpec {
    * Lowest allowed local rotation per bone name, as XYZ Euler angles in radians.
    *
    * @example
+   * import { type CcdIkConstraintSpec } from "@aura3d/animation/lanes";
+   *
    * const spec: CcdIkConstraintSpec = { chain: ["hip", "knee", "foot"], rotationMin: { knee: [0, 0, 0] }, rotationMax: { knee: [2.4, 0, 0] } };
    */
   readonly rotationMin?: Readonly<Record<string, readonly [number, number, number]>>;
@@ -50,6 +56,8 @@ export interface CcdIkConstraintSpec {
    * Highest allowed local rotation per bone name, as XYZ Euler angles in radians.
    *
    * @example
+   * import { type CcdIkConstraintSpec } from "@aura3d/animation/lanes";
+   *
    * const spec: CcdIkConstraintSpec = { chain: ["neck", "head"], rotationMax: { head: [0.5, 1.2, 0.3] } };
    */
   readonly rotationMax?: Readonly<Record<string, readonly [number, number, number]>>;

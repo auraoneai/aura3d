@@ -46,6 +46,9 @@ export class FirstPersonControls extends FlyControls {
    * Let vertical pointer movement tilt the view. Default `true`.
    *
    * @example
+   * import { FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const walk: FirstPersonControls;
    * walk.lookVertical = false; // turn left and right only
    */
   get lookVertical(): boolean { return this.walkDelegate?.lookVertical ?? true; }
@@ -55,6 +58,9 @@ export class FirstPersonControls extends FlyControls {
    * Keep the tilt between `verticalMin` and `verticalMax`. Default `false`.
    *
    * @example
+   * import { FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const walk: FirstPersonControls;
    * walk.constrainVertical = true;
    * walk.verticalMin = Math.PI / 3;      // at most 30 degrees above the horizon
    * walk.verticalMax = Math.PI * 2 / 3;  // at most 30 degrees below it
@@ -66,6 +72,9 @@ export class FirstPersonControls extends FlyControls {
    * Smallest angle from straight up, in radians, while `constrainVertical` is on. Default 0.
    *
    * @example
+   * import { FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const walk: FirstPersonControls;
    * walk.verticalMin = Math.PI / 4;
    */
   get verticalMin(): number { return this.walkDelegate?.verticalMin ?? 0; }
@@ -75,6 +84,9 @@ export class FirstPersonControls extends FlyControls {
    * Largest angle from straight up, in radians, while `constrainVertical` is on. Default `Math.PI`.
    *
    * @example
+   * import { FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const walk: FirstPersonControls;
    * walk.verticalMax = Math.PI * 0.75;
    */
   get verticalMax(): number { return this.walkDelegate?.verticalMax ?? Math.PI; }
@@ -85,6 +97,9 @@ export class FirstPersonControls extends FlyControls {
    * height between `heightMin` and `heightMax`, added to `movementSpeed`. Default `false`.
    *
    * @example
+   * import { FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const walk: FirstPersonControls;
    * walk.heightSpeed = true;
    * walk.heightCoef = 0.5;
    * walk.heightMin = 0;
@@ -97,6 +112,9 @@ export class FirstPersonControls extends FlyControls {
    * Extra speed per unit of height while `heightSpeed` is on. Default 1.
    *
    * @example
+   * import { FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const walk: FirstPersonControls;
    * walk.heightCoef = 0.5;
    */
   get heightCoef(): number { return this.height.coef; }
@@ -106,6 +124,9 @@ export class FirstPersonControls extends FlyControls {
    * Height at which the height bonus starts. Default 0.
    *
    * @example
+   * import { FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const walk: FirstPersonControls;
    * walk.heightMin = 2;
    */
   get heightMin(): number { return this.height.min; }
@@ -115,6 +136,9 @@ export class FirstPersonControls extends FlyControls {
    * Height at which the height bonus stops growing. Default 1.
    *
    * @example
+   * import { FirstPersonControls } from "@aura3d/engine/controls";
+   *
+   * declare const walk: FirstPersonControls;
    * walk.heightMax = 20;
    */
   get heightMax(): number { return this.height.max; }

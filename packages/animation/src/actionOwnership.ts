@@ -6,6 +6,8 @@ import type { AnimationMixer } from "./AnimationMixer.js";
  * scene node, or an `AnimationObjectGroup` of objects that share the same animation.
  *
  * @example
+ * import { type AnimationActionRoot } from "@aura3d/engine/animation";
+ *
  * const root: AnimationActionRoot = { name: "door", angle: 0 };
  */
 export type AnimationActionRoot = object;
