@@ -40,6 +40,9 @@ export { createRenderTarget } from "./renderTarget.js";
 export { getRenderTargetFormatSupport, readRenderTargetPixels, readRenderTargetPixelsSync, resizeRenderTarget } from "./renderTarget.js";
 export type { RenderTargetHost } from "./renderTarget.js";
 export { RenderTargetFormatError, listColorTextureFormats, textureFormatInfo, toHalfFloat, fromHalfFloat, packR11G11B10F, unpackR11G11B10F, packRGB9E5, unpackRGB9E5, packRGB10A2, unpackRGB10A2 } from "@aura3d/rendering";
+// r187 parity (s11): stand-alone availability checks (three's capabilities/WebGL.js and WebGPU.js).
+export { isWebGL2Available, isWebGPUAvailable, requestWebGPUAvailability, getWebGL2ErrorMessage, getWebGPUErrorMessage, WEBGL2_ERROR_TEXT, WEBGPU_ERROR_TEXT } from "@aura3d/rendering";
+export type { ContextLossSupport } from "@aura3d/rendering";
 // r187 parity (s11): the PMREM generator; `environments.pmrem()` / `environments.prefiltered()` on the root entry use it.
 export { createPmremGenerator, pmremMipCount } from "@aura3d/rendering";
 export type { PmremCubeSource, PmremEquirectSource, PmremFaceSize, PmremGenerator, PmremMipLevel, PmremOptions, PmremSceneOptions, PmremSceneRenderer, PrefilteredEnvironment } from "@aura3d/rendering";
