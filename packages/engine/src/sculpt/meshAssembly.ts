@@ -15,7 +15,22 @@ import { bakeMeshCavityAO, paintMeshColors } from "./meshFairing.js";
 
 const sharedProceduralGeometryMemo = new Map<string, unknown>();
 
-/** Process/page-level bounded cache (`<= 512` entries) so procedural models never rebuild across spawns or restarts. */
+/**
+ * Returns the value cached under `key`, or calls `build`, stores its result and returns it. The cache is
+ * shared by the whole page and holds at most 512 entries; adding more drops the oldest. Use a key that
+ * includes every parameter the build depends on. A `build` that returns `undefined` is never cached.
+ *
+ * @example
+ * import { latheMesh, memoizeGeometry, mergeRawMeshes } from "@aura3d/engine/sculpt";
+ *
+ * function pillarGeometry(height: number) {
+ *   // Built once per distinct height, however many pillars are spawned.
+ *   return memoizeGeometry(`pillar:${height}`, () =>
+ *     mergeRawMeshes([latheMesh([[0, 0], [0.3, 0], [0.25, height], [0, height]], 24)])
+ *   );
+ * }
+ * const tall = pillarGeometry(4);
+ */
 export function memoizeGeometry<T>(key: string, build: () => T): T {
   const existing = sharedProceduralGeometryMemo.get(key) as T | undefined;
   if (existing !== undefined) return existing;
@@ -28,6 +43,17 @@ export function memoizeGeometry<T>(key: string, build: () => T): T {
   return built;
 }
 
+/**
+ * Axis-aligned bounding box of a flat `x, y, z` position array, as `{ min, max }` corners. Returns `undefined`
+ * when the array holds no complete vertex.
+ *
+ * @example
+ * import { computePositionsBounds } from "@aura3d/engine/sculpt";
+ *
+ * const bounds = computePositionsBounds(new Float32Array([0, 1, 2, -1, 4, 0.5]));
+ * // bounds is { min: [-1, 1, 0.5], max: [0, 4, 2] }
+ * const height = bounds ? bounds.max[1] - bounds.min[1] : 0; // 3
+ */
 export function computePositionsBounds(positions: Float32Array): { readonly min: [number, number, number]; readonly max: [number, number, number] } | undefined {
   if (positions.length < 3) return undefined;
   let minX = Infinity, minY = Infinity, minZ = Infinity;
@@ -44,7 +70,22 @@ export function computePositionsBounds(positions: Float32Array): { readonly min:
   return { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] };
 }
 
-/** Merges multiple `RawMesh` parts into a single indexed `AuraCustomGeometrySpec` with precomputed bounds. */
+/**
+ * Packs one or more meshes into a single custom geometry spec for `geometry.custom`, with typed arrays and
+ * precomputed bounds. Indices are 16-bit up to 65,535 vertices and 32-bit above, and vertices are not welded.
+ * If any part has colours, parts without them are filled with opaque white. Throws when the parts hold fewer
+ * than three vertices in total.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { bevelBoxMesh, latheMesh, mergeRawMeshes, transformMesh } from "@aura3d/engine/sculpt";
+ *
+ * const table = mergeRawMeshes([
+ *   transformMesh(bevelBoxMesh(1.2, 0.06, 0.8), { pos: [0, 0.75, 0] }),
+ *   latheMesh([[0.25, 0], [0.06, 0.05], [0.06, 0.72]], 16)
+ * ]);
+ * const node = geometry.custom(table, { name: "table", material: material.pbr({ color: "#7a5230" }) });
+ */
 export function mergeRawMeshes(meshes: readonly RawMesh[]): AuraCustomGeometrySpec {
   let totalVerts = 0;
   let totalIdx = 0;
@@ -91,7 +132,21 @@ export function mergeRawMeshes(meshes: readonly RawMesh[]): AuraCustomGeometrySp
   });
 }
 
-/** Packs multi-material `MultiMatSlot[]` into a grouped `AuraCustomGeometrySpec` for `geometry.multiMaterial`. */
+/**
+ * Packs slots into one custom geometry spec whose `groups` list holds one index range per material index, in
+ * ascending order, ready for `geometry.multiMaterial`. Slots that share a material index are merged into one
+ * group and empty meshes are skipped. Throws when no slot contributes at least three vertices.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { buildGroupedGeometrySpec, wheelAssemblySlots } from "@aura3d/engine/sculpt";
+ *
+ * const spec = buildGroupedGeometrySpec(wheelAssemblySlots({ radius: 0.34, width: 0.22, tireMat: 0, rimMat: 1 }));
+ * const wheel = geometry.multiMaterial(spec, [
+ *   material.pbr({ color: "#1b1b1b", roughness: 0.9 }),
+ *   material.metal({ color: "#c0c4c8", roughness: 0.25 })
+ * ], { name: "wheel" });
+ */
 export function buildGroupedGeometrySpec(slots: readonly MultiMatSlot[]): AuraCustomGeometrySpec {
   const byMat = new Map<number, RawMesh[]>();
   let hasAnyColors = false;
@@ -328,7 +383,26 @@ function coalesceMultiMaterialAssembly(
   return { slots: outSlots, materials: nextMaterials };
 }
 
-/** Assembles a complete `@aura3d/engine` `geometry.multiMaterial` node with optional runtime ID, tags, and visibility. */
+/**
+ * Builds a scene group named `name` that draws each slot with `materials[slot.materialIndex]`, and returns
+ * its node builder; give every material index used by a slot an entry in `materials`. Shadows are cast and
+ * received unless turned off, and `id` (with optional `tags`) registers the node for runtime lookup. Unless
+ * `coalesceColors` is `false`, opaque untextured PBR materials that have hex colours and a similar finish are
+ * merged into one white material: their colours are baked into vertex colours with light cavity shading and
+ * their roughness and metalness are averaged, which cuts draw calls.
+ *
+ * @example
+ * import { material, scene } from "@aura3d/engine";
+ * import { archwayVoussoirSlots, assembleMultiMaterialNode } from "@aura3d/engine/sculpt";
+ *
+ * const arch = assembleMultiMaterialNode(
+ *   "gate-arch",
+ *   archwayVoussoirSlots({ radius: 1.2, thickness: 0.3, depth: 0.5, stoneMatA: 0, stoneMatB: 1, keystoneMat: 2 }),
+ *   [material.pbr({ color: "#b9b0a1" }), material.pbr({ color: "#a39a8c" }), material.pbr({ color: "#d4c9b0" })],
+ *   { id: "gate-arch", position: [0, 2, -4] }
+ * );
+ * const world = scene().add(arch);
+ */
 export function assembleMultiMaterialNode(
   name: string,
   slots: readonly MultiMatSlot[],
