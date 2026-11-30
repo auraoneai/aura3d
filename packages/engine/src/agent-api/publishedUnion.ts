@@ -331,9 +331,9 @@ export type { AuraPivotTransformSpec } from "../contracts/sceneGraph.js";
 // shader-warmup + decoder hooks.
 export { applyMaterialOverrides, lowerModelMaterialOverrides, snapshotMaterials } from "../production-runtime/ModelMaterialOverrides.js";
 export type { AuthoredMaterialSnapshot, TypedGLBActorMaterialOverride } from "../production-runtime/ModelMaterialOverrides.js";
-export { setTypedGLBActorQrTransmissionMode, typedGLBActorQrTransmissionMode } from "../production-runtime/actor/TypedGLBActorSeams.js";
-export { setPrd06ShaderWarmupCompiler } from "../production-runtime/actor/TypedGLBActorAnimationSeams.js";
-export type { Prd06ShaderWarmupCompiler } from "../production-runtime/actor/TypedGLBActorAnimationSeams.js";
+export { setTypedGLBActorQrTransmissionMode, typedGLBActorQrTransmissionMode } from "../production-runtime/TypedGLBActor.js";
+export { setPrd06ShaderWarmupCompiler } from "../production-runtime/actor/TypedGLBActorAnimation.js";
+export type { Prd06ShaderWarmupCompiler } from "../production-runtime/actor/TypedGLBActorAnimation.js";
 export { registerPrd04TypedGLBActorMaterials, registeredTypedGLBActors, typedGLBActorForNode } from "../production-runtime/actor/TypedGLBActorMaterials.js";
 export { setTypedGLBActorQrFlags } from "../production-runtime/actor/extensions.js";
 export { collectPrd04MaterialDiagnostics, registerPrd04MaterialDiagnostics } from "../production-runtime/actor/materialDiagnostics.js";

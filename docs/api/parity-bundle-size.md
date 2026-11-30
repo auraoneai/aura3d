@@ -1,7 +1,11 @@
 # Bundle size of a small Aura3D app
 
 What a one-cube app loads, which code that is, why it is reachable, what was cut, and what remains.
-Measured on 2026-11-30 against the workspace sources (base commit `1d024f444`).
+Measured on 2026-11-30 against the workspace sources. The first pass (base commit `1d024f444`) is the
+body of this document. The second pass (base commit `7dc8865aa`) is the section
+[Second pass: the model actor module loads with the first model](#second-pass-the-model-actor-module-loads-with-the-first-model)
+at the end. Numbers in the two passes are not comparable with each other, because other parity work
+landed between the two base commits and grew the entry.
 
 The app under test:
 
@@ -12,9 +16,12 @@ createAuraApp("#app", { scene: scene().add(primitives.box()) });
 ```
 
 Aura3D is not at parity with three.js on bundle size. The same one-cube app in three.js 0.187.0 loads
-128,714 gzip bytes. Aura3D loads 1,745,531 gzip bytes on the statically imported path after this work
-(13.6 times as much), and a default build without the Vite plugin fetches 2,966,581 gzip bytes of
-JavaScript on first load.
+128,714 gzip bytes. After the first pass Aura3D loaded 1,745,531 gzip bytes on the statically imported
+path (13.6 times as much), and a default build without the Vite plugin fetched 2,966,581 gzip bytes of
+JavaScript on first load. After the second pass, on its own base, the figures are 1,784,518 gzip bytes
+(13.9 times) and 2,828,636 gzip bytes. On the delivery branch at `6169c7495`, which contains both passes
+and the other parity work merged up to 18:54 UTC, the statically imported path is 1,843,621 gzip bytes:
+14.3 times three.js.
 
 ## How to measure
 
@@ -242,3 +249,224 @@ its change adds 27,566 gzip bytes to the core target under esbuild, for the barr
 figure was not measured here and the starter targets were not measured with that branch. If the starters
 grow by a similar amount, the lowered product-viewer budget (17,076 bytes of headroom) would fail, and a
 budget may not be raised again. Lower them after the parity branches are merged and measured together.
+
+## Second pass: the model actor module loads with the first model
+
+Commit `200f34845`, measured against its parent `7dc8865aa`.
+
+### What changed
+
+`production-runtime/TypedGLBActor.ts` creates the actor behind every `model()` node. It imports the glTF
+loader, the glTF animation runtime and `@aura3d/animation`. The scene compiler already loaded it with
+`import()`, but five other files imported it, or `actor/TypedGLBActorAnimation.ts`, statically, so a
+bundler kept it in the entry. They were `lanes/prd04.ts`, `lanes/prd06.ts`,
+`agent-api/app/actorAnimationHandle.ts`, `agent-api/publishedUnion.ts` and
+`agent-api/characters/clone.ts`. The first pass listed three of them. `publishedUnion.ts` and `clone.ts`
+were found by building: with only the first three cut the module still did not move.
+
+What those files call synchronously now lives in two modules that import no loader code:
+
+- `production-runtime/actor/TypedGLBActorSeams.ts` (921 bytes minified): the registration of the `part`
+  member of model handles, the transmission-mode setter and getter, the drain that `app.dispose()` awaits
+  for actor teardown, and a lookup through which `lanes/prd06.ts` collects the raw render items of an
+  actor that has loaded.
+- `production-runtime/actor/TypedGLBActorAnimationSeams.ts` (4,737 bytes minified): the shader warm-up
+  seam and the functions behind `node.animation.ik` and `node.animation.springBones`, moved out of
+  `TypedGLBActorAnimation.ts` without a logic change.
+
+`TypedGLBActor.ts` and `TypedGLBActorAnimation.ts` re-export every name they used to declare, so an import
+from either file resolves as before. `cloneSkinned` was already asynchronous and now imports the actor
+module at the point where it creates the first clone. No entry point was added and no `package.json` was
+edited.
+
+### What an app can observe, before and after
+
+The first pass read that `handle.part` is registered when `TypedGLBActor.ts` is evaluated, and did not
+test it. It is true, and it is the reason a plain lazy import would have changed behaviour: with the
+registration left in the lazy module, three of the seven tests in
+`tests/unit/engine/glb-actor-eager-seams.test.ts` fail (the member is missing from a model handle until
+the first model has loaded). The registration therefore stays eager, in `lanes/prd04.ts`, ahead of
+`handle.materials`, which is the position it had.
+
+Checked on the base and on the change, with identical results:
+
+| Observation | Result on both |
+|---|---|
+| Own members of a model handle from `part` onwards, read in the same task as `createAuraApp` | `part`, `materials`, `animation` |
+| `handle.part(name)` before the model has loaded | callable, returns `undefined` |
+| `handle.animation.ik.add` and `springBones.add` before the model has loaded | functions |
+| Order of `nodeHandleExtensionsAll()` | `setLight`, `part`, `materials`, `animation`, `setFog`, `setInstanceTransforms` |
+| `appExtensionsAll()` and `diagnosticsSectionsAll()` ids, in order | equal (10 and 19 entries) |
+| Key paths of `app.diagnostics()` to depth two | equal (226 paths) |
+| Value exports of 12 engine modules, including the four package entries | 3,444 names, none removed, none added |
+
+Two things differ and no test in the repository observes them. `typedGLBActorExtensions()` no longer
+lists `prd05.typed-glb-actor-lod` until the actor module has been evaluated; that registry is not exported
+from any package entry and it is only read while an actor is being created, by which time the module has
+loaded. And `collectLoadedTypedGLBActorRenderItems` throws `TYPED_GLB_ACTOR_MODULE_NOT_LOADED` for a
+hand-built actor object in a program that never imported the actor module; an actor returned by
+`createTypedGLBActor` cannot reach that branch.
+
+### First frame of a scene that uses a model
+
+`tests/browser/parity-bundle-lazy-model.spec.ts` mounts two scenes on software WebGL2 (SwiftShader): an
+unskinned GLB (`tests/fixtures/gltf-multipart/body-and-four-wheels.glb`) and a skinned, animated one
+(the Khronos Fox, clip `Survey`). For each it records the handle observations above, the frame on the
+canvas when `app.ready()` resolves, the frames of the next three steps taken without yielding, and the
+last frame. With `PARITY_BUNDLE_REFERENCE_DIR` set it requires the whole record to equal the record of
+another build.
+
+The reference was recorded twice on `7dc8865aa` before any source was edited, and the two recordings were
+identical. On the change the records are byte-identical to that reference, and so are the saved PNG files.
+
+| Scene | Frame at `ready()` | Model pixels in it | Steps 1 to 3 | Last frame |
+|---|---|---|---|---|
+| unskinned, base and change | `a4105bc4` | 635 | `a4105bc4` three times | `f40d83ba` |
+| skinned, base and change | `b2c01123` | 2,273 | `76a6fce9`, `29955548`, `a9f457db` | `1684cc70` |
+
+The model is in the frame that `ready()` resolves on in both scenes, on both builds, so `ready()` still
+resolves only when the scene can draw. "Model pixels" is the number of pixels that differ from the same
+frame drawn with the model hidden. The unskinned scene's last frame differs from its frame at `ready()`
+because the lighting environment arrives a few frames later; that is the same on the base.
+
+The same two scenes were also built with Vite and loaded from the production build, where the actor
+module really is a separate file. The page's record equals the base build's record, and the four PNG files
+are byte-identical. This is a software renderer result. It is not evidence for a real GPU, a phone or
+WebGPU.
+
+### Before and after
+
+esbuild, minified, statically imported chunks (repository tool), gzip bytes in the last three columns:
+
+| Target | JS before | JS after | Gzip before | Gzip after | Change |
+|---|---|---|---|---|---|
+| `@aura3d/engine` core critical path | 6,926,112 | 6,871,062 | 2,074,524 | 2,055,666 | -18,858 |
+| one-cube consumer | 6,079,377 | 6,024,542 | 1,801,923 | 1,784,518 | -17,405 |
+| `@aura3d/engine/game` slice | 5,783,395 | 5,725,217 | 1,709,368 | 1,690,462 | -18,906 |
+| product-viewer starter | 6,087,942 | 6,033,113 | 1,806,423 | 1,789,049 | -17,374 |
+| cinematic-scene starter | 6,201,432 | 6,146,591 | 1,836,232 | 1,818,845 | -17,387 |
+| mini-game starter | 6,420,600 | 6,364,730 | 1,918,874 | 1,899,926 | -18,948 |
+
+Five modules left the one-cube critical path under esbuild (59,690 minified bytes) and the two seam
+modules joined it (5,658 bytes): `TypedGLBActor.ts`, `actor/TypedGLBActorAnimation.ts`,
+`actor/TypedGLBActorLod.ts`, `LodSelector.ts` and `actor/ModelTextureShare.ts`. That is 1.0% of the
+one-cube gzip size. The glTF loader and the animation package stay on the static path under esbuild, for
+the reason in the next section.
+
+Vite 7.3.2 production build of the one-cube app, loaded in headless Chrome on software WebGL2:
+
+| Build | Files fetched | JS bytes | Gzip bytes | Entry chunk | Entry chunk gzip |
+|---|---|---|---|---|---|
+| before | 7 | 9,094,167 | 2,985,159 | 5,802,243 | 1,673,751 |
+| after | 7 | 8,582,797 | 2,828,636 | 5,290,873 | 1,517,234 |
+
+Under Vite 67 modules left the entry chunk (982,830 bytes before minification): 35 of `@aura3d/assets`
+(the glTF loader, render resources, the KTX2 and decoder registry code), 24 of `@aura3d/animation`, 6 of
+the engine, and one each of `ktx-parse` and `@aura3d/rendering`. The entry chunk is 9.4% smaller in gzip
+bytes, and first load of the one-cube app is 5.2% smaller. The cube renders and its screenshot is
+byte-identical to the base build's.
+
+### esbuild and Vite disagree, and why
+
+The saving is 17,405 gzip bytes under the repository tool and 156,517 under Vite. The difference is the
+glTF loader, the glTF animation runtime and `@aura3d/animation`: Vite moves them, esbuild does not.
+
+No statement that a one-cube app needs references them. In an unminified esbuild build, the only
+statements that use `createGLTFSceneAnimationRuntime` and `loadProductionGLTFRenderPipeline` are in
+`TypedGLBActor.ts`, which is now lazy. What esbuild keeps is other loader code that is itself only kept
+alive by the barrel: `OBJLoader.ts`, `loaders/Model3MFLoader.ts`, `loaders/MeshFormatLoaders.ts`,
+`FormatRegistry.ts` and `product-studio/src/ProductAssetLoader.ts` each construct a `GLTFLoader`, and each
+is on the static path because `@aura3d/assets/browser` re-exports it by name.
+
+Two experiments confirmed that this cannot be fixed inside the rules of this pass. Rewriting the
+`@aura3d/assets/browser` and `@aura3d/assets/gltf-runtime` barrels as `export *` only, which a small
+reproduction showed is enough for esbuild in a two-file case, moved nothing in the real graph. Adding ten
+cuts of the import edges from those loaders into the glTF files moved nothing either. Both were size
+experiments on generated bundles that were not run. The statically loaded engine files would have to stop
+importing `@aura3d/assets/browser`, which needs a narrower package subpath, and this pass may not add one.
+
+The first pass's figure of 564,250 minified bytes for this subsystem is therefore reachable today only by
+an app built with Rollup or Vite.
+
+### What a model scene pays
+
+An app that mounts a model now fetches the actor code in separate files at the first model. Vite
+production build, same two scenes as the browser spec:
+
+| Scene | Files before | Files after | JS bytes before | JS bytes after | Gzip before | Gzip after |
+|---|---|---|---|---|---|---|
+| unskinned model | 9 | 17 | 9,126,787 | 9,127,843 | 2,998,463 | 3,002,831 |
+| skinned, animated model | 12 | 20 | 9,152,326 | 9,153,373 | 3,008,020 | 3,012,380 |
+
+Eight more requests and about 4,400 more gzip bytes in total, because the same code is compressed in
+smaller pieces. The requests start when the scene compiler reaches the first model, which is where the
+`import()` already was.
+
+### What remains
+
+Cost of each remaining subsystem to the one-cube critical path at `200f34845` (6,025,495 minified bytes,
+1,786,119 gzip, esbuild). Each figure is the drop when the subsystem's files are marked external. The
+figures overlap, the file groups are this pass's own and differ slightly from the first pass's table, and
+these bundles were built for their size only and were not run.
+
+| Subsystem | Minified bytes | Gzip bytes | Modules |
+|---|---|---|---|
+| glTF loader, glTF animation runtime, `@aura3d/animation` (esbuild only; already lazy under Vite) | 489,865 | 149,554 | 56 |
+| Post-processing | 294,096 | 78,268 | 29 |
+| `rendering/src/webgpu` and `post/WebGPU*` while WebGL2 is selected | 279,838 | 80,738 | 30 |
+| Shader graph, TSL, compute, custom materials | 250,204 | 68,999 | 20 |
+| Physics wrappers (Rapier itself is a separate chunk) | 116,215 | 34,588 | 21 |
+| Gaussian splat and EXR loaders, splat renderer | 113,208 | 39,197 | 8 |
+| Worker runtime (`agent-api/app/worker*`) | 105,289 | 42,364 | 12 |
+| Audio | 62,600 | 20,377 | 17 |
+| XR runtime | 22,489 | 7,118 | 3 |
+
+None of these was cut in this pass. For each, the reason and what a cut would need:
+
+- **Worker runtime.** `createAuraAppCore.ts` calls `createWorkerRootApp` and
+  `workerCanvasTransferAttempted` synchronously inside `createAuraApp`, and `camera/extension.ts` calls
+  two more helpers. `createAuraApp({ worker })` returns the app synchronously, so the worker app cannot
+  be created after an `import()` without changing that. Only the small canvas helpers could be split out,
+  and they are not where the bytes are.
+- **Audio.** `lanes/prd09.ts` hands `createGameSoundEngine` to a contract slot at load, and the slot's
+  consumers call it synchronously. `contracts/gameSound.ts` also imports the silent default engine from
+  the same package.
+- **Physics wrappers.** Left alone with Rapier, as the task requires: `app.physics` is synchronous.
+- **XR runtime.** `createAuraXRRuntime` is called synchronously while the app object is built.
+- **EXR decoder.** The one candidate that looks safe: `texture.load` is already asynchronous and
+  `nodes/texture.ts` constructs `EXRLoader` only for `.exr` URLs. It was not started because there was not
+  enough time left to record a base reference frame for an EXR-textured scene first, and the barrel effect
+  above means the repository tool would show no change for it.
+- **Post-processing, WebGPU while WebGL2 is selected, shader graph.** Each executes between 19% and 27% of
+  its code for one cube (first pass), so they are not unused code, and each is imported by `Renderer.ts`
+  or `WebGL2Device.ts` directly. Splitting them means changing the renderer's own structure while other
+  parity branches are editing those files.
+
+## Budgets after the second pass
+
+Not lowered, and none was raised.
+
+On this pass's own branch the change brings three enforced targets back under their budgets: core
+(2,055,666 against 2,056,000), product-viewer (1,789,049 against 1,796,000) and mini-game (1,899,926
+against 1,910,000). Cinematic-scene stays 14,845 bytes over. All four were already over on the base
+`7dc8865aa`, before this pass changed anything.
+
+The delivery branch at `6169c7495` contains this change and the parity work merged since, and there every
+large target is over budget again:
+
+| Enforced target | Budget | Base `7dc8865aa` | This branch `200f34845` | Delivery `6169c7495` | On delivery |
+|---|---|---|---|---|---|
+| `core-agent-api` | 2,056,000 | 2,074,524 | 2,055,666 | 2,126,917 | over by 70,917 |
+| `presets-effects` | 45,000 | 41,888 | 41,888 | 51,508 | over by 6,508 |
+| `input-package` | 17,408 | 17,321 | 17,321 | 17,452 | over by 44 |
+| `template-product-viewer` | 1,796,000 | 1,806,423 | 1,789,049 | 1,846,588 | over by 50,588 |
+| `template-cinematic-scene` | 1,804,000 | 1,836,232 | 1,818,845 | 1,876,364 | over by 72,364 |
+| `template-mini-game` | 1,910,000 | 1,918,874 | 1,899,926 | 1,959,105 | over by 49,105 |
+
+A budget lowered to this branch's measurement would be a number the delivery branch already exceeds by
+50,000 to 72,000 bytes, and it could not be raised afterwards. The budgets were written for a measurement
+of 2026-11-03; between this pass's base and the delivery head the one-cube critical path grew by 189,037
+minified bytes (97,651 in `engine`, 72,618 in `rendering`, 10,803 in `scene`). The size tool fails on the
+delivery branch on six targets. That needs an owner decision: either the parity additions are made
+lazy or tree-shakeable, or the budgets are re-baselined, which this pass may not do.
+

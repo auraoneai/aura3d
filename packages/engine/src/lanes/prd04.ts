@@ -13,11 +13,7 @@
 import { registerPrd04TypedGLBActorMaterials } from "../production-runtime/actor/TypedGLBActorMaterials.js";
 import { registerPrd04MaterialDiagnostics } from "../production-runtime/actor/materialDiagnostics.js";
 import { registerPrd04OptionCoverage } from "../agent-api/compiler/diagnosticOnly.prd04.js";
-import { registerTypedGLBActorPartHandle } from "../production-runtime/actor/TypedGLBActorSeams.js";
 
-// `handle.part` is registered here, ahead of `handle.materials`, so a model handle has it before the
-// module that loads models has been fetched.
-registerTypedGLBActorPartHandle();
 registerPrd04TypedGLBActorMaterials();
 registerPrd04MaterialDiagnostics();
 registerPrd04OptionCoverage();
@@ -40,4 +36,4 @@ export { setTypedGLBActorQrFlags } from "../production-runtime/actor/extensions.
 export {
   setTypedGLBActorQrTransmissionMode,
   typedGLBActorQrTransmissionMode
-} from "../production-runtime/actor/TypedGLBActorSeams.js";
+} from "../production-runtime/TypedGLBActor.js";

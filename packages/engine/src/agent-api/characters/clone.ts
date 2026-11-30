@@ -1,5 +1,5 @@
 import { GLTFSharedTextureCache, mergeAssetRequestOptions, requestIdentityDetails } from "@aura3d/assets/browser";
-import type { TypedGLBActor, TypedGLBActorAsset, TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
+import { createTypedGLBActor, type TypedGLBActor, type TypedGLBActorAsset, type TypedGLBActorOptions } from "../../production-runtime/TypedGLBActor.js";
 import { valueToken } from "../../production-runtime/GlbResourceCache.js";
 import { modelTextureShareKey } from "../../production-runtime/actor/ModelTextureShare.js";
 import type { AuraAssetRef } from "../nodes/types.js";
@@ -150,9 +150,6 @@ export async function cloneSkinned(model: CloneSkinnedModelInput, count: number,
   const prefix = optionsSnapshot.idPrefix ?? baseId(model, asset);
   const cloneId = optionsSnapshot.cloneId ?? ((index: number) => `${prefix}-clone-${index}`);
 
-  // The actor module (glTF loader, animation runtime) is fetched here, on the first clone, so that an
-  // app which never loads a model does not carry it.
-  const { createTypedGLBActor } = await import("../../production-runtime/TypedGLBActor.js");
   const actors: TypedGLBActor[] = [];
   try {
     for (let index = 0; index < count; index++) {

@@ -69,9 +69,9 @@ import {
   registerPrd06AnimationActor
 } from "../agent-api/app/actorAnimationHandle.js";
 import { PRD06_DIAGNOSTIC_ONLY_FIELDS, PRD06_OPTION_COVERAGE } from "../agent-api/compiler/diagnosticOnly.prd06.js";
-import { beginPrd06ShaderWarmup, disposePrd06ShaderWarmup, filterPrd06ShaderWarmupItems, setPrd06ShaderWarmupCompiler, type Prd06ShaderWarmupCompiler } from "../production-runtime/actor/TypedGLBActorAnimationSeams.js";
+import { beginPrd06ShaderWarmup, disposePrd06ShaderWarmup, filterPrd06ShaderWarmupItems, setPrd06ShaderWarmupCompiler, type Prd06ShaderWarmupCompiler } from "../production-runtime/actor/TypedGLBActorAnimation.js";
 import type { Prd06ShaderWarmupOptions } from "@aura3d/rendering";
-import { collectLoadedTypedGLBActorRenderItems as collectTypedGLBActorRenderItems, registerTypedGLBActorPartHandle } from "../production-runtime/actor/TypedGLBActorSeams.js";
+import { collectTypedGLBActorRenderItems } from "../production-runtime/TypedGLBActor.js";
 
 // T1.11 (PRD-06 §10): `@aura3d/animation` cannot import the engine's flag
 // machinery, so the lane installs the `A3D_QR_ANIMATION_POSE_MIXER` read here
@@ -101,10 +101,6 @@ registerDiagnosticsSection({
   collect: () => collectPrd06AnimationDiagnostics()
 });
 
-// `handle.part` used to register when this file's imports evaluated the actor module. `lanes/prd04.ts`
-// registers it now; the call is repeated here (it only acts once) so a program that loads this lane
-// alone still gets the member, ahead of `animation`.
-registerTypedGLBActorPartHandle();
 registerNodeHandleExtension({
   id: "prd06.animation",
   owner: "prd06",
