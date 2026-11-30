@@ -20,7 +20,8 @@ export const MODEL_OPTION_KEYS: readonly string[] = [
   "renderOrder", "frustumCulled", "layers", "userData",
   "material", "castShadow", "receiveShadow", "visible", "role", "scaleMode",
   "targetHeight", "targetMaxDimension", "targetLength", "physics", "hiddenNodeNames",
-  "nodeTransforms", "materialOverrides", "variant", "wrinkle", "lod", "collider"
+  "nodeTransforms", "materialOverrides", "variant", "wrinkle", "lod", "collider",
+  "embeddedLights"
 ];
 
 /** Builder label and readable keys for the OPTION_IGNORED note; `instances.model` passes its own. */
@@ -42,6 +43,10 @@ function modelOptionError(message: string): never {
 
 function validateModelOptions(asset: AuraAssetRef<"model">, options: AuraModelOptions): void {
   validateModelColliderOption(asset, options);
+  const embedded: unknown = options.embeddedLights;
+  if (embedded !== undefined && typeof embedded !== "boolean") {
+    modelOptionError("model.embeddedLights accepts true or false");
+  }
   const lod = options.lod;
   if (lod !== undefined && lod !== false && lod !== "auto") {
     if (!lod || typeof lod !== "object" || "levels" in lod) {
@@ -128,7 +133,8 @@ export function buildModel<TAsset extends AuraAssetRef<"model">>(
     ...(options.variant !== undefined ? { variant: options.variant } : {}),
     ...(guard.builder === "model" && options.lod !== undefined ? { lod: options.lod } : {}),
     ...(colliderBuilder && options.collider !== undefined ? { collider: options.collider } : {}),
-    wrinkle: options.wrinkle
+    wrinkle: options.wrinkle,
+    ...(guard.builder === "model" && options.embeddedLights === true ? { embeddedLights: true as const } : {})
   });
 }
 

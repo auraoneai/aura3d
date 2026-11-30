@@ -40,6 +40,10 @@ interface CaseOptions {
   readonly clips?: readonly string[];
   /** Add a white directional light shining down -z onto the quad. Without it the scene gets the engine's default lights. */
   readonly light?: boolean;
+  /** Intensity of that authored light (default 1). */
+  readonly lightIntensity?: number;
+  /** Add a white key light from the upper right front (position 2, 3, 4), intensity 2. */
+  readonly keyLight?: boolean;
 }
 
 interface Frame {
@@ -61,7 +65,8 @@ async function render(page: Page, origin: string, backend: Backend, name: string
       let node = model(ref, { name: "subject", scaleMode: "world", ...(options.model ?? {}) });
       if (options.animation) node = node.animate(options.animation);
       let builder = scene().background("#000000").camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 45 }));
-      if (options.light) builder = builder.add(lights.directional({ name: "front", position: [0, 0, 4], target: [0, 0, 0], intensity: 1 }));
+      if (options.light) builder = builder.add(lights.directional({ name: "front", position: [0, 0, 4], target: [0, 0, 0], intensity: options.lightIntensity ?? 1 }));
+      if (options.keyLight) builder = builder.add(lights.directional({ name: "key", position: [2, 3, 4], target: [0, 0, 0], intensity: 2 }));
       app = createAuraApp(canvas, {
         autoStart: false, resize: false, pixelRatio: 1,
         renderer: { backend, allowFallback: false },
@@ -97,7 +102,7 @@ async function render(page: Page, origin: string, backend: Backend, name: string
   }, { engineUrl: `${origin}/packages/engine/src/public/index.ts`, backend, url: `/fixtures/parity-gltf/${name}.gltf`, options, size: SIZE });
   if (result.png) {
     mkdirSync(OUTPUT_DIR, { recursive: true });
-    const label = [name, ...Object.values(options.model ?? {}), ...(options.animation ? [`t${String(options.animation.captureTime)}`] : []), ...(options.light ? ["lit"] : [])].join("-");
+    const label = [name, ...Object.entries(options.model ?? {}).map(([key, value]) => typeof value === "string" ? value : key), ...(options.animation ? [`t${String(options.animation.captureTime)}`] : []), ...(options.light ? [`lit${options.lightIntensity ?? 1}`] : [])].join("-");
     writeFileSync(`${OUTPUT_DIR}/${backend}-${label}.png`, Buffer.from(result.png.split(",")[1]!, "base64"));
   }
   expect(result.errors, `${backend} ${name}`).toEqual([]);
@@ -162,6 +167,41 @@ function expectQuadrants(frame: Frame, label: string, map: (u: number, v: number
     expect(matches, `${label}: uv (${u}, ${v}) samples texture (${tu.toFixed(3)}, ${tv.toFixed(3)}), expected ${expected.join(",")}, drew ${actual.join(",")}`).toBe(true);
   }
   expect(isBackground(px(frame, 3, 3)), `${label}: background`).toBe(true);
+}
+
+/** Statistics of a unit sphere at the origin, which covers a disc of radius `UNIT` pixels at the frame centre. */
+interface SphereStats {
+  /** Highest luma on the sphere and the colour of that pixel. */
+  readonly peak: number;
+  readonly peakColor: Rgb;
+  /** Pixels brighter than 60 percent of the peak, and the width and height of their bounding box. */
+  readonly brightPixels: number;
+  readonly brightWidth: number;
+  readonly brightHeight: number;
+  /** Mean colour of the rim (0.82 to 0.97 of the radius) and of the core (inside 0.4 of the radius). */
+  readonly rim: Rgb;
+  readonly core: Rgb;
+}
+
+function sphereStats(frame: Frame): SphereStats {
+  const luma = (value: Rgb): number => 0.2126 * value[0] + 0.7152 * value[1] + 0.0722 * value[2];
+  const inside: { x: number; y: number; d: number; value: Rgb }[] = [];
+  for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+    const d = Math.hypot(x + 0.5 - CENTER, y + 0.5 - CENTER) / UNIT;
+    if (d <= 0.97) inside.push({ x, y, d, value: px(frame, x, y) });
+  }
+  const top = inside.reduce((best, pixel) => luma(pixel.value) > luma(best.value) ? pixel : best);
+  const peak = luma(top.value);
+  const bright = inside.filter((pixel) => luma(pixel.value) > peak * 0.6);
+  const mean = (pixels: typeof inside): Rgb => [0, 1, 2].map((channel) => pixels.reduce((sum, pixel) => sum + pixel.value[channel]!, 0) / Math.max(1, pixels.length)) as unknown as Rgb;
+  return {
+    peak, peakColor: top.value,
+    brightPixels: bright.length,
+    brightWidth: Math.max(...bright.map((pixel) => pixel.x)) - Math.min(...bright.map((pixel) => pixel.x)) + 1,
+    brightHeight: Math.max(...bright.map((pixel) => pixel.y)) - Math.min(...bright.map((pixel) => pixel.y)) + 1,
+    rim: mean(inside.filter((pixel) => pixel.d > 0.82)),
+    core: mean(inside.filter((pixel) => pixel.d < 0.4))
+  };
 }
 
 const identity = (u: number, v: number): readonly [number, number] => [u, v];
@@ -362,6 +402,119 @@ export function defineGltfExtensionTests(backend: Backend): void {
       // The plain `source` of each texture is solid magenta; the quadrants exist only in the WebP or AVIF image.
       expectQuadrants(await render(page, server.origin, backend, "webp"), "EXT_texture_webp", identity);
       expectQuadrants(await render(page, server.origin, backend, "avif"), "EXT_texture_avif", identity);
+    });
+
+    test("KHR_lights_punctual: a model's lights are ignored by default and light the scene with embeddedLights", async ({ page }) => {
+      const linear = (value: Rgb): number[] => value.map(toLinear);
+      const centre = async (name: string, options: CaseOptions = {}) => atUv(await render(page, server.origin, backend, name, options), 0.5, 0.5);
+      const on = { model: { embeddedLights: true } };
+
+      // Default: the picture is the same whether the file carries a light or not.
+      const dark = await centre("light-none");
+      const ignored = await centre("light-directional");
+      expect(near(ignored, dark, 1), `a light that was not opted in changed the picture: ${dark.join(",")} to ${ignored.join(",")}`).toBe(true);
+      // Opting in on a file whose light has intensity 0 changes nothing either.
+      expect(near(await centre("light-none", on), dark, 1)).toBe(true);
+
+      // Directional, intensity 0.5, colour (1, 0.5, 0.25), facing the white matte quad: it adds what an authored
+      // `lights.directional` of the same intensity adds, scaled by the light's colour.
+      const base = linear(dark);
+      const authoredDark = linear(await centre("light-none", { light: true, lightIntensity: 0.5 }));
+      const authoredHalf = authoredDark[0]!;
+      const sun = linear(await centre("light-directional", on));
+      const added = sun.map((value, channel) => value - base[channel]!);
+      // An authored light replaces the default lighting, so its frame is the light alone (white, intensity 0.5).
+      expect(added[0]!, `red added ${added[0]!.toFixed(3)} against an authored light's ${authoredHalf.toFixed(3)}`).toBeGreaterThan(authoredHalf * 0.9);
+      expect(added[0]!).toBeLessThan(authoredHalf * 1.1);
+      expect(added[1]! / added[0]!, "green over red follows the light colour 0.5").toBeGreaterThan(0.42);
+      expect(added[1]! / added[0]!).toBeLessThan(0.58);
+      expect(added[2]! / added[0]!, "blue over red follows the light colour 0.25").toBeGreaterThan(0.18);
+      expect(added[2]! / added[0]!).toBeLessThan(0.32);
+
+      // The light shines down its node's -z axis: turned 60 degrees, the quad receives cos(60) = half.
+      const tilted = linear(await centre("light-directional-tilted", on));
+      const tiltedRatio = (tilted[0]! - base[0]!) / added[0]!;
+      expect(tiltedRatio, `tilted over facing ${tiltedRatio.toFixed(3)}`).toBeGreaterThan(0.44);
+      expect(tiltedRatio).toBeLessThan(0.56);
+
+      // Point lights fall off with the squared distance: intensity 2 at 2 units and intensity 8 at 4 units light the
+      // centre equally, and equally to the 0.5 directional light.
+      const near2 = linear(await centre("light-point-near", on))[0]! - base[0]!;
+      const far4 = linear(await centre("light-point-far", on))[0]! - base[0]!;
+      expect(near2 / added[0]!, `point at 2 units ${near2.toFixed(3)}`).toBeGreaterThan(0.9);
+      expect(near2 / added[0]!).toBeLessThan(1.1);
+      expect(far4 / near2, `inverse square: ${far4.toFixed(3)} against ${near2.toFixed(3)}`).toBeGreaterThan(0.92);
+      expect(far4 / near2).toBeLessThan(1.08);
+      // No `range` means an unlimited range: a light 20 units away (intensity 200, so 200 / 400 = 0.5) still arrives.
+      const distant = linear(await centre("light-point-distant", on))[0]! - base[0]!;
+      expect(distant / near2, `unlimited range at 20 units ${distant.toFixed(3)}`).toBeGreaterThan(0.92);
+      expect(distant / near2).toBeLessThan(1.08);
+      // An authored range shorter than the distance cuts the light off.
+      expect(near(await centre("light-point-short-range", on), dark, 1)).toBe(true);
+
+      // A spot 2 units away with a 0.3 radian outer cone lights a disc of radius 2 tan(0.3) = 0.62 and nothing outside.
+      const spot = await render(page, server.origin, backend, "light-spot", on);
+      expect(linear(world(spot, 0, 0))[0]! - base[0]!, "spot centre").toBeGreaterThan(added[0]! * 0.9);
+      expect(near(world(spot, 0.85, 0), dark, 1), `outside the cone: ${world(spot, 0.85, 0).join(",")}`).toBe(true);
+      expect(near(world(spot, 0, 0.85), dark, 1)).toBe(true);
+      expect(linear(world(spot, 0.3, 0))[0]!, "inside the cone").toBeGreaterThan(base[0]! + added[0]! * 0.5);
+
+      // Embedded lights add to a scene's own lights.
+      const both = linear(await centre("light-directional", { ...on, light: true, lightIntensity: 0.5 }));
+      expect(both[0]! - authoredDark[0]!, "embedded light on top of an authored one").toBeGreaterThan(added[0]! * 0.9);
+      expect(both[0]! - authoredDark[0]!).toBeLessThan(added[0]! * 1.1);
+    });
+
+    test("physical material extensions change the picture the way each one is defined to", async ({ page }) => {
+      // One unit sphere per case, lit by one key light. Each extension is compared with the same material without it.
+      const stats = async (name: string) => sphereStats(await render(page, server.origin, backend, name, { keyLight: true }));
+      const rough = await stats("lobe-rough");
+      const gloss = await stats("lobe-gloss");
+      const metal = await stats("lobe-metal");
+      const satin = await stats("lobe-metal-satin");
+
+      // KHR_materials_clearcoat: a smooth clear layer over a rough base adds a small, bright highlight.
+      const clearcoat = await stats("lobe-clearcoat");
+      expect(rough.peak, "rough base has no sharp highlight").toBeLessThan(90);
+      expect(clearcoat.peak, `clearcoat highlight ${clearcoat.peak.toFixed(0)} over a base of ${rough.peak.toFixed(0)}`).toBeGreaterThan(rough.peak * 2);
+      expect(clearcoat.brightPixels).toBeLessThan(rough.brightPixels / 20);
+      // The layer leaves the base below it as it was.
+      expect(Math.abs(clearcoat.core[0] - rough.core[0])).toBeLessThan(6);
+
+      // KHR_materials_sheen: a red sheen colour adds red at grazing angles, strongest at the rim.
+      const sheen = await stats("lobe-sheen");
+      expect(sheen.rim[0], `sheen rim ${sheen.rim.map((c) => c.toFixed(0)).join(",")} against ${rough.rim.map((c) => c.toFixed(0)).join(",")}`).toBeGreaterThan(rough.rim[0] + 25);
+      expect(sheen.rim[0]).toBeGreaterThan(sheen.rim[1] + 25);
+      expect(sheen.rim[0] - rough.rim[0], "more at the rim than at the centre").toBeGreaterThan(sheen.core[0] - rough.core[0]);
+
+      // KHR_materials_specular: factor 0 removes the dielectric highlight; a red specular colour tints it.
+      const specularOff = await stats("lobe-specular-off");
+      expect(gloss.peak, "glossy base has a highlight").toBeGreaterThan(150);
+      expect(specularOff.peak, `no highlight with specularFactor 0: ${specularOff.peak.toFixed(0)}`).toBeLessThan(gloss.peak * 0.4);
+      const specularRed = await stats("lobe-specular-red");
+      expect(specularRed.peakColor[0], `red highlight ${specularRed.peakColor.join(",")}`).toBeGreaterThan(200);
+      expect(specularRed.peakColor[1]).toBeLessThan(90);
+
+      // KHR_materials_ior: an index of 1 has no reflection at normal incidence; 2.5 reflects more than the default 1.5.
+      const iorOne = await stats("lobe-ior-1");
+      expect(iorOne.peak, `no highlight at ior 1: ${iorOne.peak.toFixed(0)}`).toBeLessThan(gloss.peak * 0.4);
+      const iorHigh = await stats("lobe-ior-high");
+      expect(iorHigh.brightPixels, `highlight area ${iorHigh.brightPixels} at ior 2.5 against ${gloss.brightPixels} at 1.5`).toBeGreaterThan(gloss.brightPixels * 1.8);
+      expect(iorHigh.core[0]).toBeGreaterThan(gloss.core[0] + 6);
+
+      // KHR_materials_iridescence: a thin film tints a neutral metal.
+      const iridescence = await stats("lobe-iridescence");
+      const spread = (value: Rgb): number => Math.max(...value) - Math.min(...value);
+      expect(spread(metal.core), `neutral metal ${metal.core.map((c) => c.toFixed(1)).join(",")}`).toBeLessThan(1.5);
+      expect(spread(iridescence.core), `iridescent metal ${iridescence.core.map((c) => c.toFixed(1)).join(",")}`).toBeGreaterThan(4);
+
+      // KHR_materials_anisotropy: the highlight stretches into a streak, and a rotation of 90 degrees turns the streak.
+      const along = await stats("lobe-anisotropy-0");
+      const across = await stats("lobe-anisotropy-90");
+      expect(satin.brightWidth / satin.brightHeight, `isotropic highlight ${satin.brightWidth}x${satin.brightHeight}`).toBeLessThan(1.6);
+      expect(satin.brightHeight / satin.brightWidth).toBeLessThan(1.6);
+      expect(along.brightWidth / along.brightHeight, `rotation 0: ${along.brightWidth}x${along.brightHeight}`).toBeGreaterThan(2.2);
+      expect(across.brightHeight / across.brightWidth, `rotation 90: ${across.brightWidth}x${across.brightHeight}`).toBeGreaterThan(2.2);
     });
 
     test("KHR_animation_pointer animates a material extension property", async ({ page }) => {

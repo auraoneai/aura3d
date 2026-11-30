@@ -285,6 +285,45 @@ export function materialQuad(material: Record<string, unknown>, used: readonly s
   });
 }
 
+/**
+ * A UV sphere of radius 1 at the origin with one untextured material: 48 segments around, 24 from pole to pole, with
+ * normals and texture coordinates (u around, v from the top pole down). `used` lists the extensions the material needs.
+ */
+export function materialSphere(material: Record<string, unknown>, used: readonly string[] = []): Buffer {
+  const around = 48;
+  const down = 24;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let row = 0; row <= down; row += 1) {
+    const polar = (row / down) * Math.PI;
+    for (let column = 0; column <= around; column += 1) {
+      const azimuth = (column / around) * 2 * Math.PI;
+      positions.push(Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth));
+      uvs.push(column / around, row / down);
+    }
+  }
+  for (let row = 0; row < down; row += 1) for (let column = 0; column < around; column += 1) {
+    const a = row * (around + 1) + column;
+    const b = a + around + 1;
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const builder = new GltfBuilder();
+  // On a unit sphere at the origin the normal of a vertex is its position.
+  const attributes = {
+    POSITION: builder.accessor(new Float32Array(positions), "VEC3", { minMax: true }),
+    NORMAL: builder.accessor(new Float32Array(positions), "VEC3"),
+    TEXCOORD_0: builder.accessor(new Float32Array(uvs), "VEC2")
+  };
+  return builder.build({
+    ...(used.length ? { extensionsUsed: used } : {}),
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: "Ball", mesh: 0 }],
+    meshes: [{ name: "BallMesh", primitives: [{ attributes, indices: builder.accessor(new Uint16Array(indices), "SCALAR"), material: 0 }] }],
+    materials: [{ name: "Surface", ...material }]
+  });
+}
+
 /** An unlit material of one colour (linear RGBA factors). */
 export function unlitColor(color: readonly number[]): Record<string, unknown> {
   return { pbrMetallicRoughness: { baseColorFactor: color }, extensions: UNLIT };
@@ -422,6 +461,49 @@ export function pointerAnimatedQuad(): Buffer {
   });
 }
 
+/**
+ * `KHR_lights_punctual`: a white matte quad (base colour 1, metallic 0, roughness 1) and one light on its own node.
+ * `light` is the extension's light definition; `node` places the light node (it shines down its local -z axis).
+ */
+export function litQuad(light: Record<string, unknown>, node: Record<string, unknown> = {}): Buffer {
+  const builder = new GltfBuilder();
+  const { attributes, indices } = addQuad(builder);
+  return builder.build({
+    extensionsUsed: ["KHR_lights_punctual"],
+    extensions: { KHR_lights_punctual: { lights: [{ name: "Lamp", ...light }] } },
+    scenes: [{ nodes: [0, 1] }],
+    nodes: [{ name: "Quad", mesh: 0 }, { name: "LampNode", extensions: { KHR_lights_punctual: { light: 0 } }, ...node }],
+    meshes: [{ name: "QuadMesh", primitives: [{ attributes, indices, material: 0 }] }],
+    materials: [{ name: "Matte", pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 } }]
+  });
+}
+
+/**
+ * One sphere per physical material extension, next to the same material without it.
+ * `dark` is a near-black dielectric (so a specular or sheen term is easy to see), `metal` a light grey metal.
+ */
+function lobeDocuments(): Record<string, Buffer> {
+  const dark = (roughnessFactor: number) => ({ baseColorFactor: [0.02, 0.02, 0.02, 1], metallicFactor: 0, roughnessFactor });
+  const metal = (roughnessFactor: number) => ({ baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 1, roughnessFactor });
+  const sphere = (pbr: Record<string, unknown>, extensions?: Record<string, unknown>) =>
+    materialSphere({ pbrMetallicRoughness: pbr, ...(extensions ? { extensions } : {}) }, Object.keys(extensions ?? {}));
+  return {
+    "lobe-rough": sphere(dark(0.9)),
+    "lobe-clearcoat": sphere(dark(0.9), { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: 0.05 } }),
+    "lobe-sheen": sphere(dark(0.9), { KHR_materials_sheen: { sheenColorFactor: [1, 0, 0], sheenRoughnessFactor: 0.5 } }),
+    "lobe-gloss": sphere(dark(0.25)),
+    "lobe-specular-off": sphere(dark(0.25), { KHR_materials_specular: { specularFactor: 0 } }),
+    "lobe-specular-red": sphere(dark(0.25), { KHR_materials_specular: { specularColorFactor: [1, 0, 0] } }),
+    "lobe-ior-1": sphere(dark(0.25), { KHR_materials_ior: { ior: 1 } }),
+    "lobe-ior-high": sphere(dark(0.25), { KHR_materials_ior: { ior: 2.5 } }),
+    "lobe-metal": sphere(metal(0.3)),
+    "lobe-iridescence": sphere(metal(0.3), { KHR_materials_iridescence: { iridescenceFactor: 1, iridescenceIor: 1.8, iridescenceThicknessMinimum: 400, iridescenceThicknessMaximum: 400 } }),
+    "lobe-metal-satin": sphere(metal(0.35)),
+    "lobe-anisotropy-0": sphere(metal(0.35), { KHR_materials_anisotropy: { anisotropyStrength: 1, anisotropyRotation: 0 } }),
+    "lobe-anisotropy-90": sphere(metal(0.35), { KHR_materials_anisotropy: { anisotropyStrength: 1, anisotropyRotation: Math.PI / 2 } })
+  };
+}
+
 /** Every synthetic document of the extension spec, by the file name the spec serves it under. */
 export function extensionDocuments(): Readonly<Record<string, Buffer>> {
   const transform = (value: Record<string, unknown>) => ({ extensions: { KHR_texture_transform: value } });
@@ -461,6 +543,23 @@ export function extensionDocuments(): Readonly<Record<string, Buffer>> {
     "variants": variantQuad(),
     "webp": texturedQuad({ slot: "unlit", alternate: { extension: "EXT_texture_webp", bytes: Buffer.from(QUADRANT_WEBP_BASE64, "base64"), mimeType: "image/webp" } }),
     "avif": texturedQuad({ slot: "unlit", alternate: { extension: "EXT_texture_avif", bytes: Buffer.from(QUADRANT_AVIF_BASE64, "base64"), mimeType: "image/avif" } }),
-    "pointer": pointerAnimatedQuad()
+    "pointer": pointerAnimatedQuad(),
+    // Directional light of 0.5 irradiance, straight at the quad, tinted (1, 0.5, 0.25).
+    "light-directional": litQuad({ type: "directional", intensity: 0.5, color: [1, 0.5, 0.25] }, { translation: [0, 0, 3] }),
+    // The same light turned 60 degrees about y: the quad receives cos(60) = half as much.
+    "light-directional-tilted": litQuad({ type: "directional", intensity: 0.5, color: [1, 0.5, 0.25] },
+      { translation: [0, 0, 3], rotation: [0, Math.sin(Math.PI / 6), 0, Math.cos(Math.PI / 6)] }),
+    // Point lights with no range (infinite, by the specification): 2 units away, and 4 units away with 4 times the
+    // intensity. Both put intensity / distance squared = 0.5 on the centre of the quad.
+    "light-point-near": litQuad({ type: "point", intensity: 2 }, { translation: [0, 0, 2] }),
+    "light-point-far": litQuad({ type: "point", intensity: 8 }, { translation: [0, 0, 4] }),
+    // 20 units away, twice the default bound of 10 that scene lights use: an infinite range still reaches the quad.
+    "light-point-distant": litQuad({ type: "point", intensity: 200 }, { translation: [0, 0, 20] }),
+    // A range of 1.5 with the light 2 units away: nothing reaches the quad.
+    "light-point-short-range": litQuad({ type: "point", intensity: 2, range: 1.5 }, { translation: [0, 0, 2] }),
+    // A spot 2 units away with a 0.3 radian cone: it lights a disc of radius 2 tan(0.3) = 0.62 at the quad's centre.
+    "light-spot": litQuad({ type: "spot", intensity: 2, spot: { innerConeAngle: 0.25, outerConeAngle: 0.3 } }, { translation: [0, 0, 2] }),
+    "light-none": litQuad({ type: "directional", intensity: 0 }, { translation: [0, 0, 3] }),
+    ...lobeDocuments()
   };
 }

@@ -400,6 +400,7 @@ await app.ready();
 | `EXT_mesh_gpu_instancing` | `TRANSLATION`, `ROTATION`, `SCALE` and a per-instance `_COLOR_0`. | Works for those four attributes. Any other attribute makes the file fail to load. |
 | `KHR_materials_variants` | `model(asset, { variant })` draws the mapped material. | Works at declaration. Switching at run time through the node handle has no effect. |
 | `EXT_texture_webp`, `EXT_texture_avif` | The extension image is decoded by the browser and drawn. | Works where the browser decodes the format. There is no fallback to the texture's plain source. |
+| `KHR_lights_punctual` | Ignored unless the model opts in with `embeddedLights: true`; then directional, point and spot lights light the scene. | Works on opt-in. See the next section. |
 | `KHR_animation_pointer` | A clip can drive material properties, including extension properties such as `emissiveStrength`. | Works for the pointers on the loader's allow-list. |
 | TEXCOORD_1, TEXCOORD_2, TEXCOORD_3 | A texture is sampled from the set it names. | A mesh carries TEXCOORD_0 and one further set. A material that reads two different further sets draws the higher one from TEXCOORD_0. |
 
@@ -442,4 +443,76 @@ All files are synthetic: each is built in the test from a few triangles and the 
 - A skinned mesh samples every texture from TEXCOORD_0, and a skinned mesh with an unlit material does not mount on WebGPU.
 - `EXT_mesh_gpu_instancing` rejects a file that carries an instance attribute other than `TRANSLATION`, `ROTATION`, `SCALE` and `_COLOR_0`.
 - Run-time variant switching through `app.nodes.require(id).materials.setMaterialVariant(name)` has no effect in a `createAuraApp` scene.
+
+## Lights inside a model: `model(asset, { embeddedLights: true })`
+
+three.js `GLTFLoader` adds the lights of a glTF file (`KHR_lights_punctual`) to the loaded scene. Aura3D ignores them by default, as it always has, because nine models committed to this repository carry lights and would change their look. One option turns them on for a model:
+
+```ts
+import { createAuraApp, model, scene } from "@aura3d/engine";
+
+const lamp = model.unverifiedUrl("/models/street-lamp.glb");
+const app = createAuraApp(document.querySelector("canvas")!, {
+  scene: scene().add(model(lamp, { name: "lamp", position: [2, 0, 0], embeddedLights: true }))
+});
+await app.ready();
+```
+
+What the option does:
+
+- Directional, point and spot lights of the file are added to the frame. Each light sits where its node sits in the model, so it follows the model's position, rotation, scale and animation, and a light under a hidden node is skipped.
+- A light shines down its node's local -z axis. A spot's cone is its `outerConeAngle`, and the edge softness is `1 - innerConeAngle / outerConeAngle`.
+- A point or spot light without `range` reaches to infinity, as the specification says. An authored range is kept and scales with the model.
+- The file's `intensity` is used as written, as three.js uses it: a directional light of intensity 1 lights a facing surface like `lights.directional({ intensity: 1 })`, and a point or spot light's intensity is divided by the squared distance. Files exported from Blender carry photometric values in the thousands for point lights; they are as bright here as in three.js.
+- Embedded lights add to the scene's own lights.
+
+What it does not do:
+
+- Embedded lights cast no shadows, and there is no option to make one cast.
+- A scene with no `lights.*` node keeps the engine's default lighting; the embedded lights are added on top of it. In three.js such a scene is lit by the file's lights alone. Add `lights.ambient({ intensity: 0 })` or your own lights to replace the default.
+- `instances.model` does not apply the option and reports it as ignored (use its `lights` option for one point light per instance).
+
+Verification:
+
+- Unit: `tests/unit/loading/model-embedded-lights.test.ts` (9 tests): direction, rotation, range, spot cone, placement by the model matrix, the default, and the rejection of a non-boolean value. `tests/qr/prd15/compiler/optionProbes.models.test.ts` checks that the option changes the lights of a compiled frame and that `instances.model` reports it.
+- Rendered, software WebGL2 and software WebGPU (the `KHR_lights_punctual` case of the two glTF extension specs), on a white matte quad with synthetic files:
+  - Without the option, a file with a light draws the same pixels as the same file without one.
+  - A directional light of intensity 0.5 and colour (1, 0.5, 0.25) adds the light an authored `lights.directional({ intensity: 0.5 })` adds, in the ratio of the light's colour.
+  - Turned 60 degrees, it adds half.
+  - Point lights of intensity 2 at 2 units and intensity 8 at 4 units light the centre equally. A point light 20 units away with no `range` still arrives; one with a `range` of 1.5 at 2 units does not.
+  - A spot with a 0.3 radian cone lights the centre and leaves the quad dark 0.85 units off axis.
+  - With the frame hook removed, the rendered test fails on both backends ("red added 0.000").
+- Not verified: a real GPU; the worker renderer; a light animated through `KHR_animation_pointer`; the nine committed models with the option on.
+
+## Physical material extensions
+
+`KHR_materials_clearcoat`, `sheen`, `specular`, `ior`, `transmission`, `volume`, `iridescence`, `anisotropy` and `dispersion` need no option: a model that uses them is loaded with them.
+
+```ts
+import { model, scene } from "@aura3d/engine";
+
+// A car paint material with KHR_materials_clearcoat draws its clear layer as loaded.
+scene().add(model(model.unverifiedUrl("/models/coupe.glb"), { name: "coupe" }));
+```
+
+What the loader does, for all nine: every property the extension defines is read, with the default the specification gives when a property is absent. Each texture keeps its own `KHR_texture_transform`, its texture-coordinate set and its colour space (sRGB for `sheenColorTexture` and `specularColorTexture`, linear for the rest).
+
+What was verified:
+
+- Loader side, unit: `tests/unit/loading/gltf-material-lobes.test.ts` (15 tests). Each extension is loaded from a synthetic material that sets every property, with a different transform on each texture, and the runtime material is read back. Changing a colour space, a factor or a texture rotation in the loader makes 7 of the 15 fail.
+- Rendered, software WebGL2 and software WebGPU (the "physical material extensions" case of the two glTF extension specs): one sphere per extension, lit by one light, next to the same material without the extension.
+
+| Extension | Measured effect | Renders as defined |
+|---|---|---|
+| `clearcoat` | A layer of roughness 0.05 over a rough black base adds a highlight: peak luma 255 against 56. The base is unchanged. | Yes |
+| `sheen` | A red sheen colour adds red at the rim: mean `86, 27, 27` against `32, 32, 32`. | Yes |
+| `specular` | `specularFactor: 0` removes the highlight (peak 28 against 255); a red specular colour tints it (`255, 28, 28`). | Yes |
+| `ior` | An index of 1 removes the highlight; 2.5 widens it (100 bright pixels against 31). | Yes |
+| `iridescence` | A 400 nm film tints a neutral metal: core mean `79, 80, 87` against `89, 89, 89`. | Yes |
+| `anisotropy` | Strength 1 stretches the highlight into a streak, 70 x 20 pixels at rotation 0 and 13 x 72 at 90 degrees. | Yes |
+| `transmission` | A white sphere with `transmissionFactor: 1` in front of a blue background reads `50, 50, 53` at its centre: a dark grey ball. The background does not show through. | No |
+| `volume` | A sphere with transmission and a red attenuation colour draws exactly like the opaque white sphere (`179, 179, 179`). | No |
+| `dispersion` | A dispersion of 5 draws the same pixels as no dispersion. | No |
+
+The three "No" rows are renderer gaps, reported with these pixel values and not changed in this step. The six "Yes" rows are checked for the direction and size of the effect, not against a three.js reference image. The textures of these extensions were not rendered. Nothing here is evidence for a real GPU.
 

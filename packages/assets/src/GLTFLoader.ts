@@ -858,6 +858,19 @@ export interface GLTFLightAsset {
     readonly innerConeAngle: number;
     readonly outerConeAngle: number;
   };
+  /**
+   * The `range` the file authored, for a point or spot light. Absent when the file omits it, which the specification
+   * defines as an unlimited range; `range` then holds the bounding value 10 that scene lights need.
+   *
+   * @example
+   * import { GLTFLoader, LoadContext } from "@aura3d/assets";
+   *
+   * const asset = await new GLTFLoader().load({ url: "/models/lamp.glb" }, new LoadContext());
+   * for (const light of asset.lights) {
+   *   console.log(light.name, light.authoredRange === undefined ? "unlimited range" : `range ${light.authoredRange}`);
+   * }
+   */
+  readonly authoredRange?: number;
 }
 
 export interface GLTFCameraAsset {
@@ -2516,8 +2529,9 @@ function createLightAssets(json: GLTFJson): readonly GLTFLightAsset[] {
     }
 
     const range = resolvePositive(light.range, 10, `light ${index} range`);
+    const authoredRange = light.range === undefined ? {} : { authoredRange: range };
     if (light.type === "point") {
-      return { name: light.name ?? `light-${index}`, type: "point", color, intensity, range };
+      return { name: light.name ?? `light-${index}`, type: "point", color, intensity, range, ...authoredRange };
     }
 
     const outerConeAngle = resolveConeAngle(light.spot?.outerConeAngle, Math.PI / 4, `light ${index} spot.outerConeAngle`, false);
@@ -2531,7 +2545,8 @@ function createLightAssets(json: GLTFJson): readonly GLTFLightAsset[] {
       color,
       intensity,
       range,
-      spot: { innerConeAngle, outerConeAngle }
+      spot: { innerConeAngle, outerConeAngle },
+      ...authoredRange
     };
   });
 }
@@ -5396,6 +5411,7 @@ function createSceneNodeForGLTFNode(
   registerGLTFLightSceneInstance(lightNode, lights, lightIndex, punctualLightPointerName(light.name, lightIndex));
   lightNode.color = [...light.color];
   lightNode.intensity = light.intensity;
+  if (light.authoredRange !== undefined) lightNode.userData.gltfLightRange = light.authoredRange;
   if (lightNode instanceof PointLight) {
     lightNode.range = light.range ?? 10;
   } else if (lightNode instanceof SpotLight) {

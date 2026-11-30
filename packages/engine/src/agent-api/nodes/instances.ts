@@ -428,7 +428,8 @@ const UNAPPLIED_INSTANCED_MODEL_OPTIONS: Readonly<Record<string, string>> = {
   static: "the scatter placements block it stamps is never promoted to a world scatter node. Remove it",
   chunkSize: "the scatter placements block it configures is never promoted to a world scatter node. Remove it",
   shadowLod: "the scatter placements block it configures is never promoted to a world scatter node. Remove it, or use castShadow",
-  impostor: "the scatter placements block it configures is never promoted to a world scatter node. Remove it"
+  impostor: "the scatter placements block it configures is never promoted to a world scatter node. Remove it",
+  embeddedLights: "the lights inside the model file are placed once per model, not once per instance. Remove it, or use the lights option for one point light per instance"
 };
 
 function unappliedInstancedModelOptions(options: AuraInstancedModelOptions): { readonly unappliedOptions?: readonly string[] } {

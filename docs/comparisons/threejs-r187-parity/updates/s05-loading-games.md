@@ -165,6 +165,32 @@ For code that reads those diagnostics: `renderedTexCoord` is the glTF set that w
 
 No code change is needed in an app.
 
+## New: lights inside a model file, with `embeddedLights: true`
+
+Nothing changes for an existing app. The lights authored inside a glTF file (`KHR_lights_punctual`) are still ignored by default, exactly as before.
+
+Nine committed models carry such lights, so turning them on by default would have changed how those models and the scenes around them look: `assets/library/environments/modular/quaternius-downtown-street-kit.glb` (2 point lights), `assets/library/vehicles/air-space-sea/quaternius-flying-gun-drone.glb` (2 directional), `fixtures/advanced-gallery/assets/data-galaxy-core-blender/data-galaxy-core-blender.glb` (4 point), `fixtures/advanced-gallery/assets/ocean-observatory-cinematic-blender/ocean-observatory-cinematic-blender.glb` (3 point), `fixtures/advanced-gallery/assets/physics-robotics-testbed-blender/physics-robotics-testbed-blender.glb` (1 point), `fixtures/advanced-gallery/assets/water-cinematic-marina-blender/water-cinematic-marina-blender.glb` (3 point), `public/aura-assets/arenaNeonDowntownTextured.312f2320.glb` (2 point), `public/aura-assets/quaterniusFlyingGunDrone.0266e144.glb` and `public/aura-assets/quaterniusFlyingGunDrone.af82b5b4.glb` (2 directional each).
+
+A game that wants a model's own lights now asks for them, where before it had to re-create each light by hand with `lights.point(...)` at the right place and keep it in step with the model.
+
+Before:
+
+```ts
+scene()
+  .add(model(assets.streetLamp, { name: "lamp", position: [2, 0, 0] }))
+  .add(lights.point({ name: "lamp-bulb", position: [2, 3.1, 0], intensity: 40, color: "#ffd9a0" }));
+```
+
+After:
+
+```ts
+scene().add(model(assets.streetLamp, { name: "lamp", position: [2, 0, 0], embeddedLights: true }));
+```
+
+Three things to know before turning it on for one of the nine models above. The intensity in the file is used as written, as three.js uses it; the Blender exports among them carry point-light values between 4,600 and 29,000, which is very bright at scene scale, so check the picture. Embedded lights cast no shadows. A scene that has no `lights.*` node of its own keeps the engine's default lighting and gets the file's lights on top.
+
+A loaded `GLTFAsset` has one new field: `asset.lights[i].authoredRange` is the range the file wrote, and is absent when the file wrote none. `asset.lights[i].range` is unchanged (it still reports 10 for a light with no authored range).
+
 ## Found defect that was not changed: NEAREST texture filtering on WebGL2
 
 Nothing was changed here. This section records a defect for the owner to decide on, because the fix changes how existing models look.
