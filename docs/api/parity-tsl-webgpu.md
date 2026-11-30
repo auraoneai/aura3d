@@ -29,6 +29,7 @@ The spec renders each case on both back ends at 128 x 128 with tone mapping off,
 | `positionNode`, `emissiveNode`, `opacityNode`, `alphaTest` | 4 | 0.58 | checked against expected pixels |
 | scene fog with `fog: true` | 5 | 0.33 | fog amount checked against the formula |
 | lit slots (`normalNode`, `roughnessNode`, `metalnessNode`) | 8 | 3.48 | no CPU value |
+| a node material on an instanced mesh (3 instances) | 3 | 0.82 | instance positions checked |
 | depth against other geometry | 4 | pixel assertions decide | no CPU value |
 
 The lit frames differ more because they contain dark regions, and on WebGL2 the renderer stores a material's linear colour in 8 bits before it encodes it to sRGB, while on WebGPU it does not. That is a difference in the renderer's output path, not in the node material.
@@ -180,5 +181,5 @@ On WebGPU, a texture sampled inside an `If` or `Loop` body reads mip level 0, be
 
 - WebGPU on a real GPU. Every WebGPU result here is from the SwiftShader software adapter.
 - Device loss and recovery of a node material on WebGPU, and node materials in XR.
-- Node materials on instanced or skinned meshes on WebGPU.
+- Node materials on skinned meshes on WebGPU. (An unlit node material on an instanced mesh is checked: every instance is drawn at its own position on both back ends. Per-instance colour is not readable from a node material.)
 - Shadow casting by a displaced (`positionNode`) node material on WebGPU.

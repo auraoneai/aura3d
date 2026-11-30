@@ -1,4 +1,4 @@
-import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene, texture, tsl } from "@aura3d/engine";
+import { camera, createAuraApp, effects, geometry, instances, lights, material, primitives, scene, texture, tsl } from "@aura3d/engine";
 
 /**
  * three.js r187 parity, step 12: renders TSL node materials on a requested backend and returns the frames as raw RGBA,
@@ -54,6 +54,8 @@ interface Shot {
   readonly flipped?: boolean;
   /** Adds a dim hemisphere light and a directional light from the upper right, for the lit slots. */
   readonly lit?: boolean;
+  /** Draws the material on an instanced mesh: three boxes of side 0.7 at x = -1, 0 and 1. */
+  readonly instanced?: boolean;
 }
 
 /** Vertex colours of the attribute quad: red, green, blue and white at the four corners (bottom left first, anticlockwise). */
@@ -84,6 +86,11 @@ async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; sec
   canvas.width = canvas.height = SIZE;
   document.body.append(canvas);
   const surface = material.node(shot.options);
+  const row = shot.instanced ? instances.mesh("box", surface as never, 3) : undefined;
+  if (row) {
+    for (let i = 0; i < 3; i += 1) row.setMatrixAt(i, [0.7, 0, 0, 0, 0, 0.7, 0, 0, 0, 0, 0.7, 0, i - 1, 0, 0, 1] as never);
+    row.needsUpdate = true;
+  }
   const node = shot.shape === "sphere"
     ? primitives.sphere({ name: "probe", material: surface, size: 2, castShadow: false })
     : geometry.custom(quad(1.2, 0, shot), {
@@ -92,7 +99,7 @@ async function render(backend: Backend, shot: Shot): Promise<{ frame: Frame; sec
     } as never);
   let builder = scene().background(shot.background ?? BACKGROUND)
     .camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 42 }) as never)
-    .add((node as { runtime(options: { id: string }): unknown }).runtime({ id: "probe" }) as never);
+    .add((row ?? (node as { runtime(options: { id: string }): unknown }).runtime({ id: "probe" })) as never);
   if (shot.sceneFog) builder = builder.add(effects.fog(shot.sceneFog) as never);
   if (shot.lit) {
     builder = builder.add(lights.hemisphere({ intensity: 0.12 }) as never).add(lights.directional({ position: [4, 2, 5], intensity: 3 }) as never);
@@ -461,6 +468,12 @@ const CASES: Record<string, () => Record<string, Shot>> = {
       uniform: lit({ colorNode: red, roughnessNode: tsl.uniform(0.25, { name: "uRoughness" }), metalnessNode: tsl.float(0) }, { writes: { uRoughness: 0.95 } })
     };
   },
+  /** A node material on an instanced mesh: every instance is drawn at its own position, on both back ends. */
+  instancing: () => ({
+    flat: { options: { colorNode: tsl.vec3(1, 0.2, 0.1) }, instanced: true },
+    varyings: { options: { colorNode: tsl.vec3(tsl.uv(), 0.2) }, instanced: true },
+    displaced: { options: { colorNode: tsl.vec3(0.2, 0.9, 0.3), positionNode: tsl.positionLocal.mul(tsl.uniform(0.6, { name: "uShrink" })) }, instanced: true }
+  }),
   /** `Fn`, `If`, `Loop`, local variables and compound assignment. */
   controlFlow: () => {
     const node = tsl.Fn(() => {

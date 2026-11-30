@@ -146,9 +146,13 @@ async function run(page: Page, origin: string, id: string, backend: Backend): Pr
 /**
  * Renders a case on both back ends. Every frame must match between them (interior RMSE at most `rmse`, 1 by default;
  * whole-frame RMSE at most `frameRmse`), and every frame that carries CPU reference samples must match those on both
- * back ends within `tolerance` (3 of 255 by default).
+ * back ends within `tolerance` (3 of 255 by default). `minPixels` is the least number of interior pixels a frame must
+ * offer for the comparison to count (1500 by default; lower for a case whose material is small by design).
  */
-async function both(page: Page, origin: string, id: string, limits: { readonly rmse?: number; readonly frameRmse?: number; readonly tolerance?: number } = {}): Promise<Record<Backend, Decoded>> {
+async function both(
+  page: Page, origin: string, id: string,
+  limits: { readonly rmse?: number; readonly frameRmse?: number; readonly tolerance?: number; readonly minPixels?: number } = {}
+): Promise<Record<Backend, Decoded>> {
   const webgl2 = await run(page, origin, id, "webgl2");
   const webgpu = await run(page, origin, id, "webgpu");
   expect(Object.keys(webgpu.frames).sort()).toEqual(Object.keys(webgl2.frames).sort());
@@ -175,7 +179,7 @@ async function both(page: Page, origin: string, id: string, limits: { readonly r
       ...(referenceMaxError !== undefined ? { referenceMaxError: Number(referenceMaxError.toFixed(3)) } : {})
     };
     // A mask that covers almost nothing would pass on no evidence.
-    expect(delta.pixels, `${id}/${name}: material interior pixels compared`).toBeGreaterThan(1500);
+    expect(delta.pixels, `${id}/${name}: material interior pixels compared`).toBeGreaterThan(limits.minPixels ?? 1500);
     expect(delta.rmse, `${id}/${name}: WebGL2 and WebGPU differ inside the material (RMSE ${delta.rmse.toFixed(3)}, largest difference ${delta.maxDiff})`).toBeLessThanOrEqual(limits.rmse ?? 1);
     expect(delta.frameRmse, `${id}/${name}: WebGL2 and WebGPU frames differ (whole-frame RMSE ${delta.frameRmse.toFixed(3)})`).toBeLessThanOrEqual(limits.frameRmse ?? 2);
   }
@@ -335,6 +339,44 @@ test.describe("parity: TSL node materials draw the same picture on WebGL2 and We
       // A uniform drives a lit slot, and a runtime write changes it: 0.25 is the smooth frame, 0.95 the rough one.
       expect(of("uniform").brightest, `${backend} uniform roughness before`).toBeGreaterThan(250);
       expect(of("uniformAfter").brightest, `${backend} uniform roughness after`).toBeLessThan(200);
+    }
+  });
+
+  test("a node material on an instanced mesh draws every instance on both back ends", async ({ page }) => {
+    // The shrunk boxes are three 22 x 22 px squares: about 1060 interior pixels.
+    const { webgl2, webgpu } = await both(page, server.origin, "instancing", { frameRmse: 2.5, minPixels: 900 });
+    /** Runs of material pixels along the middle row, as [first, last] columns. */
+    const runsOf = (frame: Buffer): [number, number][] => {
+      const background = px(frame, 1, 1);
+      const runs: [number, number][] = [];
+      let start = -1;
+      for (let x = 0; x < SIZE; x += 1) {
+        const value = px(frame, x, 64);
+        const material = Math.abs(value[0] - background[0]) + Math.abs(value[1] - background[1]) + Math.abs(value[2] - background[2]) > 12;
+        if (material && start < 0) start = x;
+        if (!material && start >= 0) { runs.push([start, x - 1]); start = -1; }
+      }
+      if (start >= 0) runs.push([start, SIZE - 1]);
+      return runs;
+    };
+    for (const [backend, frames] of [["webgl2", webgl2.frames], ["webgpu", webgpu.frames]] as const) {
+      for (const name of ["flat", "varyings", "displaced"]) {
+        // Three separate boxes: one per instance, the middle one centred on the frame.
+        const runs = runsOf(frames[name]!);
+        expect(runs.length, `${backend} ${name} instances on the middle row: ${JSON.stringify(runs)}`).toBe(3);
+        expect(Math.abs((runs[1]![0] + runs[1]![1]) / 2 - 63.5), `${backend} ${name} middle instance centre`).toBeLessThan(2);
+        expect(runs[0]![1], `${backend} ${name} left instance ends before the middle one`).toBeLessThan(runs[1]![0] - 4);
+        expect(runs[2]![0], `${backend} ${name} right instance starts after the middle one`).toBeGreaterThan(runs[1]![1] + 4);
+      }
+      // positionNode scales each instance about its own centre: every box is narrower and stays where it was.
+      const full = runsOf(frames.flat!);
+      const shrunk = runsOf(frames.displaced!);
+      for (let i = 0; i < 3; i += 1) {
+        const width = (run: [number, number]): number => run[1] - run[0] + 1;
+        expect(width(shrunk[i]!) / width(full[i]!), `${backend} instance ${i} width ratio`).toBeGreaterThan(0.5);
+        expect(width(shrunk[i]!) / width(full[i]!), `${backend} instance ${i} width ratio`).toBeLessThan(0.7);
+        expect(Math.abs((shrunk[i]![0] + shrunk[i]![1]) / 2 - (full[i]![0] + full[i]![1]) / 2), `${backend} instance ${i} centre`).toBeLessThan(2);
+      }
     }
   });
 
