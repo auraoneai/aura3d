@@ -55,8 +55,8 @@ export { AudioAnalyser, createAudioAnalyser } from "./AudioAnalyser";
 export type { AudioAnalyserOptions } from "./AudioAnalyser";
 export { AudioMixer, createAudioMixerEvidence, createAnimationAudioMixer } from "./AudioMixer";
 export type { AudioMixerBusEvidence, AudioMixerEvidence, AnimationAudioMixer, AnimationAudioMixerOptions } from "./AudioMixer";
-export { AudioSource } from "./AudioSource";
-export type { AudioSourceOptions, AudioSourceState } from "./AudioSource";
+export { AudioSource, createAudioFilter } from "./AudioSource";
+export type { AudioSourceOptions, AudioSourceState, AudioSourceInputKind, AudioFilterOptions } from "./AudioSource";
 export { createMediaElementAudioSourceAdapter, createMediaStreamAudioSourceAdapter, createExternalAudioNodeAdapter } from "./AudioSourceAdapters";
 export type {
   AudioSourceAdapter,
@@ -99,7 +99,7 @@ export { FootstepPlayer } from "./Footsteps";
 export type { FootId, FootPlantEvent, FootstepEvidence, FootstepPlayerOptions } from "./Footsteps";
 export { AudioSystem } from "./AudioSystem";
 export { SceneAudioBridge } from "./SceneAudioBridge";
-export type { SceneAudioSourceBinding } from "./SceneAudioBridge";
+export type { SceneAudioSourceBinding, SceneAudioEmitterBinding } from "./SceneAudioBridge";
 export { SpatialAudio } from "./SpatialAudio";
 export type { SpatialAudioOptions } from "./SpatialAudio";
 export { FilterEffect } from "./effects/Filter";
