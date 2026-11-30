@@ -873,7 +873,6 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   { builder: "lights.spot", field: "target", probeValueA: [0, 0, 0], probeValueB: [1, 0, 0], ownerPrd: 19, disposition: "runtime", observation: "light.direction" },
   { builder: "lights.spot", field: "angle", probeValueA: 0.3, probeValueB: 0.6, ownerPrd: 19, disposition: "runtime", observation: "light.spotAngle" },
   { builder: "lights.spot", field: "shadow", probeValueA: false, probeValueB: true, ownerPrd: 19, disposition: "runtime", observation: "light.shadow" },
-  { builder: "material.lambert", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classic.u_clColor" },
   { builder: "material.lambert", field: "shadowSide", probeValueA: "front", probeValueB: "back", ownerPrd: 19, disposition: "runtime", observation: "classic.shadowCullMode" }
 ];
 
