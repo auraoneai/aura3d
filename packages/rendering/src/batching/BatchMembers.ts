@@ -60,7 +60,8 @@ interface ProducerRecord {
   readonly alive: Uint8Array;
   readonly visible: Uint8Array;
   readonly slotLifetimes: Array<object | undefined>;
-  readonly geometries: readonly Geometry[];
+  /** Indexed by geometry id; a deleted id holds `undefined`. */
+  readonly geometries: readonly (Geometry | undefined)[];
   readonly temporalKeysByOwner: WeakMap<object, WeakMap<object, object>>;
   version: number;
   mutationEpoch: number;
@@ -96,7 +97,7 @@ export class PackedLoopProducerState {
   readonly visible: Uint8Array;
   readonly slotLifetimes: Array<object | undefined>;
 
-  constructor(id: string, capacity: number, geometries: readonly Geometry[], limit: number) {
+  constructor(id: string, capacity: number, geometries: readonly (Geometry | undefined)[], limit: number) {
     if (!Number.isSafeInteger(capacity) || capacity <= 0 || !Number.isSafeInteger(limit) || limit < 0 || limit > capacity) {
       throw new RangeError("Invalid packed loop producer capacity or draw limit");
     }

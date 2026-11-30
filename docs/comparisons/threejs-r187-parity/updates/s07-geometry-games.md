@@ -215,3 +215,26 @@ No engine change. Worth knowing if a game draws large attenuated points: since c
 (2026-10-26) an attenuated point is capped at 12% of the render-target height, so `points({ size, sizeAttenuation: true })` with
 a size that asks for more than that draws every such point at the cap, near or far. Use a smaller
 `size`, or `sizeAttenuation: false` for a fixed pixel size (capped at 256 px).
+
+## New: replace and delete geometries in a batched mesh
+
+Nothing changes for existing apps. `addGeometry`, `addInstance` and the per-instance methods behave
+as before for a batch that never deletes a geometry.
+
+```ts
+// before: a batch could only grow. To retire a prop type you hid its instances one by one and its
+// vertex data stayed in the batch for the rest of the level.
+
+// after
+props.deleteGeometry(barrel);          // removes the geometry and every instance that uses it
+props.setGeometryAt(crate, "sphere");  // swap a prop's shape in place (a damaged or LOD variant)
+props.getGeometryRangeAt(crate);       // { vertexStart, vertexCount, indexStart, indexCount, start, count }
+props.optimize();                      // repack now (loading screen) instead of on the next frame
+```
+
+Two things to know if a game already reads a batch's internals:
+
+- After `deleteGeometry`, `addGeometry` returns the lowest free id, not always the next number. Code
+  that assumed ids only ever grow should use the returned id.
+- `batch.state.geometries` can now hold `undefined` at a deleted id. Use `batch.geometryCount` for the
+  number of geometries instead of `batch.state.geometries.length`.
