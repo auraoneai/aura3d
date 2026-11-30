@@ -288,3 +288,20 @@ One visible change on WebGPU: a draw that uses `MorphUnlitMaterial` (the low-lev
 material of `@aura3d/rendering`) drew nothing, because its WGSL shader did not compile. It now
 draws. Scenes built with `createAuraApp` and `material.*` did not use that shader.
 
+## Second pass (s06b): cube camera on WebGPU
+
+Nothing changes on WebGL2. On the WebGPU back end `cubeCamera.update(items)` throws, because that
+back end cannot read pixels back synchronously. `updateAsync` does the same capture on both back
+ends.
+
+```ts
+// before: WebGL2 only
+probe.update(items);
+
+// after: both back ends
+await probe.updateAsync(items);
+```
+
+The stereo pair and the array camera need no change: they render the same picture on both back
+ends.
+

@@ -710,7 +710,21 @@ probe.dispose();
 ```
 
 `update` returns how many faces changed since the last capture, so a static scene can skip
-re-rendering its reflections. In a declarative scene, `cameras.cube({ name, resolution })` from
+re-rendering its reflections.
+
+On the WebGPU back end pixels cannot be read back synchronously, so `update` throws there. Use
+`updateAsync`, which does the same work on both back ends:
+
+```ts
+import { createCubeCamera } from "@aura3d/rendering";
+
+const liveProbe = createCubeCamera(stereoRenderer, { position: [0, 1, 0], resolution: 256 });
+const captured = await liveProbe.updateAsync(stereoItems);
+captured.changedFaceCount;          // 6 on the first capture
+liveProbe.environmentLighting;      // ready to pass to render()
+```
+
+In a declarative scene, `cameras.cube({ name, resolution })` from
 `@aura3d/engine` with `envMap: { cubeCamera: name }` on a material does the same.
 
 ### Stereo pair

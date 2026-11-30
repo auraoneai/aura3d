@@ -1,5 +1,5 @@
 import type { EnvironmentLightingOptions, RenderItem } from "./ForwardPass";
-import { CubeCameraReflectionCapture, type CubeCameraReflectionCaptureResult } from "./ReflectionProbe";
+import { CubeCameraReflectionCapture, type CubeCameraReflectionCaptureResult, type CubeCameraReflectionFaceRenderer } from "./ReflectionProbe";
 import type { RenderDeviceDiagnostics, RenderTarget } from "./RenderDevice";
 import type { RenderSource } from "./contracts/renderSource";
 import type { Texture } from "./Texture";
@@ -68,6 +68,20 @@ export interface CubeCamera {
    * or it will see itself. `source` adds anything else the render needs, such as lights.
    */
   update(items: Iterable<RenderItem>, source?: Omit<RenderSource, "renderItems" | "renderTarget" | "cameraPolicy" | "cameraPosition">): CubeCameraReflectionCaptureResult;
+  /**
+   * The same as `update`, reading the faces back asynchronously. Use it on the WebGPU back end,
+   * which has no synchronous pixel read (`update` throws there); it also works on WebGL2.
+   *
+   * @example
+   * import { createCubeCamera, Renderer, type RenderItem } from "@aura3d/rendering";
+   *
+   * declare const renderer: Renderer;
+   * declare const surroundingItems: RenderItem[];
+   * const probe = createCubeCamera(renderer, { position: [0, 1, 0], resolution: 256 });
+   * await probe.updateAsync(surroundingItems);
+   * const lighting = probe.environmentLighting;
+   */
+  updateAsync(items: Iterable<RenderItem>, source?: Omit<RenderSource, "renderItems" | "renderTarget" | "cameraPolicy" | "cameraPosition">): Promise<CubeCameraReflectionCaptureResult>;
   /** Frees the face targets and the cube texture. */
   dispose(): void;
 }
@@ -108,6 +122,31 @@ export function createCubeCamera(renderer: CubeCameraRenderer, options: CubeCame
   let disposed = false;
   let faceTargets: RenderTarget[] = [];
 
+  /** The capture for the current position: a moved cube camera gets a new one. */
+  const prepare = (): CubeCameraReflectionCapture => {
+    if (disposed) throw new Error(`Cube camera ${name} is disposed.`);
+    if (capturedAt[0] !== position[0] || capturedAt[1] !== position[1] || capturedAt[2] !== position[2]) {
+      capture.dispose();
+      capture = new CubeCameraReflectionCapture(renderer.device, { id: name, position, radius: far, intensity }, captureOptions);
+      capturedAt = position;
+    }
+    return capture;
+  };
+  const faceRenderer = (
+    renderItems: RenderItem[], source: Omit<RenderSource, "renderItems" | "renderTarget" | "cameraPolicy" | "cameraPosition">, targets: RenderTarget[]
+  ): CubeCameraReflectionFaceRenderer => face => {
+    targets[face.index] = face.renderTarget;
+    renderer.render({
+      environmentLighting: false,
+      frustumCulling: false,
+      ...source,
+      renderItems,
+      renderTarget: face.renderTarget,
+      cameraPolicy: "require",
+      cameraPosition: face.position
+    }, { viewProjectionMatrix: face.viewProjectionMatrix });
+  };
+
   return {
     get position() { return position; },
     set position(value: readonly [number, number, number]) {
@@ -120,29 +159,20 @@ export function createCubeCamera(renderer: CubeCameraRenderer, options: CubeCame
     get renderTargets() { return faceTargets; },
     get revision() { return revision; },
     update(items, source = {}) {
-      if (disposed) throw new Error(`Cube camera ${name} is disposed.`);
-      if (capturedAt[0] !== position[0] || capturedAt[1] !== position[1] || capturedAt[2] !== position[2]) {
-        capture.dispose();
-        capture = new CubeCameraReflectionCapture(renderer.device, { id: name, position, radius: far, intensity }, captureOptions);
-        capturedAt = position;
-      }
-      const renderItems = [...items];
       const targets: RenderTarget[] = [];
-      latest = capture.capture(face => {
-        targets[face.index] = face.renderTarget;
-        renderer.render({
-          environmentLighting: false,
-          frustumCulling: false,
-          ...source,
-          renderItems,
-          renderTarget: face.renderTarget,
-          cameraPolicy: "require",
-          cameraPosition: face.position
-        }, { viewProjectionMatrix: face.viewProjectionMatrix });
-      });
+      latest = prepare().capture(faceRenderer([...items], source, targets));
       faceTargets = targets;
       revision += 1;
       return latest;
+    },
+    async updateAsync(items, source = {}) {
+      const targets: RenderTarget[] = [];
+      const result = await prepare().captureAsync(faceRenderer([...items], source, targets));
+      if (disposed) throw new Error(`Cube camera ${name} is disposed.`);
+      latest = result;
+      faceTargets = targets;
+      revision += 1;
+      return result;
     },
     dispose() {
       if (disposed) return;
