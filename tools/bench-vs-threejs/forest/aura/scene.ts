@@ -49,10 +49,7 @@ export async function start(canvas: HTMLCanvasElement): Promise<SceneHandle> {
       // Equal geometry with the three.js arm: the same segment counts as its CylinderGeometry(.., 6), ConeGeometry(.., 7) and
       // SphereGeometry(.., 10, 8). Without `params` Aura3D picks its own tessellation for dense instanced nodes.
       .add(instances.cylinder({ name: "trunks", size: [0.36, 1.2, 0.36], params: { radialSegments: 6 }, transforms: trunks, castShadow: true, material: material.pbr({ color: "#6b4a32", roughness: 0.95 }) }))
-      // Cone compensation: the unit cone has radius 1 where the unit cylinder and sphere have radius 0.5, so `size: [1.8, ..]` alone
-      // gives canopies of radius 1.8 where 0.9 is meant. `radius: 0.5` restores the 0.9. Remove it when the library's cone default is
-      // corrected to 0.5 (planned parity step 7); the picture must not change when it goes.
-      .add(instances.cone({ name: "canopies", size: [1.8, 2.2, 1.8], params: { radius: 0.5, radialSegments: 7 }, transforms: canopies, colors: canopyColors, castShadow: true, material: material.pbr({ color: "#ffffff", roughness: 0.85 }) }))
+      .add(instances.cone({ name: "canopies", size: [1.8, 2.2, 1.8], params: { radialSegments: 7 }, transforms: canopies, colors: canopyColors, castShadow: true, material: material.pbr({ color: "#ffffff", roughness: 0.85 }) }))
       .add(instances.sphere({ name: "rocks", size: [1, 1, 1], params: { widthSegments: 10, heightSegments: 8 }, transforms: rocks, colors: rockColors, castShadow: true, material: material.pbr({ color: "#ffffff", roughness: 0.9 }) }))
   });
   await app.ready();
