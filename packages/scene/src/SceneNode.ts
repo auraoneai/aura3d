@@ -77,6 +77,25 @@ export interface CloneNodeOptions {
   recursive?: boolean;
 }
 
+/**
+ * One node of a scene graph: a unique `id` (`node-N` unless one is given), a `name`, a local
+ * `transform`, a parent and children, visibility, layers and an optional `renderable`. Hiding a node
+ * hides its whole sub-tree from drawing. World matrices are not live: they are recomputed by
+ * `updateWorldTransform()`, by `Scene.update()` and by the renderer before it draws. `dispose()`
+ * detaches the node and, unless `recursive` is false, disposes its descendants too.
+ *
+ * @example
+ * ```ts
+ * import { SceneNode } from "@aura3d/engine/renderer";
+ *
+ * const arm = new SceneNode({ name: "arm" });
+ * const hand = new SceneNode({ name: "hand" });
+ * arm.addChild(hand);
+ * arm.transform.setPosition(1, 0, 0);
+ * hand.transform.setPosition(0, 2, 0);
+ * console.log(hand.getWorldPosition()); // [1, 2, 0]
+ * ```
+ */
 export class SceneNode {
   readonly id: string;
   name: string;
