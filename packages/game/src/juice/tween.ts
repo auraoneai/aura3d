@@ -7,14 +7,28 @@
 import { Easing } from "@aura3d/math";
 import { ease as EASE_MAP, type EaseName } from "../util/ease.js";
 
+/** Timing of one tween. `duration` is required; everything else has a default. */
 export interface TweenOptions {
+  /**
+   * Length in seconds. Must be finite and 0 or more; anything else throws a `RangeError`. 0 applies the end values on the next tick that advances time.
+   */
   readonly duration: number; // seconds
+  /** An easing name from `ease`, your own function of progress 0..1, or a spring. Default `"quadOut"`. */
   readonly ease?: EaseName | ((t: number) => number) | { readonly spring: { readonly stiffness: number; readonly damping: number } };
+  /** Seconds to wait before the tween starts. Default 0. */
   readonly delay?: number;
+  /**
+   * Advance on real frame time, so the tween keeps running while the game is paused, in hit-stop or in slow motion. Default false.
+   */
   readonly unscaled?: boolean;
+  /** Called once when the tween reaches its end or `finish()` is called. Not called when it is cancelled. */
   readonly onComplete?: () => void;
 }
 
+/**
+ * The transform surface of a scene node that tweens can drive: readable `position`, `rotation` and `scale` plus
+ * their setters. A runtime node handle from `app.nodes.get(name)` satisfies it.
+ */
 export interface TweenableNode {
   setPosition(x: number, y: number, z: number): unknown;
   setRotation(x: number, y: number, z: number): unknown;
@@ -24,16 +38,22 @@ export interface TweenableNode {
   readonly scale: number | readonly [number, number, number];
 }
 
+/** A running tween, returned by `TweenEngine.tween` and `juice.tween`. */
 export interface TweenHandle {
+  /** Resolves when the tween completes, finishes or is cancelled. It never rejects. */
   readonly done: Promise<void>;
   /** True if the built-in engine cancelled this tween before completion. */
   readonly cancelled?: boolean;
+  /** Stop now, leaving the values where they are. `onComplete` is not called. */
   cancel(): void;
+  /** Jump to the end values now and call `onComplete`. */
   finish(): void;
 }
 
+/** The most tweens one engine runs at once (64). A tween requested beyond that is dropped with a console warning. */
 export const TWEEN_POOL_CAPACITY = 64;
 
+/** The accepted `ease` values of a tween: an easing name, a function of progress, or a `{ spring }` description. */
 export type TweenEase = NonNullable<TweenOptions["ease"]>;
 type EaseInput = TweenEase;
 
@@ -56,16 +76,41 @@ interface Slot {
   onComplete?: () => void;
 }
 
+/** A fixed pool of running tweens that you advance once per frame. Made by {@link createTweenEngine}. */
 export interface TweenEngine {
+  /** Tweens currently running or waiting out their delay. */
   readonly activeCount: number;
   /** Changes whenever the engine cancels all active work. */
   readonly cancelGeneration?: number;
+  /**
+   * Start animating `target` toward the values in `to`. On a node, the keys `position`, `rotation` and `scale` drive
+   * its setters. On any other object a key names a numeric field, a numeric array, or one element of an array
+   * (`"color.0"` or `"color[0]"`). Start values are read now. Throws a `RangeError` for a field that is not numeric.
+   * When the pool is full it warns and returns a handle that is already done and cancelled.
+   */
   tween<T extends object>(target: T | TweenableNode, to: Partial<Record<string, number | readonly number[]>>, options: TweenOptions): TweenHandle;
   /** Advance the pool. `scaledDt` defaults to `rawDt` (no session). */
   tick(rawDt: number, scaledDt?: number): void;
+  /** Cancel every running tween, leaving values where they are. `onComplete` callbacks do not run. */
   cancelAll(): void;
 }
 
+/**
+ * A tween pool with room for 64 tweens. It has no clock of its own: call `tick` every frame with the frame time
+ * and, when the game can pause or slow down, the scaled time as the second argument. `createGame` ticks its own
+ * engine, which backs `game.juice.tween`.
+ * @example
+ * ```ts
+ * import { createTweenEngine } from "@aura3d/engine/game";
+ *
+ * const tweens = createTweenEngine();
+ * const door = { open: 0, color: [0, 0, 0] };
+ * const handle = tweens.tween(door, { open: 1, "color.0": 0.5 }, { duration: 0.5, ease: "linear" });
+ * tweens.tick(0.25); // door.open is 0.5 and door.color[0] is 0.25
+ * tweens.tick(0.25); // door.open is 1; the tween has completed
+ * void handle.done.then(() => console.log("door is open", door.open));
+ * ```
+ */
 export function createTweenEngine(): TweenEngine {
   const slots: Slot[] = Array.from({ length: TWEEN_POOL_CAPACITY }, () => ({ active: false } as Slot));
   let cancelGeneration = 0;
