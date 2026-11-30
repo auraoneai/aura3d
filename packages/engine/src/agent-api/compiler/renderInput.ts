@@ -40,6 +40,7 @@ import { assertSdfTextMaterialSupported } from "../nodes/text3d.js";
 import { getMaterialClipping, getSceneClipping } from "../nodes/scene.js";
 import { createModelMatrixV2, parentTransformOf, sourceSceneNodeOf } from "./sceneGraph.js";
 import { multiplyMat4Into } from "../sceneGraph.js";
+import { collectEmbeddedModelLights } from "./modelEmbeddedLights.js";
 import { assertValidPivot, hasNonzeroPivot } from "../pivotGuard.js";
 import { isBuiltinGlyphResource, retainBuiltinGlyphResource } from "./BuiltinGlyphAtlas.js";
 
@@ -728,6 +729,7 @@ function createProductionRuntimeRendererInputOwned(
   const cameraPosition = resolveCameraFrame(snapshot, snapshot.camera, time, runtimeNodes).eye;
   const lodCamera = { projectionMatrix: cameraMatrices.projection, viewMatrix: cameraMatrices.view, viewProjectionMatrix, position: cameraPosition };
   textureResidency?.beginFrame();
+  const embeddedLights: CollectedLight[] = [];
   for (const [actorIndex, entry] of actorEntries.entries()) {
     // Register before visibility/LOD/empty-instance checks: skipped entries
     // must publish an empty list instead of retaining the preceding frame.
@@ -811,6 +813,8 @@ function createProductionRuntimeRendererInputOwned(
       lodCamera,
       ...(wrinkleStrength === undefined ? {} : { wrinkleStrength })
     });
+    // `model(asset, { embeddedLights: true })`: the file's own lights join this frame, placed by the same matrix.
+    if (currentNode.embeddedLights === true) embeddedLights.push(...collectEmbeddedModelLights(entry.actor, modelMatrix));
     // P2 (muse3jsparity-PRD): model instances attach exactly like primitive
     // nodes. Skinned actors cannot instance (D1 matrix) — warn once and draw
     // single instead of silently dropping copies.
@@ -1092,7 +1096,7 @@ function createProductionRuntimeRendererInputOwned(
     frustumCulling: true,
     // Keep the explicit empty list: omitting it would enable the renderer's
     // implicit direct-light rig rather than represent a light-free frame.
-    collectedLights: [...collectedLights, ...(compatibility?.source.collectedLights ?? [])],
+    collectedLights: [...collectedLights, ...embeddedLights, ...(compatibility?.source.collectedLights ?? [])],
     environmentLighting: compatibility?.source.environmentLighting ?? environmentLighting,
     // The production runtime owns the pixel-backed HDR target and pass chain for
     // routes that request effects. The diagnostics are device-observed, so a

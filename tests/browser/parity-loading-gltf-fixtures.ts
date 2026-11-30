@@ -422,6 +422,23 @@ export function pointerAnimatedQuad(): Buffer {
   });
 }
 
+/**
+ * `KHR_lights_punctual`: a white matte quad (base colour 1, metallic 0, roughness 1) and one light on its own node.
+ * `light` is the extension's light definition; `node` places the light node (it shines down its local -z axis).
+ */
+export function litQuad(light: Record<string, unknown>, node: Record<string, unknown> = {}): Buffer {
+  const builder = new GltfBuilder();
+  const { attributes, indices } = addQuad(builder);
+  return builder.build({
+    extensionsUsed: ["KHR_lights_punctual"],
+    extensions: { KHR_lights_punctual: { lights: [{ name: "Lamp", ...light }] } },
+    scenes: [{ nodes: [0, 1] }],
+    nodes: [{ name: "Quad", mesh: 0 }, { name: "LampNode", extensions: { KHR_lights_punctual: { light: 0 } }, ...node }],
+    meshes: [{ name: "QuadMesh", primitives: [{ attributes, indices, material: 0 }] }],
+    materials: [{ name: "Matte", pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 1 } }]
+  });
+}
+
 /** Every synthetic document of the extension spec, by the file name the spec serves it under. */
 export function extensionDocuments(): Readonly<Record<string, Buffer>> {
   const transform = (value: Record<string, unknown>) => ({ extensions: { KHR_texture_transform: value } });
@@ -461,6 +478,22 @@ export function extensionDocuments(): Readonly<Record<string, Buffer>> {
     "variants": variantQuad(),
     "webp": texturedQuad({ slot: "unlit", alternate: { extension: "EXT_texture_webp", bytes: Buffer.from(QUADRANT_WEBP_BASE64, "base64"), mimeType: "image/webp" } }),
     "avif": texturedQuad({ slot: "unlit", alternate: { extension: "EXT_texture_avif", bytes: Buffer.from(QUADRANT_AVIF_BASE64, "base64"), mimeType: "image/avif" } }),
-    "pointer": pointerAnimatedQuad()
+    "pointer": pointerAnimatedQuad(),
+    // Directional light of 0.5 irradiance, straight at the quad, tinted (1, 0.5, 0.25).
+    "light-directional": litQuad({ type: "directional", intensity: 0.5, color: [1, 0.5, 0.25] }, { translation: [0, 0, 3] }),
+    // The same light turned 60 degrees about y: the quad receives cos(60) = half as much.
+    "light-directional-tilted": litQuad({ type: "directional", intensity: 0.5, color: [1, 0.5, 0.25] },
+      { translation: [0, 0, 3], rotation: [0, Math.sin(Math.PI / 6), 0, Math.cos(Math.PI / 6)] }),
+    // Point lights with no range (infinite, by the specification): 2 units away, and 4 units away with 4 times the
+    // intensity. Both put intensity / distance squared = 0.5 on the centre of the quad.
+    "light-point-near": litQuad({ type: "point", intensity: 2 }, { translation: [0, 0, 2] }),
+    "light-point-far": litQuad({ type: "point", intensity: 8 }, { translation: [0, 0, 4] }),
+    // 20 units away, twice the default bound of 10 that scene lights use: an infinite range still reaches the quad.
+    "light-point-distant": litQuad({ type: "point", intensity: 200 }, { translation: [0, 0, 20] }),
+    // A range of 1.5 with the light 2 units away: nothing reaches the quad.
+    "light-point-short-range": litQuad({ type: "point", intensity: 2, range: 1.5 }, { translation: [0, 0, 2] }),
+    // A spot 2 units away with a 0.3 radian cone: it lights a disc of radius 2 tan(0.3) = 0.62 at the quad's centre.
+    "light-spot": litQuad({ type: "spot", intensity: 2, spot: { innerConeAngle: 0.25, outerConeAngle: 0.3 } }, { translation: [0, 0, 2] }),
+    "light-none": litQuad({ type: "directional", intensity: 0 }, { translation: [0, 0, 3] })
   };
 }

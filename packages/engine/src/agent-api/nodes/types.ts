@@ -594,6 +594,25 @@ export interface AuraModelOptions extends AuraTransformSpec {
    * exactly as without the hook. `textureUniform` is accepted but currently unused.
    */
   readonly wrinkle?: WrinkleMapHook;
+  /**
+   * Use the lights authored inside the model file (glTF `KHR_lights_punctual`).
+   *
+   * `false` (the default) drops them, as every release so far has: the scene is lit only by its own `lights.*` nodes
+   * and environment. `true` adds them to the scene: each light sits where its node sits in the model, so it follows
+   * the model's position, rotation, scale and animation, and it is hidden with its node. Directional, point and spot
+   * lights are supported; a point or spot light without `range` reaches to infinity, as the specification says. The
+   * file's intensity is used as written, as three.js does: a directional light of intensity 1 lights a facing surface
+   * like `lights.directional({ intensity: 1 })`, and a point or spot light's intensity falls off with the squared
+   * distance. They add to the scene's other lights and cast no shadows. `instances.model` does not apply this option
+   * and reports it as ignored.
+   *
+   * @example
+   * import { model, scene } from "@aura3d/engine";
+   *
+   * const lamp = model.unverifiedUrl("/models/street-lamp.glb");
+   * scene().add(model(lamp, { name: "lamp", position: [2, 0, 0], embeddedLights: true }));
+   */
+  readonly embeddedLights?: boolean;
 }
 
 export interface AuraPrimitiveOptions extends AuraTransformSpec {
@@ -981,6 +1000,16 @@ export interface AuraModelNode extends AuraTransformSpec {
   readonly runtime?: AuraRuntimeNodeSpec;
   /** Wrinkle-detail hook; see `AuraModelOptions.wrinkle`. */
   readonly wrinkle?: WrinkleMapHook;
+  /**
+   * Lights authored inside the model file join the scene; see `AuraModelOptions.embeddedLights`. Recorded only when on.
+   *
+   * @example
+   * import { model } from "@aura3d/engine";
+   *
+   * const node = model(model.unverifiedUrl("/models/lamp.glb"), { embeddedLights: true }).toJSON();
+   * console.log(node.embeddedLights === true);
+   */
+  readonly embeddedLights?: true;
 }
 
 export interface AuraPrimitiveNode extends AuraTransformSpec {

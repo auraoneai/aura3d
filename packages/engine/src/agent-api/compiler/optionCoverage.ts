@@ -542,6 +542,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   model("model", "variant", "paint", "rubber", "actor.material.name"),
   model("model", "wrinkle", { bindings: [{ target: "Cube-morph-1", amount: 1 }] }, { bindings: [{ target: "Cube-morph-1", amount: 2 }] }, "actor.renderItem.wrinkleStrength"),
   model("model", "physics", { type: "static", shape: "box", halfExtents: [1, 1, 1] }, { type: "dynamic", shape: "box", halfExtents: [1, 1, 1], mass: 2 }, "actor.physicsBodies"),
+  model("model", "embeddedLights", false, true, "actor.embeddedLights"),
   modelInstances("instances.model", "castShadow", true, false, "actor.renderItem.castShadow"),
   modelInstances("instances.model", "receiveShadow", true, false, "actor.renderItem.receiveShadow"),
   modelInstances("instances.model", "frustumCulled", true, false, "actor.renderItem.frustumCulled"),
@@ -573,6 +574,7 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   modelInstancesIgnored("instances.model", "chunkSize", 16, 64, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"chunkSize\" is reported as OPTION_IGNORED; remove it"),
   modelInstancesIgnored("instances.model", "shadowLod", "none", "impostor", "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"shadowLod\" is reported as OPTION_IGNORED; remove it or use castShadow"),
   modelInstancesIgnored("instances.model", "impostor", "none", probeImpostor, "actor.option-ignored", "the scatter placements block is never promoted to a world scatter node, so instances.model \"impostor\" is reported as OPTION_IGNORED; remove it"),
+  modelInstancesIgnored("instances.model", "embeddedLights", false, true, "actor.option-ignored", "the lights inside a model file are placed once per model, so instances.model \"embeddedLights\" is reported as OPTION_IGNORED; remove it, or use the lights option for one point light per instance"),
   // S5-WP19-04: fields scene fog never reads are recorded as OPTION_IGNORED (an `option-ignored`
   // degradation; strict mounts throw).
   fogIgnored("effects.fog", "alphaOverLife", [1, 0], [0, 1], "degradation.option-ignored", "effects.fog reads only name, mode, color, density, intensity and the C-21 height-fog fields; remove \"alphaOverLife\" (it is reported as OPTION_IGNORED)"),

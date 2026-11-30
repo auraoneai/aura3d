@@ -40,6 +40,8 @@ interface CaseOptions {
   readonly clips?: readonly string[];
   /** Add a white directional light shining down -z onto the quad. Without it the scene gets the engine's default lights. */
   readonly light?: boolean;
+  /** Intensity of that authored light (default 1). */
+  readonly lightIntensity?: number;
 }
 
 interface Frame {
@@ -61,7 +63,7 @@ async function render(page: Page, origin: string, backend: Backend, name: string
       let node = model(ref, { name: "subject", scaleMode: "world", ...(options.model ?? {}) });
       if (options.animation) node = node.animate(options.animation);
       let builder = scene().background("#000000").camera(camera.perspective({ position: [0, 0, 4], target: [0, 0, 0], fov: 45 }));
-      if (options.light) builder = builder.add(lights.directional({ name: "front", position: [0, 0, 4], target: [0, 0, 0], intensity: 1 }));
+      if (options.light) builder = builder.add(lights.directional({ name: "front", position: [0, 0, 4], target: [0, 0, 0], intensity: options.lightIntensity ?? 1 }));
       app = createAuraApp(canvas, {
         autoStart: false, resize: false, pixelRatio: 1,
         renderer: { backend, allowFallback: false },
@@ -97,7 +99,7 @@ async function render(page: Page, origin: string, backend: Backend, name: string
   }, { engineUrl: `${origin}/packages/engine/src/public/index.ts`, backend, url: `/fixtures/parity-gltf/${name}.gltf`, options, size: SIZE });
   if (result.png) {
     mkdirSync(OUTPUT_DIR, { recursive: true });
-    const label = [name, ...Object.values(options.model ?? {}), ...(options.animation ? [`t${String(options.animation.captureTime)}`] : []), ...(options.light ? ["lit"] : [])].join("-");
+    const label = [name, ...Object.entries(options.model ?? {}).map(([key, value]) => typeof value === "string" ? value : key), ...(options.animation ? [`t${String(options.animation.captureTime)}`] : []), ...(options.light ? [`lit${options.lightIntensity ?? 1}`] : [])].join("-");
     writeFileSync(`${OUTPUT_DIR}/${backend}-${label}.png`, Buffer.from(result.png.split(",")[1]!, "base64"));
   }
   expect(result.errors, `${backend} ${name}`).toEqual([]);
@@ -362,6 +364,67 @@ export function defineGltfExtensionTests(backend: Backend): void {
       // The plain `source` of each texture is solid magenta; the quadrants exist only in the WebP or AVIF image.
       expectQuadrants(await render(page, server.origin, backend, "webp"), "EXT_texture_webp", identity);
       expectQuadrants(await render(page, server.origin, backend, "avif"), "EXT_texture_avif", identity);
+    });
+
+    test("KHR_lights_punctual: a model's lights are ignored by default and light the scene with embeddedLights", async ({ page }) => {
+      const linear = (value: Rgb): number[] => value.map(toLinear);
+      const centre = async (name: string, options: CaseOptions = {}) => atUv(await render(page, server.origin, backend, name, options), 0.5, 0.5);
+      const on = { model: { embeddedLights: true } };
+
+      // Default: the picture is the same whether the file carries a light or not.
+      const dark = await centre("light-none");
+      const ignored = await centre("light-directional");
+      expect(near(ignored, dark, 1), `a light that was not opted in changed the picture: ${dark.join(",")} to ${ignored.join(",")}`).toBe(true);
+      // Opting in on a file whose light has intensity 0 changes nothing either.
+      expect(near(await centre("light-none", on), dark, 1)).toBe(true);
+
+      // Directional, intensity 0.5, colour (1, 0.5, 0.25), facing the white matte quad: it adds what an authored
+      // `lights.directional` of the same intensity adds, scaled by the light's colour.
+      const base = linear(dark);
+      const authoredDark = linear(await centre("light-none", { light: true, lightIntensity: 0.5 }));
+      const authoredHalf = authoredDark[0]!;
+      const sun = linear(await centre("light-directional", on));
+      const added = sun.map((value, channel) => value - base[channel]!);
+      // An authored light replaces the default lighting, so its frame is the light alone (white, intensity 0.5).
+      expect(added[0]!, `red added ${added[0]!.toFixed(3)} against an authored light's ${authoredHalf.toFixed(3)}`).toBeGreaterThan(authoredHalf * 0.9);
+      expect(added[0]!).toBeLessThan(authoredHalf * 1.1);
+      expect(added[1]! / added[0]!, "green over red follows the light colour 0.5").toBeGreaterThan(0.42);
+      expect(added[1]! / added[0]!).toBeLessThan(0.58);
+      expect(added[2]! / added[0]!, "blue over red follows the light colour 0.25").toBeGreaterThan(0.18);
+      expect(added[2]! / added[0]!).toBeLessThan(0.32);
+
+      // The light shines down its node's -z axis: turned 60 degrees, the quad receives cos(60) = half.
+      const tilted = linear(await centre("light-directional-tilted", on));
+      const tiltedRatio = (tilted[0]! - base[0]!) / added[0]!;
+      expect(tiltedRatio, `tilted over facing ${tiltedRatio.toFixed(3)}`).toBeGreaterThan(0.44);
+      expect(tiltedRatio).toBeLessThan(0.56);
+
+      // Point lights fall off with the squared distance: intensity 2 at 2 units and intensity 8 at 4 units light the
+      // centre equally, and equally to the 0.5 directional light.
+      const near2 = linear(await centre("light-point-near", on))[0]! - base[0]!;
+      const far4 = linear(await centre("light-point-far", on))[0]! - base[0]!;
+      expect(near2 / added[0]!, `point at 2 units ${near2.toFixed(3)}`).toBeGreaterThan(0.9);
+      expect(near2 / added[0]!).toBeLessThan(1.1);
+      expect(far4 / near2, `inverse square: ${far4.toFixed(3)} against ${near2.toFixed(3)}`).toBeGreaterThan(0.92);
+      expect(far4 / near2).toBeLessThan(1.08);
+      // No `range` means an unlimited range: a light 20 units away (intensity 200, so 200 / 400 = 0.5) still arrives.
+      const distant = linear(await centre("light-point-distant", on))[0]! - base[0]!;
+      expect(distant / near2, `unlimited range at 20 units ${distant.toFixed(3)}`).toBeGreaterThan(0.92);
+      expect(distant / near2).toBeLessThan(1.08);
+      // An authored range shorter than the distance cuts the light off.
+      expect(near(await centre("light-point-short-range", on), dark, 1)).toBe(true);
+
+      // A spot 2 units away with a 0.3 radian outer cone lights a disc of radius 2 tan(0.3) = 0.62 and nothing outside.
+      const spot = await render(page, server.origin, backend, "light-spot", on);
+      expect(linear(world(spot, 0, 0))[0]! - base[0]!, "spot centre").toBeGreaterThan(added[0]! * 0.9);
+      expect(near(world(spot, 0.85, 0), dark, 1), `outside the cone: ${world(spot, 0.85, 0).join(",")}`).toBe(true);
+      expect(near(world(spot, 0, 0.85), dark, 1)).toBe(true);
+      expect(linear(world(spot, 0.3, 0))[0]!, "inside the cone").toBeGreaterThan(base[0]! + added[0]! * 0.5);
+
+      // Embedded lights add to a scene's own lights.
+      const both = linear(await centre("light-directional", { ...on, light: true, lightIntensity: 0.5 }));
+      expect(both[0]! - authoredDark[0]!, "embedded light on top of an authored one").toBeGreaterThan(added[0]! * 0.9);
+      expect(both[0]! - authoredDark[0]!).toBeLessThan(added[0]! * 1.1);
     });
 
     test("KHR_animation_pointer animates a material extension property", async ({ page }) => {
