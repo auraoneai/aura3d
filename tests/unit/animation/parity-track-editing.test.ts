@@ -9,6 +9,37 @@ import {
 
 const ramp = () => NumberKeyframeTrack("door.angle", [0, 1, 2, 3], [0, 10, 20, 30]);
 
+describe("AnimationTrack editing compared with three.js r187", () => {
+  // Reference output printed by three.js 0.187.0: new NumberKeyframeTrack(".x", times, values, mode).optimize()
+  // and .trim(start, end), read back from track.times and track.values.
+  it("optimize keeps the same keyframes", () => {
+    const cases: readonly (readonly [readonly number[], readonly number[], "linear" | "step" | "smooth", readonly number[], readonly number[]])[] = [
+      [[0, 1, 2, 3, 4], [5, 5, 5, 5, 9], "linear", [0, 3, 4], [5, 5, 9]],
+      [[0, 1, 2, 3], [0, 10, 20, 30], "linear", [0, 1, 2, 3], [0, 10, 20, 30]],
+      [[0, 1, 2, 3, 4, 5], [0, 4, 4, 4, 4, 0], "linear", [0, 1, 4, 5], [0, 4, 4, 0]],
+      [[0, 1, 2, 3], [1, 1, 1, 2], "step", [0, 2, 3], [1, 1, 2]],
+      [[0, 1, 2, 3], [5, 5, 5, 9], "smooth", [0, 1, 2, 3], [5, 5, 5, 9]],
+      [[0, 1, 2], [7, 7, 7], "linear", [0, 2], [7, 7]]
+    ];
+    for (const [times, values, mode, keptTimes, keptValues] of cases) {
+      const lean = NumberKeyframeTrack("a.v", times, values, mode).optimize();
+      expect(lean.times, `${mode} ${values.join(",")}`).toEqual(keptTimes);
+      expect(lean.values).toEqual(keptValues);
+    }
+    const vector = VectorKeyframeTrack("a.p", [0, 1, 2], [1, 2, 3, 1, 2, 3, 1, 2, 3]).optimize();
+    expect(vector.times).toEqual([0, 2]);
+    expect(vector.values).toEqual([1, 2, 3, 1, 2, 3]);
+  });
+
+  it("trim keeps the same keyframes, including for a range that holds none", () => {
+    const track = NumberKeyframeTrack("a.v", [0, 1, 2, 3], [0, 10, 20, 30]);
+    const cases: readonly (readonly [number, number, readonly number[]])[] = [
+      [1, 2, [1, 2]], [0.5, 2.5, [1, 2]], [1.2, 1.8, [1]], [10, 20, [3]]
+    ];
+    for (const [start, end, kept] of cases) expect(track.trim(start, end).times, `${start}..${end}`).toEqual(kept);
+  });
+});
+
 describe("AnimationTrack editing", () => {
   it("exposes times and flat values", () => {
     expect(ramp().times).toEqual([0, 1, 2, 3]);
@@ -61,9 +92,10 @@ describe("AnimationTrack editing", () => {
     expect(track.trim(0.5, 2.5).values).toEqual([10, 20]);
     expect(track.trim(0, 3)).toBe(track);
     expect(track.trim(-5, 99)).toBe(track);
-    // A range that holds no keyframe keeps the nearest one, so the track is never empty.
-    expect(track.trim(1.2, 1.8).times).toEqual([2]);
+    // A range that holds no keyframe keeps the last one before it, so the track is never empty.
+    expect(track.trim(1.2, 1.8).times).toEqual([1]);
     expect(track.trim(10, 20).times).toEqual([3]);
+    expect(track.trim(0.2, 0.4).times).toEqual([0]);
     expect(() => track.trim(2, 1)).toThrow();
   });
 

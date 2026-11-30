@@ -42,6 +42,11 @@ export {
   cloneTrack, getTrackInterpolation, getTrackTimes, getTrackValues, optimizeTrack, scaleTrack, setTrackInterpolation,
   shiftTrack, trimTrack, validateTrack
 } from "./trackEditing.js";
+export {
+  averagedSlopeInterpolant, BezierKeyframeTrack, InterpolateBezier, InterpolateDiscrete, InterpolateLinear, InterpolateSmooth,
+  InterpolationModes, interpolationModeFromCode, interpolationModeToCode, sampleTimedBezier, solveBezierParameter, splitTimedBezier, validateTangentTime
+} from "./trackInterpolants.js";
+export type { BezierTrackTangents, TrackInterpolant, TrackInterpolantSegment } from "./trackInterpolants.js";
 export * from "./IK.js";
 export * from "./FootIk.js";
 export * from "./SpringBones.js";

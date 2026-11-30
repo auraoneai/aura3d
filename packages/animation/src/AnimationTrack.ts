@@ -4,6 +4,7 @@ import {
   cloneTrack, getTrackInterpolation, getTrackTimes, getTrackValues, optimizeTrack, scaleTrack, setTrackInterpolation,
   shiftTrack, trimTrack, validateTrack
 } from "./trackEditing.js";
+import { sampleTimedBezier, validateTangentTime, type TrackInterpolant } from "./trackInterpolants.js";
 
 /**
  * SM-03: `color` is a first-class track channel (three's `ColorKeyframeTrack`),
@@ -17,6 +18,18 @@ export type AnimationTrackDescriptor<T extends AnimationValue = AnimationValue> 
   /** Component count, required to match every value and tangent when supplied. */
   readonly valueSize?: number;
   readonly keyframes: readonly Keyframe<T>[];
+  /**
+   * A custom interpolant that computes the value between two keyframes in place of the keyframes'
+   * own interpolation mode. See `AnimationTrack.withInterpolant`.
+   *
+   * @example
+   * const track = new AnimationTrack<number>({
+   *   target: "door.angle", valueType: "scalar",
+   *   keyframes: [{ time: 0, value: 0 }, { time: 1, value: 90 }],
+   *   interpolant: ({ from, to, t }) => from.value + (to.value - from.value) * t * t
+   * });
+   */
+  readonly interpolant?: TrackInterpolant<T>;
 };
 
 export type SerializedAnimationTrack<T extends AnimationValue = AnimationValue> = {
@@ -26,13 +39,16 @@ export type SerializedAnimationTrack<T extends AnimationValue = AnimationValue> 
   readonly keyframes: readonly SerializedKeyframe<T>[];
 };
 
+// Kept beside the track, not on it: a track stays a record of plain data fields, which is what
+// clip identity and state serialization inspect.
+const customInterpolants = new WeakMap<object, TrackInterpolant>();
+
 export class AnimationTrack<T extends AnimationValue = AnimationValue> {
   readonly target: string;
   readonly valueType: TrackValueType;
   readonly valueSize: number;
   readonly keyframes: readonly Keyframe<T>[];
   readonly duration: number;
-
   constructor(descriptor: AnimationTrackDescriptor<T>) {
     if (descriptor.target.trim().length === 0) {
       throw new Error("AnimationTrack target cannot be empty.");
@@ -47,6 +63,19 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
     this.valueSize = valueSize;
     this.keyframes = descriptor.keyframes.map((keyframe) => deserializeKeyframe(serializeKeyframe(keyframe)));
     this.duration = this.keyframes[this.keyframes.length - 1]!.time;
+    if (descriptor.interpolant !== undefined) customInterpolants.set(this, descriptor.interpolant as TrackInterpolant);
+  }
+
+  /**
+   * The custom interpolant of this track, or `undefined` when the keyframes' own interpolation
+   * modes apply. It is a function, so `toJSON` does not store it, and an action or mixer playing
+   * a clip that holds such a track refuses `serialize()`.
+   *
+   * @example
+   * if (track.interpolant) console.log(`${track.target} uses a custom curve`);
+   */
+  get interpolant(): TrackInterpolant<T> | undefined {
+    return customInterpolants.get(this) as TrackInterpolant<T> | undefined;
   }
 
   /**
@@ -74,6 +103,10 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
       const b = this.keyframes[index + 1]!;
       if (time >= a.time && time <= b.time) {
         if (time === b.time && this.valueType === "quaternion") return normalizeQuat(b.value as Quat) as T;
+        if (this.interpolant !== undefined && b.time !== a.time) {
+          const custom = this.interpolant({ track: this, index, from: a, to: b, time, t: (time - a.time) / (b.time - a.time), endings });
+          return (this.valueType === "quaternion" ? normalizeQuat(custom as Quat) : custom) as T;
+        }
         if (a.interpolation === "step" || b.time === a.time) {
           // Discrete tracks hold a key's value from its own time onward (three's DiscreteInterpolant):
           // exactly at the next key's time the next key's value applies.
@@ -87,6 +120,10 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
           return interpolateCubicSpline(this.valueType, a.value, b.value, smoothKeyframeTangent(this.keyframes, index, "out", endings), smoothKeyframeTangent(this.keyframes, index + 1, "in", endings), t, b.time - a.time) as T;
         }
         if (a.interpolation === "bezier") {
+          if (a.outTangentTime !== undefined || b.inTangentTime !== undefined) {
+            const timed = sampleTimedBezier(a, b, t);
+            return (this.valueType === "quaternion" ? normalizeQuat(timed as Quat) : timed) as T;
+          }
           return interpolateBezier(this.valueType, a.value, b.value, a.outTangent!, b.inTangent!, t) as T;
         }
         return interpolate(this.valueType, a.value, b.value, t) as T;
@@ -169,6 +206,27 @@ export class AnimationTrack<T extends AnimationValue = AnimationValue> {
   clone(): AnimationTrack<T> { return cloneTrack(this); }
 
   /**
+   * A new track with the same keyframes whose values between keyframes come from `interpolant`
+   * and not from the keyframes' interpolation modes. Pass `undefined` to go back to the modes.
+   * Editing calls (`shift`, `scale`, `trim`, `optimize`, `clone`) keep the interpolant.
+   *
+   * @example
+   * const bouncy = track.withInterpolant(({ from, to, t }) => {
+   *   const k = 1 - Math.abs(Math.cos(t * Math.PI * 2.5)) * (1 - t);
+   *   return (from.value as number) + ((to.value as number) - (from.value as number)) * k;
+   * });
+   */
+  withInterpolant(interpolant: TrackInterpolant<T> | undefined): AnimationTrack<T> {
+    return new AnimationTrack<T>({
+      target: this.target,
+      valueType: this.valueType,
+      ...(this.valueType === "number-array" ? { valueSize: this.valueSize } : {}),
+      keyframes: this.keyframes,
+      ...(interpolant !== undefined ? { interpolant } : {})
+    });
+  }
+
+  /**
    * The keyframe times in seconds.
    *
    * @example
@@ -220,6 +278,8 @@ function validateTrackValues(descriptor: AnimationTrackDescriptor): number {
     }
     if (key.inTangent !== undefined) validateValue(key.inTangent, `keyframes[${index}].inTangent`);
     if (key.outTangent !== undefined) validateValue(key.outTangent, `keyframes[${index}].outTangent`);
+    validateTangentTime(key.outTangentTime, size, `keyframes[${index}].outTangentTime`);
+    validateTangentTime(key.inTangentTime, size, `keyframes[${index}].inTangentTime`);
     const mode = key.interpolation;
     if ((type === "boolean" || type === "string") && (mode === "smooth" || mode === "bezier" || mode === "cubicspline")) {
       throw new AnimationValidationError("ANIMATION_INTERPOLATION_UNSUPPORTED", `keyframes[${index}].interpolation`, `${mode} interpolation is not supported for ${type} animation tracks.`);

@@ -6,7 +6,8 @@ function rebuild<T extends AnimationValue>(track: AnimationTrack<T>, keyframes: 
     target: track.target,
     valueType: track.valueType,
     ...(track.valueType === "number-array" ? { valueSize: track.valueSize } : {}),
-    keyframes
+    keyframes,
+    ...(track.interpolant !== undefined ? { interpolant: track.interpolant } : {})
   });
 }
 
@@ -56,8 +57,8 @@ export function scaleTrack<T extends AnimationValue>(track: AnimationTrack<T>, f
 
 /**
  * Keeps the keyframes from `startTime` to `endTime` (both included) and returns the new track.
- * Times are not shifted. When the range holds no keyframe the nearest one is kept, so the track
- * never becomes empty.
+ * Times are not shifted. When the range holds no keyframe the last one before it is kept (the
+ * first one when the range lies before the track), so the track never becomes empty.
  *
  * @example
  * const middle = trimTrack(track, 1, 2);
@@ -73,9 +74,9 @@ export function trimTrack<T extends AnimationValue>(track: AnimationTrack<T>, st
   while (to >= 0 && keys[to]!.time > endTime) to--;
   if (from === 0 && to === keys.length - 1) return track;
   if (from > to) {
-    // Nothing inside the range: keep the key closest to it.
-    const nearest = Math.max(0, Math.min(keys.length - 1, from >= keys.length ? keys.length - 1 : from));
-    from = to = nearest;
+    // Nothing inside the range: keep the last key at or before its end (the first key when the
+    // range lies before the track), which is the key whose value is in effect on a held track.
+    from = to = Math.max(0, to);
   }
   return rebuild(track, keys.slice(from, to + 1));
 }
@@ -119,13 +120,20 @@ export function optimizeTrack<T extends AnimationValue>(track: AnimationTrack<T>
 
 /**
  * Sets the interpolation of every segment of a track and returns the new track. `cubicspline` and
- * `bezier` need tangents on the keyframes; without them this throws.
+ * `bezier` need tangents on the keyframes; without them this throws. A custom interpolant set
+ * with `withInterpolant` is dropped, because the chosen mode takes its place.
  *
  * @example
  * const stepped = setTrackInterpolation(track, "step");
  */
 export function setTrackInterpolation<T extends AnimationValue>(track: AnimationTrack<T>, interpolation: InterpolationMode): AnimationTrack<T> {
-  return rebuild(track, track.keyframes.map(key => ({ ...key, interpolation })));
+  // Choosing a mode replaces a custom interpolant, so the result is built without one.
+  return new AnimationTrack<T>({
+    target: track.target,
+    valueType: track.valueType,
+    ...(track.valueType === "number-array" ? { valueSize: track.valueSize } : {}),
+    keyframes: track.keyframes.map(key => ({ ...key, interpolation }))
+  });
 }
 
 /**
