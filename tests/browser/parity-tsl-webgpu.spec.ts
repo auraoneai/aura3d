@@ -342,6 +342,23 @@ test.describe("parity: TSL node materials draw the same picture on WebGL2 and We
     }
   });
 
+  test("a lit node material can use the functions that are rewritten for the shader graph", async ({ page }) => {
+    // `both` checks every frame against the CPU value: `unlit` (the direct emitter, the shading language's own asin,
+    // tanh, round ...) and `lit` (the shader graph adapter, with those functions rewritten into operations it has).
+    // The reference for `lit` is the function value plus the light the same surface draws without it (`base`).
+    const { webgl2, webgpu } = await both(page, server.origin, "litFunctions");
+    for (const [backend, frames] of [["webgl2", webgl2.frames], ["webgpu", webgpu.frames]] as const) {
+      // The base frame is one flat value, so adding one measured pixel of it to the reference is sound.
+      const base = frames.base!;
+      for (const [x, y] of [[20, 20], [64, 64], [108, 108], [20, 108]] as const) {
+        expect(Math.abs(px(base, x, y)[0] - px(base, 64, 64)[0]), `${backend} base frame is flat at ${x},${y}`).toBeLessThanOrEqual(1);
+      }
+      // And the lit frame really carries the function values: it is not the flat base.
+      expect(compare(base, frames.lit!).rmse, `${backend} lit frame differs from its base`).toBeGreaterThan(40);
+    }
+    expect(report["litFunctions/lit"]!.referenceMaxError, "lit frame checked against the CPU value").toBeDefined();
+  });
+
   test("a node material on an instanced mesh draws every instance on both back ends", async ({ page }) => {
     // The shrunk boxes are three 22 x 22 px squares: about 1060 interior pixels.
     const { webgl2, webgpu } = await both(page, server.origin, "instancing", { frameRmse: 2.5, minPixels: 900 });

@@ -6,6 +6,7 @@ import { assertAuraCustomMaterialSpec } from "../compiler/customMaterial.js";
 import { parseAuraColor } from "../../contracts/sceneGraph.js";
 import { materialNode } from "./tsl/index.js";
 import type { TslMaterialNodeOptions } from "./tsl/emit.js";
+import { lowerTslOptionsForShaderGraph } from "./tsl/graphLowering.js";
 import { migrateTslShaderGraph, shaderGraphMaterial, type ShaderGraphMaterialOptions } from "./shaderGraph.js";
 import { PHYSICAL_SPEC_KEYS, createMaterialCapabilityDiagnostics, createMaterialInspector, proceduralTexture } from "../nodes/materialTools.js";
 import { neon } from "../nodes/neon.js";
@@ -939,9 +940,13 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
       try {
         migrated = migrateTslShaderGraph(options);
       } catch (error) {
-        const outsideGraph = !lit && error instanceof Error && error.name === "ShaderGraphError" && /\blegacy-unsupported\b/.test(error.message);
+        const outsideGraph = error instanceof Error && error.name === "ShaderGraphError" && /\blegacy-unsupported\b/.test(error.message);
         if (!outsideGraph) throw error;
-        return materialNode(options);
+        if (!lit) return materialNode(options);
+        // A lit material has no direct path. The functions the adapter lacks are rewritten from their definitions
+        // into operations it has, and the tree is offered again; one that still cannot be expressed is reported by
+        // name. A tree the adapter accepted as written never reaches this, so its program is unchanged.
+        migrated = migrateTslShaderGraph(lowerTslOptionsForShaderGraph(options));
       }
       return shaderGraphMaterial({
         graph: migrated.graph,

@@ -56,6 +56,11 @@ interface Shot {
   readonly lit?: boolean;
   /** Draws the material on an instanced mesh: three boxes of side 0.7 at x = -1, 0 and 1. */
   readonly instanced?: boolean;
+  /**
+   * Names an earlier shot of the same case whose centre pixel, decoded to linear light, is added to every reference
+   * value before it is encoded. For a lit material: the light the surface draws without the term under test.
+   */
+  readonly referenceBase?: string;
 }
 
 /** Vertex colours of the attribute quad: red, green, blue and white at the four corners (bottom left first, anticlockwise). */
@@ -171,7 +176,20 @@ const srgb8 = (linear: number): number => {
  * alone is wrong where the colour is dark and changing: the sRGB curve is steep there, and the mean of the encoded
  * values is lower than the encoding of the mean.)
  */
-function referenceSamples(shot: Shot): Sample[] {
+/** sRGB byte to linear light (the inverse of `srgb8`). */
+const linearOf = (byte: number): number => {
+  const value = byte / 255;
+  return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+};
+
+/** The centre pixel of a captured frame, as linear light. */
+function centreLinear(frame: Frame): readonly [number, number, number] {
+  const binary = atob(frame.rgba);
+  const offset = ((SIZE / 2) * SIZE + SIZE / 2) * 4;
+  return [linearOf(binary.charCodeAt(offset)), linearOf(binary.charCodeAt(offset + 1)), linearOf(binary.charCodeAt(offset + 2))];
+}
+
+function referenceSamples(shot: Shot, base: readonly [number, number, number] = [0, 0, 0]): Sample[] {
   const reference = shot.reference!;
   const scale = shot.transform?.scale ?? 1;
   const [tx, ty, tz] = shot.transform?.position ?? [0, 0, 0];
@@ -221,7 +239,7 @@ function referenceSamples(shot: Shot): Sample[] {
     const sum = [0, 0, 0];
     for (let dy = -2; dy <= 2; dy += 1) for (let dx = -2; dx <= 2; dx += 1) {
       const value = at(x + dx, y + dy);
-      for (let c = 0; c < 3; c += 1) sum[c]! += srgb8(value[c]!);
+      for (let c = 0; c < 3; c += 1) sum[c]! += srgb8(value[c]! + base[c]!);
     }
     return { x, y, srgb8: sum.map((channel) => channel / 25), label: label ?? `uv(${requestedU},${requestedV})` };
   });
@@ -468,6 +486,42 @@ const CASES: Record<string, () => Record<string, Shot>> = {
       uniform: lit({ colorNode: red, roughnessNode: tsl.uniform(0.25, { name: "uRoughness" }), metalnessNode: tsl.float(0) }, { writes: { uRoughness: 0.95 } })
     };
   },
+  /**
+   * A lit material using functions the shader graph adapter has no operation for: they are rewritten into ones it
+   * has. `unlit` draws the function values, in vertical bands, as the colour of an unlit material: the direct emitter
+   * and the shading language's own asin, tanh, round and so on. `lit` draws the same tree as the emissive slot of a
+   * lit material with a black base colour and full roughness: the shader graph adapter and the rewritten operations.
+   * A lit black surface is not black in this scene (it draws 59 of 255), so `base` renders it with no emissive and
+   * the reference for `lit` is that measured light plus the function value.
+   */
+  litFunctions: () => {
+    const functions = (): Shot => bands([
+      ["asin/acos/atan", tsl.vec3(tsl.asin(v()).div(tsl.HALF_PI), tsl.acos(v()).div(tsl.PI), tsl.atan(v().mul(2)).div(tsl.HALF_PI))],
+      ["sinh/cosh/tanh", tsl.vec3(tsl.sinh(v()).div(1.2), tsl.cosh(v()).sub(1), tsl.tanh(v().mul(2)))],
+      ["asinh/acosh/atanh", tsl.vec3(tsl.asinh(v()), tsl.acosh(v().add(1)).div(1.4), tsl.atanh(v().mul(0.9)).div(1.5))],
+      ["exp2/log2/isqrt", tsl.vec3(tsl.exp2(v()).sub(1), tsl.log2(v().add(1)), tsl.inverseSqrt(v().add(1)))],
+      ["trunc/round/deg", tsl.vec3(tsl.trunc(v().mul(4)).div(4), tsl.round(v().mul(4)).div(4), tsl.degrees(v()).div(60))],
+      // 0.5, 1.5 and 2.5 are exact ties: all must go to the even neighbour (0, 2, 2).
+      ["round ties", tsl.vec3(tsl.round(tsl.float(0.5).add(v().mul(0))).add(0.25), tsl.round(tsl.floor(v().mul(2)).add(1.5)).div(4), tsl.round(tsl.float(2.5).add(v().mul(0))).div(4))],
+      ["reflect/refract", tsl.vec3(
+        tsl.reflect(tsl.vec3(v(), -0.5, 0.25), tsl.vec3(0, 1, 0)).y,
+        tsl.refract(tsl.normalize(tsl.vec3(v().mul(1.45), -1, 0)), tsl.vec3(0, 1, 0), 1.5).x.mul(0.5).add(0.5),
+        tsl.faceForward(tsl.vec3(0.2, 0.6, 1), tsl.vec3(0, 0, v().sub(0.5)), tsl.vec3(0, 0, 1)).z.mul(0.5).add(0.5))],
+      ["logic", tsl.vec3(
+        tsl.select(tsl.and(tsl.greaterThanEqual(v(), 0.3), tsl.lessThanEqual(v(), 0.7)), 1, 0.1),
+        tsl.select(tsl.or(tsl.not(tsl.greaterThan(v(), 0.3)), tsl.notEqual(tsl.floor(v().mul(2)), 0)), 0.8, 0.2),
+        tsl.select(tsl.xor(tsl.greaterThan(v(), 0.3), tsl.greaterThan(v(), 0.6)), 0.7, 0.3))]
+    ]);
+    const tree = functions();
+    const surface = { colorNode: tsl.vec3(0, 0, 0), roughnessNode: tsl.float(1), metalnessNode: tsl.float(0) };
+    // The same node the unlit frame draws as its colour: it is also what the CPU reference evaluates.
+    const values = tree.reference!.node;
+    return {
+      unlit: tree,
+      base: { options: surface },
+      lit: { options: { ...surface, emissiveNode: values }, reference: tree.reference!, referenceBase: "base" }
+    };
+  },
   /** A node material on an instanced mesh: every instance is drawn at its own position, on both back ends. */
   instancing: () => ({
     flat: { options: { colorNode: tsl.vec3(1, 0.2, 0.1) }, instanced: true },
@@ -571,7 +625,10 @@ window.__S12_TSL__ = {
       const result = await render(backend, shot);
       frames[name] = result.frame;
       if (result.second) frames[`${name}After`] = result.second;
-      if (shot.reference) samples[name] = referenceSamples(shot);
+      if (shot.reference) {
+        if (shot.referenceBase !== undefined && !frames[shot.referenceBase]) throw new Error(`REFERENCE_BASE_MISSING:${shot.referenceBase}`);
+        samples[name] = referenceSamples(shot, shot.referenceBase !== undefined ? centreLinear(frames[shot.referenceBase]!) : undefined);
+      }
       errors.push(...result.errors.map((error) => `${name}: ${error}`));
       if (result.backend !== backend) errors.push(`${name}: drew on ${result.backend}`);
     }
