@@ -174,7 +174,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `sprites` | namespace | `sprite` |
 | `surfaces` | namespace | `mirror` `glass` |
 | `text3D` | function |  |
-| `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` `loadCube` |
+| `texture` | namespace | `data` `canvas` `video` `compressed` `fromNativeImage` `loadNativeAsset` `depth` `cube` `dataArray` `data3d` `storage` `compressedCube` `load` `loadCube` `contain` `cover` `fill` `byteLength` `toHalfFloat` `fromHalfFloat` `toDataURL` `srgbToLinear` `linearToSrgb` |
 | `TextureHandle` | class |  |
 | `timeline` | namespace | `loop` `once` |
 | `tsl` | namespace | `compile` `evaluate` `supportedNames` `remap` `remapClamp` `rotate` `rotateUV` `oscSine` `oscSquare` `oscTriangle` `oscSawtooth` `checker` `matcapUV` `spritesheetUV` `posterize` `array` `Switch` `luminance` `grayscale` `saturation` `vibrance` `hue` `sRGBTransferOETF` `sRGBTransferEOTF` (+160) |
@@ -458,7 +458,7 @@ Namespace objects list their members (builder functions) in the last column.
 | `SPATIAL_DOM_LABEL_CAPABILITY` | constant |  |
 | `world` | namespace | `terrain` `water` `scatter` `grass` `spline` `extrude` `kits` `placeAlong` `placeGrid` `placePoisson` `room` `street` `biome` `biomes` `timeOfDay` `wind` `useAppFlags` `withAppFlags` |
 | `worldToCss` | function |  |
-| `xr` | namespace | `button` `createRuntime` `createSceneHelpers` `attachSceneHelpers` |
+| `xr` | namespace | `button` `createRuntime` `createSceneHelpers` `attachSceneHelpers` `inputRig` `handJointNames` |
 
 ## Deprecated (4)
 
