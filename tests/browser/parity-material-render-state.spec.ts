@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
-import { assertCases, runHarness } from "./parity-material-render-state-cases";
+import { assertCases, assertToneCases, runHarness } from "./parity-material-render-state-cases";
 
 /**
  * three.js r187 parity (s04): per-material render-state options, proven on pixels on the WebGL2 back end.
@@ -20,6 +20,8 @@ test.describe("r187 parity s04: material render-state options change the rendere
 
   test("WebGL2: depth, polygon offset, colour mask, stencil, custom blend and side change the pixels", async ({ page }) => {
     test.setTimeout(300_000);
-    assertCases(await runHarness(page, server.origin, "webgl2"), "webgl2");
+    const cases = await runHarness(page, server.origin, "webgl2");
+    assertCases(cases, "webgl2");
+    assertToneCases(cases, "webgl2");
   });
 });
