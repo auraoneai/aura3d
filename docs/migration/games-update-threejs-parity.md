@@ -118,16 +118,121 @@ package root. A commit after 5.7.2 added them to the root by accident, and they 
 any release. `createVehicleChassis`, `vehicleChassisSpecFromBounds` and `groundedFittedModelPosition`
 are unchanged. No game, showcase app or example imports the two names from the root.
 
-## Later steps
+## Step 7: the cone primitive is half as wide as before
 
-Each later step adds its section here when it lands. The parity matrix and the per-step records are in
-[docs/comparisons/threejs-r187-parity](../comparisons/threejs-r187-parity/README.md); each step also
-keeps its own notes for game developers in `updates/<step>-games.md` there.
+**Visible change.** This is the one change in this work that alters how existing scenes look without the
+app asking for it. The owner approved it.
 
-Three changes are already known to need a section:
+The unit cone now has a base radius of 0.5, the same as the unit cylinder and sphere. Before, it had a
+base radius of 1, so a cone was drawn twice as wide as its `size`. The height and the apex direction are
+unchanged. This applies to `primitives.cone`, `instances.cone`, `batched.mesh().addGeometry("cone")` and
+`instances.mesh("cone", ...)`.
 
-| Step | Change | Effect on games |
-|---|---|---|
-| 2, bundle size | Subsystems that a scene does not use stop loading up front | First use of such a subsystem can cost one extra network request. A change to a public entry point of `@aura3d/engine`, if one is needed, is stated at the top of the pull request |
-| 3, frame cost | Plain scenes move from the HDR multisampled path to the direct render path | Faster frames for scenes without post-processing. The picture is meant to stay the same; any measured difference is listed here |
-| 7, geometry | The cone primitive's default radius changes from 1 to 0.5, to match the cylinder and sphere | Every scene that uses a cone at its default size shows a cone half as wide. The section gives the one-line change that keeps the old size |
+A cone that does not pass `params.radius` is drawn at half its former width and depth. A cone that passes
+`params.radius` or `params.radiusBottom` is unchanged. Framing, ray queries and derived physics colliders
+already treated a cone as 1 x 1 x 1, so they do not move and now match the mesh.
+
+To keep the old look, add `radius: 1` to the cone's `params`:
+
+```ts
+// before this change: drawn 4 wide
+primitives.cone({ name: "roof", size: [2, 3, 2] });
+
+// after this change: drawn 2 wide. To keep 4 wide:
+primitives.cone({ name: "roof", size: [2, 3, 2], params: { radius: 1 } });
+```
+
+For a batched or `instances.mesh` cone, pass the primitive with params:
+
+```ts
+mesh.addGeometry({ primitive: "cone", params: { radius: 1 } }); // was: mesh.addGeometry("cone")
+```
+
+Call sites in this repository, found by a read-only search (no file under `apps/` or `examples/` was
+edited). 17 call sites in 12 files reach the built-in cone. 7 of them, in 5 apps, pass no radius and so
+change look:
+
+| Call site | Node |
+|---|---|
+| `apps/showcase-patrol-wing/src/scene.ts:265` | `instances.cone` "grass-blades" |
+| `apps/showcase-patrol-wing/src/world.ts:240` | `instances.cone` "pine-tiers-dark" |
+| `apps/showcase-patrol-wing/src/world.ts:241` | `instances.cone` "pine-tiers-light" |
+| `apps/showcase-number-surge/src/world.ts:467` | `instances.cone` "gate-good-caps" |
+| `apps/showcase-shape-shift-sprint/src/world.ts:386` | `primitives.cone` "morph-preview-2" |
+| `apps/showcase-iron-crown/src/game/backdrop.ts:54` | `primitives.cone` as the factory of the "bd-himalayan-monastery-caps" layer |
+| `apps/showcase-aura-links-3d/src/main.ts:602` | `instances[shape]` with `shape: "cone"`, the "tufts" ground cover |
+
+For each, decide whether the narrower cone is the intended size (the authored `size` now means what it
+says) or add `params: { radius: 1 }` to keep the current look. The other 10 call sites pass an explicit
+radius, or bake their own mesh, and do not change. The full list with reasons is in
+[updates/s07-geometry-games.md](../comparisons/threejs-r187-parity/updates/s07-geometry-games.md).
+
+Not changed, and reported for a decision: `circle` and `ring` also default to radius 1 while the cylinder
+and sphere use 0.5. The approval covered the cone only.
+
+## Step 3: plain scenes render on the direct path
+
+**Nothing to do for most apps.** A scene with no authored look, no authored output and no post effect now
+renders straight to the canvas under `quality: "auto"`. It used to render through an HDR multisampled
+target and a blit. One cube on software WebGL2: 2 draws and 1 blit per frame become 1 draw and 0 blits,
+and 210 GL calls per frame become 49.
+
+The picture is held equal by `tests/browser/direct-path-parity.spec.ts`. The measured difference is in
+anti-aliased silhouette pixels only: mean difference 0.012 to 0.036 of 255 over five scenes, with 0.11%
+to 0.22% of pixels over the interior tolerance, all on edges.
+
+What to check in a game:
+
+- `createGame` apps, apps with an authored `output`, look presets, post effects and WebGPU apps do not
+  change route.
+- A plain app that later calls `setOutput`, shows an output overlay, spawns effects, emits feel events or
+  sets a transparent material now remounts once on the HDR target, with a `DIRECT_PATH_REMOUNT:` console
+  warning. Starting the app with `quality: "production"` avoids the remount.
+- To force a route: `quality: "production"` or `?aura3d-render=production` for the HDR target,
+  `quality: "safe-basic"` for the direct path.
+- GPU timings read inside a loop that steps several frames in one task now arrive when the loop yields to
+  the browser.
+
+## Step 4: material render-state options now take effect
+
+**Visible change only where an app passed an option that was ignored.**
+
+`material.pbr` and its presets accepted `side: "back"`, `depthTest` and `flatShading` and ignored them
+with an `OPTION_IGNORED` note. They now take effect. A scan of `apps/` and `examples/` (2,704
+`material.*` calls) found no call site that passes any of the three to `material.pbr` or a preset, so no
+app in this repository changes. The scan does not see options that arrive through an object spread (58
+calls build their options that way).
+
+New options, all off by default: `depthFunc`, `polygonOffset`, `colorWrite`, `stencil`, `blendEquation`.
+
+**Now possible:** decals without z-fighting (`polygonOffset`), x-ray overlays (`depthFunc: "always"`),
+portals and masks (`stencil`). A game that used `material.custom` only to get one of these can use
+`material.pbr`.
+
+## Step 5: loading
+
+**Now possible:** a model from a URL without a pre-computed SHA-256, by explicit opt-in:
+
+```ts
+const robot = model.unverifiedUrl("https://cdn.example.com/models/robot.glb");
+scene().add(model(robot, { name: "robot" }));
+```
+
+The typed path (`defineModelAssets`, `aura3d assets add`) is unchanged and stays the default: it still
+verifies the hash and still rejects a wrong digest. An opted-in model is reported in
+`app.diagnostics().assets` with `provenance.source: "unsafe-url"` and adds one warning.
+
+**Behaviour fix:** a glTF file with two meshes of the same name used to draw the last one for both nodes.
+Both meshes are now kept. `asset.meshes[i].name` of a repeated mesh gets a `#<index>` suffix; the authored
+name is in `authoredName`. Scene node names, which `hiddenNodeNames` and `nodeTransforms` address, are
+unchanged.
+
+Model formats that Aura3D already implemented (OBJ, FBX, and others) now load through the normal model
+path without registering them first. Each parser loads on first use.
+
+## Other steps
+
+Each step keeps its own notes for game developers in
+`docs/comparisons/threejs-r187-parity/updates/<step>-games.md`. Read those for steps not listed above
+(bundle size, animation and controls, shading models, model formats, and the steps still in progress).
+The parity matrix is in [docs/comparisons/threejs-r187-parity](../comparisons/threejs-r187-parity/README.md).
