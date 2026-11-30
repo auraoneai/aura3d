@@ -2057,7 +2057,8 @@ export function productionPrimitiveMaterialPoolKey(node: AuraPrimitiveNode): str
     materialSpec?.fog ?? null,
     alphaCutoff,
     renderState,
-    materialSpec?.rim ?? null
+    materialSpec?.rim ?? null,
+    materialSpec?.flatShading === true
   ]);
 }
 

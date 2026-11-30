@@ -18,6 +18,7 @@ interface CaseResult {
   readonly shaderFailures: readonly string[];
   readonly probes: { readonly center: Rgba; readonly ring: Rgba; readonly outer: Rgba; readonly boxWall: Rgba; readonly corner: Rgba };
   readonly redShare: number; readonly width: number; readonly height: number; readonly dataUrl: string; readonly failure?: string;
+  readonly facets: { readonly plateaus: number; readonly largestStep: number; readonly surfacePixels: number };
 }
 type HarnessResult = { readonly status: "ready"; readonly backend: string; readonly requested: string; readonly cases: readonly CaseResult[] } | { readonly status: "error"; readonly error: string };
 
@@ -44,7 +45,7 @@ export async function runHarness(page: Page, origin: string, backend: "webgl2" |
   expect(result.status === "error" ? result.error : "", "harness must run to completion").toBe("");
   expect(pageErrors, "no uncaught page error").toEqual([]);
   if (result.status !== "ready") throw new Error("harness did not finish");
-  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(25);
+  expect(result.cases.length, "every case is reported").toBeGreaterThanOrEqual(27);
 
   const out = process.env.PARITY_S04_OUT;
   if (out) {
@@ -136,6 +137,16 @@ export function assertCases(cases: readonly CaseResult[], backend: string): void
   expectColor(at("blend-min").probes.ring, GREEN, label("blend-min", "ring"));
   // 0.5 * red + 0.5 * green in linear light is 188 after the sRGB transfer.
   expectColor(at("blend-constant").probes.center, [188, 188, 0], label("blend-constant", "center"), 12);
+
+  // flatShading: the same coarse sphere (smooth vertex normals) is a continuous gradient when smooth and one
+  // brightness per triangle when flat. Across the middle row the flat sphere has hard steps between facets.
+  const smooth = at("shading-smooth").facets;
+  const flat = at("shading-flat").facets;
+  expect(smooth.surfacePixels, label("shading-smooth", "surface pixels")).toBeGreaterThan(50);
+  expect(smooth.largestStep, label("shading-smooth", "largest brightness step")).toBeLessThan(30);
+  expect(flat.largestStep, label("shading-flat", "largest brightness step")).toBeGreaterThan(50);
+  expect(flat.plateaus, label("shading-flat", "brightness plateaus")).toBeGreaterThanOrEqual(3);
+  expect(flat.largestStep, label("shading-flat", "step against smooth")).toBeGreaterThan(smooth.largestStep * 2);
 
   // side: "front" hides the quad inside the box; "back" draws the inner faces only, so the quad in front of the
   // far wall is visible through the culled near wall.
