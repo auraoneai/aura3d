@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
@@ -110,6 +111,8 @@ async function harnessPixels(page: Page, origin: string, scene: string, render: 
     return { base64: btoa(binary), renderPath: w.__FC__.app.diagnostics().renderPath };
   });
   if ("error" in result) throw new Error(String(result.error));
+  // DIRECT_PARITY_SHOT_DIR=<dir> also writes each frame as a PNG, for looking at the two routes side by side.
+  if (process.env.DIRECT_PARITY_SHOT_DIR) await page.screenshot({ path: `${process.env.DIRECT_PARITY_SHOT_DIR}/${scene}-${render === "production" ? "hdr" : "direct"}.png` });
   return { pixels: Buffer.from(result.base64, "base64"), renderPath: result.renderPath, problems };
 }
 
@@ -119,7 +122,9 @@ async function skinnedPixels(page: Page, origin: string, render: "auto" | "produ
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message.slice(0, 200)}`));
   const glb = readFileSync(new URL("../../fixtures/threejs-parity/assets/character/soldier.glb", import.meta.url));
   await page.route("**/model.glb", (route) => route.fulfill({ status: 200, contentType: "model/gltf-binary", body: glb }));
-  await page.goto(`${origin}/tests/browser/exposure-skinned-harness.html${render === "production" ? "?aura3d-render=production" : ""}`, { waitUntil: "domcontentloaded" });
+  // The bench scene checks the model against a digest its own build writes; this spec supplies the fixture's digest.
+  const digest = createHash("sha256").update(glb).digest("hex");
+  await page.goto(`${origin}/tests/browser/exposure-skinned-harness.html?soldier-sha256=${digest}${render === "production" ? "&aura3d-render=production" : ""}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => Boolean((window as { __BENCH__?: { ready?: boolean } }).__BENCH__?.ready), undefined, { timeout: 300_000 });
   const base64 = await page.evaluate(() => {
     const api = (window as unknown as { __BENCH__: { frame(dt: number): void } }).__BENCH__;

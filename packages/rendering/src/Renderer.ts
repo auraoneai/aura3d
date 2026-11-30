@@ -85,6 +85,7 @@ import { shaderFeaturesFor } from "./contracts/program";
 import { featuresForGeometry, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
 import { selectShaderFeatureBits } from "./program/FeatureSelect";
 import { DEPTH_COVERAGE_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE } from "./program/ProgramFeatures";
+import { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone } from "./output/directOutputTone";
 import { programKey } from "./program/ProgramKey";
 import type { ProgramFeatures } from "./contracts/program";
 import { collectWarmupFeatures, ProgramWarmup, type WarmupInput } from "./program/ProgramWarmup";
@@ -5554,6 +5555,7 @@ export class Renderer {
         delete selected[PRD02_IBL_FEATURE];
       }
       if (this.warmOutputSrgb) selected[PROGRAM_OUTPUT_SRGB_FEATURE] = true;
+      if (this.warmOutputSrgb && this.device.kind === "webgl2" && directOutputTone(this.device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
       // #867 (games): same geometry-driven feature mask ForwardPass applies.
       const fmtInfo = warmupVertexFormatInfo(item.geometry.vertexBuffer.format);
       const has = fmtInfo.has;

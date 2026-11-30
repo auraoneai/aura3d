@@ -22,6 +22,7 @@ import { createFeelBus } from "./FeelBus.js";
 import { createScreenOverlay, type AuraScreenOverlay } from "./ScreenOverlay.js";
 import { probeHaptics, playHaptic } from "@aura3d/input";
 import { bindFeelLintProbe } from "./lint/evidenceOnlyFeel.js";
+import { leaveDirectPath } from "../app/renderPath.js";
 
 type ScreenFeelCollector = (ctx: Parameters<NonNullable<FrameContributor["collect"]>>[1]) => void;
 const screenFeelCollectors = new Set<ScreenFeelCollector>();
@@ -234,7 +235,9 @@ export function createAuraFeelBus(app: AuraApp, options: AuraFeelExtensionOption
     dispose(): void;
   };
   const rawEmit = impl.emit.bind(impl);
-  impl.emit = (event, at) => { arm(); return rawEmit(event, at); };
+  // Plain look on the direct path: the screen channel (flash, vignette, chroma, radial blur) is a post pass on the HDR
+  // target, so the first emit mounts the app there.
+  impl.emit = (event, at) => { leaveDirectPath(app, "app.feel.emit()"); arm(); return rawEmit(event, at); };
   Object.defineProperty(impl, "latestScreenUniforms", { value: () => latest.uniforms });
   Object.defineProperty(impl, "markScreenConsumed", { value: () => { blackboardConsumed.current = true; } });
   Object.defineProperty(impl, "dispose", {

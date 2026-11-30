@@ -23,6 +23,8 @@ import { appCanvasOf } from "../../agent-api/app/screenshot.js";
 import { resolveAppOutputColorPolicy } from "../../agent-api/app/colorManagement.js";
 import { updateAuthoredPostOutput } from "../../agent-api/postBridge.js";
 import { normalizeOutputToneMapping } from "../../agent-api/app/toneMappingNames.js";
+import { isPlainDefaultOutput } from "../../agent-api/looks/plainLook.js";
+import { leaveDirectPath } from "../../agent-api/app/renderPath.js";
 
 /**
  * C-05 URL reader (Phase 5, §14): games opt in to the tonemap A/B with
@@ -134,6 +136,11 @@ export function createPrd01OutputSurface(
   let currentPolicy = initialPolicy;
   let currentInputAlphaMode = initialOutput.inputAlphaMode;
   const requested: Record<string, unknown> = { ...initialOutput, ...readAura3dTonemapQuery() };
+  // Plain look: the output the engine chose (neutral, exposure 1) is drawn by the forward program on the direct path, so
+  // only keys the author set (an option, the URL, `setOutput`) count as an output the direct path cannot apply.
+  const authoredKeys = new Set<string>(isPlainDefaultOutput(ctx.options.output) && ctx.options.renderer?.output === undefined
+    ? Object.keys(readAura3dTonemapQuery())
+    : Object.keys(requested));
   const applied: Record<string, unknown> = {};
   const outputPath = qrCoreOutputOn(ctx.flags);
   const directPathMessage = (what: string): string =>
@@ -193,7 +200,12 @@ export function createPrd01OutputSurface(
     const pending = pendingOutput;
     pendingOutput = null;
     if (renderer.outputPathActive === false) {
-      if (Object.keys(pending).length > 0) warnDirectPath("app.setOutput() / output options");
+      if (Object.keys(pending).some((key) => authoredKeys.has(key))) {
+        // A plain-look app remounts on the HDR target; keep the output pending until that renderer attaches (this renderer
+        // is still the direct one while the remount runs). Any other direct-path app is told.
+        if (leaveDirectPath(app, "app.setOutput()")) pendingOutput = pending;
+        else warnDirectPath("app.setOutput() / output options");
+      }
       return;
     }
     renderer.setOutput(toRendererOutput(pending));
@@ -240,6 +252,7 @@ export function createPrd01OutputSurface(
       currentPolicy = nextPolicy;
       currentInputAlphaMode = nextInputAlphaMode;
       Object.assign(requested, patch);
+      for (const key of Object.keys(patch)) authoredKeys.add(key);
       updateAuthoredPostOutput(app, patch);
       if (!renderer) {
         // Mount pending: the watch interval flushes when PRD01_RENDERER attaches.
@@ -248,7 +261,9 @@ export function createPrd01OutputSurface(
       }
       pendingOutput = null;
       if (renderer.outputPathActive === false) {
-        warnDirectPath("app.setOutput()");
+        // Plain look: mount again on the HDR target; the watch interval applies the output once that renderer attaches.
+        if (leaveDirectPath(app, "app.setOutput()")) pendingOutput = pending;
+        else warnDirectPath("app.setOutput()");
         return;
       }
       Object.assign(applied, pending);
@@ -260,6 +275,11 @@ export function createPrd01OutputSurface(
       // and is also used when OutputPass was bypassed by the scene's LegacyPost chain
       // (`renderer.postSkipped` truthy).
       const outputRenderer = outputPath ? laneRenderer(app) : undefined;
+      // Plain look: a visible overlay is drawn by OutputPass, so the app mounts again on the HDR target (the DOM fallback
+      // below covers the frames until that renderer attaches).
+      if (outputRenderer?.outputPathActive === false && ((overlay.flash?.[3] ?? 0) !== 0 || (overlay.vignette?.[3] ?? 0) !== 0 || (overlay.fade?.[3] ?? 0) !== 0)) {
+        leaveDirectPath(app, "app.setOutputOverlay()");
+      }
       // On the direct path OutputPass never runs, so the overlay takes the DOM fallback below.
       const renderer = outputRenderer?.outputPathActive === false ? undefined : outputRenderer;
       if (renderer) {

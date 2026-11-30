@@ -141,9 +141,11 @@ describe('looks.preset("plain")', () => {
 });
 
 describe("plain output on the render path", () => {
-  it("reports the plain output as its own HDR-target reason", () => {
+  // Parity step 3 changed this on purpose: the plain output used to be its own HDR-target reason; the generated forward
+  // program now runs the same neutral curve, so the plain output alone no longer blocks the direct path.
+  it("the plain output alone is not an HDR-target reason; an authored output still is", () => {
     const snap = scene().add(cube()).add(key()).toJSON();
-    expect(renderPathBlockers(snap, { scene: snap, output: createPlainOutput() } as never)).toContain("plain look: neutral tone mapping (no look or output authored)");
+    expect(renderPathBlockers(snap, { scene: snap, output: createPlainOutput() } as never)).toEqual([]);
     expect(renderPathBlockers(snap, { scene: snap, output: { toneMapping: "neutral" } } as never)).toContain("output options (tone mapping, exposure, dithering) are authored");
   });
 

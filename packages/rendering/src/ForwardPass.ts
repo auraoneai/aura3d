@@ -57,6 +57,7 @@ import { isReplaySafePrd04Lobe, isStockPrd04Lobe } from "./materials/lobes";
 import { QUALITY_TIERS, type AuraQualityTierSettings } from "./contracts/quality";
 import { rendererQrFlags } from "./renderer/FrameGraph";
 import { DIRECT_MULTISCATTER_UNIFORM, directMultiscatterModel } from "./program/directMultiscatter";
+import { PROGRAM_OUTPUT_TONE_FEATURE, directOutputTone } from "./output/directOutputTone";
 import { qrCoreGeneratorOn, qrE3CompilerLightingOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, rendererProgramCache, rendererProgramCachePeek, rendererAuraFrame } from "./renderer/qrSubFlags";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
 import { PRD02_IBL_FEATURE, type EnvironmentProbe } from "./contracts/environment";
@@ -3187,6 +3188,8 @@ export class ForwardPass extends BaseRenderPass {
     // Direct render path (frame output colour space is sRGB: no post chain, no OutputPass): the generated program
     // tone-maps and encodes its own output. Explicit "srgb" only; an unset option keeps the linear program.
     if (this.options.outputColorSpace === "srgb") selected[PROGRAM_OUTPUT_SRGB_FEATURE] = true;
+    // Plain look on the direct path: the same Khronos PBR Neutral curve the output pass runs for it.
+    if (this.options.outputColorSpace === "srgb" && device.kind === "webgl2" && directOutputTone(device) === "neutral") selected[PROGRAM_OUTPUT_TONE_FEATURE] = "neutral";
     const selectedFeatures = { ...mf.features, ...selected };
     // This feature is issued only by the frame-owned checked packet, never by
     // a material or a registered shader feature.

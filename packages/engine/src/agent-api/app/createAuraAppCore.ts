@@ -25,7 +25,7 @@ import { clearAdvancedLightingScene } from "./advancedLightingState.js";
 import { AuraRuntimeError } from "./errors.js";
 import { AuraMigrationError } from "../compiler/errors.js";
 import { createFrameRateMeter, startProductionRender } from "./frameLoop.js";
-import { isDirectRenderPath, vetoDirectPath } from "./renderPath.js";
+import { isAutoDirectRenderPath, isDirectRenderPath, LEAVE_DIRECT_PATH, materialNeedsHdrTarget, vetoDirectPath } from "./renderPath.js";
 import { clearPageEvidenceWithoutPublishers, registerAuraApp, unregisterAuraApp } from "./liveApps.js";
 import { registerCompileEvidence, type AuraCompileEvidence, type CompileEvidenceRegistration } from "../compiler/compileEvidence.js";
 import type { MutableDiagnostics } from "../diagnostics.js";
@@ -71,7 +71,7 @@ import type { AuraXRDeviceBridge } from "../xr/types.js";
 import { createWorkerRootApp } from "./workerRootApp.js";
 import { workerCanvasTransferAttempted } from "./workerRuntime.js";
 import { coldStartLookApplies, withColdStartLook } from "../looks/coldStartLook.js";
-import { coldStartPlainOutput, plainLookForNextScene, resolvePlainLook } from "../looks/plainLook.js";
+import { coldStartPlainOutput, isPlainDefaultOutput, plainLookForNextScene, resolvePlainLook } from "../looks/plainLook.js";
 
 type ReadinessStage = "renderer" | "first-frame";
 type ReadyBackend = "webgl2" | "webgpu";
@@ -2996,6 +2996,55 @@ export function createAuraAppWithPhysicsWorldAccess(
       }
       return () => { releaseVeto(); release(); };
     };
+  }
+  /*
+   * Plain look on the direct path: the scene's own picture is the same on both routes, but an output change, an output
+   * overlay, a runtime effect (particles, trails, decals) or a transparent material set at runtime is drawn by the
+   * output pass or blended in linear light on the HDR target. The first such request keeps this canvas off the direct
+   * path for the rest of the app's life and mounts the current scene again there. Runtime node handles, physics and the
+   * clock are kept (the same remount a restored context takes). Apps on the direct path for any other reason are
+   * unchanged.
+   */
+  if (canvas) {
+    let leftDirectPath = false;
+    (app as unknown as Record<symbol, unknown>)[LEAVE_DIRECT_PATH] = (what: string): boolean => {
+      if (disposed) return false;
+      // Already leaving (the remount is queued or running) or left: the request is honoured on the HDR target.
+      if (leftDirectPath) return true;
+      // Quality `auto` only: `safe-basic` always draws direct, so a remount could not change its route.
+      if (!isAutoDirectRenderPath(canvas)) return false;
+      if (!isPlainDefaultOutput(options.output) || options.renderer?.output !== undefined) return false;
+      leftDirectPath = true;
+      const vetoRelease = vetoDirectPath(canvas, `plain look: ${what}`);
+      const releaseVeto = (): void => { liveVetoReleases.delete(releaseVeto); vetoRelease(); };
+      liveVetoReleases.add(releaseVeto);
+      const revisionAtRequest = mountRevision;
+      const remount = (): void => {
+        // A setScene or a restore since the request already mounted again; that mount read the veto.
+        if (disposed || mountRevision !== revisionAtRequest || !isAutoDirectRenderPath(canvas)) return;
+        try {
+          const current = runtimeNodes.sceneWithRuntimeAdditions() ?? snapshot;
+          renderSnapshot = flattenForRender(current, qrFlags.on("A3D_QR_CORE"));
+          mountCurrentScene();
+          diagnosticsState.warnings.push(`DIRECT_PATH_REMOUNT: ${what} needs the HDR target; the scene was mounted again so it renders.`);
+        } catch (error) {
+          if (diagnosticsState.errors.length >= 128) diagnosticsState.errors.shift();
+          diagnosticsState.errors.push(`DIRECT_PATH_REMOUNT_FAILED: ${productionRenderErrorMessage(error)}`);
+        }
+      };
+      // After the frame (or the frame callback) that asked: never swap the renderer under a running frame.
+      queueMicrotask(() => {
+        if (pendingAsyncSteps > 0 || productionController?.busy?.()) void asyncSteps.then(() => productionController?.whenIdle?.()).then(remount, remount);
+        else remount();
+      });
+      return true;
+    };
+    runtimeNodes.onMaterialChange((change) => {
+      if (leftDirectPath || !isAutoDirectRenderPath(canvas) || !isPlainDefaultOutput(options.output)) return;
+      if (materialNeedsHdrTarget((change.handle.snapshot() as { readonly material?: unknown }).material)) {
+        (app as unknown as Record<symbol, (what: string) => boolean>)[LEAVE_DIRECT_PATH]!(`material set on runtime node "${change.handle.id}" (transparent, transmissive or custom)`);
+      }
+    });
   }
   (app as { addPostPass?: (p: import("../../contracts/post.js").AuraCustomPostPass) => () => void }).addPostPass =
     (p) => postSurface?.addPostPass?.(p) ?? (() => { /* stub */ });
