@@ -1,4 +1,9 @@
+/**
+ * One movement clip (idle, walk, run, sprint) and the ground speed and stride time it was authored at. Passed
+ * in {@link LocomotionOptions.gaits}.
+ */
 export interface LocomotionGait {
+  /** Key used for this gait in `LocomotionFrame.weights` and `rates`; normally the clip name. */
   readonly name: string;
   /** Ground speed in m/s that the clip's root travels at playback rate 1. 0 for idle. */
   readonly speed: number;
@@ -6,32 +11,65 @@ export interface LocomotionGait {
   readonly cycle: number;
 }
 
+/** Options for {@link createLocomotion}. */
 export interface LocomotionOptions {
+  /** At least two gaits, in any order (they are sorted by speed). The slowest is treated as idle. */
   readonly gaits: readonly LocomotionGait[];
   /** Weight change per second when blending between gaits (default 6). */
   readonly blendRate?: number;
+  /** Lowest playback rate a moving gait is slowed to. Default 0.6. */
   readonly minRate?: number;
+  /** Highest playback rate a moving gait is sped up to. Default 1.6. */
   readonly maxRate?: number;
 }
 
+/** What to apply to the animation layers this frame, returned by `Locomotion.update`. */
 export interface LocomotionFrame {
+  /** Blend weight per gait name, 0 to 1, summing to 1. */
   readonly weights: Readonly<Record<string, number>>;
+  /**
+   * Playback rate per gait name: ground speed divided by the gait's speed, clamped to `minRate`..`maxRate`
+   * (always 1 for a gait whose speed is 0).
+   */
   readonly rates: Readonly<Record<string, number>>;
   /** Stride phase of the dominant gait, 0 to 1. */
   readonly phase: number;
+  /** Name of the gait with the largest weight. */
   readonly dominant: string;
   /** True when ground speed exceeds the fastest gait by more than the rate clamp can hide. */
   readonly overspeed: boolean;
 }
 
+/** A speed-driven gait blender made by {@link createLocomotion}. It keeps the smoothed weights and stride phase. */
 export interface Locomotion {
+  /**
+   * Advance by `dt` seconds at `groundSpeed` (m/s; negative or non-finite counts as 0) and return this frame's
+   * weights and rates.
+   */
   update(groundSpeed: number, dt: number): LocomotionFrame;
+  /** Return to full idle weight and phase 0, for a respawn or restart. */
   reset(): void;
 }
 
 /**
  * Drives idle/walk/run/sprint clips from real ground speed so feet match the ground: clip weights
  * follow speed brackets and playback rate = speed / clip speed (clamped), so planted feet do not slide.
+ * Throws `LOCOMOTION_GAITS` when fewer than two gaits are given. It computes weights and rates only; applying
+ * them to the animation layers is up to the caller.
+ * @example
+ * ```ts
+ * import { createLocomotion } from "@aura3d/engine/game";
+ *
+ * const locomotion = createLocomotion({
+ *   gaits: [
+ *     { name: "idle", speed: 0, cycle: 1 },
+ *     { name: "walk", speed: 1.4, cycle: 1.0 },
+ *     { name: "run", speed: 5, cycle: 0.7 }
+ *   ]
+ * });
+ * const frame = locomotion.update(3.2, 1 / 60); // ground speed in m/s, dt in seconds
+ * console.log(frame.dominant, frame.weights.walk, frame.rates.run);
+ * ```
  */
 export function createLocomotion(options: LocomotionOptions): Locomotion {
   const gaits = [...options.gaits].sort((a, b) => a.speed - b.speed);
@@ -103,14 +141,20 @@ export function createLocomotion(options: LocomotionOptions): Locomotion {
   };
 }
 
+/** Joint angles for one leg from {@link proceduralLegSwing}, in radians. */
 export interface LegPose {
   /** Hip flexion, radians (positive swings the leg forward). */
   readonly hip: number;
   /** Knee flexion, radians (0 straight, positive bends). */
   readonly knee: number;
+  /** Ankle pitch in radians: a quarter of the swing amplitude, opposite in sign to the hip. */
   readonly ankle: number;
 }
 
+/**
+ * A whole-body walk pose computed from a stride phase by {@link proceduralLegSwing}: both legs, counter-swinging
+ * arms and a pelvis bob. Angles are in radians.
+ */
 export interface ProceduralGait {
   readonly left: LegPose;
   readonly right: LegPose;
@@ -121,7 +165,23 @@ export interface ProceduralGait {
   readonly bob: number;
 }
 
-/** Procedural leg-swing fallback for rigs with no usable walk/run clip. `phase` is a 0..1 stride phase. */
+/**
+ * Procedural leg-swing fallback for rigs with no usable walk/run clip. `phase` is a 0..1 stride phase.
+ * The right leg runs half a cycle behind the left. Amplitude scales with `groundSpeed / speedForMax` clamped to
+ * 0..1 (defaults: `maxHip` 0.7 rad, `maxKnee` 1.2 rad, `speedForMax` 6 m/s), so a standing character gets a zero pose.
+ * @example
+ * ```ts
+ * import { proceduralLegSwing } from "@aura3d/engine/game";
+ *
+ * let phase = 0;
+ * function update(dt: number, groundSpeed: number): void {
+ *   phase = (phase + dt * 1.8) % 1; // 1.8 strides per second
+ *   const gait = proceduralLegSwing(phase, groundSpeed);
+ *   console.log(gait.left.hip, gait.left.knee, gait.armLeft, gait.bob);
+ * }
+ * update(1 / 60, 3);
+ * ```
+ */
 export function proceduralLegSwing(phase: number, groundSpeed: number, options: { readonly maxHip?: number; readonly maxKnee?: number; readonly speedForMax?: number } = {}): ProceduralGait {
   const maxHip = options.maxHip ?? 0.7;
   const maxKnee = options.maxKnee ?? 1.2;

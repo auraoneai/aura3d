@@ -1,3 +1,4 @@
+/** Thresholds for {@link createFootSlideMeter}. Distances are in metres and speeds in metres per second. */
 export interface FootSlideOptions {
   /** A foot counts as planted when it is within this height of the ground (default 0.06 m). */
   readonly plantedHeight?: number;
@@ -5,11 +6,15 @@ export interface FootSlideOptions {
   readonly threshold?: number;
   /** Minimum foot lift range in metres expected when the body moves faster than `movingSpeed` (default 0.03). */
   readonly minLift?: number;
+  /** Body speed in m/s at or above which a sample counts toward the lift check. Default 0.5. */
   readonly movingSpeed?: number;
 }
 
+/** Result of a foot-slide measurement, from `FootSlideMeter.report`. Speeds are horizontal, in metres per second. */
 export interface FootSlideReport {
+  /** Number of `feed` calls since the last reset. */
   readonly samples: number;
+  /** Number of consecutive-sample pairs where the foot was planted in both. */
   readonly plantedSamples: number;
   readonly maxPlantedSpeed: number;
   readonly meanPlantedSpeed: number;
@@ -18,16 +23,40 @@ export interface FootSlideReport {
   readonly liftRange: number;
   /** The body moved but the foot never lifted: legs are not stepping. */
   readonly notStepping: boolean;
+  /** True when the 95th percentile planted speed is within the threshold and the legs are stepping. */
   readonly passed: boolean;
 }
 
+/**
+ * Accumulates per-frame foot positions and reports how fast the foot moved while planted. Made by
+ * {@link createFootSlideMeter}. Use one meter per foot.
+ */
 export interface FootSlideMeter {
+  /**
+   * Add one sample: the time in seconds and the foot's world position. `groundHeight` (default 0) is the floor
+   * height under the foot; `bodySpeed` (default 0) is the character's speed, used for the lift check.
+   */
   feed(timeSeconds: number, foot: readonly [number, number, number], extra?: { readonly groundHeight?: number; readonly bodySpeed?: number }): void;
+  /** Summarise the samples fed so far. Does not clear them. */
   report(): FootSlideReport;
   reset(): void;
 }
 
-/** Objective version of "he is just sliding": world speed of a planted foot, plus a legs-not-stepping check. */
+/**
+ * Objective version of "he is just sliding": world speed of a planted foot, plus a legs-not-stepping check.
+ * Pure bookkeeping with no scene access: feed it the foot bone's world position every frame, then read the report.
+ * @example
+ * ```ts
+ * import { createFootSlideMeter } from "@aura3d/engine/game";
+ *
+ * const meter = createFootSlideMeter({ threshold: 0.15 });
+ * // Each frame: the time in seconds and the foot bone's world position.
+ * meter.feed(0, [0, 0.02, 0], { bodySpeed: 2 });
+ * meter.feed(1 / 60, [0.001, 0.02, 0], { bodySpeed: 2 });
+ * const report = meter.report();
+ * if (!report.passed) console.warn(`foot slides at ${report.p95PlantedSpeed.toFixed(2)} m/s`);
+ * ```
+ */
 export function createFootSlideMeter(options: FootSlideOptions = {}): FootSlideMeter {
   const plantedHeight = options.plantedHeight ?? 0.06;
   const threshold = options.threshold ?? 0.15;

@@ -1,5 +1,10 @@
+/** A world-space point as an `[x, y, z]` tuple, used by the camera clearance helpers. */
 export type CameraVec3 = readonly [number, number, number];
 
+/**
+ * Input to {@link clearCameraEye} and `CameraClearance.update`: where the camera looks, where it wants to sit,
+ * and a test for solid space.
+ */
 export interface ClearEyeOptions {
   /** What the camera looks at (the rider, ball or car), already above the ground. */
   readonly focus: CameraVec3;
@@ -13,13 +18,31 @@ export interface ClearEyeOptions {
   readonly samples?: number;
 }
 
+/** Result of {@link clearCameraEye}. */
 export interface ClearEye {
+  /** The eye position to use, on the segment from the focus to the wanted eye. */
   readonly eye: [number, number, number];
   /** 1 when the wanted eye is clear, lower when the eye was pulled toward the focus. */
   readonly t: number;
 }
 
-/** Pulls the camera eye along the focus-to-eye segment to just before the first solid sample, so a chase camera never sits inside scenery. */
+/**
+ * Pulls the camera eye along the focus-to-eye segment to just before the first solid sample, so a chase camera never sits inside scenery.
+ * Calls `blocked` up to `samples` times plus six refinement tests per call, so keep it cheap. Obstacles thinner than
+ * one sample spacing can be missed. Keeps at least `minDistance` from the focus even if that point is blocked.
+ * @example
+ * ```ts
+ * import { clearCameraEye } from "@aura3d/engine/game";
+ *
+ * // A wall fills everything behind z = -3; the chase rig wants the eye at z = -6.
+ * const { eye, t } = clearCameraEye({
+ *   focus: [0, 1.5, 0],
+ *   eye: [0, 3, -6],
+ *   blocked: (_x, _y, z) => z < -3
+ * });
+ * console.log(eye, t); // the eye stops just in front of the wall; t is about 0.5
+ * ```
+ */
 export function clearCameraEye(options: ClearEyeOptions): ClearEye {
   const { focus, eye, blocked } = options;
   const samples = Math.max(2, Math.trunc(options.samples ?? 24));
@@ -47,6 +70,7 @@ export function clearCameraEye(options: ClearEyeOptions): ClearEye {
   return { eye: point(t), t };
 }
 
+/** Smoothing rates for {@link createCameraClearance}. */
 export interface CameraClearanceOptions {
   /** Exponential rate (1/s) at which the eye moves in when something blocks it. Default 18. */
   readonly pullRate?: number;
@@ -54,14 +78,32 @@ export interface CameraClearanceOptions {
   readonly releaseRate?: number;
 }
 
+/** A smoothed camera pull-in made by {@link createCameraClearance}. Keep one per camera. */
 export interface CameraClearance {
   /** Smoothed clearance factor in (0, 1]: 1 means the full chase distance. */
   readonly factor: number;
+  /** Advance the smoothing by `dt` seconds and return the eye position to use this frame (a new array). */
   update(dt: number, options: ClearEyeOptions): [number, number, number];
+  /** Restore the full chase distance at once, for a camera cut or respawn. */
   reset(): void;
 }
 
-/** Stateful wrapper: snaps in fast when blocked and eases back out, so the camera does not pop at a doorway. */
+/**
+ * Stateful wrapper: snaps in fast when blocked and eases back out, so the camera does not pop at a doorway.
+ * Call `update` once per frame with the rig's wanted eye; it runs {@link clearCameraEye} once, or twice on a frame
+ * where the smoothed eye would still be inside something.
+ * @example
+ * ```ts
+ * import { createCameraClearance } from "@aura3d/engine/game";
+ *
+ * const clearance = createCameraClearance({ pullRate: 18, releaseRate: 2 });
+ * function update(dt: number, focus: readonly [number, number, number], wanted: readonly [number, number, number]): void {
+ *   const eye = clearance.update(dt, { focus, eye: wanted, blocked: (_x, y) => y < 0 });
+ *   console.log(eye, clearance.factor);
+ * }
+ * update(1 / 60, [0, 1.5, 0], [0, 3, -6]);
+ * ```
+ */
 export function createCameraClearance(options: CameraClearanceOptions = {}): CameraClearance {
   const pullRate = options.pullRate ?? 18;
   const releaseRate = options.releaseRate ?? 2;

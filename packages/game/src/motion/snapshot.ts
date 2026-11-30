@@ -24,6 +24,10 @@ export interface SnapshotSnapDistance<S> {
 /** Either a predicate (`true` shows `next` unblended) or a distance rule. */
 export type SnapshotSnap<S> = ((previous: S, next: S) => boolean) | SnapshotSnapDistance<S>;
 
+/**
+ * Options for {@link createSnapshotInterpolator}: how to capture a drawable snapshot of the simulation, how to
+ * blend two of them, and optionally when to snap and whether to reuse pooled snapshots.
+ */
 export interface SnapshotInterpolatorOptions<S> {
   /**
    * Capture what the renderer needs of the simulation right now. With `create`, write into `out` and return it;
@@ -42,6 +46,10 @@ export interface SnapshotInterpolatorOptions<S> {
   readonly create?: () => S;
 }
 
+/**
+ * The presenter returned by {@link createSnapshotInterpolator}. Call `afterStep` once per simulation step and
+ * `present` once per rendered frame.
+ */
 export interface SnapshotInterpolator<S> {
   /** Call at the end of every simulation step. */
   afterStep(): void;
@@ -87,16 +95,22 @@ function snapTest<S>(snap: SnapshotSnap<S> | undefined): ((a: S, b: S) => boolea
  * Draw a fixed-step simulation between its last two steps, so a 60 Hz sim advances on every frame of a 120 or
  * 144 Hz display. Same `afterStep` / `reset` / `present(loop, live)` calls as `createFixedStepPresenter`, plus a snap
  * rule kept out of the blend and an allocation-free pooled mode. Replays and `stepFrames` are untouched: only the
- * drawn state is blended.
+ * drawn state is blended. Takes one snapshot when created. Throws a `RangeError` for a negative `snap.distance`.
  *
  * @example
  * ```ts
+ * import { createFixedStepLoop } from "@aura3d/engine";
+ * import { createSnapshotInterpolator, mixNumber } from "@aura3d/engine/game";
+ * const run = { s: 0 };
  * const presenter = createSnapshotInterpolator({
- *   snapshot: () => ({ s: run.s, lane: run.lane }),
- *   blend: (a, b, t) => ({ s: mixNumber(a.s, b.s, t), lane: mixNumber(a.lane, b.lane, t) }),
+ *   snapshot: () => ({ s: run.s }),
+ *   blend: (a, b, t) => ({ s: mixNumber(a.s, b.s, t) }),
  *   snap: { distance: 20, position: (p) => p.s }
  * });
- * const loop = createFixedStepLoop({ step: (dt) => { stepRun(run, dt); presenter.afterStep(); }, render: () => draw(presenter.present(loop)) });
+ * const loop = createFixedStepLoop({
+ *   step: (dt) => { run.s += 12 * dt; presenter.afterStep(); },
+ *   render: () => console.log(presenter.present(loop).s)
+ * });
  * ```
  */
 export function createSnapshotInterpolator<S>(options: SnapshotInterpolatorOptions<S>): SnapshotInterpolator<S> {
@@ -141,7 +155,17 @@ export function createSnapshotInterpolator<S>(options: SnapshotInterpolatorOptio
   };
 }
 
-/** `a + (b - a) * t`: the linear mix every presenter writes (exact at `t = 0`; `t` is not clamped). */
+/**
+ * `a + (b - a) * t`: the linear mix every presenter writes (exact at `t = 0`; `t` is not clamped).
+ * @example
+ * ```ts
+ * import { mixNumber } from "@aura3d/engine/game";
+ *
+ * const previous = { speed: 10 };
+ * const current = { speed: 14 };
+ * const drawnSpeed = mixNumber(previous.speed, current.speed, 0.25); // 11
+ * ```
+ */
 export function mixNumber(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -149,6 +173,14 @@ export function mixNumber(a: number, b: number, t: number): number {
 /**
  * Component-wise {@link mixNumber} of two 3-vectors, as tuples or `{ x, y, z }` objects. Pass `out` (same shape) to
  * write the result in place instead of allocating.
+ * @example
+ * ```ts
+ * import { mixVec3 } from "@aura3d/engine/game";
+ *
+ * const tuple = mixVec3([0, 0, 0], [2, 4, 6], 0.5); // [1, 2, 3]
+ * const scratch = { x: 0, y: 0, z: 0 };
+ * const drawn = mixVec3({ x: 0, y: 1, z: 0 }, { x: 4, y: 1, z: 0 }, 0.5, scratch); // writes into and returns scratch
+ * ```
  */
 export function mixVec3(a: readonly [number, number, number], b: readonly [number, number, number], t: number, out?: [number, number, number]): [number, number, number];
 export function mixVec3<V extends MixVec3Object = MixVec3Object>(a: Readonly<MixVec3Object>, b: Readonly<MixVec3Object>, t: number, out?: V): V;
