@@ -19,6 +19,10 @@ export interface FormatAdapter<T = unknown, S extends RenderableScene = Renderab
   readonly getWarnings?: (asset: T) => readonly string[];
 }
 
+/**
+ * Facts about a file known before it is loaded, such as a declared version or media type, or the adapter to
+ * use. {@link FormatRegistry.select} rejects a request whose metadata the chosen adapter does not support.
+ */
 export interface FormatMetadata {
   readonly version?: string;
   readonly mediaType?: string;
@@ -26,6 +30,10 @@ export interface FormatMetadata {
   readonly source?: { readonly format: string; readonly version?: string; readonly conversion: "offline" };
 }
 
+/**
+ * Per-load choices for {@link FormatRegistry}: the output extension to treat the URL as, known format
+ * metadata, and whether an aborted load waits for the loader to finish cleaning up before rejecting.
+ */
 export interface FormatSelection {
   /** Admitted output extension, which may differ from the adapter's id. */
   readonly format?: string;
@@ -55,6 +63,15 @@ export interface RegisteredFormatAsset<T = unknown, S extends RenderableScene = 
 /**
  * A registry is explicit and instance-scoped: installing an adapter does not
  * change another app's format policy or pull every optional loader into its bundle.
+ *
+ * @example
+ * import { createGLTFFormatAdapter, FormatRegistry, LoadContext, PLYLoader } from "@aura3d/engine/assets";
+ *
+ * const registry = new FormatRegistry();
+ * registry.register(createGLTFFormatAdapter("ply", ["ply"], new PLYLoader()));
+ * const lease = await registry.load({ url: "/scans/statue.ply" }, new LoadContext());
+ * console.log(lease.format, lease.renderable, lease.warnings);
+ * await lease.dispose();
  */
 export class FormatRegistry {
   private readonly adapters = new Map<string, FormatAdapter<any, any>>();
@@ -63,6 +80,7 @@ export class FormatRegistry {
   /** Increments when registry membership changes, for cache identity. */
   get generation(): number { return this.generationValue; }
 
+  /** Add an adapter. Throws if the id is malformed or already registered, or an extension or media type is malformed. */
   register<T, S extends RenderableScene>(adapter: FormatAdapter<T, S>): void {
     if (!/^[a-z][a-z0-9._-]*$/.test(adapter.id)) throw new Error(`Invalid format id: ${adapter.id}`);
     if (this.adapters.has(adapter.id)) throw new Error(`Format already registered: ${adapter.id}`);
@@ -74,16 +92,23 @@ export class FormatRegistry {
     this.generationValue++;
   }
 
+  /** Remove an adapter by id. Returns whether one was registered. Assets it already loaded stay valid. */
   unregister(id: string): boolean {
     const removed = this.adapters.delete(id);
     if (removed) this.generationValue++;
     return removed;
   }
 
+  /** Registered adapter ids in registration order. */
   list(): readonly string[] {
     return [...this.adapters.keys()];
   }
 
+  /**
+   * Pick the adapter for a request, by `formatMetadata.adapter` or `request.type` when given, else by output
+   * format, media type or URL extension. Throws when no adapter or more than one matches, or the declared
+   * type, media type or version is not one the adapter supports. Performs no I/O.
+   */
   select(request: AssetLoadRequest, selection: FormatSelection = {}): FormatAdapter<any, any> {
     const { formatMetadata } = selection;
     const requested = formatMetadata?.adapter ?? (request.type && request.type !== "auto" ? request.type : undefined);
@@ -115,6 +140,10 @@ export class FormatRegistry {
     return selected;
   }
 
+  /**
+   * Select an adapter, load the asset with its loader and return a lease that can build renderable scenes from
+   * it. The caller must `dispose()` the lease, which releases the asset and every scene built from it.
+   */
   async load<T = unknown, S extends RenderableScene = RenderableScene>(request: AssetLoadRequest, context: LoadContext, selection: FormatSelection = {}, overrideLoader?: AssetLoader<T>): Promise<RegisteredFormatAsset<T, S>> {
     // Selection, loading and validation must use the same admitted values even
     // when the caller mutates the original request while I/O is pending.
@@ -323,7 +352,17 @@ function throwIfAborted(request: AssetLoadRequest, context: LoadContext): void {
   if (request.signal?.aborted) throw request.signal.reason ?? new DOMException("Asset load aborted", "AbortError");
 }
 
-/** Wrap a loader whose output uses the native glTF scene representation. */
+/**
+ * Wrap a loader whose output uses the native glTF scene representation.
+ *
+ * @example
+ * import { createDefaultFormatRegistry, createGLTFFormatAdapter, STLLoader } from "@aura3d/engine/assets";
+ *
+ * const registry = createDefaultFormatRegistry();
+ * registry.register(createGLTFFormatAdapter("stl", ["stl"], new STLLoader(), ["model/stl"]));
+ * console.log(registry.list());                                    // ["gltf", "stl"]
+ * console.log(registry.select({ url: "/parts/bracket.stl" }).id);  // "stl"
+ */
 export function createGLTFFormatAdapter<T extends GLTFAsset>(
   id: string,
   extensions: readonly string[],
@@ -358,6 +397,14 @@ function gltfWarnings(gltf: GLTFAsset): readonly string[] {
 /**
  * Create an isolated registry containing only glTF; install optional adapters explicitly.
  * `createBuiltinFormatRegistry` adds every model format Aura3D parses itself.
+ *
+ * @example
+ * import { createDefaultFormatRegistry } from "@aura3d/engine/assets";
+ *
+ * const registry = createDefaultFormatRegistry();
+ * console.log(registry.list());                                   // ["gltf"]
+ * console.log(registry.select({ url: "/models/robot.glb" }).id);  // "gltf"
+ * registry.select({ url: "/models/robot.fbx" });                  // throws: no adapter can load it
  */
 export function createDefaultFormatRegistry(): FormatRegistry {
   const registry = new FormatRegistry();
