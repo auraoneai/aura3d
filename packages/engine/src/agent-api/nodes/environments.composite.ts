@@ -3,12 +3,14 @@
 import type { AuraEnvironmentMapPreset } from "./types.js";
 import { envSourceBuilders } from "./environments.js";
 import { worldEnvBuilders } from "./environments.world.js";
+import { prefilteredEnvBuilders } from "./environments.prefiltered.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 
 
 export const environments = /* @__PURE__ */ lazyNamespace(() => ({
   ...envSourceBuilders,
-  ...worldEnvBuilders
+  ...worldEnvBuilders,
+  ...prefilteredEnvBuilders
 } as const));
 
 export const environmentMapPresets: readonly AuraEnvironmentMapPreset[] = [
