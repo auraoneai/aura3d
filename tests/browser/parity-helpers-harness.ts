@@ -1,0 +1,220 @@
+import { camera, createAuraApp, defineModelAssets, helpers, lights, material, model, primitives, scene } from "@aura3d/engine";
+import type { AuraActorAnimationApi, AuraApp, AuraLiveHelper, AuraRuntimeNodeHandle } from "@aura3d/engine";
+
+/**
+ * three.js r187 parity, helpers: renders the live helpers (`helpers.boxOf`, `lightOf`, `cameraOf`, `skeletonOf`,
+ * `live`) and the static additions on a requested backend, and returns the frames as raw RGBA together with the
+ * measurements the spec asserts on (helper positions, live GPU buffer counts). Frames are 160 x 160, tone mapping off.
+ */
+type Backend = "webgl2" | "webgpu";
+interface Frame { readonly rgba: string; readonly png: string }
+interface CaseResult {
+  readonly backend: string;
+  readonly frames: Readonly<Record<string, Frame>>;
+  readonly measurements: Readonly<Record<string, unknown>>;
+  readonly errors: readonly string[];
+}
+
+declare global {
+  interface Window { __S07B_HELPERS__?: { readonly cases: readonly string[]; run(id: string, backend: Backend): Promise<CaseResult> } }
+}
+
+const SIZE = 160;
+const SOLDIER_URL = "/fixtures/threejs-parity/assets/character/soldier.glb";
+type Builder = ReturnType<typeof scene>;
+
+async function mount(backend: Backend, builder: Builder): Promise<{ app: AuraApp; canvas: HTMLCanvasElement }> {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  canvas.style.cssText = `width:${SIZE}px;height:${SIZE}px;display:block`;
+  document.body.append(canvas);
+  const app = createAuraApp(canvas, {
+    autoStart: false, resize: false, pixelRatio: 1, strict: true,
+    renderer: { qualityProfile: "production", backend, allowFallback: false, shaderFailures: "throw" },
+    output: { toneMapping: "none", dither: false },
+    scene: builder
+  } as never);
+  await app.ready();
+  if (app.backend !== backend) throw new Error(`BACKEND_MISMATCH:${backend}:${String(app.backend)}`);
+  return { app, canvas };
+}
+
+async function capture(app: AuraApp, steps = 3, dt = 1 / 60): Promise<Frame> {
+  for (let i = 0; i < steps; i += 1) await app.stepAsync!(dt);
+  const blob = await app.capture?.({ type: "png-blob" });
+  if (!(blob instanceof Blob)) throw new Error("CAPTURE_MISSING");
+  const bitmap = await createImageBitmap(blob);
+  const surface = new OffscreenCanvas(SIZE, SIZE);
+  const context = surface.getContext("2d");
+  if (!context) throw new Error("CAPTURE_2D_MISSING");
+  context.drawImage(bitmap, 0, 0, SIZE, SIZE);
+  bitmap.close();
+  const pixels = context.getImageData(0, 0, SIZE, SIZE).data;
+  let binary = "";
+  for (let i = 0; i < pixels.length; i += 1) binary += String.fromCharCode(pixels[i]!);
+  const reader = new FileReader();
+  const png = await new Promise<string>((resolve, reject) => {
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  return { rgba: btoa(binary), png };
+}
+
+/** Live GPU buffers on the app's device (`app.info.memory.geometries` is the device's live buffer count). */
+const buffers = (app: AuraApp): number => app.info?.memory.geometries ?? -1;
+const errorsOf = (app: AuraApp): string[] => (app.diagnostics().errors ?? []).map(String);
+const round = (value: number): number => Math.round(value * 1000) / 1000;
+const box = (helper: AuraLiveHelper) => {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const p of helper.positions) for (let i = 0; i < 3; i += 1) { min[i] = Math.min(min[i]!, p[i]!); max[i] = Math.max(max[i]!, p[i]!); }
+  return { min: min.map(round), max: max.map(round) };
+};
+
+const baseScene = (): Builder => scene().background("#000000")
+  .camera(camera.perspective({ position: [0, 0, 8], target: [0, 0, 0], fov: 40, near: 0.1, far: 50 }));
+
+const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "backend">>> = {
+  /** A bounding-box helper follows a moving box; the GPU buffer count does not grow and returns on dispose. */
+  async boxFollows(backend) {
+    const { app, canvas } = await mount(backend, baseScene()
+      .add(lights.directional({ position: [0, 0, 6], target: [0, 0, 0], intensity: 1 }))
+      .add(primitives.box({ name: "crate", size: [1, 1, 1], position: [-1.5, 0, 0], material: material.basic({ color: "#0000ff" }) }).runtime({ id: "crate" })));
+    try {
+      await capture(app);
+      const before = buffers(app);
+      const outline = helpers.boxOf(app, "crate", { color: "#ffff00" });
+      const left = await capture(app);
+      const mounted = buffers(app);
+      const leftBox = box(outline);
+      const during: number[] = [];
+      for (let i = 1; i <= 30; i += 1) {
+        app.nodes.require("crate").setPosition(-1.5 + (3 * i) / 30, 0, 0);
+        await app.stepAsync!(1 / 60);
+        during.push(buffers(app));
+      }
+      const right = await capture(app);
+      const rightBox = box(outline);
+      outline.dispose();
+      const gone = await capture(app);
+      return {
+        frames: { left, right, gone },
+        measurements: { before, mounted, duringMin: Math.min(...during), duringMax: Math.max(...during), after: buffers(app), leftBox, rightBox, stillRegistered: app.nodes.has(outline.id) },
+        errors: errorsOf(app)
+      };
+    } finally { app.dispose(); canvas.remove(); }
+  },
+
+  /** Light, camera and generic live helpers, plus the static glyphs, each in its own colour and screen region. */
+  async glyphs(backend) {
+    let angle = 0;
+    const { app, canvas } = await mount(backend, baseScene()
+      .add(lights.spot({ name: "lamp", position: [-2, 2, 0], target: [-2, 0, 0], angle: 0.4, distance: 2, color: "#ff0000" }).runtime({ id: "lamp" }))
+      .add(lights.point({ name: "bulb", position: [2, 2, 0], color: "#00ff00" }).runtime({ id: "bulb" }))
+      .add(helpers.plane({ normal: [0, 0, 1], constant: 0, size: 1, color: "#00ffff", position: [-2, -2, 0] }))
+      .add(helpers.hemisphereLight({ size: 0.5, skyColor: "#ffffff", groundColor: "#ff00ff", position: [0, -2, 0] }))
+      .add(helpers.positionalAudio({ origin: [2, -2, 0], direction: [0, 1, 0], up: [0, 0, 1], innerAngle: 60, outerAngle: 120, range: 0.8 }))
+      .add(helpers.arrowMesh({ origin: [0, 1.4, 0], dir: [0, 1, 0], length: 1.2, headLength: 0.5, headWidth: 0.5, color: "#ff8800" })));
+    try {
+      const lamp = helpers.lightOf(app, "lamp");
+      const bulb = helpers.lightOf(app, "bulb", { size: 0.5 });
+      const frustum = helpers.cameraOf(app, {
+        camera: () => ({ position: [Math.sin(angle) * 0.6, 0, 1.5], target: [Math.sin(angle) * 0.6, 0, 0], fov: 40, aspect: 1, near: 0.5, far: 1.5 }),
+        color: "#ffff00", coneColor: "#ffff00", upColor: "#ffff00", targetColor: "#ffff00", crossColor: "#ffff00"
+      });
+      const first = await capture(app);
+      const mounted = buffers(app);
+      const lampBefore = box(lamp);
+      app.nodes.require("lamp").setPosition(-2, 2.6, 0);
+      app.nodes.require("bulb").setVisible(false);
+      angle = Math.PI / 2;
+      const second = await capture(app);
+      const result = {
+        frames: { first, second },
+        measurements: { mounted, moved: buffers(app), lampBefore, lampAfter: box(lamp), bulbSegments: bulb.segmentCount, frustum: box(frustum) },
+        errors: errorsOf(app)
+      };
+      lamp.dispose(); bulb.dispose(); frustum.dispose();
+      await app.stepAsync!(1 / 60);
+      return { ...result, measurements: { ...result.measurements, after: buffers(app) } };
+    } finally { app.dispose(); canvas.remove(); }
+  },
+
+  /** A skeleton helper bound to a skinned, animated glTF model: bones track the rendered pose and the model's transform. */
+  async skeleton(backend) {
+    const response = await fetch(SOLDIER_URL);
+    if (!response.ok) throw new Error(`fixture ${SOLDIER_URL} -> HTTP ${response.status}`);
+    const digest = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+    const sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const refs = defineModelAssets({ soldier: { url: SOLDIER_URL, sha256, animations: ["Idle", "Run", "TPose", "Walk"] } }, { license: "three.js examples (Soldier.glb)" }).refs;
+    const { app, canvas } = await mount(backend, scene().background("#000000")
+      .camera(camera.perspective({ position: [0, 1, 4.2], target: [0, 0.9, 0], fov: 40, near: 0.1, far: 50 }))
+      .add(lights.hemisphere({ skyColor: "#ffffff", groundColor: "#404040", intensity: 0.4 }))
+      .add(model(refs.soldier, { name: "hero", targetHeight: 1.8 }).runtime({ id: "hero" })));
+    try {
+      type Hero = AuraRuntimeNodeHandle & { readonly animation: AuraActorAnimationApi };
+      const hero = app.nodes.require("hero") as Hero;
+      const bones = helpers.skeletonOf(app, "hero");
+      const emptyBeforeLoad = bones.segmentCount;
+      hero.play("Run", { loop: true });
+      let warmed = false;
+      for (let attempt = 0; attempt < 400 && !warmed; attempt += 1) {
+        await app.stepAsync!(1 / 30);
+        warmed = bones.segmentCount > 0;
+        if (!warmed) await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      if (!warmed) throw new Error(`soldier never animated or the skeleton helper stayed empty: state=${JSON.stringify(hero.animation.animationState() ?? null)} segments=${bones.segmentCount} evidence=${JSON.stringify(hero.importedAssetEvidence()?.skeleton?.boneCount ?? null)} errors=${JSON.stringify(errorsOf(app))}`);
+      // An independent read of the same bone: the model part handle composes model matrix x bone world matrix.
+      const handPart = hero.part?.("mixamorig:RightHand");
+      if (!handPart) throw new Error("soldier has no mixamorig:RightHand part handle");
+      const handAt = (): number[] => [...handPart.getWorldPosition()];
+      const nearest = (): number => {
+        const hand = handAt();
+        let best = Infinity;
+        for (const p of bones.positions) best = Math.min(best, Math.hypot(p[0] - hand[0]!, p[1] - hand[1]!, p[2] - hand[2]!));
+        return best;
+      };
+      await app.stepAsync!(1 / 30);
+      const mounted = buffers(app);
+      const during: number[] = [];
+      const handError: number[] = [];
+      const handPath: number[][] = [];
+      for (let i = 0; i < 30; i += 1) {
+        await app.stepAsync!(1 / 30);
+        during.push(buffers(app));
+        handError.push(nearest());
+        handPath.push(handAt());
+      }
+      const spread = Math.max(...[0, 1, 2].map((axis) => Math.max(...handPath.map((p) => p[axis]!)) - Math.min(...handPath.map((p) => p[axis]!))));
+      const running = await capture(app, 1, 1 / 30);
+      const centred = box(bones);
+      hero.setPosition(0.9, 0, 0);
+      const shifted = await capture(app, 1, 1 / 30);
+      const moved = box(bones);
+      const handErrorAfterMove = nearest();
+      const segments = bones.segmentCount;
+      // Without the helper the same frame has no bone colours.
+      bones.setVisible(false);
+      const hidden = await capture(app, 1, 0);
+      bones.dispose();
+      await app.stepAsync!(0);
+      return {
+        frames: { running, shifted, hidden },
+        measurements: {
+          emptyBeforeLoad, segments, mounted, duringMin: Math.min(...during), duringMax: Math.max(...during),
+          after: buffers(app), state: hero.animation.animationState() ?? null, handErrorMax: Math.max(...handError), handErrorAfterMove, handSpread: spread, centred, moved
+        },
+        errors: errorsOf(app)
+      };
+    } finally { app.dispose(); canvas.remove(); }
+  }
+};
+
+window.__S07B_HELPERS__ = {
+  cases: Object.keys(CASES),
+  async run(id, backend) {
+    const run = CASES[id];
+    if (!run) throw new Error(`unknown case ${id}`);
+    return { backend, ...(await run(backend)) };
+  }
+};
