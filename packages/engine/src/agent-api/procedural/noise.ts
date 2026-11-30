@@ -1,8 +1,27 @@
 import { seededRandom } from "./random.js";
 
+/**
+ * A 2D noise function: takes a point `(x, y)` and returns a value in `[-1, 1]`. `createSimplexNoise2D` and
+ * `createFbm2D` return one.
+ */
 export type Noise2D = (x: number, y: number) => number;
+/**
+ * A 3D noise function: takes a point `(x, y, z)` and returns a value in `[-1, 1]`. `createSimplexNoise3D` and
+ * `createFbm3D` return one.
+ */
 export type Noise3D = (x: number, y: number, z: number) => number;
 
+/**
+ * Settings for the layered noise made by `createFbm2D` and `createFbm3D`. Every field is optional.
+ *
+ * @example
+ * import { createFbm2D, type FbmOptions } from "@aura3d/engine/procedural";
+ *
+ * // Sharp mountain ridges about 20 units apart.
+ * const options: FbmOptions = { octaves: 4, frequency: 0.05, ridged: true };
+ * const ridges = createFbm2D(3, options);
+ * const height = 6 * (ridges(12, -4) * 0.5 + 0.5); // 0..6
+ */
 export interface FbmOptions {
   /** Number of summed layers. Default 5. */
   readonly octaves?: number;
@@ -34,7 +53,19 @@ const G3: ReadonlyArray<readonly [number, number, number]> = [
   [1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1], [0, 1, 1], [0, -1, 1], [0, 1, -1], [0, -1, -1]
 ];
 
-/** Seeded 2D simplex noise in [-1, 1]. Deterministic per seed, no Math.random. */
+/**
+ * Creates a smooth 2D noise function for the given seed (default `0`). The function returns values in
+ * `[-1, 1]` that change gradually over a distance of about one unit, so scale the coordinates to set the
+ * feature size. The same seed always gives the same function; it does not use `Math.random`.
+ *
+ * @example
+ * import { createSimplexNoise2D } from "@aura3d/engine/procedural";
+ *
+ * const noise = createSimplexNoise2D(7);
+ * // Features about 10 units across: divide the coordinates by 10.
+ * const bumpAt = (x: number, z: number): number => noise(x / 10, z / 10) * 0.5;
+ * const sample = bumpAt(3, 8); // between -0.5 and 0.5
+ */
 export function createSimplexNoise2D(seed = 0): Noise2D {
   const perm = permutation(seed);
   const F2 = 0.5 * (Math.sqrt(3) - 1);
@@ -65,7 +96,18 @@ export function createSimplexNoise2D(seed = 0): Noise2D {
   };
 }
 
-/** Seeded 3D simplex noise in [-1, 1]. */
+/**
+ * Creates a smooth 3D noise function for the given seed (default `0`), with values in `[-1, 1]` that change
+ * gradually over a distance of about one unit. Use it to displace points on a closed surface without a seam,
+ * or pass time as the third coordinate for a value that drifts smoothly.
+ *
+ * @example
+ * import { createSimplexNoise3D } from "@aura3d/engine/procedural";
+ *
+ * const noise = createSimplexNoise3D(7);
+ * // A lamp brightness that wanders between 0.5 and 1 as time passes.
+ * const brightnessAt = (seconds: number): number => 0.75 + 0.25 * noise(0.5, 0.5, seconds * 2);
+ */
 export function createSimplexNoise3D(seed = 0): Noise3D {
   const perm = permutation(seed);
   const F3 = 1 / 3, Gc = 1 / 6;
@@ -111,7 +153,18 @@ function fbmNorm(octaves: number, gain: number): number {
   return norm;
 }
 
-/** Fractal Brownian motion over seeded simplex noise, normalised so the result stays in [-1, 1]. */
+/**
+ * Creates layered ("fractal") 2D noise: several octaves of seeded simplex noise summed at rising frequency and
+ * falling strength, scaled so the result stays in `[-1, 1]`. It gives natural-looking terrain where single
+ * noise looks too smooth. Throws a `RangeError` when `octaves` is not an integer from 1 to 16.
+ *
+ * @example
+ * import { createFbm2D, heightfieldGeometry } from "@aura3d/engine/procedural";
+ *
+ * const hills = createFbm2D(21, { octaves: 5, frequency: 0.05 });
+ * // Rolling ground between 1 and 5 units high over a 40 x 40 area.
+ * const ground = heightfieldGeometry({ heightAt: (x, z) => 3 + hills(x, z) * 2, size: 40, segments: 80 });
+ */
 export function createFbm2D(seed = 0, options: FbmOptions = {}): Noise2D {
   const o = resolveFbm(options);
   const noises = Array.from({ length: o.octaves }, (_, i) => createSimplexNoise2D(seed + i * 101));
@@ -127,7 +180,25 @@ export function createFbm2D(seed = 0, options: FbmOptions = {}): Noise2D {
   };
 }
 
-/** 3D variant of {@link createFbm2D}. */
+/**
+ * Creates layered 3D noise, the 3D form of `createFbm2D`, with values in `[-1, 1]`. Sampling it at points on a
+ * sphere displaces the surface without a seam. Throws a `RangeError` when `octaves` is not an integer from 1
+ * to 16.
+ *
+ * @example
+ * import { createFbm3D, parametricSurface } from "@aura3d/engine/procedural";
+ *
+ * const noise = createFbm3D(3, { octaves: 4 });
+ * // A boulder: a unit sphere pushed in and out by up to 30%.
+ * const rock = parametricSurface({
+ *   wrapU: true,
+ *   fn: (u, v) => {
+ *     const d = [Math.sin(v * Math.PI) * Math.cos(u * Math.PI * 2), Math.cos(v * Math.PI), Math.sin(v * Math.PI) * Math.sin(u * Math.PI * 2)] as const;
+ *     const r = 1 + 0.3 * noise(d[0], d[1], d[2]);
+ *     return [d[0] * r, d[1] * r, d[2] * r];
+ *   }
+ * });
+ */
 export function createFbm3D(seed = 0, options: FbmOptions = {}): Noise3D {
   const o = resolveFbm(options);
   const noises = Array.from({ length: o.octaves }, (_, i) => createSimplexNoise3D(seed + i * 101));

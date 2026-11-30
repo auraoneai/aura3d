@@ -2,20 +2,54 @@ import { finishGeometry, normalize3 } from "./finish.js";
 import { normalizeGeometryAttributes } from "../RootGeometry.js";
 import { assertFinite, newBuffers, type ProceduralColor, type ProceduralGeometry, type ProceduralVec3 } from "./types.js";
 
+/**
+ * One piece of a `composeGeometry` call: a geometry with the placement and flat colour to give it.
+ *
+ * @example
+ * import { composeGeometry, latheGeometry, type ComposePart } from "@aura3d/engine/procedural";
+ *
+ * const leg = latheGeometry({ profile: [[0, 0], [0.04, 0], [0.04, 0.7], [0, 0.7]], segments: 12 });
+ * const corners = [[-0.45, -0.25], [0.45, -0.25], [0.45, 0.25], [-0.45, 0.25]] as const;
+ * // Four brown legs at the corners of a 1 x 0.6 table.
+ * const legs: ComposePart[] = corners.map(([x, z]) => ({ geometry: leg, position: [x, 0, z], color: [0.35, 0.22, 0.12, 1] }));
+ * const table = composeGeometry(legs);
+ */
 export interface ComposePart {
+  /** The geometry to add. It must have normals, UVs and indices, as every procedural builder's output does. */
   readonly geometry: ProceduralGeometry;
+  /** Where the part's origin ends up, added after scale and rotation. Default `[0, 0, 0]`. */
   readonly position?: ProceduralVec3;
   /** Euler angles in radians, applied in three.js "XYZ" order. */
   readonly rotation?: ProceduralVec3;
+  /**
+   * Uniform or per-axis scale, applied before rotation. Default `1`. No axis may be 0; a negative axis mirrors
+   * the part.
+   */
   readonly scale?: number | ProceduralVec3;
   /** Flat RGBA written to every vertex of this part. Default: the part's own vertex colours (for example a nested composeGeometry), else white. */
   readonly color?: ProceduralColor;
 }
 
 /**
- * Merge several procedural parts into ONE geometry (one draw call) with a transform and a vertex colour per part.
- * Normals use the inverse-transpose, mirrored parts keep outward winding. Pair with a white `material.pbr` so the
- * vertex colours show. The result is a plain custom geometry spec.
+ * Merges several geometries into one, so they draw in a single call: each part is scaled, rotated and moved
+ * by its own settings, and its vertices are given its `color`, its own vertex colours, or white. Normals are
+ * corrected for non-uniform scale and a mirrored part keeps its faces pointing outward. Draw the result with
+ * a white material so the colours are not tinted. Throws a `RangeError` for an empty list, a part without
+ * normals, UVs or indices, or a scale of 0 on any axis.
+ *
+ * @example
+ * import { geometry, material } from "@aura3d/engine";
+ * import { composeGeometry, latheGeometry, sweepGeometry } from "@aura3d/engine/procedural";
+ *
+ * const trunk = sweepGeometry({ path: [[0, 0, 0], [0, 1.5, 0]], steps: 1, radius: 0.12 });
+ * const cone = latheGeometry({ profile: [[0, 0], [0.8, 0], [0, 1.6]], segments: 16 });
+ * // A simple fir: a brown trunk and two green cones, the upper one smaller.
+ * const fir = composeGeometry([
+ *   { geometry: trunk, color: [0.36, 0.25, 0.15, 1] },
+ *   { geometry: cone, position: [0, 1, 0], color: [0.13, 0.37, 0.2, 1] },
+ *   { geometry: cone, position: [0, 1.9, 0], scale: 0.7, color: [0.16, 0.42, 0.23, 1] }
+ * ]);
+ * const tree = geometry.custom(fir, { name: "fir", material: material.pbr({ color: "#ffffff", roughness: 0.9 }) });
  */
 export function composeGeometry(parts: readonly ComposePart[]): ProceduralGeometry {
   if (parts.length === 0) throw new RangeError("procedural: composeGeometry needs at least one part");
