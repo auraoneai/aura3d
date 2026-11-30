@@ -17,6 +17,7 @@ import type { CollectedLight } from "../../../packages/rendering/src/LightCollec
 import type { RenderItem } from "../../../packages/rendering/src/contracts/renderItem";
 import { setRendererQrFlags } from "../../../packages/rendering/src/renderer/FrameGraph";
 import { executePrd02BridgedShadowMap, LOCAL_SHADOW_BLOCK_PLAN_MARKER } from "../../../packages/rendering/src/shadows/Prd02ShadowBridge";
+import { collectShadowSystemLights } from "../../../packages/rendering/src/shadows/Prd02ShadowsContributor";
 import { cubeFaceOf, cubeFaceView, localShadowClipPlanes, planLocalShadowBlocks, type LocalShadowBlockLight } from "../../../packages/rendering/src/shadows/LocalShadowBlocks";
 import { buildCascadeCasterCullEntries, cullCastersPerLocalTile } from "../../../packages/rendering/src/shadows/ShadowSystem";
 import { generateProgramImpl } from "../../../packages/rendering/src/program/ProgramGenerator";
@@ -183,6 +184,16 @@ describe("the bridge plans blocks for lights with per-light shadow settings", ()
   });
 });
 
+describe("the lookup-chunk pass keeps the tile plan", () => {
+  it("strips the block plan from lights with per-light settings, because its shader reads one tile per face", () => {
+    const lamp = { kind: "point", color: [1, 1, 1], intensity: 40, position: [0, 3, 0], direction: [0, -1, 0], range: 20, spotAngle: 0, penumbra: 0, castsShadow: true, layerMask: 1, source: { id: "lamp", name: "lamp", visible: true }, localShadow: { mapSize: 1024 } } as unknown as CollectedLight;
+    const { localLights } = collectShadowSystemLights({ source: { collectedLights: [lamp] } } as never);
+    expect(localLights).toHaveLength(1);
+    expect(localLights[0]!.cubeBlock).toBe(false);
+    expect(localLights[0]!.size).toBe(1024);
+  });
+});
+
 describe("the generated receiver samples a cube block", () => {
   it("the local shadow chunk reads the block marker and remaps the face inside the slot rect", () => {
     const fragment = generateProgramImpl(normalizeProgramFeatures({
@@ -218,10 +229,24 @@ describe("lighting.maxShadowedLights", () => {
     expect(lights[4]!.castsShadow).toBe(false);
   });
 
-  it("rejects a budget outside 1..6 and an invalid shadow camera", () => {
+  it("a light that sets shadow.camera carries its own settings without the app option", () => {
+    const own = lamp(0, { camera: { near: 0.3, far: 7 }, mapSize: 1024 });
+    const lights = createProductionRuntimeCollectedLights(snapshot([own, lamp(1)]), PHYSICAL, { shadowTier: "high" });
+    expect(lights[0]!.localShadow).toEqual({ mapSize: 1024, near: 0.3, far: 7 });
+    // The other caster has no settings of its own; mapSize alone (an option earlier scenes already set) does not opt in.
+    expect(lights[1]!.castsShadow).toBe(true);
+    expect(lights[1]!.localShadow).toBeUndefined();
+    const sized = createProductionRuntimeCollectedLights(snapshot([lamp(0, { mapSize: 2048 })]), PHYSICAL, { shadowTier: "high" });
+    expect(sized[0]!.localShadow).toBeUndefined();
+  });
+
+  it("caps the budget at six, rejects a value that is not a whole number >= 0, and rejects an invalid shadow camera", () => {
     expect(resolveMaxLocalShadowLights(undefined)).toBeUndefined();
     expect(resolveMaxLocalShadowLights(6)).toBe(6);
-    for (const bad of [0, 7, 2.5, Number.NaN, "4"]) expect(() => resolveMaxLocalShadowLights(bad)).toThrow(/MAX_SHADOWED_LIGHTS_INVALID/);
+    // The option was accepted and unread before: a larger value keeps mounting and is capped at the six slots.
+    expect(resolveMaxLocalShadowLights(12)).toBe(6);
+    expect(resolveMaxLocalShadowLights(0)).toBe(0);
+    for (const bad of [-1, 2.5, Number.NaN, "4"]) expect(() => resolveMaxLocalShadowLights(bad)).toThrow(/MAX_SHADOWED_LIGHTS_INVALID/);
     expect(() => resolveLocalShadowSettings({ camera: { near: 5, far: 2 } })).toThrow(/SHADOW_CAMERA_INVALID/);
     expect(() => resolveLocalShadowSettings({ camera: { far: -1 } })).toThrow(/SHADOW_CAMERA_INVALID/);
     expect(resolveLocalShadowSettings({ camera: { focus: 0.5 } })).toEqual({ focus: 0.5 });
@@ -243,7 +268,8 @@ describe("the mount passes lighting.maxShadowedLights as a scoped budget", () =>
     expect(casters()).toBe(2);
     expect(withLocalShadowLightBudget(3, () => casters({ maxLocalShadowLights: 1 }))).toBe(1);
     expect(withLocalShadowLightBudget(undefined, () => casters())).toBe(2);
-    expect(() => withLocalShadowLightBudget(9, () => casters())).toThrow(/MAX_SHADOWED_LIGHTS_INVALID/);
+    expect(withLocalShadowLightBudget(9, () => casters())).toBe(3);
+    expect(() => withLocalShadowLightBudget(-2, () => casters())).toThrow(/MAX_SHADOWED_LIGHTS_INVALID/);
     expect(casters()).toBe(2);
   });
 });

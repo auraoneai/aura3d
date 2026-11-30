@@ -469,14 +469,15 @@ export function executePrd02BridgedShadowMap(input: Prd02BridgeInput): ForwardSh
     cameraViewProjection: camera.viewProjectionMatrix,
     localLights: localLights.map((light) => light.input)
   }) : "";
-  const reused = updateRequest ? reusableShadowFrame(input.device, system, updateRequest, frozenKey) : undefined;
+  const localLightObjects = localLights.map((entry) => entry.light);
+  const reused = updateRequest ? reusableShadowFrame(input.device, system, updateRequest, frozenKey, localLightObjects) : undefined;
   if (reused) {
     bridgeReasons.set(input.device, "reused");
     bridgedFrames.set(input.device, reused.frame);
     return reused.result;
   }
   const rendered = (result: ForwardShadowMapOptions): ForwardShadowMapOptions => {
-    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system });
+    recordShadowRender(input.device, system, updateRequest, frozenKey, result, { uniforms, config, system }, localLightObjects);
     return result;
   };
   // A kept frame is sampled by later frames, whose receivers may select a cascade this frame's receivers do not.

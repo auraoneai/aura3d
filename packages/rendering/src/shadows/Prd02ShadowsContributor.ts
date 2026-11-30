@@ -72,7 +72,8 @@ export function collectShadowSystemLights(ctx: FrameContributorContext): {
   let slot = 0;
   if (collected !== undefined) {
     // GU47 eint (EB-3): the same selection the bridge renders local tiles from.
-    for (const entry of prd02LocalShadowLights(ctx.source)) localLights.push(entry.input);
+    // The lookup chunk this pass binds reads one tile per cube face, so it keeps the tile plan (no cube blocks).
+    for (const entry of prd02LocalShadowLights(ctx.source)) localLights.push(entry.input.cubeBlock ? { ...entry.input, cubeBlock: false } : entry.input);
   } else {
     const scene = sceneFromSource(ctx.source);
     // The renderer updates the scene before contributors; read its published

@@ -106,6 +106,22 @@ describe("shadow bridge: autoUpdate false keeps the shadow maps", () => {
     expect(moved.reason).toBe("rendered");
   });
 
+  it("local lights: the same light objects reuse the kept frame, other objects in the same place redraw", () => {
+    const lamp = (): CollectedLight => ({ kind: "point", color: [1, 1, 1], intensity: 40, position: [0, 3, 0], direction: [0, -1, 0], range: 20, spotAngle: 0, penumbra: 0, castsShadow: true, layerMask: 1, source: { id: "lamp", name: "lamp", visible: true }, localShadow: {} }) as unknown as CollectedLight;
+    const device = new MockRenderDevice();
+    const first = lamp();
+    const drawn = frame(device, { update: frozen(), lights: [first] });
+    expect(drawn.draws).toBeGreaterThan(0);
+    const kept = frame(device, { update: frozen(), lights: [first] });
+    expect(kept.draws).toBe(0);
+    expect(kept.map.localShadows!.slots.has(first)).toBe(true);
+    // A new scene: a different light object at the same position. Its slot must exist in the map it gets.
+    const second = lamp();
+    const redrawn = frame(device, { update: frozen(), lights: [second] });
+    expect(redrawn.draws).toBe(drawn.draws);
+    expect(redrawn.map.localShadows!.slots.has(second)).toBe(true);
+  });
+
   it("turning automatic updates back on draws every frame again", () => {
     const device = new MockRenderDevice();
     const first = frame(device, { update: frozen(), fit: FIT });

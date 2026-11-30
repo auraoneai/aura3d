@@ -132,8 +132,9 @@ export interface AuraDirectionalShadowOptions extends AuraShadowOptions { readon
  * Shadow options of a spot or point light. On an app created with `lighting: { maxShadowedLights }` every shadowed
  * spot and point light gets its own block of the local shadow atlas (a point light's six cube faces share one block),
  * so up to six of them cast at once, and `mapSize` and `camera` below are read per light: `mapSize` is the edge of a
- * spot's map or of one cube face (default 512), the counterpart of three.js `light.shadow.mapSize`. Without that app
- * option the quality tier caps the local casters and one point light fills the atlas, as before.
+ * spot's map or of one cube face (default 512), the counterpart of three.js `light.shadow.mapSize`. A light that sets
+ * `camera` gets its own block, `mapSize` and camera without the app option too. Otherwise the quality tier caps the
+ * local casters, they share 256 px tiles and one point light fills the atlas, as before.
  *
  * @example
  * import { createAuraApp, lights, primitives, scene } from "@aura3d/engine";
@@ -154,8 +155,8 @@ export interface AuraLocalShadowOptions extends AuraShadowOptions {
    * `.far`. Default: `far` is the light's `distance` (500 when it is 0, an unbounded light) and `near` is
    * `clamp(far * 0.005, 0.01, 0.5)`. Casters beyond `far` are not drawn into this light's map. `focus` (spot lights,
    * three.js `light.shadow.focus`, 0 to 1, default 1) is the shadow camera's field of view as a fraction of the light
-   * cone: a smaller value spends the map on the centre of the cone and leaves its rim unshadowed. Read only on an app
-   * created with `lighting: { maxShadowedLights }`.
+   * cone: a smaller value spends the map on the centre of the cone and leaves its rim unshadowed. Setting `camera`
+   * (even `{}`) gives this light its own block of the shadow atlas, sized by its `mapSize`.
    *
    * @example
    * import { lights } from "@aura3d/engine";

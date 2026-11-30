@@ -867,7 +867,14 @@ export const OPTION_COVERAGE_ROWS: OptionCoverageRow[] = [
   { builder: "primitives.shape", field: "name", probeValueA: "shape-a", probeValueB: "shape-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
   { builder: "primitives.shape", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]] }, probeValueB: { shape: [[0, 0], [4, 0], [4, 1], [0, 1]] }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" },
   { builder: "primitives.extrude", field: "name", probeValueA: "extrude-a", probeValueB: "extrude-b", ownerPrd: 19, disposition: "runtime", observation: "primitive.name" },
-  { builder: "primitives.extrude", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 0.5, bevelEnabled: false }, probeValueB: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 2, bevelEnabled: false }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" }
+  { builder: "primitives.extrude", field: "params", probeValueA: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 0.5, bevelEnabled: false }, probeValueB: { shape: [[0, 0], [2, 0], [2, 1], [0, 1]], depth: 2, bevelEnabled: false }, ownerPrd: 19, disposition: "runtime", observation: "primitive.geometryBounds" },
+  // docs/api/parity-lights-shadows.md: the spot light and the classic material the page's examples build.
+  { builder: "lights.spot", field: "position", probeValueA: [1, 2, 3], probeValueB: [3, 2, 1], ownerPrd: 19, disposition: "runtime", observation: "light.position" },
+  { builder: "lights.spot", field: "target", probeValueA: [0, 0, 0], probeValueB: [1, 0, 0], ownerPrd: 19, disposition: "runtime", observation: "light.direction" },
+  { builder: "lights.spot", field: "angle", probeValueA: 0.3, probeValueB: 0.6, ownerPrd: 19, disposition: "runtime", observation: "light.spotAngle" },
+  { builder: "lights.spot", field: "shadow", probeValueA: false, probeValueB: true, ownerPrd: 19, disposition: "runtime", observation: "light.shadow" },
+  { builder: "material.lambert", field: "color", probeValueA: "#ff0000", probeValueB: "#00ff00", ownerPrd: 19, disposition: "runtime", observation: "classic.u_clColor" },
+  { builder: "material.lambert", field: "shadowSide", probeValueA: "front", probeValueB: "back", ownerPrd: 19, disposition: "runtime", observation: "classic.shadowCullMode" }
 ];
 
 registerOptionCoverage(OPTION_COVERAGE_ROWS);

@@ -35,6 +35,8 @@ interface FrozenShadowFrame {
   readonly system: object;
   readonly result: ForwardShadowMapOptions;
   readonly frame: Prd02BridgedShadowFrame;
+  /** The local light objects the kept frame's slots are keyed by. */
+  readonly localLights: readonly object[];
 }
 
 const frozenFrames = new WeakMap<RenderDevice, FrozenShadowFrame>();
@@ -91,9 +93,11 @@ export function frozenShadowKey(input: {
 }
 
 /** The kept frame for `device` when it was drawn by `system` for the same `request.version` and `key`. */
-export function reusableShadowFrame(device: RenderDevice, system: object, request: ShadowUpdateRequest, key: string): { readonly result: ForwardShadowMapOptions; readonly frame: Prd02BridgedShadowFrame } | undefined {
+export function reusableShadowFrame(device: RenderDevice, system: object, request: ShadowUpdateRequest, key: string, localLights: readonly object[] = []): { readonly result: ForwardShadowMapOptions; readonly frame: Prd02BridgedShadowFrame } | undefined {
   const kept = frozenFrames.get(device);
   if (!kept || kept.system !== system || kept.version !== request.version || kept.key !== key) return undefined;
+  // The kept slots are keyed by light object: a new scene with lights in the same places still needs a redraw.
+  if (kept.localLights.length !== localLights.length || kept.localLights.some((light, index) => light !== localLights[index])) return undefined;
   if (kept.result.texture.texture?.disposed === true) return undefined;
   const entry = stats.get(device) ?? { autoUpdate: false, renders: 0, reuses: 0 };
   entry.autoUpdate = false;
@@ -109,13 +113,14 @@ export function recordShadowRender(
   request: ShadowUpdateRequest | undefined,
   key: string,
   result: ForwardShadowMapOptions,
-  frame: Prd02BridgedShadowFrame
+  frame: Prd02BridgedShadowFrame,
+  localLights: readonly object[] = []
 ): void {
   const entry = stats.get(device) ?? { autoUpdate: true, renders: 0, reuses: 0 };
   entry.autoUpdate = request === undefined;
   entry.renders += 1;
   stats.set(device, entry);
-  if (request) frozenFrames.set(device, { key, version: request.version, system, result, frame });
+  if (request) frozenFrames.set(device, { key, version: request.version, system, result, frame, localLights: [...localLights] });
   else frozenFrames.delete(device);
 }
 

@@ -264,6 +264,14 @@ export function defineLightsShadowsTests(backend: Backend): void {
       let postShadow = 0;
       for (let y = 200; y < 250; y += 1) for (let x = 0; x < SIZE; x += 1) if (luma(frames.grazing!, x, y) < 0.5 * high) postShadow += 1;
       expect(postShadow).toBeGreaterThan(300);
+      // The default sun (cascades fitted to the camera, no fixed box). This view is 8 world units wide in a 1024 map,
+      // so a texel is half the size of the box's and the 32-texel radius cap is reached sooner: the edge is soft
+      // everywhere, narrower next to the wall, and stops widening once the cap is reached.
+      const fitted = columns.map((column) => penumbra("cameraFit", column));
+      console.log(`[s09] ${backend} penumbra px at columns ${columns.join(", ")}: box ${pcss.join(", ")}; camera fit ${fitted.join(", ")}; fixed kernel ${fixed.join(", ")}`);
+      for (const width of fitted) expect(width).toBeGreaterThanOrEqual(3);
+      expect(fitted[3]!).toBeLessThan(fitted[0]!);
+      expect(fitted[0]!).toBeLessThan(pcss[0]!);
       // Cost: no extra draw and no extra shadow pass; the work is 48 shadow-map taps per shadowed pixel.
       expect(metrics.pcss!.drawCalls).toBe(metrics.fixed!.drawCalls);
       expect(metrics.pcss!.shadowRenders).toBe(metrics.fixed!.shadowRenders);
@@ -283,6 +291,18 @@ export function defineLightsShadowsTests(backend: Backend): void {
         }
         return { centre, rim };
       };
+      // Without `lighting.maxShadowedLights`: a light that sets `shadow.camera` has its focus read all the same.
+      const own = (name: string): { centre: number; rim: number } => {
+        let centre = 0; let rim = 0;
+        for (let y = 0; y < SIZE; y += 1) for (let x = 0; x < SIZE; x += 1) {
+          if (luma(frames.ownNone!, x, y) - luma(frames[name]!, x, y) <= 12) continue;
+          if (x < 128) centre += 1; else rim += 1;
+        }
+        return { centre, rim };
+      };
+      expect(own("ownDefault").rim).toBeGreaterThan(200);
+      expect(own("ownFocus").rim).toBe(0);
+      expect(own("ownFocus").centre).toBeGreaterThan(200);
       const spot = halves("spot");
       expect(spot.centre).toBeGreaterThan(200);
       expect(spot.rim).toBeGreaterThan(200);
@@ -296,6 +316,9 @@ export function defineLightsShadowsTests(backend: Backend): void {
       // is drawn into the spot's map.
       expect(halves("far")).toEqual({ centre: 0, rim: 0 });
       expect(metrics.far!.drawCalls).toBe(metrics.none!.drawCalls);
+      // `camera.near: 7.5` starts the shadow camera below the posts (their bottom is 7 units from the light): the
+      // near plane clips them out of the map, so they cast nothing.
+      expect(halves("near")).toEqual({ centre: 0, rim: 0 });
       // `camera.focus: 0.5` halves the shadow camera's field of view: the post near the rim is outside it and casts
       // nothing, the centre post's shadow is unchanged, and one caster fewer is drawn.
       const focus = halves("focus");
@@ -303,6 +326,44 @@ export function defineLightsShadowsTests(backend: Backend): void {
       expect(Math.abs(focus.centre - spot.centre)).toBeLessThan(0.1 * spot.centre);
       expect(metrics.spot!.drawCalls! - metrics.none!.drawCalls!).toBe(2);
       expect(metrics.focus!.drawCalls! - metrics.none!.drawCalls!).toBe(1);
+    });
+
+    /** Linear light of the centre row at `units` world units from the point under the light (frames are sRGB). */
+    const falloffAt = (frame: Buffer, units: number): number => {
+      const value = luma(frame, 128 + Math.round(units * 32), 128) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+
+    test(`a point light falls off with the inverse square, is cut off at its distance, and power sets its intensity`, async ({ page }) => {
+      const { frames } = await run(page, server.origin, "pointFalloff", backend);
+      const base = [0, 1, 2, 3].map((units) => falloffAt(frames.base!, units));
+      // The light is 1 unit above the floor: at x units along the floor the irradiance is cos / d^2 = (1 + x^2)^-1.5
+      // of the value under the light, 0.354, 0.089 and 0.032 at 1, 2 and 3 units.
+      expect(base[0]!).toBeGreaterThan(0.3);
+      expect(base[1]! / base[0]!).toBeGreaterThan(0.28);
+      expect(base[1]! / base[0]!).toBeLessThan(0.42);
+      expect(base[2]! / base[0]!).toBeGreaterThan(0.06);
+      expect(base[2]! / base[0]!).toBeLessThan(0.11);
+      expect(base[3]! / base[0]!).toBeGreaterThan(0.018);
+      expect(base[3]! / base[0]!).toBeLessThan(0.04);
+      // `distance: 2` is the cutoff: nothing reaches the floor 2 units along it (2.24 from the light) or beyond, and
+      // the window already dims the light inside the cutoff.
+      expect(falloffAt(frames.distance!, 2)).toBe(0);
+      expect(falloffAt(frames.distance!, 3)).toBe(0);
+      expect(falloffAt(frames.distance!, 1)).toBeLessThan(base[1]!);
+      expect(falloffAt(frames.distance!, 1)).toBeGreaterThan(0.3 * base[1]!);
+      // `power` in lumens wins over `intensity`: 8 pi lm is 2 cd, the same frame as `intensity: 2`.
+      for (const units of [0, 1, 2, 3]) expect(Math.abs(falloffAt(frames.power!, units) - base[units]!)).toBeLessThan(0.004);
+    });
+
+    test(`a point light's decay exponent changes its falloff`, async ({ page }) => {
+      // Known gap, measured on both back ends: `decay` is collected (CollectedLight.decay) and never reaches the
+      // forward shaders, which use the exponent 2, so `decay: 1` renders exactly like the default. This check is
+      // marked as an expected failure so it reports as soon as the option is honoured; remove the mark then.
+      test.fail(true, "lights.point({ decay }) is not read by the forward shaders on WebGL2 or WebGPU");
+      const { frames } = await run(page, server.origin, "pointFalloff", backend);
+      // With decay 1 the light at 3 units along the floor (3.16 from the light) is 3.16 times the inverse-square value.
+      expect(falloffAt(frames.decay1!, 3)).toBeGreaterThan(2 * falloffAt(frames.base!, 3));
     });
   });
 }

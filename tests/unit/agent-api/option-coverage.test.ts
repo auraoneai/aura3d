@@ -74,6 +74,8 @@ function build(row: OptionCoverageRow, value: unknown): any {
     case "instances.box": return instances.box({ transforms: baseTransforms, ...option });
     case "instances.sphere": return instances.sphere({ transforms: baseTransforms, ...option });
     case "lights.point": return lights.point(option);
+    case "lights.spot": return lights.spot(option);
+    case "material.lambert": return material.lambert(option);
     case "material.physical": return material.physical(option);
     case "material.emissive": return material.emissive(option);
     case "material.ceramic": return material.ceramic(option);
@@ -185,6 +187,18 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
       }
     } finally { output.dispose(); }
   }
+  if (row.observation?.startsWith("classic.")) {
+    // A classic material compiles to a custom-shader material: read the uniform or the render state it lowers to.
+    const entry = createProductionRuntimePrimitiveEntries([primitives.box({ material: built }).toJSON()])[0]!;
+    const output = entry.resources[0]!.material;
+    try {
+      const key = row.observation.slice("classic.".length);
+      if (key === "shadowCullMode") return output.renderState.shadowCullMode;
+      const value = [...output.getParameters()].find(([name]) => name === key || name.endsWith(key.replace(/^u_/, "")))?.[1];
+      if (value === undefined) throw new Error(`No classic material parameter for ${key}`);
+      return Array.from(value as ArrayLike<number>);
+    } finally { output.dispose(); }
+  }
   if (row.builder === "material.pbr" || row.builder === "material.metal") {
     const entry = createProductionRuntimePrimitiveEntries([primitives.box({ material: built }).toJSON()])[0]!;
     const param = row.observation === "pbr.color" ? "u_baseColor" : `u_${row.field}`;
@@ -217,7 +231,7 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
     const descriptor = physicalLightDescriptor(node, node.name ?? "studio");
     if (!descriptor) throw new Error("light consumer did not produce a descriptor");
     const key = row.observation.slice("light.".length);
-    return descriptor[key === "shadow" ? "shadowRequested" : key === "range" ? "range" : key as "name" | "intensity" | "color" | "position" | "direction" | "decay"];
+    return descriptor[key === "shadow" ? "shadowRequested" : key === "range" ? "range" : key as "name" | "intensity" | "color" | "position" | "direction" | "decay" | "spotAngle"];
   }
   if (row.observation?.startsWith("orbit.")) {
     const snapshot = scene().camera(camera.orbit({ target: [0, 0, 0], position: [3, 2, 3] })).add(built).toJSON();
