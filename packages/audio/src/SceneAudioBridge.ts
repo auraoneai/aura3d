@@ -38,6 +38,13 @@ export class SceneAudioBridge {
    * (defaults to the emitter's current orientation).
    *
    * @example
+   * import { PositionalEmitter, SceneAudioBridge, AudioContextManager } from "@aura3d/engine/audio";
+   * import { Scene } from "@aura3d/engine/scene";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
+   * const scene = new Scene();
+   * const radioNode = scene.createNode("radio");
    * const bridge = new SceneAudioBridge(scene);
    * const binding = bridge.bindEmitter(radioNode, emitter, { localOrientation: { x: 0, y: 0, z: -1 } });
    * bridge.update();          // once per frame
@@ -54,6 +61,15 @@ export class SceneAudioBridge {
    * Stop driving an emitter from its node. The emitter keeps its last pose and is not disposed.
    *
    * @example
+   * import { PositionalEmitter, SceneAudioBridge, AudioContextManager } from "@aura3d/engine/audio";
+   * import { Scene } from "@aura3d/engine/scene";
+   *
+   * const context = AudioContextManager.shared().context;
+   * const emitter = new PositionalEmitter({ context });
+   * const scene = new Scene();
+   * const radioNode = scene.createNode("radio");
+   * const bridge = new SceneAudioBridge(scene);
+   * const binding = bridge.bindEmitter(radioNode, emitter);
    * bridge.unbindEmitter(binding);
    */
   unbindEmitter(binding: SceneAudioEmitterBinding): void {

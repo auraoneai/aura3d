@@ -36,7 +36,11 @@ function elementsOf(source: MatrixSource): ArrayLike<number> {
  * set, every test returns false.
  *
  * @example
- * import { FrustumArray, Sphere, Vector3 } from "@aura3d/math/three";
+ * import { FrustumArray, Sphere, Vector3, Matrix4 } from "@aura3d/math/three";
+ *
+ * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+ * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+ * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
  * const frustums = new FrustumArray().setFromArrayCamera({
  *   cameras: [
  *     { projectionMatrix: leftEye.projectionMatrix, viewMatrix: leftEye.viewMatrix },
@@ -55,6 +59,12 @@ export class FrustumArray {
    * Number of views set by the last `setFromArrayCamera`.
    *
    * @example
+   * import { FrustumArray, Matrix4 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
    * frustums.length; // 2 for a stereo camera
    */
   get length(): number {
@@ -65,6 +75,13 @@ export class FrustumArray {
    * Compute one frustum per view of the camera array. Frustum objects are reused between calls.
    *
    * @example
+   * import { FrustumArray, Matrix4, WebGPUCoordinateSystem } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const xrViews = [leftEye, rightEye];
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
    * frustums.setFromArrayCamera({ cameras: xrViews, coordinateSystem: WebGPUCoordinateSystem });
    */
   setFromArrayCamera(cameraArray: FrustumArrayCameraLike): this {
@@ -94,7 +111,13 @@ export class FrustumArray {
    * The frustum of the view at `index`, or undefined past the last view.
    *
    * @example
-   * const leftEye = frustums.getFrustum(0);
+   * import { FrustumArray, Matrix4 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
+   * const leftFrustum = frustums.getFrustum(0);
    */
   getFrustum(index: number): Frustum | undefined {
     return index >= 0 && index < this.count ? this.frustums[index] : undefined;
@@ -104,6 +127,14 @@ export class FrustumArray {
    * True when the object's bounding sphere is inside or crossing any view's frustum.
    *
    * @example
+   * import { FrustumArray, Sphere, Vector3, Matrix4, Box3 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
+   * const mesh = { matrixWorld: new Matrix4(), boundingSphere: new Sphere(new Vector3(0, 0, -3), 1), boundingBox: new Box3(new Vector3(-1, -1, -4), new Vector3(1, 1, -2)) };
+   * const draw = (object: object): void => console.log("draw", object);
    * if (frustums.intersectsObject(mesh)) draw(mesh);
    */
   intersectsObject(object: Parameters<Frustum["intersectsObject"]>[0]): boolean {
@@ -115,6 +146,13 @@ export class FrustumArray {
    * True when the sprite is inside or crossing any view's frustum.
    *
    * @example
+   * import { FrustumArray, Vector2, Matrix4 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
+   * const sprite = { center: new Vector2(0.5, 0.5), matrixWorld: new Matrix4().makeTranslation(0, 0, -3) };
    * frustums.intersectsSprite(sprite);
    */
   intersectsSprite(sprite: Parameters<Frustum["intersectsSprite"]>[0]): boolean {
@@ -126,6 +164,12 @@ export class FrustumArray {
    * True when the sphere is inside or crossing any view's frustum.
    *
    * @example
+   * import { FrustumArray, Sphere, Vector3, Matrix4 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
    * frustums.intersectsSphere(new Sphere(new Vector3(0, 0, -5), 1));
    */
   intersectsSphere(sphere: { readonly center: Vector3Like; readonly radius: number }): boolean {
@@ -137,6 +181,13 @@ export class FrustumArray {
    * True when the box is inside or crossing any view's frustum.
    *
    * @example
+   * import { FrustumArray, Sphere, Vector3, Matrix4, Box3 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
+   * const mesh = { matrixWorld: new Matrix4(), boundingSphere: new Sphere(new Vector3(0, 0, -3), 1), boundingBox: new Box3(new Vector3(-1, -1, -4), new Vector3(1, 1, -2)) };
    * frustums.intersectsBox(mesh.boundingBox);
    */
   intersectsBox(box: Box3Like): boolean {
@@ -148,6 +199,12 @@ export class FrustumArray {
    * True when the point is inside any view's frustum.
    *
    * @example
+   * import { FrustumArray, Vector3, Matrix4 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
    * frustums.containsPoint(new Vector3(0, 0, -2));
    */
   containsPoint(point: Vector3Like): boolean {
@@ -159,6 +216,13 @@ export class FrustumArray {
    * Copy the views and coordinate system of another frustum array.
    *
    * @example
+   * import { FrustumArray, Matrix4 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
+   * const snapshot = new FrustumArray();
    * snapshot.copy(frustums);
    */
   copy(source: FrustumArray): this {
@@ -175,6 +239,12 @@ export class FrustumArray {
    * A new frustum array with copies of every frustum.
    *
    * @example
+   * import { FrustumArray, Matrix4 } from "@aura3d/math/three";
+   *
+   * const projection = new Matrix4().makePerspective(-0.1, 0.1, 0.1, -0.1, 0.1, 100);
+   * const leftEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(0.032, 0, 0) };
+   * const rightEye = { projectionMatrix: projection, viewMatrix: new Matrix4().makeTranslation(-0.032, 0, 0) };
+   * const frustums = new FrustumArray().setFromArrayCamera({ cameras: [leftEye, rightEye] });
    * const snapshot = frustums.clone();
    */
   clone(): this {

@@ -37,6 +37,8 @@ function createResultBuffer(sampleValues: InterpolantSamples, sampleSize: number
  * the previous interval and costs O(1); a jump costs O(log n).
  *
  * @example
+ * import { Interpolant } from "@aura3d/engine/math";
+ *
  * // A custom interpolant: ease in and out between keys.
  * class SmoothInterpolant extends Interpolant {
  *   protected interpolate(i1: number, t0: number, t: number, t1: number) {
@@ -85,8 +87,11 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
    * The value at position `t`, written into `resultBuffer` and returned.
    *
    * @example
+   * import { LinearInterpolant } from "@aura3d/engine/math";
+   *
    * const track = new LinearInterpolant([0, 2], [0, 0, 0, 4, 8, 12], 3);
-   * const [x, y, z] = track.evaluate(1); // 2, 4, 6
+   * const value = track.evaluate(1);
+   * const position = [value[0], value[1], value[2]]; // [2, 4, 6]
    */
   evaluate(t: number): InterpolantBuffer {
     const positions = this.parameterPositions;
@@ -109,6 +114,8 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
    * The effective settings: `settings` on top of `defaultSettings`.
    *
    * @example
+   * import { CubicInterpolant } from "@aura3d/engine/math";
+   *
    * const spline = new CubicInterpolant([0, 1, 2], [0, 1, 0], 1);
    * spline.getSettings().endingStart; // "zero-curvature"
    */
@@ -121,6 +128,9 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
    * `parameterPositions` or `settings` in place.
    *
    * @example
+   * import { CubicInterpolant } from "@aura3d/engine/math";
+   *
+   * const spline = new CubicInterpolant([0, 1, 2], [0, 1, 0], 1);
    * spline.settings = { endingStart: "zero-slope" };
    * spline.invalidate();
    */
@@ -133,6 +143,9 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
    * Copy the sample of key `index` into `resultBuffer` and return it.
    *
    * @example
+   * import { LinearInterpolant } from "@aura3d/engine/math";
+   *
+   * const track = new LinearInterpolant([0, 1], [1, 2, 3, 4, 5, 6], 3);
    * track.copySampleValue(0); // the first key's value
    */
   copySampleValue(index: number): InterpolantBuffer {
@@ -174,6 +187,8 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
  * Straight-line interpolation between neighbouring keys, component by component.
  *
  * @example
+ * import { LinearInterpolant } from "@aura3d/engine/math";
+ *
  * const fade = new LinearInterpolant([0, 1, 3], [0, 10, 4], 1);
  * fade.evaluate(0.5)[0]; // 5
  * fade.evaluate(2)[0];   // 7
@@ -192,6 +207,8 @@ export class LinearInterpolant extends Interpolant {
  * Step interpolation: each key's value holds until the next key.
  *
  * @example
+ * import { DiscreteInterpolant } from "@aura3d/engine/math";
+ *
  * const visible = new DiscreteInterpolant([0, 1, 3], [1, 0, 1], 1);
  * visible.evaluate(0.99)[0]; // 1
  * visible.evaluate(1)[0];    // 0
@@ -235,6 +252,8 @@ interface TangentTerm {
  * the start and at the end alike.
  *
  * @example
+ * import { CubicInterpolant } from "@aura3d/engine/math";
+ *
  * const path = new CubicInterpolant([0, 1, 3, 4], [0, 10, 4, 8], 1);
  * path.evaluate(1.5)[0]; // 10 (the straight line gives 8.5)
  * path.settings = { endingStart: "zero-slope", endingEnd: "zero-slope" }; // ease out of and into the ends
@@ -312,6 +331,8 @@ export class CubicInterpolant extends Interpolant<CubicInterpolantSettings> {
  * multiple of 4 to interpolate several quaternions per key.
  *
  * @example
+ * import { QuaternionLinearInterpolant } from "@aura3d/engine/math";
+ *
  * const half = Math.SQRT1_2;
  * const turn = new QuaternionLinearInterpolant([0, 2], [0, 0, 0, 1, 0, half, 0, half], 4);
  * turn.evaluate(1); // [0, 0.3827, 0, 0.9239]: 45 degrees about +Y
@@ -385,6 +406,8 @@ export interface BezierInterpolantTangents {
  * handle arrays the interpolation is linear.
  *
  * @example
+ * import { BezierInterpolant } from "@aura3d/engine/math";
+ *
  * // One component, keys at t = 0 and t = 1, ease in and ease out.
  * const ease = new BezierInterpolant([0, 1], [0, 10], 1, undefined, {
  *   outTangents: [0.4, 0, 1.4, 10],

@@ -21,6 +21,7 @@ function clamp(value: number, low: number, high: number): number {
  *
  * @example
  * import { Box2, Vector2 } from "@aura3d/math/three";
+ *
  * const box = new Box2().setFromPoints([new Vector2(0, 0), new Vector2(4, 2)]);
  * box.containsPoint(new Vector2(1, 1));          // true
  * box.getCenter(new Vector2());                  // (2, 1)
@@ -39,6 +40,9 @@ export class Box2 {
    * Copy the two corners.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.set(new Vector2(0, 0), new Vector2(1, 1));
    */
   set(min: Vector2Like, max: Vector2Like): this {
@@ -52,6 +56,8 @@ export class Box2 {
    * The smallest box containing every point; no points gives an empty box.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
    * new Box2().setFromPoints([new Vector2(3, 1), new Vector2(-1, 5)]); // min (-1, 1), max (3, 5)
    */
   setFromPoints(points: readonly Vector2Like[]): this {
@@ -64,6 +70,8 @@ export class Box2 {
    * The box centred on `center` with full extents `size`.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
    * new Box2().setFromCenterAndSize(new Vector2(1, 1), new Vector2(4, 2)); // min (-1, 0), max (3, 2)
    */
   setFromCenterAndSize(center: Vector2Like, size: Vector2Like): this {
@@ -77,6 +85,9 @@ export class Box2 {
    * A new box with copies of both corners.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * const copy = box.clone();
    */
   clone(): this {
@@ -88,6 +99,10 @@ export class Box2 {
    * Copy another box.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
+   * const other = new Box2(new Vector2(1, 1), new Vector2(3, 3));
    * box.copy(other);
    */
   copy(box: Box2Like): this {
@@ -98,6 +113,9 @@ export class Box2 {
    * Make the box empty.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.makeEmpty().isEmpty(); // true
    */
   makeEmpty(): this {
@@ -110,6 +128,8 @@ export class Box2 {
    * True when the box contains no point. A box whose corners coincide holds one point and is not empty.
    *
    * @example
+   * import { Box2 } from "@aura3d/math/three";
+   *
    * new Box2().isEmpty(); // true
    */
   isEmpty(): boolean {
@@ -120,6 +140,9 @@ export class Box2 {
    * The centre, or (0, 0) for an empty box.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.getCenter(new Vector2());
    */
   getCenter(target: Vector2): Vector2 {
@@ -131,6 +154,9 @@ export class Box2 {
    * The full extents, or (0, 0) for an empty box.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.getSize(new Vector2());
    */
   getSize(target: Vector2): Vector2 {
@@ -142,6 +168,8 @@ export class Box2 {
    * Grow the box to include a point.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
    * new Box2().expandByPoint(new Vector2(2, 3)); // a single-point box
    */
   expandByPoint(point: Vector2Like): this {
@@ -155,6 +183,9 @@ export class Box2 {
    * Move each side outwards by the vector's components (inwards when negative).
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.expandByVector(new Vector2(1, 2));
    */
   expandByVector(vector: Vector2Like): this {
@@ -168,6 +199,9 @@ export class Box2 {
    * Move every side outwards by `scalar` (inwards when negative).
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.expandByScalar(0.5);
    */
   expandByScalar(scalar: number): this {
@@ -178,6 +212,9 @@ export class Box2 {
    * True when the point lies inside or on the boundary.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.containsPoint(new Vector2(1, 1));
    */
   containsPoint(point: Vector2Like): boolean {
@@ -188,6 +225,10 @@ export class Box2 {
    * True when `box` lies entirely inside this box. The empty box is inside every box.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const outer = new Box2(new Vector2(0, 0), new Vector2(4, 4));
+   * const inner = new Box2(new Vector2(1, 1), new Vector2(2, 2));
    * outer.containsBox(inner);
    */
   containsBox(box: Box2Like): boolean {
@@ -200,6 +241,8 @@ export class Box2 {
    * The point as fractions of the box extents: (0, 0) at `min`, (1, 1) at `max`.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
    * new Box2(new Vector2(0, 0), new Vector2(2, 4)).getParameter(new Vector2(1, 1), new Vector2()); // (0.5, 0.25)
    */
   getParameter(point: Vector2Like, target: Vector2): Vector2 {
@@ -213,6 +256,10 @@ export class Box2 {
    * True when the boxes overlap or touch. An empty box intersects nothing.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const a = new Box2(new Vector2(0, 0), new Vector2(2, 2));
+   * const b = new Box2(new Vector2(1, 1), new Vector2(3, 3));
    * a.intersectsBox(b);
    */
   intersectsBox(box: Box2Like): boolean {
@@ -224,6 +271,9 @@ export class Box2 {
    * The point of the box closest to `point`.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.clampPoint(new Vector2(5, -3), new Vector2());
    */
   clampPoint(point: Vector2Like, target: Vector2): Vector2 {
@@ -234,6 +284,8 @@ export class Box2 {
    * Distance from the point to the box: 0 inside, Infinity for an empty box.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
    * new Box2(new Vector2(0, 0), new Vector2(2, 4)).distanceToPoint(new Vector2(5, 8)); // 5
    */
   distanceToPoint(point: Vector2Like): number {
@@ -245,6 +297,10 @@ export class Box2 {
    * Shrink to the overlap with `box`; disjoint boxes give an empty box.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const a = new Box2(new Vector2(0, 0), new Vector2(2, 2));
+   * const b = new Box2(new Vector2(1, 1), new Vector2(3, 3));
    * a.intersect(b);
    */
   intersect(box: Box2Like): this {
@@ -260,6 +316,10 @@ export class Box2 {
    * Grow to contain `box`. The union with an empty box is unchanged.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const a = new Box2(new Vector2(0, 0), new Vector2(2, 2));
+   * const b = new Box2(new Vector2(1, 1), new Vector2(3, 3));
    * a.union(b);
    */
   union(box: Box2Like): this {
@@ -276,6 +336,9 @@ export class Box2 {
    * Move the box by `offset`.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.translate(new Vector2(10, 0));
    */
   translate(offset: Vector2Like): this {
@@ -289,6 +352,9 @@ export class Box2 {
    * True when both corners are identical.
    *
    * @example
+   * import { Box2, Vector2 } from "@aura3d/math/three";
+   *
+   * const box = new Box2(new Vector2(0, 0), new Vector2(2, 4));
    * box.equals(box.clone()); // true
    */
   equals(box: Box2Like): boolean {

@@ -173,6 +173,8 @@ export class Plane {
    * A plain object holding the normal as `[x, y, z]` and the constant, ready for `JSON.stringify`.
    *
    * @example
+   * import { Plane, Vector3 } from "@aura3d/math/three";
+   *
    * JSON.stringify(new Plane(new Vector3(0, 1, 0), -2)); // {"normal":[0,1,0],"constant":-2}
    */
   toJSON(): { normal: number[]; constant: number } {
@@ -183,6 +185,9 @@ export class Plane {
    * Restore a plane from the object `toJSON` produced.
    *
    * @example
+   * import { Plane } from "@aura3d/math/three";
+   *
+   * const text = '{"normal":[0,1,0],"constant":-2}';
    * const plane = new Plane().fromJSON(JSON.parse(text));
    */
   fromJSON(json: { readonly normal: ArrayLike<number>; readonly constant: number }): this {

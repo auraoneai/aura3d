@@ -15,6 +15,7 @@ interface Vector2Target {
  *
  * @example
  * import { Matrix2, Vector2 } from "@aura3d/math/three";
+ *
  * const quarterTurn = new Matrix2().makeRotation(Math.PI / 2);
  * const v = quarterTurn.applyToVector2(new Vector2(1, 0)); // (0, 1)
  */
@@ -31,6 +32,8 @@ export class Matrix2 {
    * Set the entries in reading order: first row, then second row.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2().set(1, 2, 3, 4).elements; // [1, 3, 2, 4]
    */
   set(n11: number, n12: number, n21: number, n22: number): this {
@@ -44,6 +47,8 @@ export class Matrix2 {
    * Reset to the identity matrix.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2(5, 6, 7, 8).identity().elements; // [1, 0, 0, 1]
    */
   identity(): this {
@@ -54,6 +59,8 @@ export class Matrix2 {
    * Copy another 2×2 matrix.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * const copy = new Matrix2().copy(new Matrix2(1, 2, 3, 4));
    */
   copy(matrix: Elements2Like): this {
@@ -65,6 +72,8 @@ export class Matrix2 {
    * A new matrix with the same entries.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * const b = new Matrix2(1, 2, 3, 4).clone();
    */
   clone(): this {
@@ -75,6 +84,8 @@ export class Matrix2 {
    * Read four column-major values starting at `offset`.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2().fromArray([1, 3, 2, 4]); // same as set(1, 2, 3, 4)
    */
   fromArray(array: ArrayLike<number>, offset = 0): this {
@@ -86,6 +97,8 @@ export class Matrix2 {
    * Write the four column-major values into `array` starting at `offset`.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2(1, 2, 3, 4).toArray(); // [1, 3, 2, 4]
    */
   toArray(array: number[] = [], offset = 0): number[] {
@@ -97,6 +110,8 @@ export class Matrix2 {
    * The determinant `n11 * n22 - n12 * n21`.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2(1, 2, 3, 4).determinant(); // -2
    */
   determinant(): number {
@@ -109,6 +124,8 @@ export class Matrix2 {
    * matrix, the convention the 3×3 and 4×4 classes use.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2(2, 0, 0, 4).invert().elements; // [0.5, 0, 0, 0.25]
    */
   invert(): this {
@@ -123,6 +140,8 @@ export class Matrix2 {
    * Swap rows and columns.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2(1, 2, 3, 4).transpose().elements; // [1, 2, 3, 4]
    */
   transpose(): this {
@@ -134,6 +153,10 @@ export class Matrix2 {
    * Set this matrix to `a * b` (apply `b` first, then `a`).
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
+   * const rotation = new Matrix2().makeRotation(Math.PI / 2);
+   * const scale = new Matrix2().makeScale(2, 3);
    * const product = new Matrix2().multiplyMatrices(rotation, scale);
    */
   multiplyMatrices(a: Elements2Like, b: Elements2Like): this {
@@ -150,6 +173,10 @@ export class Matrix2 {
    * Post-multiply: `this = this * matrix`.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
+   * const rotation = new Matrix2().makeRotation(Math.PI / 2);
+   * const scale = new Matrix2().makeScale(2, 3);
    * rotation.multiply(scale); // scale first, then rotate
    */
   multiply(matrix: Elements2Like): this {
@@ -160,6 +187,10 @@ export class Matrix2 {
    * Pre-multiply: `this = matrix * this`.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
+   * const rotation = new Matrix2().makeRotation(Math.PI / 2);
+   * const scale = new Matrix2().makeScale(2, 3);
    * scale.premultiply(rotation); // scale first, then rotate
    */
   premultiply(matrix: Elements2Like): this {
@@ -170,6 +201,8 @@ export class Matrix2 {
    * A counterclockwise rotation by `theta` radians.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2().makeRotation(Math.PI).elements; // about [-1, 0, 0, -1]
    */
   makeRotation(theta: number): this {
@@ -181,6 +214,8 @@ export class Matrix2 {
    * A scale along the two axes.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2().makeScale(2, 3).elements; // [2, 0, 0, 3]
    */
   makeScale(x: number, y: number): this {
@@ -191,6 +226,8 @@ export class Matrix2 {
    * Transform a 2D vector in place and return it.
    *
    * @example
+   * import { Matrix2, Vector2 } from "@aura3d/math/three";
+   *
    * new Matrix2(1, 2, 3, 4).applyToVector2(new Vector2(1, 1)); // (3, 7)
    */
   applyToVector2<T extends Vector2Target>(vector: T): T {
@@ -203,6 +240,8 @@ export class Matrix2 {
    * True when all four entries are identical.
    *
    * @example
+   * import { Matrix2 } from "@aura3d/math/three";
+   *
    * new Matrix2().equals(new Matrix2().identity()); // true
    */
   equals(matrix: Elements2Like): boolean {
