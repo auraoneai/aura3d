@@ -38,6 +38,26 @@ function addByteRange(ranges: [number, number][], start: number, end: number): v
   }
   ranges.splice(index, remove, [mergedStart, mergedEnd]);
 }
+/**
+ * CPU-side vertex data in one `VertexFormat`, with room for `vertexCount` vertices, all zero at first.
+ * `setAttribute` writes one attribute of one vertex and marks those bytes changed; `upload(device)`
+ * creates the GPU buffer on first use and afterwards sends only the changed range. Each device gets its
+ * own GPU buffer. `dispose()` frees them on every device; reading or writing afterwards throws.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, IndexBuffer, VertexBuffer, VertexFormat } from "@aura3d/engine/renderer";
+ *
+ * const vertices = new VertexBuffer(VertexFormat.P3N3, 3);
+ * const corners = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+ * corners.forEach((corner, index) => {
+ *   vertices.setAttribute(index, "position", corner);
+ *   vertices.setAttribute(index, "normal", [0, 0, 1]);
+ * });
+ * const triangle = new Geometry(vertices, new IndexBuffer([0, 1, 2], 3));
+ * console.log(vertices.byteLength, triangle.bounds.max); // 72 [1, 1, 0]
+ * ```
+ */
 export class VertexBuffer {
   public readonly data: ArrayBuffer;
   /** Legacy float view over complete 4-byte words. Use attribute access for typed layouts. */
