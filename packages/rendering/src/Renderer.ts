@@ -426,6 +426,26 @@ function benchmarkResourceGuard(items: readonly RenderItem[], device: RenderDevi
   };
 }
 
+/**
+ * Options of `Renderer.create`: the back end and canvas (`backend` defaults to `"webgl2"`, which needs a
+ * `canvas`; `"mock"` needs neither a canvas nor a GPU), plus the drawing size and clear colour. `width` and
+ * `height` are in backing-store pixels and default to the canvas CSS size times the device pixel ratio
+ * (1 by 1 without a canvas); `clearColor` is RGBA in 0..1 and defaults to opaque black.
+ *
+ * @example
+ * ```ts
+ * import { Renderer } from "@aura3d/engine/renderer";
+ * import type { RendererOptions } from "@aura3d/engine/renderer";
+ *
+ * const options: RendererOptions = {
+ *   canvas: document.querySelector("canvas")!,
+ *   antialias: true,
+ *   clearColor: [0.02, 0.02, 0.03, 1]
+ * };
+ * const renderer = await Renderer.create(options);
+ * console.log(renderer.device.kind); // "webgl2"
+ * ```
+ */
 export interface RendererOptions extends RenderBackendOptions {
   /** Optional WebGPU drawing path; advanced paths fail closed unless fallback is allowed. */
   readonly drawingPath?: RendererDrawingPathOptions;
@@ -469,12 +489,33 @@ export interface RendererOptions extends RenderBackendOptions {
   };
 }
 
+/**
+ * Overrides for `Renderer.resizeToDisplay`. `cssWidth` and `cssHeight` are CSS pixels and default to the
+ * canvas's laid-out size; `devicePixelRatio` defaults to the ratio set with `setPixelRatio`, otherwise to
+ * the page's `devicePixelRatio` limited by the quality tier.
+ *
+ * @example
+ * ```ts
+ * import type { Renderer, ResizeToDisplayOptions } from "@aura3d/engine/renderer";
+ *
+ * function resizeForCapture(renderer: Renderer): void {
+ *   const options: ResizeToDisplayOptions = { cssWidth: 1280, cssHeight: 720, devicePixelRatio: 1 };
+ *   const { width, height } = renderer.resizeToDisplay(options);
+ *   console.log(width, height); // 1280 720
+ * }
+ * ```
+ */
 export interface ResizeToDisplayOptions {
   readonly cssWidth?: number;
   readonly cssHeight?: number;
   readonly devicePixelRatio?: number;
 }
 
+/**
+ * What `Renderer.resizeToDisplay` did: the CSS size and pixel ratio it used, the resulting backing-store
+ * `width` and `height` in pixels (CSS size times the ratio, rounded, at least 1), and `resized`, true when
+ * that size differs from the previous one and the renderer was resized.
+ */
 export interface ResizeToDisplayResult {
   readonly resized: boolean;
   readonly cssWidth: number;
@@ -484,6 +525,10 @@ export interface ResizeToDisplayResult {
   readonly height: number;
 }
 
+/**
+ * Handle of a loop started by `Renderer.startAnimationLoop`. `running` is true until `stop()` is called;
+ * `stop()` cancels the pending animation frame and can be called more than once.
+ */
 export interface RendererAnimationLoop {
   readonly running: boolean;
   stop(): void;
@@ -647,6 +692,24 @@ interface RendererNativePostTransactions {
   finishNativePostAuthoredFrame(scopeId: object, frameId: number, completed: boolean): void;
 }
 
+/**
+ * One frame's worth of arguments for `Renderer.render` and `renderAsync`: what to draw (`source`), the
+ * camera, and optionally where to draw it. With `target` the frame is rendered offscreen at the target's
+ * own size; `viewport` and `scissor` are rectangles in target pixels with the origin at the bottom left.
+ *
+ * @example
+ * ```ts
+ * import { createRenderTarget } from "@aura3d/engine/renderer";
+ * import type { CameraLike, Renderer, RendererInput, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * function renderMinimap(renderer: Renderer, world: RenderSource, topDown: CameraLike) {
+ *   const minimap = createRenderTarget(renderer, { width: 256, height: 256 });
+ *   const input: RendererInput = { source: world, camera: topDown, target: minimap };
+ *   renderer.render(input);
+ *   return minimap; // sample minimap.colorTexture; dispose() it when done
+ * }
+ * ```
+ */
 export interface RendererInput {
   readonly source: RenderSource | Iterable<RenderItem> | Scene;
   readonly camera?: CameraLike;
@@ -821,6 +884,26 @@ export interface RendererPostprocessDiagnostics {
   readonly postprocessPlan: RendererPostprocessPlanDiagnostics;
 }
 
+/**
+ * The least a renderer needs from a camera: either `viewProjectionMatrix`, or `projectionMatrix` together
+ * with `viewMatrix`, each 16 numbers in column-major order. A camera with neither makes `render` throw a
+ * `RenderDeviceError` with code `"CAMERA_VIEW_PROJECTION_MISSING"`. When present, `resize(width, height)`
+ * and then `updateCameraMatrices()` are called before each frame. `PerspectiveCamera` and
+ * `OrthographicCamera` satisfy this interface.
+ *
+ * @example
+ * ```ts
+ * import type { CameraLike, Renderer, RenderSource } from "@aura3d/engine/renderer";
+ *
+ * function drawOverlay(renderer: Renderer, overlay: RenderSource): void {
+ *   // An identity camera: positions are already in clip space (-1..1 on each axis).
+ *   const screenSpace: CameraLike = {
+ *     viewProjectionMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+ *   };
+ *   renderer.render(overlay, screenSpace);
+ * }
+ * ```
+ */
 export interface CameraLike {
   readonly projectionMatrix?: Float32Array | readonly number[];
   readonly viewMatrix?: Float32Array | readonly number[];
@@ -899,6 +982,29 @@ export interface RendererProbeFaceOptions {
   readonly cameraPosition?: readonly [number, number, number];
 }
 
+/**
+ * Draws scenes, render sources or lists of render items to a canvas or a render target through one
+ * render device (WebGL2 or WebGPU). Create it with the asynchronous `Renderer.create`; the constructor is
+ * for code that already owns a device. `render` is synchronous and returns the device diagnostics of the
+ * frame. Call `dispose()` when done: it stops the animation loop, frees the renderer's GPU resources and
+ * disposes the device unless another renderer still uses it. After that `render`, `resize` and the other
+ * frame methods throw a `RenderDeviceError` with code `"DISPOSED_DEVICE"`.
+ *
+ * @example
+ * ```ts
+ * import { Geometry, PerspectiveCamera, Renderer, UnlitMaterial } from "@aura3d/engine/renderer";
+ *
+ * const canvas = document.querySelector("canvas")!;
+ * const renderer = await Renderer.create({ canvas });
+ * const camera = new PerspectiveCamera({ aspect: canvas.clientWidth / canvas.clientHeight });
+ * camera.transform.setPosition(0, 0, 3);
+ * const items = [{ geometry: Geometry.cube(1), material: new UnlitMaterial({ color: [1, 0.4, 0.1, 1] }) }];
+ * renderer.startAnimationLoop(() => {
+ *   renderer.resizeToDisplay();
+ *   renderer.render(items, camera);
+ * });
+ * ```
+ */
 export class Renderer {
   /** @internal Bind a materialized, compiler-owned frame to the existing collector contract. */
   static bindCompilerFrameItems(source: RenderSource, items: readonly RenderItem[]): void {
@@ -1203,6 +1309,22 @@ export class Renderer {
       throw error;
     }
   }
+  /**
+   * Create a renderer and the render device behind it. Resolves once the device exists and the default
+   * shader library is loaded; nothing is drawn yet. Rejects with a `RenderDeviceError` when the back end
+   * cannot start (code `"MISSING_CANVAS"` for WebGL2 without a canvas) or when one of `requiredFeatures` is
+   * not supported (code `"UNSUPPORTED_RENDER_FEATURE"`); the device is disposed in that case.
+   *
+   * @example
+   * ```ts
+   * import { Renderer } from "@aura3d/engine/renderer";
+   *
+   * // A renderer without a GPU, for unit tests: it validates draws and counts them.
+   * const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180 });
+   * console.log(renderer.device.kind, renderer.info.render.frame); // "mock" 0
+   * renderer.dispose();
+   * ```
+   */
   static create(options: RendererOptions = {}): Promise<Renderer> {
     return createRenderer(options);
   }
@@ -1503,6 +1625,21 @@ export class Renderer {
     return rendererDeviceIsLost(this.device);
   }
 
+  /**
+   * Set the drawing size in backing-store pixels and, for a canvas-backed renderer, the canvas `width` and
+   * `height` attributes. Both must be positive integers, otherwise a `RenderDeviceError` with code
+   * `"INVALID_FRAME_SIZE"` is thrown. It does not touch the canvas's CSS size or the camera aspect; a
+   * camera passed to `render` has its own `resize` called with this size.
+   *
+   * @example
+   * ```ts
+   * import { Renderer } from "@aura3d/engine/renderer";
+   *
+   * const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180 });
+   * renderer.resize(640, 360);
+   * console.log(renderer.resolutionReport.backingWidth, renderer.resolutionReport.backingHeight); // 640 360
+   * ```
+   */
   resize(width: number, height: number): void {
     this.assertAlive();
     this.transmissionViews.clear();
@@ -1530,6 +1667,24 @@ export class Renderer {
       );
     }
   }
+  /**
+   * Match the backing store to the canvas's size on the page: CSS size times the pixel ratio, rounded.
+   * Cheap when nothing changed, so it can be called every frame. Throws a `RenderDeviceError` with code
+   * `"CANVAS_REQUIRED"` on a renderer without a canvas and `"INVALID_DISPLAY_SIZE"` for a size or ratio
+   * that is not positive and finite.
+   *
+   * @example
+   * ```ts
+   * import { PerspectiveCamera, Renderer } from "@aura3d/engine/renderer";
+   *
+   * const renderer = await Renderer.create({ canvas: document.querySelector("canvas")! });
+   * const camera = new PerspectiveCamera();
+   * window.addEventListener("resize", () => {
+   *   const { resized, width, height } = renderer.resizeToDisplay();
+   *   if (resized) camera.resize(width, height);
+   * });
+   * ```
+   */
   resizeToDisplay(options: ResizeToDisplayOptions = {}): ResizeToDisplayResult {
     this.assertAlive();
     if (!this.canvas) {
@@ -1700,6 +1855,24 @@ export class Renderer {
     return this.resolutionGovernor?.sample(frameMs, gpuMs) ?? this.renderScale;
   }
 
+  /**
+   * Call `callback` once per display frame through `requestAnimationFrame`, with the frame time in
+   * milliseconds and this renderer. The loop does not draw by itself: call `render` inside the callback.
+   * Starting a loop stops the one this renderer already had. Throws where `requestAnimationFrame` does not
+   * exist, such as in Node.
+   *
+   * @example
+   * ```ts
+   * import { Renderer } from "@aura3d/engine/renderer";
+   * import type { RenderSource } from "@aura3d/engine/renderer";
+   *
+   * async function run(canvas: HTMLCanvasElement, world: RenderSource) {
+   *   const renderer = await Renderer.create({ canvas });
+   *   const loop = renderer.startAnimationLoop(() => { renderer.render(world); });
+   *   return () => { loop.stop(); renderer.dispose(); };
+   * }
+   * ```
+   */
   startAnimationLoop(callback: (timeMs: number, renderer: Renderer) => void): RendererAnimationLoop {
     this.assertAlive();
     this.animationLoop?.stop();
@@ -2005,6 +2178,30 @@ export class Renderer {
     }
   }
 
+  /**
+   * Draw one frame now and return the device diagnostics for it. Takes either one `RendererInput`, or a
+   * source (a `Scene`, a `RenderSource` or an iterable of `RenderItem`) and an optional camera. A bare
+   * `Scene` cannot be drawn alone: its renderables name geometries and materials by key, so pass
+   * `{ scene, geometryLibrary, materialLibrary }`, otherwise a `RenderDeviceError` with code
+   * `"SCENE_RENDER_RESOURCES_MISSING"` is thrown. Calling it from inside a running frame throws
+   * `"TEMPORAL_FRAME_BUSY"`.
+   *
+   * @example
+   * ```ts
+   * import { Geometry, PerspectiveCamera, Renderer, Scene, UnlitMaterial } from "@aura3d/engine/renderer";
+   *
+   * const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180 });
+   * const scene = new Scene();
+   * scene.root.addChild(scene.createMesh({ name: "crate", renderable: { geometry: "box", material: "paint" } }));
+   * const camera = new PerspectiveCamera();
+   * camera.transform.setPosition(0, 0, 4);
+   * const diagnostics = renderer.render(
+   *   { scene, geometryLibrary: { box: Geometry.cube(1) }, materialLibrary: { paint: new UnlitMaterial() } },
+   *   camera
+   * );
+   * console.log(diagnostics.drawCalls); // 1
+   * ```
+   */
   render(input: RendererInput): RenderDeviceDiagnostics;
   render(source: RenderSource | Iterable<RenderItem> | Scene, camera?: CameraLike): RenderDeviceDiagnostics;
   render(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera?: CameraLike): RenderDeviceDiagnostics {
@@ -5924,6 +6121,20 @@ export class Renderer {
     release(() => this.finishProjectedSpotFrame());
   }
 
+  /**
+   * Release everything the renderer owns: it stops the animation loop, frees its targets, programs and
+   * per-frame resources, and disposes the render device unless another renderer still draws with it.
+   * Geometries, materials and textures you created stay yours to dispose. Safe to call twice; if a cleanup
+   * step fails, the remaining steps still run and the failures are thrown together as an `AggregateError`.
+   *
+   * @example
+   * ```ts
+   * import { Renderer } from "@aura3d/engine/renderer";
+   *
+   * const renderer = await Renderer.create({ canvas: document.querySelector("canvas")! });
+   * window.addEventListener("pagehide", () => renderer.dispose(), { once: true });
+   * ```
+   */
   dispose(): void {
     if (this.disposalInProgress) return;
     this.disposalInProgress = true;
