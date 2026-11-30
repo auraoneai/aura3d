@@ -53,6 +53,12 @@ export function readNRRDHeader(bytes: Uint8Array): NRRDHeader {
  * parser used by the scientific loader. Path resolution, path policy and
  * dependency integrity remain the caller's responsibility. This does not
  * validate the raster payload.
+ *
+ * @example
+ * import { inspectNRRDDataReference } from "@aura3d/engine/assets";
+ *
+ * const header = "NRRD0004\ntype: uint8\ndimension: 3\nsizes: 64 64 64\nencoding: raw\ndata file: volume.raw\n";
+ * inspectNRRDDataReference(header); // "volume.raw"; undefined when the data is inline
  */
 export function inspectNRRDDataReference(
   input: string | Uint8Array | ArrayBuffer,

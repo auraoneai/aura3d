@@ -12,6 +12,10 @@ export interface Model3MFArchiveLimits {
   readonly maxCompressionRatio?: number;
   readonly signal?: AbortSignal;
 }
+/**
+ * Archive limits plus limits on the model document for {@link parseModel3MF}. The defaults are 2,000,000 XML
+ * elements nested at most 128 deep, 1,000,000 vertices, 500,000 triangles and 100,000 component instances.
+ */
 export interface Model3MFLimits extends Model3MFArchiveLimits {
   readonly maxXmlElements?: number;
   readonly maxXmlDepth?: number;
@@ -45,6 +49,11 @@ export interface Model3MFObject {
   readonly triangles: readonly Model3MFTriangle[];
   readonly components: readonly Model3MFComponent[];
 }
+/**
+ * A parsed 3MF package: its length unit and the matching `metersPerUnit`, the mesh and component objects,
+ * the build items, base materials by resource id, and `gltf`, a self-contained glTF JSON document built
+ * from them. `diagnostics` lists the extension content that was skipped.
+ */
 export interface Model3MFAsset {
   readonly unit: "micron" | "millimeter" | "centimeter" | "inch" | "foot" | "meter";
   readonly metersPerUnit: number;
@@ -93,6 +102,13 @@ interface ZipMember { name: string; flags: number; method: number; crc: number; 
  * Read a ZIP package without extracting to the filesystem. Supports stored and
  * DEFLATE entries. Rejects ZIP64, encryption, ambiguous paths and corrupt data.
  * The streaming expansion limit is enforced independently of ZIP metadata.
+ *
+ * @example
+ * import { read3MFPackageEntries } from "@aura3d/engine/assets";
+ *
+ * const archive = new Uint8Array(await (await fetch("/parts/gear.3mf")).arrayBuffer());
+ * const entries = await read3MFPackageEntries(archive, { maxExpandedBytes: 32 * 1024 * 1024 });
+ * console.log([...entries.keys()]); // e.g. ["[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"]
  */
 export async function read3MFPackageEntries(input: Uint8Array, options: Model3MFArchiveLimits = {}): Promise<Map<string, Uint8Array>> {
   const limits = archiveLimits(options);
@@ -348,7 +364,22 @@ interface TextureGroup { readonly type: "texture"; readonly textureId: number; r
 interface TextureResource { readonly bytes: Uint8Array; readonly mime: "image/png" | "image/jpeg"; readonly name: string; readonly tileU: string; readonly tileV: string; readonly filter: string; }
 type PropertyGroup = { readonly type: "base"; readonly materials: readonly Model3MFMaterial[] } | ColorGroup | TextureGroup;
 
-/** Parse a 3MF OPC package and create a self-contained glTF scene description. */
+/**
+ * Parse a 3MF OPC package and create a self-contained glTF scene description.
+ *
+ * Reads the core 3MF model (mesh objects, components, build items, units) and, from the materials extension,
+ * base materials, colour groups and PNG or JPEG textures. Any other extension the file marks as required
+ * rejects with a `3MF_REQUIRED_EXTENSION` error. Other unknown elements and resources are skipped and reported
+ * in `diagnostics`. Malformed XML, a bad archive or a breached limit rejects.
+ *
+ * @example
+ * import { parseModel3MF } from "@aura3d/engine/assets";
+ *
+ * const archive = new Uint8Array(await (await fetch("/parts/gear.3mf")).arrayBuffer());
+ * const model = await parseModel3MF(archive, { maxTriangles: 200_000 });
+ * console.log(model.unit, model.metersPerUnit, model.objects.length, model.build.length);
+ * for (const item of model.diagnostics) console.warn(item.code, item.message);
+ */
 export async function parseModel3MF(input: Uint8Array, options: Model3MFLimits = {}): Promise<Model3MFAsset> {
   const entries = await read3MFPackageEntries(input, options);
   throwIfAborted(options.signal);
@@ -660,7 +691,21 @@ export interface LoadedModel3MFAsset extends GLTFAsset {
   readonly model3mf: Model3MFAsset;
 }
 
-/** Opt-in transport/runtime adapter for real 3MF packages. */
+/**
+ * Opt-in transport/runtime adapter for real 3MF packages.
+ *
+ * Asset type `"3mf"`, for URLs ending in `.3mf`. The result is a {@link GLTFAsset} with the parsed package on
+ * `model3mf`. Skipped 3MF content is listed in `loaderDiagnostics.unsupportedFeatures`.
+ *
+ * @example
+ * import { AssetManager, Model3MFLoader } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager();
+ * manager.register(new Model3MFLoader({ maxArchiveBytes: 32 * 1024 * 1024 }));
+ * const gear = await manager.load<Awaited<ReturnType<Model3MFLoader["load"]>>>("/parts/gear.3mf");
+ * console.log(gear.value.model3mf.unit, gear.value.meshes.length);
+ * await gear.release();
+ */
 export class Model3MFLoader implements AssetLoader<LoadedModel3MFAsset> {
   readonly type = "3mf";
   private readonly innerAssets = new WeakMap<LoadedModel3MFAsset, GLTFAsset>();

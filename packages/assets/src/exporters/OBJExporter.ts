@@ -28,6 +28,20 @@ const encoder = new TextEncoder();
  * When a reachable primitive supplies COLOR_0, vertex RGB values are written
  * using the common, nonstandard `v x y z r g b` extension. Missing colors
  * default to white, and vertex alpha is reported as a loss.
+ *
+ * The `.mtl` text is returned in `dependencies` under `materialLibraryName` (default `"materials.mtl"`).
+ * Defaults: 1,000,000 vertices, 128 MiB of OBJ text and 256 MiB of dependencies. Exceeding one throws.
+ *
+ * @example
+ * import { exportOBJ } from "@aura3d/engine/assets";
+ *
+ * const scene = {
+ *   nodes: [{ name: "wedge", mesh: 0 }], roots: [0],
+ *   meshes: [{ name: "wedge", primitives: [{ attributes: { POSITION: { values: [0, 0, 0, 1, 0, 0, 0, 1, 0], itemSize: 3 as const } } }] }]
+ * };
+ * const result = exportOBJ(scene, { materialLibraryName: "wedge.mtl" });
+ * console.log(result.mimeType, result.dependencies.map((file) => file.name)); // "model/obj" ["wedge.mtl"]
+ * const objFile = new Blob([result.data as BlobPart], { type: result.mimeType });
  */
 export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}): AuraExportResult {
   const maxVertices = checkedLimit(options.maxVertices, 1_000_000, "maxVertices");

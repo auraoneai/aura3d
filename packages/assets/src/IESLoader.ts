@@ -27,6 +27,10 @@ export interface IESProfile {
   readonly symmetry: "rotational" | "quadrant" | "bilateral" | "none";
 }
 
+/**
+ * Options for {@link parseIES} and {@link IESLoader}: an extra output scale, the lamp tilt angle used to read
+ * an embedded tilt table, and caps on table size.
+ */
 export interface IESParseOptions {
   /** Additional linear scale applied to the measured luminaire output. Default 1. */
   readonly lampMultiplier?: number;
@@ -83,6 +87,14 @@ function interpolate(values: readonly number[], samples: readonly number[], angl
  * lamp-photometric factor, the interpolated tilt factor and the caller's
  * lampMultiplier apply linearly. The 1995/2002 reserved field and 2019
  * generation-type field are never used as photometric multipliers.
+ *
+ * @example
+ * import { parseIES, sampleIESProfile } from "@aura3d/engine/assets";
+ *
+ * const text = await (await fetch("/lights/downlight.ies")).text();
+ * const profile = parseIES(text, { lampMultiplier: 0.8 });
+ * console.log(profile.symmetry, profile.verticalAngles.length, profile.horizontalAngles.length);
+ * const straightDown = sampleIESProfile(profile, 0, 0); // candela at nadir
  */
 export function parseIES(source: string, options: IESParseOptions = {}): IESProfile {
   if (typeof source !== "string" || source.length > MAX_BYTES) fail(`input must be text no larger than ${MAX_BYTES} characters`);
@@ -163,7 +175,20 @@ export function parseIES(source: string, options: IESParseOptions = {}): IESProf
   };
 }
 
-/** Bilinear Type-C angular interpolation; angles outside the measured vertical range emit no light. */
+/**
+ * Bilinear Type-C angular interpolation; angles outside the measured vertical range emit no light.
+ *
+ * `verticalDegrees` must be within 0 to 180 and `horizontalDegrees` is wrapped to 0 to 360, then folded by the
+ * profile's symmetry. Returns candela, already scaled by the profile's multipliers.
+ *
+ * @example
+ * import { parseIES, sampleIESProfile } from "@aura3d/engine/assets";
+ *
+ * const source = "IESNA:LM-63-2002\nTILT=NONE\n1 1000 1 3 1 1 2 0 0 0\n1 1 50\n0 45 90\n0\n1000 500 0\n";
+ * const profile = parseIES(source);
+ * sampleIESProfile(profile, 22.5, 0); // 750, halfway between the 0 and 45 degree samples
+ * sampleIESProfile(profile, 120, 0);  // 0, outside the measured vertical range
+ */
 export function sampleIESProfile(profile: IESProfile, verticalDegrees: number, horizontalDegrees: number): number {
   finiteBounded(verticalDegrees, "verticalDegrees", 0, 180);
   if (!Number.isFinite(horizontalDegrees)) fail("horizontalDegrees must be finite");
@@ -199,7 +224,20 @@ export function sampleIESProfile(profile: IESProfile, verticalDegrees: number, h
   return a + (b - a) * (azimuth - horizontal[lo]!) / (horizontal[hi]! - horizontal[lo]!);
 }
 
-/** AssetManager-compatible loader. Only the admitted URL is fetched; external tilt references are rejected. */
+/**
+ * AssetManager-compatible loader. Only the admitted URL is fetched; external tilt references are rejected.
+ *
+ * Asset type `"ies"`. It answers requests typed `"ies"` or `"photometric"` and URLs ending in `.ies`, and
+ * downloads at most 8 MiB.
+ *
+ * @example
+ * import { AssetManager, IESLoader, type IESProfile } from "@aura3d/engine/assets";
+ *
+ * const manager = new AssetManager();
+ * manager.register(new IESLoader({ maxAngles: 721 }));
+ * const profile = await manager.load<IESProfile>("/lights/spot-narrow.ies");
+ * console.log(profile.value.units, profile.value.candela.length);
+ */
 export class IESLoader implements AssetLoader<IESProfile> {
   readonly type = "ies";
   constructor(private readonly options: IESParseOptions = {}) {}
