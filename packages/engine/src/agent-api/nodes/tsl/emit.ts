@@ -22,6 +22,7 @@ import {
   type TslStatement
 } from "./ir.js";
 import { emitTslWgsl } from "./emitWgsl.js";
+import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { DEPTH_REMAPPED_WGSL_VERTEX } from "../../compiler/customMaterial.js";
 
 export interface TslMaterialNodeOptions {
@@ -66,7 +67,13 @@ export interface TslCompileResult {
 }
 
 const GLSL_TYPE: Readonly<Record<TslType, string>> = { float: "float", int: "int", bool: "bool", vec2: "vec2", vec3: "vec3", vec4: "vec4", sampler2D: "sampler2D" };
-const GLSL_NAME: Partial<Record<TslOpName, string>> = { atan2: "atan" };
+const GLSL_NAME: Partial<Record<TslOpName, string>> = {
+  atan2: "atan",
+  // `round` is ties-to-even so it agrees with WGSL `round` (GLSL `round` leaves ties to the implementation).
+  inverseSqrt: "inversesqrt", round: "roundEven", faceForward: "faceforward"
+};
+const BIT_INFIX: Partial<Record<TslOpName, string>> = { bitAnd: "&", bitOr: "|", bitXor: "^", shiftLeft: "<<", shiftRight: ">>" };
+const DERIVATIVES: ReadonlySet<TslOpName> = new Set(["dFdx", "dFdy", "fwidth"]);
 const INFIX: Partial<Record<TslOpName, string>> = {
   add: "+", sub: "-", mul: "*", div: "/",
   lessThan: "<", greaterThan: ">", lessThanEqual: "<=", greaterThanEqual: ">=", equal: "==", notEqual: "!=", and: "&&", or: "||"
@@ -125,6 +132,8 @@ class StageEmitter {
   private temp = 0;
   private varCounter = 0;
   private readonly names = new Map<TslNode, string>();
+  /** Shader functions this stage calls (declared ahead of `main`). */
+  readonly helpers = new Set<TslHelperName>();
 
   constructor(private readonly program: Program, private readonly stage: "vertex" | "fragment") {}
 
@@ -230,7 +239,18 @@ class StageEmitter {
       });
       return `(${sides[0]} ${infix} ${sides[1]})`;
     }
+    const bit = BIT_INFIX[name];
+    if (bit) return `(${this.expr(args[0]!)} ${bit} ${this.expr(args[1]!)})`;
+    if (DERIVATIVES.has(name)) this.assertDerivativeAllowed(name);
     switch (name) {
+      case "bitNot": return `(~${atom(this.expr(args[0]!))})`;
+      case "hash":
+        this.helpers.add("hash");
+        return `tslHash(${this.coerce(this.expr(args[0]!), args[0]!.type, "float")})`;
+      case "refract": {
+        const eta = this.coerce(this.expr(args[2]!), args[2]!.type, "float");
+        return `refract(${this.expr(args[0]!)}, ${this.expr(args[1]!)}, ${eta})`;
+      }
       case "not": return `(!${atom(this.expr(args[0]!))})`;
       case "negate": return `(-${atom(this.expr(args[0]!))})`;
       case "oneMinus": return `(1.0 - ${atom(this.coerce(this.expr(args[0]!), args[0]!.type, node.type))})`;
@@ -254,6 +274,15 @@ class StageEmitter {
         return `${GLSL_NAME[name] ?? name}(${parts.join(", ")})`;
       }
     }
+  }
+
+  /**
+   * Screen-space derivatives exist in the fragment stage only, and WGSL accepts them only outside `If` and `Loop`
+   * bodies. Both languages are emitted from one tree, so the rule is enforced for both.
+   */
+  private assertDerivativeAllowed(name: TslOpName): void {
+    if (this.stage === "vertex") tslError("invalid-tsl-graph", `${name}() is a screen-space derivative and is only valid in the fragment stage (colorNode, emissiveNode, opacityNode), not in positionNode`);
+    if (this.depth > 1) tslError("invalid-tsl-graph", `${name}() cannot be evaluated inside an If or Loop body (WGSL requires derivatives in uniform control flow); compute it before the block and use the result inside`);
   }
 
   statements(block: TslBlock): void {
@@ -374,11 +403,12 @@ export function compileTslMaterial(options: TslMaterialNodeOptions): TslCompileR
   const fragment = [
     "out vec4 outColor;",
     ...varyingDecls("in"),
+    ...tslHelperDeclarations(fe.helpers, "glsl"),
     "void main() {",
     ...fe.body,
     "}"
   ].join("\n");
-  const vertex = needsVertex ? [...varyingDecls("out"), "void main() {", ...ve.body, "}"].join("\n") : "";
+  const vertex = needsVertex ? [...varyingDecls("out"), ...tslHelperDeclarations(ve.helpers, "glsl"), "void main() {", ...ve.body, "}"].join("\n") : "";
 
   const uniforms: Record<string, AuraCustomUniformSpec> = {};
   const compiled: TslCompiledUniform[] = [];

@@ -30,6 +30,7 @@ import { compileTslMaterial, type TslCompileResult, type TslMaterialNodeOptions 
 export { Fn, If, Loop, TslNode, compileTslMaterial };
 export type { TslCompileResult, TslInput, TslMaterialNodeOptions, TslType };
 import { evaluateTsl } from "./interpret.js";
+import { TSL_MATH_NAMES, tslMath } from "./math.js";
 export { evaluateTsl };
 export type { TslEvalContext } from "./interpret.js";
 
@@ -129,7 +130,9 @@ export const TSL_SUPPORTED_NAMES = [
   "normalize", "length", "distance", "sin", "cos", "tan", "fract", "floor", "ceil", "sign", "sqrt", "exp", "log",
   "step", "atan2", "saturate", "oneMinus", "negate", "select",
   "lessThan", "greaterThan", "lessThanEqual", "greaterThanEqual", "equal", "notEqual", "and", "or", "not",
-  "Fn", "If", "Loop"
+  "Fn", "If", "Loop",
+  // r187 parity (s12)
+  ...TSL_MATH_NAMES
 ] as const;
 
 const tslCore = {
@@ -167,6 +170,7 @@ const tslCore = {
   Fn,
   If,
   Loop,
+  ...tslMath,
   /** `tsl.compile(options)`: the generated GLSL and WGSL, uniform list and `material.custom` spec for a node material. */
   compile: compileTslMaterial,
   /** `tsl.evaluate(node, context)`: CPU reference evaluation of a graph (same op semantics as constant folding). */

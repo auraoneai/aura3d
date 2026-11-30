@@ -209,6 +209,52 @@ const CASES: Record<string, () => Record<string, Shot>> = {
       ["int", tsl.vec3(tsl.float(tsl.int(v().mul(4))).div(4), tsl.float(tsl.int(v().mul(4)).mul(2)).div(8), tsl.float(tsl.add(tsl.int(v().mul(3)), 1)).div(4))]
     ])
   }),
+  /** The math functions added in this step, one band each, every one checked against its CPU value. */
+  mathFunctions: () => ({
+    trig: bands([
+      ["asin/acos/atan", tsl.vec3(tsl.asin(v()).div(tsl.HALF_PI), tsl.acos(v()).div(tsl.PI), tsl.atan(v().mul(2)).div(tsl.HALF_PI))],
+      ["atan(y,x)", tsl.vec3(tsl.atan(v(), 0.5).div(2), tsl.atan(v().sub(0.5), -0.25).div(tsl.TWO_PI).add(0.5), tsl.degrees(v()).div(60))],
+      ["sinh/cosh/tanh", tsl.vec3(tsl.sinh(v()).div(1.2), tsl.cosh(v()).sub(1), tsl.tanh(v().mul(2)))],
+      ["asinh/acosh/atanh", tsl.vec3(tsl.asinh(v()), tsl.acosh(v().add(1)).div(1.4), tsl.atanh(v().mul(0.9)).div(1.5))],
+      ["exp2/log2/isqrt", tsl.vec3(tsl.exp2(v()).sub(1), tsl.log2(v().add(1)), tsl.inverseSqrt(v().add(1)))]
+    ]),
+    rounding: bands([
+      ["trunc/round/radians", tsl.vec3(tsl.trunc(v().mul(4)).div(4), tsl.round(v().mul(4)).div(4), tsl.sin(tsl.radians(v().mul(90))))],
+      // 0.5, 1.5 and 2.5 are exact ties: all must go to the even neighbour (0, 2, 2).
+      ["round ties", tsl.vec3(tsl.round(tsl.float(0.5)).add(0.25), tsl.round(tsl.floor(v().mul(2)).add(1.5)).div(4), tsl.round(tsl.float(2.5)).div(4))],
+      ["cbrt/pow2/pow3", tsl.vec3(tsl.cbrt(v().sub(0.5)).mul(0.5).add(0.5), tsl.pow2(v().sub(1)), tsl.pow3(v().sub(1)).add(1))],
+      ["pow4/recip/lenSq", tsl.vec3(tsl.pow4(v().sub(1)), tsl.reciprocal(v().add(1)), tsl.lengthSq(tsl.vec2(v(), 0.3)))],
+      ["diff/element", tsl.vec3(tsl.difference(v(), 0.5), tsl.mixElement(v(), 0.2, 0.9), tsl.smoothstepElement(v(), 0.1, 0.9).mul(tsl.stepElement(v(), 0.3)))]
+    ]),
+    vectors: bands([
+      ["reflect", tsl.reflect(tsl.vec3(v(), -0.5, 0.25), tsl.vec3(0, 1, 0))],
+      ["refract", tsl.refract(tsl.normalize(tsl.vec3(v(), -1, 0)), tsl.vec3(0, 1, 0), 0.7).mul(0.5).add(0.5)],
+      // For eta 1.5 the critical angle has tangent 0.894, reached at v = 0.894 / 1.45 = 0.617: the samples at v = 0.2
+      // and 0.45 refract, the one at 0.8 is past it (total internal reflection) and gets the zero vector.
+      ["refract TIR", tsl.refract(tsl.normalize(tsl.vec3(v().mul(1.45), -1, 0)), tsl.vec3(0, 1, 0), 1.5).mul(0.5).add(0.5)],
+      ["faceForward", tsl.faceForward(tsl.vec3(0.2, 0.6, 1), tsl.vec3(0, 0, v().sub(0.5)), tsl.vec3(0, 0, 1)).mul(0.5).add(0.5)],
+      ["xor/equals", tsl.vec3(
+        tsl.select(tsl.xor(tsl.greaterThan(v(), 0.3), tsl.greaterThan(v(), 0.6)), 1, 0.2),
+        tsl.select(tsl.equals(tsl.floor(tsl.vec2(v().mul(2), v().mul(4))), tsl.vec2(1, 3)), 0.9, 0.1),
+        tsl.select(tsl.equals(tsl.floor(v().mul(2)), 0), 0.7, 0.3))]
+    ]),
+    integers: bands([
+      ["and/xor/shl", tsl.vec3(
+        tsl.float(tsl.bitAnd(tsl.int(v().mul(8)), 1)),
+        tsl.float(tsl.bitXor(tsl.int(v().mul(8)), 5)).div(8),
+        tsl.float(tsl.shiftLeft(1, tsl.int(v().mul(4)))).div(8))],
+      ["or/not/shr", tsl.vec3(
+        tsl.float(tsl.bitOr(tsl.int(v().mul(8)), 8)).div(16),
+        tsl.float(tsl.bitAnd(tsl.bitNot(tsl.int(v().mul(8))), 7)).div(8),
+        tsl.float(tsl.shiftRight(tsl.int(v().mul(16)), 1)).div(8))],
+      ["hash", tsl.vec3(tsl.hash(tsl.floor(v().mul(8))), tsl.hash(tsl.floor(v().mul(8)).add(100)), tsl.hash(tsl.floor(v().mul(8)).mul(-0.5)))],
+      ["noise", tsl.vec3(tsl.noise(v().mul(3)), tsl.noise(uv().mul(3)), tsl.noise(tsl.vec3(uv().mul(3), 0.5)))]
+    ]),
+    // Derivatives have no CPU value: the spec checks them against the quad's known size in pixels.
+    derivatives: { options: { colorNode: tsl.vec3(tsl.dFdx(u()).mul(50), tsl.dFdy(v()).mul(50), tsl.fwidth(u().add(v())).mul(25)) } },
+    // Value noise over a larger area, compared between the back ends.
+    noiseField: { options: { colorNode: tsl.vec3(tsl.noise(uv().mul(12)), tsl.noise(tsl.vec3(uv().mul(6), 3.5)), tsl.hash(tsl.floor(u().mul(16)).add(tsl.floor(v().mul(16)).mul(16)))) } }
+  }),
   /** Position, normal and camera accessors that existed before this step. */
   subsetAccessors: () => {
     const node = tsl.vec3(

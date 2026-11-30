@@ -26,6 +26,7 @@ import {
   type TslStatement,
   type TslType
 } from "./ir.js";
+import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 
 /** The varyings a fragment stage can read, in the order both emitters assign them. */
 export type TslVaryingKey = "positionLocal" | "positionWorld" | "normalLocal" | "normalWorld" | "uv";
@@ -65,6 +66,8 @@ const VARYING: Readonly<Record<TslVaryingKey, { readonly name: string; readonly 
   uv: { name: "vTslUv", type: "vec2" }
 };
 const BINDINGS_MARKER = "/* @aura3d-bindings */";
+const BIT_INFIX: Partial<Record<TslOpName, string>> = { bitAnd: "&", bitOr: "|", bitXor: "^" };
+const DERIVATIVES: ReadonlySet<TslOpName> = new Set(["dFdx", "dFdy", "fwidth"]);
 
 /** The name `material.custom` gives an authored uniform in the generated bind group. */
 const lowered = (name: string): string => (name.startsWith("u_") ? name : `u_${name}`);
@@ -98,6 +101,8 @@ class WgslStage {
   readonly varyings = new Set<TslVaryingKey>();
   /** Vertex stage: the attributes its expressions read. */
   readonly attributes = new Set<"normal" | "uv">();
+  /** Shader functions this stage calls (declared at module scope). */
+  readonly helpers = new Set<TslHelperName>();
 
   constructor(private readonly registry: TslWgslUniformRegistry, private readonly stage: "vertex" | "fragment") {}
 
@@ -219,7 +224,25 @@ class WgslStage {
       }
       return `(${sides[0]} ${infix} ${sides[1]})`;
     }
+    const bit = BIT_INFIX[name];
+    if (bit) return `(${this.expr(args[0]!)} ${bit} ${this.expr(args[1]!)})`;
+    if (DERIVATIVES.has(name)) {
+      if (this.stage === "vertex") tslError("invalid-tsl-graph", `${name}() is a screen-space derivative and is only valid in the fragment stage`);
+      if (this.depth > 1) tslError("invalid-tsl-graph", `${name}() cannot be evaluated inside an If or Loop body (WGSL requires derivatives in uniform control flow)`);
+    }
     switch (name) {
+      // A shift count is unsigned in WGSL.
+      case "shiftLeft": return `(${this.expr(args[0]!)} << u32(${this.expr(args[1]!)}))`;
+      case "shiftRight": return `(${this.expr(args[0]!)} >> u32(${this.expr(args[1]!)}))`;
+      case "bitNot": return `(~${atom(this.expr(args[0]!))})`;
+      case "hash":
+        this.helpers.add("hash");
+        return `tslHash(${to(0, "float")})`;
+      case "refract": return `refract(${this.expr(args[0]!)}, ${this.expr(args[1]!)}, ${to(2, "float")})`;
+      case "dFdx": return `dpdx(${to(0)})`;
+      // The WebGPU framebuffer's y axis points down and GLSL's window y points up: the sign is flipped so `dFdy`
+      // means "per pixel upward on screen" on both back ends.
+      case "dFdy": return `(-dpdy(${to(0)}))`;
       case "not": return `(!${atom(this.expr(args[0]!))})`;
       case "negate": return `(-${atom(this.expr(args[0]!))})`;
       case "oneMinus": return `(1.0 - ${atom(to(0))})`;
@@ -340,6 +363,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
   const fragment = [
     BINDINGS_MARKER,
     ...(needsVertex ? varyingStruct : []),
+    ...tslHelperDeclarations(fe.helpers, "wgsl"),
     `@fragment fn fs_main(${needsVertex ? "input: TslVaryings" : ""}) -> @location(0) vec4<f32> {`,
     ...fe.body,
     "}"
@@ -372,6 +396,7 @@ export function emitTslWgsl(input: TslWgslInput): TslWgslStages {
     BINDINGS_MARKER,
     "override a3dZeroToOneProjection: bool = false;",
     ...varyingStruct,
+    ...tslHelperDeclarations(ve.helpers, "wgsl"),
     `@vertex fn vs_main(${parameters.join(", ")}) -> TslVaryings {`,
     ...ve.body,
     "}"

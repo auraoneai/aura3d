@@ -84,7 +84,11 @@ export function evaluateTsl(node: TslNode, context: TslEvalContext = {}): TslVal
       case "const": return { type: n.type, value: d.value };
       case "builtin": return { type: n.type, value: builtin(d.name) };
       case "uniform": return { type: n.type, value: uniformValue(n, context.uniforms?.get(n)) };
-      case "op": return { type: n.type, value: evalOp(d.op, d.args.map(value), n.type) };
+      case "op":
+        if (d.op === "dFdx" || d.op === "dFdy" || d.op === "fwidth") {
+          return tslError("invalid-tsl-graph", `${d.op}() is a screen-space derivative: it depends on neighbouring pixels and has no value at a single evaluation point`);
+        }
+        return { type: n.type, value: evalOp(d.op, d.args.map(value), n.type) };
       case "swizzle": {
         const src = value(d.src).value;
         return { type: n.type, value: [...d.comps].map((c) => src[("xyzw").indexOf(c)]!) };
