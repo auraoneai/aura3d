@@ -37,4 +37,25 @@ export class Bone {
   localMatrix(): Mat4 {
     return composeMat4(this.translation, this.rotation, this.scale);
   }
+
+  /**
+   * A copy of this bone in its current pose that shares no data with it.
+   *
+   * @example
+   * import { Bone } from "@aura3d/engine/animation";
+   *
+   * const hand = new Bone({ name: "hand", parentIndex: 0, translation: [0, 1, 0] });
+   * const copy = hand.clone();
+   */
+  clone(): Bone {
+    return new Bone({
+      name: this.name,
+      parentIndex: this.parentIndex,
+      translation: [this.translation[0], this.translation[1], this.translation[2]],
+      rotation: [this.rotation[0], this.rotation[1], this.rotation[2], this.rotation[3]],
+      scale: [this.scale[0], this.scale[1], this.scale[2]],
+      inverseBindMatrix: [...this.inverseBindMatrix] as unknown as Mat4,
+      springChain: this.springChain
+    });
+  }
 }

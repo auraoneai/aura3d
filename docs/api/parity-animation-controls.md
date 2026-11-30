@@ -343,6 +343,62 @@ const { data, size } = skeleton.computeBoneTexture(); // palette as RGBA float t
 const twin = skeleton.clone();                // an independent copy in the same pose
 ```
 
+### Retarget a pose or a clip to another skeleton
+
+`retargetPose` copies a pose between skeletons with different proportions: each matched bone takes
+the source bone's orientation, so joint angles are kept, and the target keeps its own bone lengths.
+`retargetClip` does the same for every sample of a clip and returns a new clip for the target.
+
+```ts
+import { AnimationClip, Skeleton, retargetClip, retargetPose, poseSkeletonFromClip } from "@aura3d/animation";
+
+declare const soldier: Skeleton;                 // bones named "mixamorig:Hips", "mixamorig:LeftArm", ...
+declare const robot: Skeleton;                   // bones named "Hips", "LeftArm", ...
+declare const walk: AnimationClip;               // tracks "mixamorig:Hips.rotation", ...
+
+const options = {
+  getBoneName: (bone: { name: string }) => `mixamorig:${bone.name}`, // or names: { Hips: "mixamorig:Hips", ... }
+  hip: "mixamorig:Hips",                         // the source bone whose position is copied
+  scale: 0.01                                    // the soldier is in centimetres, the robot in metres
+};
+
+retargetPose(robot, soldier, options);           // the robot stands the way the soldier stands now
+const robotWalk = retargetClip(robot, soldier, walk, options); // tracks "Hips.translation", "Hips.rotation", ...
+poseSkeletonFromClip(robot, robotWalk, 0.4);     // put the robot in the clip's pose at 0.4 s
+```
+
+Other options: `hipInfluence` (per-axis factor on the hip position, `[1, 0, 1]` drops vertical
+motion), `hipPosition` (an offset), `preserveBonePositions: false` (copy the source's bone offsets
+too), `localOffsets` (an extra rotation per target bone, for rigs whose bones point along different
+axes at rest), and for clips `fps`, `trim: [start, end]` and `useFirstFramePosition`. A target bone
+without a match keeps its local transform and follows its parent.
+
+`retargetClip` samples the clip. By default it takes as many samples as the clip's densest track
+has keyframes, which puts them on the keyframes of an evenly keyed clip; the result is then exact
+between samples too. With an explicit `fps` that does not land on the keyframes the result is exact
+at its own samples and cuts the corner at each keyframe of the source.
+
+### Clone a skinned hierarchy
+
+`cloneSkinnedHierarchy` copies a hierarchy and gives every skinned node of the copy its own
+skeleton, so the copy can be posed without moving the original. Scene nodes are cloned with their
+own `clone()`; plain objects are copied. `parallelTraverse` visits a hierarchy and its copy together.
+
+```ts
+import { Skeleton, cloneSkinnedHierarchy, parallelTraverse } from "@aura3d/animation";
+
+const skeleton = new Skeleton([{ name: "root", parentIndex: -1 }, { name: "head", parentIndex: 0, translation: [0, 1, 0] }]);
+const character = { name: "character", children: [{ name: "body", skeleton }] };
+
+const twin = cloneSkinnedHierarchy(character);
+twin.children[0]!.skeleton.bones[1]!.translation = [0, 2, 0]; // the original's head stays at 1
+parallelTraverse(character, twin, (original, copy) => console.log(original.name, "->", copy.name));
+```
+
+The same four functions are grouped as `SkeletonUtils.clone`, `.retarget`, `.retargetClip` and
+`.parallelTraverse`. For characters loaded through `model(assets.x)`, `cloneSkinned` on
+`@aura3d/engine` remains the way to make independent copies that share GPU resources.
+
 ### Inverse kinematics on a skeleton
 
 `CcdIkSolver` turns the joints of a chain so that one bone (the effector) reaches a target. Each
