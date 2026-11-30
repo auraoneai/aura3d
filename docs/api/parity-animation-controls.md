@@ -448,6 +448,37 @@ stereoRenderer.render({ source: stereoItems, views: split.views(960, 540) });
 Later views are drawn over earlier ones where they overlap. In a declarative scene,
 `cameras.array({ cameras: [...] })` from `@aura3d/engine` does the same for scene cameras.
 
+### Cube camera
+
+`createCubeCamera` puts six cameras at one point, looking along the six axes with a 90 degree
+lens, and renders the scene into the faces of a cube texture. Use it as live surroundings for a
+reflective object.
+
+```ts
+import { createCubeCamera } from "@aura3d/rendering";
+
+declare const mirrorBall: RenderItem;
+
+const probe = createCubeCamera(stereoRenderer, { position: [0, 1, 0], resolution: 256, near: 0.1, far: 100 });
+
+probe.update(stereoItems);          // six renders; leave the reflecting object out of the list
+stereoRenderer.render({
+  renderItems: [mirrorBall, ...stereoItems],
+  environmentLighting: probe.environmentLighting,
+  cameraPolicy: "auto-frame"
+});
+
+probe.position = [2, 1, 0];         // move it, then update again
+probe.update(stereoItems);
+probe.texture;                      // the cube texture, six faces in the order +X -X +Y -Y +Z -Z
+probe.renderTargets;                // the six face targets
+probe.dispose();
+```
+
+`update` returns how many faces changed since the last capture, so a static scene can skip
+re-rendering its reflections. In a declarative scene, `cameras.cube({ name, resolution })` from
+`@aura3d/engine` with `envMap: { cubeCamera: name }` on a material does the same.
+
 ### Stereo pair
 
 `createStereoCamera` gives a left and a right eye camera that follow one main camera. Objects at

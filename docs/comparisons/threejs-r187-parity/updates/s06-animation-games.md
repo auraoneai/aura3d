@@ -175,3 +175,10 @@ declarative `cameras.stereo(...)` node is unchanged. `PerspectiveCamera` has a `
 fraction of the picture each fills, and `views(width, height)` gives the pixel views that
 `renderer.render({ source, views })` takes. The declarative `cameras.array(...)` node is unchanged.
 
+## Cube camera as an object
+
+`createCubeCamera(renderer, { position, resolution })` from `@aura3d/rendering` renders the
+surroundings into a cube texture on `update(items)` and exposes `texture`, `renderTargets` and
+`environmentLighting`. Before, this needed `CubeCameraReflectionCapture` plus a hand-written
+per-face render callback. The declarative `cameras.cube(...)` node is unchanged.
+
