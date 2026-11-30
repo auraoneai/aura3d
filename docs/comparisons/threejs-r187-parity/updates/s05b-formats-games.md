@@ -46,8 +46,11 @@ Two effects that follow:
 - `app.disposeAsync()` waits for these models to release their parsed asset, as it
   already did for an app with a `formatRegistry`.
 - With `worker: true`, a non-glTF model used to be rejected on the page before the
-  worker started. It now passes that check and the worker loads it. This worker path
-  was not tested in this step.
+  worker started. It now passes that check, and the worker mounts the scene through
+  the same renderer, so the model is loaded there. This path was not run in this step.
+  One known difference from the page: the worker's teardown does not wait for the
+  model's parsed asset to be released (the page's `disposeAsync()` does), so the
+  release finishes after the worker reports it is disposed.
 
 ## FBX models show their vertex colours
 
