@@ -217,9 +217,21 @@ describe("built-in model format registry", () => {
     // Installing again does not collide with what is already registered.
     expect(createBuiltinFormatRegistry({ registry: existing }).list()).toHaveLength(BUILTIN_MODEL_FORMATS.length + 1);
 
-    serve({ "/tri.stl": binarySTL() });
-    const tiny = createBuiltinFormatRegistry({ formats: ["stl"], limits: { maxFileBytes: 100 } });
-    await expect(tiny.load({ url: "https://assets.test/tri.stl" }, new LoadContext())).rejects.toThrow(/limit|exceed|bytes/i);
+    serve({ "/tri.stl": binarySTL(), "/tri.obj": OBJ, "/tri.ply": PLY, "/tri.fbx": FBX });
+    // The file limit applies to every format, including the ones whose parser takes it from the request.
+    const tiny = createBuiltinFormatRegistry({ limits: { maxFileBytes: 20 } });
+    for (const name of ["tri.stl", "tri.obj", "tri.ply", "tri.fbx"]) {
+      await expect(tiny.load({ url: `https://assets.test/${name}` }, new LoadContext()), name).rejects.toThrow(/limit|exceed|bytes|size/i);
+    }
+    // The same files load when the limit allows them.
+    const roomy = createBuiltinFormatRegistry({ limits: { maxFileBytes: 4096 } });
+    for (const name of ["tri.stl", "tri.obj", "tri.ply", "tri.fbx"]) {
+      const lease = await roomy.load<GLTFAsset>({ url: `https://assets.test/${name}` }, new LoadContext());
+      expect(summarize(lease.asset).vertices, name).toBe(3);
+      await lease.dispose();
+    }
+    // A lower limit on the request is kept; the registry limit does not raise it.
+    await expect(roomy.load({ url: "https://assets.test/tri.obj", maxBytes: 10 }, new LoadContext())).rejects.toThrow(/limit|exceed|bytes|size/i);
   });
 
   it("resolves and validates built-in formats from the data-only table", () => {
