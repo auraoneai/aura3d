@@ -16,6 +16,7 @@ import type { GLTFAsset } from "../../../packages/assets/src/GLTFLoader";
 import { LoadContext } from "../../../packages/assets/src/LoadContext";
 import { loadRenderableAsset } from "../../../packages/assets/src/loadRenderableAsset";
 import { NATIVE_FORMAT_CATALOG } from "../../../packages/assets/src/loaders/NativeFormatCatalog";
+import { CATALOG_SCENE_FIXTURES } from "../../fixtures/native-capabilities/catalog-scenes";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -142,6 +143,34 @@ describe("built-in model format registry", () => {
       await loaded.dispose!();
       expect(asset.disposed).toBe(true);
       expect(loaded.format?.disposed).toBe(true);
+    } finally { await loaded.dispose?.(); }
+  });
+
+  // The repository's catalog fixtures (SVG, VTK, COLLADA, USDA, VRML, LDraw), each one triangle.
+  it.each(CATALOG_SCENE_FIXTURES.map((fixture) => [fixture.format, fixture] as const))("loads the catalog %s fixture through the on-demand parser", async (_format, fixture) => {
+    const registry = createBuiltinFormatRegistry();
+    const lease = await registry.load<GLTFAsset>({ url: `data:${fixture.mediaType},${encodeURIComponent(fixture.source)}`, format: fixture.format }, new LoadContext(), { format: fixture.format });
+    try {
+      expect(lease.format).toBe(findBuiltinModelFormat(fixture.format)!.id);
+      expect(lease.gltfRenderable).toBe(true);
+      expect(summarize(lease.asset).vertices).toBeGreaterThanOrEqual(3);
+      expect(lease.asset.createScene().collectRenderables().length).toBeGreaterThan(0);
+    } finally { await lease.dispose(); }
+  });
+
+  // Point and toolpath formats that share the scientific parser module with VTK.
+  it.each([
+    ["xyz", "0 0 0\n1 0 0\n0 1 0\n", 3],
+    ["pcd", ["# .PCD v0.7", "VERSION 0.7", "FIELDS x y z", "SIZE 4 4 4", "TYPE F F F", "COUNT 1 1 1", "WIDTH 3", "HEIGHT 1", "VIEWPOINT 0 0 0 1 0 0 0", "POINTS 3", "DATA ascii", "0 0 0", "1 0 0", "0 1 0", ""].join("\n"), 3],
+    ["gcode", "G21\nG90\nG1 X0 Y0 Z0\nG1 X10 Y0 Z0\nG1 X10 Y10 Z0\n", 2]
+  ] as const)("loads %s through the on-demand parser", async (format, source, minimumVertices) => {
+    serve({ [`/part.${format}`]: source });
+    const loaded = await loadRenderableAsset(`https://assets.test/part.${format}`);
+    try {
+      expect(loaded.selectedFormat).toBe(format);
+      const asset = loaded.format!.asset as GLTFAsset;
+      expect(summarize(asset).vertices).toBeGreaterThanOrEqual(minimumVertices);
+      expect(asset.createScene().collectRenderables().length).toBeGreaterThan(0);
     } finally { await loaded.dispose?.(); }
   });
 
