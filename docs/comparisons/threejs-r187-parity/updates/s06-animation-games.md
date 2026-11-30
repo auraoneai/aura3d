@@ -116,3 +116,27 @@ the off-axis frustum had to be built by hand.
 
 A mixer created with `{ root }` lists every track that matches no node or property under that
 root in `mixer.snapshot().applyErrors`. Mixers without a `root` are unchanged.
+
+## Edit tracks and clips without rebuilding them
+
+`AnimationTrack` has `shift`, `scale`, `trim`, `optimize`, `setInterpolation`, `validate`, `clone`,
+`times` and `values`; `AnimationClip` has `optimize`, `validate`, `trim`, `resetDuration`, `clone`,
+`AnimationClip.findByName` and `AnimationClip.parse`. Each returns a new track or clip. Before, a
+retimed track had to be rebuilt from its keyframes.
+
+```ts
+// before
+const slower = new AnimationTrack({ target: track.target, valueType: track.valueType,
+  keyframes: track.keyframes.map(key => ({ ...key, time: key.time * 2 })) });
+
+// after
+const slower = track.scale(2);
+```
+
+## Ready-made clips and clips from morph targets
+
+`AnimationClipCreator` builds rotation, scale, pulse, shake, visibility and colour clips.
+`AnimationClip.createFromMorphTargetSequence` and `createClipsFromMorphTargetSequences` build
+flip-book clips from morph targets. `flattenJSON` turns a list of keyframe objects into the
+`times` and `values` arrays the track builders take.
+

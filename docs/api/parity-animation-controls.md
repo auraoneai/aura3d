@@ -153,6 +153,83 @@ const eased = track.sample(0.1, { start: "zero-slope", end: "zero-curvature" });
 
 Left unset, both flags leave sampling as it was.
 
+### Edit tracks and clips
+
+Tracks and clips are immutable: each edit returns a new one.
+
+```ts
+const track = NumberKeyframeTrack("door.angle", [0, 1, 2, 3], [0, 0, 0, 90]);
+
+track.times;                       // [0, 1, 2, 3]
+track.values;                      // [0, 0, 0, 90]
+track.shift(0.5);                  // every key 0.5 s later
+track.scale(2);                    // half speed; spline tangents are rescaled to keep the shape
+track.trim(1, 3);                  // keys from 1 s to 3 s
+track.optimize();                  // drops keys that do not change the curve: keys at 0, 2, 3
+track.setInterpolation("step");    // "step", "linear", "smooth", "cubicspline" or "bezier"
+track.getInterpolation();          // "linear"
+track.validate();                  // can this track be sampled?
+track.clone();
+
+const clip = new AnimationClip({ name: "open", duration: 5, tracks: [track] });
+clip.optimize();
+clip.validate();
+clip.resetDuration();              // duration becomes 3, the end of the last key
+clip.trim();                       // keep only keys inside the duration
+clip.clone();
+AnimationClip.findByName([clip], "open");
+AnimationClip.parse(clip.toJSON());
+```
+
+The same operations are exported as functions: `shiftTrack`, `scaleTrack`, `trimTrack`,
+`optimizeTrack`, `setTrackInterpolation`, `validateTrack`, `cloneTrack`, `findClipByName`,
+`optimizeClip`, `validateClip`, `resetClipDuration`, `trimClipTracks`, `cloneClip`.
+
+### Clips from morph targets
+
+A list of morph targets becomes a flip-book clip: each target fades up to 1 as the previous one
+fades out. Targets whose names end in a number are grouped into one clip per name.
+
+```ts
+import { AnimationClip } from "@aura3d/animation";
+
+const face = { name: "face", morphTargetDictionary: { open: 0, half: 1, shut: 2 }, morphTargetInfluences: [0, 0, 0] };
+const blink = AnimationClip.createFromMorphTargetSequence("blink", [{ name: "open" }, { name: "half" }, { name: "shut" }], 12);
+new AnimationMixer(undefined, { root: face }).clipAction(blink).play();
+
+// walk_001, walk_002, run_001, run_002 ... -> clips named "walk" and "run"
+const clips = AnimationClip.createClipsFromMorphTargetSequences(
+  [{ name: "walk_001" }, { name: "walk_002" }, { name: "run_001" }, { name: "run_002" }], 24);
+```
+
+### Ready-made clips
+
+```ts
+import { AnimationClipCreator } from "@aura3d/animation";
+
+const spin = AnimationClipCreator.createRotationAnimation(4, "y");        // one turn in 4 s
+const stretch = AnimationClipCreator.createScaleAxisAnimation(1, "y");    // 1 -> 2 along Y
+const pulse = AnimationClipCreator.createPulsationAnimation(2, 0.25);     // scale 1 <-> 1.25
+const shake = AnimationClipCreator.createShakeAnimation(1, [0.2, 0.1, 0]);
+const blinkOff = AnimationClipCreator.createVisibilityAnimation(0.5);
+const flash = AnimationClipCreator.createMaterialColorAnimation(2, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+```
+
+Each clip animates the object it is played on, so pass that object as the root:
+`mixer.clipAction(spin, propellerNode).play()`. A scene node from `@aura3d/scene` works as a root.
+
+### Keyframes from plain data
+
+```ts
+import { flattenJSON, VectorKeyframeTrack } from "@aura3d/animation";
+
+const keys = [{ time: 0, pos: [0, 0, 0] }, { time: 1, pos: [1, 2, 3] }];
+const times: number[] = [];
+const values: number[] = [];
+flattenJSON(keys, times, values, "pos");
+const moved = VectorKeyframeTrack("hand.position", times, values);
+```
+
 ### Stop, jump and release
 
 ```ts
