@@ -213,8 +213,9 @@ describe("averagedSlopeInterpolant", () => {
     //   t = 1.5 (p = 0.25): 0.84375 * 2 + 0.140625 * 2 * 1.25 + 0.15625 * 3 = 2.5078125
     //   t = 2   (p = 0.5):  0.5 * 2 + 0.125 * 2 * 1.25 + 0.5 * 3            = 2.8125
     //   t = 2.5 (p = 0.75): 0.15625 * 2 + 0.046875 * 2 * 1.25 + 0.84375 * 3 = 2.9609375
-    // three.js 0.187.0 prints 2.484375, 2.75 and 2.890625 for ZeroSlopeEnding at the end: its end
-    // slope there is half the chord slope (0.25), not 0. The flat end is the documented meaning.
+    // three.js 0.187.0 prints 2.484375, 2.75 and 2.890625 for ZeroSlopeEnding at the end. Its slope
+    // measured there by finite difference is 0.25, half the slope of the last straight line, and
+    // 0 at the start. The flat end is the documented meaning, so the two differ on the last segment.
     const track = keys().withInterpolant(averagedSlopeInterpolant({ start: "zero-slope", end: "zero-slope" }));
     expect(track.sample(1.5)).toBeCloseTo(2.5078125, 12);
     expect(track.sample(2)).toBeCloseTo(2.8125, 12);
