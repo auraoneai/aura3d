@@ -89,6 +89,11 @@ function texture(handle: unknown, uvNode?: TslInput, options: { readonly name?: 
   return new TslNode("vec4", { k: "texture", sampler, uv });
 }
 
+/** `uv(index?)`: the first (0) or second (1) UV set. Delegates to `tslUv`; kept as its own function so `tsl.uv` keeps its 5.7 declaration. */
+function uvNode(index = 0): TslNode {
+  return tslUv(index);
+}
+
 function float(value: TslInput): TslNode {
   const node = toNode(value);
   if (node.type === "float") return node;
@@ -149,7 +154,7 @@ const tslCore = {
    *
    * material.node({ colorNode: tsl.vec3(tsl.uv(), tsl.uv(1).x) });
    */
-  uv: tslUv,
+  uv: uvNode,
   uniform,
   uniformArray,
   texture,

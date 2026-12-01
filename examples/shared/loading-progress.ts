@@ -80,3 +80,30 @@ export function createLoadingProgress(options: LoadingProgressOptions = {}): Loa
     }
   };
 }
+
+/** The part of `app.loading` (5.8.0 app loading manager) that `followAppLoading` reads. */
+export interface AppLoadingLike {
+  readonly itemsLoaded: number;
+  readonly itemsTotal: number;
+  readonly itemsFailed: number;
+  subscribe(handlers: {
+    onStart?: (url: string, itemsLoaded: number, itemsTotal: number) => void;
+    onProgress?: (url: string, itemsLoaded: number, itemsTotal: number) => void;
+    onError?: (url: string, message: string) => void;
+  }): () => void;
+}
+
+/**
+ * Moves `progress` from `from` to `to` as the app's scene models finish loading (`app.loading`, 5.8.0), so the bar
+ * follows the real model loads instead of holding one value while `app.ready()` is pending. Failed items count as
+ * settled. Returns a stop function; a missing `appLoading` (worker renderer) is a no-op.
+ */
+export function followAppLoading(progress: LoadingProgress, appLoading: AppLoadingLike | undefined, from: number, to: number): () => void {
+  if (!appLoading) return () => undefined;
+  const update = (): void => {
+    const total = appLoading.itemsTotal;
+    if (total > 0) progress.set(from + (to - from) * Math.min(1, (appLoading.itemsLoaded + appLoading.itemsFailed) / total));
+  };
+  update();
+  return appLoading.subscribe({ onStart: update, onProgress: update, onError: update });
+}

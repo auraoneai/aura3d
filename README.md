@@ -7,7 +7,7 @@
 
 **Aura3D is a TypeScript 3D engine for browser games and interactive 3D apps, with its own WebGPU renderer and WebGL2 fallback.** It is a three.js alternative that ships the whole engine around the renderer: typed and licensed assets, AI-generated 3D models and motion, lighting looks, a game kit, physics, worker rendering and deploy checks, in one package with one typed API.
 
-Built for agent-written browser 3D; people who write it by hand use the same API. MIT licensed.
+Built for agent-written browser 3D; people who write it by hand use the same API. It tracks three.js 0.187.0 (r187) with a public, row-by-row [parity matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity): 798 capabilities, each marked equivalent, weaker, missing or not applicable. MIT licensed.
 
 [![Apex Overdrive, a browser racing game built with Aura3D](https://raw.githubusercontent.com/auraoneai/aura3d/main/evidence/apex-overdrive/screens/final/1280-05-boost.jpg)](https://aura3d.auraone.ai/apps/showcase-roadster-rush/)
 
@@ -61,11 +61,14 @@ three.js is a rendering library: you assemble loaders, controls, post-processing
 | Shipping | Your own checks | `check-deploy` fails the build on missing hashed assets; `--browser` loads every route headless |
 | An AI coding agent | General web knowledge | `llms.txt`, agent skills and recipes in every new project; `aura3d info`, `validate` and `render` |
 | Existing three.js code | | `aura3d migrate three` writes a port worklist; `aura3d import-three` brings a scene across as an editable Aura3D scene |
+| A capability checklist | Read the docs and the examples | A [row-by-row matrix](https://github.com/auraoneai/aura3d/tree/main/docs/comparisons/threejs-r187-parity) against three.js 0.187.0: 301 of 798 capabilities equivalent, 364 weaker, 86 missing, 47 not applicable |
 
 **Measured, not claimed:**
 
 - **Less code.** In the five-scene benchmark, Aura3D scene code is shorter in 4 of 5 scenes (PBR viewer 24 vs 49 lines, forest 49 vs 71, skinned character 45 vs 62, game loop 61 vs 82), with 1 import module instead of up to 8 ([results](https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md)).
 - **Agents write it well.** The same AI model built the same eight scenes three times with each engine (measured on Aura3D 5.5.1 against three.js 0.185.1). The Aura3D apps came out 17% shorter (median 270 lines against 326), passed the same functional checks, and a blind visual judge picked the Aura3D frame in 13 of 24 pairs ([results](https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS-agent-authoring-c1-5.5.1.md)).
+- **Frame cost.** A plain scene draws on a direct path: one cube went from 2 draws and 1 blit to 1 draw, and from 210 to 49 GL calls per frame (software WebGL2, SwiftShader; not measured on a real GPU). The `tools/bench-vs-threejs` harness is pinned to three 0.187.0, and its interim run put one cube at 3.4 ms per frame against 21.9 ms before, with the other five scenes unchanged ([results](https://github.com/auraoneai/aura3d/tree/main/tools/bench-vs-threejs/results)).
+- **Honest parity.** Each row of the matrix became `equivalent` only with a source reference and a test; 364 rows are still `weaker` and 86 `missing`, and the matrix says which.
 - **35 playable games** run on it; the original 31 run on WebGPU by default with WebGL2 fallback and worker rendering ([showcase](https://aura3d.auraone.ai/apps/showcase-index/)).
 
 Full comparison with sources: [`docs/aura3d-vs-threejs.md`](https://github.com/auraoneai/aura3d/blob/main/docs/aura3d-vs-threejs.md). Porting a three.js project: [`docs/migration/from-threejs.md`](https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md).
@@ -73,18 +76,25 @@ Full comparison with sources: [`docs/aura3d-vs-threejs.md`](https://github.com/a
 ## What's in the engine
 
 **Rendering and look**
-- Its own WebGPU and WebGL2 renderer: PBR materials (`material.clearcoatPaint`, glass, metal and more), image-based lighting, shadows, instancing with wind sway, and 28+ `effects.*` post and VFX builders.
+- Its own WebGPU and WebGL2 renderer: PBR materials (`material.clearcoatPaint`, glass, metal and more), classic `material.basic`, `lambert` and `phong`, image-based lighting, shadows, instancing with wind sway, and 28+ `effects.*` post and VFX builders.
+- Per-material render state (`depthFunc`, `polygonOffset`, `colorWrite`, `stencil`, `blendEquation`, `side`, `flatShading`) for decals, x-ray overlays, portals and masks.
+- Several shadow-casting point lights, each with its own shadow map, and contact-hardening sun shadows.
+- A composable post-processing pass chain with ready-made passes, multiple render targets, and custom GLSL passes that also run on WebGPU.
+- TSL node materials lowered to WGSL for WebGPU, and a PMREM generator for environments.
+- A direct render path for plain scenes, and `disposeAsync()` that waits for the GPU to release textures.
 - `sky.gradient(...)` paints a stylised game sky; `sky`, `water` and `weather` are scene nodes.
 - Key-light shadows with adjustable softness and a fixed shadow box (`shadow: { softness, fit }`) for arenas and tracks.
 - Transparent canvas output, so a scene can sit on top of a web page.
 - `RuntimeQualityGovernor` steps resolution, post, shadows and particles up and down at runtime, across desktop and mobile GPUs.
 
 **Assets**
+- Models in glTF and in OBJ, FBX, USD, COLLADA, 3MF, PLY, STL, VOX and more than a dozen other formats load with no registry; HDR textures and environments, cube textures, Meshopt and glTF UV sets 2 and 3 are built in, and a scene can be exported.
 - `assets search`, `resolve`, `add`, `convert`, `normalize`, `slim`, `optimize` and `validate`, plus PNG thumbnails. In production a model needs a same-origin URL, a sha256 and provenance, or it draws nothing.
 - `assets generate` makes rigged or static GLBs on fal.ai, with a `--dry-run` cost check and a spend ledger; `assets inspect --pbr` reports metalness, roughness and normal-map statistics per material.
 
 **Animation and characters**
-- Animation controller with clips, state machines, layers, root motion, retargeting and two-bone IK.
+- Animation controller with clips, state machines, layers, root motion, retargeting, two-bone and CCD IK, action fades and cross-fades, additive blending, clip editing and morph target influences.
+- Camera controls on a shared `Controls` base (orbit, first-person, fly, pointer lock), plus stereo, array, cube and portal cameras.
 - `animation generate` turns text into a motion clip; `animation import` retargets BVH, FBX, glTF or HY-Motion clips onto your rig and checks them for limb flips and frozen T-poses.
 - `createHumanoidAnimator` plays those clips with cross-fades, and its distance-driven timing keeps planted feet from sliding.
 

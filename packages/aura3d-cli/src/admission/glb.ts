@@ -16,6 +16,7 @@ interface GltfAccessorLike {
 }
 
 interface GltfTextureInfoLike {
+  readonly index?: number;
   readonly extensions?: Readonly<Record<string, unknown>>;
 }
 

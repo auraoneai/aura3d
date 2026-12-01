@@ -87,7 +87,14 @@ const targets: readonly BundleTarget[] = [
     // narrow lazy facades (engine/src/agent-api/lazy/*, -205 KB), dispatching the WebGPU scalar-volume
     // pass through a registration slot (-15 KB) and marking seven pure packages sideEffects:false (-6 KB).
     // Measured 1,868,919 B gzip + 10%, rounded up to the next 1 KB. See docs/project/status/known-limits.md.
-    budget: 2_056_000,
+    // Re-baselined 2026-11-30 for 5.8.0 (measured in the 5.8.0 ACR pass): 2,133,681 B gzip against 2,016,772 B at 5.7.2
+    // (+5.8%), set at measured + 3%, rounded up to the next 1 KB. The growth is three.js r187 parity feature code on the
+    // critical path of ".": classic material builders (material.basic/lambert/phong), the ready-made post passes and pass
+    // chain, the TSL node-material WGSL emitter, the XR input rig, animation property binding and the larger rendering core
+    // (named vertex attributes, standard-PBR slots, texture format info). Not yet explained: three non-glTF loader modules
+    // (OBJ, 3MF, PLY/STL, about 65 KB minified) are placed in a critical chunk although their parsers are dynamic imports;
+    // see docs/project/status/known-limits.md. 5.7.2 headroom was 2%; do not raise this again without a per-module delta.
+    budget: 2_198_000,
     external: ["react"]
   },
   {
@@ -131,7 +138,10 @@ const targets: readonly BundleTarget[] = [
     id: "presets-effects",
     label: "cinematic presets/effects helpers",
     entryPoint: "packages/rendering/src/cinematic/index.ts",
-    budget: 45_000,
+    // Re-baselined 2026-11-30 for 5.8.0: 53,162 B gzip against 41,632 B at 5.7.2 (+27.7%), set at measured + 3%. The
+    // entry reaches Geometry, PBRMaterial and Texture, which gained named vertex attributes (GeometryOps 13.8 KB and
+    // GeometryAttribute 10.3 KB minified), standard-PBR light/alpha/displacement slots (5 KB) and texture format info (3.4 KB).
+    budget: 55_000,
     external: []
   },
   {
@@ -143,7 +153,9 @@ const targets: readonly BundleTarget[] = [
     // by camera/rigs/orbit.ts via the "@aura3d/input" barrel) as lane code.
     // Measured 17,225 gzip / 57,350 js on 2026-11-02; budget = measured
     // rounded up to the next 512 B.
-    budget: 17_408,
+    // Re-baselined 2026-11-30 for 5.8.0: 17,452 B gzip against 17,235 B at 5.7.2 (+182 B in the XR session controller and
+    // haptics), rounded up to the next 512 B.
+    budget: 17_920,
     external: ["@aura3d/math", "@aura3d/scene"]
   },
   {
@@ -182,7 +194,9 @@ const targets: readonly BundleTarget[] = [
     // (BUNDLE_SIZES.md 2026-10-22: 1.14 MB); recovered the 5.0 growth by the same fixes as core-agent-api
     // (bitmapAsset barrel edge, lazy facades, scalar-volume slot, pure-package sideEffects).
     // Measured 1,632,392 B gzip + 10%, rounded up to the next 1 KB. See docs/project/status/known-limits.md.
-    budget: 1_796_000,
+    // Re-baselined 2026-11-30 for 5.8.0: 1,852,585 B gzip against 1,770,454 B at 5.7.2 (+4.6%), measured + 3% rounded up to
+    // the next 1 KB; same r187 parity growth as core-agent-api.
+    budget: 1_909_000,
     external: ["react"]
   },
   {
@@ -200,7 +214,9 @@ const targets: readonly BundleTarget[] = [
     // (BUNDLE_SIZES.md 2026-10-22: 1.14 MB); recovered the 5.0 growth by the same fixes as core-agent-api
     // (bitmapAsset barrel edge, lazy facades, scalar-volume slot, pure-package sideEffects).
     // Measured 1,639,097 B gzip + 10%, rounded up to the next 1 KB. See docs/project/status/known-limits.md.
-    budget: 1_804_000,
+    // Re-baselined 2026-11-30 for 5.8.0: 1,882,483 B gzip against 1,777,187 B at 5.7.2 (+5.9%), measured + 3% rounded up to
+    // the next 1 KB; same r187 parity growth as core-agent-api.
+    budget: 1_939_000,
     external: ["react"]
   },
   {
@@ -217,7 +233,9 @@ const targets: readonly BundleTarget[] = [
     // (BUNDLE_SIZES.md 2026-10-22: 1.14 MB); recovered the 5.0 growth by the same fixes as core-agent-api
     // (bitmapAsset barrel edge, lazy facades, scalar-volume slot, pure-package sideEffects).
     // Measured 1,735,649 B gzip + 10%, rounded up to the next 1 KB. See docs/project/status/known-limits.md.
-    budget: 1_910_000,
+    // Re-baselined 2026-11-30 for 5.8.0: 1,963,564 B gzip against 1,879,039 B at 5.7.2 (+4.5%), measured + 3% rounded up to
+    // the next 1 KB; same r187 parity growth as core-agent-api.
+    budget: 2_023_000,
     external: ["react"]
   }
 ];

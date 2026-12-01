@@ -38,6 +38,12 @@ function observe(row: OptionCoverageRow, value: unknown): unknown {
       case "nodeMaterial.depthTest": return compiled.renderState.depthTest;
       case "nodeMaterial.cullMode": return compiled.renderState.cullMode;
       case "nodeMaterial.customDepthProgram": return compiled.customDepthShaderKey !== undefined;
+      case "nodeMaterial.depthFunc": return compiled.renderState.depthCompareV2;
+      case "nodeMaterial.polygonOffset": return compiled.renderState.polygonOffset;
+      case "nodeMaterial.colorWrite": return compiled.renderState.colorWrite;
+      case "nodeMaterial.stencil": return compiled.renderState.stencil;
+      case "nodeMaterial.blendEquation": return compiled.renderState.blendMode;
+      case "nodeMaterial.shadowSide": return compiled.renderState.shadowCullMode;
       default: throw new Error(`No node material consumer for ${row.observation}`);
     }
   } finally {
@@ -50,8 +56,8 @@ describe("material.node option probes", () => {
 
   it("covers every option of material.node once", () => {
     const fields = NODE_MATERIAL_OPTION_ROWS.map((candidate) => candidate.field).sort();
-    expect(fields).toEqual(["alphaTest", "backend", "blending", "castShadow", "colorNode", "defines", "depthTest", "depthWrite", "emissiveNode", "fog", "metalnessNode",
-      "normalNode", "opacityNode", "positionNode", "roughnessNode", "side", "transparent"]);
+    expect(fields).toEqual(["alphaTest", "backend", "blendEquation", "blending", "castShadow", "colorNode", "colorWrite", "defines", "depthFunc", "depthTest", "depthWrite",
+      "emissiveNode", "fog", "metalnessNode", "normalNode", "opacityNode", "polygonOffset", "positionNode", "roughnessNode", "shadowSide", "side", "stencil", "transparent"]);
     expect(NODE_MATERIAL_OPTION_ROWS.every((candidate) => candidate.builder === "material.node" && candidate.disposition === "runtime")).toBe(true);
   });
 

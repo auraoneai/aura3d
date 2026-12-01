@@ -21,7 +21,7 @@ const codeOf = (fn: () => unknown): string | undefined => {
 };
 const sources = (options: Parameters<typeof tsl.compile>[0]): { glslVertex: string; glsl: string; wgslVertex: string; wgsl: string } => {
   const result = tsl.compile(options);
-  return { glslVertex: result.vertex, glsl: result.fragment, wgslVertex: result.wgsl.vertex, wgsl: result.wgsl.fragment };
+  return { glslVertex: result.vertex, glsl: result.fragment, wgslVertex: result.wgsl!.vertex, wgsl: result.wgsl!.fragment };
 };
 
 /** A model moved to (5, -2, 1) and scaled by (2, 3, 4); a camera at (0, 0, 4) looking down -z. Column-major. */

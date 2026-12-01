@@ -1,7 +1,7 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { failureLines, reactPeerMajors } from "../../../tools/public-api-contract/index.js";
-import { createDeclarationClosureBudget, createDeclarationClosureCache, declarationClosure } from "../../../tools/public-surface-diff/index.js";
+import { closureDeclarations, createAttributionNodeCache, createDeclarationClosureBudget, createDeclarationClosureCache, declarationClosure } from "../../../tools/public-surface-diff/index.js";
 import { createRuntimeExportAnalyzer } from "../../../tools/public-surface-diff/runtime-exports.js";
 import type { PackedPackage } from "../../../tools/public-surface-diff/prepare-baseline.js";
 
@@ -58,6 +58,67 @@ describe("declaration closure bounds", () => {
     const budget = createDeclarationClosureBudget(3);
     expect(declarationClosure(a.checker, a.root, budget)).toBe(declarationClosure(b.checker, b.root, budget));
     expect(declarationClosure(a.checker, a.root, budget)).not.toBe(declarationClosure(c.checker, c.root, budget));
+  });
+});
+
+/** Many exported roots that all reach one shared chain, in a file under `<temp>/after/` as the attributed closure expects. */
+function fan(roots: number, shared: number): { checker: ts.TypeChecker; roots: ts.Symbol[] } {
+  const name = "/virtual/after/fan.d.ts";
+  const lines = [
+    ...Array.from({ length: roots }, (_, index) => `export type R${index} = S0 | { readonly tag${index}: string };`),
+    ...Array.from({ length: shared }, (_, index) => index === shared - 1 ? `export type S${index} = string;` : `export type S${index} = S${index + 1};`)
+  ];
+  const text = lines.join("\n");
+  const options: ts.CompilerOptions = { noLib: true, noEmit: true, target: ts.ScriptTarget.ES2022 };
+  const host = ts.createCompilerHost(options);
+  const readFile = host.readFile.bind(host), fileExists = host.fileExists.bind(host), getSourceFile = host.getSourceFile.bind(host);
+  host.fileExists = (path) => path === name || fileExists(path);
+  host.readFile = (path) => path === name ? text : readFile(path);
+  host.getSourceFile = (path, languageVersion, onError, shouldCreate) =>
+    path === name ? ts.createSourceFile(path, text, languageVersion, true) : getSourceFile(path, languageVersion, onError, shouldCreate);
+  const program = ts.createProgram([name], options, host);
+  const checker = program.getTypeChecker();
+  const exports = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(name)!)!);
+  return { checker, roots: exports.filter((symbol) => /^R\d+$/.test(symbol.name)) };
+}
+
+describe("attributed declaration closures", () => {
+  it("walks a shared type graph once however many changed exports reach it", () => {
+    const { checker, roots } = fan(300, 500);
+    expect(roots).toHaveLength(300);
+    const budget = createDeclarationClosureBudget(1, { perEntrypoint: 10_000, globalPerEntrypoint: 2_000 });
+    const nodes = createAttributionNodeCache();
+    const sizes = roots.map((root) => closureDeclarations(checker, root, "/virtual", budget, "pkg#R", nodes).size);
+    // 300 roots x about 500 shared symbols is 150,000 graph steps, far above the 2,000 limit; only unique symbols spend it:
+    // each root, its own `tag` member and type literal, and the 500 shared links.
+    expect(budget.spent).toBeLessThanOrEqual(300 * 3 + 500 + 5);
+    expect(budget.spent).toBeLessThan(2_000);
+    expect(new Set(sizes).size).toBe(1);
+    expect(sizes[0]).toBeGreaterThan(500);
+  });
+
+  it("returns the same declarations with a shared cache as with a fresh one", () => {
+    const { checker, roots } = fan(5, 20);
+    const budget = createDeclarationClosureBudget(1);
+    const shared = createAttributionNodeCache();
+    for (const root of roots) {
+      closureDeclarations(checker, root, "/virtual", budget, "warm", shared);
+      const withShared = closureDeclarations(checker, root, "/virtual", budget, "pkg#R", shared);
+      const fresh = closureDeclarations(checker, root, "/virtual", budget, "pkg#R");
+      expect([...withShared].map(([key, value]) => [key, value.texts])).toEqual([...fresh].map(([key, value]) => [key, value.texts]));
+    }
+  });
+
+  it("still fails hard when one closure exceeds the per-entrypoint cap", () => {
+    const { checker, roots } = fan(1, 80);
+    const budget = createDeclarationClosureBudget(1, { perEntrypoint: 50 });
+    expect(() => closureDeclarations(checker, roots[0]!, "/virtual", budget, "@aura3d/x#R0")).toThrow(/exceeds limit: @aura3d\/x#R0 reaches more than 50 symbols/);
+  });
+
+  it("fails hard above the global limit when the symbols walked are genuinely many", () => {
+    const { checker, roots } = fan(1, 80);
+    const budget = createDeclarationClosureBudget(1, { perEntrypoint: 1_000, globalPerEntrypoint: 30 });
+    expect(() => closureDeclarations(checker, roots[0]!, "/virtual", budget, "c#R0")).toThrow(/exceed the global limit of 30 symbols at c#R0/);
   });
 });
 

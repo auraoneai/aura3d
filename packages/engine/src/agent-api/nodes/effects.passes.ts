@@ -10,7 +10,7 @@
  */
 
 import type { AuraCustomPostPass } from "../../contracts/post.js";
-import { AuraRuntimeError } from "../compiler/errors.js";
+import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { colorToRgba } from "../colorUtils.js";
 import { createPostChain, validatedPostChainFields, type AuraPostChain, type AuraPostChainOptions } from "../post/postChain.js";
 import type { AuraColor, AuraTextureRef } from "./types.js";

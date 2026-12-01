@@ -49,7 +49,7 @@ describe("KTX2 transcode admission", () => {
     const count = 40; // pool default maxJobs is 32
     const settled: number[] = [];
     const pending = Array.from({ length: count }, (_, index) =>
-      decoder({ mimeType: "image/ktx2", data: bytes.buffer.slice(0) } as never, index, {} as never).then((decoded) => { settled.push(index); return decoded; }));
+      Promise.resolve(decoder({ mimeType: "image/ktx2", data: bytes.buffer.slice(0) } as never, index, {} as never)).then((decoded) => { settled.push(index); return decoded; }));
     const outcomes = Promise.allSettled(pending);
     await vi.waitFor(() => expect(transcodes(FakeWorker.instances[0]!).length).toBeGreaterThan(0));
     const worker = FakeWorker.instances[0]!;

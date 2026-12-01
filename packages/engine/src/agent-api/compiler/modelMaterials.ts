@@ -137,7 +137,9 @@ function lowerImportedModelMaterials(node: AuraModelNode, overrides: readonly Au
     };
   }
   // r187 parity (s04b): `opacity < 1` and the render-state options become load-time render-state overrides.
-  return [...lowered, ...modelRenderStateOverrides(material, overrides, `model(${node.name ?? node.asset.id})`)];
+  // The label only names the owner in render-state warnings; a node built from a bare `url` has no asset ref.
+  const owner = node.name ?? (node.asset as { readonly id?: string } | undefined)?.id ?? (node as unknown as { readonly url?: string }).url ?? "model";
+  return [...lowered, ...modelRenderStateOverrides(material, overrides, `model(${owner})`)];
 }
 
 function customModelMaterialFactory(materialSpec: AuraMaterialSpec, name: string, slot: boolean) {

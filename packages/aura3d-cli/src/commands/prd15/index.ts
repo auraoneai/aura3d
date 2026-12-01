@@ -10,11 +10,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { registerCliCommand, registerCodemod, codemodFor } from "../../contracts/commands.js";
 import { createRendererImportsCodemod } from "../../codemods/renderer-imports.js";
 import { createRendererModeCodemod } from "../../codemods/renderer-mode.js";
+import { createConeRadiusCodemod } from "../../codemods/cone-radius.js";
 import { createLeanImportsCodemod } from "../../codemods/lean-imports.js";
 import { createDevtoolsImportsCodemod, createEngineEntryImportsCodemod } from "../../codemods/engine-entry-imports.js";
 
 registerCodemod(createRendererImportsCodemod());
 registerCodemod(createRendererModeCodemod());
+registerCodemod(createConeRadiusCodemod());
 registerCodemod(createLeanImportsCodemod());
 registerCodemod(createDevtoolsImportsCodemod());
 registerCodemod(createEngineEntryImportsCodemod());

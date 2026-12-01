@@ -309,9 +309,18 @@ export class BatchedMeshState {
   private readonly geometryInputs: (AuraBatchedGeometryInput | undefined)[] = [];
   /**
    * Resolved geometries, indexed by geometry id (parallel to `geometryInputs`). An id whose geometry was
-   * deleted holds `undefined` until `addGeometry` reuses it.
+   * deleted holds `undefined` until `addGeometry` reuses it. This is the working storage; read it through
+   * `geometryAt` so a deleted id is typed as possibly missing.
    */
-  readonly geometries: (Geometry | undefined)[] = [];
+  private readonly geometrySlots: (Geometry | undefined)[] = [];
+  /**
+   * The same array as in 5.7, indexed by geometry id, with its 5.7 declared type `Geometry[]` so the published
+   * declaration does not change. It is only ever sparse after `deleteGeometry` (new in 5.8): the entry of a deleted
+   * id is `undefined` at run time, so code that deletes geometries should use `geometryAt`.
+   */
+  readonly geometries: Geometry[] = this.geometrySlots as Geometry[];
+  /** The geometry registered under `geometryId`, or `undefined` when the id is out of range or was deleted. */
+  geometryAt(geometryId: number): Geometry | undefined { return this.geometrySlots[geometryId]; }
   /** Per geometry id: bumped whenever the id is added, replaced or deleted. */
   private readonly geometryRevisions: number[] = [];
   private liveCount = 0;
@@ -349,7 +358,7 @@ export class BatchedMeshState {
     this.mode = options.mode ?? "auto";
     this.maxVertices = options.maxVertices;
     this.maxIndices = options.maxIndices;
-    this.loopProducer = new PackedLoopProducerState(this.id, options.capacity, this.geometries, options.capacity);
+    this.loopProducer = new PackedLoopProducerState(this.id, options.capacity, this.geometrySlots as Geometry[], options.capacity);
     this.matrices = this.loopProducer.matrices;
     this.colors = this.loopProducer.colors;
     this.geometryIds = this.loopProducer.geometryIds;
@@ -405,7 +414,7 @@ export class BatchedMeshState {
         let last = -1;
         for (let slot = 0; slot < snapshot.capacity; slot += 1) if (snapshot.alive[slot] === 1) last = slot;
         // A gap is filled with any registered geometry, then freed again.
-        const filler = state.geometries.findIndex((geometry) => geometry !== undefined);
+        const filler = state.geometrySlots.findIndex((geometry) => geometry !== undefined);
         for (let slot = 0; slot <= last; slot += 1) state.addInstance(snapshot.alive[slot] === 1 ? snapshot.geometryIds[slot]! : filler);
         for (let slot = 0; slot <= last; slot += 1) if (snapshot.alive[slot] !== 1) state.deleteInstance(slot);
       } else {
@@ -446,7 +455,7 @@ export class BatchedMeshState {
         if (index >= snapshot.geometries.length) this.restoreGeometry(index, null, undefined);
         else if (revisions[index] !== this.geometryRevisions[index]) this.restoreGeometry(index, snapshot.geometries[index]!, revisions[index]);
       }
-      this.geometries.length = snapshot.geometries.length;
+      this.geometrySlots.length = snapshot.geometries.length;
       this.geometryInputs.length = snapshot.geometries.length;
       this.geometryRevisions.length = snapshot.geometries.length;
     }
@@ -584,7 +593,7 @@ export class BatchedMeshState {
     const members: BatchedLoopMemberSnapshot[] = [];
     for (const slot of this.liveSlots()) {
       const geometryId = this.geometryIdAt(slot);
-      const geometry = this.geometries[geometryId];
+      const geometry = this.geometrySlots[geometryId];
       if (!geometry) continue;
       const lifetime = this.slotLifetimes[slot];
       const batchMemberLifetimeId = this.queryMemberIdAt(slot);
@@ -645,10 +654,10 @@ export class BatchedMeshState {
       }));
     }
     const stateChanged = (): boolean => {
-      const currentSlots = this.liveSlots().filter((slot) => this.geometries[this.geometryIdAt(slot)] !== undefined);
+      const currentSlots = this.liveSlots().filter((slot) => this.geometrySlots[this.geometryIdAt(slot)] !== undefined);
       return this.version !== stateVersion || currentSlots.length !== members.length || members.some((member, index) => {
         const slot = member.batchMemberSlot;
-        return currentSlots[index] !== slot || this.geometryIdAt(slot) !== member.geometryId || this.geometries[member.geometryId] !== member.sourceGeometry
+        return currentSlots[index] !== slot || this.geometryIdAt(slot) !== member.geometryId || this.geometrySlots[member.geometryId] !== member.sourceGeometry
           || this.queryMemberIdAt(slot) !== member.batchMemberLifetimeId || this.slotLifetimes[slot] === undefined
           || this.loopProducer.temporalKey(slot, mountOwner) !== member.temporalObjectKey
           || member.localMatrix.some((value, element) => !Object.is(value, this.matrices[slot * 16 + element]))
@@ -689,19 +698,19 @@ export class BatchedMeshState {
   /** Number of registered geometries (deleted ids are not counted). */
   get geometryCount(): number {
     let count = 0;
-    for (const geometry of this.geometries) if (geometry !== undefined) count += 1;
+    for (const geometry of this.geometrySlots) if (geometry !== undefined) count += 1;
     return count;
   }
 
   /** The registered geometry with the lowest id, or `undefined` when there is none. */
   get firstGeometry(): Geometry | undefined {
-    return this.geometries.find((geometry) => geometry !== undefined);
+    return this.geometrySlots.find((geometry) => geometry !== undefined);
   }
 
   /** Vertex and index totals over the registered geometries, optionally leaving one id out. */
   private geometryTotals(except = -1): { geometries: number; vertices: number; indices: number } {
     let geometries = 0, vertices = 0, indices = 0;
-    this.geometries.forEach((geometry, id) => {
+    this.geometrySlots.forEach((geometry, id) => {
       if (geometry === undefined || id === except) return;
       geometries += 1;
       vertices += geometry.vertexBuffer.vertexCount;
@@ -727,7 +736,7 @@ export class BatchedMeshState {
   }
 
   private requireGeometry(geometryId: number): Geometry {
-    const geometry = Number.isInteger(geometryId) && geometryId >= 0 ? this.geometries[geometryId] : undefined;
+    const geometry = Number.isInteger(geometryId) && geometryId >= 0 ? this.geometrySlots[geometryId] : undefined;
     if (geometry === undefined) throw new RangeError(`geometryId ${geometryId} is not a registered batched geometry.`);
     return geometry;
   }
@@ -744,10 +753,10 @@ export class BatchedMeshState {
   addGeometry(input: AuraBatchedGeometryInput): number {
     this.assertLive();
     const geometry = this.admitGeometry(input);
-    const free = this.geometries.findIndex((entry) => entry === undefined);
-    const geometryId = free === -1 ? this.geometries.length : free;
+    const free = this.geometrySlots.findIndex((entry) => entry === undefined);
+    const geometryId = free === -1 ? this.geometrySlots.length : free;
     this.geometryInputs[geometryId] = input;
-    this.geometries[geometryId] = geometry;
+    this.geometrySlots[geometryId] = geometry;
     this.geometriesChanged(geometryId);
     return geometryId;
   }
@@ -762,7 +771,7 @@ export class BatchedMeshState {
     const previousInput = this.geometryInputs[geometryId];
     const geometry = this.admitGeometry(input, geometryId);
     this.geometryInputs[geometryId] = input;
-    this.geometries[geometryId] = geometry;
+    this.geometrySlots[geometryId] = geometry;
     // Geometry passed in by the caller is borrowed; generated geometry is owned.
     if (previous !== geometry && !(previousInput instanceof Geometry)) previous.dispose();
     this.geometriesChanged(geometryId);
@@ -778,7 +787,7 @@ export class BatchedMeshState {
       if (this.alive[slot] === 1 && this.geometryIds[slot] === geometryId) this.deleteInstance(slot);
     }
     const owned = !(this.geometryInputs[geometryId] instanceof Geometry);
-    this.geometries[geometryId] = undefined;
+    this.geometrySlots[geometryId] = undefined;
     this.geometryInputs[geometryId] = undefined;
     if (owned) geometry.dispose();
     this.geometriesChanged(geometryId);
@@ -798,7 +807,7 @@ export class BatchedMeshState {
     // The pool stores a geometry object once, however many ids name it.
     const seen = new Set<Geometry>();
     let vertexStart = 0, indexStart = 0;
-    for (const geometry of this.geometries) {
+    for (const geometry of this.geometrySlots) {
       if (geometry === undefined || seen.has(geometry)) continue;
       if (geometry === target) break;
       seen.add(geometry);
@@ -819,10 +828,10 @@ export class BatchedMeshState {
    */
   optimize(): { readonly geometries: number; readonly vertices: number; readonly indices: number; readonly packed: boolean } {
     this.assertLive();
-    let length = this.geometries.length;
-    while (length > 0 && this.geometries[length - 1] === undefined) length -= 1;
-    if (length !== this.geometries.length) {
-      this.geometries.length = length;
+    let length = this.geometrySlots.length;
+    while (length > 0 && this.geometrySlots[length - 1] === undefined) length -= 1;
+    if (length !== this.geometrySlots.length) {
+      this.geometrySlots.length = length;
       this.geometryInputs.length = length;
       this.geometryRevisions.length = length;
       this.structureVersion += 1;
@@ -844,7 +853,7 @@ export class BatchedMeshState {
 
   /** Worker sync: put a geometry (or a deleted marker) under an id with the host's revision. */
   private restoreGeometry(geometryId: number, input: Exclude<AuraBatchedGeometryInput, Geometry> | null, revision: number | undefined): void {
-    const previous = this.geometries[geometryId];
+    const previous = this.geometrySlots[geometryId];
     const previousInput = this.geometryInputs[geometryId];
     if (input === null) {
       if (previous !== undefined && !this.instanced) {
@@ -852,10 +861,10 @@ export class BatchedMeshState {
           if (this.alive[slot] === 1 && this.geometryIds[slot] === geometryId) this.deleteInstance(slot);
         }
       }
-      this.geometries[geometryId] = undefined;
+      this.geometrySlots[geometryId] = undefined;
       this.geometryInputs[geometryId] = undefined;
     } else {
-      this.geometries[geometryId] = resolveBatchedGeometry(input);
+      this.geometrySlots[geometryId] = resolveBatchedGeometry(input);
       this.geometryInputs[geometryId] = input;
     }
     if (previous !== undefined && !(previousInput instanceof Geometry)) previous.dispose();
@@ -1095,7 +1104,7 @@ export class BatchedMeshState {
   packedPool(): BatchedGeometryPool {
     this.assertLive();
     // Registered geometries in id order; deleted ids are not packed.
-    const registered = (): Geometry[] => this.geometries.filter((geometry): geometry is Geometry => geometry !== undefined);
+    const registered = (): Geometry[] => this.geometrySlots.filter((geometry): geometry is Geometry => geometry !== undefined);
     if (this.pool === null || this.pooledStructure !== this.structureVersion || registered().some((geometry) => !this.pool!.sourceMatchesPacked(geometry))) {
       const next = new BatchedGeometryPool();
       const structure = this.structureVersion;
@@ -1122,13 +1131,14 @@ export class BatchedMeshState {
   }
 
   /** The single `Geometry` view over the packed arenas (per-instance slices via drawRange). */
-  packedGeometry(): { geometry: Geometry; entries: readonly (PackedGeometryEntry | undefined)[] } {
+  packedGeometry(): { geometry: Geometry; entries: readonly PackedGeometryEntry[] } {
     const pool = this.packedPool();
     if (this.pooledGeometry === null) {
       this.pooledGeometry = pool.asGeometry(this.boundingBox());
     }
-    // Indexed by geometry id; a deleted id has no entry.
-    const entries = this.geometries.map((g) => (g ? pool.entryFor(g) : undefined));
+    // Indexed by geometry id; a deleted id has no entry (`undefined` at run time, which only `deleteGeometry`, new in 5.8,
+    // can cause). The declared type stays the 5.7 `readonly PackedGeometryEntry[]` so the published declaration does not change.
+    const entries = this.geometrySlots.map((g) => (g ? pool.entryFor(g) : undefined)) as readonly PackedGeometryEntry[];
     return { geometry: this.pooledGeometry, entries };
   }
 
@@ -1161,7 +1171,7 @@ export class BatchedMeshState {
     const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
     const slots = this.liveSlots();
     for (const slot of slots) {
-      const geometry = this.geometries[this.geometryIds[slot] ?? 0];
+      const geometry = this.geometrySlots[this.geometryIds[slot] ?? 0];
       if (!geometry) continue;
       const m = this.matrices;
       const o = slot * 16;
@@ -1214,10 +1224,10 @@ export class BatchedMeshState {
     for (const fn of this.disposers.splice(0)) fn();
     for (let i = 0; i < this.geometryInputs.length; i += 1) {
       // Geometry passed in by the caller is borrowed; generated geometry is owned.
-      if (!(this.geometryInputs[i] instanceof Geometry)) this.geometries[i]?.dispose();
+      if (!(this.geometryInputs[i] instanceof Geometry)) this.geometrySlots[i]?.dispose();
     }
     this.geometryInputs.length = 0;
-    this.geometries.length = 0;
+    this.geometrySlots.length = 0;
     this.materialCache = new WeakMap();
     this.textureUpgrade = undefined;
   }
@@ -1278,7 +1288,7 @@ export function batchedStateForNode(node: AuraBatchedNode): BatchedMeshState {
     ...(node.multiDraw !== undefined ? { mode: node.multiDraw } : {})
   });
   for (const input of node.geometries ?? []) state.addGeometry(input);
-  if (!state.geometries.length) state.addGeometry("box");
+  if (state.geometryCount === 0) state.addGeometry("box");
   if (node.instances?.length) {
     if (batchedNodeSeeder === undefined) {
       throw new Error("aura3d: batched node seeder not registered — import the engine entry before compiling authored batched nodes.");

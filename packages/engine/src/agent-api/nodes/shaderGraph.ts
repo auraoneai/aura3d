@@ -20,6 +20,7 @@ import {
   type ShaderGraphDiagnostic
 } from "@aura3d/rendering/shader-graph";
 import type { AuraCustomMaterialSpec, AuraCustomUniformSpec, AuraMaterialSpec } from "./types.js";
+import type { AuraMaterialRenderOptions } from "./materialRenderOptions.js";
 import { cloneMaterialUniformValue, Texture, type NativeShaderStorageLayout, type NativeStorageBinding, type RenderBuffer, type ShaderDataType, type UniformDataValue } from "@aura3d/rendering";
 import { assertAuraCustomMaterialSpec, certifyCompiledGraphMaterialSpec, normalizeCustomUniformValue } from "../compiler/customMaterial.js";
 import { TslNode, parseHexColor, toNode, type TslInput, type TslOpName, type TslType } from "./tsl/ir.js";
@@ -51,6 +52,18 @@ export interface ShaderGraphMaterialOptions {
   readonly side?: "front" | "back" | "double";
   readonly blending?: "normal" | "additive" | "subtractive" | "multiply" | "custom";
   readonly fog?: boolean;
+  /** Depth comparison (three.js `depthFunc`). See `AuraMaterialRenderOptions`. */
+  readonly depthFunc?: AuraMaterialRenderOptions["depthFunc"];
+  /** Polygon offset against z-fighting (three.js `polygonOffset`). */
+  readonly polygonOffset?: AuraMaterialRenderOptions["polygonOffset"];
+  /** Colour channel write mask (three.js `colorWrite`). */
+  readonly colorWrite?: AuraMaterialRenderOptions["colorWrite"];
+  /** Stencil state (three.js `stencil*`). */
+  readonly stencil?: AuraMaterialRenderOptions["stencil"];
+  /** Blend equation (three.js `blendEquation`). */
+  readonly blendEquation?: AuraMaterialRenderOptions["blendEquation"];
+  /** Which faces cast shadows (three.js `shadowSide`). */
+  readonly shadowSide?: AuraMaterialRenderOptions["shadowSide"];
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
 }
 

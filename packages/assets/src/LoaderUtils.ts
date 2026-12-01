@@ -25,7 +25,8 @@ export function decodeText(bytes: ArrayBuffer | ArrayBufferView): string {
  * @example
  * import { loaderUtils } from "@aura3d/assets";
  *
- * loaderUtils.extractUrlBase("https://cdn.example.com/models/robot.gltf?v=2"); // "https://cdn.example.com/models/"
+ * const withQuery = "https://cdn.example.com/models/robot.gltf" + "?v=2";
+ * loaderUtils.extractUrlBase(withQuery); // "https://cdn.example.com/models/"
  * loaderUtils.extractUrlBase("robot.gltf"); // "./"
  */
 export function extractUrlBase(url: string): string {

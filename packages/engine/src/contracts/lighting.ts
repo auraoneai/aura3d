@@ -45,7 +45,7 @@ export interface AuraLightingOptions { readonly model?: AuraLightingModel; reado
   /**
    * `false` renders the shadow maps once and keeps them, the counterpart of three.js
    * `renderer.shadowMap.autoUpdate = false`: later frames draw no shadow caster until
-   * `app.lighting.requestShadowUpdate()` is called. Use it for a scene whose casters do not move. Moving a shadow light
+   * `app.lighting?.requestShadowUpdate?.()` is called. Use it for a scene whose casters do not move. Moving a shadow light
    * redraws the maps by itself (they would be wrong for the light's new position); moving a caster does not. A sun
    * without a `shadow.fit` box follows the camera, so its maps are also redrawn whenever the camera moves; give the sun
    * a `fit` box to keep them while the camera orbits. Default `true` (redraw every frame). Change it later with
@@ -61,7 +61,7 @@ export interface AuraLightingOptions { readonly model?: AuraLightingModel; reado
    *   .add(primitives.box({ size: 1, castShadow: true }).position(0, 0.5, 0).runtime({ id: "door" }));
    * const app = createAuraApp(canvas, { lighting: { shadowAutoUpdate: false }, scene: level });
    * app.nodes.require("door").setPosition?.(2, 0.5, 0); // the door's shadow stays where it was
-   * app.lighting?.requestShadowUpdate();                // the next frame redraws the shadow maps once
+   * app.lighting?.requestShadowUpdate?.();               // the next frame redraws the shadow maps once
    */
   readonly shadowAutoUpdate?: boolean;
 }
@@ -296,9 +296,9 @@ export interface AuraLightingRuntime {
    * import { createAuraApp, scene } from "@aura3d/engine";
    *
    * const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
-   * app.lighting?.setShadowAutoUpdate(false); // the level is built: stop redrawing its shadows
+   * app.lighting?.setShadowAutoUpdate?.(false); // the level is built: stop redrawing its shadows
    */
-  setShadowAutoUpdate(enabled: boolean): void;
+  setShadowAutoUpdate?(enabled: boolean): void;
   /**
    * Redraws the shadow maps once on the next frame, the counterpart of three.js
    * `renderer.shadowMap.needsUpdate = true`. Call it after moving a caster or a light while updates are off.
@@ -309,9 +309,9 @@ export interface AuraLightingRuntime {
    * const crate = primitives.box({ size: 1, castShadow: true }).runtime({ id: "crate" });
    * const app = createAuraApp(document.querySelector("canvas")!, { lighting: { shadowAutoUpdate: false }, scene: scene().add(crate) });
    * app.nodes.require("crate").setPosition?.(4, 0, 2);
-   * app.lighting?.requestShadowUpdate();
+   * app.lighting?.requestShadowUpdate?.();
    */
-  requestShadowUpdate(): void;
+  requestShadowUpdate?(): void;
 }
 // AuraApp.lighting: AuraLightingRuntime   (via C-38)
 // decals.blobShadow({ name?, position?, footprint?, opacity?, color? }); shadows.contact stays as deprecated alias

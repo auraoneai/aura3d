@@ -819,7 +819,12 @@ function specialMaterial(spec: AuraCustomMaterialSpec, owner: string): AuraMater
   return { kind: "custom", custom: spec };
 }
 
-export function matcapMaterial(options: AuraMatcapMaterialOptions): AuraMaterialSpec {
+/** `material.matcap`: also takes the per-material render-state options (see `AuraCarriedMaterialOptions`). */
+export function matcapMaterial(options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec {
+  return carryMaterialRenderOptions("material.matcap", options, matcapMaterialBase as (options?: AuraMatcapMaterialOptions) => AuraMaterialSpec, CARRY_DEPTH_WRITE);
+}
+
+function matcapMaterialBase(options: AuraMatcapMaterialOptions): AuraMaterialSpec {
   if (!options || !options.map) throw new TypeError("material.matcap: map must be a texture handle or typed texture asset");
   if (options.transparent !== undefined && typeof options.transparent !== "boolean") throw new TypeError("material.matcap: transparent must be a boolean");
   const opacity = specialOpacity(options.opacity, "material.matcap");
@@ -838,11 +843,19 @@ export function matcapMaterial(options: AuraMatcapMaterialOptions): AuraMaterial
 }
 
 /** Create an immutable native preview spec, not a custom-shader alias. */
-export function depthPreviewMaterial(options: AuraDepthPreviewMaterialOptions = {}): AuraMaterialSpec {
+export function depthPreviewMaterial(options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> = {}): AuraMaterialSpec {
+  return carryMaterialRenderOptions("material.depth", options, depthPreviewMaterialBase, DEPTH_PREVIEW_CARRY);
+}
+
+function depthPreviewMaterialBase(options: AuraDepthPreviewMaterialOptions = {}): AuraMaterialSpec {
   return Object.freeze({ kind: "depth-preview", depthPreview: Object.freeze(resolveDepthPreviewMaterialOptions(options)) });
 }
 
-export function normalMaterial(options: AuraNormalMaterialOptions = {}): AuraMaterialSpec {
+export function normalMaterial(options: AuraNormalMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec {
+  return carryMaterialRenderOptions("material.normal", options, normalMaterialBase, CARRY_DEPTH_WRITE);
+}
+
+function normalMaterialBase(options: AuraNormalMaterialOptions = {}): AuraMaterialSpec {
   if (options === null || typeof options !== "object" || Array.isArray(options)) {
     throw new TypeError("material.normal: options must be an object");
   }
@@ -860,7 +873,11 @@ export function normalMaterial(options: AuraNormalMaterialOptions = {}): AuraMat
   }, "material.normal");
 }
 
-export function distanceMaterial(options: AuraDistanceMaterialOptions = {}): AuraMaterialSpec {
+export function distanceMaterial(options: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec {
+  return carryMaterialRenderOptions("material.distance", options, distanceMaterialBase, CARRY_DEPTH_WRITE);
+}
+
+function distanceMaterialBase(options: AuraDistanceMaterialOptions = {}): AuraMaterialSpec {
   const [near, far] = specialRange(options.near, options.far, 0, "material.distance");
   const origin = options.referencePosition === undefined ? [0, 0, 0] : options.referencePosition;
   if (!Array.isArray(origin) || origin.length !== 3 || !origin.every((value) => Number.isFinite(value) && Number.isFinite(Math.fround(value)))) {
@@ -878,7 +895,11 @@ export function distanceMaterial(options: AuraDistanceMaterialOptions = {}): Aur
   }, "material.distance");
 }
 
-export function shadowMaterial(options: AuraShadowMaterialOptions = {}): AuraMaterialSpec {
+export function shadowMaterial(options: AuraShadowMaterialOptions & AuraMaterialRenderOptions = {}): AuraMaterialSpec {
+  return carryMaterialRenderOptions("material.shadow", options, shadowMaterialBase);
+}
+
+function shadowMaterialBase(options: AuraShadowMaterialOptions = {}): AuraMaterialSpec {
   const opacity = specialOpacity(options.opacity, "material.shadow");
   const light = options.light === undefined ? "directional" : options.light;
   if (light !== "directional" && light !== "point" && light !== "spot") {
@@ -992,14 +1013,11 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    * const world = scene().add(bust);
    * ```
    */
-  matcap: (options: AuraMatcapMaterialOptions & AuraCarriedMaterialOptions): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.matcap", options, matcapMaterial as (options?: AuraMatcapMaterialOptions) => AuraMaterialSpec, CARRY_DEPTH_WRITE),
+  matcap: matcapMaterial,
   /** Linear view-depth grayscale; see AuraDepthPreviewMaterialOptions for supported paths and limits. */
-  depth: (options: AuraDepthPreviewMaterialOptions & Pick<AuraMaterialRenderOptions, "polygonOffset" | "colorWrite" | "stencil"> = {}): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.depth", options, depthPreviewMaterial, DEPTH_PREVIEW_CARRY),
+  depth: depthPreviewMaterial,
   /** View-space normal RGB preview; see AuraNormalMaterialOptions for supported paths and limits. */
-  normal: (options: AuraNormalMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.normal", options, normalMaterial, CARRY_DEPTH_WRITE),
+  normal: normalMaterial,
   /**
    * A debug material that paints each pixel by its world-space distance from `referencePosition` (default the
    * world origin): black at `near` (default 0), white at `far` (default 100), clamped outside that range. It is
@@ -1014,8 +1032,7 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    * const world = scene().add(primitives.plane({ size: [20, 20], material: heat }));
    * ```
    */
-  distance: (options: AuraDistanceMaterialOptions & AuraCarriedMaterialOptions = {}): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.distance", options, distanceMaterial, CARRY_DEPTH_WRITE),
+  distance: distanceMaterial,
   /**
    * A shadow catcher: the surface itself is invisible and only the shadow that falls on it is drawn, in `color`
    * (default black) at `opacity` (default 1; 0 to 1, else `RangeError`). `light` picks whose shadow map it reads:
@@ -1033,10 +1050,9 @@ export const material = /* @__PURE__ */ lazyNamespace(() => ({
    *   .add(primitives.box({ position: [0, 0.5, 0] }));
    * ```
    */
-  shadow: (options: AuraShadowMaterialOptions & AuraMaterialRenderOptions = {}): AuraMaterialSpec =>
-    carryMaterialRenderOptions("material.shadow", options, shadowMaterial),
+  shadow: shadowMaterial,
   /** Node material from a persistent graph or the existing TSL expression API. */
-  node: (options: (TslMaterialNodeOptions | ShaderGraphMaterialOptions) & AuraMaterialRenderOptions): AuraMaterialSpec =>
+  node: (options: TslMaterialNodeOptions | ShaderGraphMaterialOptions): AuraMaterialSpec =>
     carryMaterialRenderOptions("material.node", options, nodeMaterial as (options?: TslMaterialNodeOptions | ShaderGraphMaterialOptions) => AuraMaterialSpec),
 
   /**

@@ -20,5 +20,5 @@ for (const mesh of json.meshes ?? []) {
     }
   }
 }
-writeGlbFile(output, { json, bin: glb.bin });
+writeGlbFile(output, { json: json as never, bin: glb.bin });
 console.log(`baked static: removed ${clips} clip(s), ${skins} skin(s): ${input} -> ${output}`);

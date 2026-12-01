@@ -467,6 +467,7 @@ export function buildWorld(options: WorldOptions): World {
     instances.cone({
       name: "gate-good-caps",
       size: [0.55, 0.34, 0.22],
+      params: { radius: 1 },
       material: material.emissive({ color: "#3ef2ff", emissive: "#5cf7ff", emissiveIntensity: 1.65, roughness: 0.2 }),
       transforms: parkedTransforms(CONFIG.GATES),
       castShadow: false,

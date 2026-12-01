@@ -2,6 +2,8 @@
 
 Version: 5.6.0
 
+The capability-by-capability comparison against three.js 0.187.0 (r187) is the [parity matrix](../comparisons/threejs-r187-parity/README.md): 301 of 798 capabilities equivalent, 364 weaker, 86 missing, 47 not applicable, all measured on software rendering.
+
 Three.js is a rendering library; Aura3D is the complete engine around the renderer. Porting moves a project from hand-wired renderer code to a typed scene with assets, looks, effects, physics, a game kit and deploy checks built in. The codemod table (`packages/aura3d-cli/src/migrate-three/mappings.ts`) has 245 rows: 37 exact, 166 approximate, 42 none, 0 pending. The benchmark notes below were recorded on 2026-10-24.
 
 ## What you get with Aura3D

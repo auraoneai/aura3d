@@ -1336,6 +1336,7 @@ describe("source-backed native example catalog fixture", () => {
       "documented-example:apps/showcase-splat-turf": [[245, 60, 135]],
       "documented-example:apps/showcase-polarity-orbs": [[230, 80, 70], [80, 40, 45]],
       "documented-example:apps/showcase-beat-hopper": [[30, 225, 250]],
+      "documented-example:apps/showcase-ramayan": [[215, 150, 50]],
     };
     // Patch width per band where the default half-region patch falls outside a
     // case's authored fraction bounds, and a warm wrong color for cyan/teal subjects.

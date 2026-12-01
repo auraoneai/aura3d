@@ -367,7 +367,7 @@ function emitBatchedItems(
     const pseudo = pseudoNodeFor(node, [{}]);
     const materialKey = node.material ?? SHARED_DEFAULT_MATERIAL;
     for (const [gid, list] of buckets) {
-      const geometry = state.geometries[gid];
+      const geometry = state.geometryAt(gid);
       if (!geometry) continue;
       const transforms = new Float32Array(list.length * 16);
       const colors = new Float32Array(list.length * 4);

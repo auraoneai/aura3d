@@ -2,17 +2,19 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { listShowcaseRouteGates } from "../../../tools/showcase-library/route-gates.mjs";
 
-const retainedPrototype = "showcase-blockfall-reactor";
+// Restored after 5.7.2 as live games in the site catalog; their historical gates stay blocked and unpublished.
+const restoredShowcases = [
+  "showcase-blockfall-reactor", "showcase-vault-breakers", "showcase-bank-shot", "showcase-patrol-wing"
+] as const;
 const retiredPrototypes = [
   "showcase-turbo-drift-circuit",
   "showcase-skyline-runner"
 ] as const;
-// These ten directories were retired in the same 4.0.1 commit.
+// These nine directories were retired in the same 4.0.1 commit.
 const otherRetiredPrototypes = [
   "showcase-siege-golf", "showcase-neon-swarm", "showcase-gravity-post",
   "showcase-courier-rush", "showcase-pulse-tunnel", "showcase-mech-hangar",
-  "showcase-rooftop-buckets", "showcase-gallery-shift", "showcase-deep-recovery",
-  "showcase-patrol-wing"
+  "showcase-rooftop-buckets", "showcase-gallery-shift", "showcase-deep-recovery"
 ] as const;
 
 function routeList(source: string, name: string): string[] {
@@ -22,13 +24,15 @@ function routeList(source: string, name: string): string[] {
 }
 
 describe("current showcase claims", () => {
-  it("keeps the deleted Blockfall prototype unpublished and source-missing", () => {
+  it.each(restoredShowcases)("keeps restored %s a live development showcase whose legacy gate stays blocked", (routeId) => {
     const route = listShowcaseRouteGates(process.cwd(), { publishedOnly: false })
-      .find((candidate) => candidate.id === retainedPrototype);
-    // The app was deleted after 4.0.1; its historical gate stays, but never as a build target.
+      .find((candidate) => candidate.id === routeId);
+    // The historical gate stays, and it is never a release build target or a promotion.
     expect(route).toMatchObject({ published: false, releaseClass: "prototype-blocked" });
-    expect(listShowcaseRouteGates(process.cwd()).some((candidate) => candidate.id === retainedPrototype)).toBe(false);
-    expect(existsSync(`apps/${retainedPrototype}`), "Blockfall app directory").toBe(false);
+    expect(listShowcaseRouteGates(process.cwd()).some((candidate) => candidate.id === routeId)).toBe(false);
+    expect(existsSync(`apps/${routeId}`), `${routeId} restored app directory`).toBe(true);
+    const catalog = JSON.parse(readFileSync("tools/site/games.catalog.json", "utf8")) as { games: { appFolder: string }[] };
+    expect(catalog.games.some((game) => game.appFolder === routeId), `${routeId} is catalogued`).toBe(true);
   });
 
   it.each(retiredPrototypes)("retains %s as an explicitly unpublished, source-missing prototype", (routeId) => {
@@ -54,8 +58,8 @@ describe("current showcase claims", () => {
     }
   });
 
-  it("describes retained and retired prototypes consistently with the marketing redirects", () => {
-    const ids = [retainedPrototype, ...retiredPrototypes];
+  it("describes restored and retired prototypes consistently with the marketing redirects", () => {
+    const ids = retiredPrototypes;
     const build = readFileSync("marketing/scripts/build-showcase-routes.mjs", "utf8");
     const liveRoutes = routeList(build, "showcaseRoutes");
     const retiredRoutes = routeList(build, "retiredPrototypeRoutes");
@@ -71,12 +75,14 @@ describe("current showcase claims", () => {
       const row = classifications.split("\n").find((line) => line.startsWith(`| \`${routeId}\``));
       expect(row, `${routeId} classification row`).toContain("| prototype |");
       expect(row).toMatch(/redirect/i);
-      if (routeId === retainedPrototype) {
-        expect(row).toMatch(/retained.*prototype-blocked.*non-public/i);
-      } else {
-        expect(row).toMatch(/retired.*source and route health are absent/i);
-        expect(row).toMatch(/historical.*not a current playable-route or approval claim/i);
-      }
+      expect(row).toMatch(/retired.*source and route health are absent/i);
+      expect(row).toMatch(/historical.*not a current playable-route or approval claim/i);
+    }
+    for (const routeId of restoredShowcases) {
+      expect(retiredRoutes, `${routeId} is no longer a retired marketing redirect`).not.toContain(routeId);
+      const row = classifications.split("\n").find((line) => line.startsWith(`| \`${routeId}\``));
+      expect(row, `${routeId} classification row`).toContain("| development showcase |");
+      expect(row).toMatch(/restored.*prototype-blocked.*not release-ready/i);
     }
     expect(build).toContain('window.location.replace("/apps/showcase-index/")');
     expect(build).toMatch(

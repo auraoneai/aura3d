@@ -67,6 +67,16 @@ describe("local shadow block plan", () => {
     expect(plan.atlasSize).toBe(4096);
   });
 
+  it("a spot tile larger than a third of the atlas is clamped to whole texels (2048 and 4096 used to give 1365.33)", () => {
+    for (const size of [2048, 4096]) {
+      const spot: LocalShadowBlockLight = { lightIndex: 0, kind: "spot", size, position: [0, 4, 0], direction: [0, -1, 0], range: 20 };
+      const plan = planLocalShadowBlocks([spot]);
+      const rect = plan.slots[0]!.rect;
+      for (const value of [rect.x, rect.y, rect.width, rect.height]) expect(Number.isInteger(value)).toBe(true);
+      for (const tile of plan.tiles) for (const value of Object.values(tile.allocation).filter((v) => typeof v === "number")) expect(Number.isInteger(value)).toBe(true);
+    }
+  });
+
   it("the slot matrix applied to the face-view vector equals the matrix the face was drawn with", () => {
     const position = [1.5, 2, -0.5] as const;
     const plan = planLocalShadowBlocks([point(0, position)]);

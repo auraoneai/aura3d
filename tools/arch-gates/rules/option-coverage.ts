@@ -28,8 +28,17 @@ const OUT_FILE = "packages/engine/src/agent-api/compiler/optionCoverage.ts";
 const PUBLIC_BUILDER = /^(?:(?:primitives|instances|geometry|material|lights|effects|interactions)\.[A-Za-z_$][\w$]*|model)$/;
 const GAME_EFFECT_METHODS = new Set(["hitSpark", "blockSpark", "impactDecal", "groundDust", "dashTrail", "slashTrail", "impactFlash", "auraBurst", "shockwave", "ringShockwave", "superFlash"]);
 
-function codeBlocks(markdown: string): string[] {
-  return [...markdown.matchAll(/```(?:ts|typescript|tsx|js|javascript)\s*\n([\s\S]*?)```/g)].map((match) => match[1]!);
+/**
+ * The fenced code blocks of a markdown document. A fence only counts at the start of a line (indentation allowed, so a
+ * fence inside a list item still does), and a block ends at the next line that is only a closing fence. That matters
+ * for the generated `docs/api/public-api.md`: every declaration is dumped inside one outer ```ts fence, and the JSDoc
+ * `@example` blocks inside those declarations carry their own fences, written ` * ```ts` inside the comment. Such a
+ * line is comment text of the declaration, not a fence: matching a fence anywhere paired those inner fences with each
+ * other and handed the comment text (with its ` * ` prefixes) to the parser, which error recovery turned into calls.
+ * Declarations are parsed as code, where those examples are comments and name no option.
+ */
+export function codeBlocks(markdown: string): string[] {
+  return [...markdown.matchAll(/^[ \t]*```(?:ts|typescript|tsx|js|javascript)[ \t]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*\r?$/gm)].map((match) => match[1]!);
 }
 
 /**

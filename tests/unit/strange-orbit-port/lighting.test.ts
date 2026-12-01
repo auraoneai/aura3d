@@ -120,7 +120,11 @@ describe("strange-orbit-port lighting (gouache, GU47 WP-25)", () => {
   });
 
   it("keeps the sky dome out of shadows and composites the gouache nebula additively from inside", () => {
-    expect(high.find((n) => n.name === "sky-dome")).toMatchObject({ castShadow: false, receiveShadow: false, renderOrder: -1000 });
+    // No negative renderOrder: a blended dome ordered before the opaque phase conflicts with the gradient's
+    // after-opaque sky pass (RENDER_ORDER_PHASE_CONFLICT); the additive dome draws in the transparent phase instead.
+    const dome = high.find((n) => n.name === "sky-dome");
+    expect(dome).toMatchObject({ castShadow: false, receiveShadow: false });
+    expect((dome as { renderOrder?: number }).renderOrder ?? 0).toBeGreaterThanOrEqual(0);
     expect(skySpec(0, "gouache")).toMatchObject({ transparent: true, blending: "additive", side: "back", depthWrite: false });
   });
 

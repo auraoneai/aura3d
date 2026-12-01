@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { createAuraApp, defineAuraAssets, environments, scene, texture, type AuraEnvironmentNode } from "../../../packages/engine/src";
 import { auraTextureRefTexture } from "../../../packages/engine/src/agent-api/nodes/texture";
-import { decodeHdrTextureData, hdrFloatToHalf } from "../../../packages/engine/src/agent-api/nodes/loadHdrTexture";
+import { decodeHdrTextureData, hdrFloatToHalf } from "../../../packages/engine/src/agent-api/loadHdrTexture";
 
 /** IEEE 754 binary16 to a number, written independently of the encoder under test. */
 function halfToFloat(half: number): number {

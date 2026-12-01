@@ -45,7 +45,7 @@ effect is not on the plain look and sees no change.
 
 If your game is on the plain look, either of these keeps its colours:
 
-- Freeze shadows at runtime, which is not an app option: `app.lighting?.setShadowAutoUpdate(false)`.
+- Freeze shadows at runtime, which is not an app option: `app.lighting?.setShadowAutoUpdate?.(false)`.
 - Give one light its own shadow camera, which needs no app option: `shadow: { camera: {} }`.
 
 If you do pass a `lighting` option, add `output: { toneMapping: "neutral", neutralCurve: "khronos", exposure: 1 }`
@@ -104,8 +104,8 @@ const lamp = lights.spot({ position: [0, 6, 0], target: [0, 0, 0], shadow: { map
 
 ## Static scenes can stop redrawing their shadows
 
-Now possible without a workaround: `app.lighting?.setShadowAutoUpdate(false)` keeps the shadow maps, and
-`app.lighting?.requestShadowUpdate()` redraws them once after you move a caster. A moved shadow light redraws them
+Now possible without a workaround: `app.lighting?.setShadowAutoUpdate?.(false)` keeps the shadow maps, and
+`app.lighting?.requestShadowUpdate?.()` redraws them once after you move a caster. A moved shadow light redraws them
 by itself. A sun without a `shadow.fit` box redraws when the camera moves, so give the sun a `fit` box to keep its
 maps under a moving camera. Neither call works on an app that renders in a worker: they throw there.
 

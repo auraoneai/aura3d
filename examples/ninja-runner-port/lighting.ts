@@ -80,7 +80,7 @@ export function lightRig(o: RigOptions) {
   const tuned = shadow && o.shadowTune ? { ...shadow, ...o.shadowTune } : shadow;
   const pool = lanternPoolSize(o);
   const rig = [
-    environments.hdri({ name: "evening ibl", intensity: village.environmentIntensity * ENVIRONMENT_GAIN, background: false, texture: SKY_ASSETS.evening as never }),
+    environments.hdri({ name: "evening ibl", intensity: village.environmentIntensity * ENVIRONMENT_GAIN, background: false, texture: SKY_ASSETS.evening }),
     // GU47 phase 2 (second pass): a sky/ground fill under the HDRI. The sunset pure-sky HDRI alone left the village ~5 EV
     // under the 4.6.2 frame (software WebGL2); the hemisphere is the 4.6.2 rig's fill, scaled per district by world.ts.
     lights.hemisphere({ name: "evening fill", skyColor: EVENING_FILL.sky, groundColor: EVENING_FILL.ground, intensity: EVENING_FILL.intensity * village.environmentIntensity }).runtime({ id: "evening fill" }),

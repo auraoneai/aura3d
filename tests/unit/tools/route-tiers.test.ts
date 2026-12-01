@@ -123,12 +123,25 @@ describe("every public route has a release tier", () => {
     const gates = JSON.parse(readFileSync("tools/showcase-library/route-gates.json", "utf8")) as {
       readonly routes: readonly { readonly id: string; readonly published: boolean; readonly releaseClass: string }[];
     };
-    for (const id of [
-      "showcase-skyline-runner", "showcase-turbo-drift-circuit",
-      "showcase-blockfall-reactor", "showcase-aurora-lander", "showcase-vault-breakers", "showcase-bank-shot"
-    ]) {
+    for (const id of ["showcase-skyline-runner", "showcase-turbo-drift-circuit", "showcase-aurora-lander"]) {
       expect(existsSync(`apps/${id}`), `${id} source is retired`).toBe(false);
       expect(report.routes.find((candidate) => candidate.id === id), `${id} has no current route to tier`).toBeUndefined();
+      expect(gates.routes.find((candidate) => candidate.id === id)).toMatchObject({
+        published: false,
+        releaseClass: "prototype-blocked"
+      });
+    }
+  });
+
+  it("keeps restored games as development showcases whose legacy gates stay blocked (R5)", () => {
+    // These apps came back through the games catalog after 5.7.2. Catalog membership is not release evidence,
+    // so each one is a live Tier 3 route while its historical gate stays prototype-blocked and unpublished.
+    const gates = JSON.parse(readFileSync("tools/showcase-library/route-gates.json", "utf8")) as {
+      readonly routes: readonly { readonly id: string; readonly published: boolean; readonly releaseClass: string }[];
+    };
+    for (const id of ["showcase-blockfall-reactor", "showcase-vault-breakers", "showcase-bank-shot", "showcase-patrol-wing"]) {
+      expect(existsSync(`apps/${id}`), `${id} source is restored`).toBe(true);
+      expect(report.routes.find((candidate) => candidate.id === id), `${id} is tiered`).toMatchObject({ tier: 3 });
       expect(gates.routes.find((candidate) => candidate.id === id)).toMatchObject({
         published: false,
         releaseClass: "prototype-blocked"

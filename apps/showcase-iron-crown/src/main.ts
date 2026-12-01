@@ -29,6 +29,7 @@ function hitVariant<T extends keyof typeof CUE_VARIANTS>(cue: T): T | `${T}-${2 
   return k === 1 ? cue : `${cue}-${k as 2 | 3}`;
 }
 import { createFreezeFrame, leaseSafeWarmApp, swapVenue } from "./game/venueSwap";
+import { applyIronCrownFeel } from "./game/feelTuning";
 import { publishBackendReport } from "../../showcase-port-shared/backend-report";
 import { labAppOptions, parseLabFlags, resolveLabBackend } from "../../showcase-port-shared/lab-flags";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
@@ -747,6 +748,7 @@ app.camera?.use({
 });
 const feel = gameFeel.create({ app, time: app.time });
 app.feel?.preset("fighting");
+applyIronCrownFeel(app.feel);
 
 const hud = createHud(document, {
   onMode: (m) => selectMode(m),

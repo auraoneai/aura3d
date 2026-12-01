@@ -111,3 +111,13 @@ attribute interleaving, vertex remapping and welding, topology conversion, morph
 evaluation, crease normals, and seeded surface sampling. Operations return new
 geometry or explicit diagnostics where applicable. Packed-consumer availability
 remains subject to the current candidate's package checks.
+
+## three.js r187 parity surface (5.8.0)
+
+Per step, the new options and the changes existing code sees are in `docs/comparisons/threejs-r187-parity/updates/` and `docs/migration/games-update-threejs-parity.md`. Names to know:
+
+- Materials: `material.basic`, `material.lambert`, `material.phong`; `material.pbr` honours `side: "back"`, `depthTest`, `flatShading`, `fog: false` and the new `depthFunc`, `polygonOffset`, `colorWrite`, `stencil`, `blendEquation`.
+- Loading: `model.unverifiedUrl(url)` is an explicit opt-in for a URL with no sha256 (reported as `provenance.source: "unsafe-url"`); OBJ, FBX, USD, STL, PLY and the other built-in formats load without a `formatRegistry`.
+- Rendering: `app.post.whenReady()`, `effects.shaderPass({ glsl })` also draws on WebGPU, `lighting.maxShadowedLights` (up to 6), `await app.disposeAsync()` waits for native texture deletion, and `Renderer.render()` on a lost context throws `CONTEXT_LOST`.
+- Geometry: the unit cone has base radius 0.5; pass `params: { radius: 1 }` for the old width.
+- Parity is partial (301 of 798 capabilities equivalent); `docs/comparisons/threejs-r187-parity/matrix.csv` says which. All evidence is software-rendered.

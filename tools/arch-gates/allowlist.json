@@ -1307,6 +1307,7 @@
       "packages/engine/src/agent-api/nodes/charts.ts",
       "packages/engine/src/agent-api/nodes/city.ts",
       "packages/engine/src/agent-api/nodes/effects.composite.ts",
+      "packages/engine/src/agent-api/nodes/effects.passes.ts",
       "packages/engine/src/agent-api/nodes/effects.post.ts",
       "packages/engine/src/agent-api/nodes/effects.toon.ts",
       "packages/engine/src/agent-api/nodes/effects.ts",
@@ -1314,8 +1315,10 @@
       "packages/engine/src/agent-api/nodes/geometry.ts",
       "packages/engine/src/agent-api/nodes/groups.ts",
       "packages/engine/src/agent-api/nodes/instances.ts",
+      "packages/engine/src/agent-api/nodes/material.classic.ts",
       "packages/engine/src/agent-api/nodes/material.ts",
       "packages/engine/src/agent-api/nodes/material.visual.ts",
+      "packages/engine/src/agent-api/nodes/materialOptionCarrier.ts",
       "packages/engine/src/agent-api/nodes/materialTools.ts",
       "packages/engine/src/agent-api/nodes/model.ts",
       "packages/engine/src/agent-api/nodes/neon.ts",
@@ -1329,6 +1332,7 @@
       "packages/engine/src/agent-api/nodes/shaderGraph.ts",
       "packages/engine/src/agent-api/nodes/shadows.ts",
       "packages/engine/src/agent-api/nodes/solar.ts",
+      "packages/engine/src/agent-api/nodes/tsl/emit.ts",
       "packages/engine/src/agent-api/nodes/tsl/index.ts",
       "packages/engine/src/agent-api/performanceEvidence.ts",
       "packages/engine/src/agent-api/platform.ts",
@@ -1340,7 +1344,7 @@
       "packages/engine/src/agent-api/sceneMath.ts"
     ],
     "expires": "2027-01-31",
-    "reason": "5.0 debt: agent-api 60-file SCC (compiler/nodes/app leaf web). Exact member snapshot 2026-11-02; 52 members are already in the existing 154-member Phase-8 SCC row (expires 2026-11-15), the 8 new ones (app/renderPath.ts, compiler/cameraDepth.ts, compiler/customMaterial.ts, nodes/effects.toon.ts, nodes/overrideMaterial.ts, nodes/prefabs/objectiveMarker.ts, nodes/shaderGraph.ts, nodes/tsl/index.ts) joined via 4.x/5.0 lane merges (custom-material validator, render-path, toon post). Subset match: shrinking stays covered, any NEW member resurfaces the finding. Converges with the layering repoints in 5.x 5.1.0 merge (2026-11-07): camera/frameNodes.ts (camera.frame), nodes/effects.visual.ts and nodes/material.visual.ts (lane 514 visual helpers) joined via the same node/compiler web; same 5.x repoint. 5.3.0 (2026-11-08): camera/autoFrame.ts (auto-framing) joined only through its camera/frameNodes.ts import; same 5.x repoint.",
+    "reason": "5.0 debt: agent-api 60-file SCC (compiler/nodes/app leaf web). Exact member snapshot 2026-11-02; 52 members are already in the existing 154-member Phase-8 SCC row (expires 2026-11-15), the 8 new ones (app/renderPath.ts, compiler/cameraDepth.ts, compiler/customMaterial.ts, nodes/effects.toon.ts, nodes/overrideMaterial.ts, nodes/prefabs/objectiveMarker.ts, nodes/shaderGraph.ts, nodes/tsl/index.ts) joined via 4.x/5.0 lane merges (custom-material validator, render-path, toon post). Subset match: shrinking stays covered, any NEW member resurfaces the finding. Converges with the layering repoints in 5.x 5.1.0 merge (2026-11-07): camera/frameNodes.ts (camera.frame), nodes/effects.visual.ts and nodes/material.visual.ts (lane 514 visual helpers) joined via the same node/compiler web; same 5.x repoint. 5.3.0 (2026-11-08): camera/autoFrame.ts (auto-framing) joined only through its camera/frameNodes.ts import; same 5.x repoint. Refreshed 2026-11-30 (5.8.0): +4 members joined through the r187 parity work: nodes/effects.passes.ts (new, imports post/postChain.ts) and nodes/material.classic.ts, nodes/materialOptionCarrier.ts, nodes/tsl/emit.ts (value-import compiler/customMaterial.ts, see the layering rows).",
     "request": "docs/project/status/known-limits.md#5x-architecture-gate-debt",
     "reviewer": "agent (owner-delegated, 2026-11-02)"
   },
@@ -1726,5 +1730,48 @@
     "expires": "2027-01-31",
     "request": "docs/project/status/known-limits.md#5x-architecture-gate-debt",
     "reviewer": "agent (owner-delegated, 2026-11-02)"
+  },
+  {
+    "rule": "layering",
+    "from": "packages/engine/src/agent-api/nodes/material.classic.ts",
+    "to": "packages/engine/src/agent-api/compiler/customMaterial.ts",
+    "reason": "5.8.0 debt: node builder value-calls the custom-material spec validator or its depth-remap WGSL constants at authoring time (assertAuraCustomMaterialSpec, DEPTH_REMAPPED_*); customMaterial.ts is SHA-pinned by tests/fixtures/native-examples-catalog/expectations.json, so splitting the validator into contracts waits for a re-pin in 5.x (same cause as the nodes/tsl/index.ts row)",
+    "expires": "2027-01-31",
+    "request": "docs/project/status/known-limits.md#5x-architecture-gate-debt",
+    "reviewer": "agent (owner-delegated, 2026-11-30)"
+  },
+  {
+    "rule": "layering",
+    "from": "packages/engine/src/agent-api/nodes/materialOptionCarrier.ts",
+    "to": "packages/engine/src/agent-api/compiler/customMaterial.ts",
+    "reason": "5.8.0 debt: node builder value-calls the custom-material spec validator or its depth-remap WGSL constants at authoring time (assertAuraCustomMaterialSpec, DEPTH_REMAPPED_*); customMaterial.ts is SHA-pinned by tests/fixtures/native-examples-catalog/expectations.json, so splitting the validator into contracts waits for a re-pin in 5.x (same cause as the nodes/tsl/index.ts row)",
+    "expires": "2027-01-31",
+    "request": "docs/project/status/known-limits.md#5x-architecture-gate-debt",
+    "reviewer": "agent (owner-delegated, 2026-11-30)"
+  },
+  {
+    "rule": "layering",
+    "from": "packages/engine/src/agent-api/nodes/tsl/emit.ts",
+    "to": "packages/engine/src/agent-api/compiler/customMaterial.ts",
+    "reason": "5.8.0 debt: node builder value-calls the custom-material spec validator or its depth-remap WGSL constants at authoring time (assertAuraCustomMaterialSpec, DEPTH_REMAPPED_*); customMaterial.ts is SHA-pinned by tests/fixtures/native-examples-catalog/expectations.json, so splitting the validator into contracts waits for a re-pin in 5.x (same cause as the nodes/tsl/index.ts row)",
+    "expires": "2027-01-31",
+    "request": "docs/project/status/known-limits.md#5x-architecture-gate-debt",
+    "reviewer": "agent (owner-delegated, 2026-11-30)"
+  },
+  {
+    "rule": "max-file-lines",
+    "file": "packages/engine/src/agent-api/app/runtimeNodes.ts",
+    "reason": "5.8.0 debt: 2552 lines > 2,500; the r187 parity scene-node queries (lookAt, localToWorld, worldToLocal, getWorldDirection, getObjectByName/ById, traversals) added about 75 lines to the runtime handle literal, which binds `this`; moving them into a helper module is a structural refactor with no behaviour change owed, split in 5.x",
+    "expires": "2027-01-31",
+    "request": "docs/project/status/known-limits.md#5x-architecture-gate-debt",
+    "reviewer": "agent (owner-delegated, 2026-11-30)"
+  },
+  {
+    "rule": "max-file-lines",
+    "file": "packages/engine/src/agent-api/app/workerRuntime.ts",
+    "reason": "5.8.0 debt: 2554 lines > 2,500; the worker renderer subpath documentation pass added about 150 lines of JSDoc to the worker runtime entry points; splitting this hot file is a structural refactor with no behaviour change owed, split in 5.x",
+    "expires": "2027-01-31",
+    "request": "docs/project/status/known-limits.md#5x-architecture-gate-debt",
+    "reviewer": "agent (owner-delegated, 2026-11-30)"
   }
 ]

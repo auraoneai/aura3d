@@ -63,7 +63,7 @@ describe("game-checks autoplay", () => {
 
   it("the allow-list names only live games, each with a reason, and the real tree has no autoplay findings", () => {
     const live = new Set(loadInventory(process.cwd()).games.filter((g: { kind: string; status: string }) => g.kind === "game" && g.status === "live").map((g: { slug: string }) => g.slug));
-    expect(live.size).toBe(30);
+    expect(live.size).toBe(35);
     for (const [slug, reason] of Object.entries(AUTOPLAY_INLINE_ALLOWLIST)) {
       expect(live.has(slug), slug).toBe(true);
       expect(String(reason).length).toBeGreaterThan(20);

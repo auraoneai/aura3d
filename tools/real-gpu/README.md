@@ -6,7 +6,7 @@ Why: every earlier check ran on SwiftShader (software GL). Real GPUs (ANGLE/Meta
 
 ```sh
 cd platforms/aura3d
-REAL_GPU_HEADLESS=false tools/real-gpu/run.sh all          # every scenario: the 30 live games plus variants, production, DPR 2, 1440x900
+REAL_GPU_HEADLESS=false tools/real-gpu/run.sh all          # every scenario: the 35 live games plus variants, production, DPR 2, 1440x900
 REAL_GPU_HEADLESS=false tools/real-gpu/run.sh links,hoops  # a subset
 ```
 

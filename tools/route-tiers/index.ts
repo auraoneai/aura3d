@@ -51,7 +51,7 @@ import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSy
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { parseAliasBuildContract, parseMarketingRoutes } from "./marketing";
+import { admitsCatalogueGames, parseAliasBuildContract, parseMarketingRoutes } from "./marketing";
 import type { MarketingRoutes } from "./marketing";
 
 const repoRoot = resolve(import.meta.dirname, "..", "..");
@@ -132,7 +132,28 @@ export interface GateRoute {
 
 /** Read only: importing the marketing build would run it and modify its output. */
 export function readMarketingRoutes(path = join(repoRoot, "marketing/scripts/build-showcase-routes.mjs")): MarketingRoutes {
-  return parseMarketingRoutes(readFileSync(path, "utf8"));
+  return marketingRoutesFromSource(readFileSync(path, "utf8"));
+}
+
+/**
+ * The build admits every catalogued game whose app folder exists (syncCatalogueDrivenPublicRoutes), so a
+ * catalogued folder is public unless the same build redirects it. Source that lacks the admission step is unchanged.
+ */
+export function marketingRoutesFromSource(
+  source: string,
+  catalogPath = join(repoRoot, "tools/site/games.catalog.json"),
+  appsDirectory = join(repoRoot, "apps")
+): MarketingRoutes {
+  const parsed = parseMarketingRoutes(source);
+  if (!admitsCatalogueGames(source) || !existsSync(catalogPath)) return parsed;
+  const catalog: unknown = JSON.parse(readFileSync(catalogPath, "utf8"));
+  const games = record(catalog) && Array.isArray(catalog.games) ? catalog.games : [];
+  const publicRoutes = new Set(parsed.publicRoutes);
+  for (const game of games) {
+    const folder = record(game) && typeof game.appFolder === "string" ? game.appFolder.trim() : "";
+    if (folder && !parsed.redirectedRoutes.has(folder) && existsSync(join(appsDirectory, folder))) publicRoutes.add(folder);
+  }
+  return { publicRoutes, redirectedRoutes: parsed.redirectedRoutes };
 }
 
 export interface GameInventoryEntry {
@@ -839,7 +860,7 @@ export function collectUnclassifiedRows(rows: readonly RouteRow[]): RouteRow[] {
 async function main(): Promise<void> {
   // Fail before scanning or writing a report if the build's route lists cannot be trusted.
   const marketingSource = readFileSync(join(repoRoot, "marketing/scripts/build-showcase-routes.mjs"), "utf8");
-  const marketing = parseMarketingRoutes(marketingSource);
+  const marketing = marketingRoutesFromSource(marketingSource);
   const reservedRoutes = parseAliasBuildContract(marketingSource);
   const hostingRedirects = readHostingRedirects();
   const gameInventory = readGameInventory();

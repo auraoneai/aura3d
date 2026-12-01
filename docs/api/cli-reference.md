@@ -1061,6 +1061,7 @@ Run with `aura3d codemod <name> <glob> [--write] [--dry-run] [--report]` (`migra
 | `animation-3.1` | 3.0 → 3.1 animation API drift: non-exact clip names at .animate/.play/resolveGLTFClipName call sites (vs the app's aura-assets clip universe), every `speed:` property (now applied), and bindRuntimeNode({applyPose}) bindings. | yes |
 | `assets-route-modules` | Rewrite monolithic `src/aura-assets` imports to the route-scoped `aura-assets.route` module emitted by `assets typegen --route`. |  |
 | `camera-cast` | Camera spec cast-mutations → app.camera (C-22); reports direct spec writes. |  |
+| `cone-radius` | 5.8.0 unit cone is half as wide: add params.radius 1 to primitives.cone, instances.cone, addGeometry("cone") and instances.mesh("cone") calls that pass no radius, keeping the pre-5.8 width. Reports cones built through spreads or factory indirection. |  |
 | `core-v2` | Aura3D core-v2 migration: pixelRatio overrides → renderer.resolution.{maxPixelRatio\|pixelRatio}, renderer.qualityProfile → renderer.quality, safe-basic inventory rows, lights.ambient review rows |  |
 | `devtools-imports` | Move devtools-destined "@aura3d/engine" imports to "@aura3d/engine/devtools" (PRD-15 T5.9). |  |
 | `engine-entry-imports` | Move dispositioned "@aura3d/engine" imports to their §6.6 destination subpath (PRD-15 T5.9). |  |

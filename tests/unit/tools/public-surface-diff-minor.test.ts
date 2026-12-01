@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { declarationTextsEqualIgnoringComments, diffPackedSurfaces, neutralizeCopyIdentity } from "../../../tools/public-surface-diff/index.js";
+import { afterEach, describe, expect, it } from "vitest";
+import ts from "typescript";
+import { appendsOptionalParameters, declarationTextsEqualIgnoringComments, diffPackedSurfaces, neutralizeCopyIdentity } from "../../../tools/public-surface-diff/index.js";
 import { classifyReleaseChange } from "../../../tools/public-surface-diff/patch-compatibility.js";
 import type { PackedPackage } from "../../../tools/public-surface-diff/prepare-baseline.js";
 
@@ -11,6 +12,10 @@ function diff(before: string, after: string, version: string, release: "patch" |
   const a = fixture(before), b = fixture(after);
   return diffPackedSurfaces(new Map([[a.manifest.name, a]]), new Map([[b.manifest.name, b]]), version, release);
 }
+// Every test here is synchronous TypeScript-program work. On a slow runner the file totals over a minute, and without a
+// macrotask yield vitest cannot send its task updates, so its worker RPC times out ("Timeout calling onTaskUpdate").
+afterEach(() => new Promise<void>((resolve) => setImmediate(resolve)));
+
 const dispositions = (report: ReturnType<typeof diff>) => Object.fromEntries(report.changes.map((change) => [change.name, change.classification.disposition]));
 
 // A data union gains a member, a node interface an optional field; an exported
@@ -253,6 +258,188 @@ export declare function createGame<TCue extends string>(options: GameOptions<TCu
     expect(classifyReleaseChange({ kind: "declaration-change" }, "minor", "5.1.0").disposition).toBe("breaking");
     expect(classifyReleaseChange({ kind: "value-removal", widening: true }, "minor", "5.1.0").disposition).toBe("breaking");
   });
+});
+
+describe("minor release widening: appended optional parameters, alias members and a gained base class", () => {
+  it("accepts methods and constructors that only append optional parameters, a generic alias gaining optional members and a class gaining a base class", () => {
+    const before = `
+export interface Device { createBuffer(size: number, data?: ArrayBufferView): number }
+export declare class Track<T> { sample(time: number): T; constructor(name: string); }
+export type Keyframe<T> = { readonly time: number; readonly value: T };
+export declare class Controls<T> { connect(element: object): void }
+export declare class Drag<T> { constructor(target: T); move(x: number): void }
+export interface Host { readonly device: Device; readonly track: Track<number>; readonly key: Keyframe<number> }
+export declare function open(): Host;
+`;
+    const after = `
+export interface Device { createBuffer(size: number, data?: ArrayBufferView, hint?: "static" | "dynamic"): number; stats?(): number }
+export declare class Track<T> { sample(time: number, endings?: string): T; constructor(name: string, extra?: number); shift(offset: number): Track<T>; }
+export type Keyframe<T> = { readonly time: number; readonly value: T; readonly tangent?: number };
+export declare class Controls<T> { connect(element: object): void }
+export declare class Drag<T> extends Controls<T | undefined> { constructor(target: T); move(x: number): void; onConnect(target: object): void }
+export interface Host { readonly device: Device; readonly track: Track<number>; readonly key: Keyframe<number> }
+export declare function open(): Host;
+`;
+    const report = diff(before, after, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.length).toBeGreaterThan(0);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+    // `Device` is judged compatible by assignability alone, so it is not reported; the others need the recognizers.
+    expect(dispositions(report)).toMatchObject({ Track: "compatible-widening", Keyframe: "compatible-widening", Drag: "compatible-widening" });
+  }, 60000);
+
+  it.each([
+    ["an interface method whose existing parameter changed", "export interface Device { make(size: number): number }", "export interface Device { make(size: string, hint?: string): number }", "Device"],
+    ["an interface method whose return type changed while it appends a parameter", "export interface Device { make(size: number): number }", "export interface Device { make(size: number, hint?: string): string }", "Device"],
+    ["a class method that appends a rest-free required parameter", "export declare class Track { sample(time: number): number }", "export declare class Track { sample(time: number, endings: string): number }", "Track"],
+    ["a class constructor whose existing parameter changed", "export declare class Track { constructor(name: string) }", "export declare class Track { constructor(name: number, extra?: number) }", "Track"],
+    ["a generic alias gaining a required member", "export type Keyframe<T> = { readonly time: number; readonly value: T }", "export type Keyframe<T> = { readonly time: number; readonly value: T; readonly tangent: number }", "Keyframe"],
+    ["a generic alias losing a member", "export type Keyframe<T> = { readonly time: number; readonly value: T }", "export type Keyframe<T> = { readonly time: number }", "Keyframe"],
+    ["a generic alias whose existing member changed", "export type Keyframe<T> = { readonly time: number; readonly value: T }", "export type Keyframe<T> = { readonly time: string; readonly value: T; readonly tangent?: number }", "Keyframe"],
+    ["a class that gains a base class and loses a method", "export declare class Base { connect(): void }\nexport declare class Drag { move(x: number): void; stop(): void }", "export declare class Base { connect(): void }\nexport declare class Drag extends Base { move(x: number): void }", "Drag"],
+    ["a class that changes its base class", "export declare class A { a(): void }\nexport declare class B { b(): void }\nexport declare class Drag extends A { move(): void }", "export declare class A { a(): void }\nexport declare class B { b(): void }\nexport declare class Drag extends B { move(): void }", "Drag"]
+  ])("still fails %s in a minor", (_label, before, after, name) => {
+    const change = diff(before, after, "1.1.0", "minor").changes.find((entry) => entry.name === name);
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+});
+
+describe("minor release widening: appended union constituents and options parameters", () => {
+  it("accepts a class merged with an interface that only gains members", () => {
+    const before = `
+export declare class Node { build(): number }
+export interface Node { readonly x: Node; add(other: Node): Node }
+export interface Holder { readonly node: Node }
+`;
+    const after = `
+export declare class Node { build(): number }
+export interface Node { readonly x: Node; add(other: Node): Node; asin(): Node; clamp(min?: number, max?: number): Node }
+export interface Holder { readonly node: Node }
+`;
+    const report = diff(before, after, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+  }, 60000);
+
+  it.each([
+    ["a merged interface member removed", "export declare class Node { build(): number }\nexport interface Node { add(other: Node): Node; sub(other: Node): Node }", "export declare class Node { build(): number }\nexport interface Node { add(other: Node): Node }"],
+    ["a merged interface member retyped", "export declare class Node { build(): number }\nexport interface Node { add(other: Node): Node }", "export declare class Node { build(): number }\nexport interface Node { add(other: number): Node; asin(): Node }"],
+    ["a merged class method retyped", "export declare class Node { build(): number }\nexport interface Node { add(other: Node): Node }", "export declare class Node { build(): string }\nexport interface Node { add(other: Node): Node; asin(): Node }"]
+  ])("still fails %s in a minor", (_label, before, after) => {
+    const change = diff(before, after, "1.1.0", "minor").changes.find((entry) => entry.name === "Node");
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+
+  it("accepts a union alias that only appends constituents", () => {
+    const before = `
+export type Format = "rgba8" | "rgba16f";
+export type Input<T> = T | { readonly kind: "a" };
+export interface Host { readonly format: Format }
+export declare function open<T>(input: Input<T>): Host;
+`;
+    const after = `
+export type Format = "rgba8" | "rgba16f" | "r32f" | { readonly packed: true };
+export type Input<T> = T | { readonly kind: "a" } | { readonly kind: "b"; readonly params?: object };
+export interface Host { readonly format: Format }
+export declare function open<T>(input: Input<T>): Host;
+`;
+    const report = diff(before, after, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.length).toBeGreaterThan(0);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+  }, 60000);
+
+  it.each([
+    ["a union alias that drops a constituent and appends another", 'export type Format = "rgba8" | "rgba16f" | "r32f";', 'export type Format = "rgba8" | "r32f" | "depth24";', "Format"],
+    ["a union alias whose constituent changed", 'export type Format = "rgba8" | "rgba16f";', 'export type Format = "rgba8" | "rgba32f" | "r32f";', "Format"]
+  ])("still fails %s in a minor", (_label, before, after, name) => {
+    const change = diff(before, after, "1.1.0", "minor").changes.find((entry) => entry.name === name);
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+
+  // The parameter rules are checked on the parsed signatures: TypeScript compares method parameters bivariantly, so a
+  // plain class method change is not reported as a change at all and cannot reach the recognizer through a diff.
+  const member = (source: string) => {
+    const file = ts.createSourceFile("probe.d.ts", source, ts.ScriptTarget.Latest, true);
+    return (file.statements[0] as ts.ClassDeclaration).members[0]!;
+  };
+  const probe = (parameters: string) => member(`declare class Probe { fromScene(${parameters}): number }`);
+  it.each([
+    ["an optional parameter appended", "options?: { readonly size: number }", "options?: { readonly size: number }, hint?: string"],
+    ["a default parameter appended", "size: number", "size: number, hint = 1"],
+    ["a rest parameter appended", "size: number", "size: number, ...rest: string[]"],
+    ["an options object that gains an optional member", "options?: { readonly size: number }", "options?: { readonly size: number; readonly near?: number }"],
+    ["an intersected options object that gains optional members", "options?: Base & { readonly position?: number }", "options?: Base & { readonly position?: number; readonly near?: number; readonly far?: number }"]
+  ])("accepts %s", (_label, before, after) => {
+    expect(appendsOptionalParameters(probe(before), probe(after))).toBe(true);
+  });
+  it.each([
+    ["a required parameter appended", "size: number", "size: number, hint: string"],
+    ["an existing parameter retyped", "size: number", "size: string, hint?: string"],
+    ["an options object that gains a required member", "options?: { readonly size: number }", "options?: { readonly size: number; readonly near: number }, hint?: string"],
+    ["an options object that loses a member", "options?: { readonly size: number; readonly far?: number }", "options?: { readonly size: number }, hint?: string"],
+    ["an options object whose member type changed", "options?: { readonly size: number }", "options?: { readonly size: string; readonly near?: number }, hint?: string"],
+    ["an options parameter that became required", "options?: { readonly size: number }", "options: { readonly size: number; readonly near?: number }, hint?: string"],
+    ["an options object that gains a required member in place", "options?: { readonly size: number }", "options?: { readonly size: number; readonly near: number }"],
+    ["an options object that loses a member in place", "options?: { readonly size: number; readonly far?: number }", "options?: { readonly size: number }"],
+    ["an identical signature", "size: number", "size: number"],
+    ["a changed return type", "size: number", "size: number, hint?: string"]
+  ])("rejects %s", (label, before, after) => {
+    const changedReturn = label === "a changed return type";
+    const oldMember = probe(before), newMember = changedReturn ? member(`declare class Probe { fromScene(${after}): string }`) : probe(after);
+    expect(appendsOptionalParameters(oldMember, newMember)).toBe(false);
+  });
+});
+
+describe("minor release widening: a tuple member of a value object that only appends", () => {
+  it("accepts a readonly tuple property that gains trailing elements", () => {
+    const before = `
+export declare const core: { readonly supportedNames: readonly ["uv", "time"]; readonly uv: () => number };
+export declare const tsl: typeof core;
+`;
+    const after = `
+export declare const core: { readonly supportedNames: readonly ["uv", "time", "atan2"]; readonly uv: () => number };
+export declare const tsl: typeof core;
+`;
+    const report = diff(before, after, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.length).toBeGreaterThan(0);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+  }, 60000);
+
+  it.each([
+    ["an element changed", 'readonly supportedNames: readonly ["uv", "time"]', 'readonly supportedNames: readonly ["uv", "clock", "atan2"]'],
+    ["an element dropped", 'readonly supportedNames: readonly ["uv", "time", "fog"]', 'readonly supportedNames: readonly ["uv", "time", "atan2"]'],
+    ["the elements reordered", 'readonly supportedNames: readonly ["uv", "time"]', 'readonly supportedNames: readonly ["time", "uv", "atan2"]'],
+    ["the member made optional", 'readonly supportedNames: readonly ["uv", "time"]', 'readonly supportedNames?: readonly ["uv", "time", "atan2"]'],
+    ["the tuple no longer readonly", 'readonly supportedNames: readonly ["uv", "time"]', 'readonly supportedNames: ["uv", "time", "atan2"]']
+  ])("still fails %s in a minor", (_label, before, after) => {
+    const change = diff(`export declare const core: { ${before} };`, `export declare const core: { ${after} };`, "1.1.0", "minor").changes.find((entry) => entry.name === "core");
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
+});
+
+describe("minor release widening: a function that only narrows its return type", () => {
+  // `Node` is a class that gains a method, so the old `Node` is not assignable to the new one and a plain comparison of
+  // the two function values fails on the parameter even though the parameter's text did not change.
+  const NODE_BEFORE = "export declare class Node { private p; build(): number }\nexport interface Result { readonly a: number }\n";
+  const NODE_AFTER = "export declare class Node { private p; build(): number; asin(): Node }\nexport interface Result { readonly a: number }\nexport interface WideResult extends Result { readonly b: string }\n";
+  it("accepts a return type that became a subtype", () => {
+    const report = diff(`${NODE_BEFORE}export declare function compile(input: Node): Result;`, `${NODE_AFTER}export declare function compile(input: Node): WideResult;`, "1.1.0", "minor");
+    expect(report.diagnostics).toEqual([]);
+    expect(report.changes.filter((change) => change.classification.breaking)).toEqual([]);
+  }, 60000);
+
+  it.each([
+    ["a return type that is no subtype", "export declare function compile(input: Node): Result;", "export declare function compile(input: Node): string;"],
+    ["a return type that widened to a supertype", "export declare function compile(input: Node): WideResult;", "export declare function compile(input: Node): Result;"],
+    ["a parameter that changed", "export declare function compile(input: Node): Result;", "export declare function compile(input: Node, extra: number): WideResult;"],
+    ["a generic function", "export declare function compile<T>(input: Node): Result;", "export declare function compile<T>(input: Node): WideResult;"]
+  ])("still fails %s in a minor", (_label, beforeFn, afterFn) => {
+    const wide = "export interface WideResult extends Result { readonly b: string }\n";
+    const change = diff(`${NODE_BEFORE}${wide}${beforeFn}`, `${NODE_AFTER}${afterFn}`.replace(NODE_AFTER, `${NODE_AFTER}`) + "", "1.1.0", "minor").changes.find((entry) => entry.name === "compile");
+    expect(change?.classification).toEqual({ compatible: false, breaking: true, disposition: "breaking" });
+  }, 60000);
 });
 
 describe("comparison copy identity", () => {

@@ -181,7 +181,7 @@ export function planLocalShadowBlocks(lights: readonly LocalShadowBlockLight[], 
   const maxSlots = Math.max(0, Math.floor(options.maxSlots ?? 6));
   const minAtlas = Math.max(1, Math.floor(options.atlasSize ?? 1024));
   const maxAtlas = Math.max(minAtlas, Math.floor(options.maxAtlasSize ?? 4096));
-  const sized = lights.map((light) => ({ light, size: Math.max(16, Math.min(maxAtlas / 3, Math.floor(light.size))) }));
+  const sized = lights.map((light) => ({ light, size: Math.max(16, Math.min(Math.floor(maxAtlas / 3), Math.floor(light.size))) }));
   let kept = sized.slice(0, maxSlots);
   let atlasSize = minAtlas;
   let placed: Map<number, { x: number; y: number }> | null = null;

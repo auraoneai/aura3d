@@ -97,7 +97,10 @@ export class PackedLoopProducerState {
   readonly visible: Uint8Array;
   readonly slotLifetimes: Array<object | undefined>;
 
-  constructor(id: string, capacity: number, geometries: readonly (Geometry | undefined)[], limit: number) {
+  // The parameter keeps its 5.7 type `readonly Geometry[]` so the published signature does not change. A caller whose
+  // array has holes (a deleted geometry id) passes it as is: the record below is typed for them and every read here
+  // already tolerates `undefined`.
+  constructor(id: string, capacity: number, geometries: readonly Geometry[], limit: number) {
     if (!Number.isSafeInteger(capacity) || capacity <= 0 || !Number.isSafeInteger(limit) || limit < 0 || limit > capacity) {
       throw new RangeError("Invalid packed loop producer capacity or draw limit");
     }

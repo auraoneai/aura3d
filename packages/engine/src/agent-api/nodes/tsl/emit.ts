@@ -21,6 +21,7 @@ import {
   type TslType,
   type TslStatement
 } from "./ir.js";
+import type { AuraMaterialRenderOptions } from "../materialRenderOptions.js";
 import { emitTslWgsl } from "./emitWgsl.js";
 import { tslHelperDeclarations, type TslHelperName } from "./helpers.js";
 import { DEPTH_REMAPPED_WGSL_VERTEX, DEPTH_REMAPPED_WORLD_WGSL_VERTEX } from "../../compiler/customMaterial.js";
@@ -46,6 +47,18 @@ export interface TslMaterialNodeOptions {
   readonly side?: "front" | "back" | "double";
   readonly blending?: "normal" | "additive" | "subtractive" | "multiply" | "custom";
   readonly fog?: boolean;
+  /** Depth comparison (three.js `depthFunc`). See `AuraMaterialRenderOptions`. */
+  readonly depthFunc?: AuraMaterialRenderOptions["depthFunc"];
+  /** Polygon offset against z-fighting (three.js `polygonOffset`). */
+  readonly polygonOffset?: AuraMaterialRenderOptions["polygonOffset"];
+  /** Colour channel write mask (three.js `colorWrite`). */
+  readonly colorWrite?: AuraMaterialRenderOptions["colorWrite"];
+  /** Stencil state (three.js `stencil*`). */
+  readonly stencil?: AuraMaterialRenderOptions["stencil"];
+  /** Blend equation (three.js `blendEquation`). */
+  readonly blendEquation?: AuraMaterialRenderOptions["blendEquation"];
+  /** Which faces cast shadows (three.js `shadowSide`). */
+  readonly shadowSide?: AuraMaterialRenderOptions["shadowSide"];
   /** Preprocessor defines for the GLSL stages. WGSL has no preprocessor, so they have no effect on the WebGPU back end. */
   readonly defines?: Readonly<Record<string, string | number | boolean>>;
   /**
@@ -76,15 +89,16 @@ export interface TslCompileResult {
   readonly uniforms: readonly TslCompiledUniform[];
   /**
    * The WGSL twin of `vertex` and `fragment`, as attached to `spec.wgsl`. `vertex` is empty when the graph needs no
-   * vertex work (the material then keeps the default vertex stage).
+   * vertex work (the material then keeps the default vertex stage). `tsl.compile` always sets it; the field is optional
+   * in the type so a `TslCompileResult` written against 5.7 (which has no WGSL twin) stays valid.
    *
    * @example
    * import { tsl } from "@aura3d/engine";
    *
    * const { wgsl } = tsl.compile({ colorNode: tsl.vec3(tsl.uv(), 0) });
-   * console.log(wgsl.fragment); // "@fragment fn fs_main(input: TslVaryings) -> @location(0) vec4<f32> { ... }"
+   * console.log(wgsl?.fragment); // "@fragment fn fs_main(input: TslVaryings) -> @location(0) vec4<f32> { ... }"
    */
-  readonly wgsl: { readonly vertex: string; readonly fragment: string };
+  readonly wgsl?: { readonly vertex: string; readonly fragment: string };
 }
 
 const GLSL_TYPE: Readonly<Record<TslType, string>> = {
