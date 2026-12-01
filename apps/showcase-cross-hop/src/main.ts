@@ -3,8 +3,7 @@ import { game, createFixedStepLoop } from "@aura3d/engine";
 import { createGame, createGradingLut, createImpactRig, createProceduralSfx, warmPrograms } from "@aura3d/engine/game";
 import { buildScene, probeScene, bindApp, step, syncVisuals, st, startRun, evidenceExtra, setPaused, setReducedMotion, setLookMode, setP4Dress, getLookMode, deathEffect, dioramaView, mountSpectators, setCameraImpact, SIM_STEP } from "./game/core";
 import { qaCrops } from "./game/qa";
-import { idolAssets } from "./aura-assets.idol";
-import { modelUrls, modelProgressFraction, modelLabel, watchModelDownloads, MODEL_PROGRESS_CEIL } from "./game/loadingUx";
+import { modelProgressFraction, modelLabel, MODEL_PROGRESS_CEIL } from "./game/loadingUx";
 import { defaultLookFor, p4DressFor } from "./game/look";
 import { mountUI, tickUI, setUiSound, setUiHop, type HopAction } from "./game/ui";
 import "../../showcase-port-shared/hud-tokens.css";
@@ -164,23 +163,28 @@ function playCue(cue: "hop" | "land"): void {
 // A1: feed the engine loading screen from the shared helper (the game's one load promise is `g.ready()`).
 const loading = createLoadingProgress({ shell: g.shell });
 loading.set(0.05, "Loading Cross Hop");
-// 5.0.3 A1: the bar follows the real GLB downloads (resource timing, no extra requests) instead of sitting at 5 percent.
-// Idol pass: the downloads are the Idol GLBs the scene mounts (critters, fleet, wheels, river movers, trees, hawk).
-const IDOL_MODEL_URLS = modelUrls(idolAssets as unknown as Record<string, unknown>);
-let idolModelsDone = 0;
-const stopWatchingModels = watchModelDownloads(IDOL_MODEL_URLS, (done, total) => {
-  idolModelsDone = done;
-  loading.set(modelProgressFraction(done, total), modelLabel(done, total));
-});
-/** Resolves once every Idol GLB has downloaded (resource timing), or after `capMs` so a slow link never blocks play. */
-function idolModelsDownloaded(capMs: number): Promise<void> {
+// 5.8.0 `app.loading`: the bar follows the app's own model loads (items started, loaded, failed) instead of the 5.0.3
+// resource-timing watcher. Idol pass: the items are the Idol GLBs the scene mounts (critters, fleet, wheels, river movers,
+// trees, hawk); a load counts once it has been fetched and parsed, not just downloaded.
+const appLoading = app.loading;
+const showModelProgress = (): void => {
+  if (!appLoading) return;
+  const settled = appLoading.itemsLoaded + appLoading.itemsFailed;
+  loading.set(modelProgressFraction(settled, appLoading.itemsTotal), modelLabel(settled, appLoading.itemsTotal));
+};
+const stopWatchingModels = appLoading?.subscribe({ onStart: showModelProgress, onProgress: showModelProgress, onError: showModelProgress }) ?? (() => undefined);
+showModelProgress();
+/** Resolves once no model load is in flight (after at least one started, or 2 s with none), or after `capMs` so a slow link never blocks play. */
+function idolModelsLoaded(capMs: number): Promise<void> {
   const t0 = performance.now();
   return new Promise((resolve) => {
     const poll = (): void => {
-      if (idolModelsDone >= IDOL_MODEL_URLS.length || performance.now() - t0 > capMs || typeof PerformanceObserver === "undefined") resolve();
+      const waited = performance.now() - t0;
+      if (!appLoading || waited > capMs || (!appLoading.loading && (appLoading.itemsTotal > 0 || waited > 2000))) resolve();
       else setTimeout(poll, 50);
     };
-    poll();
+    // First check after a tick: a model added by `mountSpectators` starts loading after the node is added.
+    setTimeout(poll, 50);
   });
 }
 bindApp(app);
@@ -240,7 +244,7 @@ async function readyForPlay(): Promise<void> {
   // texture upgrade before the loop runs (appReady) and the loading screen hides: a draw whose program is still
   // compiling is skipped, which froze the first seconds of play on the clear colour (lessons-learned R2).
   mountSpectators();
-  await idolModelsDownloaded(30_000);
+  await idolModelsLoaded(30_000);
   loading.set(MODEL_PROGRESS_CEIL, "Drawing the first frame");
   stopWatchingModels();
   const outcome = await Promise.race([

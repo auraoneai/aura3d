@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// invariant: main.ts must prefetch the Idol model URLs at boot (modelUrls(idolAssets...)) or the first frame shows unloaded critters.
+// invariant: readyForPlay waits for the app's own model loads (5.8.0 `app.loading`) or the first frame shows unloaded critters.
 const main = readFileSync("apps/showcase-cross-hop/src/main.ts", "utf8");
 
 describe("Cross Hop Idol start", () => {
@@ -16,8 +16,8 @@ describe("Cross Hop Idol start", () => {
     const warm = body.indexOf("await warmPrograms(app");
     expect(warm, "readyForPlay awaits warmPrograms").toBeGreaterThan(0);
     expect(body.indexOf("await g.ready()")).toBeLessThan(warm);
-    expect(body.indexOf("await idolModelsDownloaded(")).toBeGreaterThan(0);
-    expect(body.indexOf("await idolModelsDownloaded(")).toBeLessThan(warm);
+    expect(body.indexOf("await idolModelsLoaded(")).toBeGreaterThan(0);
+    expect(body.indexOf("await idolModelsLoaded(")).toBeLessThan(warm);
     // the diorama spectator critters are mounted before the warm-up, not after the loop starts
     expect(body.indexOf("mountSpectators()")).toBeGreaterThan(0);
     expect(body.indexOf("mountSpectators()")).toBeLessThan(warm);
@@ -31,8 +31,11 @@ describe("Cross Hop Idol start", () => {
     expect(main.indexOf('loading.done("Ready")')).toBeGreaterThan(track);
   });
 
-  it("tracks the Idol GLB downloads (not the empty legacy catalog) for the loading bar and the wait", () => {
-    expect(main).toContain("modelUrls(idolAssets");
+  it("tracks the app's model loads (5.8.0 app.loading, not resource timing or the empty legacy catalog) for the loading bar and the wait", () => {
+    expect(main).toContain("app.loading");
+    expect(main).toMatch(/appLoading\?\.subscribe\(\{ onStart: showModelProgress, onProgress: showModelProgress, onError: showModelProgress \}\)/);
+    expect(main).toMatch(/!appLoading\.loading/);
+    expect(main).not.toContain("watchModelDownloads");
     expect(main).not.toMatch(/import \{ assets \} from "\.\/aura-assets"/);
   });
 });

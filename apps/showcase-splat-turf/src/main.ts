@@ -11,7 +11,7 @@ import "../../showcase-port-shared/hud-tokens.css";
 import { createAuraApp, createAuraRouteHealthSnapshot, createFixedStepLoop, installQaHooks, readQaParams, type AuraApp } from "@aura3d/engine";
 import { AUTOPLAY_FLAG_NAMES, createAutoplayHarness, createImpactRig, drainPopups, readAutoplayFlag, warmPrograms } from "@aura3d/engine/game";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
-import { createLoadingProgress } from "../../../examples/shared/loading-progress";
+import { createLoadingProgress, followAppLoading } from "../../../examples/shared/loading-progress";
 import { labAppOptions, readLabFlags } from "../../../examples/shared/lab-flags";
 import { CONFIG, IDLE, SplatTurfSim, TRACE_COLUMNS, coverageGrade, expandScript, parseScript, replay, type Input, type Phase } from "./sim";
 import { ChaseCamera, createTurfPresenter } from "./presentation";
@@ -302,7 +302,10 @@ async function boot(): Promise<void> {
     ...(lab.worker ? { worker: lab.worker } : {}),
     scene: world.scene
   });
+  // 5.8.0 `app.loading`: the bar follows the scene model loads while `app.ready()` is pending.
+  const stopFollowingModels = followAppLoading(loading, app.loading, 0.1, 0.5);
   await loading.track(app.ready(), 1);
+  stopFollowingModels();
   loading.set(0.5);
   runtime = world.bind(app);
   runtime.update(sim, canvas.clientWidth / Math.max(1, canvas.clientHeight), { camera: steady.at(1), reducedMotion });

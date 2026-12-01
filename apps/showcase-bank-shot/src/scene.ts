@@ -498,7 +498,10 @@ export function buildBankScene(hdriUrl: string) {
       angle: 1.0,
       penumbra: 0.7,
       decay: 1.6,
-      shadow: { mapSize: 2048, softness: 3, filter: "pcf", normalBias: 0.02 }
+      // 5.8.0: `camera` gives the lamp its own 1024 px shadow block (without it the spot used the shared 256 px tile and
+      // `mapSize` was ignored), so the balls cast tight contact shadows on the cloth. 1024, not 2048: the engine's local
+      // block plan caps a spot tile at maxAtlas / 3 without flooring it, so 2048 gives a fractional scissor and no frame.
+      shadow: { mapSize: 1024, softness: 3, filter: "pcf", normalBias: 0.02, camera: { near: 0.05, far: 4 } }
     }).runtime({ id: KEY_SPOT_NODE }).toJSON(),
     lights.point({ name: "pendant diffuser glow", color: "#ffc98a", intensity: 0.7, distance: 3, position: [0, LAMP_SHADE_RIM_Y - 0.08, 0], shadow: false }).toJSON(),
     lights.point({ name: "scoreboard wall sconce", color: "#ffa45a", intensity: 1.3, distance: 3, position: [boardX - 0.3, boardY + 0.2, BACK_Z + 0.5], shadow: false }).toJSON()

@@ -242,7 +242,8 @@ export function buildWorld(track: Track, quality: "high" | "low" = "high", lookI
   const envParam = typeof location !== "undefined" ? new URLSearchParams(location.search).get("env") : null;
   if (look.environment.kind === "neutral") b.add(environments.neutral({ name: "model-fill", intensity: look.environment.intensity }));
   else if (envParam === "capture") b.add(environments.capture({ name: "model-fill", intensity: look.environment.intensity, background: false, include: "all", resolution: 128, update: "once" }));
-  else b.add(environments.hdri({ name: "model-fill", texture: TWILIGHT_HDRI as never, intensity: look.environment.intensity, rotation: (look.environment.rotationDeg * Math.PI) / 180, background: false }));
+  /* 5.8.0: the URL form loads the HDRI; the earlier plain-object texture cast was never loaded as an asset */
+  else b.add(environments.hdri({ name: "model-fill", url: TWILIGHT_HDRI.url, intensity: look.environment.intensity, rotation: (look.environment.rotationDeg * Math.PI) / 180, background: false }));
   /*
    * IC-03: the twilight key sits along the shader sun ([0.55, 0.23, -0.62], ~15 degrees up) with the map's sun colour
    * and intensity, so engine shadows fall the way the custom shaders shade; 3 cascades over 220 m and the drone casts.

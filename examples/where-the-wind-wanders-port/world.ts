@@ -10,7 +10,7 @@ import { IDOL_MODELS, idolBellkeeperRightHand, idolSailsNode, syncIdolBellkeeper
 import { buildSceneColliders } from "./colliders";
 import { camera, effects, environments, geometry, lights, material, scene, type AuraActorAnimationApi, type AuraApp } from "@aura3d/engine";
 import { createFlipbookAtlas, createImpactRig } from "@aura3d/engine/game";
-import { ENV_ASSETS, VALLEY_IBL_INTENSITY } from "./env-assets";
+import { VALLEY_IBL_INTENSITY, VALLEY_IBL_URL } from "./env-assets";
 import { createWindVfx } from "./vfx";
 import { FOLLOW_ZOOM, FOLLOW_ZOOM_Y, createCameraSequencer, type SequenceId } from "./camera-seq";
 import { CLEARANCE_CHEST, VOYAGE_SAIL_KEEP_OUT, aimForLift, canopyObstacles, crownClearance, raiseLensKeepingDistance, clearedFollowPose, easeBoom, followCameraClearance, liftLensOverGround, sailObstacles, structureObstacles, voyageLens } from "./camera-clearance";
@@ -474,7 +474,7 @@ export function buildWorld(options: BuildWorldOptions = {}): World {
       shadow: shadows ? (phase4 ? { cascades: 1, mapSize: 2048, filter: "pcss", softness: 2.2, maxDistance: 60 } : { cascades: 2, mapSize: 2048, filter: "pcss", softness: 2.2, maxDistance: 70 }) : false
     }).runtime({ id: "sun" }));
     builder.add(lights.hemisphere({ name: "valley sky fill", skyColor: linearToHex(k0.hemiSky), groundColor: linearToHex(k0.hemiGround), intensity: HEMI_INTENSITY }).runtime({ id: "sky-fill" }));
-    builder.add(environments.hdri({ name: "valley ibl", texture: ENV_ASSETS.valleyIbl as never, intensity: VALLEY_IBL_INTENSITY, background: false }));
+    builder.add(environments.hdri({ name: "valley ibl", url: VALLEY_IBL_URL, intensity: VALLEY_IBL_INTENSITY, background: false }));
     sc.lanterns.forEach((p, i) => builder.add(lights.point({ name: `lantern ${i}`, position: [p.x, p.y, p.z], color: "#ffbf66", intensity: 0, distance: LANTERN_RANGE }).runtime({ id: `lantern-light-${i}` })));
     builder.add(lights.point({ name: "traveller fill", position: [START.x, 2.3, START.z + TRAVELLER_FILL.toward], color: TRAVELLER_FILL.color, intensity: isDuskKey(options.daylightKey ?? 0) ? 0 : TRAVELLER_FILL.intensity, distance: TRAVELLER_FILL.distance }).runtime({ id: "traveller-fill" }));
     builder.add(lights.point({ name: "bell brass", position: [sc.bellHang.x, sc.bellHang.y - 0.45, sc.bellHang.z + 0.25], color: "#ffd488", intensity: 0, distance: 7.5 }).runtime({ id: "bell-light" }));

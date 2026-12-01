@@ -2698,7 +2698,7 @@
       },
       "source": {
         "path": "apps/showcase-cross-hop/src/main.ts",
-        "sha256": "8ef945e37a5b1e0810f65ce4920b672d733de13474b7838d79e1e6dfadd0b5da"
+        "sha256": "0325f37615c3d28f4eac528f301d79b78fb6ad7bbf6df954da5a2b20d970e4bf"
       },
       "sourceDependencies": [
         {
@@ -3423,7 +3423,7 @@
       },
       "source": {
         "path": "apps/showcase-iron-crown/src/main.ts",
-        "sha256": "8a79b4bfa5ab49a40c90ad0428cb0c6158099dc8cb9b4d47a4b9f8ac13b545bc"
+        "sha256": "3f520868559f154735e930e8796c14365875c2226cdaeff3fbc2cd1f2dea6201"
       },
       "sourceDependencies": [
         {
@@ -3693,7 +3693,7 @@
         },
         {
           "path": "examples/heatsink-port/world.ts",
-          "sha256": "96905766f0891ec8f5a2c04f7aaeaafc4efab828aa44799b66764b0094175ea5"
+          "sha256": "b9a3f2314fc2a6cf7a21bc564e5b28b36817b451457e005e15e836efff2a12b5"
         },
         {
           "path": "examples/heatsink-port/models.ts",
@@ -3796,7 +3796,7 @@
         },
         {
           "path": "examples/heatsink-port/world.ts",
-          "sha256": "96905766f0891ec8f5a2c04f7aaeaafc4efab828aa44799b66764b0094175ea5"
+          "sha256": "b9a3f2314fc2a6cf7a21bc564e5b28b36817b451457e005e15e836efff2a12b5"
         },
         {
           "path": "examples/heatsink-port/models.ts",
@@ -5643,7 +5643,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "b5c9576a74a0c2f4101c771d6b400ddad613e13ba95c607dd64823a00f3fde80"
+          "sha256": "1cf5769116ed0daf4afb3e3b194f8895a7956f6fdd26b320e2a18796681b11a7"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -5733,7 +5733,7 @@
         },
         {
           "path": "examples/where-the-wind-wanders-port/world.ts",
-          "sha256": "b5c9576a74a0c2f4101c771d6b400ddad613e13ba95c607dd64823a00f3fde80"
+          "sha256": "1cf5769116ed0daf4afb3e3b194f8895a7956f6fdd26b320e2a18796681b11a7"
         },
         {
           "path": "examples/where-the-wind-wanders-port/models.ts",
@@ -6584,7 +6584,7 @@
       },
       "source": {
         "path": "apps/showcase-shape-shift-sprint/src/main.ts",
-        "sha256": "783fbfc5d11d451df590b3305c27d6682712847dd428dd45a0e71a891f689076"
+        "sha256": "5782b3549fcc2095bacc407d29a9765f729a5a726369a1f617b15b8d9d214451"
       },
       "sourceDependencies": [
         {
@@ -6667,7 +6667,7 @@
       },
       "source": {
         "path": "apps/showcase-number-surge/src/main.ts",
-        "sha256": "b2609cadb56715f865211f96a2deddd2857118caf4bc9b8031d9e56d7bcc5fbf"
+        "sha256": "35df51fda34003d04ec2cd78ad6272f3ff7538089ac14653afbaa3e509f755f7"
       },
       "sourceDependencies": [
         {
@@ -6750,7 +6750,7 @@
       },
       "source": {
         "path": "apps/showcase-splat-turf/src/main.ts",
-        "sha256": "6c757ca40e7de92a4bbab4d007eadb3bc316497a6cda349e3ec40fc8535a5b3b"
+        "sha256": "f4637b272147265a172e39f897019492cb05f99e26ebebf2d68af1a44faf3bc6"
       },
       "sourceDependencies": [
         {
@@ -6833,7 +6833,7 @@
       },
       "source": {
         "path": "apps/showcase-polarity-orbs/src/main.ts",
-        "sha256": "1f72e021fb57d24bd9d853157f08848a94f632ce08fad8aae18ecd683b3050f3"
+        "sha256": "ca07410bb9a915d7b1ff7acad387892ae6ccf9618d856629d49af5237f384412"
       },
       "sourceDependencies": [
         {
@@ -6933,7 +6933,7 @@
       },
       "source": {
         "path": "apps/showcase-beat-hopper/src/main.ts",
-        "sha256": "9c28ac1c1f701b4c8e496aae598b78c2eed016c068f58f2362a1060472e6106a"
+        "sha256": "80d1688cba861d4e21b1b93cae9c507b1c767fedfec5abbf2ec2f44c5a760b58"
       },
       "sourceDependencies": [
         {
