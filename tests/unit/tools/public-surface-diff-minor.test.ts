@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import ts from "typescript";
 import { appendsOptionalParameters, declarationTextsEqualIgnoringComments, diffPackedSurfaces, neutralizeCopyIdentity } from "../../../tools/public-surface-diff/index.js";
 import { classifyReleaseChange } from "../../../tools/public-surface-diff/patch-compatibility.js";
@@ -12,6 +12,10 @@ function diff(before: string, after: string, version: string, release: "patch" |
   const a = fixture(before), b = fixture(after);
   return diffPackedSurfaces(new Map([[a.manifest.name, a]]), new Map([[b.manifest.name, b]]), version, release);
 }
+// Every test here is synchronous TypeScript-program work. On a slow runner the file totals over a minute, and without a
+// macrotask yield vitest cannot send its task updates, so its worker RPC times out ("Timeout calling onTaskUpdate").
+afterEach(() => new Promise<void>((resolve) => setImmediate(resolve)));
+
 const dispositions = (report: ReturnType<typeof diff>) => Object.fromEntries(report.changes.map((change) => [change.name, change.classification.disposition]));
 
 // A data union gains a member, a node interface an optional field; an exported
