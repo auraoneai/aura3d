@@ -1010,7 +1010,14 @@ export const NODE_MATERIAL_OPTION_ROWS: OptionCoverageRow[] = [
   nodeMaterialOption("material.node", "fog", false, true, "nodeMaterial.wgsl.fragment"),
   nodeMaterialOption("material.node", "defines", { A3D_NODE_PROBE: 1 }, { A3D_NODE_PROBE: 2 }, "nodeMaterial.glsl.fragment"),
   // With `true` the material registers a depth program that runs its own vertex stage in the shadow pass.
-  nodeMaterialOption("material.node", "castShadow", false, true, "nodeMaterial.customDepthProgram")
+  nodeMaterialOption("material.node", "castShadow", false, true, "nodeMaterial.customDepthProgram"),
+  // Per-material render state (docs/api/parity-lights-shadows.md and the s04 options), carried onto the compiled material.
+  nodeMaterialOption("material.node", "depthFunc", "less", "always", "nodeMaterial.depthFunc"),
+  nodeMaterialOption("material.node", "polygonOffset", { factor: -1, units: -1 }, { factor: -2, units: -4 }, "nodeMaterial.polygonOffset"),
+  nodeMaterialOption("material.node", "colorWrite", [false, true, true, true], [true, false, true, true], "nodeMaterial.colorWrite"),
+  nodeMaterialOption("material.node", "stencil", { ref: 1, zPass: "replace" }, { func: "equal", ref: 2 }, "nodeMaterial.stencil"),
+  nodeMaterialOption("material.node", "blendEquation", { src: "one", dst: "one" }, { equation: "reverse-subtract", src: "one", dst: "one" }, "nodeMaterial.blendEquation"),
+  nodeMaterialOption("material.node", "shadowSide", "front", "back", "nodeMaterial.shadowSide")
 ];
 
 registerOptionCoverage(NODE_MATERIAL_OPTION_ROWS);

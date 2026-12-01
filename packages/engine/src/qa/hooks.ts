@@ -55,15 +55,15 @@ export interface QaStandardHooks<S, I> {
   ready(): boolean;
   readonly seed: number | undefined;
   state(): S;
-  input(): unknown;
+  input?(): unknown;
   stepFrames(n: number, input?: Partial<I>): S;
   reset(seed?: number): void;
   replay(script: string, ...rest: number[]): unknown;
   begin(): void;
   traceRow(): unknown;
   readonly traceColumns: readonly string[] | undefined;
-  pause(): void;
-  resume(): void;
+  pause?(): void;
+  resume?(): void;
   frame(width?: number, height?: number, quality?: number): Promise<string>;
   pixels(): Promise<QaPixels>;
   info(): unknown;

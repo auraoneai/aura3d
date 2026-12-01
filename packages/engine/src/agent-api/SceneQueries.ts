@@ -142,7 +142,7 @@ function batchBounds(node: Extract<AuraSceneNode, { kind: "batched" }>, world: F
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   for (const slot of batch.liveSlots()) {
-    const geometry = batch.geometries[batch.geometryIdAt(slot)];
+    const geometry = batch.geometryAt(batch.geometryIdAt(slot));
     if (!geometry) continue;
     try {
       // The public matrix array and borrowed geometries can change without a
@@ -821,7 +821,7 @@ function queryNodeMesh(node: AuraSceneNode, world: Float32Array, origin: AuraVec
     const materialNode: AuraPrimitiveNode = { kind: "primitive", primitive: "box", material: node.material };
     const side = materialQuerySide(productionPrimitiveCullMode(materialNode, resolveProductionPrimitiveScalars(materialNode).opacity));
     for (const slot of batch.liveSlots()) {
-      const geometry = batch.geometries[batch.geometryIdAt(slot)];
+      const geometry = batch.geometryAt(batch.geometryIdAt(slot));
       if (!geometry) continue;
       const batchMemberId = batch.queryMemberIdAt(slot);
       if (!batch.instanced && batchMemberId === undefined) continue;

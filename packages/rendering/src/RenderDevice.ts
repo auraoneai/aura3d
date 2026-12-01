@@ -197,7 +197,10 @@ export interface ShaderCompilationDiagnostic {
  * }
  * ```
  */
-export type RenderTargetColorFormat = import("./textures/TextureFormatInfo").ColorTextureFormat;
+// Written as the 5.7 `Extract<TextureFormat, ...>` plus the formats added since, so this type keeps referring to the
+// `TextureFormat` declaration it grew out of. The set is `ColorTextureFormat`.
+export type RenderTargetColorFormat = Extract<TextureFormat, "rgba8" | "rgba16f" | "rgba32f">
+  | Exclude<import("./textures/TextureFormatInfo").ColorTextureFormat, "rgba8" | "rgba16f" | "rgba32f">;
 
 /**
  * What to allocate for a render target. `width` and `height` are positive integers in pixels; `format`

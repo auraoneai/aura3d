@@ -145,7 +145,7 @@ const app = createAuraApp(canvas, { lighting: { shadowAutoUpdate: false }, scene
 
 // Later: the door moves. Its shadow stays where it was until an update is requested.
 app.nodes.require("door").setPosition?.(2, 0.5, 0);
-app.lighting?.requestShadowUpdate(); // the next frame redraws the shadow maps once
+app.lighting?.requestShadowUpdate?.(); // the next frame redraws the shadow maps once
 ```
 
 The mode can also be changed at runtime:
@@ -155,8 +155,8 @@ import { createAuraApp, scene } from "@aura3d/engine";
 
 const app = createAuraApp(document.querySelector("canvas")!, { scene: scene() });
 
-app.lighting?.setShadowAutoUpdate(false); // keep the maps of the next rendered frame
-app.lighting?.setShadowAutoUpdate(true);  // redraw every frame again
+app.lighting?.setShadowAutoUpdate?.(false); // keep the maps of the next rendered frame
+app.lighting?.setShadowAutoUpdate?.(true);  // redraw every frame again
 
 const updates = app.lighting?.diagnostics().shadowUpdates;
 console.log(updates?.renders, updates?.reuses); // frames that drew the maps, frames that reused them

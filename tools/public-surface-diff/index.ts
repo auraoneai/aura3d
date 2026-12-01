@@ -558,18 +558,27 @@ export function typeWidens(checker: ts.TypeChecker, before: ts.Type, after: ts.T
  * is kept. Any other change to an existing member fails closed.
  */
 export function declarationOnlyAddsMembers(before: ts.Symbol, after: ts.Symbol): boolean {
+  // A class, an interface, or a type alias whose body is one object literal type (`type Keyframe<T> = { ... }`),
+  // which only adds members the same way an interface does.
   const single = (symbol: ts.Symbol) => {
-    const declarations = (symbol.getDeclarations() ?? []).filter((node) => ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node));
-    return declarations.length === 1 && (symbol.getDeclarations() ?? []).length === 1 ? declarations[0] as ts.ClassDeclaration | ts.InterfaceDeclaration : undefined;
+    const declarations = (symbol.getDeclarations() ?? []).filter((node) => ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node) || (ts.isTypeAliasDeclaration(node) && ts.isTypeLiteralNode(node.type)));
+    return declarations.length === 1 && (symbol.getDeclarations() ?? []).length === 1 ? declarations[0] as ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration : undefined;
   };
   const oldNode = single(before), newNode = single(after);
-  if (!oldNode || !newNode || ts.isClassDeclaration(oldNode) !== ts.isClassDeclaration(newNode)) return false;
+  if (!oldNode || !newNode || ts.isClassDeclaration(oldNode) !== ts.isClassDeclaration(newNode) || ts.isTypeAliasDeclaration(oldNode) !== ts.isTypeAliasDeclaration(newNode)) return false;
   const normalize = (text: string) => text.replace(/\s+/g, " ").trim().replace(/[;,]$/, "");
-  const header = (node: ts.ClassDeclaration | ts.InterfaceDeclaration) => normalize([
+  const memberList = (node: ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration): ts.NodeArray<ts.ClassElement | ts.TypeElement> =>
+    ts.isTypeAliasDeclaration(node) ? (node.type as ts.TypeLiteralNode).members : node.members;
+  const heritage = (node: ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration) => ts.isTypeAliasDeclaration(node) ? [] : [...(node.heritageClauses ?? [])];
+  // A class that had no heritage and gains exactly one `extends` clause keeps every member it declared (checked below
+  // member by member): its instances only gain the base class's members.
+  const addsOnlyExtends = ts.isClassDeclaration(oldNode) && ts.isClassDeclaration(newNode) && heritage(oldNode).length === 0
+    && heritage(newNode).length === 1 && heritage(newNode)[0]!.token === ts.SyntaxKind.ExtendsKeyword;
+  const header = (node: ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration, withHeritage = true) => normalize([
     ...(ts.getModifiers(node) ?? []).map((m) => m.getText()), node.name?.getText() ?? "",
-    ...(node.typeParameters ?? []).map((p) => p.getText()), ...(node.heritageClauses ?? []).map((h) => h.getText())
+    ...(node.typeParameters ?? []).map((p) => p.getText()), ...(withHeritage ? heritage(node).map((h) => h.getText()) : [])
   ].join(" "));
-  if (header(oldNode) !== header(newNode)) return false;
+  if (header(oldNode, !addsOnlyExtends) !== header(newNode, !addsOnlyExtends)) return false;
   const members = (list: ts.NodeArray<ts.ClassElement | ts.TypeElement>) => {
     const map = new Map<string, (ts.ClassElement | ts.TypeElement)[]>();
     for (const member of list) {
@@ -589,6 +598,7 @@ export function declarationOnlyAddsMembers(before: ts.Symbol, after: ts.Symbol):
       if (texts(newNodes) === texts(oldNodes)) continue;
       const oldMember = oldNodes[0], newMember = newNodes?.[0];
       if (oldNodes.length !== 1 || newNodes?.length !== 1 || !oldMember || !newMember) return -1;
+      if (appendsOptionalParameters(oldMember, newMember)) { widened += 1; continue; }
       if (!ts.isPropertySignature(oldMember) || !ts.isPropertySignature(newMember)) return -1;
       const head = (member: ts.PropertySignature) => normalize([...(ts.getModifiers(member) ?? []).map((m) => m.getText()), member.name.getText(), member.questionToken ? "?" : ""].join(" "));
       if (head(oldMember) !== head(newMember)) return -1;
@@ -606,13 +616,158 @@ export function declarationOnlyAddsMembers(before: ts.Symbol, after: ts.Symbol):
     return widened;
   };
   if (ts.isClassDeclaration(oldNode) || ts.isClassDeclaration(newNode)) {
-    const oldMembers = members(oldNode.members), newMembers = members(newNode.members);
+    const oldMembers = members(memberList(oldNode)), newMembers = members(memberList(newNode));
+    let widened = addsOnlyExtends ? 1 : 0;
     for (const [key, nodes] of oldMembers) {
-      if (texts(newMembers.get(key)) !== texts(nodes)) return false;
+      const replacements = newMembers.get(key);
+      if (texts(replacements) === texts(nodes)) continue;
+      // A method or constructor that only appends optional parameters still accepts every old call.
+      if (nodes.length !== 1 || replacements?.length !== 1 || !appendsOptionalParameters(nodes[0]!, replacements[0]!)) return false;
+      widened += 1;
     }
-    return newMembers.size > oldMembers.size;
+    return widened + (newMembers.size - oldMembers.size) > 0 && newMembers.size >= oldMembers.size;
   }
-  return widenedMembers(oldNode.members, newNode.members) > 0;
+  return widenedMembers(memberList(oldNode) as ts.NodeArray<ts.TypeElement>, memberList(newNode) as ts.NodeArray<ts.TypeElement>) > 0;
+}
+/**
+ * A method, constructor or method signature whose name, modifiers, type parameters, return type and every existing
+ * parameter keep their exact text and which only appends optional (`?`, default or rest) parameters, or whose options-object parameter only gains optional
+ * members (`parameterOnlyGainsOptionalMembers`). Every call that
+ * type-checked before still does, and a class or object that implemented the old shorter signature is still
+ * assignable to the new one, so it only widens. Anything else about a signature fails closed.
+ */
+export function appendsOptionalParameters(before: ts.Node, after: ts.Node): boolean {
+  type Callable = ts.MethodSignature | ts.MethodDeclaration | ts.ConstructorDeclaration;
+  const callable = (node: ts.Node): node is Callable => ts.isMethodSignature(node) || ts.isMethodDeclaration(node) || ts.isConstructorDeclaration(node);
+  if (!callable(before) || !callable(after) || before.kind !== after.kind) return false;
+  const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+  const head = (node: Callable) => normalize([
+    ...(ts.canHaveModifiers(node) ? ts.getModifiers(node) ?? [] : []).map((m) => m.getText()), node.name?.getText() ?? "constructor",
+    node.questionToken ? "?" : "", (node.typeParameters ?? []).map((p) => p.getText()).join(","), node.type?.getText() ?? ""
+  ].join(" "));
+  if (head(before) !== head(after) || after.parameters.length < before.parameters.length) return false;
+  let widened = after.parameters.length - before.parameters.length;
+  for (let index = 0; index < before.parameters.length; index += 1) {
+    if (normalize(before.parameters[index]!.getText()) === normalize(after.parameters[index]!.getText())) continue;
+    if (!parameterOnlyGainsOptionalMembers(before.parameters[index]!, after.parameters[index]!)) return false;
+    widened += 1;
+  }
+  return widened > 0 && after.parameters.slice(before.parameters.length).every((parameter) => !!parameter.questionToken || !!parameter.initializer || !!parameter.dotDotDotToken);
+}
+/**
+ * A parameter whose name, modifiers and optionality keep their text and whose type is an object literal (alone or as
+ * one constituent of an intersection, the other constituents unchanged) that keeps every member's exact text and only
+ * gains optional members. Every object a caller could pass before is still accepted.
+ */
+function parameterOnlyGainsOptionalMembers(before: ts.ParameterDeclaration, after: ts.ParameterDeclaration): boolean {
+  const normalize = (text: string) => text.replace(/\s+/g, " ").trim().replace(/[;,]$/, "");
+  const head = (parameter: ts.ParameterDeclaration) => normalize([...(ts.getModifiers(parameter) ?? []).map((m) => m.getText()), parameter.dotDotDotToken ? "..." : "", parameter.name.getText(), parameter.questionToken ? "?" : "", parameter.initializer?.getText() ?? ""].join(" "));
+  if (head(before) !== head(after) || !before.type || !after.type) return false;
+  const parts = (node: ts.TypeNode): readonly ts.TypeNode[] => ts.isIntersectionTypeNode(node) ? node.types : [node];
+  const oldParts = parts(before.type), newParts = parts(after.type);
+  if (oldParts.length !== newParts.length) return false;
+  let gained = 0;
+  for (let index = 0; index < oldParts.length; index += 1) {
+    const oldPart = oldParts[index]!, newPart = newParts[index]!;
+    if (normalize(oldPart.getText()) === normalize(newPart.getText())) continue;
+    if (!ts.isTypeLiteralNode(oldPart) || !ts.isTypeLiteralNode(newPart)) return false;
+    const oldText = new Map(oldPart.members.map((member) => [member.name?.getText() ?? ts.SyntaxKind[member.kind], normalize(member.getText())]));
+    const keys = new Set<string>();
+    for (const member of newPart.members) {
+      const key = member.name?.getText() ?? ts.SyntaxKind[member.kind];
+      keys.add(key);
+      if (oldText.has(key)) { if (oldText.get(key) !== normalize(member.getText())) return false; continue; }
+      if (!(ts.isPropertySignature(member) || ts.isMethodSignature(member)) || !member.questionToken) return false;
+      gained += 1;
+    }
+    if (![...oldText.keys()].every((key) => keys.has(key))) return false;
+  }
+  return gained > 0;
+}
+/**
+ * A type alias whose header keeps its text and whose body is a union that keeps every constituent's exact text and only
+ * gains constituents (a data union gaining a variant, an option type gaining an object form). Every old value is
+ * still a member of the new type. A union that dropped or changed a constituent is not accepted here.
+ */
+export function aliasUnionOnlyAppends(before: ts.Symbol, after: ts.Symbol): boolean {
+  const single = (symbol: ts.Symbol) => {
+    const declarations = symbol.getDeclarations() ?? [];
+    return declarations.length === 1 && ts.isTypeAliasDeclaration(declarations[0]!) ? declarations[0] : undefined;
+  };
+  const oldNode = single(before), newNode = single(after);
+  if (!oldNode || !newNode) return false;
+  const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+  const header = (node: ts.TypeAliasDeclaration) => normalize([...(ts.getModifiers(node) ?? []).map((m) => m.getText()), node.name.getText(), ...(node.typeParameters ?? []).map((p) => p.getText())].join(" "));
+  if (header(oldNode) !== header(newNode) || !ts.isUnionTypeNode(oldNode.type) || !ts.isUnionTypeNode(newNode.type)) return false;
+  const oldParts = oldNode.type.types.map((node) => normalize(node.getText())), newParts = newNode.type.types.map((node) => normalize(node.getText()));
+  // A union is a set: constituents may be inserted anywhere, but every old one must survive with its exact text.
+  return newParts.length > oldParts.length && oldParts.every((text) => newParts.includes(text));
+}
+/**
+ * A class merged with one or more interfaces of the same name (the usual way a class gets members generated or declared
+ * in another block): the declarations keep their number, kinds and headers, and the members taken together keep their
+ * exact text (or only append optional parameters to a method) while the class instance only gains members. Anything
+ * else fails closed, as `declarationOnlyAddsMembers` does for a single declaration.
+ */
+export function mergedClassOnlyAddsMembers(before: ts.Symbol, after: ts.Symbol): boolean {
+  const merged = (symbol: ts.Symbol) => {
+    const all = symbol.getDeclarations() ?? [];
+    const kept = all.filter((node): node is ts.ClassDeclaration | ts.InterfaceDeclaration => ts.isClassDeclaration(node) || ts.isInterfaceDeclaration(node));
+    return all.length > 1 && kept.length === all.length && kept.filter((node) => ts.isClassDeclaration(node)).length === 1 ? kept : undefined;
+  };
+  const oldNodes = merged(before), newNodes = merged(after);
+  if (!oldNodes || !newNodes || oldNodes.length !== newNodes.length) return false;
+  const normalize = (text: string) => text.replace(/\s+/g, " ").trim().replace(/[;,]$/, "");
+  const header = (node: ts.ClassDeclaration | ts.InterfaceDeclaration) => normalize([
+    ts.SyntaxKind[node.kind], ...(ts.getModifiers(node) ?? []).map((m) => m.getText()), node.name?.getText() ?? "",
+    ...(node.typeParameters ?? []).map((p) => p.getText()), ...(node.heritageClauses ?? []).map((h) => h.getText())
+  ].join(" "));
+  for (let index = 0; index < oldNodes.length; index += 1) if (header(oldNodes[index]!) !== header(newNodes[index]!)) return false;
+  const collect = (nodes: readonly (ts.ClassDeclaration | ts.InterfaceDeclaration)[]) => {
+    const map = new Map<string, ts.Node[]>();
+    for (const node of nodes) for (const member of node.members as ts.NodeArray<ts.ClassElement | ts.TypeElement>) {
+      const isStatic = (ts.canHaveModifiers(member) ? ts.getModifiers(member) ?? [] : []).some((m) => m.kind === ts.SyntaxKind.StaticKeyword);
+      const key = `${isStatic ? "static " : ""}${ts.isConstructorDeclaration(member) ? "constructor" : member.name ? member.name.getText() : ts.SyntaxKind[member.kind]}`;
+      map.set(key, [...(map.get(key) ?? []), member]);
+    }
+    return map;
+  };
+  const oldMembers = collect(oldNodes), newMembers = collect(newNodes);
+  const texts = (nodes: readonly ts.Node[] | undefined) => nodes?.map((node) => normalize(node.getText())).join("\0");
+  let widened = 0;
+  for (const [key, nodes] of oldMembers) {
+    const replacements = newMembers.get(key);
+    if (texts(replacements) === texts(nodes)) continue;
+    if (nodes.length !== 1 || replacements?.length !== 1 || !appendsOptionalParameters(nodes[0]!, replacements[0]!)) return false;
+    widened += 1;
+  }
+  return widened + (newMembers.size - oldMembers.size) > 0 && newMembers.size >= oldMembers.size;
+}
+/**
+ * A function declaration whose name, modifiers, type parameters and every parameter keep their exact text and whose
+ * return type only changed to one the old return type accepts (the new return type is assignable to it, so each call's
+ * result still satisfies what a caller wrote against the old signature). It exists because the plain assignability test
+ * of the two function values also compares the parameters across the baseline and candidate copies, which fails for any
+ * parameter that mentions a class that gained members even though the parameter text did not change. A parameter type
+ * that itself changed is judged as its own declaration by `attributedWidening`. Generic functions fail closed.
+ */
+export function functionOnlyNarrowsReturn(checker: ts.TypeChecker, before: ts.Symbol, after: ts.Symbol): boolean {
+  const single = (symbol: ts.Symbol) => {
+    const declarations = symbol.getDeclarations() ?? [];
+    return declarations.length === 1 && ts.isFunctionDeclaration(declarations[0]!) ? declarations[0] : undefined;
+  };
+  const oldNode = single(before), newNode = single(after);
+  if (!oldNode || !newNode || !oldNode.type || !newNode.type || oldNode.typeParameters?.length || newNode.typeParameters?.length) return false;
+  const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+  const head = (node: ts.FunctionDeclaration) => normalize([
+    ...(ts.getModifiers(node) ?? []).map((m) => m.getText()), node.name?.getText() ?? "", node.parameters.map((parameter) => parameter.getText()).join(",")
+  ].join(" "));
+  if (head(oldNode) !== head(newNode) || normalize(oldNode.type.getText()) === normalize(newNode.type.getText())) return false;
+  const oldSignature = checker.getSignatureFromDeclaration(oldNode), newSignature = checker.getSignatureFromDeclaration(newNode);
+  if (!oldSignature || !newSignature) return false;
+  const oldReturn = checker.getReturnTypeOfSignature(oldSignature), newReturn = checker.getReturnTypeOfSignature(newSignature);
+  if (oldReturn.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return false;
+  return checker.isTypeAssignableTo(newReturn, oldReturn);
 }
 /** A `readonly [...]` tuple constant whose existing elements keep their text and
  * which only appends elements (an inventory such as a template list gaining an
@@ -685,6 +840,25 @@ export function aliasOmitOnlyDropsNeverMembers(checker: ts.TypeChecker, before: 
   }
   return changed > 0;
 }
+/**
+ * A property of a value object (or of an object type) declared `readonly [...]` whose name, modifiers and optionality
+ * keep their text and whose tuple keeps every existing element's exact text, in order, and only appends elements: an
+ * inventory such as a list of supported names gaining entries. `typeof list[number]` widens and nothing a caller read
+ * is removed. The same rule as `readonlyTupleOnlyAppends`, for a member instead of a top-level constant.
+ */
+export function propertyTupleOnlyAppends(before: ts.Symbol, after: ts.Symbol): boolean {
+  const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+  const shape = (symbol: ts.Symbol) => {
+    const declarations = symbol.getDeclarations() ?? [];
+    const node = declarations.length === 1 ? declarations[0] : undefined;
+    if (!node || !ts.isPropertySignature(node) || !node.type || !ts.isTypeOperatorNode(node.type) || node.type.operator !== ts.SyntaxKind.ReadonlyKeyword || !ts.isTupleTypeNode(node.type.type)) return undefined;
+    const head = normalize([...(ts.getModifiers(node) ?? []).map((m) => m.getText()), node.name.getText(), node.questionToken ? "?" : ""].join(" "));
+    return { head, elements: node.type.type.elements.map((element) => normalize(element.getText())) };
+  };
+  const oldShape = shape(before), newShape = shape(after);
+  return !!oldShape && !!newShape && oldShape.head === newShape.head && newShape.elements.length > oldShape.elements.length
+    && oldShape.elements.every((text, index) => newShape.elements[index] === text);
+}
 export function declarationSelfWidens(checker: ts.TypeChecker, before: ts.Symbol, after: ts.Symbol): boolean {
   const assignable = (source: ts.Type, target: ts.Type) => checker.isTypeAssignableTo(source, target);
   const isClass = !!(before.flags & ts.SymbolFlags.Class) && !!(after.flags & ts.SymbolFlags.Class);
@@ -693,8 +867,10 @@ export function declarationSelfWidens(checker: ts.TypeChecker, before: ts.Symbol
     return !!parameters && parameters.length > 0;
   });
   if ((before.flags & ts.SymbolFlags.Type) !== (after.flags & ts.SymbolFlags.Type) || (before.flags & ts.SymbolFlags.Value) !== (after.flags & ts.SymbolFlags.Value)) return false;
-  if ((before.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface)) && declarationOnlyAddsMembers(before, after)) return true;
+  if ((before.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) && declarationOnlyAddsMembers(before, after)) return true;
+  if ((before.flags & ts.SymbolFlags.Class) && (after.flags & ts.SymbolFlags.Class) && mergedClassOnlyAddsMembers(before, after)) return true;
   if (readonlyTupleOnlyAppends(before, after)) return true;
+  if ((before.flags & ts.SymbolFlags.TypeAlias) && (after.flags & ts.SymbolFlags.TypeAlias) && aliasUnionOnlyAppends(before, after)) return true;
   if ((before.flags & ts.SymbolFlags.TypeAlias) && (after.flags & ts.SymbolFlags.TypeAlias) && aliasOmitOnlyDropsNeverMembers(checker, before, after)) return true;
   if (before.flags & ts.SymbolFlags.Type) {
     const oldType = checker.getDeclaredTypeOfSymbol(before), newType = checker.getDeclaredTypeOfSymbol(after);
@@ -706,6 +882,7 @@ export function declarationSelfWidens(checker: ts.TypeChecker, before: ts.Symbol
   if (!oldLocation || !newLocation) return false;
   const oldValue = checker.getTypeOfSymbolAtLocation(before, oldLocation), newValue = checker.getTypeOfSymbolAtLocation(after, newLocation);
   if (assignable(newValue, oldValue)) return true;
+  if (functionOnlyNarrowsReturn(checker, before, after)) return true;
   if (isClass || oldValue.getCallSignatures().length || oldValue.getConstructSignatures().length || checker.getIndexInfosOfType(oldValue).length
     || newValue.getCallSignatures().length || newValue.getConstructSignatures().length) return false;
   const text = (symbol: ts.Symbol) => (symbol.getDeclarations() ?? []).map((node) => node.getText().replace(/\s+/g, " ").trim().replace(/[;,]$/, "")).join(" | ");
@@ -714,6 +891,7 @@ export function declarationSelfWidens(checker: ts.TypeChecker, before: ts.Symbol
     if (!replacement) return false;
     if (!!(member.flags & ts.SymbolFlags.Optional) !== !!(replacement.flags & ts.SymbolFlags.Optional)) return false;
     if (text(member) === text(replacement)) continue;
+    if (propertyTupleOnlyAppends(member, replacement)) continue;
     if (!assignable(checker.getTypeOfSymbol(replacement), checker.getTypeOfSymbol(member))) return false;
   }
   return true;

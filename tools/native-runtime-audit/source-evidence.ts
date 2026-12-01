@@ -179,7 +179,8 @@ const soundPackLinks = new Map([
   ["public/packs", "../assets/packs"],
   ["apps/showcase-dot-dash-3d/public/packs", "../../../assets/packs"],
   ["apps/showcase-iron-crown/public/packs", "../../../assets/packs"],
-  ["apps/showcase-pips-big-leap/public/packs", "../../../assets/packs"]
+  ["apps/showcase-pips-big-leap/public/packs", "../../../assets/packs"],
+  ["apps/showcase-ramayan/public/packs", "../../../assets/packs"]
 ]);
 // The committed Poly Haven 8k HDRI fixture is 128 MiB + 113 bytes; hash-only binary inputs of that size are in scope.
 export const maxSourceFileBytes = 256 * 1024 * 1024;

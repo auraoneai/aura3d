@@ -23,7 +23,7 @@ const codeOf = (fn: () => unknown): string | undefined => {
 const x = (): Node => tsl.uv().x;
 const sources = (node: Node): { glsl: string; wgsl: string } => {
   const result = tsl.compile({ colorNode: tsl.vec3(0, 0, 0).add(node) });
-  return { glsl: result.fragment, wgsl: result.wgsl.fragment };
+  return { glsl: result.fragment, wgsl: result.wgsl!.fragment };
 };
 
 describe("tsl math: numeric results", () => {

@@ -186,11 +186,11 @@ describe("tsl utilities: lowering to GLSL and WGSL", () => {
     const result = tsl.compile({ colorNode: tsl.tangentWorld().add(tsl.bitangentWorld()) });
     expect(result.fragment).toContain("dFdx(vTslPositionWorld)");
     expect(result.fragment).toContain("dFdy(vTslUv)");
-    expect(result.wgsl.fragment).toContain("dpdx(input.vTslPositionWorld)");
-    expect(result.wgsl.fragment).toContain("(-dpdy(input.vTslUv))");
+    expect(result.wgsl!.fragment).toContain("dpdx(input.vTslPositionWorld)");
+    expect(result.wgsl!.fragment).toContain("(-dpdy(input.vTslUv))");
     // The shared parts of the frame are computed once for the tangent and the bitangent.
     expect(result.fragment.match(/dFdx\(vTslPositionWorld\)/g)).toHaveLength(1);
-    expect(result.wgsl.fragment.match(/dpdx\(input\.vTslPositionWorld\)/g)).toHaveLength(1);
+    expect(result.wgsl!.fragment.match(/dpdx\(input\.vTslPositionWorld\)/g)).toHaveLength(1);
     expect(codeOf(() => tsl.evaluate(tsl.tangentWorld(), { positionWorld: [0, 0, 0], normalWorld: [0, 0, 1], uv: [0, 0] }))).toBe("invalid-tsl-graph");
     expect(codeOf(() => tsl.compile({ positionNode: tsl.positionLocal.add(tsl.tangentWorld()) }))).toBe("invalid-tsl-graph");
   });
@@ -201,8 +201,8 @@ describe("tsl utilities: lowering to GLSL and WGSL", () => {
     const result = tsl.compile(options);
     expect(result.uniforms.map((uniform) => uniform.name).sort()).toEqual(["uBump", "uNormalMap"]);
     expect(result.fragment).toContain("texture(uNormalMap, vTslUv)");
-    expect(result.wgsl.fragment).toContain("textureSample(u_uNormalMapTexture, u_uNormalMapSampler, input.vTslUv)");
-    expect(result.wgsl.fragment).toMatch(/\(t\d+\.xy \* aura\.u_uBump\)/);
+    expect(result.wgsl!.fragment).toContain("textureSample(u_uNormalMapTexture, u_uNormalMapSampler, input.vTslUv)");
+    expect(result.wgsl!.fragment).toMatch(/\(t\d+\.xy \* aura\.u_uBump\)/);
     const instance = createCustomShaderMaterial(material.node(options).custom!);
     expect(instance.compile(new MockRenderDevice()).ok).toBe(true);
     instance.dispose();
@@ -220,7 +220,7 @@ describe("tsl utilities: lowering to GLSL and WGSL", () => {
         .Default(() => { colour.assign(tsl.vec3(0, 0, 1)); });
       return colour;
     })() });
-    for (const source of [result.fragment, result.wgsl.fragment]) {
+    for (const source of [result.fragment, result.wgsl!.fragment]) {
       expect(source).toMatch(/if \(t\d+\) \{/);
       expect(source).toMatch(/\} else if \(t\d+\) \{/);
       expect(source).toContain("} else {");
