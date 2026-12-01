@@ -2,7 +2,7 @@
 // observations; they do not imply rendered-pixel or device evidence.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { auditOptionProbes, documentedOptionReferences, optionCoverageRule, readOptionProbeSummaries, typedOptionGaps, typedOptionInventory } from "../../../tools/arch-gates/rules/option-coverage";
+import { auditOptionProbes, codeBlocks, documentedOptionReferences, optionCoverageRule, readOptionProbeSummaries, typedOptionGaps, typedOptionInventory } from "../../../tools/arch-gates/rules/option-coverage";
 import { OPTION_COVERAGE_ROWS } from "../../../packages/engine/src/agent-api/compiler/optionCoverage";
 import type { OptionCoverageRow } from "../../../packages/engine/src/contracts/compiler";
 import { primitives } from "../../../packages/engine/src/agent-api/nodes/primitives";
@@ -355,6 +355,70 @@ describe("option discovery and ownership", () => {
     expect(conditional.map((r) => `${r.builder}.${r.field}`)).toEqual(["interactions.pointer.target"]);
     const signature = documentedOptionReferences('```ts\neffects.shaderPass({ name?, glsl? | fragment?: { glsl?, wgsl? } });\n```', "api.md");
     expect(signature).toEqual([]);
+  });
+
+  // The generated docs/api/public-api.md dumps each declaration inside one ```ts fence. A JSDoc `@example` inside it carries
+  // its own fence, written ` * ```ts` in the comment. Those lines are comment text, not fences, so the declaration block stays
+  // one block that parses as code, in which the examples are comments and name no option.
+  const NESTED_REFERENCE = [
+    "## @aura3d/engine",
+    "",
+    "```ts",
+    "export declare const primitives: {",
+    "    /**",
+    "     * A sphere.",
+    "     *",
+    "     * @example",
+    "     * ```ts",
+    "     * import { primitives } from \"@aura3d/engine\";",
+    "     * const ball = primitives.sphere({ name: \"ball\" });",
+    "     * ```",
+    "     */",
+    "    readonly sphere: (options?: AuraPrimitiveOptions) => AuraNodeBuilder<AuraPrimitiveNode>;",
+    "    /**",
+    "     * A thin ring.",
+    "     *",
+    "     * @example",
+    "     * ```ts",
+    "     * import { primitives } from \"@aura3d/engine\";",
+    "     * const hoop = primitives.torus({ name: \"hoop\", size: 3 });",
+    "     * ```",
+    "     */",
+    "    readonly torus: (options?: AuraPrimitiveOptions) => AuraNodeBuilder<AuraPrimitiveNode>;",
+    "};",
+    "```",
+    "",
+    "Prose after the block.",
+    ""
+  ].join("\n");
+
+  it("reads a declaration dump with fenced JSDoc examples as one block, not as documentation of options", () => {
+    expect(codeBlocks(NESTED_REFERENCE)).toHaveLength(1);
+    expect(codeBlocks(NESTED_REFERENCE)[0]).toContain("readonly torus");
+    expect(documentedOptionReferences(NESTED_REFERENCE, "docs/api/public-api.md")).toEqual([]);
+  });
+
+  it("still reads authored fences: at the start of a line, indented in a list item, and several in one document", () => {
+    const authored = [
+      "Intro.",
+      "",
+      "```ts",
+      "primitives.box({ name: \"box\" });",
+      "```",
+      "",
+      "1. A list item:",
+      "",
+      "   ```typescript",
+      "   lights.key({ intensity: 2 });",
+      "   ```",
+      "",
+      "```sh",
+      "pnpm build",
+      "```",
+      ""
+    ].join("\n");
+    expect(codeBlocks(authored)).toHaveLength(2);
+    expect(documentedOptionReferences(authored, "guide.md").map((r) => `${r.builder}.${r.field}`).sort()).toEqual(["lights.key.intensity", "primitives.box.name"]);
   });
 
   it("fails missing, duplicate, unverified and reasonless unsupported probes", () => {
