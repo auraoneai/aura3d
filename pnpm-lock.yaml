@@ -109,8 +109,8 @@ importers:
         specifier: workspace:*
         version: link:packages/scripting
       '@aura3d/showcase-engine':
-        specifier: npm:@aura3d/engine@5.7.2
-        version: '@aura3d/engine@5.7.2(@dimforge/rapier3d-compat@0.20.0)(recast-navigation@0.43.1)'
+        specifier: npm:@aura3d/engine@5.8.0
+        version: '@aura3d/engine@5.8.0(@dimforge/rapier3d-compat@0.20.0)(recast-navigation@0.43.1)'
       '@aura3d/workflows':
         specifier: workspace:*
         version: link:packages/workflows
@@ -532,8 +532,8 @@ importers:
 
 packages:
 
-  '@aura3d/engine@5.7.2':
-    resolution: {integrity: sha512-G1vEF6V5J8jBb1vEsbJEZA1mu2oCd+YJnXo1V3OIXhHt56erUBMdchHMBxK3JS7eaJLdca9N+LdWh2WhxnygoA==}
+  '@aura3d/engine@5.8.0':
+    resolution: {integrity: sha512-75QMAnLM8kafJL/X14RkozXRe+8nkmy6Lvzb978SRf+z0X28HFFGdOpIyge5SJkZQY9KLPtQB/hLf63z6QGp/g==}
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@dimforge/rapier3d-compat': 0.20.0
@@ -2293,7 +2293,7 @@ packages:
 
 snapshots:
 
-  '@aura3d/engine@5.7.2(@dimforge/rapier3d-compat@0.20.0)(recast-navigation@0.43.1)':
+  '@aura3d/engine@5.8.0(@dimforge/rapier3d-compat@0.20.0)(recast-navigation@0.43.1)':
     dependencies:
       '@gltf-transform/core': 4.5.1(patch_hash=2e0c91225a9da4926a0e7651b5ab9d0376b44bba28f49a35b9d182e7228e591b)
       '@gltf-transform/extensions': 4.5.1
