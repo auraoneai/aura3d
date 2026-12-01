@@ -6,7 +6,7 @@
 
 **Repository:** [auraoneai/aura3d](https://github.com/auraoneai/aura3d). **Starting point:** [PR #1413](https://github.com/auraoneai/aura3d/pull/1413), reviewed at commit `c7d895c65ee35769b586fd5b36d8b44c42505ad3`. **Comparison baseline:** Three.js `0.187.0` / `r187`. **Prepared:** November 30, 2026.
 
-**Status:** This PR commits the complete implementation and acceptance specification and its capability backlog. Engine implementation and verification remain to be completed against this specification. The reviewed baseline is PR #1413 at commit `c7d895c65ee35769b586fd5b36d8b44c42505ad3`; #1413 merged into `main` as `f7efb8f2c2224a0b65409c3e8642dd1c8c6a6b80` on November 30, 2026. This documentation branch starts from that merge.
+**Status:** This PR commits the complete implementation and acceptance specification and its capability backlog. Engine implementation and verification remain to be completed against this specification. The reviewed baseline is PR #1413 at commit `c7d895c65ee35769b586fd5b36d8b44c42505ad3`; #1413 merged into `main` as `f7efb8f2c2224a0b65409c3e8642dd1c8c6a6b80` on November 30, 2026. This documentation branch starts from that merge. Aura3D 5.8.0 has since shipped from that work (release commit `61acb5b51`, tag `v5.8.0`) and `main` now includes the 5.8.0 game pass at `bf5bded23`; the comparison inventory stays frozen at r187 and #1413 head `c7d895c65`, while implementation starts from current `main` (see "Changes since the baseline: Aura3D 5.8.0").
 
 **Companion:** [Complete capability backlog — all 450 recorded unresolved rows](./PR-1414-COMPLETE-CAPABILITY-BACKLOG.md). That appendix preserves every original row, gap description, classification and source reference. It is part of this specification.
 
@@ -78,6 +78,19 @@ The starting evidence contains specific discrepancies:
 The LDraw conditional-line-material, WoodNodeMaterial and UniformsLib rows have incomplete or misplaced audit fields. Repair those descriptions and classifications from evidence.
 
 Preserve historical reports. Re-run measurements at the final candidate rather than overwriting the old results or presenting results from different revisions as a single current baseline.
+
+### Changes since the baseline: Aura3D 5.8.0
+
+Aura3D 5.8.0 was published on December 1, 2026 from the #1413 work. The frozen inventory, row identities and comparator do not change. The following 5.8.0 facts change the starting state for WP00/WP01 and must be reconciled rather than rediscovered:
+
+| 5.8.0 change | Where | Effect on this brief |
+| --- | --- | --- |
+| Six bundle budgets re-baselined to measured 5.8.0 sizes plus 3%, and the frozen continuity baseline in `tools/release/budget-continuity.mjs` raised to match (engine core gzip 2,016,772 → 2,133,681; presets/effects 41,632 → 53,162; input 17,235 → 17,452; product-viewer 1,770,454 → 1,852,585; cinematic-scene 1,777,187 → 1,882,483; mini-game 1,879,039 → 1,963,564) | `tools/bundle-size/index.ts`, `budget-continuity.mjs`, CHANGELOG 5.8.0 | Treat the 5.8.0 budgets as current hard limits and the 5.7.2 values as the WP04 recovery target. The re-baseline is recorded debt, not a precedent: under this brief a further increase still does not close a gap. About 65 KB of non-glTF loader modules sit in a critical chunk although their parsers are dynamic imports; WP04 owns finding why |
+| `api-diff` reached 0 breaking changes for a minor release by restoring 5.7 declarations (optional `AuraLightingRuntime.setShadowAutoUpdate` / `requestShadowUpdate`, optional QA `input`/`pause`/`resume`, `BatchedMeshState.geometries` typed as before with holes in private storage, optional `TslCompileResult.wgsl`, material builders and `RenderTargetDescriptor.format` kept assignable) and by narrow tested classifier recognizers in `tools/public-surface-diff/index.ts` | api-diff report, `tests/unit/tools/public-surface-diff-minor.test.ts` | WP17 inherits these compatibility shims. A declared type that hides run-time holes (`BatchedMeshState.geometries` after `deleteGeometry`) is a documented exception that WP11 must resolve in the next major. New recognizers must keep their must-still-fail tests |
+| Agent-written provenance reviews (owner-delegated) for `ConvexHull.ts`, `MeshCompression.ts`, `mutable/Plane.ts`, `mutable/index.ts`, the aura-slam audio module and 27 runtime-audit candidates (Idol motion tables, the Perlin reference permutation, `LoaderUtils`, a `PoseMixer` comment) | `docs/prds/aura3d-native-provenance-record.json` | WP19 requires a human confirmation of these entries before a parity claim; the Perlin entry carries an open public-domain verification item |
+| Spot-shadow tiles of 2048 or 4096 px gave a fractional scissor and `RENDERER_MOUNT_FAILED`; fixed by flooring `maxAtlas / 3` | `packages/rendering/src/shadows/LocalShadowBlocks.ts`, `tests/unit/lighting/parity-local-shadow-blocks.test.ts` | WP06 adds every shadow `mapSize` and atlas-size combination to its parameter tests |
+| The unit cone is half as wide (base radius 0.5); `aura3d codemod cone-radius` keeps old widths | CHANGELOG 5.8.0, migration guide | Already in WP17's behavior-change inventory; use the codemod as the model for the other behavior changes |
+| The 35 live games were audited and upgraded against 5.8.0 on a real GPU (Daytona macOS sandbox, Apple Paravirtual Metal) | commit `bf5bded23` | Produced the field findings listed under "Field findings from the 5.8.0 game pass" |
 
 ## Implementation work packages
 
@@ -161,7 +174,7 @@ Trace actual imports and initialization. Separate optional physics, decoders, ad
 
 Validate package exports, side-effects metadata, tree shaking, types and worker/decoder URLs in production builds and non-root deployments. Keep the advertised default entry useful; an obscure minimal entry cannot be the sole basis for claiming that ordinary Aura usage is lightweight.
 
-**Acceptance:** no unused optional systems in the minimal consumer's downloaded graph; all necessary deferred downloads counted through scenario completion; the existing eight-request first-load gate retained, counting all successful requests recorded by the harness. **Proposed additional target:** total JavaScript plus required WASM for the matched minimal scene is no more than twice the equivalent Three.js consumer's compressed total, using identical build/accounting settings. This is a new PR1414 requirement, not a reported current result. Freeze explicit budgets for the other six profiles after the baseline is reproduced, and preserve stricter existing repository budgets. A missed budget remains an open gap; increasing it is not a fix.
+**Acceptance:** no unused optional systems in the minimal consumer's downloaded graph; all necessary deferred downloads counted through scenario completion; the existing eight-request first-load gate retained, counting all successful requests recorded by the harness. **Proposed additional target:** total JavaScript plus required WASM for the matched minimal scene is no more than twice the equivalent Three.js consumer's compressed total, using identical build/accounting settings. This is a new PR1414 requirement, not a reported current result. Freeze explicit budgets for the other six profiles after the baseline is reproduced, and preserve stricter existing repository budgets. A missed budget remains an open gap; increasing it is not a fix. The 5.8.0 re-baseline is the one recorded exception; WP04 reports progress back toward the 5.7.2 values.
 
 ### WP05 — Complete materials and shading
 
@@ -421,6 +434,38 @@ Q1's whole-image luma can hide local errors. Add object/material-region comparis
 
 Each evidence artifact must identify candidate commit, package/tarball hashes, lockfile, comparator version, command, fixture hash, backend, browser/OS/GPU/driver, viewport/DPR, quality settings and timestamp. Preserve raw data and enough scripts/assets to reproduce the result.
 
+## Beating Three.js: win targets
+
+The completion contract above is capability parity. Parity alone does not make Aura3D the better choice; several parity gates deliberately concede ground (minimal download and allocation up to twice the comparator, up to 30 benchmark rows where Three.js wins, "no slower" on P7). This section adds separately reported **win targets**. They are proposed new targets, not current results. Missing a win target does not block the parity claim, but no public "beats Three.js" or "faster than Three.js" wording may ship until the matching target passes on the final candidate with the evidence rules above (and the honest-claims test stays green).
+
+| Target | Proposed win condition | Measured by |
+| --- | --- | --- |
+| W1 — frame time | On the P7 real-GPU scenes, Aura median frame time at least 10% lower than the matched Three.js arm on at least four of the five scenes, and no scene slower | existing P7 harness, raw samples |
+| W2 — CPU per frame | Aura main-thread CPU per frame lower than Three.js on the static, moving, skinned and instanced fixtures | WP03 fixtures |
+| W3 — download | Minimal WebGL2 consumer total JS+WASM no larger than the matched Three.js consumer (the parity floor stays at twice) | WP04 clean consumers |
+| W4 — first useful frame | Lower than Three.js on the seven WP04 profiles, cold load, same network profile | WP04 clean consumers |
+| W5 — source size | Hello-cube, PBR-shadows, glTF-viewer and shader-water scenes in no more than 50% of the lines and tokens of the idiomatic Three.js version | existing D1/D2 counting method, extended |
+| W6 — agent authoring | On the same 100 held-out tasks, Aura compile-and-run success at least 15 points higher than Three.js with the same fixed model, context budget and retries | WP17 evaluation, run twice (Aura docs, Three.js docs) |
+| W7 — batteries included | Each of the following works from the installed package with no third-party add-on, and each has a test: typed hashed assets, look presets, game kit (loop, HUD, input, autoplay), physics, audio cue banks, deploy checks, codemods | capability tests |
+| W8 — robustness | Zero silent no-ops across every public option (D3) and zero frames with silently skipped draws (see F2), where the matched Three.js scenario is not held to the same bar | WP02, WP17 |
+
+Areas where Aura already leads (W7) must not regress while parity work lands; WP18 reruns their tests at every integration.
+
+## Field findings from the 5.8.0 game pass
+
+Upgrading the 35 live games against 5.8.0 on a real GPU (December 1, 2026) found defects and costs that the audit rows do not capture. Each becomes a requirement under the named work package:
+
+| ID | Finding | Evidence | Requirement |
+| --- | --- | --- | --- |
+| F1 | `environments.hdri({ texture: <plain object> })` was accepted and never loaded the HDRI; the scene silently used the fallback environment. Heatsink looked flat for months; switching Bunker Zero to the working `url` form turned its tuned scene into black silhouettes | Heatsink fix in `bf5bded23`; Bunker Zero A/B captures | WP08/WP17: a texture-like option that cannot be resolved must throw or report a named diagnostic (D3). Add a test per environment input form |
+| F2 | On WebGPU, Iron Crown sometimes renders one frame where every lit material is black and only additive effects draw, on the first spawn of a special move's effects; seen on an M4 Max and on a cloud Mac, with or without reduced motion | Iron Crown burst captures | WP02/WP10: pipeline compilation for newly needed variants must not silently drop draws. Precompile likely variants, hold the previous frame, or report the skipped draws; add a frame-sequence test that spawns new light/material variants mid-scene |
+| F3 | Contact-hardening sun shadows cost about 30% of frame rate (Pips Big Leap, WebGPU, 1280×720; 48 shadow samples per pixel); each extra shadow-casting spot or point light cost 20–50% (Bank Shot, Top Tennis, Aura FC, Last Train, Vault Breakers) | game-pass captures | WP06/WP03: frame-cost budgets per shadow feature on the P7 hardware; a cheaper contact-hardening variant tied to the quality tier; per-light update-on-change for static casters |
+| F4 | Point-light shadows draw every caster into all six cube faces | Last Train trial | WP03/WP06: per-face caster culling before point shadows count as production-ready |
+| F5 | Many game roads and terrains use custom or portable shader materials that do not receive contact hardening or the new shadow options | runner, Strange Orbit, Serpentine, Roadster Hours, Cloud Runner | WP05/WP10: custom and node materials receive the same shadow/lighting features through a documented include or node, or the limitation is a named diagnostic |
+| F6 | The shared art-direction audit (`packages/game/src/art/audit.ts`) allows one shadowed light per genre, so games cannot adopt multiple shadowed lights without failing their own tests | Last Train, Aura Hoops, Aura Links | WP17: the game kit's art rules follow the engine's supported shadow budget, with a per-genre override |
+| F7 | Cross Hop runs at 7–37 fps with the page CPU near 1000 ms/s while the GPU is mostly idle; the game's own code is about 1% of CPU. Top engine costs: `createProductionRuntimeRendererInputOwned` 5.3%, `referencedFrameBindings` 4.5%, instance model matrices 7.4%, `runtimeNodes` snapshot/`setInstances` 6.9%, GC 4.3% | CPU profile from the game pass | WP03: add Cross Hop (or an equivalent instanced, many-node scene) as a frame-cost fixture; it must reach the hardware target with unchanged-frame preparation removed |
+| F8 | Engine-level fixes reached all 35 games through the site build, and the game pass ran entirely on a cloud Mac with real Metal | `bf5bded23` | WP18: keep the full-roster boot/autoplay smoke (ready, 0 exceptions, 0 failed requests, motion) as a mandatory gate on every integration |
+
 ## Integration order and accountable ownership
 
 Provision hardware and clean-consumer runners during the baseline stage so missing access is discovered early. Assign one integration owner and one accountable owner per work package and ledger row. Do not allow shared infrastructure to become unowned.
@@ -439,6 +484,26 @@ Some stages run in parallel when their dependencies are satisfied. Perform targe
 Maintain a concise progress report with completed row IDs, unresolved requirements, newly discovered defects, evidence links and the next dependency to resolve. Report hardware blockers immediately and continue independent implementation. Do not repeatedly ask the owner to approve ordinary debugging, integration or reversible corrections already inside the authorized scope.
 
 There is no credible fixed delivery estimate before WP00/WP01 establishes how much of the 450-row audit is already implemented. Report estimates by work package after reconciliation, with dependencies and uncertainty. Completing a subset is useful progress but does not satisfy this full-scope release.
+
+### Phasing and hardware provisioning
+
+The full specification remains one completion contract, but it ships in two releases so that working improvements reach users without waiting for the long tail:
+
+| Release | Scope | Claim allowed |
+| --- | --- | --- |
+| 5.9 (minor, no breaking API) | Stages 1–2 (WP00–WP04), the 58 high-priority rows, F1–F8, W1–W4 measurement, recovery toward the 5.7.2 bundle budgets | "N of 450 rows closed with evidence"; no parity or "beats" wording unless the matching gate passes |
+| 6.0 (major allowed) | Stages 3–6, all remaining rows, the hardware matrix, W5–W8 | The completion statement, only when every checkbox is true |
+
+Hardware runners are provisioned in stage 1, not discovered at the end:
+
+| Cell | Available now | Needed |
+| --- | --- | --- |
+| Apple Silicon, Chrome/Safari, WebGL2 + WebGPU | Owner M4 Max; Daytona macOS sandboxes (Apple Paravirtual Metal, verified for headless Chrome WebGL2/WebGPU) | Real-device Safari runs on macOS for the Safari cell |
+| NVIDIA discrete, Linux/Windows | Daytona Linux GPU sandboxes (RTX 4090, L40S) for Chrome on Linux | A Windows host with integrated and discrete GPUs |
+| Android Adreno and Mali, iPhone/iPad Safari | None | Physical devices or a device cloud; a new SaaS subscription is an owner decision |
+| XR headset | None | A supported headset and browser for every claimed XR behavior |
+
+Until a cell is provisioned it stays explicitly blocked, as this brief already requires.
 
 ## Deliverables and final review checklist
 
@@ -459,6 +524,8 @@ This PR commits the engineering brief and complete capability backlog. Produce t
 | Migration report | Complete mappings, executable ports, behavior changes and affected-app adjustments |
 | Documentation package | Generated types/exports/reference/examples, machine-readable context and skills |
 | Release candidate evidence | Tarball identities, clean-install checks, complete gate output and proposed changelog/version |
+| Win-target report | W1–W8 results with raw data, labelled as passed, failed or not yet measured; the only basis for any "beats Three.js" wording |
+| Field-finding closure | F1–F8 each with its fix commit, test and evidence, or an explicit open status |
 
 Final checklist:
 
@@ -487,6 +554,12 @@ Final checklist:
 - [ ] Documentation, export manifests, types, examples, codemods and agent recipes agree with runtime behavior.
 
 - [ ] Required build, type, unit, browser, provenance and package/release checks pass.
+
+- [ ] Field findings F1–F8 from the 5.8.0 game pass are closed with evidence or listed as open conditions.
+
+- [ ] The 5.8.0 compatibility shims, budget re-baseline and agent-written provenance reviews are reconciled; a person has confirmed the provenance entries.
+
+- [ ] Win targets W1–W8 are reported separately; public superiority wording appears only for targets that passed.
 
 - [ ] The PR description links to the final candidate's evidence, distinguishes inherited/new work and discloses any remaining condition.
 

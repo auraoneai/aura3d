@@ -569,3 +569,21 @@ The [PR 1414 engineering brief](./PR-1414-FULL-PARITY-AND-PRODUCTION.md) defines
 | **R187-795** Point light helper | weaker; value medium; effort S; group core helpers | **Recorded gap:** Three draws a sphere mesh; Aura3D draws 3 line rings. Static line-segment node (AuraLineNode) built from given values; not linked to a live object. helpers.dynamic(app, read) can re-sample per frame (helpers.ts:119). **Aura3D reference:** packages/engine/src/agent-api/nodes/helpers.ts:408 **Three.js reference:** PointLightHelper (src/helpers/PointLightHelper.js) |
 | **R187-797** Skeleton helper | weaker; value high; effort S; group core helpers | **Recorded gap:** Takes joint positions and parents (up to 262144 joints); not bound to a SkinnedMesh, so it does not follow animation without helpers.dynamic. **Aura3D reference:** packages/engine/src/agent-api/nodes/helpers.ts:459 **Three.js reference:** SkeletonHelper (src/helpers/SkeletonHelper.js) |
 | **R187-798** Spot light helper | weaker; value medium; effort S; group core helpers | **Recorded gap:** Static line-segment node (AuraLineNode) built from given values; not linked to a live object. helpers.dynamic(app, read) can re-sample per frame (helpers.ts:119). **Aura3D reference:** packages/engine/src/agent-api/nodes/helpers.ts:430 **Three.js reference:** SpotLightHelper (src/helpers/SpotLightHelper.js) |
+
+## Additional requirements outside the frozen inventory
+
+These are not audit rows and do not change the 798-row denominator. They come from Aura3D 5.8.0 (December 1, 2026) and are tracked with the same evidence rules. Full text: [engineering brief](./PR-1414-FULL-PARITY-AND-PRODUCTION.md), sections "Changes since the baseline: Aura3D 5.8.0", "Field findings from the 5.8.0 game pass" and "Beating Three.js: win targets".
+
+| ID | Requirement | Owning work packages |
+| --- | --- | --- |
+| F1 | Unresolvable texture-like options (for example `environments.hdri({ texture: <plain object> })`) throw or report a named diagnostic instead of silently using the fallback | WP08, WP17 |
+| F2 | WebGPU pipeline compilation of newly needed variants never silently drops draws mid-scene | WP02, WP10 |
+| F3 | Frame-cost budgets for contact-hardening shadows and each additional shadowed light; a cheaper quality-tier variant; update-on-change for static casters | WP03, WP06 |
+| F4 | Per-face caster culling for point-light shadows | WP03, WP06 |
+| F5 | Custom, portable and node materials receive shadow and lighting features, or report the limitation | WP05, WP10 |
+| F6 | The game kit's art-direction audit follows the engine's supported shadow budget | WP17 |
+| F7 | An instanced, many-node frame-cost fixture (Cross Hop or equivalent) meets the hardware target with unchanged-frame preparation removed | WP03 |
+| F8 | Full live-roster boot and autoplay smoke is a mandatory gate on every integration | WP18 |
+| D-5.8.0 | Reconcile 5.8.0 bundle re-baseline (recovery target: 5.7.2 values), api-diff compatibility shims, and human confirmation of agent-written provenance reviews | WP04, WP17, WP19 |
+| W1–W8 | Win targets against Three.js (frame time, CPU, download, first frame, source size, agent authoring, batteries included, robustness), reported separately from parity | WP03, WP04, WP17, WP18 |
+
