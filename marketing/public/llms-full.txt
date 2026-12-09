@@ -15,7 +15,7 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - Showcase gallery: https://aura3d.auraone.ai/apps/showcase-index/ (35 playable games; add `?autoplay=1` to any game URL and the computer plays it)
 - Sitemap: https://aura3d.auraone.ai/sitemap.xml
 - Crawl policy: https://aura3d.auraone.ai/robots.txt (public content allow-all; build internals and source maps disallowed)
-- Last updated: 2026-11-30
+- Last updated: 2026-12-09
 
 ## Pages
 
@@ -23,11 +23,16 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 
 ### Docs
 
+- [Build a 3D Product Viewer for E-Commerce](https://aura3d.auraone.ai/docs/3d-product-viewer-ecommerce): Ship a studio-lit 3D product viewer for e-commerce in 10 lines of TypeScript: framed GLB orbit controls, HDRI lighting, React embedding and CDN checks.
 - [Quickstart: Build a 3D product viewer with Aura3D](https://aura3d.auraone.ai/docs/agent-quickstart): Create a product viewer with a model, studio lighting, and an orbit camera. Everything you need for the first frame comes with the starter.
 - [Configure an AI coding agent for Aura3D](https://aura3d.auraone.ai/docs/agent-rules): Point your coding assistant to the public API, the asset manifest, and the starter source before asking it to edit a scene.
+- [AI 3D Model & Motion Generation for Web Games](https://aura3d.auraone.ai/docs/ai-3d-model-generation-workflow): Generate rigged GLB models and text-to-motion clips with @aura3d/cli on fal.ai, preview cost via --dry-run, validate skins and track SHA-256 provenance.
 - [Aura3D TypeScript scene API](https://aura3d.auraone.ai/docs/api): Import the scene, camera, materials, and interactions you need. The engine mounts them together and owns the frame loop.
 - [Import and validate a 3D model with Aura3D](https://aura3d.auraone.ai/docs/assets): Register a GLB or glTF file once. The Aura3D CLI records its source, licence and hash, and generates a typed name you can use in your scene.
 - [Aura3D vs three.js: complete engine vs renderer](https://aura3d.auraone.ai/docs/aura3d-vs-threejs): Aura3D ships the renderer, typed assets, AI generation, game kit and deploy checks three.js leaves to you: a lit, framed product in 10 lines vs 38.
+- [3D Character Animation, Retargeting & IK in JS](https://aura3d.auraone.ai/docs/browser-3d-character-animation): Animate skinned glTF characters in TypeScript with Aura3D: masked layers, root motion, cross-skeleton retargeting, two-bone IK and CLI skin validation.
+- [Browser 3D Game Architecture: Loops, HUD & QA](https://aura3d.auraone.ai/docs/browser-3d-game-architecture): Architect browser 3D games in TypeScript with Aura3D: createGame shell, fixed-step loops, seeded RNG, procedural audio, genre kits and ?autoplay=1 QA.
+- [Browser 3D Physics with Rapier & TypeScript](https://aura3d.auraone.ai/docs/browser-3d-physics-rapier): Use Rapier 3D physics in TypeScript browser games with Aura3D: declare bodies on nodes, query triggers and raycasts, and strip Rapier WASM when unused.
 - [How to build a browser 3D game with an AI coding agent](https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai): Build a browser 3D game with an AI coding agent: start from a playable template, give the agent Aura3D's docs, add typed assets and check each build.
 - [How to choose a browser 3D game engine in 2026](https://aura3d.auraone.ai/docs/choose-a-browser-game-engine): How to choose a browser 3D game engine: compare three.js, Babylon.js, PlayCanvas and Aura3D on scope, WebGPU support, editor, licence and workflow.
 - [Aura3D capabilities and proof](https://aura3d.auraone.ai/docs/claims): What Aura3D 5.8.0 ships: the typed browser 3D workflow, the renderer, the asset pipeline and AI generation, the game stack, and the proof behind each.
@@ -35,11 +40,16 @@ Aura3D is a TypeScript 3D engine for browser games and apps: WebGPU and WebGL2 r
 - [Use Cursor with an Aura3D project](https://aura3d.auraone.ai/docs/cursor): Open the scaffolded project in Cursor. Follow a typed asset from its manifest to the scene, then make one change you can see.
 - [Deploy an Aura3D app to a static host](https://aura3d.auraone.ai/docs/deployment): Build your static files, validate the asset manifest, and check the distribution folder before uploading it to your host.
 - [Verify an Aura3D scene and its assets](https://aura3d.auraone.ai/docs/evidence): How Aura3D proves its claims: trace each capability from the working example to its source file, asset record, browser capture or deployment check.
-- [Aura3D developer documentation](https://aura3d.auraone.ai/docs/): Start with a working TypeScript scene. Learn to frame a model, light its surfaces, or build a game around a playable starter.
+- [GLB & glTF Asset Pipeline for Browser 3D Apps](https://aura3d.auraone.ai/docs/gltf-glb-asset-pipeline): Convert FBX, OBJ and USD to GLB, enforce vertex and texture budgets, validate rigged skins and ship SHA-256 typed assets with @aura3d/cli.
+- [Aura3D developer documentation and guides](https://aura3d.auraone.ai/docs/): Aura3D docs: WebGPU and WebGL2 guides, three.js migration, React 3D, GLB asset pipelines, Rapier physics, AI coding agents and static deploy checks.
+- [Migrate from Three.js to Aura3D: Codemod & Guide](https://aura3d.auraone.ai/docs/migrate-from-threejs): Port a three.js project to Aura3D: run the 245-row migrate three codemod, bridge procedural factories with import-three, and verify with check-deploy.
 - [Migrate from Aura3D 4.x to 5](https://aura3d.auraone.ai/docs/migration/4-to-5): Upgrade from Aura3D 4.x to 5: who is affected, upgrade steps, breaking and behaviour changes, new opt-in features and removed deprecated APIs.
+- [Procedural 3D Modeling & SDF Sculpting in TS](https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript): Build multi-material procedural 3D models and watertight organic SDF meshes in TypeScript with @aura3d/engine/sculpt: lathes, sweeps, hair and cavity AO.
 - [Write prompts for Aura3D scenes](https://aura3d.auraone.ai/docs/prompt-recipes): Prompt recipes for Aura3D: start with a subject, camera and interaction, match the brief to a scene kit, then edit the TypeScript it produces.
+- [React 3D Without Three.js: @aura3d/react Guide](https://aura3d.auraone.ai/docs/react-3d-without-threejs): Build 3D views in React 18 or 19 without three.js using @aura3d/react: AuraCanvas, SSR safety, Suspense asset preloading and imperative ref updates.
 - [Choose an Aura3D starter template](https://aura3d.auraone.ai/docs/templates): Pick a starter: a product viewer, a cinematic scene, or a game with movement, scoring and input. Each one gives you editable TypeScript source.
 - [WebGPU vs WebGL2 for browser 3D games in 2026](https://aura3d.auraone.ai/docs/webgpu-vs-webgl2): WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback.
+- [Browser 3D Performance: Workers & 120 Hz Motion](https://aura3d.auraone.ai/docs/webgpu-worker-performance): Keep browser 3D smooth on 120 Hz and mobile GPUs: OffscreenCanvas worker rendering, RuntimeQualityGovernor, 120 Hz interpolation and black-frame recovery.
 
 ### How the games are built
 

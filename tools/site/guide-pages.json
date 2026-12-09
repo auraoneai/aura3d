@@ -1,17 +1,24 @@
 {
-  "$comment": "Long-form docs guides rendered by tools/site/gen-guide-pages.mjs into marketing/docs/<slug>.html. Every capability claim follows docs/agents/claims-and-boundaries.md; every external source was fetched and read on 2026-11-28. Tokens: {{VERSION}}, {{GAME_COUNT}}.",
+  "$comment": "Long-form developer SEO+AEO guides rendered by tools/site/gen-guide-pages.mjs into marketing/docs/<slug>.html. Every capability claim follows docs/agents/claims-and-boundaries.md. Tokens: {{VERSION}}, {{GAME_COUNT}}.",
   "pages": [
     {
       "slug": "webgpu-vs-webgl2",
       "title": "WebGPU vs WebGL2 for browser 3D games in 2026",
       "h1": "WebGPU vs WebGL2 for browser games",
       "description": "WebGPU vs WebGL2 for browser 3D games: browser support, what each API is good at, and how Aura3D runs the same scene on both with automatic fallback.",
+      "keywords": "WebGPU vs WebGL2, WebGPU browser support, WebGPU fallback WebGL2, browser 3D renderer, TypeScript WebGPU engine",
       "lede": "WebGPU is the newer, lower-level GPU API; WebGL2 reaches almost every browser. Aura3D renders the same scene code on both and falls back on its own.",
       "published": "2026-11-28",
-      "updated": "2026-11-28",
-      "updatedLabel": "November 28, 2026",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
       "command": "npx create-aura3d@{{VERSION}} my-scene --template product-viewer\ncd my-scene\nnpm install\nnpm run dev",
       "answer": "Use WebGPU where the browser offers it and keep WebGL2 as the fallback. WebGPU adds compute shaders and cheaper draw submission, but caniuse puts its global support near 87% against about 97% for WebGL2. Aura3D takes one option, <code>renderer: { backend: \"auto\" }</code>, and draws the same scene on WebGPU first and WebGL2 otherwise.",
+      "takeaways": [
+        "WebGL2 reaches roughly 97% of browsers worldwide and remains the required compatibility floor for browser 3D apps and games.",
+        "WebGPU adds WGSL compute pipelines and command buffers with lower CPU draw-submission overhead, reaching roughly 87% global support.",
+        "Aura3D runs one TypeScript scene on both backends with <code>renderer: { backend: \"auto\" }</code> and lets you test the fallback on any live game via <code>?backend=webgl2</code>.",
+        "All {{GAME_COUNT}} live games on aura3d.auraone.ai verified their backend choice on real Apple silicon GPU runs before switching defaults."
+      ],
       "asideText": "One scene, two backends. Start from a template and switch the backend with one option.",
       "sections": [
         {
@@ -49,7 +56,7 @@
               "<strong>Many draws:</strong> WebGPU records work into command buffers, which MDN notes makes rendering individual objects cheaper on the CPU side.",
               "<strong>Both:</strong> run WebGPU where available and fall back to WebGL2. This is what most engines aim for, and what Aura3D does by default in its live games."
             ] },
-            { "type": "cta", "text": "See both backends on one scene: every live game accepts <code>?backend=webgl2</code> to force the fallback.", "href": "/apps/showcase-index/", "cta": "webgpu-mid-games", "label": "Open the games" }
+            { "type": "cta", "text": "Need worker rendering, adaptive quality scaling or smooth 120 Hz pacing on top of WebGPU?", "href": "/docs/webgpu-worker-performance", "cta": "webgpu-mid-perf", "label": "Read the performance guide" }
           ]
         },
         {
@@ -70,7 +77,7 @@
               "Open a live game, for example <a href=\"/apps/showcase-top-tennis/\">Aura Slam 3D</a>, and append <code>?backend=webgl2</code> to the URL.",
               "Compare it with the default URL in a browser that has WebGPU.",
               "In your own project, read <code>app.diagnostics()</code> to see which backend and render path ran.",
-              "Before you publish, run <code>npx @aura3d/cli@{{VERSION}} check-deploy --dist dist</code>."
+              "Before you publish, run <code>npx @aura3d/cli@{{VERSION}} check-deploy --dist dist --browser</code>."
             ] }
           ]
         }
@@ -90,19 +97,31 @@
         ["Can I use: WebGL 2.0", "https://caniuse.com/webgl2"],
         ["Aura3D upgrade notes: WebGPU defaults and method", "https://github.com/auraoneai/aura3d/blob/main/docs/upgrade-5.0.0/README.md"]
       ],
-      "related": [["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"], ["/docs/aura3d-vs-threejs", "Aura3D vs three.js"], ["/docs/deployment", "Deploy a browser 3D app"], ["/docs/agent-quickstart", "Quickstart"]]
+      "related": [
+        ["/docs/webgpu-worker-performance", "Worker rendering & 120 Hz performance"],
+        ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"],
+        ["/docs/migrate-from-threejs", "Migrate from three.js to Aura3D"],
+        ["/docs/deployment", "Deploy a browser 3D app"]
+      ]
     },
     {
       "slug": "choose-a-browser-game-engine",
       "title": "How to choose a browser 3D game engine in 2026",
       "h1": "How to choose a browser 3D game engine",
       "description": "How to choose a browser 3D game engine: compare three.js, Babylon.js, PlayCanvas and Aura3D on scope, WebGPU support, editor, licence and workflow.",
+      "keywords": "browser 3D game engine, three.js vs Babylon.js vs PlayCanvas vs Aura3D, TypeScript 3D game engine, WebGPU game engine comparison",
       "lede": "Most browser 3D projects pick between a rendering library and a full engine. Here is what each option ships, and the questions that decide it.",
       "published": "2026-11-28",
-      "updated": "2026-11-28",
-      "updatedLabel": "November 28, 2026",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
       "command": "npx create-aura3d@{{VERSION}} my-game --template mini-game\ncd my-game\nnpm install\nnpm run dev",
       "answer": "Choose by how much you want to assemble yourself. three.js is a rendering library you build an engine around. Babylon.js and PlayCanvas are full engines with editors and large feature sets. Aura3D is a code-first TypeScript engine with a game kit, typed assets and docs written for AI coding agents. All four are open source; try the one whose workflow matches your team.",
+      "takeaways": [
+        "Decide first between a rendering library you wire yourself (three.js) and a complete engine that ships input, physics, audio and asset rules together.",
+        "If designers lay out worlds in a visual browser editor, PlayCanvas or Babylon.js match that workflow; if everything lives in Git and TypeScript code review, Aura3D fits.",
+        "For teams working with Claude Code, Cursor or Codex, check for bundled <code>llms.txt</code>, agent skills, typed asset references and automated render verification.",
+        "Always require a WebGL2 fallback alongside WebGPU and recorded source, licence and hash provenance for third-party or AI-generated 3D assets."
+      ],
       "asideText": "Code-first, TypeScript, MIT. Scaffold a playable game and read every line.",
       "sections": [
         {
@@ -167,19 +186,31 @@
         ["Aura3D vs three.js benchmark results", "https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md"],
         ["Aura3D positioning against three.js", "https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-positioning.md"]
       ],
-      "related": [["/docs/aura3d-vs-threejs", "Aura3D vs three.js"], ["/docs/webgpu-vs-webgl2", "WebGPU vs WebGL2"], ["/docs/build-a-browser-game-with-ai", "Build a browser game with an AI agent"], ["/docs/templates", "Starter templates"]]
+      "related": [
+        ["/docs/aura3d-vs-threejs", "Aura3D vs three.js"],
+        ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
+        ["/docs/migrate-from-threejs", "Migrate from three.js"],
+        ["/docs/react-3d-without-threejs", "React 3D without three.js"]
+      ]
     },
     {
       "slug": "build-a-browser-game-with-ai",
       "title": "How to build a browser 3D game with an AI coding agent",
       "h1": "Build a browser 3D game with an AI agent",
       "description": "Build a browser 3D game with an AI coding agent: start from a playable template, give the agent Aura3D's docs, add typed assets and check each build.",
+      "keywords": "build browser 3D game with AI, Claude Code 3D game, Cursor 3D game engine, llms.txt 3D engine, aura3d verify",
       "lede": "An agent writes better game code when the engine is typed, the docs are in the project and every change can be checked. Here is the loop.",
       "published": "2026-11-28",
-      "updated": "2026-11-28",
-      "updatedLabel": "November 28, 2026",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
       "command": "npx create-aura3d@{{VERSION}} my-game --template mini-game\ncd my-game\nnpm install\nnpm run dev",
       "answer": "Start from a playable template, not an empty file. <code>npx create-aura3d my-game --template mini-game</code> writes a working game plus <code>llms.txt</code> and the Aura3D agent skills into the project. Ask your agent for one change at a time, add models through the asset CLI so they are typed, and run <code>aura3d verify</code> and <code>check-deploy</code> after each change.",
+      "takeaways": [
+        "Every <code>create-aura3d</code> scaffold ships <code>llms.txt</code>, 14 agent skills and compiled recipes inside the project so coding agents read verified APIs before editing.",
+        "Typed asset manifests (<code>model(assets.robot)</code>) turn hallucinated file paths into compile-time TypeScript errors instead of blank canvases.",
+        "<code>@aura3d/engine/game</code> supplies HUD, touch controls, fixed-step loops, seeded RNG and <code>?autoplay=1</code> so agents do not hand-roll fragile boilerplate.",
+        "<code>aura3d verify --json</code> runs typecheck, asset checks, static scene lint, build and headless Chrome frame inspection in one machine-readable report."
+      ],
       "asideText": "The starter writes llms.txt and the agent skills into your project, so the agent reads the right API first.",
       "sections": [
         {
@@ -201,9 +232,9 @@
               "<strong>Ask for one visible change.</strong> \"Make the coin spin and add a 60-second timer\" works better than \"make it a full game\".",
               "<strong>Add real models through the CLI.</strong> <code>npx @aura3d/cli@latest assets resolve \"robot\" --name robot</code>, then <code>model(assets.robot)</code>.",
               "<strong>Verify.</strong> <code>aura3d verify</code> typechecks, checks assets, lints, builds, renders the project in Chrome and writes one JSON report the agent can read and fix from.",
-              "<strong>Check before deploy.</strong> <code>npm run build && npx @aura3d/cli@latest check-deploy --dist dist</code>."
+              "<strong>Check before deploy.</strong> <code>npm run build && npx @aura3d/cli@latest check-deploy --dist dist --browser</code>."
             ] },
-            { "type": "cta", "text": "Set the agent up first: the project rules page lists what to paste into Claude, Cursor or any agent.", "href": "/docs/agent-rules", "cta": "ai-mid-agent-rules", "label": "Agent setup" }
+            { "type": "cta", "text": "Need AI-generated rigged characters and text-to-motion clips for your game?", "href": "/docs/ai-3d-model-generation-workflow", "cta": "ai-mid-generation", "label": "Read the AI 3D model workflow" }
           ]
         },
         {
@@ -218,7 +249,7 @@
               ["Hands-free demo and test hooks", "<code>installQaHooks</code>, <code>?autoplay=1</code>"],
               ["Black-frame recovery", "<code>installSafetyNet</code>"]
             ] },
-            { "html": "Every one of the {{GAME_COUNT}} live games on this site runs on Aura3D and ships <code>?autoplay=1</code>, a hands-free mode that plays the game and doubles as its QA mode." }
+            { "html": "Every one of the {{GAME_COUNT}} live games on this site runs on Aura3D and ships <code>?autoplay=1</code>, a hands-free mode that plays the game and doubles as its QA mode. See <a href=\"/docs/browser-3d-game-architecture\">browser 3D game architecture</a> for the full runtime layout." }
           ]
         },
         {
@@ -245,7 +276,836 @@
         ["Aura3D: claims and boundaries", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"],
         ["Aura3D llms.txt", "https://aura3d.auraone.ai/llms.txt"]
       ],
-      "related": [["/docs/agent-quickstart", "Quickstart"], ["/docs/agent-rules", "Agent setup"], ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"], ["/docs/templates", "Starter templates"]]
+      "related": [
+        ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
+        ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
+        ["/docs/agent-rules", "Configure agent rules"],
+        ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"]
+      ]
+    },
+    {
+      "slug": "migrate-from-threejs",
+      "title": "Migrate from Three.js to Aura3D: Codemod & Guide",
+      "h1": "Migrate from three.js to Aura3D",
+      "description": "Port a three.js project to Aura3D: run the 245-row migrate three codemod, bridge procedural factories with import-three, and verify with check-deploy.",
+      "keywords": "migrate from three.js, three.js codemod, port three.js to WebGPU, three.js to Aura3D migration, aura3d migrate three, aura3d import-three",
+      "lede": "Aura3D is a standalone engine with its own WebGPU and WebGL2 renderer. Use the CLI codemod to audit your three.js surface and port scene code cleanly.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npx @aura3d/cli@{{VERSION}} migrate three \"src/**/*.ts\"\nnpx @aura3d/cli@{{VERSION}} check-deploy --dist dist --source",
+      "answer": "Porting from three.js to Aura3D removes hand-wired renderer, resize, PMREM, EffectComposer and loader boilerplate by moving scenes onto <code>createAuraApp</code>, <code>looks.preset</code> and typed GLB assets. Run <code>aura3d migrate three</code> to map 245 constructs into an annotated worklist, or use the build-time <code>aura3d import-three</code> bridge for procedural three.js factories.",
+      "takeaways": [
+        "<code>aura3d migrate three</code> scans <code>.ts/.tsx/.js/.jsx</code> files against 245 mapped rows (37 exact, 166 approximate, 42 none) and prints an actionable port worklist.",
+        "Delete manual <code>WebGLRenderer</code>, resize listeners, animation loops and disposal boilerplate: <code>createAuraApp</code> owns all four.",
+        "For procedural three.js generators, <code>aura3d import-three</code> (prototype) executes the factory at build time and outputs a typed GLB, editable Aura3D scene and delta report.",
+        "Run <code>aura3d check-deploy --dist dist --source</code> before shipping: any leftover <code>three</code> import in shipped app code fails the gate."
+      ],
+      "asideText": "Run the codemod as a read-only report first to scope every construct before rewriting.",
+      "sections": [
+        {
+          "id": "how-does-the-codemod-work",
+          "heading": "How does the aura3d migrate three codemod work?",
+          "blocks": [
+            { "html": "<code>aura3d migrate three</code> is a porting tool, not a runtime shim. Aura3D has no runtime three.js dependency and no drop-in compatibility layer. By default the CLI prints one row per detected three.js construct with its verdict (<code>exact</code>, <code>approximate</code> or <code>none</code>) and a summary of changed, approximate and unmapped items." },
+            { "type": "flow", "caption": "Recommended four-step port from a three.js repository to Aura3D.", "steps": [["Inventory", "migrate three report"], ["Scaffold", "create-aura3d template"], ["Admit GLBs", "assets add + scene()"], ["Gate build", "check-deploy --source"]] },
+            { "type": "code", "code": "# 1. Inspect every three.js construct without modifying files\nnpx @aura3d/cli@{{VERSION}} migrate three \"src/**/*.ts\"\n\n# 2. Optional: write annotated // a3d: worklist markers in place\nnpx @aura3d/cli@{{VERSION}} migrate three \"src/**/*.ts\" --write\n\n# 3. Verify zero three imports remain in shipped source\nnpx @aura3d/cli@{{VERSION}} check-deploy --dist dist --source" },
+            { "html": "Measured on the repository's 49-line PBR viewer fixture, the codemod produced 23 approximate rows, 2 unmapped rows and 22 <code>// a3d:</code> markers. Use the annotated output as a structured checklist while you rewrite the scene against <code>@aura3d/engine</code>." }
+          ]
+        },
+        {
+          "id": "which-apis-map",
+          "heading": "How do common three.js APIs map to Aura3D?",
+          "blocks": [
+            { "html": "Most rendering setup collapses into declarative scene nodes. Math types that need in-place mutation (<code>Vector3</code>, <code>Matrix4</code>, <code>Quaternion</code>, <code>Box3</code>, <code>Color</code>) map <code>exact</code> through <code>@aura3d/math/three</code>." },
+            { "type": "table", "caption": "Core three.js constructs mapped to Aura3D equivalents", "head": ["three.js construct", "Aura3D equivalent", "Verdict", "Migration note"], "rows": [
+              ["<code>WebGLRenderer</code> + resize + RAF loop", "<code>createAuraApp(\"#app\", { scene })</code>", "Approximate", "Delete manual loop, resize and disposal code"],
+              ["<code>Scene</code> + <code>Group</code>", "<code>scene()</code> + <code>group(...)</code>", "Approximate", "Compose children with <code>.add(...)</code>"],
+              ["<code>MeshStandardMaterial</code> / <code>Physical</code>", "<code>material.pbr(...)</code> / <code>material.physical(...)</code>", "Approximate", "Direct physical options with linear HDR output"],
+              ["<code>GLTFLoader.load(url)</code>", "<code>model(assets.key)</code>", "Approximate", "Register via <code>assets add</code> for SHA-256 provenance"],
+              ["<code>RGBELoader</code> + <code>PMREMGenerator</code>", "<code>environments.hdri</code> or <code>looks.preset</code>", "Approximate", "Single declarative node handles IBL prefiltering"],
+              ["<code>EffectComposer</code> + <code>UnrealBloomPass</code>", "<code>effects.bloom(...)</code> scene node", "Approximate", "Scale bloom intensity (~9x strength, capped at 4); HDR threshold >= 1"],
+              ["<code>OrbitControls</code>", "<code>interactions.orbit({ target })</code>", "Approximate", "Targets a named scene node"],
+              ["<code>Vector3</code>, <code>Matrix4</code>, <code>Quaternion</code>, <code>Color</code>", "<code>@aura3d/math/three</code>", "Exact", "Mutable three-shaped math checked against three@0.185.1 goldens"],
+              ["<code>FBXLoader</code>, <code>STLLoader</code>, <code>PLYLoader</code>", "<code>aura3d assets convert</code>", "None", "Convert at build time to verified GLB assets"]
+            ] },
+            { "type": "cta", "text": "Need the full side-by-side feature table and 10-line vs 38-line product viewer code?", "href": "/docs/aura3d-vs-threejs", "cta": "migrate-mid-compare", "label": "Read Aura3D vs three.js" }
+          ]
+        },
+        {
+          "id": "when-to-use-import-three",
+          "heading": "When should you use aura3d import-three instead of rewriting?",
+          "blocks": [
+            { "html": "If you have procedural three.js code that builds geometry, rigs or towns deterministically (such as a seeded windmill or building generator), <code>aura3d import-three</code> (status: <code>prototype</code>) runs your factory headlessly at build time. Keep <code>three</code> as a dev dependency only: the bridge exports a hashed GLB, generates stable node IDs in <code>src/three-bridge/*.bridge.ts</code>, creates an editable Aura3D scene file and writes a markdown report listing everything carried, approximated or omitted." },
+            { "type": "code", "code": "npm install -D three\nnpx @aura3d/cli@{{VERSION}} import-three recipes/windmill.mjs" },
+            { "html": "Gameplay, input, physics and UI stay native Aura3D TypeScript. Shipped production bundles contain zero three.js code." }
+          ]
+        },
+        {
+          "id": "what-differences-catch-teams",
+          "heading": "What subtle differences catch three.js developers during a port?",
+          "blocks": [
+            { "type": "list", "items": [
+              "<strong>Coordinate & primitive defaults:</strong> Aura3D spheres use unit diameter (<code>size: radius * 2</code>), unit planes lie flat in XZ rather than facing +Z, and unit cones default to base radius 0.5.",
+              "<strong>Linear HDR bloom threshold:</strong> <code>effects.bloom</code> operates in linear HDR space; porting a three.js threshold below 1.0 logs <code>BLOOM_THRESHOLD_BELOW_HDR_WHITE</code>.",
+              "<strong>Strict asset provenance:</strong> raw string URLs passed to loaders are blocked in production builds. Admit every GLB once via <code>aura3d assets add</code> and import from <code>src/aura-assets.ts</code>.",
+              "<strong>Honest parity boundaries:</strong> In the repository's three.js r187 parity matrix (software-rendered evidence), 301 of 798 capabilities are equivalent, 364 weaker, 86 missing and 47 not applicable. Audit specialized materials (<code>MeshMatcapMaterial</code>, <code>MeshDepthMaterial</code>, <code>MeshToonMaterial</code>) before committing."
+            ] }
+          ]
+        }
+      ],
+      "faq": [
+        ["Does Aura3D run three.js under the hood?", "No. Aura3D ships its own WebGPU and WebGL2 renderer in @aura3d/rendering with zero runtime three.js dependency."],
+        ["Does aura3d migrate three produce code that compiles immediately?", "Not always. For complex scenes it produces an annotated TypeScript worklist with // a3d: comments showing exact, approximate and unmapped constructs so you finish the port without guessing."],
+        ["How do I migrate FBX, OBJ or STL loaders from three.js?", "Run aura3d assets convert on your FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX or BVH files to produce verified GLB assets, then admit them with aura3d assets add."],
+        ["Can I keep mutable Vector3 and Matrix4 math code during a port?", "Yes. Import Vector2, Vector3, Matrix4, Quaternion, Euler, Box3 and Color from @aura3d/math/three for mutable three.js-shaped math checked against three@0.185.1 goldens."],
+        ["How do I prove no three.js imports leaked into my production bundle?", "Run npx @aura3d/cli@latest check-deploy --dist dist --source. The check fails if any shipped source file imports from three."]
+      ],
+      "sources": [
+        ["Aura3D: Porting three.js code to Aura3D", "https://github.com/auraoneai/aura3d/blob/main/docs/migration/from-threejs.md"],
+        ["Aura3D: three.js asset bridge (import-three)", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/three-bridge.md"],
+        ["Aura3D: three.js r187 parity matrix", "https://github.com/auraoneai/aura3d/blob/main/docs/comparisons/threejs-r187-parity/README.md"],
+        ["Aura3D vs three.js benchmark results", "https://github.com/auraoneai/aura3d/blob/main/evidence/vs-threejs/RESULTS.md"]
+      ],
+      "related": [
+        ["/docs/aura3d-vs-threejs", "Aura3D vs three.js"],
+        ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
+        ["/docs/react-3d-without-threejs", "React 3D without three.js"],
+        ["/docs/webgpu-vs-webgl2", "WebGPU vs WebGL2"]
+      ]
+    },
+    {
+      "slug": "react-3d-without-threejs",
+      "title": "React 3D Without Three.js: @aura3d/react Guide",
+      "h1": "React 3D without three.js",
+      "description": "Build 3D views in React 18 or 19 without three.js using @aura3d/react: AuraCanvas, SSR safety, Suspense asset preloading and imperative ref updates.",
+      "keywords": "React 3D without three.js, React Three Fiber alternative, @aura3d/react, React WebGPU 3D canvas, TypeScript React 3D viewer",
+      "lede": "Mount an Aura3D WebGPU and WebGL2 canvas inside any React 18 or 19 app with isolated page state, Suspense model preloading and zero-re-render imperative updates.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npm install --save-exact @aura3d/engine@{{VERSION}} @aura3d/react@{{VERSION}}",
+      "answer": "<code>@aura3d/react</code> lets React 18 and 19 apps render typed WebGPU and WebGL2 3D scenes without three.js or React Three Fiber. <code>AuraCanvas</code> mounts safely on the client, cleans up cleanly under React StrictMode, supports Suspense preloading for hashed GLB models, and exposes <code>handleRef</code> for per-frame node and instance updates without triggering React re-renders.",
+      "takeaways": [
+        "Supports React 18 and 19 as peer dependencies and renders cleanly on the server (SSR) without touching <code>window</code> or WebGL until client hydration.",
+        "Host-app safe by default: <code>routeState</code> is off, URL flags are ignored unless opted in, and input listeners stay scoped to the canvas element.",
+        "Use declarative JSX (<code>Scene</code>, <code>Model</code>, <code>Camera</code>, <code>Lights</code>, <code>Effect</code>) for structure, and <code>handleRef</code> or <code>useAuraFrame</code> for 60–144 Hz motion.",
+        "Shares typed <code>AuraAssetRef&lt;\"model\"&gt;</code> values from <code>src/aura-assets.ts</code> with optional Suspense preloading and explicit security contexts."
+      ],
+      "asideText": "Drop AuraCanvas into an existing Vite, Next.js or Remix React app with zero global side effects.",
+      "sections": [
+        {
+          "id": "how-does-aura-react-work",
+          "heading": "How does @aura3d/react mount a 3D scene in React?",
+          "blocks": [
+            { "html": "<code>AuraCanvas</code> renders a standard HTML <code>&lt;canvas&gt;</code> and creates an Aura3D app inside a React effect. It disposes the renderer and removes pointer listeners automatically on unmount — including between React StrictMode's development double-mount passes. <code>onReady</code> fires once per created app after renderer readiness succeeds, while <code>onError</code> (or a React error boundary) captures structured <code>AuraCanvasReadinessError</code> states (<code>failed</code>, <code>cancelled</code>, <code>disposed</code>)." },
+            { "type": "code", "code": "import { useRef } from \"react\";\nimport { looks, model, scene } from \"@aura3d/engine\";\nimport { AuraCanvas, type AuraCanvasHandle } from \"@aura3d/react\";\nimport { assets } from \"./aura-assets\";\n\nconst studioScene = scene()\n  .add(looks.preset(\"product-studio\"))\n  .add(model(assets.product, { name: \"hero\", targetHeight: 1.6 }).runtime({ id: \"hero\" }));\n\nexport function ProductStage() {\n  const handleRef = useRef<AuraCanvasHandle | null>(null);\n  return (\n    <AuraCanvas\n      scene={studioScene}\n      handleRef={handleRef}\n      onReady={(app) => console.log(app.diagnostics().backend)}\n      onError={(err) => console.error(err.code, err.state)}\n    />\n  );\n}" }
+          ]
+        },
+        {
+          "id": "how-to-avoid-react-rerenders",
+          "heading": "How do you animate 3D objects in React without re-rendering?",
+          "blocks": [
+            { "html": "Never stream per-frame positions or rotations through React state. Declarative props serialize on render and invoke <code>setScene</code> on structural changes (development builds warn above 4,096 elements). Instead, tag moving nodes with <code>.runtime({ id })</code> and mutate them imperatively through <code>handleRef.current</code> or <code>useAuraFrame</code>." },
+            { "type": "table", "caption": "Choosing between declarative JSX and imperative Aura3D React hooks", "head": ["Use case", "Recommended API", "Triggers React render?"], "rows": [
+              ["Initial scene layout, lights, looks, static models", "<code>AuraCanvas</code> + <code>scene()</code> or JSX children", "Only on structural prop change"],
+              ["Per-frame animation, camera orbit, gameplay motion", "<code>handleRef.current?.update(id, patch)</code> inside <code>onFrame</code>", "No"],
+              ["Bulk instanced meshes (fleets, foliage, particles)", "<code>handleRef.current?.writeInstances(id, matrices, count)</code>", "No"],
+              ["Memoized UI-driven tweak (colour swatch, visibility)", "<code>useAuraNodeUpdate(id, patch)</code>", "Only when patch changes"],
+              ["Shared frame callback from child UI components", "<code>useAuraFrame(callback, priority?)</code>", "No"]
+            ] },
+            { "type": "cta", "text": "Building an e-commerce product configurator inside a React storefront?", "href": "/docs/3d-product-viewer-ecommerce", "cta": "react-mid-product", "label": "Read the 3D product viewer guide" }
+          ]
+        },
+        {
+          "id": "how-does-ssr-and-suspense-work",
+          "heading": "Does @aura3d/react work with SSR and React Suspense?",
+          "blocks": [
+            { "html": "Yes. You can import <code>@aura3d/react</code> and render <code>AuraCanvas</code> during server-side rendering without a DOM or GPU context. Effects boot the renderer on the client after hydration. Nested <code>Model</code> elements render their Suspense fallback during SSR and first hydration, then begin preloading on the client." },
+            { "html": "For custom loaders or authenticated tenants, create preload resources explicitly with <code>createAuraAssetResource(descriptors, loader?)</code> or share them safely via <code>resourceForDescriptors(descriptors, loader?, securityContext?)</code> so credentials and tenant boundaries never leak across requests." }
+          ]
+        },
+        {
+          "id": "how-does-embedding-stay-safe",
+          "heading": "Why is AuraCanvas safe to embed in an existing web app?",
+          "blocks": [
+            { "type": "flow", "caption": "Isolated React embedding lifecycle from SSR markup to clean unmount.", "steps": [["SSR HTML", "fallback markup"], ["Hydrate", "effect mounts app"], ["Imperative", "handleRef updates"], ["Unmount", "GPU + listeners freed"]] },
+            { "type": "list", "items": [
+              "<strong>Zero global pollution:</strong> <code>routeState</code> defaults to off, so host <code>window</code> and <code>document.body.dataset</code> stay clean.",
+              "<strong>Canvas-scoped input:</strong> <code>tabIndex={-1}</code> and canvas-scoped listeners keep host form typing isolated from 3D keyboard actions.",
+              "<strong>Multi-canvas support:</strong> multiple <code>AuraCanvas</code> instances on one page keep independent apps, handles and <code>ResizeObserver</code> subscriptions."
+            ] }
+          ]
+        }
+      ],
+      "faq": [
+        ["Does @aura3d/react require three.js or React Three Fiber?", "No. @aura3d/react connects React 18 or 19 directly to @aura3d/engine with zero three.js dependency."],
+        ["Which React versions are supported?", "React 18 and React 19 are the declared peer dependencies alongside @aura3d/engine."],
+        ["Does AuraCanvas leak WebGL contexts under React StrictMode?", "No. AuraCanvas disposes the Aura3D app, GPU resources and pointer listeners on effect cleanup, including StrictMode's development remount pass."],
+        ["Can I mount multiple 3D canvases on the same React page?", "Yes. Each AuraCanvas owns its own app instance, imperative handle, input scope and ResizeObserver."],
+        ["When does onReady fire on AuraCanvas?", "onReady fires once per created app when renderer readiness succeeds. It confirms the renderer is live; use Suspense asset preloading or app.loading when gating on model downloads."]
+      ],
+      "sources": [
+        ["Aura3D: @aura3d/react package README", "https://github.com/auraoneai/aura3d/blob/main/packages/react/README.md"],
+        ["Aura3D: TypeScript scene API", "https://aura3d.auraone.ai/docs/api"],
+        ["Aura3D: Claims and boundaries", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"]
+      ],
+      "related": [
+        ["/docs/3d-product-viewer-ecommerce", "Build a 3D product viewer for e-commerce"],
+        ["/docs/migrate-from-threejs", "Migrate from three.js"],
+        ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
+        ["/docs/api", "Aura3D TypeScript scene API"]
+      ]
+    },
+    {
+      "slug": "gltf-glb-asset-pipeline",
+      "title": "GLB & glTF Asset Pipeline for Browser 3D Apps",
+      "h1": "GLB & glTF asset pipeline",
+      "description": "Convert FBX, OBJ and USD to GLB, enforce vertex and texture budgets, validate rigged skins and ship SHA-256 typed assets with @aura3d/cli.",
+      "keywords": "GLB asset pipeline, optimize GLB for web, convert FBX OBJ USD to GLB, validate glTF skinning, typed GLB assets TypeScript",
+      "lede": "Stop passing raw string URLs to loaders. Admit, convert, optimize, validate and hash every 3D asset through one CLI before your scene imports it.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npx @aura3d/cli@{{VERSION}} assets convert model.fbx --out model.glb\nnpx @aura3d/cli@{{VERSION}} assets optimize --file model.glb --out model.opt.glb --role prop\nnpx @aura3d/cli@{{VERSION}} assets add ./model.opt.glb --name crate",
+      "answer": "Aura3D's CLI asset pipeline turns raw 3D files into typed, SHA-256 verified GLB references. Use <code>assets convert</code> for nine non-glTF formats, <code>assets optimize --role</code> for vertex and texture budgets, <code>assets validate --skin</code> to catch broken rigs, and <code>assets add</code> to generate <code>src/aura-assets.ts</code> so missing models fail TypeScript compilation.",
+      "takeaways": [
+        "<code>assets convert</code> imports FBX, OBJ, DAE, USD/USDZ, PLY, STL, 3MF, VOX and BVH into GLB and prints every importer loss as a diagnostic.",
+        "<code>assets optimize --file</code> enforces role-based vertex and texture caps while keeping normal and metallicRoughness maps lossless PNGs.",
+        "<code>assets validate --skin</code> poses rigged GLBs through every animation clip to catch stretched triangles (<code>SKIN_STRETCH</code>), bad weights and joint-range errors.",
+        "Every admitted asset records source URL, author, licence and SHA-256 hash in <code>aura.assets.json</code>; production builds refuse unverified raw URLs."
+      ],
+      "asideText": "Convert, budget, validate and type-generate every GLB from one CLI.",
+      "sections": [
+        {
+          "id": "why-use-a-typed-glb-pipeline",
+          "heading": "Why do browser 3D projects break without a typed asset pipeline?",
+          "blocks": [
+            { "html": "Loading models with raw string paths causes four recurring production failures: renamed files return 404 at runtime, unoptimized 200K-vertex GLBs stall mobile GPUs, auto-rigged characters tear during walk cycles, and third-party or AI-generated meshes ship without licence records." },
+            { "type": "flow", "caption": "End-to-end Aura3D CLI asset pipeline from raw mesh to production deploy check.", "steps": [["Convert / Search", "assets convert / resolve"], ["Optimize", "role vertex & tex caps"], ["Validate", "skin & PBR checks"], ["Admit", "hash + aura-assets.ts"], ["Deploy gate", "check-deploy --release"]] },
+            { "html": "In Aura3D, admitting an asset writes its metadata and SHA-256 hash into <code>aura.assets.json</code> and generates <code>src/aura-assets.ts</code>. Scenes reference <code>model(assets.crate)</code> instead of a string URL, turning typos into TypeScript errors." }
+          ]
+        },
+        {
+          "id": "what-budgets-does-optimize-enforce",
+          "heading": "What vertex and texture budgets should you use for web GLBs?",
+          "blocks": [
+            { "html": "<code>aura3d assets optimize --file in.glb --out out.glb --role &lt;role&gt;</code> deduplicates vertices, welds seams, simplifies geometry with locked skin borders, prunes unused data and caps textures according to the asset's role in the scene:" },
+            { "type": "table", "caption": "Built-in aura3d assets optimize role budgets", "head": ["Role", "Max vertices", "Max texture size", "Texture encoding policy"], "rows": [
+              ["<code>hero</code> / <code>vehicle</code>", "40,000", "2048 px", "Colour/AO as JPEG; normal &amp; metallicRoughness stay PNG"],
+              ["<code>character</code>", "30,000", "2048 px", "Skinned mesh borders stay locked during simplify"],
+              ["<code>background</code>", "15,000", "1024 px", "Balanced detail for set pieces and terrain"],
+              ["<code>prop</code> (default)", "6,000", "1024 px", "Tight budget for repeatable scene props"]
+            ] },
+            { "html": "Geometry stays float32 unless you opt into <code>--meshopt</code>, avoiding scale quantization shifts that skew grounding checks. For glossy materials, keep normal maps as PNG; <code>assets slim</code> converts diffuse/matte normal maps to JPEG q92 while preserving glossy normals by default." },
+            { "type": "cta", "text": "Working with rigged humanoid GLBs or AI-generated characters?", "href": "/docs/browser-3d-character-animation", "cta": "glb-mid-anim", "label": "Read the character animation & skinning guide" }
+          ]
+        },
+        {
+          "id": "how-to-convert-and-normalize",
+          "heading": "How do you convert FBX, OBJ, USD or STL files to GLB?",
+          "blocks": [
+            { "html": "Run <code>assets convert</code> followed by <code>assets normalize</code> so every model enters your scene facing <code>+Z</code>, grounded at <code>y = 0</code> and scaled to real metres:" },
+            { "type": "code", "code": "# Convert FBX, OBJ, DAE, USDZ, PLY, STL, 3MF, VOX or BVH to GLB\nnpx @aura3d/cli@{{VERSION}} assets convert ./raw/robot.fbx --out ./build/robot.glb\n\n# Face +Z, ground at y = 0, and inspect CPU preview views\nnpx @aura3d/cli@{{VERSION}} assets normalize ./build/robot.glb --out ./build/robot.norm.glb\nnpx @aura3d/cli@{{VERSION}} assets preview ./build/robot.norm.glb --out ./build/robot-sheet.png\n\n# Admit with SHA-256 provenance and regenerate src/aura-assets.ts\nnpx @aura3d/cli@{{VERSION}} assets add ./build/robot.norm.glb --name robot" },
+            { "html": "Note that <code>assets preview</code> and <code>assets thumbnail</code> output CPU base-colour orthographic sheets in bind pose for quick sanity inspection — never treat them as GPU lighting or render evidence." }
+          ]
+        },
+        {
+          "id": "how-to-catch-bad-rigs",
+          "heading": "How do you catch broken skins and bad provenance before deploy?",
+          "blocks": [
+            { "html": "Auto-rigged GLBs frequently bind posed meshes onto straight skeletons, creating stretched triangles across limbs during animations. <code>aura3d assets validate --skin</code> samples every clip across 10 poses (configurable via <code>--samples</code>) and flags <code>SKIN_STRETCH</code>, <code>SKIN_FLAP</code>, <code>SKIN_WEIGHT_SUM</code> and <code>SKIN_JOINT_RANGE</code> errors. Use <code>assets repair-skin</code> (opt-in <code>--normalize</code>, <code>--smooth-bridges</code>, <code>--refit-skeleton</code> or <code>--rebuild-limbs</code>) without overwriting the original file." },
+            { "html": "Before shipping, run <code>npx @aura3d/cli@{{VERSION}} check-deploy --dist dist --release</code> to verify every hashed asset exists in <code>dist/</code>, passes skin checks and carries a recorded licence." }
+          ]
+        }
+      ],
+      "faq": [
+        ["Which 3D file formats can aura3d assets convert import?", "FBX, OBJ, DAE, USD/USDZ, PLY, STL, 3MF, VOX and BVH. The converter prints every importer loss as a diagnostic so you know what carried over."],
+        ["Why does Aura3D keep normal maps as PNG during assets optimize?", "JPEG compression artifacts distort tangent-space normal vectors and create visible banding on glossy and metallic PBR surfaces. Colour and occlusion maps compress cleanly as JPEG."],
+        ["Can I search for CC0 or CC-BY 3D models from the CLI?", "Yes. Run aura3d assets search \"<object>\" to list licence-tagged open models and aura3d assets resolve \"<object>\" --name <key> to admit the top verified match with provenance."],
+        ["What happens if a model has no SHA-256 hash in production?", "The production bridge refuses to draw unverified raw model URLs unless you explicitly opt into model.unverifiedUrl(url). Typed manifest assets remain the default."],
+        ["Can I host admitted GLB files on a separate CDN path?", "Yes. Pass --public-path when adding assets (for example --public-path /cdn/aura-assets/) and upload that folder to your CDN."]
+      ],
+      "sources": [
+        ["Aura3D: CLI asset tools reference", "https://github.com/auraoneai/aura3d/blob/main/docs/api/cli-asset-tools.md"],
+        ["Aura3D: Model loader & production bridge", "https://github.com/auraoneai/aura3d/blob/main/docs/api/model-loader.md"],
+        ["Khronos Group: glTF 2.0 Specification", "https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html"]
+      ],
+      "related": [
+        ["/docs/assets", "Typed assets overview"],
+        ["/docs/browser-3d-character-animation", "3D character animation, retargeting & IK"],
+        ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
+        ["/docs/deployment", "Deploy a browser 3D app"]
+      ]
+    },
+    {
+      "slug": "browser-3d-physics-rapier",
+      "title": "Browser 3D Physics with Rapier & TypeScript",
+      "h1": "Browser 3D physics with Rapier",
+      "description": "Use Rapier 3D physics in TypeScript browser games with Aura3D: declare bodies on nodes, query triggers and raycasts, and strip Rapier WASM when unused.",
+      "keywords": "browser 3D physics TypeScript, Rapier3D web game, strip Rapier WASM Vite, JavaScript 3D collision detection, Aura3D physics",
+      "lede": "Declare rigid bodies directly on scene nodes, apply impulses and query contacts through app.physics, and let the Vite plugin strip or lazy-load Rapier automatically.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npm install @dimforge/rapier3d-compat@0.20.0",
+      "answer": "Aura3D exposes Rapier 3D physics directly on live apps through <code>app.physics</code> with no deep solver imports. Declare static or dynamic bodies on scene nodes, read collisions and trigger sensors in TypeScript, and use the <code>@aura3d/assets/vite</code> plugin to strip the 1.08 MB gzip Rapier chunk from non-physics builds or lazy-load it on demand.",
+      "takeaways": [
+        "Install <code>@dimforge/rapier3d-compat@0.20.0</code> only in projects that need physics; if missing, Aura3D throws a typed <code>PHYSICS_BACKEND_MISSING</code> error with the install command.",
+        "<code>@aura3d/assets/vite</code> with <code>physics: \"auto\"</code> (default) strips the 2.85 MB (1.08 MB gzip) Rapier chunk from apps that do not call physics APIs.",
+        "<code>physics: \"lazy\"</code> defers fetching Rapier until a scene declares bodies or touches <code>app.physics</code>, queueing handlers until <code>await app.physics.ready?.()</code>.",
+        "Root collision receipts verify box, sphere and capsule bodies against static and dynamic boxes within 0.001 m resting tolerance."
+      ],
+      "asideText": "Pay for Rapier WASM only in routes that simulate physics.",
+      "sections": [
+        {
+          "id": "how-does-aura3d-physics-work",
+          "heading": "How do you add Rapier rigid bodies to a TypeScript 3D scene?",
+          "blocks": [
+            { "html": "Unlike a standalone rendering library where you manually synchronize transform matrices between physics bodies and meshes each frame, Aura3D binds physics bodies directly onto declarative scene nodes and exposes runtime forces, raycasts, triggers and joints through <code>app.physics</code>." },
+            { "type": "code", "code": "import { createAuraApp, lights, material, primitives, scene } from \"@aura3d/engine\";\n\nconst app = createAuraApp(\"#app\", {\n  scene: scene()\n    .add(lights.key())\n    .add(primitives.box({ name: \"floor\", size: [12, 0.5, 12], position: [0, -0.25, 0] }).physics({ type: \"static\" }))\n    .add(primitives.box({ name: \"crate\", size: [1, 1, 1], position: [0, 3, 0], material: material.pbr({ color: \"#d97706\" }) }).physics({ type: \"dynamic\", mass: 2 }))\n});\n\nvoid app.ready().then(() => {\n  app.physics.onCollision(\"crate\", (hit) => console.log(\"hit\", hit.otherId));\n});" },
+            { "html": "Always use the public <code>app.physics</code> runtime or root <code>physics</code> namespace from <code>@aura3d/engine</code> for gameplay code rather than reaching into internal solver classes." }
+          ]
+        },
+        {
+          "id": "how-to-control-rapier-bundle-size",
+          "heading": "How do you avoid shipping Rapier WASM in non-physics pages?",
+          "blocks": [
+            { "html": "Because <code>@dimforge/rapier3d-compat</code> inlines its WebAssembly binary, naive bundlers ship a 2.85 MB (1.08 MB gzip) chunk to every page once installed. Adding the Aura3D Vite plugin (<code>@aura3d/assets/vite</code>) solves this at build time with two modes:" },
+            { "type": "table", "caption": "Measured clean Vite consumer output with @dimforge/rapier3d-compat@0.20.0 (evidence/physics-519/)", "head": ["App & Vite plugin mode", "Total JS emitted", "Gzip size", "Rapier chunk fetched"], "rows": [
+              ["Lit box, no physics, no plugin", "9.41 MB", "3.01 MB", "2.85 MB (1.08 MB gzip) at startup"],
+              ["Lit box, no physics, <code>aura3d()</code> (<code>auto</code>)", "6.55 MB", "1.93 MB", "None (stripped at build time)"],
+              ["Lit box, no physics, <code>aura3d({ physics: \"lazy\" })</code>", "9.41 MB", "3.01 MB", "Never fetched when unused"],
+              ["Intro scene + physics scene after 2.5 s (<code>lazy</code>)", "9.41 MB", "3.01 MB", "Fetched on demand when physics mounts"]
+            ] },
+            { "type": "code", "code": "// vite.config.ts\nimport { defineConfig } from \"vite\";\nimport { aura3d } from \"@aura3d/assets/vite\";\n\nexport default defineConfig({\n  plugins: [aura3d()] // default physics: \"auto\" | \"lazy\" | true | false\n});" },
+            { "type": "cta", "text": "Combining Rapier physics with fixed-timestep game loops and seeded QA?", "href": "/docs/browser-3d-game-architecture", "cta": "physics-mid-game", "label": "Read browser 3D game architecture" }
+          ]
+        },
+        {
+          "id": "what-colliders-are-proven",
+          "heading": "Which colliders and physics features are verified on the root API?",
+          "blocks": [
+            { "html": "Follow Aura3D's claim boundaries when scoping a project:" },
+            { "type": "list", "items": [
+              "<strong>Root-proven collision matrix:</strong> box, sphere and capsule colliders against static boxes and dynamic rigid bodies, verified in receipt <code>physics-root-collision</code> (resting heights within 0.001 m, visible nodes synchronized with bodies).",
+              "<strong>Package-level solver features:</strong> <code>@aura3d/physics</code> provides adaptive CCD, Coulomb friction, rotated box SAT, convex GJK/EPA, mesh and heightfield contacts at the package layer.",
+              "<strong>120 Hz display note:</strong> rigid bodies pulled directly at the latest step (<code>alpha = 1</code>) can stutter on 120/144 Hz monitors unless interpolated with <code>createFixedStepPresenter</code> and verified with <code>runMotionGate</code>."
+            ] }
+          ]
+        },
+        {
+          "id": "how-to-debug-missing-physics",
+          "heading": "What happens if Rapier is missing or stripped accidentally?",
+          "blocks": [
+            { "type": "flow", "caption": "Fail-loud physics diagnostics instead of silent frozen bodies.", "steps": [["Scene declares body", ".physics(...)"], ["Backend check", "Rapier resolved?"], ["Missing / stripped", "PHYSICS_BACKEND_MISSING"], ["App stays alive", "diagnostics().errors"]] },
+            { "html": "<code>createAuraApp</code> keeps the canvas alive, logs <code>PHYSICS_BACKEND_MISSING</code> into <code>app.diagnostics().errors</code> and prints the exact <code>npm install</code> or <code>aura3d({ physics: true })</code> fix. Running <code>aura3d doctor</code> catches missing physics peers before CI or deploy." }
+          ]
+        }
+      ],
+      "faq": [
+        ["Is Rapier bundled by default inside @aura3d/engine?", "No. @dimforge/rapier3d-compat is an optional peer dependency so projects without physics never install or ship it."],
+        ["How much bundle size does aura3d() save on a non-physics app?", "In the repository's Vite consumer measurement (evidence/physics-519/), stripping unused Rapier removed 2.85 MB raw (1.08 MB gzip) from the emitted JS."],
+        ["When should I use physics: \"lazy\" instead of \"auto\"?", "Use lazy when an app starts with a lightweight menu or product scene and loads a physics-driven level later; await app.physics.ready?.() or app.ready() before calling imperative body creation APIs."],
+        ["Does Aura3D support trigger zones and raycasts?", "Yes. app.physics supports collision callbacks (onCollision, onCollisionWith), trigger sensors (onTriggerEnter, onTriggerExit), collision layers, impulses and raycast queries."],
+        ["Can I use mesh or heightfield colliders on the root API?", "Mesh and heightfield contacts exist at the @aura3d/physics package layer; root createAuraApp collision receipts currently verify box, sphere and capsule colliders against static and dynamic bodies."]
+      ],
+      "sources": [
+        ["Aura3D: Physics concepts & Vite plugin measurements", "https://github.com/auraoneai/aura3d/blob/main/docs/concepts/physics.md"],
+        ["Aura3D: Claims and boundaries (physics receipt)", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"],
+        ["Rapier Physics Engine documentation", "https://rapier.rs/docs/"]
+      ],
+      "related": [
+        ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
+        ["/docs/webgpu-worker-performance", "Worker rendering & 120 Hz performance"],
+        ["/docs/api", "Aura3D TypeScript scene API"],
+        ["/docs/templates", "Starter templates"]
+      ]
+    },
+    {
+      "slug": "3d-product-viewer-ecommerce",
+      "title": "Build a 3D Product Viewer for E-Commerce",
+      "h1": "Build a 3D product viewer",
+      "description": "Ship a studio-lit 3D product viewer for e-commerce in 10 lines of TypeScript: framed GLB orbit controls, HDRI lighting, React embedding and CDN checks.",
+      "keywords": "3D product viewer JavaScript, ecommerce 3D configurator WebGPU, GLB product viewer TypeScript, embed 3D model website, product-viewer template",
+      "lede": "Turn a GLB product file into a lit, framed, orbitable web studio in 10 lines of TypeScript, embed it in React or static HTML, and gate every deploy.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npx create-aura3d@{{VERSION}} store-viewer --template product-viewer\ncd store-viewer && npm install && npm run dev",
+      "answer": "An Aura3D 3D product viewer mounts a typed GLB under <code>looks.preset(\"product-studio\")</code> with automatic HDRI reflections, soft studio shadows, <code>camera.frameAsset</code> framing and orbit controls in 10 lines of TypeScript. Admit your SKU via <code>aura3d assets add</code>, embed standalone or with <code>@aura3d/react</code>, and verify every static file with <code>check-deploy</code>.",
+      "takeaways": [
+        "10 lines of TypeScript deliver studio HDRI lighting, neutral tone mapping, soft shadows, automatic framing and orbit controls (vs 38 lines before orbit controls in the matched three.js benchmark).",
+        "Every SKU model is hashed and typed in <code>src/aura-assets.ts</code> so broken product URLs fail the build before reaching shoppers.",
+        "Supports WebGPU with automatic WebGL2 fallback across desktop and mobile Safari via <code>renderer: { backend: \"auto\" }</code>.",
+        "Deploys to any static CDN (Cloudflare Pages, S3, Netlify) or embeds cleanly inside React storefronts via <code>@aura3d/react</code>."
+      ],
+      "asideText": "Start with a working studio-lit product viewer and swap in your own GLB in two commands.",
+      "sections": [
+        {
+          "id": "how-much-code-does-a-product-viewer-need",
+          "heading": "How much code does a studio-lit 3D product viewer require?",
+          "blocks": [
+            { "html": "Most e-commerce viewers stall on lighting calibration and camera framing: metallic finishes turn black without an HDRI environment, and oversized models clip the viewport. Aura3D's <code>product-studio</code> look preset and <code>camera.frameAsset</code> handle both declaratively:" },
+            { "type": "code", "code": "import { camera, createAuraApp, interactions, looks, model, scene } from \"@aura3d/engine\";\nimport { assets } from \"./aura-assets\";\n\ncreateAuraApp(\"#app\", {\n  scene: scene()\n    .add(looks.preset(\"product-studio\"))\n    .add(model(assets.product, { name: \"product\", targetHeight: 1.6, castShadow: true }))\n    .add(interactions.orbit({ target: \"product\" }))\n    .camera(camera.frameAsset(assets.product, { targetHeight: 1.6 })),\n  ...looks.appOptions(\"product-studio\")\n});" },
+            { "html": "You can inspect a live automotive studio example with daylight/tungsten lighting toggles and camera inspection presets in <a href=\"/apps/vesper-gt/\">Vesper GT</a> (complete scene source linked on the page)." }
+          ]
+        },
+        {
+          "id": "which-viewer-template-fits",
+          "heading": "Which Aura3D template fits your storefront or configurator?",
+          "blocks": [
+            { "type": "table", "caption": "Choosing an Aura3D template for commercial product scenes", "head": ["Template", "Best for", "Built-in features"], "rows": [
+              ["<code>product-viewer</code>", "Single-SKU product pages and landing embeds", "Studio HDRI look, framed GLB, orbit controls, route-health check"],
+              ["<code>premium-product-viewer</code>", "Flagship automotive, hardware and luxury showcases", "Higher-detail lighting study and camera framing controls"],
+              ["<code>asset-inspector</code>", "Internal QA, material verification and catalog review", "Inspects geometry, bounds and PBR material maps"],
+              ["<code>cinematic-scene</code>", "Hero launch banners and scroll/camera stories", "Camera-led lighting, atmosphere and post-processing"]
+            ] },
+            { "type": "cta", "text": "Inspect a full automotive studio running live in Aura3D before scaffolding.", "href": "/apps/vesper-gt/", "cta": "product-mid-vesper", "label": "Enter Vesper GT studio" }
+          ]
+        },
+        {
+          "id": "how-to-prepare-product-glbs",
+          "heading": "How should you prepare product GLB assets for fast storefront loads?",
+          "blocks": [
+            { "type": "flow", "caption": "Storefront SKU pipeline from CAD or Blender export to CDN deployment.", "steps": [["Export / Convert", "assets convert to GLB"], ["Optimize", "--role hero / prop"], ["Admit SKU", "assets add + hash"], ["Deploy gate", "check-deploy --browser"]] },
+            { "type": "list", "ordered": true, "items": [
+              "<strong>Convert CAD/DCC exports:</strong> bring FBX, OBJ, USD or STL files into GLB with <code>aura3d assets convert</code>.",
+              "<strong>Enforce budgets:</strong> run <code>aura3d assets optimize --file sku.glb --out sku.opt.glb --role hero</code> (40K vertex / 2048 px cap; normal and roughness maps stay lossless PNG so clearcoat paint and brushed metal stay sharp).",
+              "<strong>Split materials cleanly:</strong> separate paint, glass, chrome and rubber slots; set dielectric clearcoat for car/enamel paint and metal 1.0 with roughness &le; 0.08 for chrome.",
+              "<strong>Avoid bundling physics:</strong> keep <code>@aura3d/assets/vite</code> enabled (default <code>physics: \"auto\"</code>) so Rapier WASM is never shipped in a product viewer."
+            ] }
+          ]
+        },
+        {
+          "id": "how-to-embed-and-deploy-on-cdn",
+          "heading": "How do you embed and host a 3D product viewer on a CDN?",
+          "blocks": [
+            { "html": "For React storefronts (Next.js, Shopify Hydrogen, Remix, Vite), mount <code>AuraCanvas</code> from <code>@aura3d/react</code> with an SSR fallback poster image so Core Web Vitals LCP renders immediately while the interactive 3D canvas hydrates on the client. For static hosts or CMS pages, run <code>npm run build</code> and upload <code>dist/</code> to Cloudflare Pages, S3 or Netlify. Use <code>assets add --public-path /cdn/aura-assets/</code> to serve hashed GLB binaries from a dedicated asset CDN, then verify every route and asset returns HTTP 200 with <code>npx @aura3d/cli@{{VERSION}} check-deploy --dist dist --browser</code>." }
+          ]
+        }
+      ],
+      "faq": [
+        ["How fast can shoppers interact with an Aura3D product viewer?", "Aura3D viewers are static Vite bundles with no visual-editor runtime overhead. Pair a static WebP poster image with lazy hydration or click-to-interact so initial page LCP renders immediately."],
+        ["Can shoppers inspect clearcoat paint, glass and brushed metal accurately?", "Yes. Aura3D includes PBR physical material helpers (material.carPaint, studioGlass, brushedMetal, ceramic, fabric) calibrated against HDRI studio lighting."],
+        ["How do I swap product colourways or variants at runtime?", "Tag the model node with .runtime({ id: \"product\" }) and update material properties or swap typed asset references through app.nodes or @aura3d/react handleRef."],
+        ["Does the viewer work on iPhones and Android browsers?", "Yes. Set renderer: { backend: \"auto\" } to use WebGPU where supported (including iOS 26 Safari) and fall back to WebGL2 automatically on older phones, with touch orbit controls built in."],
+        ["Is there a per-view fee or SaaS seat charge for hosting Aura3D product viewers?", "No. All Aura3D packages are MIT licensed and build to ordinary static files you host anywhere with zero per-seat or per-impression fees."]
+      ],
+      "sources": [
+        ["Aura3D: Vesper GT interactive automotive studio", "https://aura3d.auraone.ai/apps/vesper-gt/"],
+        ["Aura3D: Product viewer comparison evidence", "https://github.com/auraoneai/aura3d/tree/main/evidence/vs-threejs/tagline-check"],
+        ["Aura3D: @aura3d/react embedding guide", "https://github.com/auraoneai/aura3d/blob/main/packages/react/README.md"]
+      ],
+      "related": [
+        ["/docs/react-3d-without-threejs", "React 3D without three.js"],
+        ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
+        ["/docs/agent-quickstart", "Quickstart: your first 3D scene"],
+        ["/docs/deployment", "Deploy a browser 3D app"]
+      ]
+    },
+    {
+      "slug": "browser-3d-character-animation",
+      "title": "3D Character Animation, Retargeting & IK in JS",
+      "h1": "3D character animation & IK",
+      "description": "Animate skinned glTF characters in TypeScript with Aura3D: masked layers, root motion, cross-skeleton retargeting, two-bone IK and CLI skin validation.",
+      "keywords": "glTF skeletal animation JavaScript, 3D animation retargeting browser, two-bone IK TypeScript, skinned mesh validation GLB, Aura3D animation",
+      "lede": "Control skinned GLB characters from the root @aura3d/engine API with masked layers, root motion, skeleton retargeting, two-bone IK and automated skin checks.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npx @aura3d/cli@{{VERSION}} assets validate --skin ./hero.glb\nnpx @aura3d/cli@{{VERSION}} animation import ./walk.bvh --onto ./hero.glb --out ./hero-walk.glb",
+      "answer": "Aura3D exposes skeletal animation directly on typed GLB runtime handles (<code>app.nodes.require(id)</code>) without deep package imports. Play named clips with cross-fades, blend upper-body masked layers, apply or extract root motion, retarget clips between humanoid skeletons with <code>addClipsFrom</code>, and solve limbs with two-bone IK — backed by CLI skin validation.",
+      "takeaways": [
+        "All four advanced character capabilities (<code>playLayer</code>, <code>rootMotion</code>, <code>addClipsFrom</code> retargeting and <code>ik.add</code> two-bone IK) work directly on root runtime handles with pixel receipts.",
+        "<code>aura3d animation import</code> retargets BVH, FBX, GLB or HY-Motion clips onto a rigged GLB, and <code>animation generate</code> creates text-to-motion clips on fal.ai.",
+        "<code>assets merge-clips</code> merges separate per-clip downloads into one GLB with shared samplers and rejects mismatched skeletons.",
+        "<code>assets validate --skin</code> and <code>assets repair-skin --refit-skeleton</code> detect and repair stretched triangles and bind-pose mismatches before shipping."
+      ],
+      "asideText": "Validate rigged GLBs and retarget motion clips from the same CLI.",
+      "sections": [
+        {
+          "id": "how-do-layers-and-root-motion-work",
+          "heading": "How do masked animation layers and root motion work on the root API?",
+          "blocks": [
+            { "html": "Attach <code>.runtime({ id: \"hero\" })</code> to a typed GLB model node, wait for <code>app.ready()</code>, and drive the character through its handle. Masked layers let an upper-body wave, swing or aim clip play over a lower-body run cycle, while <code>rootMotion</code> integrates authored hip travel onto the node transform." },
+            { "type": "code", "code": "import type { AuraActorAnimationApi, AuraRuntimeNodeHandle } from \"@aura3d/engine\";\n\ntype Actor = AuraRuntimeNodeHandle & { readonly animation: AuraActorAnimationApi };\n\nconst hero = app.nodes.require(\"hero\") as Actor;\nhero.play(\"Run\", {\n  loop: true,\n  rootMotion: { mode: \"apply\", bone: \"mixamorig:Hips\", axes: [\"x\", \"z\"] }\n});\n\n// Override upper body while legs keep running\nhero.animation.playLayer(\"upper\", \"Aim\", {\n  weight: 1,\n  fadeIn: 0.15,\n  mask: { humanoid: \"upper-body\" }\n});" },
+            { "html": "Available humanoid mask presets are <code>upper-body</code>, <code>lower-body</code>, <code>head</code> and <code>arms</code>, or pass explicit <code>include</code>/<code>exclude</code> bone lists. Set <code>blendMode: \"additive\"</code> to layer recoil or breathing on top of any base clip." }
+          ]
+        },
+        {
+          "id": "how-do-retargeting-and-ik-work",
+          "heading": "How do you retarget clips and solve two-bone IK at runtime?",
+          "blocks": [
+            { "html": "Instead of re-exporting every animation clip in Blender for every character rig, call <code>addClipsFrom(source)</code> at runtime or run <code>aura3d animation import</code> at build time. Two-bone IK solves arms or legs toward a world point, target node or bone socket after each clip pose:" },
+            { "type": "table", "caption": "Root character animation capabilities and evidence scope", "head": ["Capability", "Public API", "What it solves", "Boundary"], "rows": [
+              ["Masked & additive layers", "<code>hero.animation.playLayer(...)</code>", "Simultaneous locomotion + upper-body actions", "Software WebGL2 root pixel receipt"],
+              ["Root motion", "<code>play(clip, { rootMotion })</code>", "<code>apply</code> node travel or <code>extract-only</code> deltas", "Axes selectable (<code>x</code>, <code>z</code>, <code>yaw</code>)"],
+              ["Runtime retargeting", "<code>bot.animation.addClipsFrom(hero)</code>", "Bakes clips between inferred humanoid rigs", "Leg-length hip scaling by default"],
+              ["Two-bone IK", "<code>hero.animation.ik.add({ kind: \"two-bone\", ... })</code>", "Reaching targets, grips and racket swings", "Two-bone limb chains (not full-body IK)"],
+              ["CLI clip retargeting", "<code>aura3d animation import</code> / <code>generate</code>", "BVH, FBX, GLB or text-to-motion into GLB", "fal.ai key required for <code>generate</code>"]
+            ] },
+            { "type": "cta", "text": "See a live two-bone arm rig tracking a ball on court in Aura Slam 3D.", "href": "/games/top-tennis/", "cta": "anim-mid-tennis", "label": "Inside Aura Slam 3D" }
+          ]
+        },
+        {
+          "id": "how-to-build-a-clean-rig-pipeline",
+          "heading": "How do you merge clips and repair broken auto-rigged skins?",
+          "blocks": [
+            { "type": "flow", "caption": "Character asset pipeline from rig and clips to validated GLB.", "steps": [["Rig + Clips", "assets merge-clips"], ["Retarget", "animation import"], ["Skin test", "validate --skin"], ["Repair if needed", "repair-skin --refit-skeleton"]] },
+            { "html": "Auto-rigged characters often bind a posed mesh onto a straight skeleton, tearing cloth and limbs during playback. Always run <code>aura3d assets validate --skin ./hero.glb</code> before admitting a character. When a textured single-mesh character fails with <code>SKIN_STRETCH</code> or <code>SKIN_BIND_MISMATCH</code>, run <code>aura3d assets repair-skin</code> with <code>--refit-skeleton --normalize --prune-distant --smooth-bridges</code> so joints move to the mesh's true bend seams without losing baked textures." }
+          ]
+        }
+      ],
+      "faq": [
+        ["Do I need to import @aura3d/animation directly for character playback?", "No. Layered playback, root motion, addClipsFrom retargeting and two-bone IK are available on runtime node handles from @aura3d/engine once the model carries .runtime({ id })."],
+        ["Can I bring Mixamo or BVH animations onto an Aura3D character?", "Yes. Run aura3d animation import clip.bvh --onto rig.glb --out hero.glb (supports BVH, FBX, GLB and HY-Motion motion.json) to bake real glTF clips onto your rig."],
+        ["What does assets merge-clips do?", "It merges separate downloaded clip GLBs onto one base rig by node name, shares samplers, drops unused rest-pose clips and caps texture sizes."],
+        ["Does Aura3D support full-body IK?", "The root-verified solver is two-bone IK (root, mid, tip, pole, target) plus CCD IK in 5.8.0. Full-body IK is outside the root receipt boundary."],
+        ["How do I check animated characters for visual glitches automatically?", "Run aura3d assets validate --skin --strict in CI (also included in assets validate --release and check-deploy --release)."]
+      ],
+      "sources": [
+        ["Aura3D: Animation on the root API", "https://github.com/auraoneai/aura3d/blob/main/docs/api/animation-root.md"],
+        ["Aura3D: CLI asset & skin repair tools", "https://github.com/auraoneai/aura3d/blob/main/docs/api/cli-asset-tools.md"],
+        ["Aura3D: Humanoid motion helpers", "https://github.com/auraoneai/aura3d/blob/main/docs/api/humanoid-motion.md"]
+      ],
+      "related": [
+        ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
+        ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
+        ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
+        ["/docs/api", "Aura3D TypeScript scene API"]
+      ]
+    },
+    {
+      "slug": "webgpu-worker-performance",
+      "title": "Browser 3D Performance: Workers & 120 Hz Motion",
+      "h1": "Workers, adaptive quality & 120 Hz",
+      "description": "Keep browser 3D smooth on 120 Hz and mobile GPUs: OffscreenCanvas worker rendering, RuntimeQualityGovernor, 120 Hz interpolation and black-frame recovery.",
+      "keywords": "OffscreenCanvas 3D worker, browser 3D performance optimization, 120Hz fixed timestep interpolation, RuntimeQualityGovernor WebGPU, WebGL context loss recovery",
+      "lede": "Smooth browser 3D is a systems problem: keep rendering off the main thread, interpolate 60 Hz simulations for 120 Hz screens, scale quality automatically and self-heal GPU faults.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npx create-aura3d@{{VERSION}} perf-scene --template large-scene\ncd perf-scene && npm install && npm run dev",
+      "answer": "Aura3D ships four runtime performance systems inside <code>@aura3d/engine</code>: opt-in OffscreenCanvas worker rendering (<code>@aura3d/engine/worker</code>), a five-rung <code>RuntimeQualityGovernor</code> on by default, <code>createFixedStepPresenter</code> to eliminate 50% stalled frames on 120 and 144 Hz displays, and <code>installSafetyNet</code> to detect and recover from blank frames and context loss.",
+      "takeaways": [
+        "Opt into off-main-thread rendering with <code>worker: { createWorker: createWorkerRendererWorker, fallback: \"main-thread\" }</code> — every live showcase game supports <code>?worker=1</code>.",
+        "<code>RuntimeQualityGovernor</code> runs automatically on <code>quality: \"auto\"</code>, stepping resolution, shadows, particles and LOD across 5 rungs while respecting 30 Hz iOS Low Power Mode.",
+        "<code>createFixedStepPresenter</code> blends between the last two 60 Hz steps, dropping 120 Hz unchanged frames from 50% to 0% without altering deterministic replays.",
+        "Use <code>instances.*</code> with <code>setInstanceTransforms</code> for dense crowds or foliage (10,000-instance forest proven on software WebGL2) and <code>installSafetyNet</code> instead of disabling post-processing globally."
+      ],
+      "asideText": "Combine worker rendering, adaptive rungs and render interpolation in one TypeScript stack.",
+      "sections": [
+        {
+          "id": "how-does-worker-rendering-work",
+          "heading": "How do you move 3D rendering into a Web Worker?",
+          "blocks": [
+            { "html": "Moving WebGPU/WebGL2 draw submission onto an <code>OffscreenCanvas</code> worker keeps DOM UI, audio and input responsive during heavy frame spikes. Pass <code>createWorkerRendererWorker</code> from <code>@aura3d/engine/worker</code> with a <code>main-thread</code> fallback:" },
+            { "type": "code", "code": "import { createAuraApp, scene } from \"@aura3d/engine\";\nimport { createWorkerRendererWorker } from \"@aura3d/engine/worker\";\n\ncreateAuraApp(\"#app\", {\n  scene: myScene,\n  renderer: { backend: \"auto\", targetFrameRate: 60 },\n  worker: {\n    createWorker: createWorkerRendererWorker,\n    fallback: \"main-thread\"\n  }\n});" },
+            { "html": "Your main-thread code keeps <code>app.nodes</code>, frame callbacks and picking; unsupported worker operations throw a typed <code>AuraWorkerError</code> and <code>diagnostics().fps</code> tracks worker frames. Keep physics and DOM-label-heavy scenes on the main thread." }
+          ]
+        },
+        {
+          "id": "how-does-the-quality-governor-step",
+          "heading": "How does RuntimeQualityGovernor adapt to slower GPUs?",
+          "blocks": [
+            { "html": "When <code>quality</code> is unset or <code>\"auto\"</code>, <code>RuntimeQualityGovernor</code> monitors frame times after a 45-frame / 1-second warmup (ignoring background-tab gaps &gt; 100 ms and shader compile spikes) and adjusts rendering without remounting the canvas:" },
+            { "type": "table", "caption": "RuntimeQualityGovernor five-rung adaptive ladder (default 16.67 ms / 60 fps budget)", "head": ["Rung", "Pixel-ratio cap", "Render scale", "Max post tier", "Shadow cascades &amp; map", "Particle scale"], "rows": [
+              ["0", "Mount tier cap", "1.00", "<code>ultra</code>", "4 cascades · 4096", "1.00"],
+              ["1", "1.50", "0.90", "<code>high</code>", "3 cascades · 2048", "0.90"],
+              ["2", "1.25", "0.85", "<code>medium</code>", "2 cascades · 1024", "0.75"],
+              ["3", "1.00", "0.75", "<code>low</code>", "1 cascade · 1024", "0.60"],
+              ["4", "1.00", "0.67", "<code>low</code>", "1 cascade · 512", "0.50"]
+            ] },
+            { "html": "The governor detects 30 Hz VSync locks (such as iOS Low Power Mode) and holds the current rung instead of degrading resolution unnecessarily. It trades resolution and effects for frame time; it never promises a specific FPS on unknown hardware." },
+            { "type": "cta", "text": "Need to understand WebGPU vs WebGL2 browser reach before tuning?", "href": "/docs/webgpu-vs-webgl2", "cta": "perf-mid-webgpu", "label": "Compare WebGPU vs WebGL2" }
+          ]
+        },
+        {
+          "id": "how-to-fix-120hz-stutter",
+          "heading": "How do you eliminate 120 Hz and 144 Hz stutter in a 60 Hz game?",
+          "blocks": [
+            { "html": "A fixed 60 Hz simulation displayed on a 120 Hz ProMotion or gaming monitor draws the exact same pose on every second frame — 50% stalled frames — unless you interpolate the presented state by <code>loop.alpha</code>. <code>createFixedStepPresenter</code> and <code>createRecordBlend</code> interpolate positions and shortest-arc angles between the last two steps while keeping deterministic replays untouched:" },
+            { "type": "code", "code": "import { createFixedStepLoop } from \"@aura3d/engine\";\nimport { createFixedStepPresenter, createRecordBlend } from \"@aura3d/engine/game\";\n\nconst presenter = createFixedStepPresenter({\n  snapshot: () => ({ x: sim.x, z: sim.z, yaw: sim.yaw }),\n  blend: createRecordBlend({ angleKeys: [\"yaw\"], snapDistance: 12, position: (p) => [p.x, p.z] })\n});\n\nconst loop = createFixedStepLoop({\n  step: (dt) => { sim.step(dt); presenter.afterStep(); },\n  render: () => draw(presenter.present(loop, true))\n});" },
+            { "html": "Test smoothness directly in unit tests at 60, 120 and 144 Hz with <code>runMotionGate</code>." }
+          ]
+        },
+        {
+          "id": "how-to-prevent-blank-screens-and-draw-bloat",
+          "heading": "How do you batch draw calls and protect against blank screens?",
+          "blocks": [
+            { "type": "flow", "caption": "Four runtime safeguards that keep production 3D sessions alive.", "steps": [["Instancing", "instances.* + LOD"], ["Direct path", "1-pass simple scenes"], ["Governor", "5-rung live scaling"], ["Safety net", "black-frame self-heal"]] },
+            { "type": "list", "items": [
+              "<strong>Declarative instancing:</strong> use <code>instances.*</code> and <code>setInstanceTransforms(typedArray)</code> for repeated geometry; dense shadow-casting primitive instances (&ge; 1,024) automatically use a coarser shadow stand-in.",
+              "<strong>Direct single-pass optimization:</strong> on <code>quality: \"auto\"</code>, plain scenes without post-processing, output overrides or transmission take a cheaper single-pass direct path; pass <code>quality: \"production\"</code> if you add effects dynamically later to avoid a remount.",
+              "<strong>Blank-screen recovery:</strong> mount <code>installSafetyNet</code> from <code>@aura3d/debug</code> (and <code>?diag=1</code>) rather than disabling post-processing for every user."
+            ] }
+          ]
+        }
+      ],
+      "faq": [
+        ["Can I try worker rendering on a live Aura3D game right now?", "Yes. Append ?worker=1 to any live game URL in /apps/showcase-index/ to render off the main thread in supported browsers."],
+        ["Does RuntimeQualityGovernor remount the WebGL or WebGPU context when stepping down?", "No. It adjusts pixel ratio, render scale, shadow cascades, particle scale and LOD bias live without remounting the canvas."],
+        ["Why does a 60 Hz browser game look choppy on MacBook Pro or iPhone Pro displays?", "120 Hz displays refresh twice per 60 Hz simulation tick, duplicating every second frame unless you interpolate drawn poses using loop.alpha and createFixedStepPresenter."],
+        ["How do I check which render path and backend my scene actually used?", "Inspect app.diagnostics() at runtime (renderPath, backend, drawCalls, fps, warnings) or add ?diag=1 with installSafetyNet."],
+        ["Does Aura3D handle WebGL context loss automatically?", "Aura3D surfaces CONTEXT_LOST cleanly, pauses/remounts safely when wired, and installSafetyNet adds black-frame detection and recovery."]
+      ],
+      "sources": [
+        ["Aura3D: RuntimeQualityGovernor reference", "https://github.com/auraoneai/aura3d/blob/main/docs/api/quality-governor.md"],
+        ["Aura3D: 120 & 144 Hz motion presenter", "https://github.com/auraoneai/aura3d/blob/main/docs/api/motion-presenter.md"],
+        ["Aura3D: Worker renderer architecture", "https://github.com/auraoneai/aura3d/blob/main/docs/api/worker-renderer.md"],
+        ["MDN: OffscreenCanvas", "https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas"]
+      ],
+      "related": [
+        ["/docs/webgpu-vs-webgl2", "WebGPU vs WebGL2"],
+        ["/docs/browser-3d-game-architecture", "Browser 3D game architecture"],
+        ["/docs/browser-3d-physics-rapier", "Browser 3D physics with Rapier"],
+        ["/docs/deployment", "Deploy a browser 3D app"]
+      ]
+    },
+    {
+      "slug": "ai-3d-model-generation-workflow",
+      "title": "AI 3D Model & Motion Generation for Web Games",
+      "h1": "AI 3D model & motion workflow",
+      "description": "Generate rigged GLB models and text-to-motion clips with @aura3d/cli on fal.ai, preview cost via --dry-run, validate skins and track SHA-256 provenance.",
+      "keywords": "AI 3D model generation web games, text to rigged GLB CLI, AI 3D animation generate, AI 3D asset provenance licensing, fal.ai GLB Aura3D",
+      "lede": "Generate 3D props, rigged characters and animation clips at build time from the CLI, inspect cost before spending a cent, and admit only validated assets.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npx @aura3d/cli@{{VERSION}} assets generate \"armored knight\" --name knight --kind character --rig --dry-run\nnpx @aura3d/cli@{{VERSION}} animation generate \"victory wave\" --onto ./knight.glb --out ./knight-wave.glb",
+      "answer": "Aura3D runs AI 3D model and motion generation at build time through <code>@aura3d/cli</code> on your own fal.ai account — never inside player browsers. Preview spend with <code>--dry-run</code>, generate rigged GLBs with <code>assets generate</code> and motion clips with <code>animation generate</code>, then verify PBR maps, skins and SHA-256 provenance before shipping.",
+      "takeaways": [
+        "AI generation runs strictly in the CLI at build time using your <code>FAL_KEY</code>; shipped scenes load ordinary static, hashed GLB files.",
+        "Always run <code>--dry-run</code> first to inspect exact fal.ai cost; generation runs are ledgered so reruns do not double-charge for the same prompt.",
+        "Every generated asset is admitted as a <code>candidate</code> with recorded prompt, source and SHA-256 hash — and never bypasses PBR or skin validation.",
+        "Pair <code>assets inspect --pbr</code> and <code>assets validate --skin</code> with real-GPU captures so glossy materials and skinned limbs hold up in motion."
+      ],
+      "asideText": "Generate assets at build time with cost previews, skin checks and full provenance.",
+      "sections": [
+        {
+          "id": "why-generate-at-build-time",
+          "heading": "Why should AI 3D generation happen at build time instead of runtime?",
+          "blocks": [
+            { "html": "Calling generative 3D APIs directly inside a player's browser breaks load times, exposes API keys, produces unvalidated geometry and creates unpredictable billing. Aura3D treats AI generation as a build-time CLI asset tool alongside <code>assets search</code> and <code>assets convert</code>. Your shipped web app only ever fetches static, hashed, cached GLBs." },
+            { "type": "flow", "caption": "Safe build-time AI 3D workflow from prompt to admitted typed asset.", "steps": [["Estimate", "--dry-run cost check"], ["Generate", "assets generate --rig"], ["Animate", "animation generate"], ["Validate", "inspect --pbr & --skin"], ["Admit", "model(assets.knight)"]] }
+          ]
+        },
+        {
+          "id": "how-to-generate-models-and-motion",
+          "heading": "How do assets generate and animation generate work?",
+          "blocks": [
+            { "html": "Set <code>FAL_KEY</code> in your local shell environment (you pay fal.ai directly; Aura3D adds zero markup). Run <code>--dry-run</code> to inspect the cost breakdown before executing:" },
+            { "type": "code", "code": "# Preview fal.ai cost without calling paid endpoints\nnpx @aura3d/cli@{{VERSION}} assets generate \"armored knight\" --name knight --kind character --rig --dry-run\n\n# Generate rigged GLB and admit as a typed candidate\nnpx @aura3d/cli@{{VERSION}} assets generate \"armored knight\" --name knight --kind character --rig\n\n# Generate a text-to-motion clip and retarget it onto the rig\nnpx @aura3d/cli@{{VERSION}} animation generate \"victory wave\" --onto ./public/aura-assets/knight.glb --out ./knight-wave.glb" },
+            { "type": "table", "caption": "Choosing the right asset acquisition path in Aura3D", "head": ["Need", "CLI command", "Cost & provenance"], "rows": [
+              ["Existing Blender/CAD GLB", "<code>assets add ./file.glb --name key</code>", "Free · local file SHA-256 + licence"],
+              ["Open CC0 / CC-BY model", "<code>assets search</code> &amp; <code>assets resolve</code>", "Free · source URL, author, licence, SHA-256"],
+              ["Custom FBX/OBJ/USD/STL mesh", "<code>assets convert in.fbx --out out.glb</code>", "Free · prints every importer loss"],
+              ["Bespoke AI mesh or rigged hero", "<code>assets generate \"...\" --dry-run</code>", "Your fal.ai key · ledgered, admitted as <code>candidate</code>"],
+              ["Bespoke AI motion clip", "<code>animation generate \"...\" --onto rig.glb</code>", "Your fal.ai key · HY-Motion retargeted to glTF clips"],
+              ["Stylized / geometric hero", "<code>@aura3d/engine/sculpt</code>", "Free · deterministic TypeScript procedural geometry"]
+            ] },
+            { "type": "cta", "text": "Want to build procedural characters and props in code with zero external generation cost?", "href": "/docs/procedural-3d-modeling-typescript", "cta": "ai-gen-mid-sculpt", "label": "Explore procedural 3D sculpting" }
+          ]
+        },
+        {
+          "id": "how-to-audit-generated-pbr-and-skins",
+          "heading": "What quality gates catch broken AI-generated 3D assets?",
+          "blocks": [
+            { "html": "Raw AI-generated meshes commonly ship baked lighting into albedo maps, noisy normal maps or misaligned limb weights. Never ship a generated GLB straight to production:" },
+            { "type": "list", "ordered": true, "items": [
+              "<strong>Inspect PBR channels:</strong> run <code>aura3d assets inspect --pbr</code> and resolve any <code>PBR_*</code> warnings; keep normal maps as PNG and lower <code>normalScale</code> if surfaces look wrinkled.",
+              "<strong>Optimize polygon and texture budgets:</strong> run <code>assets optimize --file ... --role character</code> (30K vertices, 2048 px cap) or <code>--role prop</code> (6K vertices, 1024 px cap).",
+              "<strong>Validate rigged playback:</strong> run <code>assets validate --skin</code>; fix stretched joints with <code>assets repair-skin --refit-skeleton --smooth-bridges</code>.",
+              "<strong>Judge on a real GPU:</strong> remember <code>assets preview</code> is a CPU base-colour sheet in bind pose; inspect gloss and shadows in a real browser capture before release."
+            ] }
+          ]
+        }
+      ],
+      "faq": [
+        ["Do I need a paid Aura3D subscription to use assets generate?", "No. Aura3D and @aura3d/cli are MIT licensed and free. Paid generation runs directly on your own fal.ai account via FAL_KEY."],
+        ["Will re-running animation generate charge my fal.ai account twice?", "No. The CLI records a local ledger for generated motion so repeated runs for the same inputs do not pay twice."],
+        ["What does admitting an asset as a candidate mean?", "Generated assets are tagged as candidate provenance in aura.assets.json so your team can review visuals, PBR maps and skins before promoting them through check-deploy --release."],
+        ["When should I choose CC0 assets or procedural sculpting over AI generation?", "Use assets resolve for common real-world objects with clean CC0 meshes, and @aura3d/engine/sculpt for crisp stylized props, vehicles or organic shapes where deterministic code beats noisy meshes."],
+        ["Can coding agents run assets generate autonomously?", "Yes — instruct agents to run --dry-run first and require explicit approval before executing paid fal.ai runs."]
+      ],
+      "sources": [
+        ["Aura3D: CLI asset tools & AI generation", "https://github.com/auraoneai/aura3d/blob/main/docs/api/cli-asset-tools.md"],
+        ["Aura3D: Claims and boundaries", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"],
+        ["Aura3D: Build a game with an AI coding agent", "https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai"]
+      ],
+      "related": [
+        ["/docs/build-a-browser-game-with-ai", "Build a browser game with an AI agent"],
+        ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
+        ["/docs/browser-3d-character-animation", "3D character animation, retargeting & IK"],
+        ["/docs/procedural-3d-modeling-typescript", "Procedural 3D modeling in TypeScript"]
+      ]
+    },
+    {
+      "slug": "browser-3d-game-architecture",
+      "title": "Browser 3D Game Architecture: Loops, HUD & QA",
+      "h1": "Browser 3D game architecture",
+      "description": "Architect browser 3D games in TypeScript with Aura3D: createGame shell, fixed-step loops, seeded RNG, procedural audio, genre kits and ?autoplay=1 QA.",
+      "keywords": "browser 3D game architecture TypeScript, HTML5 3D game kit, fixed timestep seeded replay JS, automated browser game QA autoplay, @aura3d/engine/game",
+      "lede": "Separate deterministic simulation from rendering and DOM HUD so every browser game ships with touch controls, audio unlock, seeded replays and hands-free ?autoplay=1 QA.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npx create-aura3d@{{VERSION}} my-game --template mini-game\ncd my-game && npm install && npm run dev",
+      "answer": "Aura3D structures browser 3D games into four clean layers: <code>@aura3d/engine/game</code> (<code>createGame</code>) owns session lifecycle, pause, DOM HUD, touch and sound unlock; <code>createFixedStepLoop</code> and <code>createCountedRng</code> keep simulation deterministic; <code>createAuraApp</code> renders runtime node mutations; and <code>installQaHooks</code> plus <code>?autoplay=1</code> power repeatable automated verification.",
+      "takeaways": [
+        "Import <code>createGame</code> from <code>@aura3d/engine/game</code> (not the root package, which throws <code>AuraGameMigrationError</code> pointing to <code>./game</code>).",
+        "Keep rules inside a pure fixed-step simulation driven by <code>createFixedStepLoop</code> and <code>createCountedRng</code> so replays match bit-for-bit across runs.",
+        "Every one of the {{GAME_COUNT}} live games on aura3d.auraone.ai ships <code>?autoplay=1</code> — a hands-free player mode that doubles as end-to-end QA.",
+        "Start from reusable genre kits (platformer, racing, arcade kart, car soccer, fighting, racket sports) and procedural audio (<code>createCueBank</code>) instead of hand-rolling shells."
+      ],
+      "asideText": "Scaffold mini-game or racing-starter to inspect the full game shell in editable TypeScript.",
+      "sections": [
+        {
+          "id": "how-should-a-browser-game-be-layered",
+          "heading": "How should you separate simulation, rendering and HUD in a browser 3D game?",
+          "blocks": [
+            { "html": "Tying gameplay math directly to <code>requestAnimationFrame</code> deltas causes inconsistent jump heights on 60 Hz vs 144 Hz screens and makes automated testing impossible. Aura3D's game architecture splits each frame into four explicit stages:" },
+            { "type": "flow", "caption": "Four-layer Aura3D browser game loop shared across templates and showcase titles.", "steps": [["Input", "keys, touch, gamepad"], ["Fixed Sim", "1/60 s + CountedRng"], ["Render", "mutate node handles"], ["HUD & Audio", "DOM overlay + cue bank"]] },
+            { "html": "Important production rule: gate startup on <code>app.ready().then(...)</code> (never a top-level <code>await app.ready()</code>, which deadlocks production bundles) and mutate runtime node handles on restart instead of calling <code>app.setScene()</code> repeatedly." }
+          ]
+        },
+        {
+          "id": "what-does-create-game-provide",
+          "heading": "What does @aura3d/engine/game provide out of the box?",
+          "blocks": [
+            { "type": "code", "code": "import { createGame, sfxUrl } from \"@aura3d/engine/game\";\n\nconst game = createGame({\n  id: \"my-route\",\n  target: \"#game\",\n  scene: buildScene,\n  hud: { theme: \"motorsport\", widgets: [] },\n  touch: { preset: \"steer-pedals\", bindings: { throttle: \"throttle\", brake: \"brake\" } },\n  sound: { cues: { lap: { id: \"lap\", asset: { url: sfxUrl(\"ui.confirm.00\") }, volume: 0.7 } } },\n  juice: { lap: { shake: 0.2, punch: { fovDeg: 2, ms: 240 } } }\n});\n\ngame.start();\nvoid game.ready().then(() => { /* ready */ });" },
+            { "type": "table", "caption": "Core game-architecture modules inside @aura3d/engine", "head": ["Subpath / Export", "Responsibility", "Key APIs"], "rows": [
+              ["<code>@aura3d/engine/game</code>", "Game shell, HUD, touch, juice, autoplay", "<code>createGame</code>, <code>readAutoplayFlag</code>, <code>createAutoplayHarness</code>, <code>createFixedStepPresenter</code>"],
+              ["<code>@aura3d/engine</code> (QA kit)", "Deterministic loop, RNG &amp; test hooks", "<code>createFixedStepLoop</code>, <code>createCountedRng</code>, <code>installQaHooks</code>, <code>readQaParams</code>"],
+              ["<code>@aura3d/engine</code> (Genre kits)", "Reusable genre mechanics &amp; rules", "<code>game.platformer</code>, <code>game.racing</code>, <code>game.arcadeKart</code>, <code>game.carSoccer</code>, <code>game.fighting</code>, <code>game.racketSports()</code>"],
+              ["<code>@aura3d/engine/audio</code>", "Procedural game sound on one AudioContext", "<code>createCueBank</code>, <code>createStepSequencer</code>, <code>createToneLoop</code>"],
+              ["<code>@aura3d/debug</code>", "Runtime resilience &amp; live telemetry", "<code>installSafetyNet</code>, <code>?diag=1</code>"]
+            ] },
+            { "type": "cta", "text": "Explore {{GAME_COUNT}} live browser games built on this architecture with linked TypeScript source.", "href": "/apps/showcase-index/", "cta": "arch-mid-showcase", "label": "Play the showcase games" }
+          ]
+        },
+        {
+          "id": "how-do-seeded-replays-and-autoplay-work",
+          "heading": "How do seeded replays and ?autoplay=1 automate browser game QA?",
+          "blocks": [
+            { "html": "Using <code>createCountedRng(seed)</code> (one deterministic mulberry32 stream with draw counting) and <code>installQaHooks(\"my-game\", ...)</code> exposes <code>window.__AURA_MY_GAME__.stepFrames(n, input)</code>, <code>state()</code>, <code>reset(seed)</code> and <code>diagnostics()</code> to automated tests." },
+            { "html": "Alongside automated specs, every shipped game implements <code>?autoplay=1</code> via <code>readAutoplayFlag</code> and <code>createAutoplayHarness</code>. Default routes stay 100% player-controlled, while <code>?autoplay=1</code> lets QA scripts and visitors watch a full playable run through score and results with zero console errors." }
+          ]
+        },
+        {
+          "id": "how-to-avoid-dom-and-audio-pitfalls",
+          "heading": "What common browser game pitfalls does the kit prevent?",
+          "blocks": [
+            { "type": "list", "items": [
+              "<strong>Blocked Web Audio on mobile Safari:</strong> use <code>@aura3d/engine/audio</code> (which shares one managed <code>AudioContextManager</code> unlocked on first user gesture) — never call <code>new AudioContext()</code> manually.",
+              "<strong>Pause key collisions:</strong> <code>createGame</code> automatically pauses on tab visibility hide and binds Escape, P and gamepad Start through <code>attachSessionLifecycle</code>.",
+              "<strong>DOM stand-ins for 3D VFX:</strong> keep menus, scores and touch pads in DOM, but render particles, trails, flashes and shadows in Aura3D via <code>app.effects.burst(...)</code> so visuals scale cleanly across DPR 1 and 2."
+            ] }
+          ]
+        }
+      ],
+      "faq": [
+        ["Why does importing createGame from @aura3d/engine throw an error?", "In Aura3D 5.x, createGame lives on @aura3d/engine/game. Importing it from the root package intentionally throws AuraGameMigrationError so you get the full HUD, touch and session kit."],
+        ["Are the genre kits complete finished games?", "No. Genre kits (platformer, racing, arcadeKart, carSoccer, fighting, racketSports) are reusable building blocks. Art direction, level design, scoring and game-specific QA evidence stay yours."],
+        ["Does ?autoplay=1 replace player controls?", "Never. Default routes always stay player-controlled; ?autoplay=1 is an opt-in query flag for hands-free demos and automated playthrough checks."],
+        ["How do I keep HUD crisp on mobile phones?", "Use @aura3d/engine/game HUD themes and touch presets, verify desktop and mobile viewport screenshots, and keep interactive HUD controls in accessible DOM elements."],
+        ["Which template is the fastest start for a browser 3D game?", "Start with mini-game for an arcade platformer or racing-starter for a vehicle chase game; Aura3D also ships fighting-game, arena-shooter, falling-blocks-starter and character-controller templates."]
+      ],
+      "sources": [
+        ["Aura3D: Game kit (@aura3d/engine/game)", "https://github.com/auraoneai/aura3d/blob/main/docs/api/game-kit.md"],
+        ["Aura3D: QA and replay kit", "https://github.com/auraoneai/aura3d/blob/main/docs/api/qa-kit.md"],
+        ["Aura3D: Genre kits reference", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/genre-kits.md"],
+        ["Aura3D: Live showcase games", "https://aura3d.auraone.ai/apps/showcase-index/"]
+      ],
+      "related": [
+        ["/docs/choose-a-browser-game-engine", "How to choose a browser game engine"],
+        ["/docs/browser-3d-physics-rapier", "Browser 3D physics with Rapier"],
+        ["/docs/webgpu-worker-performance", "Worker rendering & 120 Hz performance"],
+        ["/docs/build-a-browser-game-with-ai", "Build a browser game with an AI agent"]
+      ]
+    },
+    {
+      "slug": "procedural-3d-modeling-typescript",
+      "title": "Procedural 3D Modeling & SDF Sculpting in TS",
+      "h1": "Procedural 3D modeling in TypeScript",
+      "description": "Build multi-material procedural 3D models and watertight organic SDF meshes in TypeScript with @aura3d/engine/sculpt: lathes, sweeps, hair and cavity AO.",
+      "keywords": "procedural 3D modeling TypeScript, SDF sculpting JavaScript 3D, multi-material procedural mesh WebGPU, @aura3d/engine/sculpt, procedural game assets",
+      "lede": "Author beveled props, vehicles, foliage and watertight organic SDF characters directly in TypeScript with zero external modeling software and zero per-frame mesh overhead.",
+      "published": "2026-12-09",
+      "updated": "2026-12-09",
+      "updatedLabel": "December 9, 2026",
+      "command": "npx create-aura3d@{{VERSION}} sculpt-lab --template procedural-scene\ncd sculpt-lab && npm install && npm run dev",
+      "answer": "<code>@aura3d/engine/sculpt</code> is Aura3D's procedural geometry kernel for TypeScript. Build beveled extrusions, Bezier lathes, Catmull-Rom tube sweeps, compound wheels/foliage and watertight implicit-SDF organic meshes (<code>sculptOrganicSdfMesh</code>, <code>sculptHairMassMesh</code>), bake vertex cavity AO, assign 3 to 8 physical materials via <code>geometry.multiMaterial</code> and cache once at load.",
+      "takeaways": [
+        "Every builder in <code>@aura3d/engine/sculpt</code> returns plain <code>RawMesh</code> geometry to bake once at startup and cache with <code>memoizeGeometry</code> — never per frame.",
+        "Avoid single-box programmer art: assemble multi-part slots across 3 to 8 physical materials (<code>carPaint</code>, <code>brushedMetal</code>, <code>ceramic</code>, <code>fabric</code>) so bevels catch HDRI specular highlights.",
+        "Use implicit-SDF sculpting (<code>sculptOrganicSdfMesh</code>, <code>sminCubic</code>, <code>sculptHairMassMesh</code>) with dual surface nets and Taubin fairing for smooth organic characters and creatures.",
+        "Compound helpers like <code>wheelAssemblySlots</code>, <code>layeredCanopyMesh</code>, <code>stratifiedCliffMesh</code> and <code>archwayVoussoirSlots</code> accelerate world building."
+      ],
+      "asideText": "Write deterministic, reviewable 3D models straight in TypeScript and Git.",
+      "sections": [
+        {
+          "id": "when-to-use-procedural-sculpting",
+          "heading": "When should you model procedurally in TypeScript instead of loading GLBs?",
+          "blocks": [
+            { "html": "Aura3D supports two high-craft modeling paths: verified GLB files through <code>model(assets.key)</code>, or multi-material procedural assemblies built with <code>@aura3d/engine/sculpt</code>. Procedural sculpting excels for stylized games, parametric architecture, terrain cliffs, vehicles and variations where deterministic Git-diffable code beats managing dozens of binary files." },
+            { "type": "flow", "caption": "Load-time procedural modeling pipeline in @aura3d/engine/sculpt.", "steps": [["Curves / SDF", "splines & signed distance"], ["Fair & AO", "Taubin + bakeMeshCavityAO"], ["Materials", "geometry.multiMaterial"], ["Cache once", "memoizeGeometry"]] }
+          ]
+        },
+        {
+          "id": "what-builders-ship-in-sculpt",
+          "heading": "What mesh and SDF sculpting builders ship in @aura3d/engine/sculpt?",
+          "blocks": [
+            { "type": "table", "caption": "Core builders exported from @aura3d/engine/sculpt", "head": ["Family", "Key exports", "Typical subjects"], "rows": [
+              ["Hard-surface &amp; sweeps", "<code>bevelBoxMesh</code>, <code>latheMesh</code>, <code>tubeSweepMesh</code>, <code>extrudePolygonMesh</code>, <code>loftSectionsMesh</code>", "Props, lamp posts, rails, hulls, stylized furniture"],
+              ["Organic &amp; SDF sculpting", "<code>sculptOrganicSdfMesh</code>, <code>sculptHairMassMesh</code>, <code>sculptAnatomicalLimbMesh</code>, <code>sculptDrapedGarmentMesh</code>", "Characters, creatures, hair clumps, cloth garments"],
+              ["Compound sub-assemblies", "<code>wheelAssemblySlots</code>, <code>latticeTrussMesh</code>, <code>archwayVoussoirSlots</code>, <code>layeredCanopyMesh</code>, <code>stratifiedCliffMesh</code>", "Wheels, bridges, stonework arches, trees, cliffs"],
+              ["Fairing &amp; vertex shading", "<code>subdivideSmoothMesh</code>, <code>taubinSmoothMesh</code>, <code>bakeMeshCavityAO</code>, <code>paintMeshColors</code>", "Softening seams and grounding crevices without textures"]
+            ] },
+            { "type": "cta", "text": "See multi-material procedural cottages, trees and traveller models running live.", "href": "/games/the-bellkeepers-walk/", "cta": "sculpt-mid-bellkeeper", "label": "Inside The Bellkeeper's Walk" }
+          ]
+        },
+        {
+          "id": "how-do-you-write-an-sdf-mesh",
+          "heading": "How do you sculpt an organic SDF mesh and bake cavity AO in TypeScript?",
+          "blocks": [
+            { "html": "Define a signed-distance function (negative inside the solid, positive outside), blend primitives with smooth cubic unions (<code>sminCubic</code>), extract a watertight mesh with <code>sculptOrganicSdfMesh</code>, and bake vertex ambient occlusion before passing the result to <code>geometry.define</code>:" },
+            { "type": "code", "code": "import { bakeMeshCavityAO, sdfEllipsoid, sdfTaperedCapsule, sculptOrganicSdfMesh, sminCubic } from \"@aura3d/engine/sculpt\";\n\nconst raw = sculptOrganicSdfMesh({\n  boundsMin: [-1, -0.2, -1],\n  boundsMax: [1, 2.0, 1],\n  cell: 0.06,\n  evaluate(x, y, z) {\n    const p = [x, y, z] as const;\n    const torso = sdfEllipsoid(p, [0, 0.9, 0], [0.42, 0.55, 0.34]);\n    const neck = sdfTaperedCapsule(p, [0, 1.35, 0], [0, 1.65, 0], 0.16, 0.13);\n    return sminCubic(torso, neck, 0.12);\n  }\n});\n\nconst shaded = bakeMeshCavityAO(raw, 0.45);" },
+            { "html": "Pair sculpted meshes with <code>material.pbr</code>, <code>material.ceramic</code>, <code>material.fabric</code> or <code>material.carPaint</code> under a <code>looks.preset(...)</code> so bevels and organic contours catch HDRI reflections." }
+          ]
+        },
+        {
+          "id": "what-rules-keep-procedural-models-fast",
+          "heading": "What rules keep procedural TypeScript scenes fast and clean?",
+          "blocks": [
+            { "type": "list", "items": [
+              "<strong>Bake once, never per frame:</strong> generate all <code>RawMesh</code> geometry during startup and wrap reusable parts with <code>memoizeGeometry</code>.",
+              "<strong>Instance repeated props:</strong> feed one procedural canopy or cliff mesh into <code>instances.custom</code> instead of duplicating geometry buffers.",
+              "<strong>Use deterministic seeds:</strong> call <code>hash01(seed)</code> and <code>fbm3(x, y, z, seed)</code> instead of unseeded <code>Math.random()</code> so visuals stay reproducible across QA captures.",
+              "<strong>Respect the quality floor:</strong> combine beveled multi-part meshes and multiple materials — never ship single-primitive cubes as hero subjects."
+            ] }
+          ]
+        }
+      ],
+      "faq": [
+        ["Does @aura3d/engine/sculpt require any external modeling software or WASM?", "No. It is pure TypeScript included in @aura3d/engine as the ./sculpt subpath with zero extra dependencies."],
+        ["Can procedural meshes use multiple PBR materials on one object?", "Yes. Assemble MultiMatSlot[] parts (such as wheelAssemblySlots) and pass them to geometry.multiMaterial so rubber, chrome, paint and fabric shade independently."],
+        ["Will SDF sculpting slow down my game's frame rate?", "No, provided you follow the load-time rule: extract and fair SDF meshes once at startup and cache them with memoizeGeometry, never inside app.onFrame."],
+        ["Can I mix procedural @aura3d/engine/sculpt assets with GLB models in the same scene?", "Yes. Combine typed model(assets.hero) GLBs with procedural terrain, foliage, props or VFX in one declarative scene()."],
+        ["Where can I find full runnable procedural scene recipes?", "Check docs/agents/recipes.md (recipes 8 through 15) in the Aura3D repository and scaffold the procedural-scene template."]
+      ],
+      "sources": [
+        ["Aura3D: Procedural sculpting kernel (@aura3d/engine/sculpt)", "https://github.com/auraoneai/aura3d/blob/main/docs/api/sculpt.md"],
+        ["Aura3D: Scene recipes (recipes 8 to 15)", "https://github.com/auraoneai/aura3d/blob/main/docs/agents/recipes.md"],
+        ["Aura3D: The Bellkeeper's Walk showcase notes", "https://aura3d.auraone.ai/games/the-bellkeepers-walk/"]
+      ],
+      "related": [
+        ["/docs/prompt-recipes", "Prompt recipes & scene kits"],
+        ["/docs/ai-3d-model-generation-workflow", "AI 3D model & motion generation"],
+        ["/docs/gltf-glb-asset-pipeline", "GLB & glTF asset pipeline"],
+        ["/docs/api", "Aura3D TypeScript scene API"]
+      ]
     }
   ]
 }

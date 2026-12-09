@@ -1,11 +1,13 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { writeReport, type ReleaseCheck } from "../check-common";
+import { sceneSourceEntries } from "../site/interactive-examples.mjs";
 
 const html = readFileSync("marketing/index.html", "utf8");
 const hrefs = [...html.matchAll(/\s(?:href|src|data-demo-route)="([^"]+)"/g)].map((match) => match[1]!);
 const catalog = JSON.parse(readFileSync("tools/site/games.catalog.json", "utf8")) as { games: { url: string; appFolder: string }[] };
 const appFolders = new Map(catalog.games.map((game) => [game.url, game.appFolder]));
+const sceneSources = new Map(sceneSourceEntries());
 const origin = "https://aura3d.auraone.ai";
 const missing: string[] = [];
 const badHashes: string[] = [];
@@ -14,7 +16,9 @@ for (const href of hrefs) {
   if (url.origin !== origin) continue;
   const path = url.pathname.slice(1);
   const folder = appFolders.get(url.pathname);
+  const sceneSource = sceneSources.get(url.pathname);
   const candidates = [
+    ...(sceneSource ? [resolve(sceneSource)] : []),
     ...(folder ? [resolve("apps", folder, "index.html")] : []),
     ...["marketing", "marketing/public", "."].flatMap((root) => [
       resolve(root, path || "index.html"), resolve(root, path, "index.html"), resolve(root, path + ".html")

@@ -7,6 +7,33 @@
 /aura-assets/*.glb
   Content-Type: model/gltf-binary
 
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/previews/*
+  Cache-Control: public, max-age=604800
+
+/store-assets/*
+  Cache-Control: public, max-age=604800
+
+/site.webmanifest
+  Cache-Control: public, max-age=86400
+
+/c73c7ebc0e9cb4a0352e93ee777e49fb.txt
+  Cache-Control: public, max-age=86400
+
+/indexnow-key.txt
+  Cache-Control: public, max-age=86400
+
+/llms.txt
+  Cache-Control: public, max-age=3600
+
+/llms-full.txt
+  Cache-Control: public, max-age=3600
+
+/.well-known/*
+  Cache-Control: public, max-age=3600
+
 /hdri/*.hdr
   Content-Type: application/octet-stream
 

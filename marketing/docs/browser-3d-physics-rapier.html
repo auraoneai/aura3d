@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Browser 3D Physics with Rapier &amp; TypeScript</title>
+<meta name="description" content="Use Rapier 3D physics in TypeScript browser games with Aura3D: declare bodies on nodes, query triggers and raycasts, and strip Rapier WASM when unused." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://aura3d.auraone.ai/docs/browser-3d-physics-rapier" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Browser 3D Physics with Rapier &amp; TypeScript" />
+<meta property="og:description" content="Use Rapier 3D physics in TypeScript browser games with Aura3D: declare bodies on nodes, query triggers and raycasts, and strip Rapier WASM when unused." />
+<meta property="og:url" content="https://aura3d.auraone.ai/docs/browser-3d-physics-rapier" />
+<meta property="article:modified_time" content="2026-12-09" />
+
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/browser-3d-physics-rapier.jpg?v=0ac9758b502e" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Browser 3D physics with Rapier — Aura3D documentation featuring a frame from Slingshot Siege." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/browser-3d-physics-rapier.jpg?v=0ac9758b502e" /><meta name="twitter:image:alt" content="Browser 3D physics with Rapier — Aura3D documentation featuring a frame from Slingshot Siege." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Browser 3D Physics with Rapier &amp; TypeScript" />
+<meta name="twitter:description" content="Use Rapier 3D physics in TypeScript browser games with Aura3D: declare bodies on nodes, query triggers and raycasts, and strip Rapier WASM when unused." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
+<link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
+<meta name="theme-color" content="#fbfbf8" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/browser-3d-physics-rapier#article","headline":"Browser 3D Physics with Rapier & TypeScript","description":"Use Rapier 3D physics in TypeScript browser games with Aura3D: declare bodies on nodes, query triggers and raycasts, and strip Rapier WASM when unused.","url":"https://aura3d.auraone.ai/docs/browser-3d-physics-rapier","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/browser-3d-physics-rapier#webpage","url":"https://aura3d.auraone.ai/docs/browser-3d-physics-rapier","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"datePublished":"2026-12-09","dateModified":"2026-12-09","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.8.0"},"keywords":"browser 3D physics TypeScript, Rapier3D web game, strip Rapier WASM Vite, JavaScript 3D collision detection, Aura3D physics","citation":["https://github.com/auraoneai/aura3d/blob/main/docs/concepts/physics.md","https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md","https://rapier.rs/docs/"],"image":"https://aura3d.auraone.ai/previews/docs/browser-3d-physics-rapier.jpg?v=0ac9758b502e"}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/browser-3d-physics-rapier#faq","mainEntity":[{"@type":"Question","name":"Is Rapier bundled by default inside @aura3d/engine?","acceptedAnswer":{"@type":"Answer","text":"No. @dimforge/rapier3d-compat is an optional peer dependency so projects without physics never install or ship it."}},{"@type":"Question","name":"How much bundle size does aura3d() save on a non-physics app?","acceptedAnswer":{"@type":"Answer","text":"In the repository's Vite consumer measurement (evidence/physics-519/), stripping unused Rapier removed 2.85 MB raw (1.08 MB gzip) from the emitted JS."}},{"@type":"Question","name":"When should I use physics: \"lazy\" instead of \"auto\"?","acceptedAnswer":{"@type":"Answer","text":"Use lazy when an app starts with a lightweight menu or product scene and loads a physics-driven level later; await app.physics.ready?.() or app.ready() before calling imperative body creation APIs."}},{"@type":"Question","name":"Does Aura3D support trigger zones and raycasts?","acceptedAnswer":{"@type":"Answer","text":"Yes. app.physics supports collision callbacks (onCollision, onCollisionWith), trigger sensors (onTriggerEnter, onTriggerExit), collision layers, impulses and raycast queries."}},{"@type":"Question","name":"Can I use mesh or heightfield colliders on the root API?","acceptedAnswer":{"@type":"Answer","text":"Mesh and heightfield contacts exist at the @aura3d/physics package layer; root createAuraApp collision receipts currently verify box, sphere and capsule colliders against static and dynamic bodies."}}]}</script>
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+</head>
+<body class="guide-page">
+<a class="guide-skip" href="#guide-content">Skip to content</a>
+<nav class="guide-nav" aria-label="Main navigation">
+  <div class="wrap guide-nav-inner">
+    <a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a>
+    <div class="guide-links"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
+    <a class="guide-start" href="/docs/agent-quickstart" data-cta="nav-start">Get started</a>
+  </div>
+</nav>
+<main id="guide-content">
+<header class="doc-hero">
+  <div class="wrap doc-hero-grid">
+    <div>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>Browser 3D physics with Rapier</h1>
+      <p class="hero-lede">Declare rigid bodies directly on scene nodes, apply impulses and query contacts through app.physics, and let the Vite plugin strip or lazy-load Rapier automatically.</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/docs/templates?source=docs&amp;from=docs%3Abrowser-3d-physics-rapier&amp;originRoute=%2Fdocs%2Fbrowser-3d-physics-rapier&amp;originCta=hero-primary&amp;product=game-kit&amp;intent=build-browser-game" data-cta="browser-3d-physics-rapier-hero-primary" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Start from a game template</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="browser-3d-physics-rapier-hero-games" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Play the games</a></div>
+      <p class="doc-updated">Updated <time datetime="2026-12-09">December 9, 2026</time> · Aura3D 5.8.0</p>
+    </div>
+    <aside class="doc-hero-panel">
+      <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npm install @dimforge/rapier3d-compat@0.20.0</code><!--/email_off--></pre>
+    </aside>
+  </div>
+</header>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<section class="section-tight"><div class="wrap">
+  <p class="doc-answer"><strong>Short answer:</strong> Aura3D exposes Rapier 3D physics directly on live apps through <code>app.physics</code> with no deep solver imports. Declare static or dynamic bodies on scene nodes, read collisions and trigger sensors in TypeScript, and use the <code>@aura3d/assets/vite</code> plugin to strip the 1.08 MB gzip Rapier chunk from non-physics builds or lazy-load it on demand.</p>
+  <aside class="doc-takeaways" aria-labelledby="takeaways-title"><h2 id="takeaways-title">Key takeaways</h2><ul><li>Install <code>@dimforge/rapier3d-compat@0.20.0</code> only in projects that need physics; if missing, Aura3D throws a typed <code>PHYSICS_BACKEND_MISSING</code> error with the install command.</li><li><code>@aura3d/assets/vite</code> with <code>physics: "auto"</code> (default) strips the 2.85 MB (1.08 MB gzip) Rapier chunk from apps that do not call physics APIs.</li><li><code>physics: "lazy"</code> defers fetching Rapier until a scene declares bodies or touches <code>app.physics</code>, queueing handlers until <code>await app.physics.ready?.()</code>.</li><li>Root collision receipts verify box, sphere and capsule bodies against static and dynamic boxes within 0.001 m resting tolerance.</li></ul></aside>
+  <div class="doc-article">
+    <article class="doc-body">
+      <h2 id="how-does-aura3d-physics-work">How do you add Rapier rigid bodies to a TypeScript 3D scene?</h2>
+      <p>Unlike a standalone rendering library where you manually synchronize transform matrices between physics bodies and meshes each frame, Aura3D binds physics bodies directly onto declarative scene nodes and exposes runtime forces, raycasts, triggers and joints through <code>app.physics</code>.</p>
+      <pre class="code" tabindex="0"><code>import { createAuraApp, lights, material, primitives, scene } from &quot;@aura3d/engine&quot;;
+
+const app = createAuraApp(&quot;#app&quot;, {
+  scene: scene()
+    .add(lights.key())
+    .add(primitives.box({ name: &quot;floor&quot;, size: [12, 0.5, 12], position: [0, -0.25, 0] }).physics({ type: &quot;static&quot; }))
+    .add(primitives.box({ name: &quot;crate&quot;, size: [1, 1, 1], position: [0, 3, 0], material: material.pbr({ color: &quot;#d97706&quot; }) }).physics({ type: &quot;dynamic&quot;, mass: 2 }))
+});
+
+void app.ready().then(() =&gt; {
+  app.physics.onCollision(&quot;crate&quot;, (hit) =&gt; console.log(&quot;hit&quot;, hit.otherId));
+});</code></pre>
+      <p>Always use the public <code>app.physics</code> runtime or root <code>physics</code> namespace from <code>@aura3d/engine</code> for gameplay code rather than reaching into internal solver classes.</p>
+      <h2 id="how-to-control-rapier-bundle-size">How do you avoid shipping Rapier WASM in non-physics pages?</h2>
+      <p>Because <code>@dimforge/rapier3d-compat</code> inlines its WebAssembly binary, naive bundlers ship a 2.85 MB (1.08 MB gzip) chunk to every page once installed. Adding the Aura3D Vite plugin (<code>@aura3d/assets/vite</code>) solves this at build time with two modes:</p>
+      <div class="doc-table-wrap"><table class="doc-table" aria-label="Measured clean Vite consumer output with @dimforge/rapier3d-compat@0.20.0 (evidence/physics-519/)"><thead><tr><th scope="col">App & Vite plugin mode</th><th scope="col">Total JS emitted</th><th scope="col">Gzip size</th><th scope="col">Rapier chunk fetched</th></tr></thead><tbody><tr><th scope="row">Lit box, no physics, no plugin</th><td>9.41 MB</td><td>3.01 MB</td><td>2.85 MB (1.08 MB gzip) at startup</td></tr><tr><th scope="row">Lit box, no physics, <code>aura3d()</code> (<code>auto</code>)</th><td>6.55 MB</td><td>1.93 MB</td><td>None (stripped at build time)</td></tr><tr><th scope="row">Lit box, no physics, <code>aura3d({ physics: "lazy" })</code></th><td>9.41 MB</td><td>3.01 MB</td><td>Never fetched when unused</td></tr><tr><th scope="row">Intro scene + physics scene after 2.5 s (<code>lazy</code>)</th><td>9.41 MB</td><td>3.01 MB</td><td>Fetched on demand when physics mounts</td></tr></tbody></table></div>
+      <pre class="code" tabindex="0"><code>// vite.config.ts
+import { defineConfig } from &quot;vite&quot;;
+import { aura3d } from &quot;@aura3d/assets/vite&quot;;
+
+export default defineConfig({
+  plugins: [aura3d()] // default physics: &quot;auto&quot; | &quot;lazy&quot; | true | false
+});</code></pre>
+      <div class="doc-mid-cta"><p>Combining Rapier physics with fixed-timestep game loops and seeded QA?</p><a href="/docs/browser-3d-game-architecture" data-cta="physics-mid-game">Read browser 3D game architecture</a></div>
+      <h2 id="what-colliders-are-proven">Which colliders and physics features are verified on the root API?</h2>
+      <p>Follow Aura3D's claim boundaries when scoping a project:</p>
+      <ul><li><strong>Root-proven collision matrix:</strong> box, sphere and capsule colliders against static boxes and dynamic rigid bodies, verified in receipt <code>physics-root-collision</code> (resting heights within 0.001 m, visible nodes synchronized with bodies).</li><li><strong>Package-level solver features:</strong> <code>@aura3d/physics</code> provides adaptive CCD, Coulomb friction, rotated box SAT, convex GJK/EPA, mesh and heightfield contacts at the package layer.</li><li><strong>120 Hz display note:</strong> rigid bodies pulled directly at the latest step (<code>alpha = 1</code>) can stutter on 120/144 Hz monitors unless interpolated with <code>createFixedStepPresenter</code> and verified with <code>runMotionGate</code>.</li></ul>
+      <h2 id="how-to-debug-missing-physics">What happens if Rapier is missing or stripped accidentally?</h2>
+      <figure class="doc-figure"><svg viewBox="0 0 738 106" role="img" aria-label="Fail-loud physics diagnostics instead of silent frozen bodies."><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="16" width="166" height="74" rx="10"/><path d="M170 53h18m-6-6 6 6-6 6"/><text x="84" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Scene declares body</text><text x="84" y="70" text-anchor="middle" class="t2" stroke="none">.physics(...)</text><rect x="191" y="16" width="166" height="74" rx="10"/><path d="M360 53h18m-6-6 6 6-6 6"/><text x="274" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Backend check</text><text x="274" y="70" text-anchor="middle" class="t2" stroke="none">Rapier resolved?</text><rect x="381" y="16" width="166" height="74" rx="10"/><path d="M550 53h18m-6-6 6 6-6 6"/><text x="464" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Missing / stripped</text><text x="464" y="70" text-anchor="middle" class="t2" stroke="none">PHYSICS_BACKEND_MISSING</text><rect x="571" y="16" width="166" height="74" rx="10"/><text x="654" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">App stays alive</text><text x="654" y="70" text-anchor="middle" class="t2" stroke="none">diagnostics().errors</text></g></svg><figcaption>Fail-loud physics diagnostics instead of silent frozen bodies.</figcaption></figure>
+      <p><code>createAuraApp</code> keeps the canvas alive, logs <code>PHYSICS_BACKEND_MISSING</code> into <code>app.diagnostics().errors</code> and prints the exact <code>npm install</code> or <code>aura3d({ physics: true })</code> fix. Running <code>aura3d doctor</code> catches missing physics peers before CI or deploy.</p>
+      <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+        <div class="faq-list"><div class="faq-item"><h3>Is Rapier bundled by default inside @aura3d/engine?</h3><p>No. @dimforge/rapier3d-compat is an optional peer dependency so projects without physics never install or ship it.</p></div><div class="faq-item"><h3>How much bundle size does aura3d() save on a non-physics app?</h3><p>In the repository's Vite consumer measurement (evidence/physics-519/), stripping unused Rapier removed 2.85 MB raw (1.08 MB gzip) from the emitted JS.</p></div><div class="faq-item"><h3>When should I use physics: "lazy" instead of "auto"?</h3><p>Use lazy when an app starts with a lightweight menu or product scene and loads a physics-driven level later; await app.physics.ready?.() or app.ready() before calling imperative body creation APIs.</p></div><div class="faq-item"><h3>Does Aura3D support trigger zones and raycasts?</h3><p>Yes. app.physics supports collision callbacks (onCollision, onCollisionWith), trigger sensors (onTriggerEnter, onTriggerExit), collision layers, impulses and raycast queries.</p></div><div class="faq-item"><h3>Can I use mesh or heightfield colliders on the root API?</h3><p>Mesh and heightfield contacts exist at the @aura3d/physics package layer; root createAuraApp collision receipts currently verify box, sphere and capsule colliders against static and dynamic bodies.</p></div></div>
+      </section>
+      <div class="doc-cta-band"><div><h2>Scaffold a playable browser game with HUD, touch and QA.</h2><p>Start from mini-game or racing-starter with createGame, fixed-step simulation, Rapier physics and ?autoplay=1 verification.</p></div><div class="hero-cta"><a class="btn" href="/docs/templates?source=docs&amp;from=docs%3Abrowser-3d-physics-rapier&amp;originRoute=%2Fdocs%2Fbrowser-3d-physics-rapier&amp;originCta=after-faq-primary&amp;product=game-kit&amp;intent=build-browser-game" data-cta="browser-3d-physics-rapier-after-faq-primary" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Start from a game template</a><a class="btn btn-ghost" href="/apps/showcase-index/?source=docs&amp;from=docs%3Abrowser-3d-physics-rapier&amp;originRoute=%2Fdocs%2Fbrowser-3d-physics-rapier&amp;originCta=after-faq-secondary&amp;product=game-kit&amp;intent=build-browser-game" data-cta="browser-3d-physics-rapier-after-faq-secondary" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Play the live showcase games</a></div></div>
+      <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="/docs/build-a-browser-game-with-ai?source=docs&amp;from=docs%3Abrowser-3d-physics-rapier&amp;originRoute=%2Fdocs%2Fbrowser-3d-physics-rapier&amp;originCta=toolkit-secondary&amp;product=game-kit&amp;intent=build-browser-game" data-cta="browser-3d-physics-rapier-toolkit" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Read the AI game build loop</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs%3Abrowser-3d-physics-rapier&amp;originRoute=%2Fdocs%2Fbrowser-3d-physics-rapier&amp;originCta=github-star&amp;product=game-kit&amp;intent=build-browser-game" target="_blank" rel="noopener" data-cta="browser-3d-physics-rapier-github" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Star or ask on GitHub</a><a href="https://github.com/auraoneai/aura3d/discussions?source=docs&amp;from=docs%3Abrowser-3d-physics-rapier&amp;originRoute=%2Fdocs%2Fbrowser-3d-physics-rapier&amp;originCta=enterprise-inquiry&amp;product=game-kit&amp;intent=build-browser-game" target="_blank" rel="noopener" data-cta="browser-3d-physics-rapier-enterprise" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Enterprise &amp; custom support</a></div></div>
+      <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/concepts/physics.md">Aura3D: Physics concepts &amp; Vite plugin measurements</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md">Aura3D: Claims and boundaries (physics receipt)</a></li><li><a href="https://rapier.rs/docs/">Rapier Physics Engine documentation</a></li></ul></section>
+      <div class="guide-related"><a href="/docs/browser-3d-game-architecture">Browser 3D game architecture</a><a href="/docs/webgpu-worker-performance">Worker rendering &amp; 120 Hz performance</a><a href="/docs/api">Aura3D TypeScript scene API</a><a href="/docs/templates">Starter templates</a></div>
+    </article>
+    <aside class="doc-aside" aria-label="Get started">
+      <h2>Try Aura3D</h2>
+      <p>Pay for Rapier WASM only in routes that simulate physics.</p>
+      <pre><code>npm install @dimforge/rapier3d-compat@0.20.0</code></pre>
+      <a class="btn btn-primary" href="/docs/templates?source=docs&amp;from=docs%3Abrowser-3d-physics-rapier&amp;originRoute=%2Fdocs%2Fbrowser-3d-physics-rapier&amp;originCta=sidebar-primary&amp;product=game-kit&amp;intent=build-browser-game" data-cta="browser-3d-physics-rapier-sidebar-primary" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Start from a game template</a>
+      <a class="btn btn-ghost" href="/docs/build-a-browser-game-with-ai?source=docs&amp;from=docs%3Abrowser-3d-physics-rapier&amp;originRoute=%2Fdocs%2Fbrowser-3d-physics-rapier&amp;originCta=toolkit-secondary&amp;product=game-kit&amp;intent=build-browser-game" data-cta="browser-3d-physics-rapier-sidebar-toolkit" data-product="game-kit" data-intent="build-browser-game" data-from="docs:browser-3d-physics-rapier">Read the AI game build loop</a>
+    </aside>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav></div></footer>
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>

@@ -168,6 +168,14 @@ function copyMarketingPublicFiles() {
         const source = existsSync(marketingSource) ? marketingSource : resolve(repoRoot, file);
         if (existsSync(source)) copyFileSync(source, resolve(outDir, file));
       }
+      const wellKnownOut = resolve(outDir, ".well-known");
+      mkdirSync(wellKnownOut, { recursive: true });
+      for (const file of ["llms.txt", "llms-full.txt"]) {
+        const source = resolve(marketingDir, "public", ".well-known", file);
+        const fallback = resolve(marketingDir, "public", file);
+        const picked = existsSync(source) ? source : fallback;
+        if (existsSync(picked)) copyFileSync(picked, resolve(wellKnownOut, file));
+      }
 
       const dracoDir = resolveDracoDir();
       if (dracoDir) {

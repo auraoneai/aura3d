@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>React 3D Without Three.js: @aura3d/react Guide</title>
+<meta name="description" content="Build 3D views in React 18 or 19 without three.js using @aura3d/react: AuraCanvas, SSR safety, Suspense asset preloading and imperative ref updates." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://aura3d.auraone.ai/docs/react-3d-without-threejs" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="React 3D Without Three.js: @aura3d/react Guide" />
+<meta property="og:description" content="Build 3D views in React 18 or 19 without three.js using @aura3d/react: AuraCanvas, SSR safety, Suspense asset preloading and imperative ref updates." />
+<meta property="og:url" content="https://aura3d.auraone.ai/docs/react-3d-without-threejs" />
+<meta property="article:modified_time" content="2026-12-09" />
+
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/react-3d-without-threejs.jpg?v=78cc60aedf85" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="React 3D without three.js — Aura3D documentation featuring an industrial robot transferring a part." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/react-3d-without-threejs.jpg?v=78cc60aedf85" /><meta name="twitter:image:alt" content="React 3D without three.js — Aura3D documentation featuring an industrial robot transferring a part." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="React 3D Without Three.js: @aura3d/react Guide" />
+<meta name="twitter:description" content="Build 3D views in React 18 or 19 without three.js using @aura3d/react: AuraCanvas, SSR safety, Suspense asset preloading and imperative ref updates." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
+<link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
+<meta name="theme-color" content="#fbfbf8" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/react-3d-without-threejs#article","headline":"React 3D Without Three.js: @aura3d/react Guide","description":"Build 3D views in React 18 or 19 without three.js using @aura3d/react: AuraCanvas, SSR safety, Suspense asset preloading and imperative ref updates.","url":"https://aura3d.auraone.ai/docs/react-3d-without-threejs","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/react-3d-without-threejs#webpage","url":"https://aura3d.auraone.ai/docs/react-3d-without-threejs","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"datePublished":"2026-12-09","dateModified":"2026-12-09","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.8.0"},"keywords":"React 3D without three.js, React Three Fiber alternative, @aura3d/react, React WebGPU 3D canvas, TypeScript React 3D viewer","citation":["https://github.com/auraoneai/aura3d/blob/main/packages/react/README.md","https://aura3d.auraone.ai/docs/api","https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md"],"image":"https://aura3d.auraone.ai/previews/docs/react-3d-without-threejs.jpg?v=78cc60aedf85"}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/react-3d-without-threejs#faq","mainEntity":[{"@type":"Question","name":"Does @aura3d/react require three.js or React Three Fiber?","acceptedAnswer":{"@type":"Answer","text":"No. @aura3d/react connects React 18 or 19 directly to @aura3d/engine with zero three.js dependency."}},{"@type":"Question","name":"Which React versions are supported?","acceptedAnswer":{"@type":"Answer","text":"React 18 and React 19 are the declared peer dependencies alongside @aura3d/engine."}},{"@type":"Question","name":"Does AuraCanvas leak WebGL contexts under React StrictMode?","acceptedAnswer":{"@type":"Answer","text":"No. AuraCanvas disposes the Aura3D app, GPU resources and pointer listeners on effect cleanup, including StrictMode's development remount pass."}},{"@type":"Question","name":"Can I mount multiple 3D canvases on the same React page?","acceptedAnswer":{"@type":"Answer","text":"Yes. Each AuraCanvas owns its own app instance, imperative handle, input scope and ResizeObserver."}},{"@type":"Question","name":"When does onReady fire on AuraCanvas?","acceptedAnswer":{"@type":"Answer","text":"onReady fires once per created app when renderer readiness succeeds. It confirms the renderer is live; use Suspense asset preloading or app.loading when gating on model downloads."}}]}</script>
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+</head>
+<body class="guide-page">
+<a class="guide-skip" href="#guide-content">Skip to content</a>
+<nav class="guide-nav" aria-label="Main navigation">
+  <div class="wrap guide-nav-inner">
+    <a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a>
+    <div class="guide-links"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
+    <a class="guide-start" href="/docs/agent-quickstart" data-cta="nav-start">Get started</a>
+  </div>
+</nav>
+<main id="guide-content">
+<header class="doc-hero">
+  <div class="wrap doc-hero-grid">
+    <div>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>React 3D without three.js</h1>
+      <p class="hero-lede">Mount an Aura3D WebGPU and WebGL2 canvas inside any React 18 or 19 app with isolated page state, Suspense model preloading and zero-re-render imperative updates.</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Areact-3d-without-threejs&amp;originRoute=%2Fdocs%2Freact-3d-without-threejs&amp;originCta=hero-primary&amp;product=react-adapter&amp;intent=adopt-react-3d" data-cta="react-3d-without-threejs-hero-primary" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Open the quickstart</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="react-3d-without-threejs-hero-games" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Play the games</a></div>
+      <p class="doc-updated">Updated <time datetime="2026-12-09">December 9, 2026</time> · Aura3D 5.8.0</p>
+    </div>
+    <aside class="doc-hero-panel">
+      <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npm install --save-exact @aura3d/engine@5.8.0 @aura3d/react@5.8.0</code><!--/email_off--></pre>
+    </aside>
+  </div>
+</header>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<section class="section-tight"><div class="wrap">
+  <p class="doc-answer"><strong>Short answer:</strong> <code>@aura3d/react</code> lets React 18 and 19 apps render typed WebGPU and WebGL2 3D scenes without three.js or React Three Fiber. <code>AuraCanvas</code> mounts safely on the client, cleans up cleanly under React StrictMode, supports Suspense preloading for hashed GLB models, and exposes <code>handleRef</code> for per-frame node and instance updates without triggering React re-renders.</p>
+  <aside class="doc-takeaways" aria-labelledby="takeaways-title"><h2 id="takeaways-title">Key takeaways</h2><ul><li>Supports React 18 and 19 as peer dependencies and renders cleanly on the server (SSR) without touching <code>window</code> or WebGL until client hydration.</li><li>Host-app safe by default: <code>routeState</code> is off, URL flags are ignored unless opted in, and input listeners stay scoped to the canvas element.</li><li>Use declarative JSX (<code>Scene</code>, <code>Model</code>, <code>Camera</code>, <code>Lights</code>, <code>Effect</code>) for structure, and <code>handleRef</code> or <code>useAuraFrame</code> for 60–144 Hz motion.</li><li>Shares typed <code>AuraAssetRef&lt;"model"&gt;</code> values from <code>src/aura-assets.ts</code> with optional Suspense preloading and explicit security contexts.</li></ul></aside>
+  <div class="doc-article">
+    <article class="doc-body">
+      <h2 id="how-does-aura-react-work">How does @aura3d/react mount a 3D scene in React?</h2>
+      <p><code>AuraCanvas</code> renders a standard HTML <code>&lt;canvas&gt;</code> and creates an Aura3D app inside a React effect. It disposes the renderer and removes pointer listeners automatically on unmount — including between React StrictMode's development double-mount passes. <code>onReady</code> fires once per created app after renderer readiness succeeds, while <code>onError</code> (or a React error boundary) captures structured <code>AuraCanvasReadinessError</code> states (<code>failed</code>, <code>cancelled</code>, <code>disposed</code>).</p>
+      <pre class="code" tabindex="0"><code>import { useRef } from &quot;react&quot;;
+import { looks, model, scene } from &quot;@aura3d/engine&quot;;
+import { AuraCanvas, type AuraCanvasHandle } from &quot;@aura3d/react&quot;;
+import { assets } from &quot;./aura-assets&quot;;
+
+const studioScene = scene()
+  .add(looks.preset(&quot;product-studio&quot;))
+  .add(model(assets.product, { name: &quot;hero&quot;, targetHeight: 1.6 }).runtime({ id: &quot;hero&quot; }));
+
+export function ProductStage() {
+  const handleRef = useRef&lt;AuraCanvasHandle | null&gt;(null);
+  return (
+    &lt;AuraCanvas
+      scene={studioScene}
+      handleRef={handleRef}
+      onReady={(app) =&gt; console.log(app.diagnostics().backend)}
+      onError={(err) =&gt; console.error(err.code, err.state)}
+    /&gt;
+  );
+}</code></pre>
+      <h2 id="how-to-avoid-react-rerenders">How do you animate 3D objects in React without re-rendering?</h2>
+      <p>Never stream per-frame positions or rotations through React state. Declarative props serialize on render and invoke <code>setScene</code> on structural changes (development builds warn above 4,096 elements). Instead, tag moving nodes with <code>.runtime({ id })</code> and mutate them imperatively through <code>handleRef.current</code> or <code>useAuraFrame</code>.</p>
+      <div class="doc-table-wrap"><table class="doc-table" aria-label="Choosing between declarative JSX and imperative Aura3D React hooks"><thead><tr><th scope="col">Use case</th><th scope="col">Recommended API</th><th scope="col">Triggers React render?</th></tr></thead><tbody><tr><th scope="row">Initial scene layout, lights, looks, static models</th><td><code>AuraCanvas</code> + <code>scene()</code> or JSX children</td><td>Only on structural prop change</td></tr><tr><th scope="row">Per-frame animation, camera orbit, gameplay motion</th><td><code>handleRef.current?.update(id, patch)</code> inside <code>onFrame</code></td><td>No</td></tr><tr><th scope="row">Bulk instanced meshes (fleets, foliage, particles)</th><td><code>handleRef.current?.writeInstances(id, matrices, count)</code></td><td>No</td></tr><tr><th scope="row">Memoized UI-driven tweak (colour swatch, visibility)</th><td><code>useAuraNodeUpdate(id, patch)</code></td><td>Only when patch changes</td></tr><tr><th scope="row">Shared frame callback from child UI components</th><td><code>useAuraFrame(callback, priority?)</code></td><td>No</td></tr></tbody></table></div>
+      <div class="doc-mid-cta"><p>Building an e-commerce product configurator inside a React storefront?</p><a href="/docs/3d-product-viewer-ecommerce" data-cta="react-mid-product">Read the 3D product viewer guide</a></div>
+      <h2 id="how-does-ssr-and-suspense-work">Does @aura3d/react work with SSR and React Suspense?</h2>
+      <p>Yes. You can import <code>@aura3d/react</code> and render <code>AuraCanvas</code> during server-side rendering without a DOM or GPU context. Effects boot the renderer on the client after hydration. Nested <code>Model</code> elements render their Suspense fallback during SSR and first hydration, then begin preloading on the client.</p>
+      <p>For custom loaders or authenticated tenants, create preload resources explicitly with <code>createAuraAssetResource(descriptors, loader?)</code> or share them safely via <code>resourceForDescriptors(descriptors, loader?, securityContext?)</code> so credentials and tenant boundaries never leak across requests.</p>
+      <h2 id="how-does-embedding-stay-safe">Why is AuraCanvas safe to embed in an existing web app?</h2>
+      <figure class="doc-figure"><svg viewBox="0 0 738 106" role="img" aria-label="Isolated React embedding lifecycle from SSR markup to clean unmount."><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="16" width="166" height="74" rx="10"/><path d="M170 53h18m-6-6 6 6-6 6"/><text x="84" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">SSR HTML</text><text x="84" y="70" text-anchor="middle" class="t2" stroke="none">fallback markup</text><rect x="191" y="16" width="166" height="74" rx="10"/><path d="M360 53h18m-6-6 6 6-6 6"/><text x="274" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Hydrate</text><text x="274" y="70" text-anchor="middle" class="t2" stroke="none">effect mounts app</text><rect x="381" y="16" width="166" height="74" rx="10"/><path d="M550 53h18m-6-6 6 6-6 6"/><text x="464" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Imperative</text><text x="464" y="70" text-anchor="middle" class="t2" stroke="none">handleRef updates</text><rect x="571" y="16" width="166" height="74" rx="10"/><text x="654" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Unmount</text><text x="654" y="70" text-anchor="middle" class="t2" stroke="none">GPU + listeners freed</text></g></svg><figcaption>Isolated React embedding lifecycle from SSR markup to clean unmount.</figcaption></figure>
+      <ul><li><strong>Zero global pollution:</strong> <code>routeState</code> defaults to off, so host <code>window</code> and <code>document.body.dataset</code> stay clean.</li><li><strong>Canvas-scoped input:</strong> <code>tabIndex={-1}</code> and canvas-scoped listeners keep host form typing isolated from 3D keyboard actions.</li><li><strong>Multi-canvas support:</strong> multiple <code>AuraCanvas</code> instances on one page keep independent apps, handles and <code>ResizeObserver</code> subscriptions.</li></ul>
+      <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+        <div class="faq-list"><div class="faq-item"><h3>Does @aura3d/react require three.js or React Three Fiber?</h3><p>No. @aura3d/react connects React 18 or 19 directly to @aura3d/engine with zero three.js dependency.</p></div><div class="faq-item"><h3>Which React versions are supported?</h3><p>React 18 and React 19 are the declared peer dependencies alongside @aura3d/engine.</p></div><div class="faq-item"><h3>Does AuraCanvas leak WebGL contexts under React StrictMode?</h3><p>No. AuraCanvas disposes the Aura3D app, GPU resources and pointer listeners on effect cleanup, including StrictMode's development remount pass.</p></div><div class="faq-item"><h3>Can I mount multiple 3D canvases on the same React page?</h3><p>Yes. Each AuraCanvas owns its own app instance, imperative handle, input scope and ResizeObserver.</p></div><div class="faq-item"><h3>When does onReady fire on AuraCanvas?</h3><p>onReady fires once per created app when renderer readiness succeeds. It confirms the renderer is live; use Suspense asset preloading or app.loading when gating on model downloads.</p></div></div>
+      </section>
+      <div class="doc-cta-band"><div><h2>Drop an Aura3D canvas into React 18 or 19.</h2><p>Use @aura3d/react with typed GLB models, Suspense preloading and imperative ref updates without pulling in three.js.</p></div><div class="hero-cta"><a class="btn" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Areact-3d-without-threejs&amp;originRoute=%2Fdocs%2Freact-3d-without-threejs&amp;originCta=after-faq-primary&amp;product=react-adapter&amp;intent=adopt-react-3d" data-cta="react-3d-without-threejs-after-faq-primary" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Open the quickstart</a><a class="btn btn-ghost" href="/docs/api?source=docs&amp;from=docs%3Areact-3d-without-threejs&amp;originRoute=%2Fdocs%2Freact-3d-without-threejs&amp;originCta=after-faq-secondary&amp;product=react-adapter&amp;intent=adopt-react-3d" data-cta="react-3d-without-threejs-after-faq-secondary" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Read the TypeScript API</a></div></div>
+      <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="/docs/gltf-glb-asset-pipeline?source=docs&amp;from=docs%3Areact-3d-without-threejs&amp;originRoute=%2Fdocs%2Freact-3d-without-threejs&amp;originCta=toolkit-secondary&amp;product=react-adapter&amp;intent=adopt-react-3d" data-cta="react-3d-without-threejs-toolkit" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Inspect GLB asset pipeline</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs%3Areact-3d-without-threejs&amp;originRoute=%2Fdocs%2Freact-3d-without-threejs&amp;originCta=github-star&amp;product=react-adapter&amp;intent=adopt-react-3d" target="_blank" rel="noopener" data-cta="react-3d-without-threejs-github" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Star or ask on GitHub</a><a href="https://github.com/auraoneai/aura3d/discussions?source=docs&amp;from=docs%3Areact-3d-without-threejs&amp;originRoute=%2Fdocs%2Freact-3d-without-threejs&amp;originCta=enterprise-inquiry&amp;product=react-adapter&amp;intent=adopt-react-3d" target="_blank" rel="noopener" data-cta="react-3d-without-threejs-enterprise" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Enterprise &amp; custom support</a></div></div>
+      <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul><li><a href="https://github.com/auraoneai/aura3d/blob/main/packages/react/README.md">Aura3D: @aura3d/react package README</a></li><li><a href="https://aura3d.auraone.ai/docs/api">Aura3D: TypeScript scene API</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/agents/claims-and-boundaries.md">Aura3D: Claims and boundaries</a></li></ul></section>
+      <div class="guide-related"><a href="/docs/3d-product-viewer-ecommerce">Build a 3D product viewer for e-commerce</a><a href="/docs/migrate-from-threejs">Migrate from three.js</a><a href="/docs/gltf-glb-asset-pipeline">GLB &amp; glTF asset pipeline</a><a href="/docs/api">Aura3D TypeScript scene API</a></div>
+    </article>
+    <aside class="doc-aside" aria-label="Get started">
+      <h2>Try Aura3D</h2>
+      <p>Drop AuraCanvas into an existing Vite, Next.js or Remix React app with zero global side effects.</p>
+      <pre><code>npm install --save-exact @aura3d/engine@5.8.0 @aura3d/react@5.8.0</code></pre>
+      <a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Areact-3d-without-threejs&amp;originRoute=%2Fdocs%2Freact-3d-without-threejs&amp;originCta=sidebar-primary&amp;product=react-adapter&amp;intent=adopt-react-3d" data-cta="react-3d-without-threejs-sidebar-primary" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Open the quickstart</a>
+      <a class="btn btn-ghost" href="/docs/gltf-glb-asset-pipeline?source=docs&amp;from=docs%3Areact-3d-without-threejs&amp;originRoute=%2Fdocs%2Freact-3d-without-threejs&amp;originCta=toolkit-secondary&amp;product=react-adapter&amp;intent=adopt-react-3d" data-cta="react-3d-without-threejs-sidebar-toolkit" data-product="react-adapter" data-intent="adopt-react-3d" data-from="docs:react-3d-without-threejs">Inspect GLB asset pipeline</a>
+    </aside>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav></div></footer>
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>

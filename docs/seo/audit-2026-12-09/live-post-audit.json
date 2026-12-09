@@ -1,0 +1,1472 @@
+{
+  "auditedAt": "2026-12-09T22:05:36.138Z",
+  "origin": "https://aura3d.auraone.ai",
+  "summary": {
+    "totalRoutes": 104,
+    "http200Count": 104,
+    "noindexCount": 0,
+    "marketingRoutes": 28,
+    "docsRoutes": 27,
+    "docsWithFaq": 27,
+    "docsWithUnifiedOrg": 27,
+    "marketingWithAnswerFirst": 28,
+    "marketingWithQuestionH2": 28,
+    "docsWithConversionCta": 27,
+    "docsWithToolkitStrip": 27,
+    "nonHomeWithBreadcrumb": 103,
+    "nonHomeTotal": 103,
+    "jsonLdParseErrors": 0,
+    "jsonLdIdCollisions": 0,
+    "uniqueLastmodDates": 6,
+    "llmsFullBytes": 59967,
+    "ogImagesChecked": 104,
+    "failureCount": 0,
+    "warningCount": 8
+  },
+  "failures": [],
+  "warnings": [
+    "/apps/showcase-slingshot-siege/: out-of-scope app title < 25 chars (24): Aura3D - Slingshot Siege",
+    "/apps/showcase-number-surge/: out-of-scope app title < 25 chars (21): Number Surge — Aura3D",
+    "/apps/showcase-beat-hopper/: out-of-scope app title < 25 chars (20): Beat Hopper — Aura3D",
+    "/apps/showcase-ramayan/: out-of-scope app title < 25 chars (16): Ramayan — Aura3D",
+    "/apps/showcase-vault-breakers/: out-of-scope app title < 25 chars (14): Vault Breakers",
+    "/apps/showcase-bank-shot/: out-of-scope app title < 25 chars (9): Bank Shot",
+    "/apps/showcase-patrol-wing/: out-of-scope app title < 25 chars (11): Patrol Wing",
+    "/apps/showcase-blockfall-reactor/: out-of-scope app title < 25 chars (17): Blockfall Reactor"
+  ],
+  "routes": [
+    {
+      "pathname": "/",
+      "status": 200,
+      "titleLen": 54,
+      "descLen": 153,
+      "h1Count": 1,
+      "schemaTypes": [
+        "SoftwareApplication",
+        "WebSite",
+        "Organization",
+        "SoftwareSourceCode"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/3d-product-viewer-ecommerce",
+      "status": 200,
+      "titleLen": 40,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/agent-quickstart",
+      "status": 200,
+      "titleLen": 49,
+      "descLen": 139,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/agent-rules",
+      "status": 200,
+      "titleLen": 39,
+      "descLen": 123,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/ai-3d-model-generation-workflow",
+      "status": 200,
+      "titleLen": 45,
+      "descLen": 152,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/api",
+      "status": 200,
+      "titleLen": 27,
+      "descLen": 120,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/assets",
+      "status": 200,
+      "titleLen": 42,
+      "descLen": 140,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/aura3d-vs-threejs",
+      "status": 200,
+      "titleLen": 47,
+      "descLen": 147,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/browser-3d-character-animation",
+      "status": 200,
+      "titleLen": 46,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/browser-3d-game-architecture",
+      "status": 200,
+      "titleLen": 45,
+      "descLen": 150,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/browser-3d-physics-rapier",
+      "status": 200,
+      "titleLen": 43,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/build-a-browser-game-with-ai",
+      "status": 200,
+      "titleLen": 54,
+      "descLen": 102,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/choose-a-browser-game-engine",
+      "status": 200,
+      "titleLen": 46,
+      "descLen": 147,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/claims",
+      "status": 200,
+      "titleLen": 29,
+      "descLen": 150,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/claude",
+      "status": 200,
+      "titleLen": 33,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/cursor",
+      "status": 200,
+      "titleLen": 33,
+      "descLen": 125,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/deployment",
+      "status": 200,
+      "titleLen": 37,
+      "descLen": 121,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/evidence",
+      "status": 200,
+      "titleLen": 37,
+      "descLen": 147,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/gltf-glb-asset-pipeline",
+      "status": 200,
+      "titleLen": 45,
+      "descLen": 138,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/",
+      "status": 200,
+      "titleLen": 41,
+      "descLen": 148,
+      "h1Count": 1,
+      "schemaTypes": [
+        "CollectionPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/migrate-from-threejs",
+      "status": 200,
+      "titleLen": 48,
+      "descLen": 150,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/migration/4-to-5",
+      "status": 200,
+      "titleLen": 28,
+      "descLen": 142,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/procedural-3d-modeling-typescript",
+      "status": 200,
+      "titleLen": 44,
+      "descLen": 153,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/prompt-recipes",
+      "status": 200,
+      "titleLen": 31,
+      "descLen": 142,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/react-3d-without-threejs",
+      "status": 200,
+      "titleLen": 46,
+      "descLen": 148,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/templates",
+      "status": 200,
+      "titleLen": 33,
+      "descLen": 143,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/webgpu-vs-webgl2",
+      "status": 200,
+      "titleLen": 45,
+      "descLen": 149,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/docs/webgpu-worker-performance",
+      "status": 200,
+      "titleLen": 47,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "TechArticle",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-index/",
+      "status": 200,
+      "titleLen": 31,
+      "descLen": 144,
+      "h1Count": 1,
+      "schemaTypes": [
+        "CollectionPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/ember-courier/",
+      "status": 200,
+      "titleLen": 43,
+      "descLen": 140,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebApplication",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/vesper-gt/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebApplication",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/relay-workcell/",
+      "status": 200,
+      "titleLen": 57,
+      "descLen": 150,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebApplication",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-top-tennis/",
+      "status": 200,
+      "titleLen": 47,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/top-tennis/",
+      "status": 200,
+      "titleLen": 37,
+      "descLen": 142,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-roadster-rush/",
+      "status": 200,
+      "titleLen": 52,
+      "descLen": 155,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/roadster-rush/",
+      "status": 200,
+      "titleLen": 39,
+      "descLen": 148,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-heatsink/",
+      "status": 200,
+      "titleLen": 43,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/heatsink/",
+      "status": 200,
+      "titleLen": 38,
+      "descLen": 155,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-teleoperator/",
+      "status": 200,
+      "titleLen": 44,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/teleoperator/",
+      "status": 200,
+      "titleLen": 38,
+      "descLen": 139,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-iron-crown/",
+      "status": 200,
+      "titleLen": 49,
+      "descLen": 150,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/iron-crown/",
+      "status": 200,
+      "titleLen": 35,
+      "descLen": 149,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-pips-big-leap/",
+      "status": 200,
+      "titleLen": 55,
+      "descLen": 152,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/pips-big-leap/",
+      "status": 200,
+      "titleLen": 39,
+      "descLen": 152,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-aura-hoops-3d/",
+      "status": 200,
+      "titleLen": 54,
+      "descLen": 148,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/aura-hoops-3d/",
+      "status": 200,
+      "titleLen": 38,
+      "descLen": 147,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-aura-diamond-3d/",
+      "status": 200,
+      "titleLen": 59,
+      "descLen": 152,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/aura-diamond-3d/",
+      "status": 200,
+      "titleLen": 40,
+      "descLen": 146,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-aura-fc-3d/",
+      "status": 200,
+      "titleLen": 56,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/aura-fc-3d/",
+      "status": 200,
+      "titleLen": 35,
+      "descLen": 141,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-aura-links-3d/",
+      "status": 200,
+      "titleLen": 57,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/aura-links-3d/",
+      "status": 200,
+      "titleLen": 38,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-bunker-zero/",
+      "status": 200,
+      "titleLen": 42,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/bunker-zero/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 147,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-slingshot-siege/",
+      "status": 200,
+      "titleLen": 24,
+      "descLen": 155,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": [
+        "out-of-scope app title < 25 chars (24): Aura3D - Slingshot Siege"
+      ]
+    },
+    {
+      "pathname": "/games/slingshot-siege/",
+      "status": 200,
+      "titleLen": 40,
+      "descLen": 147,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-dot-dash-3d/",
+      "status": 200,
+      "titleLen": 35,
+      "descLen": 139,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/dot-dash-3d/",
+      "status": 200,
+      "titleLen": 38,
+      "descLen": 140,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-cross-hop/",
+      "status": 200,
+      "titleLen": 38,
+      "descLen": 152,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/cross-hop/",
+      "status": 200,
+      "titleLen": 34,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/craterline-gp/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/craterline-gp/",
+      "status": 200,
+      "titleLen": 38,
+      "descLen": 152,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/chroma-roll/",
+      "status": 200,
+      "titleLen": 31,
+      "descLen": 143,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/chroma-roll/",
+      "status": 200,
+      "titleLen": 30,
+      "descLen": 146,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/serpentine-sky-run/",
+      "status": 200,
+      "titleLen": 44,
+      "descLen": 137,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/serpentine-sky-run/",
+      "status": 200,
+      "titleLen": 43,
+      "descLen": 148,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/gridlock-courier/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 148,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/gridlock-courier/",
+      "status": 200,
+      "titleLen": 41,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/ion-circuit/",
+      "status": 200,
+      "titleLen": 37,
+      "descLen": 144,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/ion-circuit/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 140,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/shadowstep-gauntlet/",
+      "status": 200,
+      "titleLen": 41,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/shadowstep-gauntlet/",
+      "status": 200,
+      "titleLen": 44,
+      "descLen": 146,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/lamplight-line/",
+      "status": 200,
+      "titleLen": 35,
+      "descLen": 151,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/lamplight-line/",
+      "status": 200,
+      "titleLen": 39,
+      "descLen": 140,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/saltwind-highway/",
+      "status": 200,
+      "titleLen": 40,
+      "descLen": 138,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/saltwind-highway/",
+      "status": 200,
+      "titleLen": 41,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/the-bellkeepers-walk/",
+      "status": 200,
+      "titleLen": 35,
+      "descLen": 149,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/the-bellkeepers-walk/",
+      "status": 200,
+      "titleLen": 46,
+      "descLen": 136,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/duneglide/",
+      "status": 200,
+      "titleLen": 29,
+      "descLen": 148,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/duneglide/",
+      "status": 200,
+      "titleLen": 34,
+      "descLen": 138,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/cumulus-dash/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 154,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/cumulus-dash/",
+      "status": 200,
+      "titleLen": 37,
+      "descLen": 149,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-shape-shift-sprint/",
+      "status": 200,
+      "titleLen": 49,
+      "descLen": 155,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/shape-shift-sprint/",
+      "status": 200,
+      "titleLen": 43,
+      "descLen": 139,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-number-surge/",
+      "status": 200,
+      "titleLen": 21,
+      "descLen": 120,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": [
+        "out-of-scope app title < 25 chars (21): Number Surge — Aura3D"
+      ]
+    },
+    {
+      "pathname": "/games/number-surge/",
+      "status": 200,
+      "titleLen": 37,
+      "descLen": 146,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-splat-turf/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 135,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/splat-turf/",
+      "status": 200,
+      "titleLen": 35,
+      "descLen": 135,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-polarity-orbs/",
+      "status": 200,
+      "titleLen": 48,
+      "descLen": 146,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/polarity-orbs/",
+      "status": 200,
+      "titleLen": 38,
+      "descLen": 141,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-beat-hopper/",
+      "status": 200,
+      "titleLen": 20,
+      "descLen": 146,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": [
+        "out-of-scope app title < 25 chars (20): Beat Hopper — Aura3D"
+      ]
+    },
+    {
+      "pathname": "/games/beat-hopper/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 144,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-ramayan/",
+      "status": 200,
+      "titleLen": 16,
+      "descLen": 122,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": [
+        "out-of-scope app title < 25 chars (16): Ramayan — Aura3D"
+      ]
+    },
+    {
+      "pathname": "/games/ramayan/",
+      "status": 200,
+      "titleLen": 32,
+      "descLen": 143,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-vault-breakers/",
+      "status": 200,
+      "titleLen": 14,
+      "descLen": 124,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": [
+        "out-of-scope app title < 25 chars (14): Vault Breakers"
+      ]
+    },
+    {
+      "pathname": "/games/vault-breakers/",
+      "status": 200,
+      "titleLen": 39,
+      "descLen": 132,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-bank-shot/",
+      "status": 200,
+      "titleLen": 9,
+      "descLen": 149,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": [
+        "out-of-scope app title < 25 chars (9): Bank Shot"
+      ]
+    },
+    {
+      "pathname": "/games/bank-shot/",
+      "status": 200,
+      "titleLen": 34,
+      "descLen": 127,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-patrol-wing/",
+      "status": 200,
+      "titleLen": 11,
+      "descLen": 142,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": [
+        "out-of-scope app title < 25 chars (11): Patrol Wing"
+      ]
+    },
+    {
+      "pathname": "/games/patrol-wing/",
+      "status": 200,
+      "titleLen": 36,
+      "descLen": 135,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-blockfall-reactor/",
+      "status": 200,
+      "titleLen": 17,
+      "descLen": 126,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": [
+        "out-of-scope app title < 25 chars (17): Blockfall Reactor"
+      ]
+    },
+    {
+      "pathname": "/games/blockfall-reactor/",
+      "status": 200,
+      "titleLen": 42,
+      "descLen": 141,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/apps/showcase-tidebound/",
+      "status": 200,
+      "titleLen": 44,
+      "descLen": 125,
+      "h1Count": 1,
+      "schemaTypes": [
+        "VideoGame",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    },
+    {
+      "pathname": "/games/tidebound/",
+      "status": 200,
+      "titleLen": 47,
+      "descLen": 148,
+      "h1Count": 1,
+      "schemaTypes": [
+        "WebPage",
+        "FAQPage",
+        "BreadcrumbList"
+      ],
+      "failures": [],
+      "warnings": []
+    }
+  ]
+}

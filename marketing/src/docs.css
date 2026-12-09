@@ -54,6 +54,18 @@
 /* Long-form guides (answer box, article body, comparison table, flow diagram, FAQ, sources, CTA band). */
 .doc-answer { max-width: 72ch; margin: 0 0 28px; padding: 18px 22px; background: var(--bg-1); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; font-size: 18px; line-height: 1.6; color: var(--ink); }
 .doc-answer strong { font-weight: 500; }
+.doc-takeaways { max-width: 72ch; margin: 0 0 32px; padding: 18px 22px; border: 1px solid var(--line-mid); border-radius: 10px; background: var(--bg); }
+.doc-takeaways h2 { margin: 0 0 10px; font-size: 16px; font-weight: 500; letter-spacing: .01em; color: var(--ink); }
+.doc-takeaways ul { margin: 0; padding-left: 1.25em; }
+.doc-takeaways li { margin-bottom: 6px; font-size: 15.5px; line-height: 1.55; color: var(--ink-1); }
+.doc-takeaways li:last-child { margin-bottom: 0; }
+.doc-toolkit-strip { margin-top: 18px; padding: 14px 18px; background: var(--bg-1); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; font-size: 14.5px; color: var(--ink-2); }
+.doc-toolkit-strip .toolkit-links { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.doc-toolkit-strip a { color: var(--accent); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.doc-cluster-head { margin: 40px 0 16px; padding-top: 24px; border-top: 1px solid var(--line); }
+.doc-cluster-head:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+.doc-cluster-head h3 { margin: 0 0 4px; font-size: 20px; font-weight: 500; color: var(--ink); }
+.doc-cluster-head p { margin: 0; font-size: 15px; color: var(--ink-2); }
 .doc-article { display: grid; grid-template-columns: minmax(0,1fr) 260px; gap: clamp(28px,5vw,72px); align-items: start; }
 .doc-body { min-width: 0; max-width: 74ch; }
 .doc-body h2 { margin: 48px 0 12px; font-weight: 500; font-size: clamp(24px,2.6vw,32px); line-height: 1.18; }

@@ -13,6 +13,8 @@
  *                          node marketing/scripts/gen-migration-doc.mjs --check   (fail if stale)
  */
 import { withSocialCard } from "../../tools/site/social-cards.mjs";
+import { faqPageNode, safeJsonLd, techArticleNode } from "./seo-entity-graph.mjs";
+import { resolveDocsConversion } from "./conversion-config.mjs";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -172,6 +174,7 @@ function render() {
   const titleLine = lines.findIndex((line) => line.startsWith("# "));
   const pageTitle = lines[titleLine].slice(2).trim();
   const version = markdown.match(/^Version:\s*(\S+)/m)?.[1] ?? "5.0.0";
+  const repoVersion = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8")).version;
   const bodyLines = lines.slice(titleLine + 1).filter((line) => !/^Version:\s/.test(line));
   const body = renderBlocks(bodyLines).join("\n");
   const toc = [...body.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)]
@@ -199,17 +202,25 @@ function render() {
   replaceOnce(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${canonical}" />`);
   replaceOnce(/<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${escapeHtml(title)}" />`);
   replaceOnce(/<meta name="twitter:description" content="[^"]*" \/>/, `<meta name="twitter:description" content="${escapeHtml(description)}" />`);
+  const faqPairs = [
+    ["Who needs to run the Aura3D 4.x to 5 migration?", "Any project pinned to @aura3d/engine 4.x. Upgrade every @aura3d/* package together to the same 5.x version, resolve removed deprecated symbols and rebuild."],
+    ["Does Aura3D 5 change the default renderer backend?", "No. WebGL2 remains the default when renderer.backend is omitted. Opt into WebGPU with WebGL2 fallback by setting renderer: { backend: \"auto\" }."],
+    ["How do I check my upgraded 5.x project before shipping?", "Run npm run build followed by npx @aura3d/cli@latest check-deploy --dist dist --browser to catch missing hashed assets, console errors and failed requests."],
+    ["Where do I import createGame in Aura3D 5?", "Import createGame from @aura3d/engine/game. The root @aura3d/engine export throws AuraGameMigrationError pointing to the ./game subpath."],
+  ];
+  const conv = resolveDocsConversion("migration/4-to-5", repoVersion);
+  const articleLd = techArticleNode({
+    headline: title,
+    description,
+    url: canonical,
+    version: repoVersion,
+    dateModified: "2026-12-09",
+    keywords: "Aura3D 5 migration, Aura3D upgrade guide, Aura3D breaking changes",
+  });
+  const faqLd = faqPageNode(canonical, faqPairs);
   replaceOnce(
     /<script type="application\/ld\+json">[^<]*<\/script>/,
-    `<script type="application/ld+json">${JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "TechArticle",
-      headline: title,
-      description,
-      about: { "@type": "SoftwareApplication", name: "Aura3D", applicationCategory: "DeveloperApplication", operatingSystem: "Web", softwareVersion: version },
-      url: canonical,
-      publisher: { "@type": "Organization", name: "Aura3D" }
-    })}</script>`
+    `<script type="application/ld+json">${safeJsonLd(articleLd)}</script>\n<script type="application/ld+json" id="doc-faq-ld">${safeJsonLd(faqLd)}</script>`
   );
   head = head.replace(
     "</head>",
@@ -260,9 +271,17 @@ function render() {
 </section>
 <section class="section-tight">
   <div class="wrap">
+    <h2 id="upgrade-summary" class="h2">How do you upgrade from Aura3D 4.x to 5?</h2>
+    <p class="doc-answer"><strong>Short answer:</strong> Upgrade all <code>@aura3d/*</code> packages together to Aura3D ${escapeHtml(version)}, update any removed 4.x imports such as moving <code>createGame</code> to <code>@aura3d/engine/game</code>, keep WebGL2 as the default or opt into <code>renderer: { backend: "auto" }</code> for WebGPU, and verify with <code>npm run build</code> and <code>check-deploy --dist dist</code>.</p>
     <article class="doc-prose">
 ${body}
     </article>
+    <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+      <div class="faq-list">${faqPairs.map(([q, a]) => `<div class="faq-item"><h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p></div>`).join("")}</div>
+    </section>
+    <div class="doc-cta-band"><div><h2>${escapeHtml(conv.headline)}</h2><p>${escapeHtml(conv.body)}</p></div><div class="hero-cta"><a class="btn" href="${escapeHtml(conv.primary.href)}" data-cta="${escapeHtml(conv.primary.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.primary.label)}</a><a class="btn btn-ghost" href="${escapeHtml(conv.secondary.href)}" data-cta="${escapeHtml(conv.secondary.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.secondary.label)}</a></div></div>
+    <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="${escapeHtml(conv.toolkit.href)}" data-cta="${escapeHtml(conv.toolkit.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.toolkit.label)}</a><a href="${escapeHtml(conv.github.href)}" target="_blank" rel="noopener" data-cta="${escapeHtml(conv.github.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.github.label)}</a><a href="${escapeHtml(conv.enterpriseInquiry.href)}" target="_blank" rel="noopener" data-cta="${escapeHtml(conv.enterpriseInquiry.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.enterpriseInquiry.label)}</a></div></div>
+    <div class="guide-related"><a href="/docs/migrate-from-threejs">Migrate from three.js</a><a href="/docs/webgpu-vs-webgl2">WebGPU vs WebGL2</a><a href="/docs/deployment">Deploy checks</a><a href="/docs/agent-quickstart">Quickstart</a></div>
   </div>
 </section>
 
