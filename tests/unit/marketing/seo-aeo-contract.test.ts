@@ -8,6 +8,8 @@ import {
   resolveDocsConversion,
 } from "../../../marketing/scripts/conversion-config.mjs";
 import { resolveIndexNowConfig } from "../../../marketing/scripts/indexnow-submit.mjs";
+import { wrapHtmlEmailOff } from "../../../marketing/scripts/wrap-email-off.mjs";
+import { WIKIDATA_AURAONE_URL, organizationNode } from "../../../marketing/scripts/seo-entity-graph.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 const MARKETING_DIR = join(REPO_ROOT, "marketing");
@@ -268,5 +270,76 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
     expect(indexNow.keyLocation).toBe(`${ORIGIN}/${indexNow.key}.txt`);
     expect(readFileSync(join(PUBLIC_DIR, "indexnow-key.txt"), "utf8").trim()).toBe(indexNow.key);
     expect(readFileSync(join(PUBLIC_DIR, `${indexNow.key}.txt`), "utf8").trim()).toBe(indexNow.key);
+  });
+
+  it("wraps built HTML cleanly with Cloudflare email_off comments outside <html> without touching DOCTYPE", () => {
+    const sample = "<!doctype html>\n<html lang=\"en\"><head></head><body>support@auraone.ai npx @aura3d/cli@5.8.0</body></html>\n";
+    const wrapped = wrapHtmlEmailOff(sample);
+    expect(wrapped.startsWith("<!doctype html>\n<!--email_off-->\n<html")).toBe(true);
+    expect(wrapped.trimEnd().endsWith("</html>\n<!--/email_off-->")).toBe(true);
+    // Idempotent on second pass
+    expect(wrapHtmlEmailOff(wrapped)).toBe(wrapped);
+
+    const pkg = JSON.parse(readFileSync(join(MARKETING_DIR, "package.json"), "utf8")) as { scripts: Record<string, string> };
+    expect(pkg.scripts.build).toContain("node scripts/wrap-email-off.mjs");
+  });
+
+  it("enforces Round 2 Google Publisher Transparency, Wikidata Q140935081, link hygiene, and CLS dimensions", () => {
+    const org = organizationNode();
+    expect(org.sameAs).toContain(WIKIDATA_AURAONE_URL);
+    expect(org.parentOrganization.sameAs).toContain(WIKIDATA_AURAONE_URL);
+    expect(org.parentOrganization.name).toBe("AuraOne, Inc.");
+    expect(org.parentOrganization.founder.name).toBe("Gurbaksh Chahal");
+    expect(org.parentOrganization.email).toBe("support@auraone.ai");
+
+    // Homepage Organization JSON-LD & footer transparency
+    const homeHtml = readFileSync(join(MARKETING_DIR, "index.html"), "utf8");
+    expect(homeHtml).toContain(WIKIDATA_AURAONE_URL);
+    const homeFooter = homeHtml.match(/<footer\b[\s\S]*?<\/footer>/i)?.[0] ?? "";
+    expect(homeFooter).toContain("AuraOne, Inc.");
+    expect(homeFooter).toContain("San Francisco, CA");
+    expect(homeFooter).toContain("support@auraone.ai");
+
+    // /docs/ editorial transparency masthead + prioritized LCP hero image
+    const docsIndexHtml = readFileSync(join(DOCS_DIR, "index.html"), "utf8");
+    expect(docsIndexHtml).toContain('id="editorial-transparency"');
+    expect(docsIndexHtml).toContain("AuraOne, Inc.");
+    expect(docsIndexHtml).toContain("Gurbaksh Chahal");
+    expect(docsIndexHtml).toContain("San Francisco, CA");
+    expect(docsIndexHtml).toContain("support@auraone.ai");
+    expect(docsIndexHtml).toContain('fetchpriority="high"');
+
+    // Every docs article has Published + Updated <time>, clickable byline, JSON-LD datePublished, bio box & footer
+    for (const file of docFiles) {
+      const html = readFileSync(join(DOCS_DIR, file), "utf8");
+      const footer = html.match(/<footer\b[\s\S]*?<\/footer>/i)?.[0] ?? "";
+      expect(footer, `${file} footer missing AuraOne, Inc.`).toContain("AuraOne, Inc.");
+      expect(footer, `${file} footer missing San Francisco, CA`).toContain("San Francisco, CA");
+      expect(footer, `${file} footer missing support@auraone.ai`).toContain("support@auraone.ai");
+
+      if (file === "index.html") continue;
+      expect(html, `${file} missing Published <time>`).toMatch(/Published\s+<time\b[^>]*datetime="\d{4}-\d{2}-\d{2}"/i);
+      expect(html, `${file} missing Updated <time>`).toMatch(/Updated\s+<time\b[^>]*datetime="\d{4}-\d{2}-\d{2}"/i);
+      expect(html, `${file} missing clickable /docs/#editorial-transparency byline`).toContain('href="/docs/#editorial-transparency"');
+      expect(html, `${file} missing Author & Publisher Bio Box`).toContain("doc-publisher-bio");
+      expect(html, `${file} TechArticle missing datePublished`).toContain('"datePublished"');
+    }
+
+    // Showcase index & game guide footers + zero broken /showcase/ link + explicit dimensions
+    const showcaseIndexHtml = readFileSync(join(REPO_ROOT, "apps/showcase-index/index.html"), "utf8");
+    expect(showcaseIndexHtml).toContain(WIKIDATA_AURAONE_URL);
+    expect(showcaseIndexHtml).toContain("AuraOne, Inc.");
+    expect(showcaseIndexHtml).toContain("San Francisco, CA");
+    expect(showcaseIndexHtml).toContain("support@auraone.ai");
+
+    const emberCourierHtml = readFileSync(join(REPO_ROOT, "apps/ember-courier/index.html"), "utf8");
+    expect(emberCourierHtml).not.toContain('href="/showcase/"');
+    expect(emberCourierHtml).toContain('href="/apps/showcase-index/"');
+
+    const relayHtml = readFileSync(join(REPO_ROOT, "apps/relay-workcell/index.html"), "utf8");
+    expect(relayHtml).toMatch(/<img\b[^>]*class="poster"[^>]*width="1280"[^>]*height="800"/i);
+
+    const notFoundHtml = readFileSync(join(PUBLIC_DIR, "404.html"), "utf8");
+    expect(notFoundHtml).toMatch(/<img\b[^>]*where-the-wind-wanders-port\.webp"[^>]*width="720"[^>]*height="450"/i);
   });
 });

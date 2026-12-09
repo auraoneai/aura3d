@@ -19,6 +19,11 @@ const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).ver
 const inventory = JSON.parse(readFileSync(join(root, "docs/workflows/game-inventory.json"), "utf8"));
 const { pages } = JSON.parse(readFileSync(join(root, "tools/site/guide-pages.json"), "utf8"));
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const formatIsoDate = (iso) => {
+  const [y, m, d] = String(iso).split("-").map(Number);
+  return `${MONTHS[m - 1]} ${d}, ${y}`;
+};
 const esc = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 // Body copy is authored HTML; tokens keep counts and versions sourced (check-game-count.mjs, check-version.mjs).
 const fill = (s) => String(s).replaceAll("{{VERSION}}", version).replaceAll("{{GAME_COUNT}}", String(inventory.liveGameCount));
@@ -132,7 +137,7 @@ function render(page) {
       <h1>${esc(page.h1)}</h1>
       <p class="hero-lede">${fill(page.lede)}</p>
       <div class="hero-cta"><a class="btn btn-primary" href="${esc(conv.heroPrimary.href)}" ${dataAttrs(conv.heroPrimary.cta)}>${esc(conv.heroPrimary.label)}</a><a class="btn btn-ghost" href="/apps/showcase-index/" ${dataAttrs(`${page.slug}-hero-games`)}>Play the games</a></div>
-      <p class="doc-updated">Updated <time datetime="${page.updated}">${page.updatedLabel}</time> · Aura3D ${version}</p>
+      <p class="doc-byline">By <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> (AuraOne, Inc.) · Published <time datetime="${page.published}">${formatIsoDate(page.published)}</time> · Updated <time datetime="${page.updated}">${page.updatedLabel}</time> · Aura3D ${version}</p>
     </div>
     <aside class="doc-hero-panel">
       <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
@@ -152,6 +157,7 @@ ${page.sections.map((s) => `      <h2 id="${s.id}">${esc(s.heading)}</h2>\n     
       <div class="doc-cta-band"><div><h2>${esc(conv.headline)}</h2><p>${esc(conv.body)}</p></div><div class="hero-cta"><a class="btn" href="${esc(conv.primary.href)}" ${dataAttrs(conv.primary.cta)}>${esc(conv.primary.label)}</a><a class="btn btn-ghost" href="${esc(conv.secondary.href)}" ${dataAttrs(conv.secondary.cta)}>${esc(conv.secondary.label)}</a></div></div>
       <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="${esc(conv.toolkit.href)}" ${dataAttrs(conv.toolkit.cta)}>${esc(conv.toolkit.label)}</a><a href="${esc(conv.github.href)}" target="_blank" rel="noopener" ${dataAttrs(conv.github.cta)}>${esc(conv.github.label)}</a><a href="${esc(conv.enterpriseInquiry.href)}" target="_blank" rel="noopener" ${dataAttrs(conv.enterpriseInquiry.cta)}>${esc(conv.enterpriseInquiry.label)}</a></div></div>
       <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul>${page.sources.map(([label, href]) => `<li><a href="${href}">${esc(label)}</a></li>`).join("")}</ul></section>
+      <aside class="doc-publisher-bio" aria-label="Author and publisher"><h2>About the Author &amp; Publisher</h2><p>Written and technically verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (San Francisco, CA), founded by Gurbaksh Chahal. Code samples, CLI commands, and capability statements are tested against the public <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">Aura3D repository</a> and automated release checks. Spot an error or outdated example? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a> or review our <a href="/docs/#editorial-transparency">editorial &amp; corrections standards</a>.</p></aside>
       <div class="guide-related">${related}</div>
     </article>
     <aside class="doc-aside" aria-label="Get started">
@@ -164,7 +170,7 @@ ${page.sections.map((s) => `      <h2 id="${s.id}">${esc(s.heading)}</h2>\n     
   </div>
 </div></section>
 </main>
-<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav></div></footer>
+<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/docs/#editorial-transparency">Editorial Standards</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav><p class="guide-footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p></div></footer>
 <script type="module" src="/marketing/src/main.ts"></script>
 </body>
 </html>

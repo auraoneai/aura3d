@@ -27,7 +27,7 @@ const nav = `<a class="skip" href="#main">Skip to content</a>
   <div class="nav-links"><a href="${gallery}">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
   <a class="start" href="/docs/agent-quickstart">Start building</a>
 </div></nav>`;
-const footer = `<footer class="wrap footer"><a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg" alt="Aura3D" width="104" height="26"></a><a href="${gallery}">Games</a><a href="/docs/">Documentation</a><a href="https://github.com/auraoneai/aura3d">GitHub</a></footer>`;
+const footer = `<footer class="wrap footer"><a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg" alt="Aura3D" width="104" height="26"></a><a href="${gallery}">Games</a><a href="/docs/">Documentation</a><a href="/docs/#editorial-transparency">Editorial Standards</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><p class="footer-meta">Published by <a href="https://auraone.ai" target="_blank" rel="noopener">AuraOne, Inc.</a> · San Francisco, CA · <a href="mailto:support@auraone.ai">support@auraone.ai</a></p></footer>`;
 
 function write(relative, contents) {
   contents = withSocialCard(contents);
@@ -79,9 +79,10 @@ function guide(g) {
   const description = guideDescription(g);
   const faq = guideFaq(g);
   const related = games.filter((o) => o.genre === g.genre && o !== g).slice(0, 3);
-  const record = { "@context": "https://schema.org", "@type": "WebPage", name: title, url, description,
-    image: origin + capture(g) + "@2x.webp", about: { "@type": "VideoGame", name: g.title, url: origin + g.url, genre: catalog.genres[g.genre], gamePlatform: "Web browser", isAccessibleForFree: true } };
-  const faqRecord = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
+  const record = { "@context": "https://schema.org", "@type": "WebPage", "@id": `${url}#webpage`, name: title, url, description,
+    publisher: { "@id": `${origin}/#organization` },
+    image: origin + capture(g) + "@2x.webp", about: { "@type": "VideoGame", "@id": `${origin}${g.url}#game`, name: g.title, url: origin + g.url, genre: catalog.genres[g.genre], gamePlatform: "Web browser", isAccessibleForFree: true } };
+  const faqRecord = { "@context": "https://schema.org", "@type": "FAQPage", "@id": `${url}#faq`, mainEntity: faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   const starter = g.genre === "racing" ? "racing-starter" : "mini-game";
   const starterIntro = g.genre === "racing" ? "Start with a car, a chase camera and a circuit with working checkpoints." : "Start with a playable platformer, keyboard controls and a scoring loop.";
   const code = `npx create-aura3d@${scaffoldVersion} my-game --template ${starter}\ncd my-game\nnpm install\nnpm run dev`;

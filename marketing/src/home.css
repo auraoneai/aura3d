@@ -461,6 +461,8 @@
 .home .site-foot > .wrap { padding-block: 24px; justify-content: space-between; }
 .home .site-foot a { min-width: 44px; color: var(--ink); display: inline-flex; min-height: 44px; align-items: center; }
 .home .site-foot > .wrap > a { font-size: 20px; font-weight: 500; }
+.home .site-foot-meta { flex: 1 0 100%; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.home .site-foot-meta a { min-width: 0; min-height: 0; display: inline; font-size: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 760px) {
   .home .home-hero-grid,.home .studio,.home .feature-story,.home .start-grid { grid-template-columns: minmax(0,1fr); gap: 18px; }
   .home .feature-intro { max-width: 55ch; }

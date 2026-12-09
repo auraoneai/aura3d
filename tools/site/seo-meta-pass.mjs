@@ -63,6 +63,21 @@ function gameImage(previewSlug) {
   return existsSync(join(repoRoot, rel)) ? `${ORIGIN}/previews/showcase-index/${previewSlug}@2x.webp` : BRAND_OG;
 }
 
+const PUBLISHER_ORG = {
+  "@type": "Organization",
+  "@id": `${ORIGIN}/#organization`,
+  name: "Aura3D",
+  url: `${ORIGIN}/`,
+  parentOrganization: {
+    "@type": "Organization",
+    "@id": "https://auraone.ai/#organization",
+    name: "AuraOne, Inc.",
+    url: "https://auraone.ai",
+    sameAs: ["https://auraone.ai", "https://www.wikidata.org/wiki/Q140935081"],
+  },
+  sameAs: ["https://github.com/auraoneai/aura3d", "https://auraone.ai", "https://www.wikidata.org/wiki/Q140935081"],
+};
+
 const gameRoutes = catalog.games.map((g) => ({
   file: `apps/${g.appFolder}/index.html`,
   url: g.url,
@@ -71,6 +86,7 @@ const gameRoutes = catalog.games.map((g) => ({
   ld: {
     "@context": "https://schema.org",
     "@type": "VideoGame",
+    "@id": `${ORIGIN}${g.url}#game`,
     name: g.title,
     url: `${ORIGIN}${g.url}`,
     description: metaDescription(g.text),
@@ -80,7 +96,7 @@ const gameRoutes = catalog.games.map((g) => ({
     inLanguage: "en",
     isAccessibleForFree: true,
     image: gameImage(g.previewSlug),
-    publisher: { "@type": "Organization", name: "Aura3D", url: ORIGIN },
+    publisher: PUBLISHER_ORG,
   },
   image: gameImage(g.previewSlug),
   fallbackDescription: g.text,
@@ -101,11 +117,12 @@ const EXTRA_ROUTES = [
     ld: {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
+      "@id": `${ORIGIN}/apps/showcase-index/#webpage`,
       name: "Browser games built with Aura3D",
       url: `${ORIGIN}/apps/showcase-index/`,
       description: `Play ${catalog.games.length} browser games built with Aura3D. Explore five genres, inspect the source behind each game, and build your own with a TypeScript starter.`,
       inLanguage: "en",
-      publisher: { "@type": "Organization", name: "Aura3D", url: ORIGIN },
+      publisher: PUBLISHER_ORG,
       mainEntity: { "@type": "ItemList", numberOfItems: catalog.games.length, itemListElement: showcaseIndexGames.map((g, i) => ({ "@type": "ListItem", position: i + 1, item: g })) },
     },
     image: gameImage("top-tennis"),
@@ -117,13 +134,14 @@ const EXTRA_ROUTES = [
     ld: {
       "@context": "https://schema.org",
       "@type": "WebApplication",
+      "@id": `${ORIGIN}/apps/${slug}/#app`,
       name: title,
       url: `${ORIGIN}/apps/${slug}/`,
       applicationCategory: "MultimediaApplication",
       operatingSystem: "Web",
       inLanguage: "en",
       isAccessibleForFree: true,
-      publisher: { "@type": "Organization", name: "Aura3D", url: ORIGIN },
+      publisher: PUBLISHER_ORG,
     },
     image: `${ORIGIN}/previews/showcase/${slug}.png`,
     fallbackDescription: description,
