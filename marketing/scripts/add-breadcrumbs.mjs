@@ -52,6 +52,7 @@ for (const file of htmlFiles(dist)) {
   const ld = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
+    "@id": `${canonical}#breadcrumb`,
     itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: item.url })),
   };
   const tag = `<script type="application/ld+json" id="${MARK}">${JSON.stringify(ld).replaceAll("<", "\\u003c")}</script>`;

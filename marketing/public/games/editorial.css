@@ -70,6 +70,8 @@ pre { padding: 18px; margin: 18px 0 12px; overflow: auto; background: var(--stag
 code { font: 14px/1.65 "TT Commons Pro Mono", ui-monospace, monospace; }
 .footer { border-top: 1px solid var(--line); margin-top: 72px; padding-block: 24px 40px; font-size: 14px; }
 .footer .brand { margin-right: auto; }
+.footer-meta { flex: 1 0 100%; margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.footer-meta a { color: var(--ink); }
 /* Guide body: answer + facts, illustrated loop, FAQ and related games. */
 .guide-about { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: clamp(24px,6vw,80px); align-items: start; padding: 40px 0; border-top: 1px solid var(--line); }
 .guide-about h2, .guide-faq h2, .guide-related-games h2 { font-size: clamp(24px,2.5vw,34px); }

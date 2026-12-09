@@ -171,6 +171,10 @@ async function run() {
     marketingWithQuestionH2: 0,
     docsWithConversionCta: 0,
     docsWithToolkitStrip: 0,
+    docsWithEditorialTransparency: 0,
+    contentFootersTransparent: 0,
+    contentFootersTotal: 0,
+    cfEmailObfuscationHits: 0,
     nonHomeWithBreadcrumb: 0,
     nonHomeTotal: 0,
     jsonLdParseErrors: 0,
@@ -197,6 +201,10 @@ async function run() {
     }
 
     const html = res.text;
+    if (/\/cdn-cgi\/l\/email-protection|data-cfemail|\[email(?:&#160;|\s)+protected\]/i.test(html)) {
+      counters.cfEmailObfuscationHits += 1;
+      routeFails.push("Cloudflare email obfuscation detected in served HTML");
+    }
     const robotsMeta = extractMeta(html, "name", "robots");
     const xRobots = res.headers["x-robots-tag"] ?? "";
     if (/noindex/i.test(robotsMeta) || /noindex/i.test(xRobots)) {
@@ -294,6 +302,11 @@ async function run() {
         if (parsed["@type"] === "FAQPage" && Array.isArray(parsed.mainEntity)) {
           faqLdQuestions = parsed.mainEntity.map((q) => decode(q.name ?? ""));
         }
+        if (raw.includes('"@type":"Organization"') || raw.includes('"@type": "Organization"')) {
+          if (!raw.includes("https://www.wikidata.org/wiki/Q140935081")) {
+            routeFails.push("Organization JSON-LD missing Wikidata Q140935081 in sameAs");
+          }
+        }
       } catch (err) {
         counters.jsonLdParseErrors += 1;
         routeFails.push(`JSON-LD parse error: ${err.message}`);
@@ -336,6 +349,22 @@ async function run() {
       if (pathname === "/docs/") {
         if (!allTypes.includes("CollectionPage")) routeFails.push("/docs/ missing CollectionPage schema");
         if (!html.includes('"ItemList"')) routeFails.push("/docs/ missing ItemList schema");
+        if (!html.includes('id="editorial-transparency"')) routeFails.push("/docs/ missing #editorial-transparency masthead");
+        if (!html.includes("AuraOne, Inc.") || !html.includes("Gurbaksh Chahal") || !html.includes("San Francisco, CA") || !html.includes("support@auraone.ai")) {
+          routeFails.push("/docs/ editorial transparency section missing required publisher details");
+        } else {
+          counters.docsWithEditorialTransparency += 1;
+        }
+      } else {
+        const hasPubTime = /Published\s+<time\b[^>]*datetime="\d{4}-\d{2}-\d{2}"/i.test(html);
+        const hasUpdTime = /Updated\s+<time\b[^>]*datetime="\d{4}-\d{2}-\d{2}"/i.test(html);
+        const hasByline = /href="\/docs\/#editorial-transparency"/i.test(html);
+        const hasBioBox = html.includes("doc-publisher-bio") && html.includes("AuraOne, Inc.") && html.includes("San Francisco, CA") && html.includes("support@auraone.ai");
+        if (!hasPubTime || !hasUpdTime || !hasByline || !hasBioBox) {
+          routeFails.push(`docs article missing publisher transparency (pub=${hasPubTime}, upd=${hasUpdTime}, byline=${hasByline}, bio=${hasBioBox})`);
+        } else {
+          counters.docsWithEditorialTransparency += 1;
+        }
       }
 
       if (allTypes.includes("FAQPage") && faqLdQuestions && faqLdQuestions.length >= 4) {
@@ -360,6 +389,17 @@ async function run() {
         counters.docsWithToolkitStrip += 1;
       } else {
         routeFails.push("docs page missing mid-funnel .doc-toolkit-strip");
+      }
+    }
+
+    const isContentFooterRoute = isMarketing || pathname === "/apps/showcase-index/" || pathname.startsWith("/games/");
+    if (isContentFooterRoute) {
+      counters.contentFootersTotal += 1;
+      const footerMatch = html.match(/<footer\b[\s\S]*?<\/footer>/i)?.[0] ?? "";
+      if (footerMatch.includes("AuraOne, Inc.") && footerMatch.includes("San Francisco, CA") && footerMatch.includes("support@auraone.ai")) {
+        counters.contentFootersTransparent += 1;
+      } else {
+        routeFails.push("content footer missing AuraOne, Inc. / San Francisco, CA / support@auraone.ai");
       }
     }
 
@@ -409,7 +449,8 @@ async function run() {
   console.log(`SEO + AEO served-HTML audit against ${TARGET_ORIGIN}`);
   console.log(`  Routes audited: ${counters.totalRoutes} (${counters.http200Count}/${counters.totalRoutes} HTTP 200, ${counters.noindexCount} noindex)`);
   console.log(`  Marketing pages: ${counters.marketingRoutes} (answer-first: ${counters.marketingWithAnswerFirst}/${counters.marketingRoutes}, question-H2: ${counters.marketingWithQuestionH2}/${counters.marketingRoutes})`);
-  console.log(`  Docs pages: ${counters.docsRoutes} (FAQPage 1:1: ${counters.docsWithFaq}/${counters.docsRoutes}, unified #org: ${counters.docsWithUnifiedOrg}/${counters.docsRoutes}, attributed CTA: ${counters.docsWithConversionCta}/${counters.docsRoutes}, toolkit strip: ${counters.docsWithToolkitStrip}/${counters.docsRoutes})`);
+  console.log(`  Docs pages: ${counters.docsRoutes} (FAQPage 1:1: ${counters.docsWithFaq}/${counters.docsRoutes}, unified #org: ${counters.docsWithUnifiedOrg}/${counters.docsRoutes}, attributed CTA: ${counters.docsWithConversionCta}/${counters.docsRoutes}, toolkit strip: ${counters.docsWithToolkitStrip}/${counters.docsRoutes}, transparency: ${counters.docsWithEditorialTransparency}/${counters.docsRoutes})`);
+  console.log(`  Footers & CF protection: ${counters.contentFootersTransparent}/${counters.contentFootersTotal} content footers transparent, ${counters.cfEmailObfuscationHits} CF email obfuscation hits`);
   console.log(`  Breadcrumbs: ${counters.nonHomeWithBreadcrumb}/${counters.nonHomeTotal} non-home routes`);
   console.log(`  Discovery: sitemap ${uniqueLastmods} varied lastmod dates, llms-full.txt ${Math.round(llmsFullBytes / 1024)} KB, ${ogImagesChecked} OG images HTTP 200`);
   console.log(`  Warnings (out-of-scope apps/*): ${warnings.length}`);
