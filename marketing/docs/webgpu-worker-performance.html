@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Browser 3D Performance: Workers &amp; 120 Hz Motion</title>
+<meta name="description" content="Keep browser 3D smooth on 120 Hz and mobile GPUs: OffscreenCanvas worker rendering, RuntimeQualityGovernor, 120 Hz interpolation and black-frame recovery." />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<link rel="canonical" href="https://aura3d.auraone.ai/docs/webgpu-worker-performance" />
+<meta property="og:site_name" content="Aura3D" />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Browser 3D Performance: Workers &amp; 120 Hz Motion" />
+<meta property="og:description" content="Keep browser 3D smooth on 120 Hz and mobile GPUs: OffscreenCanvas worker rendering, RuntimeQualityGovernor, 120 Hz interpolation and black-frame recovery." />
+<meta property="og:url" content="https://aura3d.auraone.ai/docs/webgpu-worker-performance" />
+<meta property="article:modified_time" content="2026-12-09" />
+
+<meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/webgpu-worker-performance.jpg?v=279369150514" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Workers, adaptive quality &amp;amp; 120 Hz — Aura3D documentation featuring a frame from Thermal Drift." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/webgpu-worker-performance.jpg?v=279369150514" /><meta name="twitter:image:alt" content="Workers, adaptive quality &amp;amp; 120 Hz — Aura3D documentation featuring a frame from Thermal Drift." /><meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Browser 3D Performance: Workers &amp; 120 Hz Motion" />
+<meta name="twitter:description" content="Keep browser 3D smooth on 120 Hz and mobile GPUs: OffscreenCanvas worker rendering, RuntimeQualityGovernor, 120 Hz interpolation and black-frame recovery." />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
+<link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
+<meta name="theme-color" content="#fbfbf8" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/webgpu-worker-performance#article","headline":"Browser 3D Performance: Workers & 120 Hz Motion","description":"Keep browser 3D smooth on 120 Hz and mobile GPUs: OffscreenCanvas worker rendering, RuntimeQualityGovernor, 120 Hz interpolation and black-frame recovery.","url":"https://aura3d.auraone.ai/docs/webgpu-worker-performance","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/webgpu-worker-performance#webpage","url":"https://aura3d.auraone.ai/docs/webgpu-worker-performance","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"datePublished":"2026-12-09","dateModified":"2026-12-09","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.8.0"},"keywords":"OffscreenCanvas 3D worker, browser 3D performance optimization, 120Hz fixed timestep interpolation, RuntimeQualityGovernor WebGPU, WebGL context loss recovery","citation":["https://github.com/auraoneai/aura3d/blob/main/docs/api/quality-governor.md","https://github.com/auraoneai/aura3d/blob/main/docs/api/motion-presenter.md","https://github.com/auraoneai/aura3d/blob/main/docs/api/worker-renderer.md","https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas"],"image":"https://aura3d.auraone.ai/previews/docs/webgpu-worker-performance.jpg?v=279369150514"}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/webgpu-worker-performance#faq","mainEntity":[{"@type":"Question","name":"Can I try worker rendering on a live Aura3D game right now?","acceptedAnswer":{"@type":"Answer","text":"Yes. Append ?worker=1 to any live game URL in /apps/showcase-index/ to render off the main thread in supported browsers."}},{"@type":"Question","name":"Does RuntimeQualityGovernor remount the WebGL or WebGPU context when stepping down?","acceptedAnswer":{"@type":"Answer","text":"No. It adjusts pixel ratio, render scale, shadow cascades, particle scale and LOD bias live without remounting the canvas."}},{"@type":"Question","name":"Why does a 60 Hz browser game look choppy on MacBook Pro or iPhone Pro displays?","acceptedAnswer":{"@type":"Answer","text":"120 Hz displays refresh twice per 60 Hz simulation tick, duplicating every second frame unless you interpolate drawn poses using loop.alpha and createFixedStepPresenter."}},{"@type":"Question","name":"How do I check which render path and backend my scene actually used?","acceptedAnswer":{"@type":"Answer","text":"Inspect app.diagnostics() at runtime (renderPath, backend, drawCalls, fps, warnings) or add ?diag=1 with installSafetyNet."}},{"@type":"Question","name":"Does Aura3D handle WebGL context loss automatically?","acceptedAnswer":{"@type":"Answer","text":"Aura3D surfaces CONTEXT_LOST cleanly, pauses/remounts safely when wired, and installSafetyNet adds black-frame detection and recovery."}}]}</script>
+<link rel="stylesheet" href="/marketing/src/styles.css" />
+<link rel="stylesheet" href="/marketing/src/docs.css" />
+</head>
+<body class="guide-page">
+<a class="guide-skip" href="#guide-content">Skip to content</a>
+<nav class="guide-nav" aria-label="Main navigation">
+  <div class="wrap guide-nav-inner">
+    <a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a>
+    <div class="guide-links"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
+    <a class="guide-start" href="/docs/agent-quickstart" data-cta="nav-start">Get started</a>
+  </div>
+</nav>
+<main id="guide-content">
+<header class="doc-hero">
+  <div class="wrap doc-hero-grid">
+    <div>
+      <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
+      <h1>Workers, adaptive quality &amp; 120 Hz</h1>
+      <p class="hero-lede">Smooth browser 3D is a systems problem: keep rendering off the main thread, interpolate 60 Hz simulations for 120 Hz screens, scale quality automatically and self-heal GPU faults.</p>
+      <div class="hero-cta"><a class="btn btn-primary" href="/apps/showcase-index/?source=docs&amp;from=docs%3Awebgpu-worker-performance&amp;originRoute=%2Fdocs%2Fwebgpu-worker-performance&amp;originCta=hero-primary&amp;product=performance&amp;intent=optimize-runtime" data-cta="webgpu-worker-performance-hero-primary" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Explore live WebGPU games</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="webgpu-worker-performance-hero-games" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Play the games</a></div>
+      <p class="doc-updated">Updated <time datetime="2026-12-09">December 9, 2026</time> · Aura3D 5.8.0</p>
+    </div>
+    <aside class="doc-hero-panel">
+      <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@5.8.0 perf-scene --template large-scene
+cd perf-scene &amp;&amp; npm install &amp;&amp; npm run dev</code><!--/email_off--></pre>
+    </aside>
+  </div>
+</header>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<section class="section-tight"><div class="wrap">
+  <p class="doc-answer"><strong>Short answer:</strong> Aura3D ships four runtime performance systems inside <code>@aura3d/engine</code>: opt-in OffscreenCanvas worker rendering (<code>@aura3d/engine/worker</code>), a five-rung <code>RuntimeQualityGovernor</code> on by default, <code>createFixedStepPresenter</code> to eliminate 50% stalled frames on 120 and 144 Hz displays, and <code>installSafetyNet</code> to detect and recover from blank frames and context loss.</p>
+  <aside class="doc-takeaways" aria-labelledby="takeaways-title"><h2 id="takeaways-title">Key takeaways</h2><ul><li>Opt into off-main-thread rendering with <code>worker: { createWorker: createWorkerRendererWorker, fallback: "main-thread" }</code> — every live showcase game supports <code>?worker=1</code>.</li><li><code>RuntimeQualityGovernor</code> runs automatically on <code>quality: "auto"</code>, stepping resolution, shadows, particles and LOD across 5 rungs while respecting 30 Hz iOS Low Power Mode.</li><li><code>createFixedStepPresenter</code> blends between the last two 60 Hz steps, dropping 120 Hz unchanged frames from 50% to 0% without altering deterministic replays.</li><li>Use <code>instances.*</code> with <code>setInstanceTransforms</code> for dense crowds or foliage (10,000-instance forest proven on software WebGL2) and <code>installSafetyNet</code> instead of disabling post-processing globally.</li></ul></aside>
+  <div class="doc-article">
+    <article class="doc-body">
+      <h2 id="how-does-worker-rendering-work">How do you move 3D rendering into a Web Worker?</h2>
+      <p>Moving WebGPU/WebGL2 draw submission onto an <code>OffscreenCanvas</code> worker keeps DOM UI, audio and input responsive during heavy frame spikes. Pass <code>createWorkerRendererWorker</code> from <code>@aura3d/engine/worker</code> with a <code>main-thread</code> fallback:</p>
+      <pre class="code" tabindex="0"><code>import { createAuraApp, scene } from &quot;@aura3d/engine&quot;;
+import { createWorkerRendererWorker } from &quot;@aura3d/engine/worker&quot;;
+
+createAuraApp(&quot;#app&quot;, {
+  scene: myScene,
+  renderer: { backend: &quot;auto&quot;, targetFrameRate: 60 },
+  worker: {
+    createWorker: createWorkerRendererWorker,
+    fallback: &quot;main-thread&quot;
+  }
+});</code></pre>
+      <p>Your main-thread code keeps <code>app.nodes</code>, frame callbacks and picking; unsupported worker operations throw a typed <code>AuraWorkerError</code> and <code>diagnostics().fps</code> tracks worker frames. Keep physics and DOM-label-heavy scenes on the main thread.</p>
+      <h2 id="how-does-the-quality-governor-step">How does RuntimeQualityGovernor adapt to slower GPUs?</h2>
+      <p>When <code>quality</code> is unset or <code>"auto"</code>, <code>RuntimeQualityGovernor</code> monitors frame times after a 45-frame / 1-second warmup (ignoring background-tab gaps &gt; 100 ms and shader compile spikes) and adjusts rendering without remounting the canvas:</p>
+      <div class="doc-table-wrap"><table class="doc-table" aria-label="RuntimeQualityGovernor five-rung adaptive ladder (default 16.67 ms / 60 fps budget)"><thead><tr><th scope="col">Rung</th><th scope="col">Pixel-ratio cap</th><th scope="col">Render scale</th><th scope="col">Max post tier</th><th scope="col">Shadow cascades &amp; map</th><th scope="col">Particle scale</th></tr></thead><tbody><tr><th scope="row">0</th><td>Mount tier cap</td><td>1.00</td><td><code>ultra</code></td><td>4 cascades · 4096</td><td>1.00</td></tr><tr><th scope="row">1</th><td>1.50</td><td>0.90</td><td><code>high</code></td><td>3 cascades · 2048</td><td>0.90</td></tr><tr><th scope="row">2</th><td>1.25</td><td>0.85</td><td><code>medium</code></td><td>2 cascades · 1024</td><td>0.75</td></tr><tr><th scope="row">3</th><td>1.00</td><td>0.75</td><td><code>low</code></td><td>1 cascade · 1024</td><td>0.60</td></tr><tr><th scope="row">4</th><td>1.00</td><td>0.67</td><td><code>low</code></td><td>1 cascade · 512</td><td>0.50</td></tr></tbody></table></div>
+      <p>The governor detects 30 Hz VSync locks (such as iOS Low Power Mode) and holds the current rung instead of degrading resolution unnecessarily. It trades resolution and effects for frame time; it never promises a specific FPS on unknown hardware.</p>
+      <div class="doc-mid-cta"><p>Need to understand WebGPU vs WebGL2 browser reach before tuning?</p><a href="/docs/webgpu-vs-webgl2" data-cta="perf-mid-webgpu">Compare WebGPU vs WebGL2</a></div>
+      <h2 id="how-to-fix-120hz-stutter">How do you eliminate 120 Hz and 144 Hz stutter in a 60 Hz game?</h2>
+      <p>A fixed 60 Hz simulation displayed on a 120 Hz ProMotion or gaming monitor draws the exact same pose on every second frame — 50% stalled frames — unless you interpolate the presented state by <code>loop.alpha</code>. <code>createFixedStepPresenter</code> and <code>createRecordBlend</code> interpolate positions and shortest-arc angles between the last two steps while keeping deterministic replays untouched:</p>
+      <pre class="code" tabindex="0"><code>import { createFixedStepLoop } from &quot;@aura3d/engine&quot;;
+import { createFixedStepPresenter, createRecordBlend } from &quot;@aura3d/engine/game&quot;;
+
+const presenter = createFixedStepPresenter({
+  snapshot: () =&gt; ({ x: sim.x, z: sim.z, yaw: sim.yaw }),
+  blend: createRecordBlend({ angleKeys: [&quot;yaw&quot;], snapDistance: 12, position: (p) =&gt; [p.x, p.z] })
+});
+
+const loop = createFixedStepLoop({
+  step: (dt) =&gt; { sim.step(dt); presenter.afterStep(); },
+  render: () =&gt; draw(presenter.present(loop, true))
+});</code></pre>
+      <p>Test smoothness directly in unit tests at 60, 120 and 144 Hz with <code>runMotionGate</code>.</p>
+      <h2 id="how-to-prevent-blank-screens-and-draw-bloat">How do you batch draw calls and protect against blank screens?</h2>
+      <figure class="doc-figure"><svg viewBox="0 0 738 106" role="img" aria-label="Four runtime safeguards that keep production 3D sessions alive."><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="16" width="166" height="74" rx="10"/><path d="M170 53h18m-6-6 6 6-6 6"/><text x="84" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Instancing</text><text x="84" y="70" text-anchor="middle" class="t2" stroke="none">instances.* + LOD</text><rect x="191" y="16" width="166" height="74" rx="10"/><path d="M360 53h18m-6-6 6 6-6 6"/><text x="274" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Direct path</text><text x="274" y="70" text-anchor="middle" class="t2" stroke="none">1-pass simple scenes</text><rect x="381" y="16" width="166" height="74" rx="10"/><path d="M550 53h18m-6-6 6 6-6 6"/><text x="464" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Governor</text><text x="464" y="70" text-anchor="middle" class="t2" stroke="none">5-rung live scaling</text><rect x="571" y="16" width="166" height="74" rx="10"/><text x="654" y="48" text-anchor="middle" class="t1" stroke="none" fill="currentColor">Safety net</text><text x="654" y="70" text-anchor="middle" class="t2" stroke="none">black-frame self-heal</text></g></svg><figcaption>Four runtime safeguards that keep production 3D sessions alive.</figcaption></figure>
+      <ul><li><strong>Declarative instancing:</strong> use <code>instances.*</code> and <code>setInstanceTransforms(typedArray)</code> for repeated geometry; dense shadow-casting primitive instances (&ge; 1,024) automatically use a coarser shadow stand-in.</li><li><strong>Direct single-pass optimization:</strong> on <code>quality: "auto"</code>, plain scenes without post-processing, output overrides or transmission take a cheaper single-pass direct path; pass <code>quality: "production"</code> if you add effects dynamically later to avoid a remount.</li><li><strong>Blank-screen recovery:</strong> mount <code>installSafetyNet</code> from <code>@aura3d/debug</code> (and <code>?diag=1</code>) rather than disabling post-processing for every user.</li></ul>
+      <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+        <div class="faq-list"><div class="faq-item"><h3>Can I try worker rendering on a live Aura3D game right now?</h3><p>Yes. Append ?worker=1 to any live game URL in /apps/showcase-index/ to render off the main thread in supported browsers.</p></div><div class="faq-item"><h3>Does RuntimeQualityGovernor remount the WebGL or WebGPU context when stepping down?</h3><p>No. It adjusts pixel ratio, render scale, shadow cascades, particle scale and LOD bias live without remounting the canvas.</p></div><div class="faq-item"><h3>Why does a 60 Hz browser game look choppy on MacBook Pro or iPhone Pro displays?</h3><p>120 Hz displays refresh twice per 60 Hz simulation tick, duplicating every second frame unless you interpolate drawn poses using loop.alpha and createFixedStepPresenter.</p></div><div class="faq-item"><h3>How do I check which render path and backend my scene actually used?</h3><p>Inspect app.diagnostics() at runtime (renderPath, backend, drawCalls, fps, warnings) or add ?diag=1 with installSafetyNet.</p></div><div class="faq-item"><h3>Does Aura3D handle WebGL context loss automatically?</h3><p>Aura3D surfaces CONTEXT_LOST cleanly, pauses/remounts safely when wired, and installSafetyNet adds black-frame detection and recovery.</p></div></div>
+      </section>
+      <div class="doc-cta-band"><div><h2>Run WebGPU first with automatic WebGL2 fallback and workers.</h2><p>Move rendering to an OffscreenCanvas worker, smooth 120 Hz motion with createFixedStepPresenter and govern frame budgets automatically.</p></div><div class="hero-cta"><a class="btn" href="/apps/showcase-index/?source=docs&amp;from=docs%3Awebgpu-worker-performance&amp;originRoute=%2Fdocs%2Fwebgpu-worker-performance&amp;originCta=after-faq-primary&amp;product=performance&amp;intent=optimize-runtime" data-cta="webgpu-worker-performance-after-faq-primary" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Explore live WebGPU games</a><a class="btn btn-ghost" href="/docs/agent-quickstart?source=docs&amp;from=docs%3Awebgpu-worker-performance&amp;originRoute=%2Fdocs%2Fwebgpu-worker-performance&amp;originCta=after-faq-secondary&amp;product=performance&amp;intent=optimize-runtime" data-cta="webgpu-worker-performance-after-faq-secondary" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Open the quickstart</a></div></div>
+      <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="/docs/webgpu-vs-webgl2?source=docs&amp;from=docs%3Awebgpu-worker-performance&amp;originRoute=%2Fdocs%2Fwebgpu-worker-performance&amp;originCta=toolkit-secondary&amp;product=performance&amp;intent=optimize-runtime" data-cta="webgpu-worker-performance-toolkit" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Inspect WebGPU vs WebGL2 support</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs%3Awebgpu-worker-performance&amp;originRoute=%2Fdocs%2Fwebgpu-worker-performance&amp;originCta=github-star&amp;product=performance&amp;intent=optimize-runtime" target="_blank" rel="noopener" data-cta="webgpu-worker-performance-github" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Star or ask on GitHub</a><a href="https://github.com/auraoneai/aura3d/discussions?source=docs&amp;from=docs%3Awebgpu-worker-performance&amp;originRoute=%2Fdocs%2Fwebgpu-worker-performance&amp;originCta=enterprise-inquiry&amp;product=performance&amp;intent=optimize-runtime" target="_blank" rel="noopener" data-cta="webgpu-worker-performance-enterprise" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Enterprise &amp; custom support</a></div></div>
+      <section class="doc-sources" aria-labelledby="sources-title"><h2 id="sources-title">Sources</h2><ul><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/api/quality-governor.md">Aura3D: RuntimeQualityGovernor reference</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/api/motion-presenter.md">Aura3D: 120 &amp; 144 Hz motion presenter</a></li><li><a href="https://github.com/auraoneai/aura3d/blob/main/docs/api/worker-renderer.md">Aura3D: Worker renderer architecture</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/OffscreenCanvas">MDN: OffscreenCanvas</a></li></ul></section>
+      <div class="guide-related"><a href="/docs/webgpu-vs-webgl2">WebGPU vs WebGL2</a><a href="/docs/browser-3d-game-architecture">Browser 3D game architecture</a><a href="/docs/browser-3d-physics-rapier">Browser 3D physics with Rapier</a><a href="/docs/deployment">Deploy a browser 3D app</a></div>
+    </article>
+    <aside class="doc-aside" aria-label="Get started">
+      <h2>Try Aura3D</h2>
+      <p>Combine worker rendering, adaptive rungs and render interpolation in one TypeScript stack.</p>
+      <pre><code>npx create-aura3d@5.8.0 perf-scene --template large-scene
+cd perf-scene &amp;&amp; npm install &amp;&amp; npm run dev</code></pre>
+      <a class="btn btn-primary" href="/apps/showcase-index/?source=docs&amp;from=docs%3Awebgpu-worker-performance&amp;originRoute=%2Fdocs%2Fwebgpu-worker-performance&amp;originCta=sidebar-primary&amp;product=performance&amp;intent=optimize-runtime" data-cta="webgpu-worker-performance-sidebar-primary" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Explore live WebGPU games</a>
+      <a class="btn btn-ghost" href="/docs/webgpu-vs-webgl2?source=docs&amp;from=docs%3Awebgpu-worker-performance&amp;originRoute=%2Fdocs%2Fwebgpu-worker-performance&amp;originCta=toolkit-secondary&amp;product=performance&amp;intent=optimize-runtime" data-cta="webgpu-worker-performance-sidebar-toolkit" data-product="performance" data-intent="optimize-runtime" data-from="docs:webgpu-worker-performance">Inspect WebGPU vs WebGL2 support</a>
+    </aside>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav></div></footer>
+<script type="module" src="/marketing/src/main.ts"></script>
+</body>
+</html>

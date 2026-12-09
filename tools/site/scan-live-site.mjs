@@ -35,6 +35,8 @@ for (const url of urls) {
     continue;
   }
   total += 1;
+  // docs/migration/* is exempt from the stale-version rules by definition (matches marketing/scripts/check-site.mjs).
+  if (new URL(url).pathname.startsWith("/docs/migration/")) continue;
   const kind = url.endsWith(".txt") ? "text" : "html";
   const violations = scanText(body, { kind, canonical, deprecatedNames });
   if (violations.length > 0) {

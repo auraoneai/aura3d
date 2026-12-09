@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generate discovery files from the same docs, game catalog and editorial pages that ship.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +14,9 @@ const ORIGIN = (process.env.AURA3D_SITE_URL ?? "https://aura3d.auraone.ai").repl
 const CHECK = process.argv.includes("--check");
 
 const AI_CRAWLERS = [
+  "Googlebot",
+  "Bingbot",
+  "Applebot",
   "GPTBot",
   "OAI-SearchBot",
   "ChatGPT-User",
@@ -32,7 +35,6 @@ const AI_CRAWLERS = [
   "cohere-ai",
   "CCBot",
   "Bytespider",
-  "Bingbot",
   "Diffbot",
   "DuckAssistBot",
   "ImagesiftBot",
@@ -84,14 +86,29 @@ if (CHECK) {
   const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   const expected = Object.keys(MANIFEST).map((route) => ORIGIN + route);
   if (JSON.stringify(listed.sort()) !== JSON.stringify(expected.sort())) fail("built sitemap differs from public routes");
+  const lastmodCount = (sitemap.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g) ?? []).length;
+  if (lastmodCount !== expected.length) fail(`sitemap missing <lastmod> on ${expected.length - lastmodCount} route(s)`);
   const llms = readFileSync(join(dist, "llms-full.txt"), "utf8");
+  const llmsShort = readFileSync(join(dist, "llms.txt"), "utf8");
+  if (Buffer.byteLength(llms, "utf8") >= 600 * 1024) fail(`llms-full.txt exceeds 600KB budget (${Buffer.byteLength(llms, "utf8")} bytes)`);
+  for (const wellKnown of [".well-known/llms.txt", ".well-known/llms-full.txt"]) {
+    const wkPath = join(dist, wellKnown);
+    if (!existsSync(wkPath)) fail(`missing built ${wellKnown}`);
+    const expectedBody = wellKnown.endsWith("llms-full.txt") ? llms : llmsShort;
+    if (readFileSync(wkPath, "utf8") !== expectedBody) fail(`built ${wellKnown} drifted from root copy`);
+  }
+  const indexNowPath = join(dist, "indexnow-key.txt");
+  if (!existsSync(indexNowPath)) fail("missing built indexnow-key.txt");
+  const key = readFileSync(indexNowPath, "utf8").trim();
+  const namedKeyPath = join(dist, `${key}.txt`);
+  if (!existsSync(namedKeyPath) || readFileSync(namedKeyPath, "utf8").trim() !== key) fail(`IndexNow key file ${key}.txt missing or mismatched`);
   for (const route of Object.keys(MANIFEST)) {
     if (!existsSync(builtPath(route))) fail(`missing built page: ${route}`);
     if (!llms.includes(`](${ORIGIN}${route})`)) fail(`llms-full.txt omits ${route}`);
     const html = readFileSync(builtPath(route), "utf8");
     if (!html.includes(`rel="canonical" href="${ORIGIN}${route}"`)) fail(`incorrect built canonical: ${route}`);
   }
-  console.log(`gen-seo --check: OK — ${expected.length} built pages, canonical URLs, sitemap entries and full guide links.`);
+  console.log(`gen-seo --check: OK — ${expected.length} built pages, canonical URLs, sitemap entries, .well-known/llms*.txt, IndexNow keys and full guide links.`);
   process.exit(0);
 }
 
@@ -102,8 +119,9 @@ function gitLastmod(repoRelativeFile) {
     cwd: repoRoot,
     encoding: "utf8",
   }).trim();
-  // New pages have no verifiable last-modified date until they enter history.
-  return iso;
+  if (iso) return iso;
+  // Uncommitted/new files use their truthful filesystem mtime until committed into git history.
+  return statSync(join(repoRoot, repoRelativeFile)).mtime.toISOString();
 }
 
 const maxIso = (a, b) => (a >= b ? a : b);
@@ -222,6 +240,8 @@ const outputs = [
   [join(marketingDir, "sitemap.xml"), sitemap],
   [llmsPath, llms],
   [llmsFullPath, llmsFull],
+  [join(marketingDir, "public", ".well-known", "llms.txt"), llms],
+  [join(marketingDir, "public", ".well-known", "llms-full.txt"), llmsFull],
   [join(repoRoot, "robots.txt"), robots],
   [join(repoRoot, "sitemap.xml"), sitemap],
   [join(repoRoot, "public", "sitemap.xml"), sitemap],
@@ -231,7 +251,10 @@ const outputs = [
   [join(repoRoot, "public", "llms-full.txt"), llmsFull],
   [join(repoRoot, "public", "robots.txt"), robots],
 ];
-for (const [path, body] of outputs) writeFileSync(path, body, "utf8");
+for (const [path, body] of outputs) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, body, "utf8");
+}
 
 console.log(`gen-seo: wrote ${outputs.length} files (${Object.keys(MANIFEST).length} routes, lastmod max ${LASTMOD_MAX.slice(0, 10)}):`);
 for (const [path] of outputs) console.log(`  ${path.replace(repoRoot + "/", "")}`);

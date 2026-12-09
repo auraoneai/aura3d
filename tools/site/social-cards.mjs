@@ -15,6 +15,16 @@ const docFrames = {
   deployment: "roadster-rush@2x", evidence: "heatsink@2x", index: "ember-courier",
   "webgpu-vs-webgl2": "heatsink@2x", "choose-a-browser-game-engine": "top-tennis@2x", "build-a-browser-game-with-ai": "pips-big-leap@2x",
   "migration/4-to-5": "relay-workcell", "prompt-recipes": "ember-courier", templates: "serpentine-sky-run-port@2x",
+  "migrate-from-threejs": "vesper-gt",
+  "react-3d-without-threejs": "relay-workcell",
+  "gltf-glb-asset-pipeline": "ember-courier",
+  "browser-3d-physics-rapier": "slingshot-siege@2x",
+  "3d-product-viewer-ecommerce": "vesper-gt",
+  "browser-3d-character-animation": "iron-crown@2x",
+  "webgpu-worker-performance": "heatsink@2x",
+  "ai-3d-model-generation-workflow": "bunker-zero@2x",
+  "browser-3d-game-architecture": "top-tennis@2x",
+  "procedural-3d-modeling-typescript": "where-the-wind-wanders-port@2x",
 };
 const sceneLabels = { "ember-courier": "Character game", "vesper-gt": "Automotive studio", "relay-workcell": "Robotics simulation" };
 const sceneSubjects = {

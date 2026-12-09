@@ -25,7 +25,7 @@
 <link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
 <link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
 <meta name="theme-color" content="#fbfbf8" />
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Build an Aura3D scene with Claude","description":"Build a 3D scene with Claude: give it the Aura3D project context, a working starter and one visible change to make, then review the result in the browser.","url":"https://aura3d.auraone.ai/docs/claude","publisher":{"@type":"Organization","name":"Aura3D"},"image":"https://aura3d.auraone.ai/previews/docs/claude.jpg?v=5d9417b80ae7","about":{"@type":"SoftwareApplication","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.8.0"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","@id":"https://aura3d.auraone.ai/docs/claude#article","headline":"Build an Aura3D scene with Claude","description":"Build a 3D scene with Claude: give it the Aura3D project context, a working starter and one visible change to make, then review the result in the browser.","url":"https://aura3d.auraone.ai/docs/claude","mainEntityOfPage":{"@type":"WebPage","@id":"https://aura3d.auraone.ai/docs/claude#webpage","url":"https://aura3d.auraone.ai/docs/claude","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"}},"dateModified":"2026-12-09","inLanguage":"en","author":{"@id":"https://aura3d.auraone.ai/#organization"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"image":"https://aura3d.auraone.ai/previews/docs/claude.jpg?v=5d9417b80ae7","about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.8.0"}}</script>
 <link rel="stylesheet" href="/marketing/src/styles.css" />
 <link rel="stylesheet" href="/marketing/src/docs.css" />
 </head>
@@ -51,17 +51,18 @@
     <aside class="doc-hero-panel">
 
       <div class="guide-code-head"><span>Project context</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
-      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>Build this as an Aura3D TypeScript scene. Use @aura3d/engine@5.7.0 public imports, prefer sceneKits when possible, and use supplied GLB assets through the Aura3D CLI. If a model is required, ask for the file and register it with the Aura3D CLI.</code><!--/email_off--></pre>
+      <pre class="code doc-code" id="guide-sample"><!--email_off--><code>Build this as an Aura3D TypeScript scene. Use @aura3d/engine@5.8.0 public imports, prefer sceneKits when possible, and use supplied GLB assets through the Aura3D CLI. If a model is required, ask for the file and register it with the Aura3D CLI.</code><!--/email_off--></pre>
     </aside>
   </div>
 </header>
-<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
 <section class="section-tight">
   <div class="wrap">
+    <p class="doc-answer"><strong>Short answer:</strong> To build an Aura3D 3D scene or browser game with Claude or Claude Code, scaffold a starter via <code>npx create-aura3d@5.8.0 my-scene --template mini-game</code>, point Claude to the bundled <code>llms.txt</code> and 14 skills, register real GLB models via <code>@aura3d/cli</code>, and iterate with <code>npm run build</code> and <code>aura3d verify</code>.</p>
     <div class="sec-head" style="border-top:0; padding-top:0; margin-bottom:32px">
       <div class="sec-head-left">
 
-        <h2 class="h2">Prepare the project for Claude</h2>
+        <h2 class="h2">How do you prepare an Aura3D project for Claude?</h2>
         <p class="lede">Ask for a product viewer, cinematic scene, mini-game, material lab, data visualization, particle system, or physics playground. Then refine the generated TypeScript.</p>
       </div>
     </div>
@@ -95,8 +96,21 @@
             <span class="doc-card-link">Read guide</span>
           </a>
     </div>
+    <div class="doc-faq" style="margin-top:40px">
+      <h2 class="h2">Frequently asked questions</h2>
+      <div class="faq-list">
+        <div class="faq-item"><h3>Does Claude Code pick up Aura3D skills automatically?</h3><p>Yes. create-aura3d writes llms.txt and the Aura3D skill files into the project so Claude reads the exact @aura3d/engine exports, asset rules and check commands before editing.</p></div>
+        <div class="faq-item"><h3>Should Claude write raw three.js code inside an Aura3D project?</h3><p>No. Keep Claude on public @aura3d/engine imports, looks presets, sceneKits and typed model(assets.key) references so TypeScript catches invalid APIs at compile time.</p></div>
+        <div class="faq-item"><h3>Can Claude generate or resolve 3D models during a session?</h3><p>Yes. Claude can run npx @aura3d/cli@5.8.0 assets search and assets resolve for CC0/CC-BY models, or assets generate --dry-run to preview fal.ai generation costs before admitting a model.</p></div>
+        <div class="faq-item"><h3>How should Claude verify its edits?</h3><p>Run npm run build, inspect the browser frame via npx @aura3d/cli@5.8.0 verify, and finish with check-deploy --dist dist --browser.</p></div>
+      </div>
+    </div>
+    <div class="doc-cta-band"><div><h2>Give Claude, Cursor or Codex a typed 3D engine.</h2><p>Every create-aura3d scaffold writes llms.txt, 14 agent skills and compiled recipes so agents verify their own scenes.</p></div><div class="hero-cta"><a class="btn" href="/docs/build-a-browser-game-with-ai?source=docs&amp;from=docs:claude&amp;originRoute=/docs/claude&amp;originCta=after-faq-primary&amp;product=ai-workflow&amp;intent=build-with-ai-agent" data-cta="claude-after-faq-primary" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:claude">Read the AI game guide</a><a class="btn btn-ghost" href="/docs/agent-rules?source=docs&amp;from=docs:claude&amp;originRoute=/docs/claude&amp;originCta=after-faq-secondary&amp;product=ai-workflow&amp;intent=build-with-ai-agent" data-cta="claude-after-faq-secondary" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:claude">Configure agent rules</a></div></div>
+    <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="/llms.txt" data-cta="claude-toolkit" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:claude">Open /llms.txt agent briefing</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs:claude&amp;originRoute=/docs/claude&amp;originCta=github-star&amp;product=ai-workflow&amp;intent=build-with-ai-agent" target="_blank" rel="noopener" data-cta="claude-github" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:claude">Star or ask on GitHub</a><a href="https://github.com/auraoneai/aura3d/discussions?source=docs&amp;from=docs:claude&amp;originRoute=/docs/claude&amp;originCta=enterprise-inquiry&amp;product=ai-workflow&amp;intent=build-with-ai-agent" target="_blank" rel="noopener" data-cta="claude-enterprise" data-product="ai-workflow" data-intent="build-with-ai-agent" data-from="docs:claude">Enterprise &amp; custom support</a></div></div>
+    <div class="guide-related" style="margin-top:24px"><a href="/docs/build-a-browser-game-with-ai">Build a browser game with an AI agent</a><a href="/docs/ai-3d-model-generation-workflow">AI 3D model &amp; motion workflow</a><a href="/docs/agent-rules">Agent setup &amp; rules</a><a href="/docs/cursor">Build with Cursor</a></div>
   </div>
 </section>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/claude#faq","mainEntity":[{"@type":"Question","name":"Does Claude Code pick up Aura3D skills automatically?","acceptedAnswer":{"@type":"Answer","text":"Yes. create-aura3d writes llms.txt and the Aura3D skill files into the project so Claude reads the exact @aura3d/engine exports, asset rules and check commands before editing."}},{"@type":"Question","name":"Should Claude write raw three.js code inside an Aura3D project?","acceptedAnswer":{"@type":"Answer","text":"No. Keep Claude on public @aura3d/engine imports, looks presets, sceneKits and typed model(assets.key) references so TypeScript catches invalid APIs at compile time."}},{"@type":"Question","name":"Can Claude generate or resolve 3D models during a session?","acceptedAnswer":{"@type":"Answer","text":"Yes. Claude can run npx @aura3d/cli@5.8.0 assets search and assets resolve for CC0/CC-BY models, or assets generate --dry-run to preview fal.ai generation costs before admitting a model."}},{"@type":"Question","name":"How should Claude verify its edits?","acceptedAnswer":{"@type":"Answer","text":"Run npm run build, inspect the browser frame via npx @aura3d/cli@5.8.0 verify, and finish with check-deploy --dist dist --browser."}}]}</script>
 
 </main>
 <footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav></div></footer>

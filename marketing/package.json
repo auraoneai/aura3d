@@ -8,6 +8,8 @@
     "previews:sync": "node scripts/sync-final-previews.mjs",
     "build": "node scripts/check-version.mjs && node scripts/check-site.mjs && node scripts/gen-migration-doc.mjs --check && vite build && node scripts/build-showcase-routes.mjs && node scripts/add-breadcrumbs.mjs && node scripts/add-analytics.mjs && node scripts/gen-seo.mjs --check && node scripts/inline-home-css.mjs && node scripts/check-budget.mjs && node ../tools/verify-asset-urls/index.mjs --dist marketing/dist",
     "seo:gen": "node scripts/gen-seo.mjs",
+    "indexnow:submit": "node scripts/indexnow-submit.mjs",
+    "audit:seo": "node scripts/audit-seo.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 7782 --strictPort",
     "check:site": "node scripts/check-site.mjs",
     "check:budget": "node scripts/check-budget.mjs",

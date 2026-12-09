@@ -3,19 +3,17 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Aura3D developer documentation</title>
-<meta name="description" content="Start with a working TypeScript scene. Learn to frame a model, light its surfaces, or build a game around a playable starter." />
-<meta name="keywords" content="Aura3D documentation, TypeScript browser 3D documentation, AI-assisted 3D development, prompt-to-3D docs, GLB asset workflow, Vite 3D templates" /><meta name="robots" content="index, follow, max-image-preview:large" /><link rel="canonical" href="https://aura3d.auraone.ai/docs/" />
+<title>Aura3D developer documentation and guides</title>
+<meta name="description" content="Aura3D docs: WebGPU and WebGL2 guides, three.js migration, React 3D, GLB asset pipelines, Rapier physics, AI coding agents and static deploy checks." />
+<meta name="keywords" content="Aura3D documentation, TypeScript browser 3D documentation, WebGPU 3D guides, three.js migration, React 3D without three.js, GLB asset pipeline, Vite 3D templates" /><meta name="robots" content="index, follow, max-image-preview:large" /><link rel="canonical" href="https://aura3d.auraone.ai/docs/" />
 <meta property="og:site_name" content="Aura3D" />
-<meta property="og:type" content="article" />
-<meta property="og:title" content="Aura3D developer documentation" />
-<meta property="og:description" content="Start with a working TypeScript scene. Learn to frame a model, light its surfaces, or build a game around a playable starter." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Aura3D developer documentation and guides" />
+<meta property="og:description" content="Aura3D docs: WebGPU and WebGL2 guides, three.js migration, React 3D, GLB asset pipelines, Rapier physics, AI coding agents and static deploy checks." />
 <meta property="og:url" content="https://aura3d.auraone.ai/docs/" />
-
 <meta property="og:image" content="https://aura3d.auraone.ai/previews/docs/index.jpg?v=e16c36268b7c" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:alt" content="Build with Aura3D — Aura3D documentation featuring an armored courier in a night-shift port." /><meta name="twitter:image" content="https://aura3d.auraone.ai/previews/docs/index.jpg?v=e16c36268b7c" /><meta name="twitter:image:alt" content="Build with Aura3D — Aura3D documentation featuring an armored courier in a night-shift port." /><meta name="twitter:card" content="summary_large_image" />
-
-<meta name="twitter:title" content="Aura3D developer documentation" />
-<meta name="twitter:description" content="Start with a working TypeScript scene. Learn to frame a model, light its surfaces, or build a game around a playable starter." />
+<meta name="twitter:title" content="Aura3D developer documentation and guides" />
+<meta name="twitter:description" content="Aura3D docs: WebGPU and WebGL2 guides, three.js migration, React 3D, GLB asset pipelines, Rapier physics, AI coding agents and static deploy checks." />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2e3f768c44d3" />
 <link rel="shortcut icon" href="/favicon.svg?v=2e3f768c44d3" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=16311e0d7246" />
@@ -23,7 +21,8 @@
 <link rel="preload" href="/fonts/din-pro/DINPro-Regular.woff" as="font" type="font/woff" crossorigin />
 <link rel="preload" href="/fonts/din-pro/DINPro-Medium.woff" as="font" type="font/woff" crossorigin />
 <meta name="theme-color" content="#fbfbf8" />
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Aura3D developer documentation","description":"Start with a working TypeScript scene. Learn to frame a model, light its surfaces, or build a game around a playable starter.","url":"https://aura3d.auraone.ai/docs/","publisher":{"@type":"Organization","name":"Aura3D"},"image":"https://aura3d.auraone.ai/previews/docs/index.jpg?v=e16c36268b7c","about":{"@type":"SoftwareApplication","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.8.0"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","@id":"https://aura3d.auraone.ai/docs/#webpage","name":"Aura3D developer documentation and guides","description":"Aura3D docs: WebGPU and WebGL2 guides, three.js migration, React 3D, GLB asset pipelines, Rapier physics, AI coding agents and static deploy checks.","url":"https://aura3d.auraone.ai/docs/","isPartOf":{"@id":"https://aura3d.auraone.ai/#website"},"publisher":{"@id":"https://aura3d.auraone.ai/#organization"},"image":"https://aura3d.auraone.ai/previews/docs/index.jpg?v=e16c36268b7c","about":{"@type":"SoftwareApplication","@id":"https://aura3d.auraone.ai/#software","name":"Aura3D","applicationCategory":"DeveloperApplication","operatingSystem":"Web","softwareVersion":"5.8.0"},"mainEntity":{"@type":"ItemList","numberOfItems":26,"itemListElement":[{"@type":"ListItem","position":1,"name":"Aura3D vs three.js","url":"https://aura3d.auraone.ai/docs/aura3d-vs-threejs"},{"@type":"ListItem","position":2,"name":"How to choose a browser 3D game engine","url":"https://aura3d.auraone.ai/docs/choose-a-browser-game-engine"},{"@type":"ListItem","position":3,"name":"Migrate from three.js to Aura3D","url":"https://aura3d.auraone.ai/docs/migrate-from-threejs"},{"@type":"ListItem","position":4,"name":"WebGPU vs WebGL2 for browser games","url":"https://aura3d.auraone.ai/docs/webgpu-vs-webgl2"},{"@type":"ListItem","position":5,"name":"Upgrade from Aura3D 4.x to 5","url":"https://aura3d.auraone.ai/docs/migration/4-to-5"},{"@type":"ListItem","position":6,"name":"Quickstart: Build a 3D product viewer","url":"https://aura3d.auraone.ai/docs/agent-quickstart"},{"@type":"ListItem","position":7,"name":"Build a 3D product viewer for e-commerce","url":"https://aura3d.auraone.ai/docs/3d-product-viewer-ecommerce"},{"@type":"ListItem","position":8,"name":"React 3D without three.js (@aura3d/react)","url":"https://aura3d.auraone.ai/docs/react-3d-without-threejs"},{"@type":"ListItem","position":9,"name":"Starter templates","url":"https://aura3d.auraone.ai/docs/templates"},{"@type":"ListItem","position":10,"name":"Aura3D TypeScript scene API","url":"https://aura3d.auraone.ai/docs/api"},{"@type":"ListItem","position":11,"name":"Deploy an Aura3D app to a static host","url":"https://aura3d.auraone.ai/docs/deployment"},{"@type":"ListItem","position":12,"name":"Browser 3D game architecture","url":"https://aura3d.auraone.ai/docs/browser-3d-game-architecture"},{"@type":"ListItem","position":13,"name":"Browser 3D physics with Rapier","url":"https://aura3d.auraone.ai/docs/browser-3d-physics-rapier"},{"@type":"ListItem","position":14,"name":"3D character animation, retargeting and IK","url":"https://aura3d.auraone.ai/docs/browser-3d-character-animation"},{"@type":"ListItem","position":15,"name":"Workers, adaptive quality and 120 Hz motion","url":"https://aura3d.auraone.ai/docs/webgpu-worker-performance"},{"@type":"ListItem","position":16,"name":"Procedural 3D modeling and SDF sculpting","url":"https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript"},{"@type":"ListItem","position":17,"name":"GLB and glTF asset pipeline","url":"https://aura3d.auraone.ai/docs/gltf-glb-asset-pipeline"},{"@type":"ListItem","position":18,"name":"Typed assets overview","url":"https://aura3d.auraone.ai/docs/assets"},{"@type":"ListItem","position":19,"name":"AI 3D model and motion generation workflow","url":"https://aura3d.auraone.ai/docs/ai-3d-model-generation-workflow"},{"@type":"ListItem","position":20,"name":"Build a browser 3D game with an AI agent","url":"https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai"},{"@type":"ListItem","position":21,"name":"Configure an AI coding agent for Aura3D","url":"https://aura3d.auraone.ai/docs/agent-rules"},{"@type":"ListItem","position":22,"name":"Build an Aura3D scene with Claude","url":"https://aura3d.auraone.ai/docs/claude"},{"@type":"ListItem","position":23,"name":"Use Cursor with an Aura3D project","url":"https://aura3d.auraone.ai/docs/cursor"},{"@type":"ListItem","position":24,"name":"Prompt recipes and scene kits","url":"https://aura3d.auraone.ai/docs/prompt-recipes"},{"@type":"ListItem","position":25,"name":"Aura3D capabilities and proof","url":"https://aura3d.auraone.ai/docs/claims"},{"@type":"ListItem","position":26,"name":"Verify an Aura3D scene and its assets","url":"https://aura3d.auraone.ai/docs/evidence"}]}}</script>
+<script type="application/ld+json" id="doc-faq-ld">{"@context":"https://schema.org","@type":"FAQPage","@id":"https://aura3d.auraone.ai/docs/#faq","mainEntity":[{"@type":"Question","name":"Where should a new developer start in the Aura3D docs?","acceptedAnswer":{"@type":"Answer","text":"Start with the Quickstart to scaffold product-viewer or mini-game in one command, then read the API overview and Typed assets guide. Teams migrating from three.js should open Aura3D vs three.js and the Migrate from three.js codemod guide first."}},{"@type":"Question","name":"Does Aura3D provide machine-readable docs for AI coding agents?","acceptedAnswer":{"@type":"Answer","text":"Yes. Every create-aura3d scaffold writes llms.txt and 14 Aura3D skills into the repository, and the live site publishes /llms.txt, /llms-full.txt and /.well-known/llms.txt."}},{"@type":"Question","name":"Can I use Aura3D inside a React 18 or 19 application?","acceptedAnswer":{"@type":"Answer","text":"Yes. @aura3d/react provides AuraCanvas, SSR-safe rendering, Suspense asset preloading and imperative handleRef updates with zero three.js dependency."}},{"@type":"Question","name":"Are all Aura3D packages and templates free to use?","acceptedAnswer":{"@type":"Answer","text":"Yes. All 25 public Aura3D npm packages and 26 create-aura3d templates are MIT licensed and free to host on any static provider."}}]}</script>
 <link rel="stylesheet" href="/marketing/src/styles.css" />
 <link rel="stylesheet" href="/marketing/src/docs.css" />
 <link rel="stylesheet" href="/marketing/src/scene-examples.css" />
@@ -34,7 +33,7 @@
   <div class="wrap guide-nav-inner">
     <a class="brand" href="/"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a>
     <div class="guide-links"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Docs</a></div>
-    <a class="guide-start" href="/docs/agent-quickstart">Get started</a>
+    <a class="guide-start" href="/docs/agent-quickstart" data-cta="nav-start">Get started</a>
   </div>
 </nav>
 <main id="guide-content">
@@ -44,10 +43,9 @@
       <a class="guide-breadcrumb" href="/docs/">Aura3D documentation</a>
       <h1>Build with Aura3D</h1>
       <p class="hero-lede">Aura3D is a TypeScript 3D engine for browser games and 3D apps, with a WebGPU renderer and WebGL2 fallback. Start with a working scene, then frame a model, light it, or build a game from a playable starter.</p>
-      <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart">Run the quickstart</a><a class="btn btn-ghost" href="#examples">Explore examples</a></div>
+      <div class="hero-cta"><a class="btn btn-primary" href="/docs/agent-quickstart?source=docs&amp;from=docs:index&amp;originRoute=/docs/&amp;originCta=hero-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" data-cta="docs-index-hero-primary" data-product="engine-sdk" data-intent="evaluate-sdk">Run the quickstart</a><a class="btn btn-ghost" href="#examples">Explore examples</a></div>
     </div>
     <aside class="doc-hero-panel">
-
       <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>
       <pre class="code doc-code" id="guide-sample"><!--email_off--><code>npx create-aura3d@5.8.0 my-scene --template product-viewer
 cd my-scene
@@ -56,7 +54,7 @@ npm run dev</code><!--/email_off--></pre>
     </aside>
   </div>
 </header>
-<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a aria-current="page" href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
+<nav class="guide-topics" aria-label="Documentation topics"><div class="wrap"><a aria-current="page" href="/docs/">Guides</a><a href="/docs/agent-quickstart">Quickstart</a><a href="/docs/templates">Templates</a><a href="/docs/api">API</a><a href="/docs/assets">Assets</a><a href="/docs/deployment">Deployment</a><a href="/docs/aura3d-vs-threejs">vs. Three.js</a><a href="/docs/migrate-from-threejs">Migrate</a><a href="/docs/agent-rules">Agent setup</a><a href="/docs/evidence">Evidence</a><a href="/docs/claims">Capabilities</a></div></nav>
 <section id="examples" class="scene-examples" aria-labelledby="examples-heading">
   <div class="wrap">
     <h2 id="examples-heading">Interactive examples</h2>
@@ -90,116 +88,69 @@ npm run dev</code><!--/email_off--></pre>
 </section>
 <section class="section-tight">
   <div class="wrap">
-    <div class="sec-head" style="border-top:0; padding-top:0; margin-bottom:32px">
+    <p class="doc-answer"><strong>Short answer:</strong> Aura3D documentation covers the complete TypeScript browser 3D stack — WebGPU and WebGL2 rendering, three.js migration, React 18/19 embedding, typed GLB asset pipelines, Rapier physics, character animation, worker performance, procedural sculpting, AI coding agent setup and static deploy verification.</p>
+    <div class="sec-head" style="border-top:0; padding-top:0; margin-bottom:24px">
       <div class="sec-head-left">
-
-        <h2 class="h2">Explore the guides</h2>
-        <p class="lede">Aura3D documentation is organized around production tasks: see why Aura3D over Three.js, create an app, describe a scene, register assets, choose templates, use the public API, and prepare a static deployment.</p>
+        <h2 class="h2">Which Aura3D guide matches what you are building?</h2>
+        <p class="lede">Every guide below links straight to verified TypeScript APIs, CLI commands, and repository evidence for Aura3D 5.8.0.</p>
       </div>
     </div>
+
+    <div class="doc-cluster-head"><h3>Comparisons &amp; Migration</h3><p>Evaluate browser 3D engines, compare WebGPU vs WebGL2, and port three.js or 4.x code cleanly.</p></div>
     <div class="doc-card-grid docs-index-grid">
-
-          <a class="doc-card" href="/docs/aura3d-vs-threejs">
-
-            <h3>Aura3D vs three.js</h3>
-            <p>A complete engine against a rendering library: a lit product in 10 lines against 38, the capability table, and the migration path.</p>
-            <span class="doc-card-link">Read comparison</span>
-          </a>
-
-          <a class="doc-card" href="/docs/choose-a-browser-game-engine">
-
-            <h3>Choose a browser game engine</h3>
-            <p>three.js, Babylon.js, PlayCanvas and Aura3D compared on scope, editor, WebGPU support and licence, with the questions that decide it.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/webgpu-vs-webgl2">
-
-            <h3>WebGPU vs WebGL2</h3>
-            <p>Browser support, what each API is good at, and how one Aura3D scene renders on both with automatic fallback.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/build-a-browser-game-with-ai">
-
-            <h3>Build a game with an AI agent</h3>
-            <p>Scaffold a playable starter, brief the agent with llms.txt and skills, add typed assets and check each change.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/agent-quickstart">
-
-            <h3>Agent quickstart</h3>
-            <p>Create a Vite Aura3D app and give an AI coding assistant the public SDK patterns it needs.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/prompt-recipes">
-
-            <h3>Prompt recipes</h3>
-            <p>Generate scenes from maintained kits for particles, physics, data, materials, cities, games, and products.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/assets">
-
-            <h3>Typed assets</h3>
-            <p>Register GLB and glTF files with the CLI, then import generated asset references in TypeScript.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/templates">
-
-            <h3>Templates</h3>
-            <p>Pick product-viewer, cinematic-scene, or mini-game starters based on what you want to ship.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/api">
-
-            <h3>API overview</h3>
-            <p>Use the public @aura3d/engine surface for scenes, models, lights, cameras, materials, and interactions.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/evidence">
-
-            <h3>Evidence</h3>
-            <p>Understand route, asset, gameplay, visual-QA, package, and hosted deployment proof.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-          <a class="doc-card" href="/docs/claims">
-
-            <h3>Capabilities</h3>
-            <p>What Aura3D 5.8.0 ships, from the renderer to AI generation and the game stack, with the proof behind each.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-
-          <a class="doc-card" href="/docs/deployment">
-
-            <h3>Deployment</h3>
-            <p>Prepare static output with asset validation, route checks, and production-safe paths.</p>
-            <span class="doc-card-link">Read guide</span>
-          </a>
-          <a class="doc-card" href="/docs/claude">
-            <h3>Build with Claude</h3>
-            <p>Give Claude the project rules, available assets and a scene brief it can implement.</p>
-            <span class="doc-card-link">Set up Claude</span>
-          </a>
-          <a class="doc-card" href="/docs/cursor">
-            <h3>Build with Cursor</h3>
-            <p>Load the Aura3D project context and use the editor to change your first scene.</p>
-            <span class="doc-card-link">Set up Cursor</span>
-          </a>
-          <a class="doc-card" href="/docs/migration/4-to-5">
-            <h3>Upgrade from Aura3D 4.x</h3>
-            <p>Find the package changes, removed APIs and checks for an existing 4.x app.</p>
-            <span class="doc-card-link">Read the migration guide</span>
-          </a>
+      <a class="doc-card" href="/docs/aura3d-vs-threejs"><h3>Aura3D vs three.js</h3><p>Complete engine against a rendering library: a lit product in 10 lines against 38, capability matrix and evidence.</p><span class="doc-card-link">Read comparison</span></a>
+      <a class="doc-card" href="/docs/choose-a-browser-game-engine"><h3>Choose a browser game engine</h3><p>three.js, Babylon.js, PlayCanvas and Aura3D compared on scope, editor, WebGPU support and licence.</p><span class="doc-card-link">Read guide</span></a>
+      <a class="doc-card" href="/docs/migrate-from-threejs"><h3>Migrate from three.js</h3><p>Run the 245-construct migrate three codemod, bridge procedural factories with import-three and gate builds.</p><span class="doc-card-link">Read migration guide</span></a>
+      <a class="doc-card" href="/docs/webgpu-vs-webgl2"><h3>WebGPU vs WebGL2</h3><p>Browser support, what each API unlocks and how one Aura3D scene renders on both with automatic fallback.</p><span class="doc-card-link">Read guide</span></a>
+      <a class="doc-card" href="/docs/migration/4-to-5"><h3>Upgrade from Aura3D 4.x</h3><p>Package changes, breaking updates, opt-in features and verification checks for existing 4.x apps.</p><span class="doc-card-link">Read upgrade guide</span></a>
     </div>
+
+    <div class="doc-cluster-head"><h3>Quickstart, Commercial Viewers &amp; Core SDK</h3><p>Scaffold a Vite project, embed 3D in React 18/19, build product viewers and ship static deploys.</p></div>
+    <div class="doc-card-grid docs-index-grid">
+      <a class="doc-card" href="/docs/agent-quickstart"><h3>Agent quickstart</h3><p>Create a Vite Aura3D app with studio lighting, a typed model and agent docs in one command.</p><span class="doc-card-link">Read quickstart</span></a>
+      <a class="doc-card" href="/docs/3d-product-viewer-ecommerce"><h3>3D product viewer for e-commerce</h3><p>Ship a 10-line studio-lit GLB viewer with HDRI presets, React embedding and CDN deploy checks.</p><span class="doc-card-link">Read guide</span></a>
+      <a class="doc-card" href="/docs/react-3d-without-threejs"><h3>React 3D without three.js</h3><p>Use @aura3d/react AuraCanvas with SSR safety, Suspense model preloading and imperative ref updates.</p><span class="doc-card-link">Read React guide</span></a>
+      <a class="doc-card" href="/docs/templates"><h3>Starter templates</h3><p>Pick from 26 Vite starters including product-viewer, cinematic-scene, mini-game and racing-starter.</p><span class="doc-card-link">Browse templates</span></a>
+      <a class="doc-card" href="/docs/api"><h3>TypeScript scene API</h3><p>Explore the public @aura3d/engine surface for scenes, looks, materials, effects, physics and game kits.</p><span class="doc-card-link">Read API overview</span></a>
+      <a class="doc-card" href="/docs/deployment"><h3>Deployment &amp; checks</h3><p>Validate hashed assets, run check-deploy --browser in headless Chromium and ship static output.</p><span class="doc-card-link">Read deploy guide</span></a>
+    </div>
+
+    <div class="doc-cluster-head"><h3>Games, Physics, Animation &amp; Performance</h3><p>Deep architecture guides for browser games, Rapier physics, character IK, workers and SDF sculpting.</p></div>
+    <div class="doc-card-grid docs-index-grid">
+      <a class="doc-card" href="/docs/browser-3d-game-architecture"><h3>Browser 3D game architecture</h3><p>Wire createGame, fixed-step loops, seeded RNG, procedural audio, genre kits and ?autoplay=1 QA.</p><span class="doc-card-link">Read architecture guide</span></a>
+      <a class="doc-card" href="/docs/browser-3d-physics-rapier"><h3>Browser 3D physics with Rapier</h3><p>Declare bodies on scene nodes and strip or lazy-load Rapier WASM cleanly via @aura3d/assets/vite.</p><span class="doc-card-link">Read physics guide</span></a>
+      <a class="doc-card" href="/docs/browser-3d-character-animation"><h3>3D character animation &amp; IK</h3><p>Masked layers, root motion, cross-skeleton addClipsFrom retargeting, two-bone IK and skin repair.</p><span class="doc-card-link">Read animation guide</span></a>
+      <a class="doc-card" href="/docs/webgpu-worker-performance"><h3>Workers, adaptive quality &amp; 120 Hz</h3><p>OffscreenCanvas worker rendering, 5-rung RuntimeQualityGovernor, 120 Hz interpolation and safety net.</p><span class="doc-card-link">Read performance guide</span></a>
+      <a class="doc-card" href="/docs/procedural-3d-modeling-typescript"><h3>Procedural 3D modeling &amp; SDF</h3><p>Build multi-material lathes, sweeps, organic SDF meshes and cavity AO with @aura3d/engine/sculpt.</p><span class="doc-card-link">Read sculpting guide</span></a>
+    </div>
+
+    <div class="doc-cluster-head"><h3>Typed Assets, AI Generation &amp; Verification</h3><p>Convert and validate GLBs, brief Claude or Cursor, generate assets with fal.ai and inspect proof.</p></div>
+    <div class="doc-card-grid docs-index-grid">
+      <a class="doc-card" href="/docs/gltf-glb-asset-pipeline"><h3>GLB &amp; glTF asset pipeline</h3><p>Convert 9 formats to GLB, enforce role vertex/texture budgets, validate skins and record SHA-256 hashes.</p><span class="doc-card-link">Read pipeline guide</span></a>
+      <a class="doc-card" href="/docs/assets"><h3>Typed assets overview</h3><p>Register GLB and glTF files once with @aura3d/cli and import generated TypeScript references.</p><span class="doc-card-link">Read overview</span></a>
+      <a class="doc-card" href="/docs/ai-3d-model-generation-workflow"><h3>AI 3D model &amp; motion workflow</h3><p>Use assets generate and animation generate on fal.ai with --dry-run cost previews and skin checks.</p><span class="doc-card-link">Read AI asset guide</span></a>
+      <a class="doc-card" href="/docs/build-a-browser-game-with-ai"><h3>Build a game with an AI agent</h3><p>Scaffold a playable starter, brief the agent with llms.txt and skills, and verify with aura3d verify.</p><span class="doc-card-link">Read agent guide</span></a>
+      <a class="doc-card" href="/docs/agent-rules"><h3>Agent setup &amp; rules</h3><p>Give any AI coding assistant the public Aura3D imports, asset policy and verification loop.</p><span class="doc-card-link">Read setup rules</span></a>
+      <a class="doc-card" href="/docs/claude"><h3>Build with Claude</h3><p>Give Claude the project rules, typed assets and a scene brief it can implement and verify.</p><span class="doc-card-link">Set up Claude</span></a>
+      <a class="doc-card" href="/docs/cursor"><h3>Build with Cursor</h3><p>Load the Aura3D project context and iterate on your first TypeScript scene inside Cursor.</p><span class="doc-card-link">Set up Cursor</span></a>
+      <a class="doc-card" href="/docs/prompt-recipes"><h3>Prompt recipes</h3><p>Start from maintained scene kits for physics, character movement, automotive studios and robotics.</p><span class="doc-card-link">Read recipes</span></a>
+      <a class="doc-card" href="/docs/claims"><h3>Capabilities &amp; proof</h3><p>What Aura3D 5.8.0 ships, from the renderer to AI generation and the game stack, with claim boundaries.</p><span class="doc-card-link">Read capabilities</span></a>
+      <a class="doc-card" href="/docs/evidence"><h3>Evidence &amp; checks</h3><p>Trace every capability to its source file, asset record, browser capture and hosted deploy check.</p><span class="doc-card-link">Inspect evidence</span></a>
+    </div>
+
+    <section class="doc-faq" aria-labelledby="faq-title"><h2 id="faq-title">Frequently asked questions</h2>
+      <div class="faq-list">
+        <div class="faq-item"><h3>Where should a new developer start in the Aura3D docs?</h3><p>Start with the Quickstart to scaffold product-viewer or mini-game in one command, then read the API overview and Typed assets guide. Teams migrating from three.js should open Aura3D vs three.js and the Migrate from three.js codemod guide first.</p></div>
+        <div class="faq-item"><h3>Does Aura3D provide machine-readable docs for AI coding agents?</h3><p>Yes. Every create-aura3d scaffold writes llms.txt and 14 Aura3D skills into the repository, and the live site publishes /llms.txt, /llms-full.txt and /.well-known/llms.txt.</p></div>
+        <div class="faq-item"><h3>Can I use Aura3D inside a React 18 or 19 application?</h3><p>Yes. @aura3d/react provides AuraCanvas, SSR-safe rendering, Suspense asset preloading and imperative handleRef updates with zero three.js dependency.</p></div>
+        <div class="faq-item"><h3>Are all Aura3D packages and templates free to use?</h3><p>Yes. All 25 public Aura3D npm packages and 26 create-aura3d templates are MIT licensed and free to host on any static provider.</p></div>
+      </div>
+    </section>
+
+    <div class="doc-cta-band"><div><h2>Start a typed WebGPU scene in one command.</h2><p>MIT licensed and free. Scaffold a Vite TypeScript project with studio lighting, a typed model, llms.txt and agent skills.</p></div><div class="hero-cta"><a class="btn" href="/docs/agent-quickstart?source=docs&amp;from=docs:index&amp;originRoute=/docs/&amp;originCta=after-faq-primary&amp;product=engine-sdk&amp;intent=evaluate-sdk" data-cta="docs-index-after-faq-primary" data-product="engine-sdk" data-intent="evaluate-sdk">Open the quickstart</a><a class="btn btn-ghost" href="/apps/showcase-index/" data-cta="docs-index-games">Play the games</a></div></div>
+    <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="/llms.txt" data-cta="docs-index-llms">Open /llms.txt</a><a href="/llms-full.txt" data-cta="docs-index-llms-full">Open /llms-full.txt</a><a href="https://github.com/auraoneai/aura3d?source=docs&amp;from=docs:index&amp;originRoute=/docs/&amp;originCta=github-star&amp;product=engine-sdk&amp;intent=evaluate-sdk" target="_blank" rel="noopener" data-cta="docs-index-github">Star on GitHub</a><a href="https://github.com/auraoneai/aura3d/discussions?source=docs&amp;from=docs:index&amp;originRoute=/docs/&amp;originCta=enterprise-inquiry&amp;product=engine-sdk&amp;intent=evaluate-sdk" target="_blank" rel="noopener" data-cta="docs-index-enterprise">Enterprise &amp; custom support</a></div></div>
   </div>
 </section>
-
 </main>
 <footer><div class="wrap guide-footer"><a href="/" class="brand"><img src="/store-assets/brand/aura3d-logo.svg?v=fe402fc575de" alt="Aura3D" width="104" height="26" style="width:auto"></a><nav aria-label="Footer"><a href="/apps/showcase-index/">Games</a><a href="/docs/#examples">Examples</a><a href="/docs/">Documentation</a><a href="/llms.txt">LLM context</a><a href="https://github.com/auraoneai/aura3d">GitHub</a><a href="https://www.npmjs.com/package/@aura3d/engine">npm</a></nav></div></footer>
 <script type="module" src="/marketing/src/main.ts"></script>

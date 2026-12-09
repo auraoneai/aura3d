@@ -299,6 +299,10 @@ Use every feature freely; every claim ships with a judged capture.
 ## More
 
 - Full guide and page map: https://aura3d.auraone.ai/llms-full.txt
-- Docs: https://aura3d.auraone.ai/docs/api, https://aura3d.auraone.ai/docs/agent-quickstart, https://aura3d.auraone.ai/docs/claims
+- Docs hub: https://aura3d.auraone.ai/docs/
+- Core docs: https://aura3d.auraone.ai/docs/agent-quickstart, https://aura3d.auraone.ai/docs/api, https://aura3d.auraone.ai/docs/assets, https://aura3d.auraone.ai/docs/templates, https://aura3d.auraone.ai/docs/deployment, https://aura3d.auraone.ai/docs/claims, https://aura3d.auraone.ai/docs/evidence
+- Agent setup & prompt recipes: https://aura3d.auraone.ai/docs/agent-rules, https://aura3d.auraone.ai/docs/claude, https://aura3d.auraone.ai/docs/cursor, https://aura3d.auraone.ai/docs/prompt-recipes
+- Comparisons & migration: https://aura3d.auraone.ai/docs/aura3d-vs-threejs, https://aura3d.auraone.ai/docs/choose-a-browser-game-engine, https://aura3d.auraone.ai/docs/migrate-from-threejs, https://aura3d.auraone.ai/docs/webgpu-vs-webgl2, https://aura3d.auraone.ai/docs/migration/4-to-5
+- Architecture & workflow guides: https://aura3d.auraone.ai/docs/react-3d-without-threejs, https://aura3d.auraone.ai/docs/gltf-glb-asset-pipeline, https://aura3d.auraone.ai/docs/browser-3d-physics-rapier, https://aura3d.auraone.ai/docs/3d-product-viewer-ecommerce, https://aura3d.auraone.ai/docs/browser-3d-character-animation, https://aura3d.auraone.ai/docs/webgpu-worker-performance, https://aura3d.auraone.ai/docs/ai-3d-model-generation-workflow, https://aura3d.auraone.ai/docs/browser-3d-game-architecture, https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript, https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai
 - Showcase (35 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
-- Last updated: 2026-11-30
+- Last updated: 2026-12-09

@@ -151,6 +151,10 @@ Use every feature freely; every claim ships with a judged capture.
 ## More
 
 - Full guide and page map: {{ORIGIN}}/llms-full.txt
-- Docs: {{ORIGIN}}/docs/api, {{ORIGIN}}/docs/agent-quickstart, {{ORIGIN}}/docs/claims
+- Docs hub: {{ORIGIN}}/docs/
+- Core docs: {{ORIGIN}}/docs/agent-quickstart, {{ORIGIN}}/docs/api, {{ORIGIN}}/docs/assets, {{ORIGIN}}/docs/templates, {{ORIGIN}}/docs/deployment, {{ORIGIN}}/docs/claims, {{ORIGIN}}/docs/evidence
+- Agent setup & prompt recipes: {{ORIGIN}}/docs/agent-rules, {{ORIGIN}}/docs/claude, {{ORIGIN}}/docs/cursor, {{ORIGIN}}/docs/prompt-recipes
+- Comparisons & migration: {{ORIGIN}}/docs/aura3d-vs-threejs, {{ORIGIN}}/docs/choose-a-browser-game-engine, {{ORIGIN}}/docs/migrate-from-threejs, {{ORIGIN}}/docs/webgpu-vs-webgl2, {{ORIGIN}}/docs/migration/4-to-5
+- Architecture & workflow guides: {{ORIGIN}}/docs/react-3d-without-threejs, {{ORIGIN}}/docs/gltf-glb-asset-pipeline, {{ORIGIN}}/docs/browser-3d-physics-rapier, {{ORIGIN}}/docs/3d-product-viewer-ecommerce, {{ORIGIN}}/docs/browser-3d-character-animation, {{ORIGIN}}/docs/webgpu-worker-performance, {{ORIGIN}}/docs/ai-3d-model-generation-workflow, {{ORIGIN}}/docs/browser-3d-game-architecture, {{ORIGIN}}/docs/procedural-3d-modeling-typescript, {{ORIGIN}}/docs/build-a-browser-game-with-ai
 - Showcase ({{GAME_COUNT}} playable games; `?autoplay=1` plays itself): {{ORIGIN}}/apps/showcase-index/
 - Last updated: {{LASTMOD}}
