@@ -272,11 +272,14 @@ describe("Aura3D Marketing SEO + AEO + Content-Engine Contracts", () => {
     expect(readFileSync(join(PUBLIC_DIR, `${indexNow.key}.txt`), "utf8").trim()).toBe(indexNow.key);
   });
 
-  it("wraps built HTML cleanly with Cloudflare email_off comments outside <html> without touching DOCTYPE", () => {
-    const sample = "<!doctype html>\n<html lang=\"en\"><head></head><body>support@auraone.ai npx @aura3d/cli@5.8.0</body></html>\n";
+  it("wraps built HTML cleanly with a single outer Cloudflare email_off pair outside <html> and strips nested inner toggles", () => {
+    const sample =
+      "<!doctype html>\n<html lang=\"en\"><head></head><body><!--email_off--><code>npx @aura3d/cli@5.8.0</code><!--/email_off--><footer>support@auraone.ai</footer></body></html>\n";
     const wrapped = wrapHtmlEmailOff(sample);
     expect(wrapped.startsWith("<!doctype html>\n<!--email_off-->\n<html")).toBe(true);
     expect(wrapped.trimEnd().endsWith("</html>\n<!--/email_off-->")).toBe(true);
+    expect(wrapped.match(/<!--email_off-->/gi)?.length).toBe(1);
+    expect(wrapped.match(/<!--\/email_off-->/gi)?.length).toBe(1);
     // Idempotent on second pass
     expect(wrapHtmlEmailOff(wrapped)).toBe(wrapped);
 
