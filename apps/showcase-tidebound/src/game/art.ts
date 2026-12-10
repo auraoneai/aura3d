@@ -13,6 +13,7 @@ import {
   lines,
   looks,
   material,
+  model,
   primitives,
   scene,
   world,
@@ -24,6 +25,7 @@ import {
   type AuraTransformSpec,
   type AuraVec3
 } from "@aura3d/engine";
+import { assets } from "../aura-assets.js";
 import {
   DEFAULT_SEED,
   TUNING,
@@ -1076,6 +1078,25 @@ function buildDockNodes() {
 
 function buildTackleShack() {
   const heading = Math.atan2(WORLD.dock.a.z - WORLD.shop.z, WORLD.dock.a.x - WORLD.shop.x);
+  return group("tackle shack", [
+    model(assets.tbMeshyShack, {
+      name: "meshy tackle shack",
+      castShadow: true,
+      receiveShadow: true
+    }).position(0, 2.38, 0).rotation(0, Math.PI * 0.5, 0).scale(2.7),
+    model(assets.tbMeshyMerchant, {
+      name: "meshy shopkeeper mara",
+      castShadow: true,
+      receiveShadow: true
+    }).position(2.9, 0.88, 1.55).rotation(0, Math.PI * 0.45, 0).scale(0.95)
+  ], {
+    position: [WORLD.shop.x, WORLD.groundY, WORLD.shop.z],
+    rotation: [0, -heading, 0]
+  });
+}
+
+function _legacyBuildTackleShackUnused() {
+  const heading = Math.atan2(WORLD.dock.a.z - WORLD.shop.z, WORLD.dock.a.x - WORLD.shop.x);
   const shack = group("tackle shack", [
     primitives.roundedBox({
       name: "shack floor",
@@ -1504,6 +1525,19 @@ function buildBirds() {
 }
 
 function buildBoat() {
+  return group("boat", [
+    model(assets.tbMeshySkiff, {
+      name: "meshy skiff",
+      castShadow: true,
+      receiveShadow: true
+    }).position(0, 0.28, 0).rotation(0, Math.PI, 0).scale(2.25)
+  ], {
+    position: [WORLD.boatSpawn.x, 0, WORLD.boatSpawn.z],
+    rotation: [0, -WORLD.boatSpawn.heading, 0]
+  }).runtime({ id: "boat" });
+}
+
+function _legacyBuildBoatUnused() {
   const hull = loftGeometry([
     { x: -1.72, cy: 0.05, ry: 0.18, rz: 0.16 },
     { x: -1.35, cy: 0.08, ry: 0.31, rz: 0.5 },
@@ -1634,6 +1668,32 @@ function buildBoat() {
 }
 
 function buildPlayer() {
+  const makeLimbAnchor = (id: string) => group(id, []).runtime({ id });
+  const torso = group("player torso", [
+    makeLimbAnchor("player-head"),
+    group("player arm l", [makeLimbAnchor("player-forearm-l")]).runtime({ id: "player-arm-l" }),
+    group("player arm r", [makeLimbAnchor("player-forearm-r")]).runtime({ id: "player-arm-r" })
+  ]).runtime({ id: "player-torso" });
+  const pelvis = group("player pelvis", [
+    torso,
+    group("player leg l", [makeLimbAnchor("player-shin-l")]).runtime({ id: "player-leg-l" }),
+    group("player leg r", [makeLimbAnchor("player-shin-r")]).runtime({ id: "player-leg-r" })
+  ]).runtime({ id: "player-pelvis" });
+
+  return group("player", [
+    model(assets.tbMeshyAngler, {
+      name: "meshy angler",
+      castShadow: true,
+      receiveShadow: true
+    }).rotation(0, Math.PI * 0.5, 0).scale(0.96),
+    pelvis
+  ], {
+    position: [WORLD.playerSpawn.x, WORLD.groundY + 0.95, WORLD.playerSpawn.z],
+    rotation: [0, -WORLD.playerSpawn.heading, 0]
+  }).runtime({ id: "player" });
+}
+
+function _legacyBuildPlayerUnused() {
   const pelvisMesh = primitives.roundedBox({
     name: "player pelvis mesh",
     size: [0.3, 0.22, 0.42],
@@ -2032,6 +2092,34 @@ export function buildScene(): AuraSceneSnapshot {
   const dock = buildDockNodes();
   const shack = buildTackleShack();
   const birds = buildBirds();
+  const meshySurroundings = [
+    model(assets.tbMeshyPelican, { name: "dock pelican 1", castShadow: true, receiveShadow: true })
+      .position(-4.8, 1.48, -4.1).rotation(0, 0.8, 0).scale(0.45),
+    model(assets.tbMeshyPelican, { name: "dock pelican 2", castShadow: true, receiveShadow: true })
+      .position(-11.2, 1.48, -9.2).rotation(0, -1.1, 0).scale(0.43),
+    model(assets.tbMeshyPelican, { name: "lagoon pelican", castShadow: true, receiveShadow: true })
+      .position(22.4, 0.72, -11.2).rotation(0, 2.2, 0).scale(0.46),
+    model(assets.tbMeshyPalm, { name: "hero palm 1", castShadow: true, receiveShadow: true })
+      .position(-25.4, WORLD.groundY + 2.95, -13.2).rotation(0, 0.5, 0).scale(3.15),
+    model(assets.tbMeshyPalm, { name: "hero palm 2", castShadow: true, receiveShadow: true })
+      .position(-18.2, WORLD.groundY + 3.2, -20.6).rotation(0, 2.1, 0).scale(3.4),
+    model(assets.tbMeshyPalm, { name: "hero palm 3", castShadow: true, receiveShadow: true })
+      .position(-13.8, WORLD.groundY + 2.85, -16.2).rotation(0, -0.9, 0).scale(3.05),
+    model(assets.tbMeshyPalm, { name: "hero palm 4", castShadow: true, receiveShadow: true })
+      .position(-26.8, WORLD.groundY + 3.05, -20.2).rotation(0, 1.4, 0).scale(3.25),
+    model(assets.tbMeshyMangrove, { name: "hero mangrove 1", castShadow: true, receiveShadow: true })
+      .position(11.5, 1.65, -20.8).rotation(0, 0.4, 0).scale(2.5),
+    model(assets.tbMeshyMangrove, { name: "hero mangrove 2", castShadow: true, receiveShadow: true })
+      .position(18.6, 1.75, -19.2).rotation(0, 1.9, 0).scale(2.7),
+    model(assets.tbMeshyMangrove, { name: "hero mangrove 3", castShadow: true, receiveShadow: true })
+      .position(15.2, 1.6, 1.4).rotation(0, -1.2, 0).scale(2.45),
+    model(assets.tbMeshyMangrove, { name: "hero mangrove 4", castShadow: true, receiveShadow: true })
+      .position(26.4, 1.7, -3.2).rotation(0, 2.6, 0).scale(2.6),
+    model(assets.tbMeshyMangrove, { name: "hero mangrove 5", castShadow: true, receiveShadow: true })
+      .position(48.2, 1.75, -25.4).rotation(0, 0.9, 0).scale(2.75),
+    model(assets.tbMeshyMangrove, { name: "hero mangrove 6", castShadow: true, receiveShadow: true })
+      .position(54.8, 1.65, -11.6).rotation(0, -2.1, 0).scale(2.55)
+  ];
 
   return scene({
     camera: camera.perspective({
@@ -2058,6 +2146,7 @@ export function buildScene(): AuraSceneSnapshot {
     .addMany(mangroves)
     .addMany(dock)
     .add(shack)
+    .addMany(meshySurroundings)
     .addMany(dressing)
     .addMany(buildCoconutPalmNodes())
     .addMany(birds)

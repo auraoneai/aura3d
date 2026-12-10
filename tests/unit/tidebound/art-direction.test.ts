@@ -8,7 +8,7 @@ const snapshot: ArtDirectionSnapshot = {
   hasAmbient: false,
   environment: { kind: "hdri", background: true },
   models: [],
-  drawCalls: 315
+  drawCalls: 202
 };
 
 describe("Tidebound art direction", () => {
