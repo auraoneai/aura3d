@@ -1,6 +1,6 @@
 # Aura3D
 
-> Aura3D 5.8.1: the complete TypeScript engine for browser games and 3D apps. You write a typed, declarative scene with `@aura3d/engine`; the `@aura3d/cli` toolchain handles typed assets, AI generation, checks and deploy gates. Built for AI coding agents. Site: https://aura3d.auraone.ai
+> Aura3D 5.8.1: the complete TypeScript engine for browser games and 3D apps. You write a typed, declarative scene with `@aura3d/engine`; the `@aura3d/cli` toolchain handles typed assets, AI generation, checks and deploy gates. Built for AI coding agents. Site: https://aura3d.auraone.ai · Publisher: AuraOne, Inc. (San Francisco, CA) · Editorial standards: https://aura3d.auraone.ai/docs/#editorial-transparency · Contact: support@auraone.ai
 
 Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@5.8.1` (MIT, free).
 
@@ -305,4 +305,4 @@ Use every feature freely; every claim ships with a judged capture.
 - Comparisons & migration: https://aura3d.auraone.ai/docs/aura3d-vs-threejs, https://aura3d.auraone.ai/docs/choose-a-browser-game-engine, https://aura3d.auraone.ai/docs/migrate-from-threejs, https://aura3d.auraone.ai/docs/webgpu-vs-webgl2, https://aura3d.auraone.ai/docs/migration/4-to-5
 - Architecture & workflow guides: https://aura3d.auraone.ai/docs/react-3d-without-threejs, https://aura3d.auraone.ai/docs/gltf-glb-asset-pipeline, https://aura3d.auraone.ai/docs/browser-3d-physics-rapier, https://aura3d.auraone.ai/docs/3d-product-viewer-ecommerce, https://aura3d.auraone.ai/docs/browser-3d-character-animation, https://aura3d.auraone.ai/docs/webgpu-worker-performance, https://aura3d.auraone.ai/docs/ai-3d-model-generation-workflow, https://aura3d.auraone.ai/docs/browser-3d-game-architecture, https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript, https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai
 - Showcase (36 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
-- Last updated: 2026-12-10
+- Last updated: 2026-12-09
