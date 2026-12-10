@@ -1,8 +1,8 @@
 # Aura3D
 
-> Aura3D 5.8.0: the complete TypeScript engine for browser games and 3D apps. You write a typed, declarative scene with `@aura3d/engine`; the `@aura3d/cli` toolchain handles typed assets, AI generation, checks and deploy gates. Built for AI coding agents. Site: https://aura3d.auraone.ai · Publisher: AuraOne, Inc. (San Francisco, CA) · Editorial standards: https://aura3d.auraone.ai/docs/#editorial-transparency · Contact: support@auraone.ai
+> Aura3D 5.8.1: the complete TypeScript engine for browser games and 3D apps. You write a typed, declarative scene with `@aura3d/engine`; the `@aura3d/cli` toolchain handles typed assets, AI generation, checks and deploy gates. Built for AI coding agents. Site: https://aura3d.auraone.ai
 
-Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@5.8.0` (MIT, free).
+Install: `npx create-aura3d@latest my-scene` or `npm i -E @aura3d/engine@5.8.1` (MIT, free).
 
 ## Aura3D vs three.js
 
@@ -14,7 +14,7 @@ three.js is a rendering library; Aura3D is the complete engine. Built in: WebGPU
 - [Ember Courier](https://aura3d.auraone.ai/apps/ember-courier/). Playable courier character.
 - [Vesper GT](https://aura3d.auraone.ai/apps/vesper-gt/). Grand tourer in a lighting studio.
 - [Relay Workcell](https://aura3d.auraone.ai/apps/relay-workcell/). Robot pick-and-place cycle.
-- [Play the 35 games](https://aura3d.auraone.ai/apps/showcase-index/); each guide links its source.
+- [Play the 36 games](https://aura3d.auraone.ai/apps/showcase-index/); each guide links its source.
 
 ## First screen: Aura3D patterns (copy the shape, change the subject)
 
@@ -190,7 +190,7 @@ Whole starter scenes, each GPU-verified and passing `check-deploy`: `npx create-
 
 ## Fast path
 
-Why Aura3D: three.js is a rendering library; Aura3D is a complete engine with its own renderer: lighting, VFX, asset pipeline, AI generation, game kit, physics and deploy checks are built in, and every model is typed, hashed and licensed. `renderer: { backend: "auto" }` gives WebGPU with a WebGL2 fallback (all 35 showcase games; WebGL2 without it); `worker: { createWorker }` (`@aura3d/engine/worker`) renders off the main thread; `aura3d import-three` brings a three.js scene factory across as a typed asset. Comparison: `docs/aura3d-vs-threejs.md`.
+Why Aura3D: three.js is a rendering library; Aura3D is a complete engine with its own renderer: lighting, VFX, asset pipeline, AI generation, game kit, physics and deploy checks are built in, and every model is typed, hashed and licensed. `renderer: { backend: "auto" }` gives WebGPU with a WebGL2 fallback (all 36 showcase games; WebGL2 without it); `worker: { createWorker }` (`@aura3d/engine/worker`) renders off the main thread; `aura3d import-three` brings a three.js scene factory across as a typed asset. Comparison: `docs/aura3d-vs-threejs.md`.
 
 Five commands to a running scene:
 
@@ -304,5 +304,5 @@ Use every feature freely; every claim ships with a judged capture.
 - Agent setup & prompt recipes: https://aura3d.auraone.ai/docs/agent-rules, https://aura3d.auraone.ai/docs/claude, https://aura3d.auraone.ai/docs/cursor, https://aura3d.auraone.ai/docs/prompt-recipes
 - Comparisons & migration: https://aura3d.auraone.ai/docs/aura3d-vs-threejs, https://aura3d.auraone.ai/docs/choose-a-browser-game-engine, https://aura3d.auraone.ai/docs/migrate-from-threejs, https://aura3d.auraone.ai/docs/webgpu-vs-webgl2, https://aura3d.auraone.ai/docs/migration/4-to-5
 - Architecture & workflow guides: https://aura3d.auraone.ai/docs/react-3d-without-threejs, https://aura3d.auraone.ai/docs/gltf-glb-asset-pipeline, https://aura3d.auraone.ai/docs/browser-3d-physics-rapier, https://aura3d.auraone.ai/docs/3d-product-viewer-ecommerce, https://aura3d.auraone.ai/docs/browser-3d-character-animation, https://aura3d.auraone.ai/docs/webgpu-worker-performance, https://aura3d.auraone.ai/docs/ai-3d-model-generation-workflow, https://aura3d.auraone.ai/docs/browser-3d-game-architecture, https://aura3d.auraone.ai/docs/procedural-3d-modeling-typescript, https://aura3d.auraone.ai/docs/build-a-browser-game-with-ai
-- Showcase (35 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
-- Last updated: 2026-12-09
+- Showcase (36 playable games; `?autoplay=1` plays itself): https://aura3d.auraone.ai/apps/showcase-index/
+- Last updated: 2026-12-10

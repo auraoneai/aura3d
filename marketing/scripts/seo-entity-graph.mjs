@@ -5,16 +5,12 @@ export const ORG_ID = `${ORIGIN}/#organization`;
 export const WEBSITE_ID = `${ORIGIN}/#website`;
 export const SOFTWARE_ID = `${ORIGIN}/#software`;
 
-export const WIKIDATA_AURAONE_URL = "https://www.wikidata.org/wiki/Q140935081";
-export const AURAONE_ORG_ID = "https://auraone.ai/#organization";
-
 export const SAME_AS = [
   "https://github.com/auraoneai/aura3d",
   "https://www.npmjs.com/package/@aura3d/engine",
   "https://www.npmjs.com/package/@aura3d/cli",
   "https://www.npmjs.com/package/create-aura3d",
   "https://auraone.ai",
-  WIKIDATA_AURAONE_URL,
 ];
 
 export const OFFERS = [
@@ -75,26 +71,8 @@ export function organizationNode() {
       "Aura3D builds an open-source TypeScript 3D engine for browser games and interactive 3D apps, with its own WebGPU and WebGL2 renderer, typed GLB assets, AI generation CLI and deploy checks.",
     parentOrganization: {
       "@type": "Organization",
-      "@id": AURAONE_ORG_ID,
-      name: "AuraOne, Inc.",
+      name: "AuraOne",
       url: "https://auraone.ai",
-      founder: {
-        "@type": "Person",
-        name: "Gurbaksh Chahal",
-      },
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: "San Francisco",
-        addressRegion: "CA",
-        addressCountry: "US",
-      },
-      email: "support@auraone.ai",
-      sameAs: ["https://auraone.ai", WIKIDATA_AURAONE_URL],
-    },
-    contactPoint: {
-      "@type": "ContactPoint",
-      email: "support@auraone.ai",
-      contactType: "technical support",
     },
     knowsAbout: [
       "WebGPU",

@@ -24,7 +24,7 @@ Aura3D is the TypeScript 3D engine that ships the whole stack for browser games 
 
 - [Game kit](./api/game-kit.md), [QA and replay hooks](./api/qa-kit.md), [safety net](./api/safety-net.md), [audio synth](./api/audio-synth.md), [model loader](./api/model-loader.md), [GLSL chunks](./api/glsl-chunks.md), [scatter and merge](./api/scatter-merge.md), [CLI asset tools](./api/cli-asset-tools.md)
 - [Game conversion playbook](./workflows/game-conversion-playbook.md), [new game checklist](./agents/new-game-checklist.md) and [lessons learned](./agents/lessons-learned.md)
-- [The 35 live games](./workflows/game-names.md): names, play URLs, guide pages and final screenshots; every game supports `?autoplay=1`
+- [The 36 live games](./workflows/game-names.md): names, play URLs, guide pages and final screenshots; every game supports `?autoplay=1`
 
 ## Reference
 

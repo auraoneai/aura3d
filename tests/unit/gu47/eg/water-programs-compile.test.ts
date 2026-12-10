@@ -37,6 +37,18 @@ describe("world.water programs compile", () => {
     }
   });
 
+  it("uses moving procedural normals, packed NDC depth, and safe foam masking", () => {
+    const fragment = programs["water (scene copy)"].fragment;
+    expect(fragment).toContain("exp(sin(x) - 1.0)");
+    expect(fragment).toContain("gradient *= u_normalScale * 0.35");
+    expect(fragment).toContain("float a3dWaterSceneLinearDepth(vec2 uv)");
+    expect(fragment).toContain("packed.r + packed.g / 255.0 + packed.b / 65025.0");
+    expect(fragment).toContain("float a3dWaterCaustics(vec2 p, float time)");
+    expect(fragment).toContain("1.0 - smoothstep(u_foamCrest - 0.15, u_foamCrest, crest)");
+    expect(fragment).toContain("thickness > 0.001");
+    expect(fragment).toContain("if (u_foamCrest >= 1.5) return 0.0;");
+  });
+
   it("the scene-copy define still reaches the fragment stage", () => {
     expect(programs["water (scene copy)"].fragment).toContain("#define A3D_PRD10_WATER_HAS_SCENE 1\n");
     expect(programs["water (Low)"].fragment).toContain("#define A3D_PRD10_WATER_HAS_SCENE 0\n");

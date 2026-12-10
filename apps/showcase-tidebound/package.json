@@ -1,0 +1,20 @@
+{
+  "name": "@aura3d/showcase-tidebound",
+  "version": "5.8.0",
+  "private": true,
+  "type": "module",
+  "description": "Tidebound: Echo Lagoon — an original Aura3D coastal fishing game with on-foot and skiff modes, deterministic casting, catch collection, and a tackle upgrade loop.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5209",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4209"
+  },
+  "dependencies": {
+    "@aura3d/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vite": "^7.3.2"
+  }
+}

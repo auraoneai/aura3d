@@ -29,7 +29,7 @@ import {
   underwaterShaderSources,
   type ReflectionRequest
 } from "@aura3d/rendering/world";
-import { colorToRgba } from "../../agent-api/colorUtils.js";
+import { colorToLinearRgba } from "../../agent-api/colorUtils.js";
 import { resolveTierValue, terrainRecordIds } from "../../agent-api/world/terrain.js";
 import { drawTerrainsForReflection } from "./TerrainRuntime.js";
 import { tierForSettings } from "./WorldFramePasses.js";
@@ -42,6 +42,7 @@ const WATER_FORMAT = new VertexFormat([
 ]);
 
 const LINEAR = new Sampler({ minFilter: "linear", magFilter: "linear" });
+const NEAREST = new Sampler({ minFilter: "nearest", magFilter: "nearest" });
 const REPEAT = new Sampler({ minFilter: "linear", magFilter: "linear", addressU: "repeat", addressV: "repeat" });
 
 interface WaterGpuState {
@@ -378,9 +379,9 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
         st.causticTex ??= detailTex(st, "caustics");
         const w = record.waves;
         const opts = record.options;
-        const shallow = opts.shallowColor ? colorToRgba(opts.shallowColor) : [0.29, 0.55, 0.62, 1] as const;
-        const deep = opts.deepColor ? colorToRgba(opts.deepColor) : [0.02, 0.12, 0.2, 1] as const;
-        const scatter = opts.scatterColor ? colorToRgba(opts.scatterColor) : [0.1, 0.35, 0.4, 1] as const;
+        const shallow = opts.shallowColor ? colorToLinearRgba(opts.shallowColor) : [0.07, 0.26, 0.34, 1] as const;
+        const deep = opts.deepColor ? colorToLinearRgba(opts.deepColor) : [0.002, 0.013, 0.033, 1] as const;
+        const scatter = opts.scatterColor ? colorToLinearRgba(opts.scatterColor) : [0.01, 0.1, 0.13, 1] as const;
         const absorption = opts.absorption ?? [0.45, 0.09, 0.06];
         const uniforms = new Map<string, UniformValue>([
           ["u_viewProjection", camera.viewProjectionMatrix],
@@ -396,7 +397,7 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           ["u_far", camera.far ?? 1000],
           ["u_normal0", new TextureBinding({ name: "u_normal0", texture: st.normalTex, sampler: REPEAT })],
           ["u_normal1", new TextureBinding({ name: "u_normal1", texture: st.normalTex, sampler: REPEAT })],
-          ["u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture: depthCopy ?? st.foamTex, sampler: LINEAR })],
+          ["u_sceneDepth", new TextureBinding({ name: "u_sceneDepth", texture: depthCopy ?? st.foamTex, sampler: NEAREST })],
           ["u_sceneColor", new TextureBinding({ name: "u_sceneColor", texture: colorCopy ?? st.foamTex, sampler: LINEAR })],
           ["u_planarReflection", new TextureBinding({ name: "u_planarReflection", texture: planarTex ?? st.foamTex, sampler: LINEAR })],
           ["u_foam", new TextureBinding({ name: "u_foam", texture: st.foamTex, sampler: REPEAT })],
@@ -415,9 +416,9 @@ export function waterTransparentPass(ctx: FrameContributorContext): RenderPass {
           ["u_foamCrest", opts.foam?.crest ?? 0.6],
           ["u_causticScale", 2.0],
           ["u_causticStrength", opts.caustics === false ? 0 : 0.6],
-          ["u_sunDirection", new Float32Array([0.42, -0.9, 0.18])],
-          ["u_sunColor", new Float32Array([1.4, 1.35, 1.25])],
-          ["u_skyHorizonColor", new Float32Array([0.5, 0.7, 0.9])],
+          ["u_sunDirection", new Float32Array([-0.68, 0.62, -0.39])],
+          ["u_sunColor", new Float32Array([2.2, 1.85, 1.35])],
+          ["u_skyHorizonColor", new Float32Array([0.42, 0.66, 0.82])],
           ["u_shIrradiance", new Float32Array(36)], // vec4[9]
           ["u_fogColor", new Float32Array([0.6, 0.72, 0.85])],
           ["u_fogNearFar", new Float32Array([200, 1200])],

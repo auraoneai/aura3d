@@ -214,7 +214,6 @@ function render() {
     description,
     url: canonical,
     version: repoVersion,
-    datePublished: "2026-11-03",
     dateModified: "2026-12-09",
     keywords: "Aura3D 5 migration, Aura3D upgrade guide, Aura3D breaking changes",
   });
@@ -283,7 +282,6 @@ ${body}
     </section>
     <div class="doc-cta-band"><div><h2>${escapeHtml(conv.headline)}</h2><p>${escapeHtml(conv.body)}</p></div><div class="hero-cta"><a class="btn" href="${escapeHtml(conv.primary.href)}" data-cta="${escapeHtml(conv.primary.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.primary.label)}</a><a class="btn btn-ghost" href="${escapeHtml(conv.secondary.href)}" data-cta="${escapeHtml(conv.secondary.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.secondary.label)}</a></div></div>
     <div class="doc-toolkit-strip"><span>Mid-funnel developer toolkit &amp; team support:</span><div class="toolkit-links"><a href="${escapeHtml(conv.toolkit.href)}" data-cta="${escapeHtml(conv.toolkit.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.toolkit.label)}</a><a href="${escapeHtml(conv.github.href)}" target="_blank" rel="noopener" data-cta="${escapeHtml(conv.github.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.github.label)}</a><a href="${escapeHtml(conv.enterpriseInquiry.href)}" target="_blank" rel="noopener" data-cta="${escapeHtml(conv.enterpriseInquiry.cta)}" data-product="${escapeHtml(conv.track)}" data-intent="${escapeHtml(conv.intent)}" data-from="docs:migration/4-to-5">${escapeHtml(conv.enterpriseInquiry.label)}</a></div></div>
-    <aside class="doc-publisher-bio" aria-label="Author and publisher"><h2>About the Author &amp; Publisher</h2><p>Written and technically verified by the <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> at <strong>AuraOne, Inc.</strong> (San Francisco, CA), founded by Gurbaksh Chahal. Code samples, CLI commands, and capability statements are tested against the public <a href="https://github.com/auraoneai/aura3d" target="_blank" rel="noopener">Aura3D repository</a> and automated release checks. Spot an error or outdated example? Email <a href="mailto:support@auraone.ai">support@auraone.ai</a> or review our <a href="/docs/#editorial-transparency">editorial &amp; corrections standards</a>.</p></aside>
     <div class="guide-related"><a href="/docs/migrate-from-threejs">Migrate from three.js</a><a href="/docs/webgpu-vs-webgl2">WebGPU vs WebGL2</a><a href="/docs/deployment">Deploy checks</a><a href="/docs/agent-quickstart">Quickstart</a></div>
   </div>
 </section>

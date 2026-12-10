@@ -567,6 +567,22 @@
     "detail": "The rules tick at 30 Hz; the falling piece glides between cells at the display rate, so it never jumps on a fast screen.",
     "source": "apps/showcase-blockfall-reactor/src/present.ts"
    }
-  }
+  },
+  {
+    "appFolder": "showcase-tidebound",
+    "previewSlug": "tidebound",
+    "url": "/apps/showcase-tidebound/",
+    "title": "Tidebound: Echo Lagoon",
+    "genre": "arcade",
+    "verification": "playable",
+    "evidenceFolder": "tidebound",
+    "text": "Pilot a survey skiff from an island tackle shack through a mangrove channel, cast into Echo Lagoon, land luminous specimens, and reinvest the haul in bait, cooler space, line, and lure upgrades.",
+    "guide": {
+     "summary": "Board the skiff, find the lagoon, and hold through the nibble to land your first echo.",
+     "heading": "A cast is a sequence of decisions",
+     "detail": "The boat must settle before a cast starts. The fish approaches on its own route, the nibble buffers a held hook, and the reel advances only after a short settle while one jump interrupts the landing.",
+     "source": "apps/showcase-tidebound/src/game/sim.ts"
+    }
+   }
  ]
 }

@@ -137,7 +137,7 @@ function render(page) {
       <h1>${esc(page.h1)}</h1>
       <p class="hero-lede">${fill(page.lede)}</p>
       <div class="hero-cta"><a class="btn btn-primary" href="${esc(conv.heroPrimary.href)}" ${dataAttrs(conv.heroPrimary.cta)}>${esc(conv.heroPrimary.label)}</a><a class="btn btn-ghost" href="/apps/showcase-index/" ${dataAttrs(`${page.slug}-hero-games`)}>Play the games</a></div>
-      <p class="doc-byline">By <a href="/docs/#editorial-transparency">Aura3D Engineering Team</a> (AuraOne, Inc.) · Published <time datetime="${page.published}">${formatIsoDate(page.published)}</time> · Updated <time datetime="${page.updated}">${page.updatedLabel}</time> · Aura3D ${version}</p>
+      <p class="doc-updated">Updated <time datetime="${page.updated}">${page.updatedLabel}</time> · Aura3D ${version}</p>
     </div>
     <aside class="doc-hero-panel">
       <div class="guide-code-head"><span>Terminal</span><button type="button" data-copy-target="#guide-sample"><span data-copy-label aria-live="polite">Copy</span></button></div>

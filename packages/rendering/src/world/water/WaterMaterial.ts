@@ -70,21 +70,30 @@ void main() {
   float thickness;
   vec3 transmitted;
 #if A3D_PRD10_WATER_HAS_SCENE
-  transmitted = a3dWaterRefracted(suv, waterZ, n, thickness)
-              + u_scatterColor * (1.0 - exp(-u_absorption * thickness)) * a3dSunIrradiance();
+  transmitted = a3dWaterRefracted(suv, waterZ, n, v_xz, thickness);
 #else
   // Low path (§8.6): baked shore distance stands in for scene-depth thickness.
   thickness = max(v_shore, 0.0);
   vec3 T = exp(-u_absorption * thickness);
-  transmitted = mix(u_shallowColor, u_deepColor, clamp(1.0 - T.g, 0.0, 1.0)) * a3dSkyIrradiance();
+  transmitted = mix(u_shallowColor, u_deepColor, clamp(1.0 - T.g, 0.0, 1.0));
 #endif
   vec3 R = reflect(-V, n);
+  vec3 skyRefl = mix(vec3(0.68, 0.64, 0.54), u_skyHorizonColor, smoothstep(0.04, 0.6, max(R.y, 0.0)));
   vec3 reflected = u_reflectionMode > 1.5
-    ? a3dWaterPlanarReflection(suv, n)
-    : a3dWorldEnvSpecular(R, 0.03);   // mode 0 env; mode 1 SSR arrives via C-13 (stub = env)
-  vec3 sunSpec = a3dDirectSpecularGGX(n, V, u_sunDirection, 0.06) * u_sunColor * a3dSunShadowAt(v_worldPosition);
-  vec3 color = mix(transmitted, reflected, F) + sunSpec;
-  color = mix(color, vec3(0.9) * a3dSunIrradiance() + a3dSkyIrradiance(), a3dWaterFoam(v_xz, thickness, v_crest));
+    ? mix(skyRefl, a3dWaterPlanarReflection(suv, n), 0.5)
+    : skyRefl;
+  vec3 glitterN = a3dWaterGlitterNormal(n, v_xz, u_time);
+  vec3 sunDir = normalize(u_sunDirection);
+  vec3 H = normalize(V + sunDir);
+  float sparkleBreak = smoothstep(0.35, 0.82, a3dWaterValueNoise(v_xz * 4.5 + vec2(u_time * 0.4, -u_time * 0.3)));
+  float glint = pow(max(dot(glitterN, H), 0.0), 340.0) * 2.6 * sparkleBreak;
+  float halo = pow(max(dot(n, H), 0.0), 36.0) * 0.05;
+  float openMask = smoothstep(0.12, 0.55, thickness);
+  vec3 sunSpec = (glint + halo) * u_sunColor * openMask * a3dSunShadowAt(v_worldPosition);
+  float reflMix = clamp(F * 0.85 + 0.008, 0.0, 0.18);
+  vec3 color = mix(transmitted, reflected, reflMix) + sunSpec;
+  float foam = a3dWaterFoam(v_xz, thickness, v_crest);
+  color = mix(color, vec3(0.98, 0.94, 0.84), foam * 0.9);
   color = a3dApplyFog(color, v_worldPosition);
   o_color = vec4(color, 1.0);
 }
@@ -195,18 +204,35 @@ fn a3dTex(t: texture_2d<f32>, s: sampler, uv: vec2<f32>) -> vec4<f32> { return t
 fn a3dWaterLinearDepth(z: f32) -> f32 {
   return (2.0 * aura.u_near * aura.u_far) / (aura.u_far + aura.u_near - (z * 2.0 - 1.0) * (aura.u_far - aura.u_near));
 }
+fn a3dWaterSceneLinearDepth(uv: vec2<f32>) -> f32 {
+  let packed = a3dTex(u_sceneDepthTexture, u_sceneDepthSampler, uv).rgb;
+  let n = packed.r + packed.g / 255.0 + packed.b / 65025.0;
+  return aura.u_near + n * (aura.u_far - aura.u_near);
+}
 fn a3dWaterNormal(waveNormal: vec3<f32>, xz: vec2<f32>, time: f32) -> vec3<f32> {
-  let n0 = a3dTex(u_normal0Texture, u_normal0Sampler, xz / 6.0 + time * aura.u_flow0).xyz * 2.0 - 1.0;
-  let n1 = a3dTex(u_normal1Texture, u_normal1Sampler, xz / 17.0 + time * aura.u_flow1).xyz * 2.0 - 1.0;
-  let detail = normalize(vec3<f32>(n0.xy + n1.xy, n0.z * n1.z));
-  let t = normalize(cross(vec3<f32>(0.0, 0.0, 1.0), waveNormal));
-  let b = cross(waveNormal, t);
-  return normalize(t * detail.x + b * detail.y + waveNormal * (detail.z * aura.u_normalScale));
+  var gradient = vec2<f32>(0.0);
+  var angle = 0.0;
+  var frequency = 1.25;
+  var amplitude = 1.0;
+  var speed = 0.9;
+  for (var i = 0; i < 5; i++) {
+    let direction = vec2<f32>(sin(angle), cos(angle));
+    let x = dot(direction, xz) * frequency + time * speed;
+    let wave = exp(sin(x) - 1.0);
+    gradient += direction * wave * cos(x) * frequency * amplitude;
+    angle += 1232.399963;
+    frequency *= 1.19;
+    amplitude *= 0.8;
+    speed *= 1.08;
+  }
+  gradient *= aura.u_normalScale * 0.35;
+  return normalize(vec3<f32>(waveNormal.x - gradient.x, waveNormal.y, waveNormal.z - gradient.y));
 }
 fn a3dWaterFresnel(n: vec3<f32>, V: vec3<f32>) -> f32 { return 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0); }
 fn a3dWaterFoam(xz: vec2<f32>, thickness: f32, crest: f32) -> f32 {
-  let shoreFoam = (1.0 - smoothstep(0.0, aura.u_foamShoreDepth, thickness)) * a3dTex(u_foamTexture, u_foamSampler, xz / 3.0 + aura.u_time * 0.02).r;
-  let crestFoam = smoothstep(aura.u_foamCrest, aura.u_foamCrest - 0.15, crest) * a3dTex(u_foamTexture, u_foamSampler, xz / 5.0).g;
+  if (aura.u_foamCrest >= 1.5) { return 0.0; }
+  let shoreFoam = select(0.0, (1.0 - smoothstep(0.0, aura.u_foamShoreDepth, thickness)) * a3dTex(u_foamTexture, u_foamSampler, xz / 3.0 + aura.u_time * 0.02).r, thickness > 0.001);
+  let crestFoam = (1.0 - smoothstep(aura.u_foamCrest - 0.15, aura.u_foamCrest, crest)) * a3dTex(u_foamTexture, u_foamSampler, xz / 5.0).g;
   return clamp(shoreFoam + crestFoam, 0.0, 1.0);
 }
 fn a3dDirectSpecularGGX(n: vec3<f32>, V: vec3<f32>, L: vec3<f32>, roughness: f32) -> vec3<f32> {
@@ -243,10 +269,11 @@ ${WATER_HELPERS_WGSL}
   let waterZ = a3dWaterLinearDepth(in.position.z);
   var thickness = 0.0;
   var transmitted = vec3<f32>(0.0);
-${hasScene ? `  let sceneZ = a3dWaterLinearDepth(a3dTex(u_sceneDepthTexture, u_sceneDepthSampler, suv).r);
+${hasScene ? `  let sceneZ = a3dWaterSceneLinearDepth(suv);
   thickness = max(sceneZ - waterZ, 0.0);
-  var ruv = suv + n.xz * aura.u_refractionStrength * clamp(thickness, 0.0, 1.0);
-  if (a3dWaterLinearDepth(a3dTex(u_sceneDepthTexture, u_sceneDepthSampler, ruv).r) < waterZ) { ruv = suv; }
+  var ruv = suv + n.xz * aura.u_refractionStrength * clamp(thickness * 0.45, 0.0, 1.0);
+  let refractedZ = a3dWaterSceneLinearDepth(ruv);
+  if (refractedZ < waterZ) { ruv = suv; } else { thickness = max(refractedZ - waterZ, 0.0); }
   let T = exp(-aura.u_absorption * thickness);
   transmitted = a3dTex(u_sceneColorTexture, u_sceneColorSampler, ruv).rgb * T
               + aura.u_scatterColor * (1.0 - exp(-aura.u_absorption * thickness)) * aura.u_sunColor;` : `  thickness = max(in.shore, 0.0);
@@ -256,7 +283,7 @@ ${hasScene ? `  let sceneZ = a3dWaterLinearDepth(a3dTex(u_sceneDepthTexture, u_s
   let planar = a3dTex(u_planarReflectionTexture, u_planarReflectionSampler, suv + n.xz * aura.u_reflectionDistort).rgb;
   let reflected = select(a3dWorldEnvSpecular(R, 0.03), planar, aura.u_reflectionMode > 1.5);
   let sunSpec = a3dDirectSpecularGGX(n, V, aura.u_sunDirection, 0.06) * aura.u_sunColor;
-  var color = mix(transmitted, reflected, F) + sunSpec;
+  var color = mix(transmitted, reflected, clamp(F + 0.06, 0.0, 0.35)) + sunSpec;
   color = mix(color, vec3<f32>(0.9) * aura.u_sunColor + aura.u_skyHorizonColor, a3dWaterFoam(in.xz, thickness, in.crest));
   return vec4<f32>(a3dApplyFog(color, in.worldPosition), 1.0);
 }

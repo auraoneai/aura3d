@@ -1,0 +1,57 @@
+{
+  "schema": "aura3d-route-health/1.0",
+  "generatedAt": "2026-12-09T17:15:00.000Z",
+  "appId": "showcase-tidebound",
+  "route": "/apps/showcase-tidebound/",
+  "classification": "playable",
+  "publicShowcase": true,
+  "promotionStatus": "live",
+  "renderer": {
+    "path": "createGame from @aura3d/engine/game",
+    "mode": "WebGPU-first with WebGL2 fallback",
+    "look": "outdoor-day",
+    "nativeWebGPU": false,
+    "productionRuntime": true
+  },
+  "primaryAssets": [],
+  "primitiveStatus": {
+    "role": "Original multi-part procedural skiff, angler, fish, bobber, rod, islands, dock, workshop, mangroves, and VFX",
+    "status": "procedural-primary-assemblies"
+  },
+  "claimStatus": {
+    "status": "bounded",
+    "label": "playable",
+    "allowed": [
+      "deterministic fishing state machine",
+      "keyboard and touch input wiring",
+      "software-WebGL2 draw and gameplay evidence",
+      "original procedural coastal presentation"
+    ],
+    "notAllowed": [
+      "real-GPU performance claim",
+      "pixel parity with the reference"
+    ]
+  },
+  "blockers": [],
+  "verification": {
+    "unitTests": "12/12 passed (Tidebound + water shader)",
+    "typecheck": "passed",
+    "build": "passed",
+    "staticValidate": "passed with 0 findings",
+    "lookLint": "passed with 0 errors and 0 warnings",
+    "deployCheck": "passed",
+    "browser": "2/2 passed on remote software WebGL2 with 14.012 water-motion delta, full catch/reset, mobile layout, and autoplay run 2/restart 1",
+    "realGpu": "M4 Max reference-style water: 313 draw calls, 328165 triangles, 5.298 water-motion delta, zero console, exception, or network failures",
+    "productionSmoke": "Live 2026-12-09: app/guide/showcase 200; desktop 308 calls/329200 triangles; mobile 130/84978; zero errors or overflow"
+  },
+  "evidence": {
+    "qaGlobal": "window.__AURA_TIDEBOUND__",
+    "review": "evidence/tidebound/review.md",
+    "browserSpec": "tests/browser/tidebound.spec.ts",
+    "unitSpec": "tests/unit/tidebound/sim.test.ts",
+    "gpuCapture": "evidence/tidebound/gpu-capture.json",
+    "screens": "evidence/tidebound/screens/final/",
+    "productionSmoke": "evidence/tidebound/production-smoke.json",
+    "waterParity": "evidence/tidebound/water-parity-capture.json"
+  }
+}

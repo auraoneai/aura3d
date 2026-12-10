@@ -18,6 +18,7 @@ import { TextureBinding } from "../../TextureBinding.js";
 import { Sampler } from "../../Sampler.js";
 import type { Texture } from "../../Texture.js";
 import { FRAME_RESOURCES, type FrameContributorContext } from "../../contracts/frameGraph.js";
+import { PRD01_FORWARD_TARGET } from "../../renderer/FrameGraph.js";
 
 export const SCENE_COPY_COLOR_KEY = "prd10.scene.color.copy";
 export const SCENE_COPY_DEPTH_KEY = "prd10.scene.depth.copy";
@@ -57,11 +58,15 @@ out vec4 o_color;
 void main() {
   float z = texture(u_src, v_uv).r;
   if (u_depthReversed > 0.5) z = 1.0 - z;
+  // Pack 24-bit normalized linear depth into RGB (sampled with NEAREST to avoid wrap-seam banding).
   float lin = (2.0 * u_depthUnpack.x * u_depthUnpack.y) / max(u_depthUnpack.y + u_depthUnpack.x - (z * 2.0 - 1.0) * (u_depthUnpack.y - u_depthUnpack.x), 1e-6);
-  float n = clamp(lin / u_depthUnpack.y, 0.0, 1.0);
-  // pack linear depth into RGBA8 (16.16 fixed-ish: R=high byte, G=low byte)
-  float hi = floor(n * 255.0);
-  o_color = vec4(hi / 255.0, fract(n * 255.0), 0.0, 1.0);
+  float n = clamp((lin - u_depthUnpack.x) / max(u_depthUnpack.y - u_depthUnpack.x, 1e-4), 0.0, 1.0);
+  float v = n * 255.0;
+  float r = floor(v);
+  float v2 = (v - r) * 255.0;
+  float g = floor(v2);
+  float b = clamp(v2 - g, 0.0, 1.0);
+  o_color = vec4(r / 255.0, g / 255.0, b, 1.0);
 }
 `;
 
@@ -130,7 +135,12 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
       // Another contributor's shared copies win — nothing to do.
       if (ctx.blackboard.get(FRAME_RESOURCES.sceneColorCopy) && ctx.blackboard.get(FRAME_RESOURCES.sceneDepthCopy)) return;
       const depthSrc = ctx.sceneDepth.available ? ctx.sceneDepth.texture : null;
-      const colorSrc = (ctx.blackboard.get(FRAME_RESOURCES.sceneColor) as Texture | undefined) ?? null;
+      const forwardTarget = ctx.blackboard.get(PRD01_FORWARD_TARGET) as RenderTarget | undefined;
+      const forwardColor = forwardTarget && !forwardTarget.disposed && !forwardTarget.depthOnly
+        && forwardTarget.colorTexture && !forwardTarget.colorTexture.disposed
+        ? forwardTarget.colorTexture
+        : null;
+      const colorSrc = (ctx.blackboard.get(FRAME_RESOURCES.sceneColor) as Texture | undefined) ?? forwardColor;
       if (!depthSrc && !colorSrc) return; // nothing to copy — water takes the Low path
       const s = stateFor(device);
       const w = rp.width | 0;
@@ -150,9 +160,11 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
         s.vb = device.createBuffer("vertex", tri.byteLength, new Uint8Array(tri.data));
       }
       const rtOk = (t: RenderTarget | null) => t && (t as { width?: number }).width === w && (t as { height?: number }).height === h;
-      if (!rtOk(s.colorTarget)) {
+      const colorFormat = colorSrc?.format === "rgba16f" ? "rgba16f" : "rgba8";
+      const colorOk = rtOk(s.colorTarget) && (s.colorTarget as { colorTexture?: { format?: string } }).colorTexture?.format === colorFormat;
+      if (!colorOk) {
         s.colorTarget?.dispose();
-        s.colorTarget = device.createRenderTarget({ width: w, height: h, label: SCENE_COPY_COLOR_KEY, format: "rgba8", depth: false });
+        s.colorTarget = device.createRenderTarget({ width: w, height: h, label: SCENE_COPY_COLOR_KEY, format: colorFormat, depth: false });
       }
       if (!rtOk(s.depthTarget)) {
         s.depthTarget?.dispose();
@@ -163,6 +175,7 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
         device.draw({
           label: "prd10.sceneCopy.color",
           topology: "triangles",
+          renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: false, depthCompare: "always" },
           vertexBuffer: s.vb,
           vertexFormat: COPY_FORMAT,
           vertexCount: 3,
@@ -177,6 +190,7 @@ export function sceneCopyFallbackPass(ctx: FrameContributorContext): RenderPass 
         device.draw({
           label: "prd10.sceneCopy.depth",
           topology: "triangles",
+          renderState: { depthTest: false, depthWrite: false, cullMode: "none", blend: false, depthCompare: "always" },
           vertexBuffer: s.vb,
           vertexFormat: COPY_FORMAT,
           vertexCount: 3,

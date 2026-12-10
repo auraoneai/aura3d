@@ -1,0 +1,521 @@
+{
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "waterMotionDiff": 6.191927083333334,
+  "desktop": {
+    "mode": "boat",
+    "phase": "free",
+    "time": 15.133333333333665,
+    "phaseTime": 0.09999999999999999,
+    "player": {
+      "x": 41.8,
+      "y": 0.82,
+      "z": -16.8,
+      "heading": 0,
+      "vx": 0,
+      "vz": 0
+    },
+    "boat": {
+      "x": 42,
+      "z": -16.8,
+      "heading": 0,
+      "speed": 0,
+      "slip": 0,
+      "throttle": 0,
+      "steer": 0,
+      "turn": 0
+    },
+    "bobber": {
+      "x": 48.98849286884352,
+      "y": -0.08000000000000002,
+      "z": -17.064754535515352,
+      "visible": false,
+      "dip": 0.2
+    },
+    "fish": {
+      "state": "caught",
+      "x": 48.98849286884352,
+      "y": 0.120000000000001,
+      "z": -17.064754535515352,
+      "heading": 3.141592653589793,
+      "pitch": -0.85,
+      "roll": -2.5554797959126027e-15,
+      "flash": 0,
+      "visible": false
+    },
+    "catches": 1,
+    "coins": 0,
+    "bait": 4,
+    "cooler": [
+      {
+        "number": 1,
+        "species": "Glassfin Mullet",
+        "speciesId": "glassfin",
+        "weight": 2.97,
+        "length": 64.9,
+        "value": 12
+      }
+    ],
+    "coolerValue": 12,
+    "coolerSize": 6,
+    "upgrades": {
+      "cooler": 0,
+      "line": 0,
+      "lure": 0
+    },
+    "shop": {
+      "open": false,
+      "receipt": null,
+      "items": [
+        {
+          "key": "1",
+          "id": "bait",
+          "name": "Bait Pack",
+          "note": "+5 bait",
+          "price": 5,
+          "owned": "4 in tackle box"
+        },
+        {
+          "key": "2",
+          "id": "cooler",
+          "name": "Cooler",
+          "note": "+4 cooler slots",
+          "price": 20,
+          "owned": "Level 0 · 6 slots"
+        },
+        {
+          "key": "3",
+          "id": "line",
+          "name": "Line",
+          "note": "Faster hold-to-reel",
+          "price": 15,
+          "owned": "Level 0 · 2.5s reel"
+        },
+        {
+          "key": "4",
+          "id": "lure",
+          "name": "Lure",
+          "note": "Better rare-fish odds",
+          "price": 25,
+          "owned": "Rare odds ×1.0"
+        }
+      ]
+    },
+    "reel": 0,
+    "tension": 0,
+    "lastCatch": {
+      "number": 1,
+      "species": "Glassfin Mullet",
+      "speciesId": "glassfin",
+      "weight": 2.97,
+      "length": 64.9,
+      "value": 12
+    },
+    "notice": "Glassfin Mullet · 2.97 kg · 12 coins",
+    "noticeTime": 3.1000000000000005,
+    "inLagoon": true,
+    "docked": false,
+    "castQueued": false,
+    "prompt": {
+      "key": "cast",
+      "text": "Click Cast",
+      "urgent": false
+    },
+    "objective": "Cast into the lagoon and fill your cooler.",
+    "casts": 1,
+    "misses": 0,
+    "distanceTravelled": 0,
+    "rngDraws": 12,
+    "ready": true,
+    "render": {
+      "kind": "tidebound-procedural-art-rig",
+      "procedural": true,
+      "materialCount": 9,
+      "waterId": "tidebound-water",
+      "waterSampler": "world-water+procedural-normals",
+      "requiredRuntimeIds": [
+        "boat",
+        "player",
+        "player-pelvis",
+        "player-torso",
+        "player-head",
+        "player-arm-l",
+        "player-arm-r",
+        "player-forearm-l",
+        "player-forearm-r",
+        "player-leg-l",
+        "player-leg-r",
+        "player-shin-l",
+        "player-shin-r",
+        "rod",
+        "fish",
+        "bobber",
+        "bobber-ripple",
+        "line",
+        "vfx-splash-0",
+        "vfx-splash-1",
+        "vfx-splash-2",
+        "vfx-splash-3",
+        "vfx-splash-4",
+        "vfx-splash-5"
+      ],
+      "runtimeIds": [
+        "bobber-ripple",
+        "line",
+        "a3g-fx-spark",
+        "a3g-fx-dust",
+        "a3g-fx-debris",
+        "a3g-fx-ring",
+        "a3g-fx-streak",
+        "a3g-fx-pickup",
+        "a3g-fx-explosion-small",
+        "a3g-fx-muzzle",
+        "a3g-fx-splash",
+        "a3g-fx-bubble",
+        "boat",
+        "player",
+        "player-pelvis",
+        "player-torso",
+        "player-head",
+        "player-arm-l",
+        "player-forearm-l",
+        "player-arm-r",
+        "player-forearm-r",
+        "player-leg-l",
+        "player-shin-l",
+        "player-leg-r",
+        "player-shin-r",
+        "rod",
+        "fish",
+        "bobber",
+        "vfx-splash-0",
+        "vfx-splash-1",
+        "vfx-splash-2",
+        "vfx-splash-3",
+        "vfx-splash-4",
+        "vfx-splash-5"
+      ],
+      "missingRuntimeIds": [],
+      "frames": 63,
+      "linePoints": 12,
+      "activeVfx": 6,
+      "drawCalls": 311,
+      "triangles": 543742,
+      "errors": [],
+      "recentEvents": [
+        {
+          "event": "cast",
+          "time": 2.0499999999999976
+        },
+        {
+          "event": "splash",
+          "time": 3.5333333333333257
+        },
+        {
+          "event": "dip",
+          "time": 7.9333333333333105
+        },
+        {
+          "event": "tap",
+          "time": 10.133333333333416
+        },
+        {
+          "event": "hook",
+          "time": 10.133333333333416
+        },
+        {
+          "event": "reel",
+          "time": 10.333333333333426
+        },
+        {
+          "event": "jump",
+          "time": 11.733333333333496
+        },
+        {
+          "event": "jump-land",
+          "time": 12.733333333333546
+        },
+        {
+          "event": "catch",
+          "time": 15.133333333333665
+        },
+        {
+          "event": "stow",
+          "time": 15.133333333333665
+        },
+        {
+          "event": "notice",
+          "time": 15.133333333333665
+        }
+      ],
+      "last": {
+        "mode": "boat",
+        "phase": "free",
+        "boat": [
+          42,
+          -0.07847978005328149,
+          -16.8
+        ],
+        "player": [
+          41.8,
+          0.7165202199467184,
+          -16.8
+        ],
+        "fish": [
+          48.98849286884352,
+          0.120000000000001,
+          -17.064754535515352
+        ],
+        "bobberVisible": false,
+        "lineVisible": false,
+        "fishVisible": false,
+        "boatWaterY": -0.1034797800532815,
+        "rodTip": [
+          43.42146608213819,
+          2.022961162811524,
+          -16.5
+        ]
+      }
+    },
+    "autoplay": {
+      "enabled": false,
+      "runs": 1,
+      "restarts": 0,
+      "holdSeconds": 0,
+      "restartDelay": 4
+    }
+  },
+  "desktopDiagnostics": {
+    "consoleAll": [],
+    "logAll": [],
+    "exceptions": [],
+    "netFailures": []
+  },
+  "mobile": {
+    "mode": "boat",
+    "phase": "free",
+    "time": 0,
+    "phaseTime": 0,
+    "player": {
+      "x": 34.8,
+      "y": 0.82,
+      "z": -16.8,
+      "heading": 0,
+      "vx": 0,
+      "vz": 0
+    },
+    "boat": {
+      "x": 35,
+      "z": -16.8,
+      "heading": 0,
+      "speed": 0,
+      "slip": 0,
+      "throttle": 0,
+      "steer": 0,
+      "turn": 0
+    },
+    "bobber": {
+      "x": 35,
+      "y": 0.12,
+      "z": -16.8,
+      "visible": false,
+      "dip": 0
+    },
+    "fish": {
+      "state": "route",
+      "x": 46.28302761367522,
+      "y": -0.12,
+      "z": -16,
+      "heading": 1.5707963267948966,
+      "pitch": 0,
+      "roll": 0,
+      "flash": 0,
+      "visible": true
+    },
+    "catches": 0,
+    "coins": 0,
+    "bait": 5,
+    "cooler": [],
+    "coolerValue": 0,
+    "coolerSize": 6,
+    "upgrades": {
+      "cooler": 0,
+      "line": 0,
+      "lure": 0
+    },
+    "shop": {
+      "open": false,
+      "receipt": null,
+      "items": [
+        {
+          "key": "1",
+          "id": "bait",
+          "name": "Bait Pack",
+          "note": "+5 bait",
+          "price": 5,
+          "owned": "5 in tackle box"
+        },
+        {
+          "key": "2",
+          "id": "cooler",
+          "name": "Cooler",
+          "note": "+4 cooler slots",
+          "price": 20,
+          "owned": "Level 0 · 6 slots"
+        },
+        {
+          "key": "3",
+          "id": "line",
+          "name": "Line",
+          "note": "Faster hold-to-reel",
+          "price": 15,
+          "owned": "Level 0 · 2.5s reel"
+        },
+        {
+          "key": "4",
+          "id": "lure",
+          "name": "Lure",
+          "note": "Better rare-fish odds",
+          "price": 25,
+          "owned": "Rare odds ×1.0"
+        }
+      ]
+    },
+    "reel": 0,
+    "tension": 0,
+    "lastCatch": null,
+    "notice": "Echo Lagoon demo — cast when ready.",
+    "noticeTime": 3.2,
+    "inLagoon": true,
+    "docked": false,
+    "castQueued": false,
+    "prompt": {
+      "key": "cast",
+      "text": "Click Cast",
+      "urgent": false
+    },
+    "objective": "Cast into the lagoon and fill your cooler.",
+    "casts": 0,
+    "misses": 0,
+    "distanceTravelled": 0,
+    "rngDraws": 4,
+    "ready": true,
+    "render": {
+      "kind": "tidebound-procedural-art-rig",
+      "procedural": true,
+      "materialCount": 9,
+      "waterId": "tidebound-water",
+      "waterSampler": "world-water+procedural-normals",
+      "requiredRuntimeIds": [
+        "boat",
+        "player",
+        "player-pelvis",
+        "player-torso",
+        "player-head",
+        "player-arm-l",
+        "player-arm-r",
+        "player-forearm-l",
+        "player-forearm-r",
+        "player-leg-l",
+        "player-leg-r",
+        "player-shin-l",
+        "player-shin-r",
+        "rod",
+        "fish",
+        "bobber",
+        "bobber-ripple",
+        "line",
+        "vfx-splash-0",
+        "vfx-splash-1",
+        "vfx-splash-2",
+        "vfx-splash-3",
+        "vfx-splash-4",
+        "vfx-splash-5"
+      ],
+      "runtimeIds": [
+        "bobber-ripple",
+        "line",
+        "a3g-fx-spark",
+        "a3g-fx-dust",
+        "a3g-fx-debris",
+        "a3g-fx-ring",
+        "a3g-fx-streak",
+        "a3g-fx-pickup",
+        "a3g-fx-explosion-small",
+        "a3g-fx-muzzle",
+        "a3g-fx-splash",
+        "a3g-fx-bubble",
+        "boat",
+        "player",
+        "player-pelvis",
+        "player-torso",
+        "player-head",
+        "player-arm-l",
+        "player-forearm-l",
+        "player-arm-r",
+        "player-forearm-r",
+        "player-leg-l",
+        "player-shin-l",
+        "player-leg-r",
+        "player-shin-r",
+        "rod",
+        "fish",
+        "bobber",
+        "vfx-splash-0",
+        "vfx-splash-1",
+        "vfx-splash-2",
+        "vfx-splash-3",
+        "vfx-splash-4",
+        "vfx-splash-5"
+      ],
+      "missingRuntimeIds": [],
+      "frames": 1,
+      "linePoints": 12,
+      "activeVfx": 0,
+      "drawCalls": 201,
+      "triangles": 359594,
+      "errors": [],
+      "recentEvents": [],
+      "last": {
+        "mode": "boat",
+        "phase": "free",
+        "boat": [
+          35,
+          -0.046860209566532425,
+          -16.8
+        ],
+        "player": [
+          34.8,
+          0.7481397904334676,
+          -16.8
+        ],
+        "fish": [
+          46.28302761367522,
+          -0.12,
+          -16
+        ],
+        "bobberVisible": false,
+        "lineVisible": false,
+        "fishVisible": true,
+        "boatWaterY": -0.07186020956653243,
+        "rodTip": [
+          36.580156587768535,
+          1.7512861790472785,
+          -16.5
+        ]
+      }
+    },
+    "autoplay": {
+      "enabled": true,
+      "runs": 1,
+      "restarts": 0,
+      "holdSeconds": 0,
+      "restartDelay": 4
+    }
+  },
+  "mobileDiagnostics": {
+    "consoleAll": [],
+    "logAll": [],
+    "exceptions": [],
+    "netFailures": []
+  }
+}

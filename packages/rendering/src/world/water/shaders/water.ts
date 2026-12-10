@@ -37,14 +37,33 @@ float a3dWaterLinearDepth(float z) {
   return (2.0 * u_near * u_far) / (u_far + u_near - (z * 2.0 - 1.0) * (u_far - u_near));
 }
 
-// UDN blend of the wave normal with two scrolling normal-map samples.
+float a3dWaterSceneLinearDepth(vec2 uv) {
+  vec3 packed = texture(u_sceneDepth, uv).rgb;
+  float n = packed.r + packed.g / 255.0 + packed.b / 65025.0;
+  return u_near + n * (u_far - u_near);
+}
+
+// Reference-style sharp-crested wind chop. The normal maps remain bound for
+// compatibility, but the animated analytic field is what gives the lagoon its
+// moving ripples and broken sun glitter.
 vec3 a3dWaterNormal(vec3 waveNormal, vec2 xz, float time) {
-  vec3 n0 = texture(u_normal0, xz / 6.0 + time * u_flow0).xyz * 2.0 - 1.0;
-  vec3 n1 = texture(u_normal1, xz / 17.0 + time * u_flow1).xyz * 2.0 - 1.0;
-  vec3 detail = normalize(vec3(n0.xy + n1.xy, n0.z * n1.z));
-  vec3 t = normalize(cross(vec3(0.0, 0.0, 1.0), waveNormal));
-  vec3 b = cross(waveNormal, t);
-  return normalize(t * detail.x + b * detail.y + waveNormal * (detail.z * u_normalScale));
+  vec2 gradient = vec2(0.0);
+  float angle = 0.0;
+  float frequency = 1.25;
+  float amplitude = 1.0;
+  float speed = 0.9;
+  for (int i = 0; i < 5; i++) {
+    vec2 direction = vec2(sin(angle), cos(angle));
+    float x = dot(direction, xz) * frequency + time * speed;
+    float wave = exp(sin(x) - 1.0);
+    gradient += direction * wave * cos(x) * frequency * amplitude;
+    angle += 1232.399963;
+    frequency *= 1.19;
+    amplitude *= 0.8;
+    speed *= 1.08;
+  }
+  gradient *= u_normalScale * 0.35;
+  return normalize(vec3(waveNormal.x - gradient.x, waveNormal.y, waveNormal.z - gradient.y));
 }
 
 // Schlick Fresnel for water IOR 1.33.
@@ -52,22 +71,106 @@ float a3dWaterFresnel(vec3 n, vec3 V) {
   return 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
 }
 
-// Depth-based refraction: offset scene UV, reject foreground leaks, Beer-Lambert.
-vec3 a3dWaterRefracted(vec2 suv, float waterZ, vec3 n, out float outThickness) {
-  float sceneZ = a3dWaterLinearDepth(texture(u_sceneDepth, suv).r);
-  float thickness = max(sceneZ - waterZ, 0.0);
-  vec2 ruv = suv + n.xz * u_refractionStrength * clamp(thickness, 0.0, 1.0);
-  if (a3dWaterLinearDepth(texture(u_sceneDepth, ruv).r) < waterZ) ruv = suv;
-  vec3 refracted = texture(u_sceneColor, ruv).rgb;
-  vec3 T = exp(-u_absorption * thickness);
-  outThickness = thickness;
-  return refracted * T;
+float a3dWaterHash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
 }
 
-// Shore + crest foam term (foam atlas R: shore pattern, G: crest pattern).
+float a3dWaterValueNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(a3dWaterHash21(i), a3dWaterHash21(i + vec2(1.0, 0.0)), u.x),
+    mix(a3dWaterHash21(i + vec2(0.0, 1.0)), a3dWaterHash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+// Animated Voronoi caustics, evaluated in world X/Z so they project onto the shallow seabed.
+float a3dWaterCaustics(vec2 p, float time) {
+  vec2 base = floor(p);
+  vec2 cell = fract(p);
+  float nearest = 8.0;
+  float second = 8.0;
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 neighbor = vec2(float(x), float(y));
+      vec2 id = base + neighbor;
+      float h1 = a3dWaterHash21(id);
+      float h2 = a3dWaterHash21(id + vec2(19.19, 7.71));
+      vec2 point = neighbor + 0.5 + 0.38 * vec2(sin(time * 0.65 + h1 * 6.2831853), cos(time * 0.58 + h2 * 6.2831853));
+      float d = length(point - cell);
+      if (d < nearest) { second = nearest; nearest = d; }
+      else if (d < second) { second = d; }
+    }
+  }
+  return 1.0 - smoothstep(0.015, 0.14, second - nearest);
+}
+
+// High-frequency sparkle normal for crisp sunlit open-water glitter.
+vec3 a3dWaterGlitterNormal(vec3 baseNormal, vec2 xz, float time) {
+  vec2 g = vec2(0.0);
+  float angle = 2.17;
+  float freq = 5.4;
+  float amp = 0.52;
+  float speed = 1.75;
+  for (int i = 0; i < 4; i++) {
+    vec2 d = vec2(sin(angle), cos(angle));
+    float x = dot(d, xz) * freq + time * speed;
+    float w = exp(sin(x) - 1.0);
+    g += d * w * cos(x) * freq * amp;
+    angle += 1232.399963;
+    freq *= 1.38;
+    amp *= 0.68;
+    speed *= 1.14;
+  }
+  g *= max(u_normalScale, 0.15) * 0.095;
+  return normalize(vec3(baseNormal.x - g.x, baseNormal.y, baseNormal.z - g.y));
+}
+
+// Depth-based refraction: offset scene UV, reject foreground leaks, noise-warped caustics, Beer-Lambert.
+vec3 a3dWaterRefracted(vec2 suv, float waterZ, vec3 n, vec2 xz, out float outThickness) {
+  float sceneZ = a3dWaterSceneLinearDepth(suv);
+  float thickness = max(sceneZ - waterZ, 0.0);
+  vec2 ruv = suv + n.xz * u_refractionStrength * clamp(thickness * 0.45, 0.0, 1.0);
+  float refractedZ = a3dWaterSceneLinearDepth(ruv);
+  if (refractedZ < waterZ) {
+    ruv = suv;
+  } else {
+    thickness = max(refractedZ - waterZ, 0.0);
+  }
+  vec3 refracted = texture(u_sceneColor, ruv).rgb;
+  // Noise-warped organic caustics on the shallow seabed (no hexagonal net in deep water).
+  vec2 warp = (vec2(
+    a3dWaterValueNoise(xz * 0.48 + vec2(u_time * 0.07, 0.0)),
+    a3dWaterValueNoise(xz * 0.48 + vec2(5.2, 1.3) - vec2(0.0, u_time * 0.06))
+  ) - 0.5) * 1.15;
+  float cA = a3dWaterCaustics((xz + warp) * 0.68 + n.xz * 0.35, u_time * 0.8);
+  float cB = a3dWaterCaustics((xz - warp * 0.7) * 1.08 + vec2(3.7, 1.9), u_time * 0.68 + 2.0);
+  float caustic = clamp(0.58 * cA + 0.42 * cB, 0.0, 1.0);
+  float causticMask = smoothstep(0.06, 0.32, thickness) * exp(-0.82 * thickness);
+  refracted *= 1.0 + (caustic - 0.14) * 0.28 * causticMask;
+  // Subtle wet-sand darkening right along the shoreline edge.
+  refracted *= mix(0.84, 1.0, smoothstep(0.0, 0.14, thickness));
+  // Reference path-length + vertical-depth Beer-Lambert weighting for rich jewel turquoise-to-petrol depth.
+  float opticalDepth = thickness * 2.05;
+  vec3 T = exp(-u_absorption * opticalDepth);
+  vec3 scatter = mix(u_shallowColor, u_deepColor, smoothstep(0.4, 3.2, thickness));
+  outThickness = thickness;
+  return refracted * T + scatter * (1.0 - T);
+}
+
+// Procedural shoreline contact lace + wave crest foam.
 float a3dWaterFoam(vec2 xz, float thickness, float crest) {
-  float shoreFoam = (1.0 - smoothstep(0.0, u_foamShoreDepth, thickness)) * texture(u_foam, xz / 3.0 + u_time * 0.02).r;
-  float crestFoam = smoothstep(u_foamCrest, u_foamCrest - 0.15, crest) * texture(u_foam, xz / 5.0).g;
+  if (u_foamCrest >= 1.5) return 0.0;
+  float n1 = a3dWaterValueNoise(xz * 2.8 + vec2(u_time * 0.14, u_time * 0.08));
+  float n2 = a3dWaterValueNoise(xz * 7.2 - vec2(u_time * 0.2, 0.0));
+  float laceNoise = n1 * 0.65 + n2 * 0.35;
+  float shoreBand = thickness > 0.001 ? (1.0 - smoothstep(0.0, max(u_foamShoreDepth, 0.02), thickness)) : 0.0;
+  float shoreFoam = smoothstep(0.32, 0.62, shoreBand * (0.45 + laceNoise * 0.85));
+  float crestFoam = (1.0 - smoothstep(u_foamCrest - 0.15, u_foamCrest, crest)) * smoothstep(0.45, 0.8, laceNoise) * 0.5;
   return clamp(shoreFoam + crestFoam, 0.0, 1.0);
 }
 

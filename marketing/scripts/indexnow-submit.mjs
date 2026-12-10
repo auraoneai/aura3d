@@ -3,7 +3,7 @@
 // Reads the active key from marketing/public/indexnow-key.txt (and verifies parity with /<key>.txt).
 // Usage:
 //   node marketing/scripts/indexnow-submit.mjs [--dry-run] [--origin https://aura3d.auraone.ai]
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -75,16 +75,7 @@ async function main() {
   }
 }
 
-function isMain() {
-  if (!process.argv[1]) return false;
-  try {
-    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-  }
-}
-
-if (isMain()) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

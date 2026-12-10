@@ -1,10 +1,10 @@
 # Game names
 
-Status: 5.7.2 (2026-11-22). The site shows exactly 35 live games. The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
+Status: 5.8.0 (2026-12-09). The site shows exactly 36 live games. The source of truth is `tools/site/games.catalog.json`; `node tools/site/gen-game-inventory.mjs` writes [`game-inventory.json`](game-inventory.json) (`--check` fails when it is stale), and no page may type a game count by hand. Every game supports `?autoplay=1` (the computer plays, shows the results and loops). Final screenshots live in `evidence/<evidenceFolder>/screens/final/`.
 
 No title, page title, meta description, Open Graph or Twitter tag, HUD text, loading screen or index card uses "Aura3D port", "port", "reconstruction" or another game's name. The renamed ports are mapped in `tools/showcase-port-pages/names.json`; `node tools/showcase-port-pages/rename.mjs` applies it (idempotent) and `node tools/showcase-port-pages/sync.mjs` recomposes the app pages. New games add a row to the catalog and to this table.
 
-## The 35 live games
+## The 36 live games
 
 | Public name | App folder | Play URL | Guide page | Genre | Final screens | One-line pitch |
 |---|---|---|---|---|---|---|
@@ -43,6 +43,7 @@ No title, page title, meta description, Open Graph or Twitter tag, HUD text, loa
 | Vault Breakers | `apps/showcase-vault-breakers` | `/apps/showcase-vault-breakers/` | `/games/vault-breakers/` | Arcade | `evidence/vault-breakers/screens/final/` | Clear five banks and the vault opens. |
 | Bank Shot | `apps/showcase-bank-shot` | `/apps/showcase-bank-shot/` | `/games/bank-shot/` | Sports | `evidence/bank-shot/screens/final/` | Aim, draw back, and strike with the right power. |
 | Patrol Wing | `apps/showcase-patrol-wing` | `/apps/showcase-patrol-wing/` | `/games/patrol-wing/` | Racing | `evidence/patrol-wing/screens/final/` | Hold the ring line, then flare onto the pad. |
+| Tidebound: Echo Lagoon | `apps/showcase-tidebound` | `/apps/showcase-tidebound/` | `/games/tidebound/` | Arcade | `evidence/tidebound/screens/final/` | Pilot a survey skiff, cast into the lagoon, land luminous specimens, and upgrade your tackle. |
 
 Folder names, package names, test ids and `window.__AURA_*__` hooks keep their old identifiers. The guide path is derived by `tools/site/game-guide.mjs` (last URL segment, `showcase-` prefix dropped).
 
