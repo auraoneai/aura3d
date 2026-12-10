@@ -2444,9 +2444,11 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
 
       const inBoat = state.mode === "boat" || state.mode === "boarding";
       const playerHeading = inBoat ? boatHeading : state.player.heading;
-      const playerY = inBoat ? state.player.y + wave : state.player.y + 0.95;
+      const playerX = inBoat ? state.boat.x + cosBoat * 0.42 : state.player.x;
+      const playerZ = inBoat ? state.boat.z + sinBoat * 0.42 : state.player.z;
+      const playerY = inBoat ? wave + 1.24 : state.player.y + 0.95;
       get("player")
-        ?.setPosition(state.player.x, playerY, state.player.z)
+        ?.setPosition(playerX, playerY, playerZ)
         .setRotation(inBoat ? boatRoll * 0.3 : 0, -playerHeading, inBoat ? boatPitch * 0.3 : 0);
       posePlayer(state, step, inBoat);
 
@@ -2461,9 +2463,9 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
       const cosPlayer = Math.cos(playerHeading);
       const sinPlayer = Math.sin(playerHeading);
       const grip: AuraVec3 = [
-        state.player.x + cosPlayer * 0.22 - sinPlayer * 0.3,
-        playerY + 0.38,
-        state.player.z + sinPlayer * 0.22 + cosPlayer * 0.3
+        playerX + cosPlayer * 0.22 - sinPlayer * 0.3,
+        playerY + (inBoat ? 0.16 : 0.22),
+        playerZ + sinPlayer * 0.22 + cosPlayer * 0.3
       ];
       get("rod")
         ?.setPosition(grip[0], grip[1], grip[2])
