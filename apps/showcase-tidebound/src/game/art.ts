@@ -46,6 +46,7 @@ const MATERIAL_COUNT = 9;
 const RUNTIME_IDS = [
   "boat",
   "player",
+  "player-model",
   "player-pelvis",
   "player-torso",
   "player-head",
@@ -1685,7 +1686,7 @@ function buildPlayer() {
       name: "meshy angler",
       castShadow: true,
       receiveShadow: true
-    }).rotation(0, Math.PI * 0.5, 0).scale(0.96),
+    }).position(0, -0.95, 0).rotation(0, Math.PI * 0.5, 0).scale(1).runtime({ id: "player-model" }),
     pelvis
   ], {
     position: [WORLD.playerSpawn.x, WORLD.groundY + 0.95, WORLD.playerSpawn.z],
@@ -2203,6 +2204,8 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
   const recentEvents: { event: SimEvent; time: number }[] = [];
   let frames = 0;
   let rodPitch = 0.38;
+  let activeLocomotionClip: "Idle" | "Walk" | "Run" = "Idle";
+  let lastLocomotionSpeed = 1;
   let boatWaterY = 0;
   let last: TideboundArtEvidence["last"] = null;
 
@@ -2267,6 +2270,24 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
   const posePlayer = (state: SimState, dt: number, inBoat: boolean): void => {
     const speed = Math.hypot(state.player.vx, state.player.vz);
     const walking = state.mode === "foot" && speed > 0.12;
+    const playerModel = get("player-model");
+    if (playerModel) {
+      const targetClip: "Idle" | "Walk" | "Run" = !walking
+        ? "Idle"
+        : speed >= TUNING.footSpeed * 1.18
+          ? "Run"
+          : "Walk";
+      const targetRate = targetClip === "Idle"
+        ? 1
+        : targetClip === "Run"
+          ? clamp(speed / (TUNING.footSpeed * 1.35), 0.85, 1.5)
+          : clamp(speed / (TUNING.footSpeed * 0.72), 0.75, 1.55);
+      if (targetClip !== activeLocomotionClip || Math.abs(targetRate - lastLocomotionSpeed) > 0.12) {
+        activeLocomotionClip = targetClip;
+        lastLocomotionSpeed = targetRate;
+        playerModel.play(targetClip, { loop: true, speed: targetRate, crossFade: 0.14 });
+      }
+    }
     const stride = walking
       ? Math.sin(state.time * 9.5) * clamp(speed / TUNING.footSpeed, 0, 1.4) * 0.52
       : 0;
@@ -2352,6 +2373,9 @@ export function createArtRig(app: AuraApp): TideboundArtRig {
     frames = 0;
     simTime = 0;
     rodPitch = 0.38;
+    activeLocomotionClip = "Idle";
+    lastLocomotionSpeed = 1;
+    get("player-model")?.play("Idle", { loop: true, speed: 1 });
     last = null;
     recentEvents.length = 0;
     clearSplashes();

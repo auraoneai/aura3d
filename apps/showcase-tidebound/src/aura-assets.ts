@@ -15,40 +15,189 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
   "tbMeshyAngler": {
     type: "model",
     format: "glb",
-    url: "/aura-assets/tbMeshyAngler.42b66e25.glb",
-    hash: "sha256-42b66e259ad1c28f314c10f5a1ececb6e6bdab2461c77f2d0b7c0ead834d5db5",
+    url: "/aura-assets/tbMeshyAngler.0c58409e.glb",
+    hash: "sha256-0c58409eac4bec9b754c9dca80fd8647dfce53c491c25dad387afe68ed2e3b91",
     integrity: {
       "version": 1,
-      "digest": "sha256-42b66e259ad1c28f314c10f5a1ececb6e6bdab2461c77f2d0b7c0ead834d5db5"
+      "digest": "sha256-0c58409eac4bec9b754c9dca80fd8647dfce53c491c25dad387afe68ed2e3b91"
     },
     bounds: [
-      0.725,
-      1.902,
-      0.548
+      0.007,
+      0.018,
+      0.005
     ],
-    sizeBytes: 689724,
+    sizeBytes: 1100180,
     metadata: {
       "materials": [
-        "material-0"
+        "Material_0"
       ],
-      "animations": [],
-      "animationClips": [],
+      "animations": [
+        "Walk",
+        "Run",
+        "Idle"
+      ],
+      "animationClips": [
+        "Walk",
+        "Run",
+        "Idle"
+      ],
+      "animationClipDetails": [
+        {
+          "name": "Walk",
+          "duration": 1.066666603088379,
+          "channelCount": 66
+        },
+        {
+          "name": "Run",
+          "duration": 0.6666666865348816,
+          "channelCount": 66
+        },
+        {
+          "name": "Idle",
+          "duration": 1.4,
+          "channelCount": 1
+        }
+      ],
       "animationMetadata": {
-        "clipCount": 0,
-        "clips": [],
+        "clipCount": 3,
+        "clips": [
+          {
+            "index": 0,
+            "name": "Walk",
+            "channelCount": 66,
+            "samplerCount": 66,
+            "targetPaths": [
+              "translation",
+              "rotation",
+              "scale"
+            ],
+            "targetNodes": [
+              "Head",
+              "neck",
+              "LeftHand",
+              "LeftForeArm",
+              "LeftArm",
+              "LeftShoulder",
+              "RightHand",
+              "RightForeArm",
+              "RightArm",
+              "RightShoulder",
+              "Spine",
+              "Spine01",
+              "Spine02",
+              "LeftToeBase",
+              "LeftFoot",
+              "LeftLeg",
+              "LeftUpLeg",
+              "RightToeBase",
+              "RightFoot",
+              "RightLeg",
+              "RightUpLeg",
+              "Hips"
+            ],
+            "duration": 1.066666603088379,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 1,
+            "name": "Run",
+            "channelCount": 66,
+            "samplerCount": 66,
+            "targetPaths": [
+              "translation",
+              "rotation",
+              "scale"
+            ],
+            "targetNodes": [
+              "Head",
+              "neck",
+              "LeftHand",
+              "LeftForeArm",
+              "LeftArm",
+              "LeftShoulder",
+              "RightHand",
+              "RightForeArm",
+              "RightArm",
+              "RightShoulder",
+              "Spine",
+              "Spine01",
+              "Spine02",
+              "LeftToeBase",
+              "LeftFoot",
+              "LeftLeg",
+              "LeftUpLeg",
+              "RightToeBase",
+              "RightFoot",
+              "RightLeg",
+              "RightUpLeg",
+              "Hips"
+            ],
+            "duration": 0.6666666865348816,
+            "hasRootMotionCandidate": false,
+            "frameRate": 30.00000178813945
+          },
+          {
+            "index": 2,
+            "name": "Idle",
+            "channelCount": 1,
+            "samplerCount": 1,
+            "targetPaths": [
+              "translation"
+            ],
+            "targetNodes": [
+              "Hips"
+            ],
+            "duration": 1.4,
+            "hasRootMotionCandidate": false,
+            "frameRate": 0.7142857264499277
+          }
+        ],
         "messages": [
-          "No embedded animation clips detected."
+          "Detected 3 embedded animation clips."
         ]
       },
-      "humanoid": false,
-      "humanoidStatus": "non-humanoid",
-      "humanoidConfidence": "low",
+      "humanoid": true,
+      "humanoidStatus": "humanoid",
+      "humanoidConfidence": "high",
       "skeleton": {
-        "skinCount": 0,
-        "jointCount": 0,
-        "skins": [],
+        "skinCount": 1,
+        "jointCount": 24,
+        "skins": [
+          {
+            "index": 0,
+            "name": "Armature",
+            "jointCount": 24,
+            "joints": [
+              "Hips",
+              "Spine02",
+              "Spine01",
+              "Spine",
+              "neck",
+              "Head",
+              "head_end",
+              "headfront",
+              "LeftShoulder",
+              "LeftArm",
+              "LeftForeArm",
+              "LeftHand",
+              "RightShoulder",
+              "RightArm",
+              "RightForeArm",
+              "RightHand",
+              "LeftUpLeg",
+              "LeftLeg",
+              "LeftFoot",
+              "LeftToeBase",
+              "RightUpLeg",
+              "RightLeg",
+              "RightFoot",
+              "RightToeBase"
+            ]
+          }
+        ],
         "messages": [
-          "No skin/skeleton metadata detected."
+          "Detected 1 skin with 24 unique joints."
         ]
       },
       "morphTargets": {
@@ -60,69 +209,68 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "hierarchy": {
-        "nodeCount": 1,
+        "nodeCount": 26,
         "meshCount": 1,
         "materialCount": 1,
         "textureCount": 3,
-        "animationClipCount": 0,
-        "skinCount": 0,
+        "animationClipCount": 3,
+        "skinCount": 1,
         "morphTargetCount": 0,
         "rootNodeNames": [
-          "node-0"
+          "Armature"
         ],
-        "maxDepth": 1,
+        "maxDepth": 9,
         "messages": [
-          "Detected 1 node across 1 root."
+          "Detected 26 nodes across 1 root."
         ]
       },
       "provenance": {
         "sourcePath": "assets/meshy/tbMeshyAngler.glb",
-        "sourcePage": "https://prism.auraone.ai/v1/meshy/openapi/v2/text-to-3d",
+        "sourcePage": "https://prism.auraone.ai/v1/meshy/openapi/v1/rigging",
         "license": "CC0-1.0",
         "licenseUrl": "https://www.meshy.ai/terms",
         "author": "Meshy via Kiro Prism",
-        "retrievedAt": "2026-12-09T18:30:00.000Z",
-        "checkedAt": "2026-12-09T18:30:00.000Z"
+        "retrievedAt": "2026-12-09T18:45:00.000Z",
+        "checkedAt": "2026-12-09T18:45:00.000Z"
       },
       "modelInspection": {
         "version": 1,
         "status": "metadata-only"
       },
       "sourcePath": "assets/meshy/tbMeshyAngler.glb",
-      "outputPath": "public/aura-assets/tbMeshyAngler.42b66e25.glb",
+      "outputPath": "public/aura-assets/tbMeshyAngler.0c58409e.glb",
       "license": "CC0-1.0",
       "author": "Meshy via Kiro Prism",
       "boundsMetadata": {
         "min": [
-          -0.366,
-          -0.951,
-          -0.274
+          -0.003,
+          0,
+          -0.003
         ],
         "max": [
-          0.359,
-          0.951,
-          0.274
+          0.003,
+          0.018,
+          0.003
         ],
         "size": [
-          0.725,
-          1.902,
-          0.548
+          0.007,
+          0.018,
+          0.005
         ],
         "center": [
-          -0.004,
           0,
+          0.009,
           0
         ],
-        "maxDimension": 1.902,
-        "grounded": false
+        "maxDimension": 0.018,
+        "grounded": true
       },
       "materialMetadata": [
         {
-          "name": "material-0",
+          "name": "Material_0",
           "visible": true,
           "readable": true,
           "opacity": 1,
-          "alphaMode": "OPAQUE",
           "reasons": []
         }
       ],
@@ -133,12 +281,37 @@ export const assets: AuraAssetMap<AuraGeneratedAssetDefinitions> = defineAuraAss
         ]
       },
       "nodeNames": [
-        "node-0"
+        "head_end",
+        "headfront",
+        "Head",
+        "neck",
+        "LeftHand",
+        "LeftForeArm",
+        "LeftArm",
+        "LeftShoulder",
+        "RightHand",
+        "RightForeArm",
+        "RightArm",
+        "RightShoulder",
+        "Spine",
+        "Spine01",
+        "Spine02",
+        "LeftToeBase",
+        "LeftFoot",
+        "LeftLeg",
+        "LeftUpLeg",
+        "RightToeBase",
+        "RightFoot",
+        "RightLeg",
+        "RightUpLeg",
+        "Hips",
+        "char1",
+        "Armature"
       ],
       "textures": [
-        "image-0",
-        "image-1",
-        "image-2"
+        "Image_2",
+        "Image_0",
+        "Image_1"
       ],
       "dependencies": [],
       "thumbnailUrl": "/aura-assets/tbMeshyAngler.thumb.png",
