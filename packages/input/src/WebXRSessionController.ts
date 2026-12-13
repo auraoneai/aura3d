@@ -296,6 +296,7 @@ export interface WebXRSessionStartResult { readonly mode: A3DXRSessionMode; read
 // until it rejects or its eventual session has finished closing. Weak keys keep
 // this coordination scoped to the app without retaining disposed owners.
 const sessionLeases = new WeakMap<object, object>();
+const attachedSessionLeases = new WeakMap<A3DXRSessionLike, object>();
 
 /** Owns one pending or active session. A cancelled start closes any session that arrives late. */
 export class WebXRSessionController {
@@ -308,6 +309,8 @@ export class WebXRSessionController {
   private readonly xr?: A3DXRSystemLike;
   private readonly leaseOwner: object;
   private lease: object | null = null;
+  private attachedSession: A3DXRSessionLike | null = null;
+  private readonly borrowedSessions = new WeakSet<A3DXRSessionLike>();
   private readonly depthSensing?: A3DXRDepthSensingOptions;
   private session: A3DXRSessionLike | null = null;
   private referenceSpace: A3DXRReferenceSpaceLike | null = null;
@@ -374,11 +377,22 @@ export class WebXRSessionController {
     return { mode: this.mode, referenceSpace: this.activeReferenceSpaceType, supported, started, ...(busy ? { busy: true as const } : {}) };
   }
   private releaseLease(lease: object): void {
+    if (this.lease === lease && this.attachedSession) {
+      if (attachedSessionLeases.get(this.attachedSession) === lease) attachedSessionLeases.delete(this.attachedSession);
+      this.attachedSession = null;
+    }
     if (sessionLeases.get(this.leaseOwner) === lease) sessionLeases.delete(this.leaseOwner);
     if (this.lease === lease) this.lease = null;
   }
   async start(options: { readonly supportChecked?: boolean } = {}): Promise<WebXRSessionStartResult> {
-    if (this.disposed || !this.xr) return this.result(false, false);
+    return this.open(options.supportChecked ?? false);
+  }
+  async attach(session: A3DXRSessionLike, ownership: "owned" | "borrowed"): Promise<WebXRSessionStartResult> {
+    return this.open(true, { session, ownership });
+  }
+  private async open(supportChecked: boolean, attachment?: { session: A3DXRSessionLike; ownership: "owned" | "borrowed" }): Promise<WebXRSessionStartResult> {
+    const xr = this.xr;
+    if (this.disposed || (!xr && !attachment)) return this.result(false, false);
     if (this.starting || this.session || this.endPromise || sessionLeases.has(this.leaseOwner)) return this.result(true, false, true);
     const generation = ++this.generation;
     this.starting = true;
@@ -388,12 +402,12 @@ export class WebXRSessionController {
     let source: A3DXRHitTestSourceLike | null = null;
     let pendingEndListener: ((event: A3DXREventLike) => void) | null = null;
     try {
-      const supported = options.supportChecked || await this.isSupported();
+      const supported = supportChecked || await this.isSupported();
       if (generation !== this.generation) return this.result(supported, false);
       if (!supported) return this.result(false, false);
       // Check again after support detection, which can run concurrently for
       // different controllers with the same owner.
-      if (sessionLeases.has(this.leaseOwner)) return this.result(true, false, true);
+      if (sessionLeases.has(this.leaseOwner) || (attachment && attachedSessionLeases.has(attachment.session))) return this.result(true, false, true);
       lease = {};
       sessionLeases.set(this.leaseOwner, lease);
       this.lease = lease;
@@ -401,7 +415,20 @@ export class WebXRSessionController {
       const implied = requestedType === "viewer" || requestedType === "local";
       const listed = this.requiredFeatures.includes(requestedType) || this.optionalFeatures.includes(requestedType);
       const optionalFeatures = implied || listed ? this.optionalFeatures : [...this.optionalFeatures, requestedType];
-      candidate = await this.xr.requestSession(this.mode, { requiredFeatures: this.requiredFeatures, optionalFeatures, ...(this.depthSensing ? { depthSensing: this.depthSensing } : {}) });
+      if (attachment) {
+        candidate = this.attachedSession = attachment.session;
+        attachedSessionLeases.set(candidate, lease);
+        if (attachment.ownership === "borrowed") this.borrowedSessions.add(candidate);
+        else this.borrowedSessions.delete(candidate);
+      } else {
+        candidate = await xr!.requestSession(this.mode, { requiredFeatures: this.requiredFeatures, optionalFeatures, ...(this.depthSensing ? { depthSensing: this.depthSensing } : {}) });
+        if (attachedSessionLeases.has(candidate)) {
+          candidate = null;
+          return this.result(true, false, true);
+        }
+        this.attachedSession = candidate;
+        attachedSessionLeases.set(candidate, lease);
+      }
       if (generation !== this.generation) return this.result(true, false);
       this.pendingSession = candidate;
       const openingSession = candidate;
@@ -492,7 +519,7 @@ export class WebXRSessionController {
       if (candidate) {
         if (pendingEndListener) candidate.removeEventListener?.("end", pendingEndListener);
         if (this.pendingSession === candidate) this.pendingSession = null;
-        await this.closeSession(candidate);
+        if (attachment?.ownership !== "borrowed") await this.closeSession(candidate);
       }
       if (lease) this.releaseLease(lease);
     }
@@ -577,6 +604,7 @@ export class WebXRSessionController {
     await this.end();
   }
   private closeSession(session: A3DXRSessionLike): Promise<void> {
+    if (this.borrowedSessions.has(session)) return Promise.resolve();
     const previous = this.sessionClosePromises.get(session);
     if (previous) return previous;
     if (this.endedSessions.has(session)) return Promise.resolve();

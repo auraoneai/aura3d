@@ -1,4 +1,4 @@
-import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRTransformLike, WebXRFrameSample } from "@aura3d/input";
+import type { A3DXRDepthSensingOptions, A3DXRInputSourceLike, A3DXRSessionLike, A3DXRTransformLike, WebXRFrameSample } from "@aura3d/input";
 
 export type AuraXRMode = "inline" | "immersive-vr" | "immersive-ar";
 
@@ -127,6 +127,8 @@ export interface AuraXRRuntime {
   /** Check device support and the drawable layer path without requesting a session. */
   preflight?(mode: AuraXRMode, init?: AuraXRSessionInit): Promise<{ readonly supported: boolean; readonly message?: string }>;
   enter(mode?: AuraXRMode, init?: AuraXRSessionInit): Promise<AuraXREnterResult>;
+  /** Present an existing session without a new navigator request. Borrowed sessions are never ended by Aura. */
+  attach?(session: A3DXRSessionLike, mode: AuraXRMode, init: AuraXRSessionInit & { readonly ownership: "owned" | "borrowed" }): Promise<AuraXREnterResult>;
   exit(): Promise<void>;
   on<K extends AuraXREventName>(event: K, listener: (payload: AuraXREventMap[K]) => void): () => void;
   dispose(): void;

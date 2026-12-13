@@ -124,16 +124,23 @@ class Session extends Target implements A3DXRSessionLike {
   readonly space = new Target();
   inputSources: Source[] = [];
   readonly enabledFeatures = ["hand-tracking"];
-  private readonly frames: Array<(time: number, frame: A3DXRFrameLike) => void> = [];
+  private readonly frames = new Map<number, (time: number, frame: A3DXRFrameLike) => void>();
+  private nextFrame = 0;
   readonly requestReferenceSpace = vi.fn(async () => this.space);
   readonly updateRenderState = vi.fn();
-  readonly requestAnimationFrame = vi.fn((callback: (time: number, frame: A3DXRFrameLike) => void) => { this.frames.push(callback); return this.frames.length; });
-  readonly cancelAnimationFrame = vi.fn();
+  readonly requestAnimationFrame = vi.fn((callback: (time: number, frame: A3DXRFrameLike) => void) => {
+    const id = ++this.nextFrame;
+    this.frames.set(id, callback);
+    return id;
+  });
+  readonly cancelAnimationFrame = vi.fn((id: number) => { this.frames.delete(id); });
   readonly end = vi.fn(async () => { this.fire("end"); });
   /** Deliver one animation frame whose poses come from the sources' current state. */
   step(time: number): void {
-    const callback = this.frames.shift();
-    if (!callback) throw new Error("No XR frame scheduled");
+    const next = this.frames.entries().next().value;
+    if (!next) throw new Error("No XR frame scheduled");
+    const [id, callback] = next;
+    this.frames.delete(id);
     const transform = (pose: Pose) => ({
       matrix: poseMatrix(pose.position, pose.orientation),
       position: { x: pose.position[0], y: pose.position[1], z: pose.position[2] },
@@ -194,6 +201,32 @@ function handJoints(origin: Vec3, orientation: Quat = IDENTITY): Record<string, 
 }
 
 describe("xr input rig: nodes exist before any session", () => {
+  it("R187-771 keeps one presentation lease and never closes a borrowed session over twenty cycles", async () => {
+    const { session, runtime, frame } = setup();
+    const contender = setup().runtime;
+    const poses = vi.fn();
+    runtime.on("pose", poses);
+    for (let cycle = 0; cycle < 20; cycle++) {
+      const previous = session.requestAnimationFrame.mock.lastCall?.[0];
+      expect(await runtime.attach!(session, "immersive-vr", { ownership: "borrowed" })).toMatchObject({ started: true, provenance: "injected" });
+      expect(await contender.attach!(session, "immersive-vr", { ownership: "borrowed" })).toMatchObject({ reason: "already-presenting" });
+      previous?.(0, {});
+      expect(poses).toHaveBeenCalledTimes(cycle);
+      frame();
+      expect(poses).toHaveBeenCalledTimes(cycle + 1);
+      await runtime.exit();
+      expect(runtime.isPresenting).toBe(false);
+      expect(session.end).not.toHaveBeenCalled();
+      expect([...session.listeners.values()].every((listeners) => listeners.size === 0)).toBe(true);
+      expect(session.cancelAnimationFrame).toHaveBeenCalledTimes(cycle + 1);
+    }
+    session.requestAnimationFrame.mock.lastCall?.[0](0, {});
+    expect(poses).toHaveBeenCalledTimes(20);
+    expect(await contender.attach!(session, "immersive-vr", { ownership: "owned" })).toMatchObject({ started: true });
+    await contender.exit();
+    expect(session.end).toHaveBeenCalledTimes(1);
+  });
+
   it("creates grip, target-ray and hand nodes per slot, hidden until a source is tracked", () => {
     const { rig, nodes } = setup();
     expect(rig.slots).toHaveLength(2);

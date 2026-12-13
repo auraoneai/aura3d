@@ -175,7 +175,10 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     return timeBase;
   };
   const schedule = (active: A3DXRSessionLike): void => {
-    frameHandle = active.requestAnimationFrame?.((time, frame) => { if (session === active && !exiting) onXRFrame(time, frame); }) ?? null;
+    const owner = controller;
+    frameHandle = active.requestAnimationFrame?.((time, frame) => {
+      if (session === active && controller === owner && !exiting) onXRFrame(time, frame);
+    }) ?? null;
   };
   const onXRFrame = (timeMs: number, frame: A3DXRFrameLike): void => {
     const active = session;
@@ -299,39 +302,24 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
     return { device, gl, Layer, Binding };
   };
 
-  const runtime: AuraXRRuntime = {
-    get isPresenting() { return session !== null; },
-    get mode() { return activeMode; },
-    get lastSample() { return lastSample; },
-    async isSupported(mode: AuraXRMode = "immersive-vr") {
-      const system = xrSystem();
-      if (!system) return false;
-      if (!system.isSessionSupported) return true;
-      try { return await system.isSessionSupported(mode); } catch { return false; }
-    },
-    async preflight(mode, init = {}) {
-      preflightSystems.delete(mode);
-      const system = xrSystem();
-      if (!system || !await runtime.isSupported(mode) || disposed || system !== xrSystem()) return { supported: false };
-      const path = presentationPath(init);
-      if (path.reason) return { supported: false, message: path.message };
-      preflightSystems.set(mode, system);
-      return { supported: true };
-    },
-    async enter(mode: AuraXRMode = "immersive-vr", init: AuraXRSessionInit = {}): Promise<AuraXREnterResult> {
+  const openSession = async (mode: AuraXRMode, init: AuraXRSessionInit, attachment?: {
+    readonly session: A3DXRSessionLike;
+    readonly ownership: "owned" | "borrowed";
+  }): Promise<AuraXREnterResult> => {
       const warnings: string[] = [];
-      const provenance: AuraXRSessionProvenance = options.xr ? "injected" : "navigator";
+      const provenance: AuraXRSessionProvenance = attachment || options.xr ? "injected" : "navigator";
       const fail = (reason: NonNullable<AuraXREnterResult["reason"]>, message: string): AuraXREnterResult => {
         if (reason !== "cancelled") reportError(`XR_${reason.toUpperCase().replace(/-/g, "_")}`, message);
         return { supported: reason !== "no-webxr" && reason !== "unsupported", started: false, mode, reason, message, warnings, provenance };
       };
       if (disposed) return fail("session-failed", "app.xr was disposed.");
+      if (attachment && attachment.ownership !== "owned" && attachment.ownership !== "borrowed") return fail("session-failed", "XR attachment requires explicit ownership.");
       if (session || entering || exiting) return { supported: true, started: false, mode, reason: "already-presenting", warnings, provenance };
       if (init.foveation !== undefined && (!Number.isFinite(init.foveation) || init.foveation < 0 || init.foveation > 1)) return fail("session-failed", "XR foveation must be between 0 and 1.");
       const scale = init.framebufferScaleFactor ?? options.layerOptions?.framebufferScaleFactor;
       if (scale !== undefined && (!Number.isFinite(scale) || scale <= 0)) return fail("session-failed", "XR framebuffer scale must be positive and finite.");
       const system = xrSystem();
-      if (!system) return fail("no-webxr", "navigator.xr is not available in this browser.");
+      if (!system && !attachment) return fail("no-webxr", "navigator.xr is not available in this browser.");
       const myGeneration = ++generation;
       entering = true;
       const current = (): boolean => !disposed && generation === myGeneration;
@@ -339,7 +327,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
       let next: WebXRSessionController | null = null;
       let nextPresentation: Presentation | null = null;
       try {
-        const supported = preflightSystems.get(mode) === system || await runtime.isSupported(mode);
+        const supported = Boolean(attachment) || preflightSystems.get(mode) === system || await runtime.isSupported(mode);
         preflightSystems.delete(mode);
         if (!current()) return cancelled();
         if (!supported) return fail("unsupported", `${mode} is not supported on this device.`);
@@ -354,7 +342,7 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         if (init.depthSensing) includeFeature("depth-sensing");
         next = new WebXRSessionController({ xr: system, mode, requiredFeatures: init.requiredFeatures, optionalFeatures: optional, referenceSpace: init.referenceSpace, depthSensing: init.depthSensing, leaseOwner: options.key });
         pending = next;
-        const started = await next.start({ supportChecked: true });
+        const started = attachment ? await next.attach(attachment.session, attachment.ownership) : await next.start({ supportChecked: true });
         if (!current()) return cancelled();
         if (started.busy) return { supported: true, started: false, mode, reason: "already-presenting", warnings, provenance };
         if (!started.started || !next.xrSession) return fail("unsupported", `${mode} could not be started.`);
@@ -473,7 +461,29 @@ export function createAuraXRRuntime(options: AuraXRRuntimeOptions): AuraXRRuntim
         if (pending === next) pending = null;
         if (generation === myGeneration) entering = false;
       }
+  };
+
+  const runtime: AuraXRRuntime = {
+    get isPresenting() { return session !== null; },
+    get mode() { return activeMode; },
+    get lastSample() { return lastSample; },
+    async isSupported(mode: AuraXRMode = "immersive-vr") {
+      const system = xrSystem();
+      if (!system) return false;
+      if (!system.isSessionSupported) return true;
+      try { return await system.isSessionSupported(mode); } catch { return false; }
     },
+    async preflight(mode, init = {}) {
+      preflightSystems.delete(mode);
+      const system = xrSystem();
+      if (!system || !await runtime.isSupported(mode) || disposed || system !== xrSystem()) return { supported: false };
+      const path = presentationPath(init);
+      if (path.reason) return { supported: false, message: path.message };
+      preflightSystems.set(mode, system);
+      return { supported: true };
+    },
+    enter: (mode = "immersive-vr", init = {}) => openSession(mode, init),
+    attach: (existing, mode, init) => openSession(mode, init, { session: existing, ownership: init.ownership }),
     exit() {
       ++generation;
       entering = false;
