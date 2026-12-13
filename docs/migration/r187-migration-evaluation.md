@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `f5c6d709770f7a7131daf3f234f05fd045a3d818`.
+Measured Aura3D commit: `c66513e166bb3861155fa045fb27763f2500da79` (batch 1).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `f5c6d709770f7a7131daf3f234f05fd045a3d818`.
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 173 (+73) | 42 (+22) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 177 (+77) | 42 (+22) | 0 |
-| Occurrences in the 100 port reports | 175 | 1,959 (+1,859) | 295 (+275) | 0 |
+| Occurrences in the 100 port reports | 175 | 1,961 (+1,861) | 293 (+273) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -73,3 +73,20 @@ cleared both prerequisites. The receipts record zero manual edits during
 measurement, not zero manual edits needed. Visual or behavioral equivalence,
 installed-package behavior and coverage of every audited capability remain
 unverified.
+
+### Batch 1: native classic materials, hemisphere lights, boxes and WebGPU probes
+
+Compared with `f5c6d709770f7a7131daf3f234f05fd045a3d818`, M1 remains
+173 approximate / 42 none / 0 pending; bundles remain 11 pass / 89 fail;
+no port is eligible for ACR. Phong now carries specular and shininess instead
+of using PBR; Basic and Lambert use their native models; the hemisphere light
+keeps both tints; box tessellation options survive. These improve the emitted
+calls without closing all semantics, so they remain approximate. Both uses of
+the WebGPU capability add-on migrated to the public adapter probe and fallback
+message. Each retained other blockers, notably `three/tsl`.
+
+| Scope | Highest-frequency baseline sites, in descending order |
+| --- | --- |
+| Approximate | renderer.setSize 198; Mesh 169; Scene 103; PerspectiveCamera 98; renderer.setPixelRatio 95; renderer.setAnimationLoop 89; WebGLRenderer 83; renderer.render 83; OrbitControls import 49 / constructor 49; PlaneGeometry 44; DirectionalLight 43; MeshBasicMaterial 41; MeshPhongMaterial 38 |
+| None | stats.js add-on 38; lil-gui add-on 36; Timer 25; three/tsl 17; Inspector add-on 16; DRACOLoader add-on 9; RenderPipeline 7; FontLoader import 5 / constructor 5; TextGeometry import 5; InstancedBufferAttribute 5; UltraHDRLoader add-on 5; XRControllerModelFactory add-on 5 |
+| Surviving Three.js package imports | stats.js add-on 38; lil-gui add-on 36; three/tsl 17; Inspector 16; DRACOLoader 9; FontLoader 5; TextGeometry 5; UltraHDRLoader 5; XRControllerModelFactory 5; VRButton 4 |
