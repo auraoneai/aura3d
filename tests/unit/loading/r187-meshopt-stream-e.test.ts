@@ -1,3 +1,6 @@
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { MeshoptEncoder } from "meshoptimizer";
 import { expect, it, vi } from "vitest";
 import { createAssetDecoderRegistry } from "../../../packages/assets/src/AssetDecoderRegistry";
@@ -9,6 +12,7 @@ const position = new Uint8Array(new Float32Array([-1, -1, 0, 1, -1, 0, 0, 1, 0])
 const normal = new Uint8Array(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]).buffer);
 const indices = new Uint8Array(new Uint16Array([0, 1, 2]).buffer);
 const streams = [position, normal, indices];
+const capabilities = { astc: false, bptc: false, etc2: false, s3tc: false, s3tcSrgb: false };
 const descriptors: GLTFMeshoptDecodeDescriptor[] = streams.map((_, bufferViewIndex) => ({
   bufferViewIndex, count: 3, byteStride: bufferViewIndex === 2 ? 2 : 12,
   mode: bufferViewIndex === 2 ? "TRIANGLES" : "ATTRIBUTES", filter: "NONE"
@@ -58,7 +62,7 @@ function triangleGLB(compressed?: readonly Uint8Array[]): string {
 it("R187-478/521: lazily decodes attribute and index bytes and matches the uncompressed GLB", async () => {
   const registry = createAssetDecoderRegistry({
     basePath: "/unused/", maxTextureSize: 4096, workerCount: 0,
-    capabilities: { astc: false, bptc: false, etc2: false, s3tc: false, s3tcSrgb: false }
+    capabilities
   });
   try {
     expect(registry.diagnostics().loaded).toEqual([]);
@@ -87,6 +91,45 @@ it("R187-478/521: lazily decodes attribute and index bytes and matches the uncom
       .rejects.toThrow(/decoded 1 bytes but expected 36/);
   } finally {
     await registry.disposeAsync();
+  }
+});
+
+it("R187-478: deployed and browser fallback Meshopt decoders return the same authored bytes", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "aura-r187-meshopt-"));
+  const decodedByDeployment = vi.fn();
+  vi.stubGlobal("document", {});
+  vi.stubGlobal("r187DeployedMeshopt", decodedByDeployment);
+  try {
+    const deployed = join(directory, "deployed", "meshopt");
+    mkdirSync(deployed, { recursive: true });
+    cpSync("packages/assets/vendor/meshopt/meshopt_decoder.mjs", join(deployed, "vendor.mjs"));
+    writeFileSync(join(deployed, "meshopt_decoder.mjs"), `
+      import { MeshoptDecoder as decoder } from "./vendor.mjs";
+      export const MeshoptDecoder = { ...decoder, decodeGltfBuffer(...args) {
+        globalThis.r187DeployedMeshopt();
+        return decoder.decodeGltfBuffer(...args);
+      } };
+    `);
+    await MeshoptEncoder.ready;
+    for (const location of ["deployed", "missing"]) {
+      const registry = createAssetDecoderRegistry({
+        basePath: join(directory, location), maxTextureSize: 64, workerCount: 0, capabilities
+      });
+      try {
+        const { meshopt } = await registry.require(["meshopt"]);
+        for (const [i, stream] of streams.entries()) {
+          const descriptor = descriptors[i]!;
+          const source = MeshoptEncoder.encodeGltfBuffer(stream, descriptor.count, descriptor.byteStride, descriptor.mode);
+          expect(await meshopt!(source, descriptor)).toEqual(stream);
+        }
+      } finally {
+        await registry.disposeAsync();
+      }
+      expect(decodedByDeployment).toHaveBeenCalledTimes(streams.length);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
