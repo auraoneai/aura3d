@@ -944,6 +944,11 @@ export async function createGLTFRenderResources(
         }
       }
       if (!materialLibrary.has(mesh.material)) {
+        const rigid = materialLibrary.get(gltfRuntimeMaterialKey(mesh.material, {}, true));
+        if (rigid) {
+          materialLibrary.set(mesh.material, rigid);
+          continue;
+        }
         const material = createDefaultGLTFMaterial(mesh, {}, options.materialsR185);
         ownedMaterials.add(material);
         materialLibrary.set(mesh.material, material);
@@ -1151,7 +1156,8 @@ async function applyGLTFMaterialVariant(options: {
       ? undefined
       : mesh.materialVariants.find((entry) => entry.variant === variant);
     const targetName = mapping?.material ?? binding.sourceMaterialName;
-    const key = gltfRuntimeMaterialKey(targetName, contract);
+    const qualifiedKey = gltfRuntimeMaterialKey(targetName, contract, true);
+    const key = materialLibrary.has(qualifiedKey) ? qualifiedKey : gltfRuntimeMaterialKey(targetName, contract);
     if (!materialLibrary.has(key) && !tasks.has(key)) {
       const materialDef = asset.materials.find((entry) => entry.name === targetName);
       tasks.set(key, variantMaterial(key, () => materialDef

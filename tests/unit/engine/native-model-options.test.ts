@@ -19,6 +19,7 @@ import { createDefaultFormatRegistry, createGLTFFormatAdapter } from "../../../p
 import { PLYLoader, STLLoader } from "../../../packages/assets/src/loaders/MeshFormatLoaders";
 import { Model3MFLoader } from "../../../packages/assets/src/loaders/Model3MFLoader";
 import { getTypedGLBActorLod } from "../../../packages/engine/src/production-runtime/actor/TypedGLBActorLod";
+import { createGLBActorAnimationMaterialResolver } from "../../../packages/engine/src/production-runtime/actor/TypedGLBActorAnimation";
 import { createProductionRuntimeRendererInput } from "../../../packages/engine/src/agent-api/compiler/renderInput";
 import { scene } from "../../../packages/engine/src/agent-api/nodes/scene";
 import { camera } from "../../../packages/engine/src/agent-api/nodes/camera";
@@ -304,19 +305,30 @@ describe("native model option bridge", () => {
 
   it.each([false, true])("preserves a shared rigid overflow material (skinned base also uses it: %s)", async (baseUsesShared) => {
     const fixture = JSON.parse(gltf) as Record<string, any>;
-    const addStream = (data: Uint8Array, componentType: number) => {
+    const addStream = (data: Uint8Array, componentType: number, type = "VEC4") => {
       fixture.buffers.push({ uri: `data:application/octet-stream;base64,${Buffer.from(data).toString("base64")}`, byteLength: data.length });
       fixture.bufferViews.push({ buffer: fixture.buffers.length - 1, byteLength: data.length });
-      return fixture.accessors.push({ bufferView: fixture.bufferViews.length - 1, componentType, count: 3, type: "VEC4" }) - 1;
+      return fixture.accessors.push({ bufferView: fixture.bufferViews.length - 1, componentType, count: 3, type }) - 1;
     };
-    const rigid = { POSITION: 0 };
+    const rigid = {
+      POSITION: 0,
+      TEXCOORD_0: addStream(new Uint8Array(new Float32Array([0, 0, 1, 0, 0.5, 1]).buffer), 5126, "VEC2")
+    };
     const skinned = {
       ...rigid,
       JOINTS_0: addStream(new Uint8Array(12), 5121),
       WEIGHTS_0: addStream(new Uint8Array(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]).buffer), 5126)
     };
-    fixture.extensionsUsed = ["MSFT_lod", "KHR_materials_unlit"];
-    fixture.materials.push({ name: "shared-unlit", extensions: { KHR_materials_unlit: {} } });
+    fixture.extensionsUsed = ["MSFT_lod", "KHR_materials_unlit", "KHR_materials_variants"];
+    fixture.extensions = { KHR_materials_variants: { variants: [{ name: "shared" }] } };
+    fixture.meshes[0].primitives[0].extensions = { KHR_materials_variants: { mappings: [{ material: 1, variants: [0] }] } };
+    fixture.images = [{ uri: "data:image/png;base64,AA==" }];
+    fixture.textures = [{ source: 0 }];
+    fixture.materials.push({
+      name: "shared-unlit",
+      pbrMetallicRoughness: { baseColorTexture: { index: 0 } },
+      extensions: { KHR_materials_unlit: {} }
+    });
     fixture.meshes.push(
       { primitives: [{ attributes: rigid, material: 0 }, { attributes: rigid, material: 1 }] },
       { primitives: [{ attributes: skinned, material: baseUsesShared ? 1 : 0 }] },
@@ -334,6 +346,7 @@ describe("native model option bridge", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(fixture), { status: 200 })));
     const actor = await createTypedGLBActor({
       asset: { url: "https://asset.invalid/shared-lod.gltf", format: "gltf" },
+      imageDecoder: () => ({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) }),
       id: "shared-lod", width: 64, height: 64, lod: false
     });
     try {
@@ -349,6 +362,17 @@ describe("native model option bridge", () => {
       new ForwardPass({ items: [overflow], shaderLibrary: createDefaultShaderLibrary() }).execute({ device, width: 8, height: 8 });
       device.endFrame();
       expect(device.drawCommands).toHaveLength(1);
+      if (!baseUsesShared) {
+        const materials = actor.pipeline.resources.materialLibrary;
+        expect(materials.get("shared-unlit")).toBe(overflow.material);
+      }
+      const resolveMaterial = createGLBActorAnimationMaterialResolver(actor.pipeline.resources, actor.pipeline.asset);
+      const offset = "u_baseColorTextureOffset";
+      expect(resolveMaterial("shared-unlit")?.applyAnimationTextureTransform?.(offset, [0.25, 0.5])).toBe("applied");
+      expect((overflow.material as Material).getParameter(offset)).toEqual([0.25, 0.5]);
+      getTypedGLBActorLod(actor)!.setLevel(0);
+      await expect(actor.setMaterialVariant("shared")).resolves.toBe("applied");
+      expect(actor.collectRenderItems()[0]?.material).toBe(overflow.material);
     } finally { actor.dispose(); }
   });
 
