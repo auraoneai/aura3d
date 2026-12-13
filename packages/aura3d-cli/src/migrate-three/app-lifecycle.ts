@@ -141,7 +141,7 @@ export function migrateAppLifecycle(source: string) {
   const tex = fresh("liveMap"), textureApi = fresh("texture"), angles = fresh("rotation"), pixelName = fresh("pixelRatio");
   const outside = identifiers.filter((id) => used.has(id.text) &&
     !decls.some((d) => d.name === id) &&
-    ![setup.body!, onResize.body, onFrame.body].some((block) => block.pos <= id.pos && id.end <= block.end));
+    ![setup.body, onResize.body, onFrame.body].some((block) => block && block.pos <= id.pos && id.end <= block.end));
   const mapWrites = nodes.filter(ts.isExpressionStatement).map((st) => assignment(st)).filter((a) =>
     a && path(a.left) === `${material}.map` && ctor(a.right, "CanvasTexture", 1));
   if (mapWrites.length > 1 || outside.some((id) => {
