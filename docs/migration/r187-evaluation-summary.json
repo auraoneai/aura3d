@@ -1,0 +1,38 @@
+{
+  "sha": "f5c6d709770f7a7131daf3f234f05fd045a3d818",
+  "version": "0.187.0",
+  "revision": "7e89746a687bb88271253698fa108b1dd59825d0",
+  "programs": 100,
+  "totals": {
+    "exact": 175,
+    "approximate": 1959,
+    "none": 295,
+    "pending": 0
+  },
+  "builds": {
+    "pass": 11,
+    "fail": 89
+  },
+  "runs": {
+    "blocked: static JavaScript errors": 11,
+    "blocked: build failed": 89
+  },
+  "syntaxErrorPrograms": 0,
+  "m1": {
+    "exact": 37,
+    "approximate": 173,
+    "none": 42,
+    "pending": 0
+  },
+  "mappingTable": {
+    "exact": 37,
+    "approximate": 177,
+    "none": 42,
+    "pending": 0
+  },
+  "runner": {
+    "node": "v24.19.0",
+    "esbuild": "0.28.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -41,3 +41,35 @@ pnpm exec tsx --tsconfig tsconfig.base.json docs/migration/r187-evaluate.mjs ../
 Use a new output directory. The runner verifies the pinned Three.js revision
 and version, retains every emitted module and successful bundle, and writes
 `summary.json` and `results.jsonl`. It does not run a browser.
+
+## Results
+
+Measured Aura3D commit: `f5c6d709770f7a7131daf3f234f05fd045a3d818`.
+[Summary](./r187-evaluation-summary.json) ·
+[All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
+
+| Counting scope | Exact | Approximate (max 100) | None (max 20) | Pending (max 0) |
+| --- | ---: | ---: | ---: | ---: |
+| Existing M1 counter | 37 | 173 (+73) | 42 (+22) | 0 |
+| Expanded mapping table (including generated rows) | 37 | 177 (+77) | 42 (+22) | 0 |
+| Occurrences in the 100 port reports | 175 | 1,959 (+1,859) | 295 (+275) | 0 |
+
+M1 counts table rows, not occurrences. The corpus totals count repeat
+occurrences in different call sites and programs; they are reported separately
+and also exceed the approximate and none thresholds. Zero pending mappings
+does not imply that each applicable capability has a verified route.
+
+| Gate | Passed | Failed or blocked |
+| --- | ---: | --- |
+| Browser bundle | 11 | 89 failed: 87 retained Three.js package imports and two could not resolve Node built-ins from the assets package's browser source graph |
+| Entry syntax | 100 | 0 |
+| Browser execution | Not measured | All 100 blocked before ACR: 89 failed their bundle; the other 11 had unresolved JavaScript names |
+
+The 11 bundled entries are not runnable as emitted. For example,
+`webgl_geometry_cube` still references `THREE.TextureLoader`, `THREE.Mesh`
+and `THREE.WebGLRenderer` at annotated manual migration points after the
+Three.js import was removed. No browser job was requested because no port
+cleared both prerequisites. The receipts record zero manual edits during
+measurement, not zero manual edits needed. Visual or behavioral equivalence,
+installed-package behavior and coverage of every audited capability remain
+unverified.
