@@ -74,7 +74,7 @@ export function migrateTuneGui(source: string) {
   const stringChoices = (options: ts.Expression, initial: ts.Expression | undefined): string | undefined => {
     if (ts.isArrayLiteralExpression(options)) {
       if (!initial || !ts.isStringLiteral(initial) || !options.elements.every(ts.isStringLiteral)) return;
-      const values = options.elements.map((option) => option.text);
+      const values = options.elements.filter(ts.isStringLiteral).map((option) => option.text);
       if (values.length < 2 || new Set(values).size !== values.length || !values.includes(initial.text)) return;
       return options.getText(file);
     }
