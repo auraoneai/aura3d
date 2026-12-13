@@ -112,13 +112,10 @@ export class CubeCameraReflectionCapture {
 
   capture(renderFace: CubeCameraReflectionFaceRenderer): CubeCameraReflectionCaptureResult {
     this.assertAlive();
-    const facePixels: Uint8Array[] = [];
-    for (let index = 0; index < CUBE_CAMERA_FACES.length; index += 1) {
-      const target = this.renderFaceInto(index, renderFace);
+    const facePixels = CUBE_CAMERA_FACES.map((_, index) => this.withFaceTarget(index, renderFace, (target) => {
       this.device.setRenderTarget(target);
-      facePixels.push(this.device.readPixels(0, 0, this.resolution, this.resolution));
-    }
-    this.device.setRenderTarget(null);
+      return this.device.readPixels(0, 0, this.resolution, this.resolution);
+    }));
     return this.publish(facePixels);
   }
 
@@ -138,19 +135,36 @@ export class CubeCameraReflectionCapture {
    *     { viewProjectionMatrix: face.viewProjectionMatrix });
    * });
    */
-  async captureAsync(renderFace: CubeCameraReflectionFaceRenderer): Promise<CubeCameraReflectionCaptureResult> {
+  async captureAsync(renderFace: CubeCameraReflectionFaceRenderer, signal?: AbortSignal): Promise<CubeCameraReflectionCaptureResult> {
     this.assertAlive();
     const facePixels: Uint8Array[] = [];
     for (let index = 0; index < CUBE_CAMERA_FACES.length; index += 1) {
-      const target = this.renderFaceInto(index, renderFace);
-      this.device.setRenderTarget(target);
-      facePixels.push(this.device.readPixelsAsync
-        ? await this.device.readPixelsAsync(0, 0, this.resolution, this.resolution)
-        : this.device.readPixels(0, 0, this.resolution, this.resolution));
+      signal?.throwIfAborted();
+      facePixels.push(await this.withFaceTarget(index, renderFace, (target) => {
+        if (this.device.kind === "webgpu" && this.sampleCount === 1 && this.device.readRenderTarget) {
+          return this.device.readRenderTarget({ target, signal });
+        }
+        this.device.setRenderTarget(target);
+        if (this.device.readPixelsAsync) return this.device.readPixelsAsync(0, 0, this.resolution, this.resolution);
+        return this.device.readPixels(0, 0, this.resolution, this.resolution);
+      }));
       this.assertAlive();
     }
-    this.device.setRenderTarget(null);
+    signal?.throwIfAborted();
     return this.publish(facePixels);
+  }
+
+  private withFaceTarget<T>(index: number, renderFace: CubeCameraReflectionFaceRenderer, read: (target: RenderTarget) => T): T {
+    const previousTarget = this.device.getRenderTarget?.() ?? null;
+    const previousDepth = this.device.getDepthConvention?.();
+    try {
+      return read(this.renderFaceInto(index, renderFace));
+    } finally {
+      if (!this.device.disposed) {
+        this.device.setRenderTarget(previousTarget);
+        if (previousDepth) this.device.setDepthConvention?.(previousDepth);
+      }
+    }
   }
 
   /** Clears one face target and lets the caller draw the scene into it. */
@@ -160,11 +174,16 @@ export class CubeCameraReflectionCapture {
     const target = this.targets[index]!;
     const targetPosition = add3(this.probe.position, descriptor.direction);
     const viewMatrix = lookAtMatrix(this.probe.position, targetPosition, descriptor.up);
+    const previousTarget = this.device.getRenderTarget?.() ?? null;
     this.device.beginFrame(this.resolution, this.resolution);
-    this.device.setRenderTarget(target);
-    if (this.device.clearRenderTarget) this.device.clearRenderTarget(this.clearColor);
-    else this.device.clear(this.clearColor);
-    this.device.endFrame();
+    try {
+      this.device.setRenderTarget(target);
+      if (this.device.clearRenderTarget) this.device.clearRenderTarget(this.clearColor);
+      else this.device.clear(this.clearColor);
+    } finally {
+      this.device.endFrame();
+      this.device.setRenderTarget(previousTarget);
+    }
     renderFace({
       index,
       ...descriptor,

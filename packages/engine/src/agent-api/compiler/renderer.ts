@@ -1081,14 +1081,14 @@ export async function createProductionRuntimeSceneRenderer(
     // threejs-parity L7/SC-01+AD-15: `cameras.cube`/`surfaces.mirror` captures.
     const paritySurfaces = createProductionParitySurfaces(productionRenderer, (message) => {
       runtimeWarnings.add(message);
-    });
+    }, mountAbort.signal);
     // threejs-parity AD-15 (P2): `lights.lensFlare` additive flare sprites, chained after the surfaces.
     const lensFlares = createProductionLensFlares((message) => {
       runtimeWarnings.add(message);
     });
-    const prepareParitySurfaces = (source: ProductionRendererInput["source"], time: number): ProductionRendererInput["source"] =>
+    const prepareLensFlares = (source: ProductionRendererInput["source"], time: number): ProductionRendererInput["source"] =>
       lensFlares.prepare(
-        paritySurfaces.prepare(source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), { width: canvas.width, height: canvas.height }),
+        source,
         snapshot,
         runtimeNodes,
         time,
@@ -1549,7 +1549,9 @@ export async function createProductionRuntimeSceneRenderer(
               validateFrameInput(input);
               // threejs-parity SC-04: while an XR eye is installed on this canvas, render with its matrices and eye position.
               const xrFrame = applyXRViewOverride(canvas, input);
-              const baseSource = prepareParitySurfaces(xrFrame.source, time);
+              const baseSource = prepareLensFlares(paritySurfaces.prepare(
+                xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
+              ), time);
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
               latestDeviceDiagnostics = renderProductionSourceWithProbesInFrame(productionRenderer, source, xrFrame.camera as typeof input.camera, flags, runtimeNodes ?? productionRenderer.device);
@@ -1583,7 +1585,11 @@ export async function createProductionRuntimeSceneRenderer(
               const input = frame.input;
               validateFrameInput(input);
               const xrFrame = applyXRViewOverride(canvas, input);
-              const baseSource = prepareParitySurfaces(xrFrame.source, time);
+              const preparedSource = await paritySurfaces.prepareAsync(
+                xrFrame.source, snapshot, runtimeNodes, time, canvas.width / Math.max(1, canvas.height), canvas
+              );
+              assertRendererOpen();
+              const baseSource = prepareLensFlares(preparedSource, time);
               const source = advancedLightingBridge?.wrapSource(baseSource) ?? baseSource;
               assertRendererOpen();
               // The lock is already held around source preparation and submission.

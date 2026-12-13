@@ -726,6 +726,10 @@ liveProbe.environmentLighting;      // ready to pass to render()
 
 In a declarative scene, `cameras.cube({ name, resolution })` from
 `@aura3d/engine` with `envMap: { cubeCamera: name }` on a material does the same.
+WebGPU captures faces during asynchronous frames. With `frameMode` unset, the app
+adopts asynchronous frames when it encounters the cube camera. For a manually
+stepped app, use `await app.stepAsync(dt)` to wait for capture and presentation.
+A binding is published when all six face reads succeed.
 
 ### Stereo pair
 

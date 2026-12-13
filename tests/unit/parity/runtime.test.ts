@@ -7,7 +7,7 @@
  * frustumCulled, userData, traverse, world getters, attach).
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
@@ -629,6 +629,65 @@ describe("parity L7 — cube-camera reflection reaches the shader (SC-01, R-08)"
       expect(ball.get("u_environmentCubeMap")).toBeInstanceOf(TextureBinding);
       expect(ball.get("u_environmentMapIntensity") as number).toBeCloseTo(1, 6);
     } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("publishes a WebGPU cube only after all six asynchronous reads succeed", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 64, height: 64 });
+    const device = renderer.device as MockRenderDevice;
+    Object.defineProperty(device, "kind", { value: "webgpu" });
+    const warnings: string[] = [];
+    const abort = new AbortController();
+    const surfaces = createProductionParitySurfaces(renderer, (message) => warnings.push(message), abort.signal);
+    const snapshot = scene().add(cameras.cube({ name: "env", resolution: 4 })).toJSON();
+    const item = { geometry: Geometry.litCube(1), material: new PBRMaterial({ name: "ball" }), cubeCameraEnvMap: "env" };
+    const source = { renderItems: [item], environmentLighting: false as const };
+    const previousTarget = device.createRenderTarget({ width: 4, height: 4 });
+    device.setRenderTarget(previousTarget);
+    const renderFace = vi.spyOn(renderer, "renderProbeFace").mockImplementation((_source, face, target) => {
+      device.writeRenderTargetPixels(target, new Uint8Array(4 * 4 * 4).fill(face + 1));
+      return device.getDiagnostics();
+    });
+    const syncRead = vi.spyOn(device, "readPixels").mockImplementation(() => { throw new Error("synchronous read"); });
+    const readTarget = device.readRenderTarget.bind(device);
+    const read = vi.spyOn(device, "readRenderTarget");
+    let finishLastFace!: () => void;
+    const lastFace = new Promise<void>((resolve) => { finishLastFace = resolve; });
+    let notifyLastRead!: () => void;
+    const lastReadStarted = new Promise<void>((resolve) => { notifyLastRead = resolve; });
+    read.mockImplementation(async (options) => {
+      expect(device.getRenderTarget()).toBe(previousTarget);
+      if (read.mock.calls.length === 6) { notifyLastRead(); await lastFace; }
+      return readTarget(options);
+    });
+    try {
+      expect(() => surfaces.prepare(source, snapshot, undefined, 0, 1)).toThrow(/WEBGPU_PROBE_CAPTURE_ASYNC_REQUIRED/);
+      expect(renderFace).not.toHaveBeenCalled();
+
+      const frame = surfaces.prepareAsync(source, snapshot, undefined, 0, 1);
+      await Promise.race([frame, lastReadStarted]);
+      expect(read).toHaveBeenCalledTimes(6);
+      expect(surfaces.cubeBindings().size).toBe(0);
+      finishLastFace();
+      const prepared = await frame;
+      const first = surfaces.cubeBindings().get("env");
+      expect(first?.texture?.cubeFaces.map((face) => face.mipLevels[0]!.data![0])).toEqual([1, 2, 3, 4, 5, 6]);
+      expect([...prepared.collectRenderItems!()][0]?.environmentCube).toBe(first);
+
+      read.mockRejectedValueOnce(new Error("readback failed"));
+      await surfaces.prepareAsync(source, snapshot, undefined, 16, 1);
+      expect(surfaces.cubeBindings().get("env")).toBe(first);
+      expect(warnings).toEqual(['cube camera "env" capture failed (readback failed)']);
+
+      read.mockImplementationOnce(() => { abort.abort(new Error("mount retired")); return Promise.resolve(new Uint8Array(64)); });
+      await expect(surfaces.prepareAsync(source, snapshot, undefined, 32, 1)).rejects.toThrow("mount retired");
+      expect(syncRead).not.toHaveBeenCalled();
+      expect(device.getRenderTarget()).toBe(previousTarget);
+      expect(surfaces.cubeBindings().get("env")).toBe(first);
+    } finally {
+      surfaces.dispose();
+      previousTarget.dispose();
       renderer.dispose();
     }
   });
