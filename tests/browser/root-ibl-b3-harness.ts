@@ -89,7 +89,7 @@ async function renderVariant(id: B3VariantId): Promise<B3Capture> {
       await waitForIblPixelBacked(app);
     }
     if (id === "hdriFallback") {
-      await waitForWarning(app, "HDRI upgrade failed");
+      await waitForHdriFallback(app);
     }
     const canvas = app.canvas;
     if (!canvas) throw new Error("Aura app did not expose a canvas for the B3 probe.");
@@ -107,9 +107,7 @@ async function renderVariant(id: B3VariantId): Promise<B3Capture> {
         hdriStatus: environment?.hdriStatus ?? "unknown",
         ...(environment?.dualProbe === undefined ? {} : { dualProbe: environment.dualProbe })
       },
-      // B3: runtime upgrade warnings live in the renderer report, not the
-      // app-level static warnings.
-      warnings: [...(diagnostics.renderer?.warnings ?? [])],
+      warnings: [...(diagnostics.renderer?.runtime.warnings ?? [])],
       drawCalls: diagnostics.drawCalls,
       pixels: Array.from(pixels),
       ...(["hdri", "dualProbe", "envDim"].includes(id) ? { png: canvas.toDataURL("image/png").split(",")[1] } : {}),
@@ -185,20 +183,23 @@ async function waitForIblPixelBacked(app: ReturnType<typeof createAuraApp>): Pro
   }
   const environment = app.diagnostics().renderer?.environment;
   if (!environment?.iblPixelBacked) {
-    throw new Error(`B3 HDRI upgrade never landed: ${JSON.stringify(environment)} warnings=${JSON.stringify(app.diagnostics().renderer?.warnings)}`);
+    throw new Error(`B3 HDRI upgrade never landed: ${JSON.stringify(environment)} warnings=${JSON.stringify(app.diagnostics().renderer?.runtime.warnings)}`);
   }
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   app.step(1 / 60);
   await new Promise((resolve) => requestAnimationFrame(resolve));
 }
 
-async function waitForWarning(app: ReturnType<typeof createAuraApp>, fragment: string): Promise<void> {
+async function waitForHdriFallback(app: ReturnType<typeof createAuraApp>): Promise<void> {
   const started = performance.now();
   while (performance.now() - started < 30_000) {
-    if ((app.diagnostics().renderer?.warnings ?? []).join(" ").includes(fragment)) return;
+    const renderer = app.diagnostics().renderer;
+    if (renderer?.environment.hdriStatus === "fallback" &&
+        renderer.runtime.warnings.some((warning) => warning.includes("HDRI upgrade failed"))) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error(`B3 HDRI fallback warning never surfaced: ${JSON.stringify(app.diagnostics().renderer?.warnings)}`);
+  const renderer = app.diagnostics().renderer;
+  throw new Error(`B3 HDRI fallback never surfaced: ${JSON.stringify(renderer?.environment)} warnings=${JSON.stringify(renderer?.runtime.warnings)}`);
 }
 
 function requiredElement(id: string): HTMLElement {
