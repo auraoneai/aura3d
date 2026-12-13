@@ -128,6 +128,17 @@ describe("renderer: bridge config and kernel", () => {
     expect(bridgedSamples(PRD02_SHADOWS).bias).toBe(0.001);
   });
 
+  it.each(["point", "spot"] as const)("does not borrow the %s shadow settings for the sun", (kind) => {
+    const local = { kind, shadowRequested: true, shadowOptions: { bias: -0.01, mapSize: 1024 } };
+    const direction = { kind: "directional", shadowRequested: true, shadowOptions: { bias: -0.002, mapSize: 2048 } } as const;
+    const authored = resolveShadowSystemConfig(SNAPSHOT, [local, direction], "high");
+    expect(authored.mapSize).toBe(2048);
+    expect(bridgedSamples({ ...authored }).bias).toBe(-0.002);
+    const implicit = resolveShadowSystemConfig(SNAPSHOT, [local], "high");
+    expect(implicit.enabled).toBe(true);
+    expect(implicit.bias).toBe(0);
+  });
+
   it("prd02ShadowConfig carries softness only when the compiler set it", () => {
     expect("softness" in prd02ShadowConfig({ shadow: { prd02Shadows: PRD02_SHADOWS } }, FLAGS_ON, QUALITY_TIERS.high, 60)).toBe(false);
     expect(prd02ShadowConfig({ shadow: { prd02Shadows: { ...PRD02_SHADOWS, softness: 3 } } }, FLAGS_ON, QUALITY_TIERS.high, 60).softness).toBe(3);
