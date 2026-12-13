@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `e48714a94257b57f2f084788c543300517a0e57d` (batch 24).
+Measured Aura3D commit: `652e6ab8ed594092c8cc43cb84b9a81a896a275a` (batch 25).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `e48714a94257b57f2f084788c543300517a0e57d` (batch 24).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 177 (+77) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 181 (+81) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,126 (+2,026) | 249 (+229) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,125 (+2,025) | 249 (+229) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -72,9 +72,8 @@ was marked exact or changed the gate.
 | Browser execution | Not measured | 1 pending ACR, 86 failed their bundle, 13 have unresolved JavaScript names |
 
 13 bundled entries are still not runnable as emitted. For example,
-`webgl_geometry_cube` still references `THREE.TextureLoader`, `THREE.Mesh`
-and `THREE.WebGLRenderer` at annotated manual migration points after the
-Three.js import was removed. `webgl_materials_texture_canvas` is the one
+`webgl_geometry_cube` references unbound native aliases after the
+Three.js import line was removed. `webgl_materials_texture_canvas` is the one
 port that cleared the static and bundle prerequisites. The receipts record
 zero manual edits during measurement, not zero manual edits needed. Visual
 or behavioral equivalence, installed-package behavior and coverage of every
@@ -307,6 +306,15 @@ Stats.js import, initialization, body insertion and per-frame calls with
 `begin`/`end` pair bracketing render. None of the 38 Stats.js examples
 matches that lifecycle yet, so the 100 per-port receipts are unchanged:
 M1 177 approximate / 40 none / 0 pending, 14 bundles pass and one is clean.
+
+### Batch 25: image-textured boxes
+
+The same native lifecycle recognizes a locally declared box and basic
+material, and awaits an explicitly sRGB image before mounting. The full
+rerun found a second emitter bug: when no Three bindings survive, the import
+cleanup comments out the native imports and rotation state appended to that
+line. The cube still bundles but has unresolved native names. Build and M1
+tallies remain unchanged, and only the canvas port is eligible for ACR.
 
 ## Remaining gaps and public routes
 
