@@ -39,8 +39,10 @@ export interface VectorRenderItem {
   /** Per-item fields override the defaults returned by `resolveStyle`. */
   readonly style?: VectorStyle;
   readonly skinning?: unknown;
-  readonly morphTargets?: unknown;
-  readonly morphWeights?: unknown;
+  /** Position targets contain deltas by default. */
+  readonly morphTargets?: readonly { readonly positions?: readonly (readonly [number, number, number])[] }[];
+  readonly morphWeights?: readonly number[];
+  readonly morphTargetsRelative?: boolean;
   readonly instanceTransforms?: unknown;
 }
 
@@ -87,13 +89,14 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 const CLIP_EPSILON = 1e-10;
 
 /**
- * Produce a standalone SVG from CPU-readable, static Aura3D render geometry.
+ * Produce a standalone SVG from CPU-readable Aura3D render geometry.
  * Triangles, lines and points are clipped in homogeneous space before the
  * perspective divide. `renderOrder` then far-to-near painter ordering is used;
  * intersecting polygons cannot be depth-tested per pixel. Vector styles are
  * flat and explicit; textures, lighting, shadows and post effects are not
- * exported. Skinned, morphed and instanced draws throw instead of silently
- * exporting an undeformed or partial scene. The renderer owns no geometry.
+ * exported. Triangle position morphs are evaluated on CPU. Bake skinning,
+ * instancing and non-triangle morphs to ordinary geometry before exporting.
+ * The renderer owns no geometry.
  */
 export class VectorRenderer {
   private width: number;
@@ -135,8 +138,8 @@ export class VectorRenderer {
     let submitted = 0;
 
     for (const item of items) {
-      if (item.skinning !== undefined || item.morphTargets !== undefined || item.morphWeights !== undefined || item.instanceTransforms !== undefined) {
-        throw new Error("VectorRenderer requires static, non-instanced geometry; bake skinning, morphs and instances first.");
+      if (item.skinning !== undefined || item.instanceTransforms !== undefined) {
+        throw new Error("VectorRenderer requires static input for skinning and instancing; bake skinning and instances first.");
       }
       const order = item.renderOrder ?? 0;
       if (!Number.isFinite(order)) throw new RangeError("Vector renderOrder must be finite.");
@@ -145,6 +148,7 @@ export class VectorRenderer {
       if (!step) throw new Error(`Unsupported vector topology: ${String(topology)}`);
       const buffer = item.geometry.vertexBuffer;
       if (!Number.isSafeInteger(buffer.vertexCount) || buffer.vertexCount < 0) throw new RangeError("Geometry vertexCount must be a non-negative safe integer.");
+      const morphs = resolvePositionMorphs(item, buffer.vertexCount);
       const positions = item.geometry.getAttributeBuffer?.("position") ?? buffer;
       const indices = item.geometry.indexBuffer?.data;
       const count = indices?.length ?? buffer.vertexCount;
@@ -171,7 +175,15 @@ export class VectorRenderer {
           ? positions.getDecodedAttribute(vertexIndex, "position")
           : positions.getAttribute(vertexIndex, "position");
         if (position.length < 3 || ![position[0], position[1], position[2]].every(Number.isFinite)) throw new RangeError("Vector positions must contain three finite numbers.");
-        return transformPoint(transform, position);
+        if (morphs.length === 0) return transformPoint(transform, position);
+        let [x, y, z] = position;
+        for (const { positions: target, weight } of morphs) {
+          const [mx, my, mz] = target[vertexIndex]!;
+          x += (item.morphTargetsRelative === false ? mx - position[0] : mx) * weight;
+          y += (item.morphTargetsRelative === false ? my - position[1] : my) * weight;
+          z += (item.morphTargetsRelative === false ? mz - position[2] : mz) * weight;
+        }
+        return transformPoint(transform, [x, y, z]);
       };
 
       for (let index = start; index + step <= end; index += step) {
@@ -213,6 +225,22 @@ export class VectorRenderer {
 
   dispose(): void { this.disposed = true; }
   private assertAlive(): void { if (this.disposed) throw new Error("VectorRenderer is disposed."); }
+}
+
+function resolvePositionMorphs(item: VectorRenderItem, vertexCount: number) {
+  const { morphTargets, morphWeights } = item;
+  if (morphTargets === undefined && morphWeights === undefined) return [];
+  if (item.geometry.topology !== "triangles") throw new Error("VectorRenderer requires baked morphs for lines and points.");
+  if (!morphTargets || !morphWeights || morphTargets.length !== morphWeights.length) {
+    throw new RangeError("Vector morph target count must match morph weight count.");
+  }
+  return morphTargets.flatMap(({ positions }, index) => {
+    const weight = morphWeights[index]!;
+    if (!Number.isFinite(weight)) throw new RangeError("Vector morph weights must be finite.");
+    if (!positions || weight === 0) return [];
+    if (positions.length !== vertexCount) throw new RangeError("Vector morph positions must match geometry vertex count.");
+    return [{ positions, weight }];
+  });
 }
 
 function primitiveMarkup({ topology, points, style }: VectorProjectedPrimitive): string {

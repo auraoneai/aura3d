@@ -45,3 +45,22 @@ it("R187-019 round-trips clipped geometry in reversed-depth order before and aft
   expect(surface.innerHTML).toBe(before);
   renderer.dispose();
 });
+
+it("applies triangle position morphs in object space before transforming and clipping", () => {
+  const renderer = new VectorRenderer({ width: 100, height: 100 });
+  const triangle = item("triangles", [[-1, 0, 0], [0, 1, 0], [0, -1, 0]]);
+  const relative = { positions: [[-2, 0, 0], [0, 0, 0], [0, 0, 0]] } as const;
+  const absolute = { positions: [[-3, 0, 0], [0, 1, 0], [0, -1, 0]] } as const;
+  const view = { viewProjectionMatrix: identity };
+  const modelMatrix = [...identity.slice(0, 12), 0.5, 0, 0, 1];
+  const project = (target: typeof relative | typeof absolute, morphTargetsRelative: boolean, weight: number) =>
+    renderer.project([{ ...triangle, modelMatrix, morphTargets: [target], morphTargetsRelative, morphWeights: [weight] }], view);
+  const morphed = project(relative, true, 0.5);
+  expect(morphed.primitives[0]?.points).toHaveLength(4);
+  expect(morphed.primitives[0]?.points[0]?.[0]).toBe(0);
+  expect(morphed).toEqual(project(absolute, false, 0.5));
+  expect(project(relative, true, 0).primitives[0]?.points[0]).toEqual([25, 50]);
+  expect(() => project(relative, true, NaN)).toThrow(/weights must be finite/);
+  expect(() => renderer.project([{ ...triangle, skinning: {} }], view)).toThrow(/bake skinning and instances/);
+  renderer.dispose();
+});
