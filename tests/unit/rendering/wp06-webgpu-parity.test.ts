@@ -249,11 +249,13 @@ describe("WP-06 WebGPUDevice parity & hot-path overhaul", () => {
           { name: "outline", options: { color: [1, 0.2, 0.1, 1], thickness: 2 } },
           { name: "smaa" as never, options: {} }
         ],
-        cameraFrame: { near: 0.1, far: 200, projection: "perspective" },
+        cameraFrame: { near: 0, far: 200, projection: "orthographic" },
         postFrameContext: { scopeId, viewId: "main", frameId: 1, timeSeconds: 0.5, diagnosticToken: token }
       });
       const entries = h.passes.filter(p => p.draws > 0).map(p => p.entryPoint);
       expect(entries).toContain("fs_chain_linear_depth");
+      const depthUniform = h.writtenUniforms.find(entry => entry.label === "webgpu-chain-linear-depth-uniforms");
+      expect(depthUniform?.floats.slice(0, 4)).toEqual([0, 200, 0, 0]);
       expect(entries).toContain("fs_outline");
       expect(entries).toContain("fs_smaa_edges");
       expect(entries).toContain("fs_smaa_weights");

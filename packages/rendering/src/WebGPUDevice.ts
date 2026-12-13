@@ -6930,9 +6930,9 @@ export class WebGPUDevice implements RenderDevice {
       }
       const camNear = options.cameraFrame?.near ?? options.depthRange?.near ?? options.nativeAmbientOcclusion?.camera.near ?? options.nativeSceneDepthOfField?.camera.near;
       const camFar = options.cameraFrame?.far ?? options.depthRange?.far ?? options.nativeAmbientOcclusion?.camera.far ?? options.nativeSceneDepthOfField?.camera.far ?? options.nativeDepthOfField?.frame.skyDepthMeters;
-      const near = typeof camNear === "number" && Number.isFinite(camNear) && camNear > 0 ? camNear : 0.1;
-      const far = typeof camFar === "number" && Number.isFinite(camFar) && camFar > near ? camFar : 1000;
       const ortho = (options.cameraFrame?.projection === "orthographic" ? true : options.cameraFrame?.projection === "perspective" ? false : undefined) ?? options.nativeAmbientOcclusion?.camera.orthographic ?? options.nativeSceneDepthOfField?.camera.orthographic ?? false;
+      const near = typeof camNear === "number" && Number.isFinite(camNear) && (ortho || camNear > 0) ? camNear : 0.1;
+      const far = typeof camFar === "number" && Number.isFinite(camFar) && camFar > near ? camFar : 1000;
       const reversed = this.depthConvention.mode === "reversed";
       const multisampled = postSource.sampleCount === 4;
       const linearUniforms = packWebGPUAoLinearDepthUniforms({ near, far, orthographic: ortho, reversed });
