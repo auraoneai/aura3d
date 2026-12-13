@@ -26,8 +26,11 @@ test("R187-076 WebGPU: a shader graph dispatches indirectly from GPU-written cou
   await page.goto(server.origin);
   const result = await page.evaluate(async () => {
     const enginePath = "/packages/engine/src/public/index.js";
-    const { camera, createAuraApp, primitives, scene, shaderGraph } =
+    const graphPath = "/packages/engine/src/public/shader-graph-runtime.ts";
+    const { camera, createAuraApp, primitives, scene } =
       await import(enginePath) as typeof import("../../packages/engine/src/public/index.js");
+    const { shaderGraph } =
+      await import(graphPath) as typeof import("../../packages/engine/src/public/shader-graph-runtime.js");
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 32;
     document.body.append(canvas);
