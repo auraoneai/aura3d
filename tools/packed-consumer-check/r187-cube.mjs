@@ -12,3 +12,4 @@ const app = createAuraApp("#app", {
 });
 await app.ready();
 await app.stepAsync(1 / 60);
+document.documentElement.dataset.r187CubeReady = app.backend;

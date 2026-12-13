@@ -89,18 +89,23 @@ function bundle(project: string, name: string, source: string, historical: boole
   assertIsolatedInputs(project, Object.keys(graph.inputs).map(path => resolve(cwd, path)));
   const dependencies = esbuildDependencyReport(graph);
   const startup = historical ? undefined : stockCubeStartup(graph, entry);
-  const outputs = Object.keys(graph.outputs).map(file => {
+  const outputs = Object.entries(graph.outputs).map(([file, output]) => {
     const bytes = readFileSync(join(cwd, file));
-    return { file, bytes: bytes.length, gzipBytes: gzipSync(bytes, { level: 9 }).length, sha256: sha256(bytes) };
+    const optional = Object.entries(output.inputs).some(([path, input]) => {
+      const normalized = path.replaceAll("\\", "/");
+      return input.bytesInOutput > 0 && (PACKED_OPTIONAL_ADAPTER.test(normalized) || OPTIONAL_PACKAGE.test(normalized));
+    });
+    return { file, bytes: bytes.length, gzipBytes: gzipSync(bytes, { level: 9 }).length, sha256: sha256(bytes), optional };
   });
   const allowedExternals = dependencies.outputExternals.every(edge => edge.kind === "dynamic-import" && OPTIONAL_PEER_IMPORT.test(edge.path));
   const stockBuildClean = startup && allowedExternals && startup.retainedOptionalPackages.length === 0 &&
     dependencies.retainedNodePolyfills.length === 0 && !startup.engineSubtrees["navigation-recast"] &&
     !startup.engineSubtrees["physics-rapier"];
-  return { ...input, status: historical || stockBuildClean ? "pass" : "fail", dependencies, startup, outputs, diagnostic: build.stderr };
+  const entryOutput = historical ? undefined : Object.keys(graph.outputs).find(file => graph.outputs[file]?.entryPoint === entry);
+  return { ...input, status: historical || stockBuildClean ? "pass" : "fail", dependencies, startup, outputs, entryOutput, diagnostic: build.stderr };
 }
 
-export function checkR187Esbuild(root: string, planPath: string): void {
+export function checkR187Esbuild(root: string, planPath: string, retainCube = false): void {
   const plan = loadValidatedReleasePlan(root, planPath);
   const engine = plan?.packages.find(pkg => pkg.name === ENGINE);
   if (!plan || !engine || !/^[a-f0-9]{40}$/u.test(plan.source.commit)) throw new Error("An exact candidate release plan with the engine archive is required");
@@ -137,6 +142,11 @@ export function checkR187Esbuild(root: string, planPath: string): void {
     };
     const output = join(root, "tests/reports/r187-esbuild", plan.source.commit);
     mkdirSync(output, { recursive: true });
+    if (retainCube) {
+      const retainedCube = join(output, "cube");
+      rmSync(retainedCube, { recursive: true, force: true });
+      if (builds.cube.status === "pass") cpSync(join(project, "cube", "dist"), join(retainedCube, "dist"), { recursive: true });
+    }
     const lockfile = join(project, "package-lock.json");
     cpSync(lockfile, join(output, "package-lock.json"));
     writeFileSync(join(output, "build.json"), `${JSON.stringify(report, null, 2)}\n`);

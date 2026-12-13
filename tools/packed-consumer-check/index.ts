@@ -21,6 +21,7 @@
  *   --keep-tmp          keep the temp dir for debugging
  *   --candidate-plan    use validated candidate archives, without repacking
  *   --r187-esbuild      run the candidate-only r187 esbuild profiles
+ *   --retain-r187-cube   retain the stock cube outputs for the remote browser probe
  */
 
 import { execFileSync } from "node:child_process";
@@ -368,6 +369,7 @@ function main(): void {
   const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : undefined;
   const skipBuild = args.includes("--skip-build");
   const keepTmp = args.includes("--keep-tmp");
+  const retainCube = args.includes("--retain-r187-cube");
 
   const extraDirs: string[] = [];
   const extraPkgs: string[] = [];
@@ -383,9 +385,10 @@ function main(): void {
     if (!candidatePath || only || skipBuild || keepTmp || extraDirs.length || extraPkgs.length) {
       throw new Error("--r187-esbuild requires a candidate plan and runs separately from the Vite template controls");
     }
-    checkR187Esbuild(REPO_ROOT, candidatePath);
+    checkR187Esbuild(REPO_ROOT, candidatePath, retainCube);
     return;
   }
+  if (retainCube) throw new Error("--retain-r187-cube requires --r187-esbuild");
 
   const templates = [...collectTemplateDirs(), ...extraDirs].filter((t) => !only || basename(t).includes(only));
   const tmp = mkdtempSync(join(tmpdir(), "a3d-pack-check-"));
