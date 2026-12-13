@@ -51,7 +51,7 @@ describe("aura3d migrate three", () => {
   const cases: Readonly<Record<string, { readonly source: string; readonly expectContains: string[]; readonly mapping: string }>> = {
     Scene: { source: `import * as THREE from "three";\nconst s = new THREE.Scene();`, expectContains: ["scene()", "@aura3d/engine"], mapping: "approximate" },
     PerspectiveCamera: { source: `import * as THREE from "three";\nconst c = new THREE.PerspectiveCamera(50, 1.6, 0.1, 100);`, expectContains: ["camera.perspective({ fov: 50, near: 0.1, far: 100 })", "aspect 1.6"], mapping: "approximate" },
-    Mesh: { source: `const m = new THREE.Mesh(geo, mat);`, expectContains: ["primitives()", "map args (geo, mat)"], mapping: "approximate" },
+    Mesh: { source: `const m = new THREE.Mesh(geo, mat);`, expectContains: ["new THREE.Mesh(geo, mat)", "emit the matching primitives.* or model() node"], mapping: "approximate" },
     BoxGeometry: { source: `new THREE.BoxGeometry(1, 2, 1)`, expectContains: ["primitives.box({ size: [1, 2, 1] })"], mapping: "approximate" },
     SphereGeometry: { source: `new THREE.SphereGeometry(0.5)`, expectContains: ["primitives.sphere({ size: 1 })"], mapping: "approximate" },
     CylinderGeometry: { source: `new THREE.CylinderGeometry(0.2, 0.2, 1)`, expectContains: ["primitives.cylinder({ size: [0.4, 1, 0.4], params: { radiusTop: 0.5 } })"], mapping: "approximate" },
@@ -70,7 +70,7 @@ describe("aura3d migrate three", () => {
     OrbitControls: { source: `new THREE.OrbitControls(camera, renderer.domElement)`, expectContains: ["camera.orbit({})"], mapping: "approximate" },
     InstancedMesh: { source: `new THREE.InstancedMesh(geo, mat, 100)`, expectContains: ["instances.box({ transforms: [] })", "100 instances"], mapping: "approximate" },
     "Euler XYZ order": { source: `const e = new THREE.Euler(0.1, 0.2, 0.3, "XYZ");`, expectContains: [`new Euler(0.1, 0.2, 0.3, "XYZ")`, `from "@aura3d/math/three"`, "[e.x, e.y, e.z]"], mapping: "exact" },
-    WebGLRenderer: { source: `const r = new THREE.WebGLRenderer({ antialias: true });`, expectContains: ["createAuraApp({ resize: true })"], mapping: "approximate" },
+    WebGLRenderer: { source: `const r = new THREE.WebGLRenderer({ antialias: true });`, expectContains: ["new THREE.WebGLRenderer({ antialias: true })", "createAuraApp(target, { scene })"], mapping: "approximate" },
     Fog: { source: `scene.fog = new THREE.Fog(0x87ceeb, 20, 120);`, expectContains: [`effects.fog({ mode: "linear", color: "#87ceeb", near: 20, far: 120 })`, "replace any scene.fog assignment"], mapping: "approximate" },
     FogExp2: { source: `scene.fog = new THREE.FogExp2(0x87ceeb, hazeDensity);`, expectContains: [`effects.fog({ mode: "exp2", color: "#87ceeb", density: hazeDensity })`, "replace any scene.fog assignment"], mapping: "approximate" },
     Color: { source: `const c = new THREE.Color(0x334455);`, expectContains: ["new Color(0x334455)", `from "@aura3d/math/three"`, "getHexString()"], mapping: "exact" },
@@ -93,7 +93,7 @@ describe("aura3d migrate three", () => {
     Clock: { source: `const c = new THREE.Clock();`, expectContains: ["a3d: Clock → Clock", "SR-06"], mapping: "exact" },
     Vector2: { source: `new THREE.Vector2(1, 2)`, expectContains: ["new Vector2(1, 2)", `from "@aura3d/math/three"`], mapping: "exact" },
     Matrix4: { source: `new THREE.Matrix4()`, expectContains: ["new Matrix4()", `from "@aura3d/math/three"`], mapping: "exact" },
-    WebGPURenderer: { source: `new THREE.WebGPURenderer()`, expectContains: ["createAuraApp({ resize: true })"], mapping: "approximate" },
+    WebGPURenderer: { source: `new THREE.WebGPURenderer()`, expectContains: ["new THREE.WebGPURenderer()", "createAuraApp(target, { scene })"], mapping: "approximate" },
 
     // ── L10: graduated pending rows — targets now public, a3d guidance ──
     ShaderMaterial: { source: `new THREE.ShaderMaterial({ uniforms: {} })`, expectContains: ["a3d: ShaderMaterial → material.custom", "SH-02"], mapping: "approximate" },
@@ -197,7 +197,7 @@ describe("aura3d migrate three", () => {
     expect(above("THREE.DataTexture(data")).toMatch(/^\/\/ TODO\(a3d-migrate\): no mapping for DataTexture/);
   });
 
-  it("reports folded renderer calls with the action that restores them", () => {
+  it("reports renderer calls with the action needed to migrate them", () => {
     const source = `import * as THREE from "three";\nconst renderer = new THREE.WebGLRenderer({ antialias: true });\nrenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));\nrenderer.setSize(690, 431);`;
     const { code, rows } = emitMigratedSource(source);
     const ratio = rows.find((row) => row.construct.startsWith("renderer.setPixelRatio("));
@@ -255,8 +255,8 @@ renderer.render(world, cam);
     expect(code).toContain(`from "@aura3d/math/three"`);
 
     // app + scene + camera + controls
-    expect(code).toContain("createAuraApp({ resize: true })");
-    expect(code).toContain("renderer.onFrame(tick)");
+    expect(code).toContain("createAuraApp(target, { scene })");
+    expect(code).toContain("renderer.setAnimationLoop(tick)");
     expect(code).toContain("const world = scene()");
     expect(code).toContain("camera.perspective({ fov: 60, near: 0.1, far: 500 })");
     expect(code).toContain("camera.orbit({})");

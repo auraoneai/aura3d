@@ -4,7 +4,7 @@ Version: 5.6.0
 
 The capability-by-capability comparison against three.js 0.187.0 (r187) is the [parity matrix](../comparisons/threejs-r187-parity/README.md): 301 of 798 capabilities equivalent, 364 weaker, 86 missing, 47 not applicable, all measured on software rendering.
 
-Three.js is a rendering library; Aura3D is the complete engine around the renderer. Porting moves a project from hand-wired renderer code to a typed scene with assets, looks, effects, physics, a game kit and deploy checks built in. The codemod table (`packages/aura3d-cli/src/migrate-three/mappings.ts`) has 245 rows: 37 exact, 166 approximate, 42 none, 0 pending. The benchmark notes below were recorded on 2026-10-24.
+Three.js is a rendering library; Aura3D is the complete engine around the renderer. Porting moves a project from hand-wired renderer code to a typed scene with assets, looks, effects, physics, a game kit and deploy checks built in. The [r187 migration evaluation](./r187-migration-evaluation.md) records table and corpus counts separately. The historical benchmark notes below were recorded on 2026-10-24.
 
 ## What you get with Aura3D
 
@@ -39,6 +39,7 @@ npx @aura3d/cli@latest migrate three "<glob>" [--write] [--report]
 - The glob is the first argument; `.ts`, `.tsx`, `.js` and `.jsx` files are read, `node_modules` is skipped.
 - The command always prints the per-construct report on stdout and a one-line summary on stderr (`files, changed, approximate, unmapped`). `--report` is accepted and is the default behaviour.
 - `--write` replaces each changed file with the annotated rewrite.
+- Factories use aliases when their names collide with local declarations (for example, `scene as a3d_scene`). Renderer and `Mesh` constructors remain annotated manual steps: choose an app mount target and scene, and combine the geometry and material into a primitive or model. Three.js renderer lifecycle calls are preserved with guidance rather than removed or renamed.
 - Programmatic use: `migrateThreeToA3D(source)` (import-level rewrite; returns `code`, `rewrittenImports`, `warnings`) and `emitMigratedSource(source)` (construct-level; returns `code`, `rows`).
 
 ## 3. Mapping for the 40 most common APIs
@@ -132,7 +133,7 @@ Aura3D's threshold is linear HDR ([postprocess.md](../rendering/postprocess.md#b
 
 ## 4. What you finish by hand (measured)
 
-Run on `tools/bench-vs-threejs/pbr-viewer/three/scene.ts` (49 non-blank lines): 23 approximate rows, 2 unmapped rows, 22 `// a3d:` markers, 4 leftover `THREE.` references, and 55 non-blank output lines. The output does not compile as written: it emits `const scene = scene()` and `const camera = camera.perspective(...)`, which shadow their own factories, and it leaves `renderer.shadowMap.*` and `renderer.toneMapping` assignments in place. The output is an annotated worklist that drives the rewrite.
+The 2026-10-24 run on `tools/bench-vs-threejs/pbr-viewer/three/scene.ts` (49 non-blank lines) reported 23 approximate rows and 2 unmapped rows. Its self-shadowing factory calls were fixed during the r187 evaluation, but the output is still an annotated worklist, not a standalone port: renderer lifecycle, shadow maps and tone mapping need an explicit migration.
 
 Finish these by hand:
 - translate imperative mutation (`mesh.position.set`, `scene.add(...)` in loops) into declarative nodes;

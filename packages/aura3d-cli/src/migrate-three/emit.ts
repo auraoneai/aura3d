@@ -20,6 +20,7 @@
 
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
+import { inspectMigrationSyntax } from "./syntax.js";
 
 export interface MigrateRow {
   readonly construct: string;
@@ -60,7 +61,7 @@ const ADDON_IMPORT_ACTIONS: Readonly<Record<string, AddonImportAction>> = {
   "controls/PointerLockControls.js": { kind: "rewrite", to: CONTROLS_SUBPATH },
   "controls/DragControls.js": { kind: "rewrite", to: CONTROLS_SUBPATH },
   "controls/TransformControls.js": { kind: "rewrite", to: CONTROLS_SUBPATH },
-  "loaders/GLTFLoader.js": { kind: "rewrite", to: ENGINE_ROOT },
+  "loaders/GLTFLoader.js": { kind: "comment", note: "Admit the GLB with aura3d assets add, then use model(assets.<typedKey>); Aura does not provide a drop-in three.js loader." },
   "loaders/HDRLoader.js": { kind: "comment", note: "Use environments.hdri for lighting or texture.load for standalone texture sampling." },
   "loaders/RGBELoader.js": { kind: "comment", note: "Use environments.hdri for lighting or texture.load for standalone texture sampling." },
   "lines/Line2.js": { kind: "comment", note: "Use lines.fat for the ordered polyline." },
@@ -430,12 +431,6 @@ function mapPostPassArgs(construct: string, target: string): EmitArgs {
           call: `${target}({})`,
           comment: "a3d: target/damping map to camera.orbit options; per-frame input comes from the runtime, not DOM listeners"
         };
-      case "WebGLRenderer":
-      case "WebGPURenderer":
-        return {
-          call: `${target}({ resize: true })`,
-          comment: `a3d: ${args.trim() ? `ctor options (${args.trim()}) — ` : ""}createAuraApp owns the loop, sizing and context; see the scene/camera/options spec`
-        };
       default:
         return null;
     }
@@ -554,8 +549,6 @@ const EMIT_ARGS: Readonly<Record<string, EmitArgs>> = {
   FogExp2: mapPostPassArgs("FogExp2", "effects.fog"),
   InstancedMesh: mapPostPassArgs("InstancedMesh", "instances.box"),
   OrbitControls: mapPostPassArgs("OrbitControls", "camera.orbit"),
-  WebGLRenderer: mapPostPassArgs("WebGLRenderer", "createAuraApp"),
-  WebGPURenderer: mapPostPassArgs("WebGPURenderer", "createAuraApp"),
   Scene: (args) => (args.trim() === "" ? { call: "scene()" } : null),
   Group: (args) => (args.trim() === "" ? { call: "group()" } : null),
   RoomEnvironment: () => ({ call: "environments.neutral()" }),
@@ -617,12 +610,35 @@ const CUSTOM_ATTRIBUTE_CALL = /\.setAttribute\(\s*(["'])([A-Za-z0-9_]+)\1\s*,\s*
 
 export function emitMigratedSource(source: string): MigrateResult {
   const constructs = parseThreeSource(source);
+  const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
   const rows: MigrateRow[] = [];
-  const neededImports = new Map<string, Set<string>>();
+  const neededImports = new Map<string, Map<string, string>>();
   const comments = new Map<number, string[]>();
   const rewrites: { readonly match: string; readonly replacement: string }[] = [];
+  const inlineComments: string[] = [];
+  let commentMarker = "/*a3d-inline:";
+  while (source.includes(commentMarker)) commentMarker += "_";
+  const protectComment = (comment: string): string => `${commentMarker}${inlineComments.push(comment) - 1}*/`;
+  const requireImport = (mapping: ThreeMapping): string | undefined => {
+    if (!mapping.engineImport) return;
+    const name = mapping.engineImport;
+    const from = mapping.engineImportFrom ?? ENGINE_ROOT;
+    const names = neededImports.get(from) ?? new Map<string, string>();
+    const existing = names.get(name);
+    if (existing) return existing;
+    let local = name;
+    if (bindings.has(local)) {
+      const base = `a3d_${name}`;
+      local = base;
+      for (let i = 2; identifiers.has(local); i++) local = `${base}${i}`;
+    }
+    bindings.add(local);
+    identifiers.add(local);
+    names.set(name, local);
+    neededImports.set(from, names);
+    return local;
+  };
   let rewritten = 0;
-  let sawRenderer = false;
 
   for (const c of constructs) {
     if (c.construct === "import") continue; // handled at the end
@@ -638,19 +654,14 @@ export function emitMigratedSource(source: string): MigrateResult {
     const isMapped = mapping && (mapping.mapping === "exact" || mapping.mapping === "approximate");
     if (isMapped && mapping.emit !== "comment") {
       rewritten++;
-      if (mapping.engineImport) {
-        const from = mapping.engineImportFrom ?? ENGINE_ROOT;
-        const set = neededImports.get(from) ?? new Set<string>();
-        set.add(mapping.engineImport);
-        neededImports.set(from, set);
-      }
+      const local = requireImport(mapping);
       if (c.construct.endsWith(".load")) {
         // loader `.load(` calls get a guidance comment, not a rewrite (the
         // model() call needs a typed asset key the codemod cannot invent).
         // Mapped, so `a3d:` — `TODO(a3d-migrate)` is reserved for no-coverage.
         pushComment(comments, c.line, `// a3d: ${c.construct} → ${mapping.target} — ${mapping.note}`);
       } else {
-        const replacement = emitCall(mapping, c);
+        const replacement = emitCall(mapping, c, local, protectComment);
         const needle = `new THREE.${c.construct}(${c.rawArgs ?? c.args})`;
         const needleBare = `new ${c.construct}(${c.rawArgs ?? c.args})`;
         const used = source.includes(needle) ? needle : source.includes(needleBare) ? needleBare : undefined;
@@ -664,7 +675,6 @@ export function emitMigratedSource(source: string): MigrateResult {
           }
           rewrites.push({ match: used, replacement });
         }
-        if (c.construct === "WebGLRenderer" || c.construct === "WebGPURenderer") sawRenderer = true;
       }
     } else if (isMapped && mapping.emit === "comment") {
       // Config-shaped targets (output, environments.capture, app.addPostPass):
@@ -672,12 +682,7 @@ export function emitMigratedSource(source: string): MigrateResult {
       // fake call. `a3d:` — the construct IS covered, it just needs
       // restructuring the codemod can't automate.
       rewritten++;
-      if (mapping.engineImport) {
-        const from = mapping.engineImportFrom ?? ENGINE_ROOT;
-        const set = neededImports.get(from) ?? new Set<string>();
-        set.add(mapping.engineImport);
-        neededImports.set(from, set);
-      }
+      requireImport(mapping);
       pushComment(comments, c.line, `// a3d: ${c.construct} → ${mapping.target} — ${mapping.note}`);
     } else if (mapping && mapping.mapping === "pending") {
       // Reserved but not yet public — name the planned API and owning lane.
@@ -725,7 +730,7 @@ export function emitMigratedSource(source: string): MigrateResult {
   // THREE.Vector2(...), …)`) rewrites before the nested `new THREE.Vector2`
   // inside its args can mangle the needle.
   for (const { match, replacement } of [...rewrites].sort((a, b) => b.match.length - a.match.length)) {
-    code = code.replaceAll(match, replacement);
+    code = code.replaceAll(match, () => replacement);
   }
 
   // Color/Euler/Vector3 only need their `@aura3d/math/three` import where the class form survived; a file whose
@@ -733,39 +738,32 @@ export function emitMigratedSource(source: string): MigrateResult {
   const mathThreeImports = neededImports.get("@aura3d/math/three");
   if (mathThreeImports) {
     for (const name of ["Color", "Euler", "Vector3"]) {
-      if (mathThreeImports.has(name) && !new RegExp(`\\bnew\\s+${name}\\s*\\(`).test(code)) mathThreeImports.delete(name);
+      const local = mathThreeImports.get(name);
+      if (local && !new RegExp(`\\bnew\\s+${local}\\s*\\(`).test(code)) mathThreeImports.delete(name);
     }
     if (mathThreeImports.size === 0) neededImports.delete("@aura3d/math/three");
   }
 
-  // three/app method folds — only when a renderer construct was seen so
-  // non-three `.render(`/`.setSize(` calls are never touched.
-  if (sawRenderer) {
-    // Report the folded renderer calls: the codemod comments them out, so the
-    // row names the construct and the action that restores its effect.
-    source.split("\n").forEach((text, index) => {
-      for (const m of text.matchAll(RENDERER_FOLD_CALL)) {
-        const action = RENDERER_FOLD_ACTIONS[m[2]!]!;
-        rows.push({ construct: `${m[1]}.${m[2]}(${m[3]})`, line: index + 1, mapping: "approximate", note: action });
-      }
-    });
-    code = code.replace(/([A-Za-z_$][\w$]*)\.setSize\([^;\n]*\)/g, `/* a3d: $1.setSize(...) — the app owns canvas sizing (createAuraApp resize option) */`);
-    code = code.replace(/([A-Za-z_$][\w$]*)\.setPixelRatio\([^;\n]*\)/g, `/* a3d: $1.setPixelRatio(...) — pass the ratio as createAuraApp({ pixelRatio }) (it wins over the default min(devicePixelRatio, tier cap 2) on mount and resize) or call app.setPixelRatio(ratio) */`);
-    code = code.replace(/([A-Za-z_$][\w$]*)\.setClearColor\([^;\n]*\)/g, `/* a3d: $1.setClearColor(...) — app.setClearColor lands with lane L7 (SH-05); clear colour comes from scene().background */`);
-    code = code.replace(/([A-Za-z_$][\w$]*)\.setAnimationLoop\(/g, `$1.onFrame(`);
-    code = code.replace(/([A-Za-z_$][\w$]*)\.render\([^;\n]*\)/g, `/* a3d: $1.render(...) — createAuraApp renders its scene every frame; manual stepping is app.step(dt) */`);
-    code = code.replaceAll("renderer.domElement", "renderer.canvas");
+  for (const { construct, method, line } of rendererCalls) {
+    const note = RENDERER_ACTIONS[method]!;
+    rows.push({ construct, line, mapping: "approximate", note });
+    pushComment(comments, line, `// a3d: ${construct} — ${note}`);
   }
+  inlineComments.forEach((comment, index) => {
+    code = code.replaceAll(`${commentMarker}${index}*/`, () => comment);
+  });
 
   // rewrite three imports
-  const importGroups = [...neededImports.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const importGroups = [...neededImports.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([from, names]) => {
+    const specifiers = [...names].sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, local]) => name === local ? name : `${name} as ${local}`);
+    return `import { ${specifiers.join(", ")} } from "${from}";`;
+  });
   const hasThreeImportStatement = constructs.some((x) => x.construct === "import" && (x.specifier === "three" || x.specifier === "three/src/three.module.js" || x.specifier === "three/webgpu"));
   // No `from "three"` statement to rewrite — the needed engine imports go in
   // a fresh block at the top of the file so the emitted calls resolve.
   if (importGroups.length > 0 && !hasThreeImportStatement) {
-    const statements = importGroups
-      .map(([from, names]) => `import { ${[...names].sort().join(", ")} } from "${from}";`)
-      .join("\n");
+    const statements = importGroups.join("\n");
     code = `${statements}\n${code}`;
     const before = toEmittedLine, prefix = importGroups.length;
     toEmittedLine = (line) => before(line) + prefix;
@@ -776,9 +774,7 @@ export function emitMigratedSource(source: string): MigrateResult {
       const spec = c.specifier ?? "";
       if (spec === "three" || spec === "three/src/three.module.js" || spec === "three/webgpu") {
         if (!rootImportWritten && importGroups.length > 0) {
-          const statements = importGroups
-            .map(([from, names]) => `import { ${[...names].sort().join(", ")} } from "${from}";`)
-            .join(" ");
+          const statements = importGroups.join(" ");
           code = code.replace(/import\s+(?:\*\s+as\s+THREE|\{[^}]*\})?\s*(?:\*\s+as\s+THREE)?\s*from\s+["']three(?:\/src\/three\.module\.js|\/webgpu)?["']\s*;?/, statements);
           rootImportWritten = true;
         } else if (!rootImportWritten) {
@@ -854,11 +850,12 @@ export function emitMigratedSource(source: string): MigrateResult {
   return { code, rows, rewrittenConstructs: rewritten };
 }
 
-const RENDERER_FOLD_CALL = /([A-Za-z_$][\w$]*)\.(setPixelRatio|setSize|setClearColor)\(([^;\n]*)\)/g;
-const RENDERER_FOLD_ACTIONS: Readonly<Record<string, string>> = {
-  setPixelRatio: "commented out — pass the same ratio as createAuraApp({ pixelRatio }) (explicit wins over the default min(devicePixelRatio, tier cap 2), on mount and on parent resize) or call app.setPixelRatio(ratio); a dropped cap changes the backing-store size.",
-  setSize: "commented out — the app sizes the canvas to its parent (createAuraApp resize option); size the parent element instead.",
-  setClearColor: "commented out — set the clear colour with scene({ background }) or app.setClearColor(color, alpha)."
+const RENDERER_ACTIONS: Readonly<Record<string, string>> = {
+  setPixelRatio: "pass the ratio as createAuraApp({ pixelRatio }) in the app options (explicit wins over the default min(devicePixelRatio, tier cap 2), on mount and on parent resize) or call app.setPixelRatio(ratio); a dropped cap changes the backing-store size.",
+  setSize: "the app sizes the canvas to its parent (createAuraApp resize option); size the parent element instead.",
+  setClearColor: "set the clear colour with scene({ background }) or app.setClearColor(color, alpha).",
+  setAnimationLoop: "move the callback to app.onFrame and adapt its time arguments to AuraFrameCallback.",
+  render: "supply the scene and camera when mounting the app, or use app.step(dt) for manual stepping."
 };
 
 /**
@@ -899,28 +896,31 @@ function rowFor(c: ThreeConstruct, mapping: ThreeMapping | undefined): MigrateRo
   return { construct: c.construct, line: c.line, mapping: mapping.mapping, note };
 }
 
-function emitCall(mapping: ThreeMapping, c: ThreeConstruct): string {
+function emitCall(mapping: ThreeMapping, c: ThreeConstruct, local: string | undefined, protectComment: (comment: string) => string): string {
   // Arguments of a construct that is not itself a `@aura3d/math/three` class are option values: a nested
   // Color/Euler/Vector3 becomes the hex string or tuple that option takes, never a class instance.
   const args = MATH_THREE_CONSTRUCTS.has(mapping.construct) ? c.args : inlineMathPrimitives(c.args);
+  const localCall = (call: string): string => local && mapping.engineImport && local !== mapping.engineImport
+    ? call.replace(new RegExp(`^(new )?${mapping.engineImport}\\b`), (_match, prefix: string | undefined) => `${prefix ?? ""}${local}`)
+    : call;
+  const note = (text: string): string => ` ${protectComment(`/* ${commentSafe(text)} */`)}`;
   const emitter = EMIT_ARGS[mapping.construct];
   if (emitter) {
     const out = emitter(args);
     if (out) {
-      return `${out.call}${out.comment ? ` /* ${commentSafe(out.comment)} */` : ""}`;
+      return `${localCall(out.call)}${out.comment ? note(out.comment) : ""}`;
     }
   }
   // Covered constructs get `a3d:` guidance, not `TODO(a3d-migrate)` — the
   // TODO marker is reserved for pending/unmapped rows.
-  const todo = ` /* ${commentSafe(`a3d: ${c.construct} — ${args ? `map args (${args}); ` : ""}${mapping.note}`)} */`;
   if (args.trim() === "" && mapping.emit !== "new") {
     // no args to mis-map — emit the clean factory plus a short guidance note
-    return `${mapping.target}() /* a3d: ${mapping.note} */`;
+    return `${localCall(`${mapping.target}()`)}${note(`a3d: ${mapping.note}`)}`;
   }
   if (mapping.emit === "new") {
-    return `new ${mapping.target}()${args ? ` /* ${commentSafe(`a3d: original args (${args}) — ${mapping.note}`)} */` : ` /* a3d: ${mapping.note} */`}`;
+    return `${localCall(`new ${mapping.target}()`)}${note(`a3d: ${args ? `original args (${args}) — ` : ""}${mapping.note}`)}`;
   }
-  return `${mapping.target}()${todo}`;
+  return `${localCall(`${mapping.target}()`)}${note(`a3d: ${c.construct} — ${args ? `map args (${args}); ` : ""}${mapping.note}`)}`;
 }
 
 function pushComment(map: Map<number, string[]>, line: number, text: string): void {
