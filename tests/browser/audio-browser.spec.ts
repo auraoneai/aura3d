@@ -59,8 +59,8 @@ test.describe("audio browser runtime", () => {
   for (const profile of ["desktop", "mobile Chromium emulation"] as const) {
     test.describe(profile, () => {
       if (profile !== "desktop") {
-        const { viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["Pixel 7"]!;
-        test.use({ viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent });
+        const { viewport, deviceScaleFactor, isMobile, hasTouch, userAgent } = devices["Pixel 7"]!;
+        test.use({ viewport, deviceScaleFactor, isMobile, hasTouch, userAgent });
       }
 
       test("preserves borrowed audio and stream playback across a context swap and backgrounding", async ({ page, context, browserName }, testInfo) => {
