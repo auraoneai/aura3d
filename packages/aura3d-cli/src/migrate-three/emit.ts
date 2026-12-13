@@ -22,6 +22,7 @@ import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
 import { inspectMigrationSyntax, migrateWebGpuCapabilityImport, readLiteralOptions } from "./syntax.js";
 import { migrateTypefaceImport } from "./typeface.js";
+import { migrateTimers } from "./timer.js";
 
 export interface MigrateRow {
   readonly construct: string;
@@ -660,9 +661,11 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (webGpu) source = webGpu.source;
   const typeface = migrateTypefaceImport(source);
   if (typeface) source = typeface.source;
+  const timers = migrateTimers(source);
+  if (timers) source = timers.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
-  const rows: MigrateRow[] = [...(typeface?.rows ?? [])];
+  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",
     note: "Uses the public renderer adapter probe and accessibility-aware WebGPU fallback message.",
@@ -693,7 +696,7 @@ export function emitMigratedSource(source: string): MigrateResult {
     neededImports.set(from, names);
     return local;
   };
-  let rewritten = Number(webGpu !== undefined) + (typeface?.rows.length ?? 0);
+  let rewritten = Number(webGpu !== undefined) + (typeface?.rows.length ?? 0) + (timers?.rows.length ?? 0);
 
   for (const c of constructs) {
     if (c.construct === "import") continue; // handled at the end
@@ -899,7 +902,7 @@ export function emitMigratedSource(source: string): MigrateResult {
     const at = Math.min(line, codeLines.length);
     codeLines.splice(Math.max(0, at - 1), 0, ...texts);
   }
-  code = codeLines.join("\n");
+  code = (timers ? [timers.importStatement, ...codeLines] : codeLines).join("\n");
 
   rows.sort((a, b) => a.line - b.line);
   return { code, rows, rewrittenConstructs: rewritten };

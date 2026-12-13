@@ -1,8 +1,55 @@
 import { transformSync } from "esbuild";
 import { describe, expect, it } from "vitest";
 import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-three/emit";
+import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("maps Timer updates, stable reads, and visibility resets to a manually stepped frame loop", () => {
+    const { code, rows } = emitMigratedSource(`import * as THREE from "three";
+const timer = new THREE.Timer();
+timer.connect(document);
+function frame() {
+  timer.update();
+  return [timer.getDelta(), timer.getDelta(), timer.getElapsed()];
+}
+check(frame);
+`);
+    expect(rows.filter((row) => row.construct.startsWith("Timer")).map((row) => row.construct)).toEqual([
+      "Timer", "Timer.connect", "Timer.update", "Timer.getDelta", "Timer.getDelta", "Timer.getElapsed",
+    ]);
+    expect(code).toContain('import { createFrameLoop as a3d_createFrameLoop } from "@aura3d/engine";');
+    expect(code).not.toContain("new THREE.Timer");
+    const doc = new EventTarget() as EventTarget & { hidden: boolean };
+    doc.hidden = false;
+    let ms = 1000;
+    const check = (frame: () => number[]) => {
+      ms += 125;
+      expect(frame()).toEqual([0.125, 0.125, 0.125]);
+      doc.hidden = true;
+      ms += 1000;
+      expect(frame()).toEqual([0, 0, 0.125]);
+      doc.hidden = false;
+      doc.dispatchEvent(new Event("visibilitychange"));
+      ms += 250;
+      expect(frame()).toEqual([0.25, 0.25, 0.375]);
+    };
+    const body = code.replace(/^import .*\n/, "");
+    new Function("a3d_createFrameLoop", "globalThis", "document", "check", body)(
+      createFrameLoop, { performance: { now: () => ms } }, doc, check,
+    );
+  });
+
+  it("leaves Timer uses with unsupported lifecycle or escaped references unresolved", () => {
+    for (const other of ["timer.dispose();", "use(timer);", "timer.update(timestamp);"]) {
+      const { code, rows } = emitMigratedSource(`import * as THREE from "three";
+const timer = new THREE.Timer();
+timer.update();
+${other}
+`);
+      expect(code).toContain("new THREE.Timer()");
+      expect(rows.find((row) => row.construct === "Timer")?.mapping).toBe("none");
+    }
+  });
   it("uses unshadowed factory bindings in the cube example's scene, camera and material declarations", () => {
     const { code } = emitMigratedSource(`
 import * as THREE from "three";
