@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GLTFLoader, LoadContext } from "@aura3d/assets";
+import { OrthographicCamera } from "@aura3d/scene";
 
 const root = join(process.cwd(), "fixtures/workflow-assets/assets");
 const originalFetch = globalThis.fetch;
@@ -39,6 +40,31 @@ describe("Foundation glTF loader fixtures", () => {
       expect(manifest.partCount).toBeGreaterThan(0);
       expect(manifest.materialCount).toBeGreaterThan(0);
     }
+  });
+
+  it("imports the authored orthographic half extents and accepts a zero near plane", async () => {
+    const loader = new GLTFLoader();
+    const loadCamera = (znear: number) => loader.load({ url: jsonDataUri(JSON.stringify({
+      asset: { version: "2.0" },
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [{ name: "ortho", camera: 0 }],
+      cameras: [{ type: "orthographic", orthographic: { xmag: 8, ymag: 4, znear, zfar: 120 } }]
+    })) }, new LoadContext());
+
+    const asset = await loadCamera(0);
+    try {
+      const camera = asset.createScene().findByName("ortho")[0];
+      expect(camera).toBeInstanceOf(OrthographicCamera);
+      expect(camera).toMatchObject({ left: -8, right: 8, bottom: -4, top: 4, near: 0, far: 120 });
+      const projection = (camera as OrthographicCamera).computeProjectionMatrix();
+      expect(projection[0] * 8 + projection[12]).toBeCloseTo(1);
+      expect(projection[5] * -4 + projection[13]).toBeCloseTo(-1);
+    } finally {
+      loader.dispose(asset);
+    }
+    await expect(loadCamera(-1)).rejects.toThrow(/orthographic.znear must be finite and non-negative/);
+    await expect(loadCamera(120)).rejects.toThrow(/orthographic.zfar must be greater than znear/);
   });
 });
 

@@ -2499,7 +2499,7 @@ function createCameraAssets(json: GLTFJson): readonly GLTFCameraAsset[] {
       }
       const xmag = resolveCameraPositive(camera.orthographic.xmag, `camera ${index} orthographic.xmag`);
       const ymag = resolveCameraPositive(camera.orthographic.ymag, `camera ${index} orthographic.ymag`);
-      const znear = resolveCameraPositive(camera.orthographic.znear, `camera ${index} orthographic.znear`);
+      const znear = resolveNonNegative(camera.orthographic.znear, NaN, `camera ${index} orthographic.znear`);
       const zfar = resolveCameraPositive(camera.orthographic.zfar, `camera ${index} orthographic.zfar`);
       if (zfar <= znear) {
         throw new RangeError(`glTF camera ${index} orthographic.zfar must be greater than znear`);
@@ -5466,10 +5466,10 @@ function createCameraNodeForGLTFNode(
   const orthographic = camera.orthographic!;
   return scene.createOrthographicCamera({
     name: nodeName,
-    left: -orthographic.xmag / 2,
-    right: orthographic.xmag / 2,
-    bottom: -orthographic.ymag / 2,
-    top: orthographic.ymag / 2,
+    left: -orthographic.xmag,
+    right: orthographic.xmag,
+    bottom: -orthographic.ymag,
+    top: orthographic.ymag,
     near: orthographic.znear,
     far: orthographic.zfar
   });

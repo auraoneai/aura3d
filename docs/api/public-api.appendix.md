@@ -191,6 +191,9 @@ scene().background(color | { texture, intensity?, rotation? } |
 
 Fixture: `tests/unit/parity/runtime.test.ts`.
 
+An orthographic camera loaded from glTF uses `[-xmag, xmag]` and
+`[-ymag, ymag]` for its camera-space bounds. Its near plane can be zero.
+
 ### Custom materials and shader passes — SH-02/03, SH-10 (lane L1 — LIVE)
 
 ```ts
