@@ -87,6 +87,7 @@ uniform highp sampler2D u_projectedSpotMap;
 uniform vec2 u_projectedSpotOffset;
 uniform vec2 u_projectedSpotScale;
 uniform float u_projectedSpotRotation;
+uniform vec2 u_projectedSpotClip;
 `;
 import { SELECTIVE_BLOOM_FEATURE } from "../postprocess/NativeBloomPyramid";
 import { indirectFractionFeature, indirectFractionParsChunk, indirectFractionWriteChunk } from "../post/chunks/indirectFraction.glsl";

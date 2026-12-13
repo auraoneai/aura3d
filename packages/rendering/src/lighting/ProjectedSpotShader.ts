@@ -81,6 +81,8 @@ bool a3dProjectedSpotUV(vec3 lightToPoint, vec3 lightForward, float spotAngle,
 
 vec3 a3dProjectedSpotImage(highp sampler2D source, vec3 lightToPoint, vec3 lightForward,
                            float spotAngle, vec2 offset, vec2 scale, float rotation) {
+  float axial = dot(lightToPoint, normalize(lightForward));
+  if (!(axial >= u_projectedSpotClip.x && axial <= u_projectedSpotClip.y)) return vec3(0.0);
   vec2 uv;
   if (!a3dProjectedSpotUV(lightToPoint, lightForward, spotAngle, offset, scale, rotation, uv)) return vec3(0.0);
   return textureLod(source, uv, 0.0).rgb;

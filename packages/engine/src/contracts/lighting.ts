@@ -30,6 +30,14 @@ export interface AuraProjectedLightImage {
   readonly scale?: readonly [number, number];
   /** UV rotation around the image center, in radians. */
   readonly rotation?: number;
+  /** Image width / height (three's spot shadow-camera aspect); default 1. The image spans the cone vertically. */
+  readonly aspect?: number;
+  /** Fraction of the cone angle the image covers (three's `SpotLight.shadow.focus`), in (0, 1]; default 1. */
+  readonly focus?: number;
+  /** Distance along the spot axis before which nothing is projected; default 0. */
+  readonly near?: number;
+  /** Distance along the spot axis beyond which nothing is projected; default unbounded. */
+  readonly far?: number;
 }
 
 /** Explicit capacity and fallback choice for the local-light clustering path. */

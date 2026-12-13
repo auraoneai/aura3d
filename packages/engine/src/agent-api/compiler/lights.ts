@@ -768,8 +768,15 @@ function snapshotProjectedSpotImage(source: NonNullable<AuraLightNode["projected
   const offset = pair(source.offset, "offset"), scale = pair(source.scale, "scale");
   if (scale && (scale[0] === 0 || scale[1] === 0)) throw new RangeError("projectedImage scale must be nonzero");
   if (source.rotation !== undefined && !Number.isFinite(source.rotation)) throw new RangeError("projectedImage rotation must be finite");
+  const { aspect, focus, near, far } = source;
+  if (aspect !== undefined && !(Number.isFinite(aspect) && aspect > 0)) throw new RangeError("projectedImage aspect must be a positive finite number");
+  if (focus !== undefined && !(focus > 0 && focus <= 1)) throw new RangeError("projectedImage focus must be in (0, 1]");
+  if (near !== undefined && !(Number.isFinite(near) && near >= 0)) throw new RangeError("projectedImage near must be a non-negative finite number");
+  if (far !== undefined && !(far > (near ?? 0))) throw new RangeError("projectedImage far must be greater than near");
   return Object.freeze({ texture: source.texture, ...(offset ? { offset } : {}), ...(scale ? { scale } : {}),
-    ...(source.rotation === undefined ? {} : { rotation: source.rotation }) });
+    ...(source.rotation === undefined ? {} : { rotation: source.rotation }),
+    ...(aspect === undefined ? {} : { aspect }), ...(focus === undefined ? {} : { focus }),
+    ...(near === undefined ? {} : { near }), ...(far === undefined ? {} : { far }) });
 }
 
 /** A runtime child must resolve its registered world position after parent linking. */

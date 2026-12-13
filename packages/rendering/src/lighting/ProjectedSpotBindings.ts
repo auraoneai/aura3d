@@ -11,6 +11,14 @@ export interface ProjectedSpotImage<TAsset> {
   readonly offset?: readonly [number, number];
   readonly scale?: readonly [number, number];
   readonly rotation?: number;
+  /** Image width / height (three's spot shadow-camera aspect); default 1. The image spans the cone vertically. */
+  readonly aspect?: number;
+  /** Fraction of the cone angle the image covers (three's `SpotLight.shadow.focus`), in (0, 1]; default 1. */
+  readonly focus?: number;
+  /** Distance along the spot axis before which nothing is projected; default 0. */
+  readonly near?: number;
+  /** Distance along the spot axis beyond which nothing is projected; default unbounded. */
+  readonly far?: number;
 }
 
 export type ProjectedSpotLight<TAsset> = CollectedLight & { readonly projectedImage?: ProjectedSpotImage<TAsset> };
@@ -50,6 +58,22 @@ export interface ProjectedSpotUniforms {
   readonly u_projectedSpotOffset: readonly [number, number];
   readonly u_projectedSpotScale: readonly [number, number];
   readonly u_projectedSpotRotation: number;
+  /** Near and far distance along the spot axis that bound the projection. */
+  readonly u_projectedSpotClip: readonly [number, number];
+}
+
+/** Largest finite float32, the unbounded far distance. */
+const FLOAT32_MAX = 3.4028234663852886e38;
+
+/**
+ * Derived projection (R187-229): the image covers `focus` of the cone angle, so its UV scale grows by
+ * tan(angle) / tan(angle * focus); `aspect` narrows U so a non-square image keeps its proportions.
+ */
+export function projectedSpotDerivedScale(spotAngle: number, scale: readonly [number, number], aspect = 1, focus = 1): readonly [number, number] | undefined {
+  if (!(aspect > 0) || !Number.isFinite(aspect) || !(focus > 0) || focus > 1) return undefined;
+  const ratio = Math.tan(spotAngle) / Math.tan(spotAngle * focus);
+  const derived = [Math.fround(scale[0] * ratio / aspect), Math.fround(scale[1] * ratio)] as const;
+  return derived.every((value) => Number.isFinite(value) && value !== 0) ? derived : undefined;
 }
 
 export interface ProjectedSpotBindings {
@@ -203,6 +227,15 @@ export function buildProjectedSpotBindings<TAsset>(
     if (!offset || !scale || scale[0] === 0 || scale[1] === 0 || rotation === undefined) {
       return unsupported("invalid-transform", "Projection offset, nonzero scale, and rotation must fit finite float32 values");
     }
+    const aspectValue = image.aspect, focusValue = image.focus, nearValue = image.near, farValue = image.far;
+    const derivedScale = projectedSpotDerivedScale(light.spotAngle!, scale, aspectValue ?? 1, focusValue ?? 1);
+    const near = nearValue ?? 0, far = farValue ?? FLOAT32_MAX;
+    if (!derivedScale || !(near >= 0) || !(far > near) || !Number.isFinite(near)) {
+      return unsupported("invalid-transform", "Projection aspect must be positive, focus in (0, 1], and 0 <= near < far");
+    }
+    const sameDerived = (): boolean => Object.is(image.aspect, aspectValue) && Object.is(image.focus, focusValue) &&
+      Object.is(image.near, nearValue) && Object.is(image.far, farValue) && Object.is(light.spotAngle, spotAngleValue);
+    const spotAngleValue = light.spotAngle;
     if (!validFrame(frame)) return unsupported("frame-unavailable", "A live device frame and view identity are required");
     // Capture before calling resource methods, which may synchronously run
     // user-owned hooks. No post-callback snapshot may bless changed inputs.
@@ -223,7 +256,8 @@ export function buildProjectedSpotBindings<TAsset>(
     const uniforms: ProjectedSpotUniforms = Object.freeze({
       u_projectedSpotEnabled: 1, u_projectedSpotIndex: slot, u_projectedSpotMap: binding,
       u_projectedSpotOffset: Object.freeze([offset[0], offset[1]] as const),
-      u_projectedSpotScale: Object.freeze([scale[0], scale[1]] as const), u_projectedSpotRotation: rotation
+      u_projectedSpotScale: Object.freeze([derivedScale[0], derivedScale[1]] as const), u_projectedSpotRotation: rotation,
+      u_projectedSpotClip: Object.freeze([Math.fround(near), Math.min(Math.fround(far), FLOAT32_MAX)] as const)
     });
     const retained = lease;
     const isCurrent = (identity: ProjectedSpotFrameIdentity): boolean => {
@@ -232,7 +266,7 @@ export function buildProjectedSpotBindings<TAsset>(
             retained.texture !== texture || !imageResource.matchesAsset(asset) || !validTexture(texture) ||
             selection.packed.data !== packed || !sameNumbers(packed, packedSnapshot) || !selectionMatches(lights, selection) ||
             lights.length !== source.length || lights.some((candidate, index) => candidate !== source[index] || candidate.projectedImage !== images[index]) ||
-            image.texture !== asset || image.offset !== offsetRef || image.scale !== scaleRef || !Object.is(image.rotation, rotationValue) ||
+            image.texture !== asset || image.offset !== offsetRef || image.scale !== scaleRef || !Object.is(image.rotation, rotationValue) || !sameDerived() ||
             (offsetRef !== undefined && (!offsetSource || !sameNumbers(offsetRef, offsetSource))) ||
             (scaleRef !== undefined && (!scaleSource || !sameNumbers(scaleRef, scaleSource))) ||
             !validSpot(light) || selection.selected[slot]?.light !== light || selection.selected[slot]?.inputIndex !== inputIndex ||
@@ -246,7 +280,7 @@ export function buildProjectedSpotBindings<TAsset>(
         return imageResource.matchesAsset(asset) && frameMatches(identity, frameSnapshot) && validFrame(identity) && selectionMatches(lights, selection) &&
           selection.packed.data === packed && sameNumbers(packed, packedSnapshot) && lights.length === source.length &&
           lights.every((candidate, index) => candidate === source[index] && candidate.projectedImage === images[index]) &&
-          image.texture === asset && image.offset === offsetRef && image.scale === scaleRef && Object.is(image.rotation, rotationValue) &&
+          image.texture === asset && image.offset === offsetRef && image.scale === scaleRef && Object.is(image.rotation, rotationValue) && sameDerived() &&
           (offsetRef === undefined || (!!offsetSource && sameNumbers(offsetRef, offsetSource))) &&
           (scaleRef === undefined || (!!scaleSource && sameNumbers(scaleRef, scaleSource))) &&
           retained.texture === texture && retained.isCurrent(identity);
