@@ -2,27 +2,35 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { frozenInventory, seedLedger, validateCoverage } from "../../../tools/bench-vs-threejs/visual/coverage.mjs";
 
-const CONTENT = "test fixture artifact";
 const candidate = "a".repeat(40);
 const identity = { candidate, lockfileSha256: "b".repeat(64), tarballSetSha256: "c".repeat(64) };
 const gl = { backend: "WebGL2", platform: "macOS" };
 const gpu = { backend: "WebGPU", platform: "Windows" };
 const childId = "R187-002/positionLocal";
-const evidence = (cell: typeof gl) => ({
+const receipt = (requirementId: string, cell: typeof gl) => ({
+  requirementId,
   ...identity, ...cell, comparator: "0.187.0", status: "pass", testId: "public-import-and-render",
   command: ["pnpm", "exec", "playwright", "test"], fixtureSha256: "d".repeat(64),
   browser: "Chromium 144", os: cell.platform, gpu: "Recorded device", driver: "Recorded driver",
-  viewport: { width: 640, height: 360, dpr: 1 }, quality: "auto", timestamp: "2026-12-13T00:00:00Z",
-  artifact: "receipt.json", artifactSha256: createHash("sha256").update(CONTENT).digest("hex")
+  viewport: { width: 640, height: 360, dpr: 1 }, quality: "auto", timestamp: "2026-12-13T00:00:00Z"
 });
+const digest = (data: string) => createHash("sha256").update(data).digest("hex");
 
 function fixture() {
   const inventory = frozenInventory().slice(0, 2);
   const seed = seedLedger(inventory, candidate);
+  const artifacts = new Map<string, string>();
+  const evidence = (id: string, cell: typeof gl) => {
+    const { requirementId, ...fields } = receipt(id, cell);
+    const artifact = `${requirementId}/${cell.backend}.json`;
+    const bytes = JSON.stringify({ requirementId, ...fields });
+    artifacts.set(artifact, bytes);
+    return { ...fields, artifact, artifactSha256: digest(bytes) };
+  };
   const row = (i: number) => ({
     ...seed.rows[i], disposition: "existing-verified", implementationCommit: candidate,
     publicApi: "@aura3d/engine", documentation: ["docs/example"], migration: ["docs/migration"],
-    testIds: ["public-import-and-render"], evidence: [evidence(gl), evidence(gpu)]
+    testIds: ["public-import-and-render"], evidence: [evidence(seed.rows[i].id, gl), evidence(seed.rows[i].id, gpu)]
   });
   const child = { id: childId, requirement: "Read the local position", requiredCells: [gl, gpu] };
   const requirements = [
@@ -33,10 +41,10 @@ function fixture() {
     ...seed,
     rows: [row(0), {
       ...row(1),
-      children: [{ ...child, disposition: "existing-verified", testIds: ["public-import-and-render"], evidence: [evidence(gl), evidence(gpu)] }]
+      children: [{ ...child, disposition: "existing-verified", testIds: ["public-import-and-render"], evidence: [evidence(childId, gl), evidence(childId, gpu)] }]
     }]
   };
-  return { inventory, requirements, ledger, identity, readArtifact: () => CONTENT };
+  return { inventory, requirements, ledger, identity, readArtifact: (path: string) => artifacts.get(path)! };
 }
 
 describe("r187 closure coverage", () => {
@@ -80,6 +88,22 @@ describe("r187 closure coverage", () => {
       "R187-001 WebGL2/macOS: evidence identity mismatch",
       "R187-001 WebGPU/Windows: missing or mismatched artifact"
     ]));
+  });
+
+  it.each([
+    { candidate: "e".repeat(40) },
+    { status: "failed" },
+    { requirementId: childId },
+    { backend: "WebGPU" },
+    { testId: "another-test" }
+  ])("rejects a correctly hashed receipt with mismatched fields %o", (change) => {
+    const fx = fixture();
+    const item = fx.ledger.rows[0]!.evidence[0]!;
+    const bytes = JSON.stringify({ ...receipt("R187-001", gl), ...change });
+    item.artifactSha256 = digest(bytes);
+    const readArtifact = fx.readArtifact;
+    fx.readArtifact = (path) => path === item.artifact ? bytes : readArtifact(path);
+    expect(validateCoverage(fx)).toContain("R187-001 WebGL2/macOS: receipt does not match evidence");
   });
 
   it.each(["skipped", "unsupported", "failed"])("blocks required hardware when the result is %s", (status) => {

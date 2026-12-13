@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { parseCsv } from "../../parity/csv.mjs";
 import { THREE_R187_VERSION } from "../shared/arms.mjs";
 
@@ -64,6 +64,11 @@ function indexed(rows, label, problems) {
 
 const validCell = (cell) => hasText(cell?.backend) && hasText(cell.platform);
 const cellKey = (cell) => JSON.stringify([cell.backend, cell.platform]);
+const receiptFields = [
+  "backend", "platform", "candidate", "lockfileSha256", "tarballSetSha256", "comparator",
+  "testId", "status", "command", "fixtureSha256", "browser", "os", "gpu", "driver",
+  "viewport", "quality", "timestamp"
+];
 
 function checkEvidence(entry, scope, identity, readArtifact, problems) {
   const id = entry.id;
@@ -96,16 +101,29 @@ function checkEvidence(entry, scope, identity, readArtifact, problems) {
       problems.push(`${label}: incomplete evidence metadata`);
       continue;
     }
-    let verified = false;
+    let artifact;
     try {
-      verified = hasText(evidence.artifact) && sha256.test(evidence.artifactSha256 ?? "") &&
-        hash(readArtifact(evidence.artifact)) === evidence.artifactSha256;
+      if (hasText(evidence.artifact) && sha256.test(evidence.artifactSha256 ?? "")) {
+        const bytes = readArtifact(evidence.artifact);
+        if (hash(bytes) === evidence.artifactSha256) artifact = bytes;
+      }
     } catch {
       // The error below identifies the affected row and cell.
     }
-    if (!verified) problems.push(`${label}: missing or mismatched artifact`);
-    else if (evidence.status === "pass") passed.add(key);
-    else problems.push(`${label}: evidence status is ${evidence.status ?? "missing"}`);
+    if (artifact === undefined) {
+      problems.push(`${label}: missing or mismatched artifact`);
+      continue;
+    }
+    let receipt;
+    try {
+      receipt = JSON.parse(artifact.toString());
+    } catch {
+      // A hashed artifact must also be a readable receipt.
+    }
+    if (receipt?.requirementId !== id || !receiptFields.every((field) => isDeepStrictEqual(receipt[field], evidence[field]))) {
+      problems.push(`${label}: receipt does not match evidence`);
+    } else if (receipt.status === "pass") passed.add(key);
+    else problems.push(`${label}: evidence status is ${receipt.status ?? "missing"}`);
   }
   for (const [key, cell] of required) {
     if (!passed.has(key)) problems.push(`${id}: missing passing result for ${cell.backend}/${cell.platform}`);

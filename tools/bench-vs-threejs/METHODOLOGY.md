@@ -67,7 +67,7 @@ The requirements file is an array keyed by the frozen row IDs. Each record has `
 
 The identity file records the expected `candidate`, `lockfileSha256` and `tarballSetSha256` from the verified release inputs. A closed row records its public API, implementation commit, test IDs, documentation, migration links and disposition. The closing dispositions are `existing-verified`, `implemented-verified` and `audit-corrected`. An audit correction needs an explanation and evidence for the pinned behavior.
 
-Each evidence entry includes its cell, candidate identity, comparator, test ID, status, command, fixture SHA-256, browser, OS, GPU, driver, viewport and DPR, quality, timestamp, and a repository-relative artifact path and SHA-256. Every required cell needs a passing entry. An out-of-scope unsupported cell can include an explicit reason.
+Each evidence entry includes its cell, candidate identity, comparator, test ID, status, command, fixture SHA-256, browser, OS, GPU, driver, viewport and DPR, quality, timestamp, and a repository-relative artifact path and SHA-256. The artifact is a JSON test receipt emitted by the run with those same fields and a `requirementId` for the row or child it covers. Every required cell needs a passing entry backed by a matching receipt. An out-of-scope unsupported cell can include an explicit reason.
 
 ## Baseline versions (from the r187 re-baseline)
 
