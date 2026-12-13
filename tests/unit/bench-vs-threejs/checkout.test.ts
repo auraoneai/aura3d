@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { expect, it } from "vitest";
 import { benchmarkCheckoutCommit } from "../../../tools/bench-vs-threejs/harness/checkout.mjs";
 
@@ -40,6 +40,35 @@ it("only attributes a benchmark to the matching clean Git checkout", () => {
     git(["restore", "--source=HEAD", "--staged", "--worktree", "engine.ts"]);
     writeFileSync(join(root, "new-build-input.ts"), "untracked build input");
     expect(() => benchmarkCheckoutCommit(root, head)).toThrow("clean source checkout");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("routes a benchmark line selector to legacy staging and keeps native checks gated", () => {
+  const root = mkdtempSync(join(tmpdir(), "aura3d-benchmark-launch-"));
+  try {
+    const runner = join(root, "tools/remote-acr/run.sh");
+    mkdirSync(join(root, "tools/remote-acr"), { recursive: true });
+    copyFileSync(new URL("../../../tools/remote-acr/run.sh", import.meta.url), runner);
+    writeFileSync(join(root, "rsync"), "#!/bin/sh\nprintf '%s\\n' 'fixture reached staging'\nexit 86\n", { mode: 0o755 });
+    const env = {
+      PATH: [root, process.env.PATH].join(delimiter),
+      TMPDIR: root,
+      AZ_WRAPPER: "/nonexistent",
+      RUN_ID: "candidate-fixture",
+      SPECS: "tests/browser/bench-vs-threejs.spec.ts:42"
+    };
+    const legacy = spawnSync("bash", [runner], { env, encoding: "utf8" });
+    expect(legacy.status).toBe(86);
+    expect(legacy.stdout).toContain("fixture reached staging");
+    const native = spawnSync("bash", [runner], {
+      env: { ...env, SPECS: "tests/browser/native-cross-browser.spec.ts" },
+      encoding: "utf8"
+    });
+    expect(native.status).toBe(2);
+    expect(native.stderr).toContain("native acceptance requires a code-complete gate");
+    expect(native.stdout).not.toContain("fixture reached staging");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

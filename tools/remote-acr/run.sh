@@ -108,9 +108,15 @@ esac
 
 # The documented native commands identify themselves by their specs, project,
 # gate or run ID. An explicit flag also covers new groups before naming settles.
-case "${AURA3D_NATIVE_ACCEPTANCE}:${RUN_ID}:${SPECS}:${AURA3D_BROWSER_PROJECT}:${AURA3D_CODE_COMPLETE_GATE}" in
-  1:*|*:native-*|*native-*.spec.ts*|*:*:*:*?*:*|*:*:*:*:*?*) AURA3D_NATIVE_ACCEPTANCE=1 ;;
+case "$RUN_ID" in
+  native-*) AURA3D_NATIVE_ACCEPTANCE=1 ;;
 esac
+case "$SPECS" in
+  *native-*.spec.ts*) AURA3D_NATIVE_ACCEPTANCE=1 ;;
+esac
+if [ -n "$AURA3D_BROWSER_PROJECT" ] || [ -n "$AURA3D_CODE_COMPLETE_GATE" ]; then
+  AURA3D_NATIVE_ACCEPTANCE=1
+fi
 # An opaque selector can discover native tests without spelling their names.
 # Keep explicit legacy paths and their historic glob/tag selectors available;
 # anything that might select a native spec is subject to the global gate.
