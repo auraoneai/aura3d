@@ -55,6 +55,47 @@ markDirty();`;
       .toContain("new THREE.WebGLRenderer");
   });
 
+  it("mounts a local box and basic material after loading its sRGB image", () => {
+    const source = `import * as THREE from "three";
+let eye, world, view, cube;
+init();
+function init() {
+  eye = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 2000);
+  eye.position.z = 500;
+  world = new THREE.Scene();
+  const image = new THREE.TextureLoader().load("textures/tiles.png");
+  image.colorSpace = THREE.SRGBColorSpace;
+  const shape = new THREE.BoxGeometry(10, 20, 30);
+  const surface = new THREE.MeshBasicMaterial({ map: image });
+  cube = new THREE.Mesh(shape, surface);
+  world.add(cube);
+  view = new THREE.WebGLRenderer({ antialias: true });
+  view.setPixelRatio(window.devicePixelRatio);
+  view.setSize(window.innerWidth, window.innerHeight);
+  view.setAnimationLoop(tick);
+  document.body.appendChild(view.domElement);
+  window.addEventListener("resize", resize);
+}
+function resize() {
+  eye.aspect = window.innerWidth / window.innerHeight;
+  eye.updateProjectionMatrix();
+  view.setSize(window.innerWidth, window.innerHeight);
+}
+function tick() {
+  cube.rotation.x += 0.01;
+  view.render(world, eye);
+}`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toMatch(/\bTHREE\./);
+    expect(code).toContain("await init();");
+    expect(code).toContain("async function init()");
+    expect(code).toContain('const image = await a3d_texture.load("textures/tiles.png", { colorSpace: "srgb" });');
+    expect(code).toContain("const surface = a3d_material.basic({ map: image });");
+    expect(code).toContain(".box({ size: [10, 20, 30] }).material(surface)");
+    expect(rows.find((row) => row.construct === "TextureLoader")?.mapping).toBe("approximate");
+    expect(emitMigratedSource(source.replace("init();", "init(); afterInit();")).code).toContain("new THREE.TextureLoader");
+  });
+
   it.each([
     { panel: "view.render(world, eye); meter.update();", methods: ["stats.update"] },
     { panel: "meter.begin(); view.render(world, eye); meter.end();", methods: ["stats.begin", "stats.end"] },

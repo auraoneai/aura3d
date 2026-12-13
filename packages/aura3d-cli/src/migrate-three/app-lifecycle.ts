@@ -43,6 +43,12 @@ export function migrateAppLifecycle(source: string) {
     const e = expr(s);
     return e && ts.isBinaryExpression(e) && e.operatorToken.kind === operator ? e : undefined;
   };
+  const local = (st: ts.Statement | undefined) => {
+    if (!st || !ts.isVariableStatement(st) || st.modifiers?.length || !(st.declarationList.flags & ts.NodeFlags.Const) ||
+        st.declarationList.declarations.length !== 1) return;
+    const [d] = st.declarationList.declarations;
+    return d && ts.isIdentifier(d.name) && !d.type && d.initializer ? { left: d.name, right: d.initializer } : undefined;
+  };
   const number = (n: ts.Expression): boolean => ts.isNumericLiteral(n) ||
     ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(n.operand);
   const simple = (n: ts.Expression) => ts.isIdentifier(n) && n.text !== "undefined";
@@ -60,8 +66,12 @@ export function migrateAppLifecycle(source: string) {
     }));
   const setup = setups[0];
   if (setups.length !== 1 || !setup?.name || fn(setup.name.text) !== setup ||
-      identifiers.filter((id) => id.text === setup.name!.text).length !== 2 ||
-      !file.statements.some((s) => { const e = expr(s); return e && call(e, setup.name!.text, 0); })) return;
+      identifiers.filter((id) => id.text === setup.name!.text).length !== 2) return;
+  const setupCall = file.statements.find((st) => {
+    const e = expr(st);
+    return e && call(e, setup.name!.text, 0);
+  });
+  if (!setupCall) return;
   const statsImport = file.statements.find((node): node is ts.ImportDeclaration => ts.isImportDeclaration(node) &&
     ts.isStringLiteral(node.moduleSpecifier) && /^(?:three\/addons|three\/examples\/jsm)\/libs\/stats\.module\.js$/.test(node.moduleSpecifier.text));
   const statsFactory = statsImport?.importClause?.name;
@@ -81,9 +91,34 @@ export function migrateAppLifecycle(source: string) {
     identifiers.filter((id) => id.text === statsFactory.text).length === 2 ?
     { import: statsImport, init: statsInit, append: statsAppend, name: statsName } : undefined;
   const body = setup.body!.statements.filter((st) => st !== stats?.init && st !== stats?.append);
+  const textureDecl = local(body[3]);
+  const textureSpace = assignment(body[4]);
+  const loader = textureDecl && ts.isCallExpression(textureDecl.right) && !textureDecl.right.questionDotToken &&
+    !textureDecl.right.typeArguments && ts.isPropertyAccessExpression(textureDecl.right.expression) &&
+    !textureDecl.right.expression.questionDotToken && textureDecl.right.expression.name.text === "load" &&
+    ctor(textureDecl.right.expression.expression, "TextureLoader", 0) ? textureDecl.right : undefined;
+  const url = loader?.arguments[0];
+  const image = loader && loader.arguments.length === 1 && url && ts.isStringLiteral(url) && textureDecl &&
+    textureSpace && path(textureSpace.left) === `${textureDecl.left.text}.colorSpace` &&
+    path(textureSpace.right) === "THREE.SRGBColorSpace" &&
+    identifiers.filter((id) => id.text === textureDecl.left.text).length === 3 ?
+    { decl: body[3]!, space: body[4]!, url, name: textureDecl.left.text } : undefined;
+  if (image) {
+    if (!file.statements.slice(file.statements.indexOf(setupCall) + 1).every(ts.isFunctionDeclaration)) return;
+    body.splice(3, 2);
+  }
+  const geometryDecl = local(body[3]);
+  const geometryLocal = geometryDecl && (ctor(geometryDecl.right, "BoxGeometry", 3) ?? ctor(geometryDecl.right, "BoxGeometry", 0)) ?
+    { node: body[3]!, ...geometryDecl } : undefined;
+  if (geometryLocal) {
+    if (identifiers.filter((id) => id.text === geometryLocal.left.text).length !== 2) return;
+    body.splice(3, 1);
+  }
   if (body.length !== 12) return;
   const [cam, eye, world, mat, mesh, attach, renderer, ratio, size, loop, insert, resize] = body;
-  const [c, p, s, m, b, r] = [cam, eye, world, mat, mesh, renderer].map((node) => assignment(node));
+  const [c, p, s, b, r] = [cam, eye, world, mesh, renderer].map((node) => assignment(node));
+  const materialLocal = local(mat);
+  const m = materialLocal ?? assignment(mat);
   if (!c || !p || !s || !m || !b || !r || ![c, s, m, b, r].every((a) => simple(a.left))) return;
   const [camera, scene, material, meshName, render] = [c, s, m, b, r].map((a) => path(a.left));
   const perspective = ctor(c.right, "PerspectiveCamera", 4);
@@ -94,11 +129,14 @@ export function migrateAppLifecycle(source: string) {
       path(p.left) !== `${camera}.position.z` || !ctor(s.right, "Scene", 0)) return;
   const basic = ctor(m.right, "MeshBasicMaterial", 0) ?? ctor(m.right, "MeshBasicMaterial", 1);
   const opts = basic?.arguments?.[0];
-  if (!basic || opts && (!ts.isObjectLiteralExpression(opts) || opts.properties.length !== 1 ||
+  if (!basic || image && !opts || opts && (!ts.isObjectLiteralExpression(opts) || opts.properties.length !== 1 ||
       !opts.properties.every((prop) => ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.name) &&
-        prop.name.text === "color" && (ts.isNumericLiteral(prop.initializer) || ts.isStringLiteral(prop.initializer))))) return;
+        (image ? prop.name.text === "map" && path(prop.initializer) === image.name :
+          prop.name.text === "color" && (ts.isNumericLiteral(prop.initializer) || ts.isStringLiteral(prop.initializer)))))) return;
   const meshCtor = ctor(b.right, "Mesh", 2);
-  const geometry = meshCtor?.arguments?.[0];
+  const inputGeometry = meshCtor?.arguments?.[0];
+  if (geometryLocal && (!inputGeometry || path(inputGeometry) !== geometryLocal.left.text)) return;
+  const geometry = geometryLocal?.right ?? inputGeometry;
   const geometryArgs = geometry && (ctor(geometry, "BoxGeometry", 3) ?? ctor(geometry, "BoxGeometry", 0))?.arguments;
   const attachExpr = expr(attach);
   const attachCall = attachExpr && call(attachExpr, `${scene}.add`, 1);
@@ -158,7 +196,9 @@ export function migrateAppLifecycle(source: string) {
   if (used.size !== tracked.length) return;
   const decls = file.statements.filter(ts.isVariableStatement).flatMap((st) =>
     st.declarationList.flags & ts.NodeFlags.Let ? [...st.declarationList.declarations] : []);
-  if (!tracked.every((name) => decls.filter((d) => ts.isIdentifier(d.name) && d.name.text === name && !d.initializer && !d.type).length === 1)) return;
+  if (!tracked.every((name) => materialLocal && name === material ?
+    identifiers.filter((id) => id.text === name).length === 2 :
+    decls.filter((d) => ts.isIdentifier(d.name) && d.name.text === name && !d.initializer && !d.type).length === 1)) return;
   const statsDecls = stats ? decls.filter((d) => ts.isIdentifier(d.name) && d.name.text === stats.name &&
     !d.initializer && !d.type && ts.isVariableDeclarationList(d.parent) && d.parent.declarations.length === 1) : [];
   const statsDecl = statsDecls[0];
@@ -186,6 +226,7 @@ export function migrateAppLifecycle(source: string) {
       !ts.isPropertyAccessExpression(parent.parent) || path(parent.parent) !== `${material}.map.needsUpdate`);
   })) return;
   const write = mapWrites[0];
+  if (image && write) return;
   if (write && !outside.some((id) => id.parent === write.left)) return;
   if (write) {
     const block = write.parent?.parent;
@@ -200,13 +241,13 @@ export function migrateAppLifecycle(source: string) {
         })) return;
   }
   const dimensions = geometryArgs.length ? `{ size: [${geometryArgs.map(text).join(", ")}] }` : "";
-  const colorValue = (opts as ts.ObjectLiteralExpression | undefined)?.properties[0] as ts.PropertyAssignment | undefined;
+  const colorValue = !image ? (opts as ts.ObjectLiteralExpression | undefined)?.properties[0] as ts.PropertyAssignment | undefined : undefined;
   const color = colorValue && (ts.isNumericLiteral(colorValue.initializer) ?
     JSON.stringify(`#${Number(colorValue.initializer.text).toString(16).padStart(6, "0")}`) : text(colorValue.initializer));
   if (colorValue && ts.isNumericLiteral(colorValue.initializer) && (!Number.isInteger(Number(colorValue.initializer.text)) ||
       Number(colorValue.initializer.text) > 0xffffff)) return;
-  const matOpts = [color ? `color: ${color}` : "", write ? `map: ${tex}` : ""].filter(Boolean).join(", ");
-  const imports = `import { createAuraApp as ${boot}, camera as ${cameraApi}, material as ${materialApi}, primitives as ${primitiveApi}, scene as ${sceneApi}${write ? `, texture as ${textureApi}` : ""} } from "@aura3d/engine";`;
+  const matOpts = [color ? `color: ${color}` : "", write || image ? `map: ${image?.name ?? tex}` : ""].filter(Boolean).join(", ");
+  const imports = `import { createAuraApp as ${boot}, camera as ${cameraApi}, material as ${materialApi}, primitives as ${primitiveApi}, scene as ${sceneApi}${write || image ? `, texture as ${textureApi}` : ""} } from "@aura3d/engine";`;
   add(root, `${text(root)} ${imports} const ${angles} = [0, 0, 0];${write ? ` let ${tex};` : ""}`);
   const [fov, , near, far] = perspective.arguments!.map(text);
   add(cam!, `${camera} = ${cameraApi}.perspective({ fov: ${fov}, near: ${near}, far: ${far}, position: [0, 0, ${text(p.right)}], target: [0, 0, 0] });`, "PerspectiveCamera");
@@ -215,12 +256,13 @@ export function migrateAppLifecycle(source: string) {
   add(mat!, "", "MeshBasicMaterial");
   add(mesh!, "", "Mesh");
   add(attach!, "", "BoxGeometry");
+  if (geometryLocal) add(geometryLocal.node, "");
   add(renderer!, `const ${host} = document.createElement("div"); ${host}.style.cssText = "position:fixed;inset:0";`, "WebGLRenderer");
   add(ratio!, `const ${pixelName} = window.devicePixelRatio;`, "renderer.setPixelRatio");
   add(size!, "", "renderer.setSize");
   add(loop!, "", "renderer.setAnimationLoop");
   const diagnostics = stats ? ", diagnostics: { overlay: true }" : "";
-  const mount = `${material} = ${materialApi}.basic({ ${matOpts} }); ${scene}.add(${primitiveApi}.box(${dimensions}).material(${material}).runtime({ id: ${JSON.stringify(meshName)} })); ${render} = ${boot}(${host}, { scene: ${scene}, pixelRatio: ${pixelName}, resize: true${diagnostics} }); ${meshName} = ${render}.nodes.require(${JSON.stringify(meshName)}); ${render}.onFrame(${animate.text});`;
+  const mount = `${materialLocal ? "const " : ""}${material} = ${materialApi}.basic({ ${matOpts} }); ${scene}.add(${primitiveApi}.box(${dimensions}).material(${material}).runtime({ id: ${JSON.stringify(meshName)} })); ${render} = ${boot}(${host}, { scene: ${scene}, pixelRatio: ${pixelName}, resize: true${diagnostics} }); ${meshName} = ${render}.nodes.require(${JSON.stringify(meshName)}); ${render}.onFrame(${animate.text});`;
   add(insert!, `document.body.appendChild(${host}); ${write ? `queueMicrotask(() => { ${mount} });` : mount}`);
   add(resize!, "");
   add(onResize, "");
@@ -233,6 +275,15 @@ export function migrateAppLifecycle(source: string) {
     const canvas = (write.right as ts.NewExpression).arguments![0]!;
     add(write, `${tex} = ${textureApi}.canvas({ canvas: ${text(canvas)}, colorSpace: "linear" })`, "CanvasTexture");
     for (const id of outside) if (id.parent !== write.left) add(id.parent, tex);
+  }
+  if (image) {
+    const fnToken = setup.getChildren(file).find((node) => node.kind === ts.SyntaxKind.FunctionKeyword);
+    if (!fnToken) return;
+    add(fnToken, "async function");
+    add(setupCall, `await ${text(setupCall)}`);
+    add(image.decl, `const ${image.name} = await ${textureApi}.load(${text(image.url)}, { colorSpace: "srgb" });`,
+      "TextureLoader", "Waits for a decoded sRGB texture before mounting rather than updating a placeholder.");
+    add(image.space, "");
   }
   if (stats && statsDecl) {
     const note = "Uses the app's native diagnostics overlay and frame metrics; Stats.js panels and manual timings differ.";
