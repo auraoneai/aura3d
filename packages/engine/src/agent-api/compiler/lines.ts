@@ -632,7 +632,20 @@ export const lineNodeHandler: NodeHandler<{ readonly kind: "line" }> = {
     const updates = liveHandle?.__parityL2AttributeUpdates ?? [];
     // helpers.live*: tell the bound helper where this node is mounted; it rewrites the buffer later in the frame.
     const live = liveLineBindingFor(liveHandle);
-    if (live) live.mount = { node: lineNode, ctx };
+    if (live && (live.mount?.node !== lineNode || live.mount.ctx !== ctx)) {
+      live.mount = {
+        node: lineNode,
+        ctx,
+        readStroke: () => {
+          const current = lineRecords.get(lineNode);
+          if (!current?.lineData) return undefined;
+          const material = current.material;
+          return material instanceof ScreenSpaceLineMaterial
+            ? { ...current.lineData, width: material.width, worldUnits: material.getParameter("u_lineWorldUnits") === 1 }
+            : current.lineData;
+        }
+      };
+    }
     let record = lineRecords.get(node);
     if (record && live?.initial && (record.kind === "fat") !== (liveStrokeWidth(live.initial) !== undefined)) {
       // The prior frame's collector may already have held a reference when the reader changed layouts.

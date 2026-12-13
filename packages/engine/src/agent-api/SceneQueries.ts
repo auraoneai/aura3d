@@ -35,6 +35,7 @@ import { forgetSceneQueryTree, sceneQueryTriangleCandidates } from "./SceneQuery
 import { MaterialInstance, type Geometry, type RenderItem } from "@aura3d/rendering";
 import { intersectLineNode, intersectPointsNode, intersectSpriteNode, type GraphPrimitiveHit, type LineQueryProjection, type SpriteQueryCamera } from "./SceneQueryGraphPrimitives.js";
 import { orthographicMat4, perspectiveMat4 } from "@aura3d/scene/math";
+import { liveLineBindingFor } from "../contracts/liveLines.js";
 
 export interface SceneRay {
   readonly origin: AuraVec3;
@@ -651,7 +652,8 @@ function spriteQueryCamera(camera: SceneRaycastCamera): SpriteQueryCamera | unde
 /** Line, points and sprite hits for one node; an empty list for every other kind. */
 function queryGraphPrimitive(
   node: AuraSceneNode, world: Float32Array, origin: AuraVec3, direction: AuraVec3, near: number, far: number,
-  query: GraphPrimitiveQuery, nodeId: string | undefined, geometry?: AuraCustomGeometrySpec
+  query: GraphPrimitiveQuery, nodeId: string | undefined,
+  geometry?: { readonly positions: AuraCustomGeometrySpec["positions"]; readonly indices?: ArrayLike<number> }
 ): SceneQueryHit[] {
   if (!isAffineMatrix(world)) return [];
   let found: GraphPrimitiveHit[] = [];
@@ -730,7 +732,9 @@ function raycastWithOptions(
     if (!state) continue;
     if (state.node.kind === "line" || state.node.kind === "points" || state.node.kind === "sprite") {
       if (!graphQuery || (mask !== undefined && ((state.node.layers ?? 1) & mask) === 0)) continue;
-      hits.push(...queryGraphPrimitive(state.node, state.worldMatrix, ray.origin, direction, near, far, graphQuery, handle.id, state.geometry));
+      const live = state.node.kind === "line" ? liveLineBindingFor(handle)?.mount?.readStroke() : undefined;
+      const node = live ? { ...state.node, width: live.width, worldUnits: live.worldUnits } : state.node;
+      hits.push(...queryGraphPrimitive(node, state.worldMatrix, ray.origin, direction, near, far, graphQuery, handle.id, live ?? state.geometry));
       continue;
     }
     const itemLayers = options.mode === "mesh" && (state.node.kind === "model" || state.node.kind === "primitive") && state.renderItems !== undefined;

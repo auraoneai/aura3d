@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { group, helpers, lights, lines, primitives, scene } from "../../../packages/engine/src/agent-api/index.js";
+import { group, helpers, lights, lines, primitives, raycastFirst, scene } from "../../../packages/engine/src/agent-api/index.js";
 import type { AuraApp, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
 import { descriptorToAuraLightData, physicalLightDescriptor } from "../../../packages/engine/src/agent-api/compiler/lights.js";
@@ -396,6 +396,13 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     const material = first.material as ScreenSpaceLineMaterial;
     expect(material.width).toBe(0.25);
     expect(material.getParameter("u_lineWorldUnits")).toBe(1);
+    const camera = { position: [0, 0, 4], target: [0, 0, 0], fov: 90 } as const;
+    const pick = (ndc: readonly [number, number], lineThreshold?: number) => raycastFirst({ camera, ndc }, {
+      handles: [helper.handle!], mode: "mesh", lineViewport: [200, 200],
+      ...(lineThreshold === undefined ? {} : { lineThreshold })
+    });
+    expect(pick([0.125, 0.02], 0)?.index).toBe(0);
+    expect(pick([0.375, 0.02], 0)).toBeUndefined();
 
     width = 6;
     worldUnits = false;
@@ -406,10 +413,13 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     expect(material.width).toBe(6);
     expect(material.getParameter("u_lineWorldUnits")).toBe(0);
     expect(second.geometry.vertexBuffer.getAttribute(0, "lineEnd")[0]).toBe(2);
+    expect(pick([0.375, 0.02])?.nodeId).toBe(helper.id);
+    expect(pick([0.375, 0.04])).toBeUndefined();
 
     width = undefined;
     h.frame([helper.handle]);
     expect(h.frame([helper.handle])[0]!.geometry.topology).toBe("lines");
+    expect(pick([0.375, 0.02])).toBeUndefined();
     expect(first.geometry.disposed).toBe(true);
     helper.dispose();
     h.release(node);

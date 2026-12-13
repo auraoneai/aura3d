@@ -24,6 +24,8 @@ export interface LiveLineData {
 export interface LiveLineMount {
   readonly node: object;
   readonly ctx: object;
+  /** The centerline and stroke style currently applied to the draw. */
+  readonly readStroke: () => (LiveLineData & { readonly indices?: readonly number[] }) | undefined;
 }
 
 export interface LiveLineBinding {
