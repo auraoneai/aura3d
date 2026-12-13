@@ -16,7 +16,9 @@ function device(kind: "webgpu" | "webgl2") {
   Object.defineProperty(mock, "info", { value: { ...mock.info, backend: kind, capabilities: [...mock.info.capabilities!, "hdr-render-targets"] } });
   const present = vi.fn((_source: RenderTarget, _options: LdrPostprocessPresentationOptions) => {});
   (mock as RenderDevice).presentLdrPostprocess = present;
-  return { mock, present };
+  const formatSupport = vi.fn((format: string) => ({ format, renderable: true, maxSamples: 4, filterable: true, blendable: true }));
+  (mock as RenderDevice).getRenderTargetFormatSupport = formatSupport;
+  return { mock, present, formatSupport };
 }
 
 const noTone = (extra: Partial<RendererPostProcessOptions> = {}): RendererPostProcessOptions => ({
@@ -37,6 +39,16 @@ describe("WebGPU post without a tone operator", () => {
       expect(resolvePostprocessTargetFormat(gpu.mock, noTone({ v2: false }))).toBe("rgba8");
       expect(resolvePostprocessTargetFormat(gpu.mock, noTone({ toneMapping: { operator: "aces" } }))).toBe("rgba8");
     } finally { gpu.mock.dispose(); gl.mock.dispose(); }
+  });
+
+  it("keeps the WebGL2 LDR MSAA route when the float format cannot match its sample count", () => {
+    const gl = device("webgl2");
+    gl.formatSupport.mockImplementation((format) => ({ format, renderable: true, maxSamples: 1, filterable: true, blendable: true }));
+    try {
+      expect(resolvePostprocessTargetFormat(gl.mock, noTone())).toBe("rgba8");
+      expect(resolvePostprocessTargetFormat(gl.mock, noTone({ sampleCount: 4 }))).toBe("rgba8");
+      expect(resolvePostprocessTargetFormat(gl.mock, noTone({ sampleCount: 1 }))).toBe("rgba16f");
+    } finally { gl.mock.dispose(); }
   });
 
   it.each([false, true])("puts a linear output conversion after HDR bloom and before the grade (async=%s)", async (asynchronous) => {

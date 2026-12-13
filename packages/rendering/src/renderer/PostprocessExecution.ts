@@ -827,10 +827,13 @@ export function webgpuLinearHdrWithoutTone(device: RenderDevice, postprocess: Re
 
 export function linearHdrWithoutTone(device: RenderDevice, postprocess: RendererPostProcessOptions): boolean {
   if (device.kind === "webgpu") return webgpuLinearHdrWithoutTone(device, postprocess);
-  return device.kind === "webgl2" && postprocess.toneMapping === false
-    && (postprocess.pipeline as PostPipelineOptions | undefined)?.toneMapping === "none"
-    && device.info.capabilities?.includes("hdr-render-targets") === true
-    && postV2SeamDeclineReason(device.kind, postprocess, createRendererPostprocessPasses(postprocess), true) === null;
+  if (device.kind !== "webgl2" || postprocess.toneMapping !== false
+    || (postprocess.pipeline as PostPipelineOptions | undefined)?.toneMapping !== "none"
+    || !device.info.capabilities?.includes("hdr-render-targets")
+    || postV2SeamDeclineReason(device.kind, postprocess, createRendererPostprocessPasses(postprocess), true) !== null) return false;
+  const support = device.getRenderTargetFormatSupport?.(postprocess.targetFormat === "rgba32f" ? "rgba32f" : "rgba16f");
+  const samples = postprocess.sampleCount ?? (postprocess.taa && postprocess.temporal ? 1 : 4);
+  return support?.renderable === true && support.maxSamples >= samples;
 }
 
 /** The forward target format a postprocess frame draws into. */
