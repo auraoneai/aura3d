@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { build, version as esbuildVersion } from "esbuild";
 import ts from "typescript";
 import { cliCommandFor } from "../../packages/aura3d-cli/src/contracts/commands.ts";
-import "../../packages/aura3d-cli/src/commands/prd15/index.ts";
 import { THREE_TO_A3D_MAPPINGS } from "../../packages/aura3d-cli/src/migrate-three/mappings.ts";
+import "../../packages/aura3d-cli/src/commands/prd15/index.ts";
 import { countCodemodRows } from "../../tools/bench-vs-threejs/gate.mjs";
 
 const repo = fileURLToPath(new URL("../..", import.meta.url));
@@ -72,7 +72,6 @@ const options = {
   target: ts.ScriptTarget.ESNext, moduleDetection: ts.ModuleDetectionKind.Force,
   lib: ["lib.esnext.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
 };
-const program = ts.createProgram(ports.map(({ file }) => file), options);
 const bindings = new Set([2304, 2448, 2454, 2552, 2588, 2632, 2663]);
 const compilerMessage = (diagnostic) => ({
   line: diagnostic.file && diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start ?? 0).line + 1,
@@ -92,6 +91,7 @@ const noThree = {
 
 const results = [];
 for (const { file, code, htmlPath, result } of ports) {
+  const program = ts.createProgram([file], options);
   const source = program.getSourceFile(file);
   const syntaxDiagnostics = program.getSyntacticDiagnostics(source).map(compilerMessage);
   const missingBindings = syntaxDiagnostics.length ? [] :
@@ -129,6 +129,7 @@ const mappingTable = { exact: 0, approximate: 0, none: 0, pending: 0 };
 for (const row of THREE_TO_A3D_MAPPINGS) mappingTable[row.mapping]++;
 const summary = {
   sha: head(repo), version, revision, programs: results.length, totals, builds, runs,
+  syntaxErrorPrograms: results.filter((result) => result.syntaxDiagnostics.length).length,
   m1, mappingTable, runner: { node: process.version, esbuild: esbuildVersion, typescript: ts.version },
 };
 writeFileSync(join(work, "results.jsonl"), results.map((result) => JSON.stringify(result)).join("\n") + "\n");
