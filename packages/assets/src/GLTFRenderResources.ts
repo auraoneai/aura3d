@@ -1155,7 +1155,7 @@ async function applyGLTFMaterialVariant(options: {
     const mapping = variant === null
       ? undefined
       : mesh.materialVariants.find((entry) => entry.variant === variant);
-    const targetName = mapping?.material ?? binding.sourceMaterialName;
+    const targetName = mapping?.material ?? mesh.material;
     const qualifiedKey = gltfRuntimeMaterialKey(targetName, contract, true);
     const key = materialLibrary.has(qualifiedKey) ? qualifiedKey : gltfRuntimeMaterialKey(targetName, contract);
     if (!materialLibrary.has(key) && !tasks.has(key)) {
@@ -3157,7 +3157,7 @@ function resourceDisposedError(): Error {
 function variantSupersededError(): Error {
   const error = new Error("glTF material variant selection was superseded");
   error.name = "AbortError";
-  return error;
+  return Object.assign(error, { code: "GLTF_VARIANT_SUPERSEDED" });
 }
 
 function isExpectedResourceCancellation(error: unknown, signal: AbortSignal): boolean {

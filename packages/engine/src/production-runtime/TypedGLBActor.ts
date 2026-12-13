@@ -1296,11 +1296,11 @@ async function createTypedGLBActorOwned(options: TypedGLBActorOptions): Promise<
       }
       return result;
     });
-    // The public material handle is currently synchronous and can discard this
-    // promise. Still expose rejection to actor callers and report real errors.
+    // The synchronous material setter may discard this promise. Report genuine
+    // failures here and preserve the rejection for callers awaiting completion.
     void pending.catch((error: unknown) => {
       if (error instanceof Error && error.name === "AbortError"
-        && (actorDisposed || error.message === "glTF material variant selection was superseded")) return;
+        && (actorDisposed || ("code" in error && error.code === "GLTF_VARIANT_SUPERSEDED"))) return;
       if (actorDisposed) {
         console.error("Material variant selection failed after actor disposal", error);
         return;

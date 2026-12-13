@@ -142,6 +142,16 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     ]
   },
   {
+    file: "packages/assets/src/AssetImportPreflight.ts",
+    reason: "header inspection reports explicitly when a registered parser has no preflight probe",
+    expires: EXPIRES,
+    reviewer: REVIEWER,
+    markers: [
+      'readonly headerCheck?: { readonly status: "recognized" | "incompatible" | "incomplete" | "unavailable"; readonly detail: string };',
+      'if (route !== "gltf" && route !== "glb") return result("unavailable", "This parser route has no header inspection.");',
+    ]
+  },
+  {
     file: "packages/assets/src/GLTFAnimationRuntime.ts",
     reason: "explicit capability-status value or reason ('unavailable') reported to callers and diagnostics (4); fail-closed capability refusal: throws or returns a typed error when a host API, backend feature or required binding is absent (2)",
     expires: EXPIRES,
@@ -167,13 +177,14 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
   },
   {
     file: "packages/assets/src/GLTFLoader.ts",
-    reason: "'deferred' names a real mechanism (deferred drawing path, deferred promise/load/queue/module chunk), not missing work (2); documented contract-seam fallback (C-xx / PR 0a slot): the inert or legacy surface used only while the owning lane provider is absent or its A3D_QR_* flag is off; the real implementation replaces it when provided (1)",
+    reason: "deferred image requests are real loader work; the buffer reader starts with a contract fallback and rejects compressed views with missing source bytes",
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
       "/** @internal Resolve the original document's policy for a deferred image request. */",
       "/** @internal Deferred image loads retain the document subscriber's progress callback. */",
       "// readers (prepareBufferViews rewires them) never dereference the stub.",
+      'throw new Error(`glTF bufferView ${viewIndex} ${name} sources bytes from unavailable buffer ${extension.buffer}`);',
     ]
   },
   {
@@ -1314,12 +1325,14 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
   },
   {
     file: "packages/engine/src/contracts/materials.ts",
-    reason: "documented contract-seam fallback (C-xx / PR 0a slot): the inert or legacy surface used only while the owning lane provider is absent or its A3D_QR_* flag is off; the real implementation replaces it when provided",
+    reason: "the materials contract documents the flag-off fallback and an explicit readiness result before the actor loads",
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
       "* PR 0a stub: `materialOverrides` lowers to the existing `setTint`",
       "/** GU47 E-D: recorded only on the stub (reported as `STUB_MATERIAL_HANDLE` by `inspectMaterials`). */",
+      '* Returns `unavailable` before the model loads and `disposed` when its runtime handle retires.',
+      'selectMaterialVariant?(name: string | null): Promise<"applied" | "variant-unknown" | "superseded" | "disposed" | "unavailable">;',
     ]
   },
   {
@@ -1494,7 +1507,7 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
   },
   {
     file: "packages/engine/src/production-runtime/actor/TypedGLBActorMaterials.ts",
-    reason: "documented contract-seam fallback (C-xx / PR 0a slot): the inert or legacy surface used only while the owning lane provider is absent or its A3D_QR_* flag is off; the real implementation replaces it when provided",
+    reason: "the materials handle uses the flag-off fallback and reports a readiness result when variant selection has no live actor",
     expires: EXPIRES,
     reviewer: REVIEWER,
     markers: [
@@ -1507,6 +1520,9 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
       "return this.materialsOn ? (this.actor?.inspectMaterials() ?? []) : this.stub().inspectMaterials();",
       "this.stub().setEmissive(target, color, intensity);",
       "* the C-37 map must honour the flag; the stub fallback inside the handle keeps flag-off behavior",
+      'async selectMaterialVariant(name: string | null): Promise<"applied" | "variant-unknown" | "superseded" | "disposed" | "unavailable"> {',
+      'if (!this.materialsOn) return "unavailable";',
+      'if (!actor) return "unavailable";',
     ]
   },
   {
@@ -1626,6 +1642,15 @@ export const runtimeEdgeAllowlist: readonly RuntimeEdgeAllowlistGroup[] = [
     reviewer: REVIEWER,
     markers: [
       "// An immutable infinite-far frustum may retain any placeholder at index 4;",
+    ]
+  },
+  {
+    file: "packages/physics-rapier/src/runtime.ts",
+    reason: "joint setup rejects unsupported Rapier backends before applying requested limits",
+    expires: EXPIRES,
+    reviewer: REVIEWER,
+    markers: [
+      'if (typeof unit.setLimits !== "function") throw new Error(`Rapier ${spec.type} joint limits are unavailable in this backend.`);',
     ]
   },
   {

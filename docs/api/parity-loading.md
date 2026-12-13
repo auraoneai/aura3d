@@ -398,10 +398,16 @@ import { createAuraApp, model, scene } from "@aura3d/engine";
 // A material variant is chosen when the model is declared (KHR_materials_variants).
 const shoe = model.unverifiedUrl("/models/shoe.glb");
 const app = createAuraApp(document.querySelector("canvas")!, {
-  scene: scene().add(model(shoe, { name: "shoe", variant: "midnight" }))
+  qualityRebuild: { flags: { A3D_QR_MATERIALS: true } },
+  scene: scene().add(model(shoe, { name: "shoe", variant: "midnight" }).runtime({ id: "shoe" }))
 });
 await app.ready();
+const result = await app.nodes.require("shoe").materials?.selectMaterialVariant?.(null);
 ```
+
+Pass `null` to restore the glTF's base materials. The main-thread materials handle reports `applied`,
+`variant-unknown`, `superseded`, `disposed`, or `unavailable` while the model loads. A resource error
+rejects the promise and leaves the previous binding in use.
 
 | Extension or feature | What the loader and renderer do | Status |
 |---|---|---|
@@ -411,7 +417,7 @@ await app.ready();
 | `KHR_mesh_quantization` | BYTE, UNSIGNED_BYTE, SHORT and UNSIGNED_SHORT positions, normals, tangents, texture coordinates and morph-target displacements, normalized or not. | Works. |
 | `EXT_mesh_gpu_instancing` | `TRANSLATION`, `ROTATION`, `SCALE` and a per-instance `_COLOR_0`. | Works for those four attributes. Any other attribute makes the file fail to load. |
 | `MSFT_lod` with skinned meshes | Four- and eight-influence levels on the same skin use the level geometry's joint streams and share the animated joint palette. | Draw and shader selection covered by the imported-model unit tests in both transition directions. |
-| `KHR_materials_variants` | `model(asset, { variant })` draws the mapped material. | Works at declaration. Switching at run time through the node handle has no effect. |
+| `KHR_materials_variants` | `model(asset, { variant })` selects the initial material. `selectMaterialVariant` switches the live model. | Live selection requires the model's materials handle. |
 | `EXT_texture_webp`, `EXT_texture_avif` | The extension image is decoded by the browser and drawn. | Works where the browser decodes the format. There is no fallback to the texture's plain source. |
 | `KHR_lights_punctual` | Ignored unless the model opts in with `embeddedLights: true`; then directional, point and spot lights light the scene. | Works on opt-in. See the next section. |
 | `KHR_animation_pointer` | A clip can drive material properties, including extension properties such as `emissiveStrength`. | Works for the pointers on the loader's allow-list. |
@@ -456,7 +462,6 @@ All files are synthetic: each is built in the test from a few triangles and the 
 - A skinned mesh samples every texture from TEXCOORD_0, and a skinned mesh with an unlit material does not mount on WebGPU.
 - For lit skinned meshes, the loader preserves `JOINTS_1` and `WEIGHTS_1` when present and normalizes the weights across both sets. Four-influence meshes retain their original vertex layout.
 - `EXT_mesh_gpu_instancing` rejects a file that carries an instance attribute other than `TRANSLATION`, `ROTATION`, `SCALE` and `_COLOR_0`.
-- Run-time variant switching through `app.nodes.require(id).materials.setMaterialVariant(name)` has no effect in a `createAuraApp` scene.
 
 ## Lights inside a model: `model(asset, { embeddedLights: true })`
 

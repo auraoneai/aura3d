@@ -35,6 +35,11 @@ export function provideTypedGLBActorModule(lookups: TypedGLBActorModuleLookups):
   actorModule = lookups;
 }
 
+/** Resolve an already-loaded actor without placing the glTF loader on the static path. */
+export function lookupLoadedTypedGLBActor(id: string, owner?: object): TypedGLBActor | undefined {
+  return actorModule?.liveActor(id, owner);
+}
+
 /* ------------------------------------------------------------ handle.part */
 
 let partHandleRegistered = false;
@@ -57,7 +62,7 @@ export function registerTypedGLBActorPartHandle(): void {
     flag: "A3D_QR_COMPILER",
     member: "part",
     appliesTo: ["model"],
-    create: (handle, app) => (name: string) => actorModule?.liveActor(handle.id, app)?.part?.(name)
+    create: (handle, app) => (name: string) => lookupLoadedTypedGLBActor(handle.id, app)?.part?.(name)
   });
 }
 

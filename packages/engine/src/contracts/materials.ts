@@ -115,6 +115,13 @@ export interface AuraModelMaterialHandle {
   materialNames(): readonly string[];
   materialVariants(): readonly string[];
   setMaterialVariant(name: string | null): void;
+  /**
+   * Apply a glTF material variant after preparing its resources. Pass `null` to restore the authored material.
+   * An unknown variant leaves the current selection in place. A newer valid selection supersedes a pending one.
+   * Returns `unavailable` before the model loads and `disposed` when its runtime handle retires.
+   * Rejects a resource or binding failure.
+   */
+  selectMaterialVariant?(name: string | null): Promise<"applied" | "variant-unknown" | "superseded" | "disposed" | "unavailable">;
   setMaterialOverrides(o: readonly AuraModelMaterialOverride[]): void;   // idempotent, re-applied from the authored snapshot
   inspectMaterials(): readonly AuraResolvedMaterialInfo[];
   /**

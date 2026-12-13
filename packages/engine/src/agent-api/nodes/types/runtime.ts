@@ -12,6 +12,7 @@ import type { GameAppRuntimeOptions } from "../../GameAppRuntime";
 import type { createGameInput, GameInputOptions } from "../../GameRuntimeCore";
 import type { SdfTextOcclusionPolicy, Geometry, InstancedPBRMaterial, InstancedUnlitMaterial, PBRMaterial, PortableShaderMaterial, TexturedPBRMaterial, TexturedUnlitMaterial, UnlitMaterial, CollectedLight } from "@aura3d/rendering";
 import type { TypedGLBActor, TypedGLBActorEvidence } from "../../../production-runtime/TypedGLBActor.js";
+import type { AuraModelMaterialHandle } from "../../../contracts/materials.js";
 import type { animation } from "../animation.js";
 import type { effects } from "../effects.composite.js";
 import type { geometry } from "../geometry.js";
@@ -220,6 +221,8 @@ export interface AuraRuntimeNodeHandle {
   setLight?(patch: AuraLightPatch, opts?: AuraLightTransitionOptions): void;
   /** GU47 (declared by E-B, implemented by E-H): a named part of a model node as its own handle. */
   part?(name: string): AuraRuntimeNodeHandle | undefined;
+  /** Authored material controls on main-thread models when the materials feature is enabled. */
+  readonly materials?: AuraModelMaterialHandle;
   setInstances(transforms: readonly AuraTransformSpec[], colors?: readonly AuraColor[]): this;
   /**
    * Dense per-frame instance write: `matrices` holds `count` column-major mat4s (T·R·S per instance, without the

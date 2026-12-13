@@ -8,7 +8,9 @@
  * registration is inert flag-off and real flag-on.
  */
 import type { TypedGLBActor } from "../TypedGLBActor";
+import type { AuraApp, AuraRuntimeNodeHandle } from "../../agent-api/nodes/types/runtime";
 import { registerTypedGLBActorExtension, typedGLBActorQrFlags } from "./extensions";
+import { lookupLoadedTypedGLBActor } from "./TypedGLBActorSeams";
 import { registerNodeHandleExtension } from "../../contracts/runtimeNodes";
 import {
   StubModelMaterialHandle,
@@ -33,25 +35,34 @@ export function registeredTypedGLBActors(): readonly TypedGLBActor[] {
 class TypedGLBActorMaterialHandle implements AuraModelMaterialHandle {
   private lazyStub: StubModelMaterialHandle | undefined;
 
+  constructor(private readonly handle: AuraRuntimeNodeHandle, private readonly app?: AuraApp) {}
+
+  private get retired(): boolean {
+    return this.app !== undefined && this.app.nodes.get(this.handle.id) !== this.handle;
+  }
+
+  private get actor(): TypedGLBActor | undefined {
+    return this.retired ? undefined : lookupLoadedTypedGLBActor(this.handle.id, this.app);
+  }
+
   private stub(): StubModelMaterialHandle {
     this.lazyStub ??= new StubModelMaterialHandle(undefined, this.authoredNames);
     return this.lazyStub;
   }
 
   private get authoredNames(): readonly string[] {
-    if (!this.actor) return [];
+    const actor = this.actor;
+    if (!actor) return [];
     const names = new Set<string>();
-    for (const binding of this.actor.pipeline.resources.renderableBindings) {
+    for (const binding of actor.pipeline.resources.renderableBindings) {
       if (binding.sourceMaterialName) names.add(binding.sourceMaterialName);
     }
     return [...names].sort();
   }
 
   private get materialsOn(): boolean {
-    return typedGLBActorQrFlags().on("A3D_QR_MATERIALS");
+    return this.app !== undefined || typedGLBActorQrFlags().on("A3D_QR_MATERIALS");
   }
-
-  constructor(private readonly actor: TypedGLBActor | undefined) {}
 
   materialNames(): readonly string[] {
     return this.materialsOn ? this.authoredNames : this.stub().materialNames();
@@ -66,7 +77,24 @@ class TypedGLBActorMaterialHandle implements AuraModelMaterialHandle {
       this.stub().setMaterialVariant(name);
       return;
     }
-    this.actor?.setMaterialVariant(name);
+    void this.actor?.setMaterialVariant(name);
+  }
+
+  async selectMaterialVariant(name: string | null): Promise<"applied" | "variant-unknown" | "superseded" | "disposed" | "unavailable"> {
+    if (!this.materialsOn) return "unavailable";
+    if (this.retired) return "disposed";
+    const actor = this.actor;
+    if (!actor) return "unavailable";
+    try {
+      const result = await actor.setMaterialVariant(name);
+      return this.actor === actor ? result : "disposed";
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        if (this.actor !== actor) return "disposed";
+        if ("code" in error && error.code === "GLTF_VARIANT_SUPERSEDED") return "superseded";
+      }
+      throw error;
+    }
   }
 
   setMaterialOverrides(overrides: readonly AuraModelMaterialOverride[]): void {
@@ -92,12 +120,13 @@ class TypedGLBActorMaterialHandle implements AuraModelMaterialHandle {
       this.stub().setEmissive(target, color, intensity);
       return;
     }
-    if (this.actor?.hasCustomMaterialOverride?.(target === "*" ? undefined : target)) {
+    const actor = this.actor;
+    if (actor?.hasCustomMaterialOverride?.(target === "*" ? undefined : target)) {
       const error = new Error("MODEL_CUSTOM_MATERIAL_UNSUPPORTED: emissive PBR writes cannot affect a custom shader");
       Object.assign(error, { code: "MODEL_CUSTOM_MATERIAL_UNSUPPORTED" });
       throw error;
     }
-    if (this.actor) applyMaterialEmissive(this.actor.pipeline.resources.materialLibrary.values(), target, color, intensity);
+    if (actor) applyMaterialEmissive(actor.pipeline.resources.materialLibrary.values(), target, color, intensity);
   }
 }
 
@@ -119,7 +148,7 @@ export function registerPrd04TypedGLBActorMaterials(): () => void {
       actorsByNodeId.set(actor.id, actor);
     },
     dispose: (actor) => {
-      actorsByNodeId.delete(actor.id);
+      if (actorsByNodeId.get(actor.id) === actor) actorsByNodeId.delete(actor.id);
     }
   });
   const unregisterHandle = registerNodeHandleExtension({
@@ -128,7 +157,7 @@ export function registerPrd04TypedGLBActorMaterials(): () => void {
     flag: "A3D_QR_MATERIALS",
     member: "materials",
     appliesTo: ["model"],
-    create: (handle) => new TypedGLBActorMaterialHandle(actorsByNodeId.get(handle.id))
+    create: (handle, app) => new TypedGLBActorMaterialHandle(handle, app)
   });
   return () => {
     unregisterActorExtension();
