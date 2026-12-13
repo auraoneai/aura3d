@@ -39,7 +39,7 @@ export function modelRenderStateFor(authored: ModelRenderOptionSource, owner: st
   const source: ModelRenderOptionSource = defaulted
     ? Object.fromEntries(Object.entries(authored).filter(([key]) => key === "opacity" || !defaulted.has(key)))
     : authored;
-  const patch = lowerMaterialRenderOptions(source, owner);
+  const patch = lowerMaterialRenderOptions(source, owner, "triangles", true);
   const state: Record<string, unknown> = { ...(modelOpacityIsTranslucent(source.opacity) ? TRANSLUCENT : {}), ...patch };
   if (patch.blendMode !== undefined) {
     // A custom blend equation makes the material blended; depth write then follows the blended default.

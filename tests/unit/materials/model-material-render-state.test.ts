@@ -119,6 +119,19 @@ describe("imported models: render-state options per material name", () => {
     for (const name of ["Glass", "Glass", "Glass"]) expect(renderStateForGLTFMaterial(gltfMaterial(name), states).colorWrite).toEqual([false, false, false, false]);
   });
 
+  it("lets named trim restore the default color writes, depth comparison and polygon offset", () => {
+    const options = {
+      material: material.pbr({ colorWrite: false, depthFunc: "always", polygonOffset: { factor: -1, units: -1 } }),
+      materialOverrides: [{ target: "Trim", colorWrite: true, depthFunc: "less-equal", polygonOffset: {} }]
+    } as const;
+    expect(loadedState("Trim", options)).toMatchObject({
+      colorWrite: [true, true, true, true], depthCompare: "less-equal", depthCompareV2: "less-equal", polygonOffset: null
+    });
+    expect(loadedState("Body", options)).toMatchObject({
+      colorWrite: [false, false, false, false], depthCompareV2: "always", polygonOffset: { factor: -1, units: -1 }
+    });
+  });
+
   it("validates the options when the node is compiled and names the entry", () => {
     expect(() => applyModelTintBridge(node({ materialOverrides: [{ target: "Decal", depthFunc: "sometimes" as never }] }))).toThrow(/materialOverrides\[0\].*depthFunc must be one of/);
     expect(() => applyModelTintBridge(node({ material: material.pbr({ stencil: { ref: 999 } }) }))).toThrow(/\.material.*stencil\.ref/);

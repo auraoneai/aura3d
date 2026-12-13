@@ -8,11 +8,13 @@ Where they work:
 
 - `material.pbr`, `material.standard`, `material.physical` and the presets built on them (`metal`, `rubber`, `glass`, `clearcoat`, `ceramic`, `chrome`, `emissive`, `fabric`, `carPaint` and the rest), including their unlit and instanced forms.
 - `material.custom` (every option except `flatShading`, which is a lit-material option).
+- Imported models can set render state at load time through `model(asset, { material })` and named `materialOverrides`.
 
 Where they do not work yet:
 
 - `material.toon`, `material.matcap`, `material.normal`, `material.depth`, `material.shadow`, `material.distance`, `material.strata`, `material.caustics`, `material.lightBeam` and `material.node`. These builders have their own option types and do not carry the new options.
-- Imported models. `model(asset, { material })` and `materialOverrides` do not carry them, so a glTF material keeps the render state it was loaded with.
+
+Use a named override to restore a default after changing it for the whole model. For example, `material: material.pbr({ colorWrite: false })` makes the model depth-only, and `materialOverrides: [{ target: "Trim", colorWrite: true }]` restores color writes on the trim. A named rule can also reset depth comparison with `depthFunc: "less-equal"` or clear polygon offset with `polygonOffset: {}`.
 
 | Option | three.js name | Default | On |
 | --- | --- | --- | --- |
