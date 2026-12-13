@@ -26,6 +26,9 @@ interface DragProof {
 
 interface GizmoEvidence {
   readonly captures: readonly Capture[];
+  readonly axisAlignment: readonly { readonly pixelRatio: number; readonly hits: readonly {
+    readonly axis: string; readonly picked: string | undefined; readonly error: number | null;
+  }[] }[];
   readonly translateDrag: DragProof;
   readonly rotateDrag: DragProof;
   readonly scaleDrag: DragProof;
@@ -85,6 +88,15 @@ test.describe("interactive transform controls", () => {
     expect(evidence.captures.find((entry) => entry.id === "translate")?.handleCount).toBe(6);
     expect(evidence.captures.find((entry) => entry.id === "scale")?.handleCount).toBe(7);
     expect(evidence.captures.find((entry) => entry.id === "rotate")?.handleCount).toBe(3);
+    expect(evidence.axisAlignment.map(({ pixelRatio }) => pixelRatio)).toEqual([1, 2]);
+    for (const { pixelRatio, hits } of evidence.axisAlignment) {
+      expect(hits.map(hit => hit.axis)).toEqual(["x", "y", "z"]);
+      for (const hit of hits) {
+        expect(hit.picked, `DPR ${pixelRatio} ${hit.axis} hit`).toBe(hit.axis);
+        expect(hit.error, `DPR ${pixelRatio} ${hit.axis} pixels`).not.toBeNull();
+        expect(hit.error!).toBeLessThanOrEqual(2);
+      }
+    }
 
     // Drag lifecycle mutates the attached object, constrained to the picked axis.
     expect(evidence.translateDrag.pickedHandle).toBe("x");

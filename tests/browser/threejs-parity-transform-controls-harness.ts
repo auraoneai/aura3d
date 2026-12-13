@@ -1,4 +1,5 @@
 import { TransformControls, ControlVector3, type TransformControlHandleGeometry } from "@aura3d/controls";
+import { Matrix4, Vector3 } from "@aura3d/math";
 import {
   Geometry,
   Renderer,
@@ -25,6 +26,7 @@ interface Capture {
   readonly handleCount: number;
   readonly strokePixels: number;
   readonly colorBuckets: number;
+  readonly alignment?: readonly { readonly axis: string; readonly picked: string | undefined; readonly error: number | null }[];
 }
 
 interface DragProof {
@@ -42,6 +44,7 @@ interface DragProof {
 
 interface GizmoEvidence {
   readonly captures: readonly Capture[];
+  readonly axisAlignment: readonly { readonly pixelRatio: number; readonly hits: NonNullable<Capture["alignment"]> }[];
   readonly translateDrag: DragProof;
   readonly rotateDrag: DragProof;
   readonly scaleDrag: DragProof;
@@ -69,6 +72,7 @@ async function run(): Promise<void> {
   for (const mode of ["translate", "rotate", "scale"] as const) {
     captures.push(await renderGizmo(mode));
   }
+  const highDpi = await renderGizmo("translate", 2);
 
   const translateDrag = driveDrag("translate");
   const rotateDrag = driveDrag("rotate");
@@ -86,6 +90,10 @@ async function run(): Promise<void> {
 
   window.__AURA3D_GIZMO__ = {
     captures,
+    axisAlignment: [
+      { pixelRatio: 1, hits: captures[0]!.alignment! },
+      { pixelRatio: 2, hits: highDpi.alignment! }
+    ],
     translateDrag,
     rotateDrag,
     scaleDrag,
@@ -102,16 +110,17 @@ async function run(): Promise<void> {
   };
 }
 
-async function renderGizmo(mode: "translate" | "rotate" | "scale"): Promise<Capture> {
+async function renderGizmo(mode: "translate" | "rotate" | "scale", pixelRatio = 1): Promise<Capture> {
+  const size = SIZE * pixelRatio;
   const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = SIZE;
+  canvas.width = size;
+  canvas.height = size;
   canvas.style.display = "none";
   document.body.append(canvas);
   const renderer = await Renderer.create({
     canvas,
-    width: SIZE,
-    height: SIZE,
+    width: size,
+    height: size,
     backend: "webgl2",
     preserveDrawingBuffer: true,
     clearColor: [0.02, 0.03, 0.05, 1],
@@ -141,26 +150,53 @@ async function renderGizmo(mode: "translate" | "rotate" | "scale"): Promise<Capt
         color: handle.color,
         // Axis arms read thicker than plane outlines, matching editor convention.
         width: handle.kind === "axis-arrow" ? 5 : handle.kind === "rotation-ring" ? 4 : 2,
-        resolution: [SIZE, SIZE],
-        pixelRatio: 1
+        resolution: [size, size],
+        pixelRatio
       }),
       modelViewProjectionMatrix: viewProjection
     });
   }
 
   renderer.render({ renderItems: items, cameraPolicy: "identity" });
-  const pixels = renderer.device.readPixels(0, 0, SIZE, SIZE);
-  showCanvas(`${mode} gizmo · ${handles.length} handles`, pixels, SIZE, SIZE, handles);
+  const pixels = renderer.device.readPixels(0, 0, size, size);
+  if (pixelRatio === 1) showCanvas(`${mode} gizmo · ${handles.length} handles`, pixels, size, size, handles);
   const capture: Capture = {
     id: mode,
     label: `${mode} gizmo`,
     handleCount: handles.length,
     strokePixels: countStroke(pixels),
-    colorBuckets: countColorBuckets(pixels)
+    colorBuckets: countColorBuckets(pixels),
+    ...(mode === "translate" ? { alignment: axisAlignment(controls, handles, viewProjection, pixels, size) } : {})
   };
   renderer.dispose();
   canvas.remove();
   return capture;
+}
+
+function axisAlignment(controls: TransformControls, handles: readonly TransformControlHandleGeometry[],
+  viewProjection: Float32Array, pixels: Uint8Array, size: number): NonNullable<Capture["alignment"]> {
+  const matrix = new Matrix4([...viewProjection] as unknown as Matrix4["elements"]);
+  const inverse = matrix.inverse();
+  return handles.filter(handle => handle.kind === "axis-arrow").map((handle, channel) => {
+    const { start, end } = handle.segments[0]!;
+    const ndc = matrix.transformPoint(new Vector3(...start).lerp(new Vector3(...end), 0.8));
+    const origin = inverse.transformPoint(new Vector3(ndc.x, ndc.y, -1));
+    const far = inverse.transformPoint(new Vector3(ndc.x, ndc.y, 1));
+    const hit = controls.pick({ origin, direction: far.subtract(origin) });
+    let error = Infinity;
+    if (hit) {
+      const point = matrix.transformPoint(new Vector3(...hit.point));
+      const cx = (point.x + 1) * 0.5 * size, cy = (point.y + 1) * 0.5 * size;
+      for (let y = Math.max(0, Math.floor(cy) - 3); y < Math.min(size, cy + 3); y++) {
+        for (let x = Math.max(0, Math.floor(cx) - 3); x < Math.min(size, cx + 3); x++) {
+          const i = (y * size + x) * 4;
+          if (pixels[i + channel]! - Math.max(pixels[i + (channel + 1) % 3]!, pixels[i + (channel + 2) % 3]!) < 35) continue;
+          error = Math.min(error, Math.hypot(x + 0.5 - cx, y + 0.5 - cy));
+        }
+      }
+    }
+    return { axis: handle.handle, picked: hit?.handle, error: Number.isFinite(error) ? error : null };
+  });
 }
 
 function driveDrag(mode: "translate" | "rotate" | "scale"): DragProof {

@@ -1,7 +1,44 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ControlVector3, TransformControls } from "../../../packages/controls/src";
 
 describe("TransformControls explicit deltas", () => {
+  it("ignores other pointers until the captured pointer ends its gizmo drag (R187-649)", () => {
+    const element = Object.assign(new EventTarget(), {
+      setPointerCapture: vi.fn(),
+      releasePointerCapture: vi.fn()
+    });
+    const position = new ControlVector3(0, 0, 0);
+    const controls = new TransformControls({
+      rayFromPointer: ({ clientX, clientY }) => ({
+        origin: new ControlVector3(clientX / 100, clientY / 100, 5), direction: new ControlVector3(0, 0, -1)
+      })
+    });
+    controls.attach({ position });
+    controls.connect(element);
+    const emit = (type: string, pointerId: number, clientX = 60): void => {
+      element.dispatchEvent(Object.assign(new Event(type), { pointerId, clientX, clientY: 0, button: 0 }));
+    };
+    emit("pointerdown", 1);
+    expect(controls.dragging).toBe(true);
+    expect(element.setPointerCapture).toHaveBeenCalledExactlyOnceWith(1);
+    emit("pointermove", 2, 100);
+    emit("pointercancel", 2);
+    emit("pointerup", 2);
+    expect(controls.dragging).toBe(true);
+    expect(position.x).toBe(0);
+    expect(element.releasePointerCapture).not.toHaveBeenCalled();
+    emit("pointermove", 1, 100);
+    expect(position.x).toBeCloseTo(0.4);
+    emit("pointerup", 1);
+    expect(controls.dragging).toBe(false);
+    expect(element.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(1);
+    emit("pointerdown", 3, 100);
+    expect(controls.dragging).toBe(true);
+    emit("lostpointercapture", 3);
+    expect(controls.dragging).toBe(false);
+    controls.dispose();
+  });
+
   it("adds translate, rotate, and scale deltas to the corresponding attached-object properties", () => {
     const object = {
       position: new ControlVector3(0, 0, -5),

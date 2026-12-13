@@ -364,6 +364,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     if (!this.dragActive || !this.active) return undefined;
     const result = { handle: this.active, totalDelta: this.accumulated };
     this.dragActive = false;
+    this.releaseBoundPointer();
     this.active = undefined;
     this.accumulated = 0;
     this.dispatchEvent("mouseUp");
@@ -376,6 +377,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
   cancelDrag(): void {
     const wasDragging = this.dragActive;
     this.dragActive = false;
+    this.releaseBoundPointer();
     this.active = undefined;
     this.accumulated = 0;
     if (wasDragging) {
@@ -432,6 +434,7 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     element.addEventListener("pointermove", this.onPointerMove);
     element.addEventListener("pointerup", this.onPointerUp);
     element.addEventListener("pointercancel", this.onPointerCancel);
+    element.addEventListener("lostpointercapture", this.onPointerCancel);
   }
 
   protected override onDisconnect(element: ControlsElementLike): void {
@@ -439,46 +442,49 @@ export class TransformControls extends Controls<ControlObject3DLike | null, Tran
     element.removeEventListener("pointermove", this.onPointerMove);
     element.removeEventListener("pointerup", this.onPointerUp);
     element.removeEventListener("pointercancel", this.onPointerCancel);
-    if (this.boundPointer !== undefined) {
-      try { element.releasePointerCapture?.(this.boundPointer); } catch { /* The browser already released it. */ }
-      this.boundPointer = undefined;
-    }
+    element.removeEventListener("lostpointercapture", this.onPointerCancel);
+    this.releaseBoundPointer(element);
     this.cancelDrag();
   }
 
   private readonly onPointerDown = (event: { readonly clientX: number; readonly clientY: number; readonly pointerId?: number; readonly button?: number }): void => {
     if (!this.rayFromPointer || this.disposed || !this.enabled || (event.button ?? 0) !== 0) return;
-    if (!this.pointerDown(this.rayFromPointer(event))) return;
+    if (this.dragActive) return;
     this.boundPointer = event.pointerId;
+    if (!this.pointerDown(this.rayFromPointer(event))) {
+      this.boundPointer = undefined;
+      return;
+    }
+    if (!this.dragActive || this.boundPointer !== event.pointerId) return;
     if (event.pointerId !== undefined) {
       try { this.domElement?.setPointerCapture?.(event.pointerId); } catch { /* Synthetic pointers cannot be captured. */ }
     }
   };
 
-  private readonly onPointerMove = (event: { readonly clientX: number; readonly clientY: number }): void => {
+  private readonly onPointerMove = (event: { readonly clientX: number; readonly clientY: number; readonly pointerId?: number }): void => {
     if (!this.rayFromPointer || this.disposed || !this.enabled) return;
+    if (this.dragActive && event.pointerId !== this.boundPointer) return;
     const ray = this.rayFromPointer(event);
     if (this.dragActive) this.pointerMove(ray);
     else this.hover(ray);
   };
 
   private readonly onPointerUp = (event: { readonly pointerId?: number }): void => {
-    if (!this.dragActive) return;
-    this.releaseBoundPointer(event.pointerId);
+    if (!this.dragActive || event.pointerId !== this.boundPointer) return;
     this.pointerUp();
   };
 
   private readonly onPointerCancel = (event: { readonly pointerId?: number }): void => {
-    if (!this.dragActive) return;
-    this.releaseBoundPointer(event.pointerId);
+    if (!this.dragActive || event.pointerId !== this.boundPointer) return;
     this.cancelDrag();
   };
 
-  private releaseBoundPointer(pointerId: number | undefined): void {
-    if (pointerId !== undefined && pointerId === this.boundPointer) {
-      try { this.domElement?.releasePointerCapture?.(pointerId); } catch { /* The browser already released it. */ }
-    }
+  private releaseBoundPointer(element = this.domElement): void {
+    const pointerId = this.boundPointer;
     this.boundPointer = undefined;
+    if (pointerId !== undefined) {
+      try { element?.releasePointerCapture?.(pointerId); } catch { /* The browser already released it. */ }
+    }
   }
 
   private applyConstrainedDelta(handle: TransformControlHandle, step: number): void {
