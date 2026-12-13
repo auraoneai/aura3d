@@ -215,7 +215,10 @@ fn a3dDirect(N: vec3<f32>, V: vec3<f32>, albedo: vec3<f32>, roughness: f32, worl
       let ratio2 = ratio * ratio;
       var rangeFalloff = select(clamp(1.0 - ratio2 * ratio2, 0.0, 1.0), 1.0, positionRange.w <= 0.0);
       rangeFalloff = rangeFalloff * rangeFalloff;
-      attenuation = rangeFalloff / max(distanceToLight * distanceToLight, 1.0);
+      let decay = areaRight.x;
+      var distancePower = distanceToLight * distanceToLight;
+      if (decay != 2.0) { distancePower = pow(max(distanceToLight, 0.0001), decay); }
+      attenuation = rangeFalloff / max(distancePower, 1.0);
     }
     if (kind > 1.5) {
       let fromLight = worldPos - positionRange.xyz;
