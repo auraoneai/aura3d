@@ -83,6 +83,23 @@ type Declaration =
 /** Mount one model on a 96x96 canvas, step until it draws (or 90 frames pass) and read the pixels back. */
 async function renderModel(page: Page, engineUrl: string, declaration: Declaration): Promise<RenderResult> {
   return await page.evaluate(async ({ engineUrl, declaration }) => {
+    const errorDetails = (error: unknown, depth = 0): unknown => {
+      if (!(error instanceof Error) || depth === 5) return String(error);
+      const { name, message, cause } = error;
+      const { code, details } = error as Error & { code?: unknown; details?: unknown };
+      return { name, message, code, details, ...(cause === undefined ? {} : { cause: errorDetails(cause, depth + 1) }) };
+    };
+    const describeFailure = (error: unknown): string => {
+      const visited = new WeakSet<object>();
+      return JSON.stringify(errorDetails(error), (_key, value: unknown) => {
+        if (typeof value === "bigint") return String(value);
+        if (value && typeof value === "object") {
+          if (visited.has(value)) return "[Circular]";
+          visited.add(value);
+        }
+        return value;
+      });
+    };
     const engine = await import(engineUrl);
     const { camera, createAuraApp, defineAuraAssets, defineModelAssets, model, scene } = engine;
     const blob = declaration.kind === "blob"
@@ -118,12 +135,16 @@ async function renderModel(page: Page, engineUrl: string, declaration: Declarati
       });
       await app.ready();
     } catch (error) {
-      ready = `rejected: ${error instanceof Error ? error.message : String(error)}`;
+      ready = `rejected: ${declaration.kind === "blob" ? describeFailure(error) : error instanceof Error ? error.message : String(error)}`;
     }
     let pixels = read();
     if (app && ready === "resolved") {
       for (let attempt = 0; attempt < 90; attempt += 1) {
-        app.step(1 / 60);
+        try { app.step(1 / 60); }
+        catch (error) {
+          if (declaration.kind !== "blob") throw error;
+          throw new Error(describeFailure(error), { cause: error });
+        }
         pixels = read();
         if (isRed(pixels, (48 * 96 + 48) * 4)) break;
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -143,7 +164,11 @@ async function renderModel(page: Page, engineUrl: string, declaration: Declarati
       assets: diagnostics.assets.map((asset: any) => ({ id: asset.id, url: asset.url, provenance: asset.provenance })),
       png: canvas.toDataURL("image/png")
     };
-    if (app) await app.disposeAsync();
+    try { if (app) await app.disposeAsync(); }
+    catch (error) {
+      if (declaration.kind !== "blob") throw error;
+      throw new Error(describeFailure(error), { cause: error });
+    }
     if (blob) URL.revokeObjectURL(blob);
     canvas.remove();
     return result;
@@ -200,6 +225,8 @@ test.describe("parity loading: model from a URL", () => {
 
   test("R187-557 draws an explicit-format blob preview and rejects invalid schemes before fetch", async ({ page }, testInfo) => {
     test.setTimeout(120_000);
+    const messages: string[] = [];
+    page.on("console", message => messages.push(`${message.type()}: ${message.text()}`));
     await page.goto(`${server.origin}${HARNESS}`, { waitUntil: "domcontentloaded" });
     const engineUrl = `${server.origin}/packages/engine/src/public/index.ts`;
     const invalid = await page.evaluate(async (url) => {
@@ -218,7 +245,8 @@ test.describe("parity loading: model from a URL", () => {
     }, engineUrl);
     expect(invalid.requests).toBe(0);
     expect(invalid.message).toContain("only http(s), blob:, data: and relative URLs");
-    const result = await renderModel(page, engineUrl, { kind: "blob", bytes: fixture.toString("base64") });
+    const result = await renderModel(page, engineUrl, { kind: "blob", bytes: fixture.toString("base64") })
+      .finally(() => testInfo.attach("blob-preview-console", { body: messages.join("\n"), contentType: "text/plain" }));
     await testInfo.attach("blob-preview", { body: Buffer.from(result.png.split(",")[1]!, "base64"), contentType: "image/png" });
     expect(result.ready).toBe("resolved");
     expect(result.errors).toEqual([]);
