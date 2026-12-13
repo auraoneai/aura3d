@@ -40,6 +40,7 @@ import { resolveBloomWeight, SELECTIVE_BLOOM_FEATURE } from "./postprocess/Nativ
 import { registeredVelocityFeature } from "./post/chunks/velocity.glsl";
 import { blendQueueForState, blendStateIsTransparent } from "./BlendModes";
 import { renderStateKey } from "./contracts/blend";
+import { MAX_LOCAL_SHADOW_LIGHTS } from "./contracts/shadows";
 import type { PendingProgramDraw, RenderCommandState } from "./RenderDevice";
 import { type RenderItem } from "./contracts/renderItem";
 import { hasPotentiallyActiveFrameContributors, type FrameContributorContext } from "./contracts/frameGraph";
@@ -1156,7 +1157,7 @@ export interface ForwardShadowMapOptions {
 }
 
 /** Most PRD-02 local-light atlas tiles a frame binds (`shadows/ShadowSystem.ts` MAX_LOCAL_TILES). */
-export const MAX_FORWARD_LOCAL_SHADOW_TILES = 6;
+export const MAX_FORWARD_LOCAL_SHADOW_TILES = MAX_LOCAL_SHADOW_LIGHTS;
 
 /** PRD-02 local-light shadow tiles for the forward pass (GU47 eint EB-3). */
 export interface ForwardLocalShadowOptions {

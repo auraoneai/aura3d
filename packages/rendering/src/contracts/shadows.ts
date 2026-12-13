@@ -9,6 +9,9 @@ import type { ShaderFeature } from "./program";
 import type { Texture } from "../Texture";
 import { createRegistry } from "./core";
 
+/** Local shadow uniforms contain six receiver slots for spots and point lights. */
+export const MAX_LOCAL_SHADOW_LIGHTS = 6;
+
 export interface ShadowCasterVariantKey { readonly skinning: 0 | 4 | 8; readonly skinningTexture: boolean; readonly morphTargets: boolean; readonly instanced: boolean; readonly batched: boolean; readonly alphaTest: boolean; readonly alphaHash: boolean; readonly doubleSided: boolean; readonly features: Readonly<Record<string, string | number | boolean>>; }
 
 /**

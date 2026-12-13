@@ -2,9 +2,8 @@
  * C-35 — ArtDirectionSnapshot and `snapshotForAudit`.
  *
  * Builds the audit snapshot from the authored scene (`AuraSceneSnapshot`), the
- * asset manifest, and `diagnostics().drawCalls`. It reads authored intent and
- * measured draw counts only, never stub-reported GPU features, so it works on
- * PR 0a stubs.
+ * asset manifest, and runtime diagnostics. Authored data is available before
+ * the first frame. Draw counts and shadow allocation drops come from the renderer.
  */
 
 import type { AuraApp, AuraSceneNode } from "@aura3d/engine-runtime";
@@ -26,7 +25,15 @@ export interface ArtDirectionSnapshotMaterial {
  * materials seen, and the measured draw calls.
  */
 export interface ArtDirectionSnapshot {
-  readonly lights: readonly { readonly type: string; readonly shadow: boolean; readonly intensity: number }[];
+  readonly lights: readonly {
+    readonly type: string;
+    readonly shadow: boolean;
+    readonly intensity: number;
+    readonly shadowCamera?: boolean;
+  }[];
+  /** Local shadow allocations dropped by the renderer on the sampled frame. */
+  readonly droppedLocalShadows?: readonly string[];
+  readonly localShadowGpuMs?: number;
   readonly hasAmbient: boolean;
   readonly environment: { readonly kind: "none" | "hdri" | "preset" | "procedural"; readonly background: boolean };
   readonly models: readonly {
@@ -112,8 +119,8 @@ function walk(nodes: readonly AuraSceneNode[], visit: (node: AuraSceneNode) => v
 
 /**
  * Builds the audit snapshot for a mounted (or authored, pre-mount) app.
- * It reads the authored scene (`app.scene`), not the GPU, plus `app.diagnostics().drawCalls`, so it works before
- * the first frame; draw calls are then 0. Models are matched to the manifest by asset id, and a model with no
+ * It reads the authored scene (`app.scene`) and any diagnostics available from the renderer. Before the first frame,
+ * draw calls are 0. Models are matched to the manifest by asset id, and a model with no
  * manifest entry is recorded with 0 triangles.
  * @example
  * ```ts
@@ -129,14 +136,16 @@ function walk(nodes: readonly AuraSceneNode[], visit: (node: AuraSceneNode) => v
  */
 export function snapshotForAudit(app: AuraApp, assets: AuraAssetManifestLike): ArtDirectionSnapshot {
   const manifest = assetManifestLike(assets).assets;
-  const lights: { type: string; shadow: boolean; intensity: number }[] = [];
+  const lights: ArtDirectionSnapshot["lights"][number][] = [];
   const models: ArtDirectionSnapshot["models"][number][] = [];
   const materials: ArtDirectionSnapshotMaterial[] = [];
   let environment: ArtDirectionSnapshot["environment"] = { kind: "none", background: false };
 
   walk(app.scene.nodes, (node) => {
     if (node.kind === "light") {
-      lights.push({ type: node.light, shadow: node.shadow === true || (typeof node.shadow === "object" && node.shadow !== null), intensity: node.intensity });
+      const settings = typeof node.shadow === "object" && node.shadow !== null ? node.shadow : undefined;
+      const shadowCamera = settings !== undefined && "camera" in settings && settings.camera !== undefined;
+      lights.push({ type: node.light, shadow: node.shadow === true || settings !== undefined, intensity: node.intensity, ...(shadowCamera ? { shadowCamera } : {}) });
       return;
     }
     if (node.kind === "environment") {
@@ -183,6 +192,8 @@ export function snapshotForAudit(app: AuraApp, assets: AuraAssetManifestLike): A
     const diag = app.diagnostics();
     if (typeof diag.drawCalls === "number") drawCalls = diag.drawCalls;
   }
+  const lighting = app.lighting?.diagnostics();
+  const droppedLocalShadows = lighting?.droppedFeatures.filter((feature) => feature.startsWith("shadow.localLight:"));
 
   return {
     lights,
@@ -190,6 +201,8 @@ export function snapshotForAudit(app: AuraApp, assets: AuraAssetManifestLike): A
     environment,
     models,
     materials,
-    drawCalls
+    drawCalls,
+    ...(droppedLocalShadows?.length ? { droppedLocalShadows } : {}),
+    ...(lighting?.localShadowGpuMs === undefined ? {} : { localShadowGpuMs: lighting.localShadowGpuMs })
   };
 }

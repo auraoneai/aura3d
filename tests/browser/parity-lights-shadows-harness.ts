@@ -1,4 +1,5 @@
 import { camera, createAuraApp, effects, geometry, lights, material, primitives, scene, tsl } from "@aura3d/engine";
+import { snapshotForAudit } from "@aura3d/game/art";
 
 /**
  * three.js r187 parity, step 9: renders each lights-and-shadows capability on a requested backend and returns the
@@ -121,7 +122,13 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
         floor(),
         primitives.box({ name: "post", size: [0.6, 2, 0.6], material: white(), castShadow: true }).position(0, 1, 0)
       ], { lighting });
-      try { return await session.shot(); } finally { session.dispose(); }
+      try {
+        const shot = await session.shot();
+        const snapshot = snapshotForAudit(session.app, { assets: {} });
+        return { ...shot, metrics: { ...shot.metrics, auditDropped: snapshot.droppedLocalShadows?.length ?? 0 } };
+      } finally {
+        session.dispose();
+      }
     };
     const perLight = { maxShadowedLights: 4 };
     return {

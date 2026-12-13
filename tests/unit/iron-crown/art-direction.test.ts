@@ -75,14 +75,16 @@ describe("iron-crown art direction (GU47 WP-15)", () => {
   for (const stage of STAGES) {
     it(`${stage.id}: the mounted venue audits clean against the art direction`, () => {
       const snapshot = venueSnapshot(stage);
-      const violations = auditArtDirection(direction, snapshot);
+      const keyType = stageLook(stage.id).key.kind === "follow-spot" ? "spot" : "directional";
+      const venueDirection = { ...direction, lighting: { ...direction.lighting, key: { ...direction.lighting.key, type: keyType } } } as const;
+      const violations = auditArtDirection(venueDirection, snapshot);
       expect(violations, JSON.stringify(violations)).toEqual([]);
       expect(snapshot.hasAmbient).toBe(false);
       expect(snapshot.environment.kind).not.toBe("none");
       expect(snapshot.lights.filter((light) => light.shadow)).toHaveLength(1);
       // The shadowed key is the follow-spot on the Crown, the look's sun elsewhere.
       const key = snapshot.lights.find((light) => light.shadow);
-      expect(key?.type).toBe(stageLook(stage.id).key.kind === "follow-spot" ? "spot" : "directional");
+      expect(key?.type).toBe(keyType);
     });
   }
 

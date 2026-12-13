@@ -406,18 +406,21 @@ export class Prd02LightingRuntime {
     void this.rotation; void this.intensity; void this.environmentRequest;
     // GU47 E-B: counted from the collected lights the app's last frame submitted (visible lights only).
     const stats = runtimeLightStats(this.scaleOwner);
+    const shadows = this.device ? prd02ShadowDiagnostics(this.device) : null;
+    const timings = this.lightingTimings();
     return {
       environment: {
         source: "prd02", faceSize: 0, mipCount: 0, format: "rgba16f",
         shBound: false, backgroundDrawn: false, pmremGpuMs: null
       },
-      shadows: prd02ShadowDiagnostics()?.shadows ?? [],
-      droppedFeatures: prd02ShadowDiagnostics()?.droppedFeatures ?? [],
+      shadows: shadows?.shadows ?? [],
+      droppedFeatures: shadows?.droppedFeatures ?? [],
       contactShadows: prd02ContactShadowDiagnostics().contactShadows,
       programCompileCount: this.device?.getDiagnostics().programCompileCount ?? 0,
       readPixelsCalls: this.device?.getDiagnostics().readPixelsCalls ?? 0,
       punctualLights: stats.punctualLights,
       localShadowLights: stats.localShadowLights,
+      ...(timings.timingsSource === "timer-query" && timings.shadowLocal !== null ? { localShadowGpuMs: timings.shadowLocal } : {}),
       ...(prd02ShadowUpdateStats(this.device ?? undefined) ? { shadowUpdates: prd02ShadowUpdateStats(this.device ?? undefined)! } : {})
     };
   }

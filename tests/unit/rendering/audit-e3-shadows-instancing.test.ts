@@ -225,7 +225,10 @@ describe("SI-1 and SI-5 in a real Renderer frame (mock device, bridged prd02 cas
         const texture = uniforms.get("u_shadowMapTexture") as { texture?: { label?: string } } | undefined;
         bound.set(draw.label ?? "", texture?.texture?.label ?? "");
       }
-      return { bound, cleared, diagnostics: prd02ShadowDiagnostics() };
+      const diagnostics = prd02ShadowDiagnostics(device);
+      expect(diagnostics).toBe(prd02ShadowDiagnostics());
+      expect(prd02ShadowDiagnostics(new MockRenderDevice())).toBeNull();
+      return { bound, cleared, diagnostics };
     } finally {
       renderer.dispose();
     }

@@ -3,7 +3,7 @@ import direction from "../../../apps/showcase-aura-fc-3d/art/direction";
 import { auditArtDirection, snapshotForAudit, type ArtDirectionSnapshot } from "@aura3d/game/art";
 import { writeArtDirectionAudit } from "../../../tools/game-checks/lib/art-direction.mjs";
 import { buildFcScene } from "../../../apps/showcase-aura-fc-3d/src/game/scene";
-import { VENUE_ORDER } from "../../../apps/showcase-aura-fc-3d/src/game/content";
+import { VENUES, VENUE_ORDER } from "../../../apps/showcase-aura-fc-3d/src/game/content";
 import type { VenueId } from "../../../apps/showcase-aura-fc-3d/src/game/types";
 
 /**
@@ -22,7 +22,9 @@ function venueSnapshot(venue: VenueId): ArtDirectionSnapshot {
 describe("aura-fc-3d art direction (GU47 look contract)", () => {
   it("every venue's authored scene passes auditArtDirection", () => {
     for (const venue of VENUE_ORDER) {
-      const violations = auditArtDirection(direction, venueSnapshot(venue));
+      const keyType = VENUES[venue].night ? "spot" : "directional";
+      const venueDirection = { ...direction, lighting: { ...direction.lighting, key: { ...direction.lighting.key, type: keyType } } } as const;
+      const violations = auditArtDirection(venueDirection, venueSnapshot(venue));
       expect({ venue, violations }).toEqual({ venue, violations: [] });
     }
   });

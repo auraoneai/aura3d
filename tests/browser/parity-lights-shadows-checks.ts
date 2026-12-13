@@ -122,6 +122,8 @@ export function defineLightsShadowsTests(backend: Backend): void {
       expect(budget.right).toBeGreaterThan(left.right * 0.9);
       expect(metrics.budget!.dropped).toBe(1);
       expect(metrics.both!.dropped).toBe(0);
+      expect(metrics.budget!.auditDropped).toBe(1);
+      expect(metrics.both!.auditDropped).toBe(0);
       expect(metrics.both!.localShadowLights).toBe(2);
       // Cost: a face draws only the casters that reach it, so each light adds 2 draws here (the post spans two cube
       // faces), where the six-tile plan adds 6 for its one light.

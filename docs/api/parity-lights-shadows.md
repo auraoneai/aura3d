@@ -60,8 +60,8 @@ By default the quality tier decides how many spot and point lights cast a shadow
 
 `lighting.maxShadowedLights` (a whole number, capped at 6) replaces that budget. Each shadowed spot or point light then gets its own block
 of the atlas. A point light's six cube faces share one block, so six lights fit, and the atlas grows from 1024 px up
-to 4096 px as needed. Lights beyond the budget, or lights that do not fit in a 4096 px atlas, render unshadowed and
-are listed in `app.lighting.diagnostics().droppedFeatures`.
+to 4096 px as needed. Lights beyond the caster budget render unshadowed. For selected casters, the active renderer
+reports atlas allocation failures as `shadow.localLight:<index>` in `app.lighting.diagnostics().droppedFeatures`.
 
 ```ts
 import { createAuraApp, lights, material, primitives, scene } from "@aura3d/engine";

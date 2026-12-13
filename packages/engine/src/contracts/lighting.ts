@@ -188,6 +188,8 @@ export interface AuraLightingDiagnostics {
    * caster also has a `local-<i>` row in `shadows`.
    */
   readonly localShadowLights: number;
+  /** Local shadow GPU time in milliseconds when measured by a timer query. */
+  readonly localShadowGpuMs?: number;
   /**
    * Shadow map update counters of the renderer since it first drew shadows: `autoUpdate` is the mode of the last
    * shadowed frame, `renders` the frames that drew the shadow maps and `reuses` the frames that kept the maps of an
