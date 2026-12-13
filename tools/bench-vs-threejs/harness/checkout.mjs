@@ -16,7 +16,8 @@ export function benchmarkCheckoutCommit(root, expected) {
   const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const commit = git(["rev-parse", "--verify", "HEAD"]);
   const trackedChanges = git(["status", "--porcelain", "--untracked-files=no"]);
-  const untrackedInputs = git(["ls-files", "--others", "--exclude-standard", "--", ".", ...benchmarkGeneratedPaths]);
+  const untrackedInputs = git(["ls-files", "--others", "--exclude-standard", "--", ".",
+    ...benchmarkGeneratedPaths, `:(exclude,literal)evidence/vs-threejs/${commit}`]);
   if (trackedChanges || untrackedInputs) {
     throw new Error("Benchmark evidence requires a clean source checkout. Commit or move the working changes first.");
   }

@@ -22,16 +22,20 @@ it("only attributes a benchmark to the matching clean Git checkout", () => {
     expect(() => benchmarkCheckoutCommit(root, "a".repeat(40))).toThrow("marker does not match");
     const results = join(root, "tools/bench-vs-threejs/results");
     const wp7Results = join(root, "evidence/vs-threejs/wp7/run-1");
+    const closureResults = join(root, "evidence/vs-threejs", head, "receipts");
     mkdirSync(results, { recursive: true });
     mkdirSync(wp7Results, { recursive: true });
+    mkdirSync(closureResults, { recursive: true });
     writeFileSync(join(results, "run-1.json"), "{}");
     writeFileSync(join(results, "run-1.md"), "Report");
     writeFileSync(join(results, "run-1.baseline.png"), "");
     writeFileSync(join(wp7Results, "wp7.json"), "{}");
+    writeFileSync(join(closureResults, "frame.json"), "{}");
     expect(benchmarkCheckoutCommit(root, head)).toBe(head);
-    git(["add", "tools/bench-vs-threejs/results/run-1.json"]);
+    const closureReceipt = `evidence/vs-threejs/${head}/receipts/frame.json`;
+    git(["add", closureReceipt]);
     expect(() => benchmarkCheckoutCommit(root, head)).toThrow("clean source checkout");
-    git(["restore", "--staged", "tools/bench-vs-threejs/results/run-1.json"]);
+    git(["restore", "--staged", closureReceipt]);
 
     writeFileSync(source, "modified engine source");
     expect(() => benchmarkCheckoutCommit(root, head)).toThrow("clean source checkout");

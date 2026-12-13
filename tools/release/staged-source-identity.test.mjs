@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bindSourceIdentityToCommit, gitBlobId, isSourceInput, isUnstageableSource, sourceInputFingerprint, sourceManifestInputDigest, stagedSourceIdentity } from './source-identity.mjs';
+import { bindSourceIdentityToCommit, gitBlobId, isSourceInput, isUnstageableSource, sourceIdentity, sourceInputFingerprint, sourceManifestInputDigest, stagedSourceIdentity } from './source-identity.mjs';
 import { loadValidatedReleasePlan } from './exact-release-plan.mjs';
 import { publicPackageNames } from './release-inventory.mjs';
 
@@ -152,7 +152,7 @@ test('binds tested input and exact candidate archive to a later unchanged commit
   } finally { f.remove(); }
 });
 
-test('validates a native candidate plan in a git-free staged source and rejects changed archives', () => {
+test('validates exact candidate archives before and after writing closure evidence', () => {
   const root = mkdtempSync(join(tmpdir(), 'aura-staged-release-'));
   const previous = process.env.AURA3D_SOURCE_MANIFEST;
   try {
@@ -182,6 +182,20 @@ test('validates a native candidate plan in a git-free staged source and rejects 
     const plan = { schema: 'aura3d-release-plan/1.0', version: '4.7.1', inventoryId: 'native-1', source, expectedPackageCount: names.length, packageCount: names.length, packages };
     writeFileSync(join(root, 'tests/reports/plan.json'), JSON.stringify(plan));
     assert.equal(loadValidatedReleasePlan(root, 'tests/reports/plan.json').packages.length, names.length);
+
+    delete process.env.AURA3D_SOURCE_MANIFEST;
+    localGit(root, 'init', '-q');
+    localGit(root, 'config', 'user.email', 'fixture@example.invalid');
+    localGit(root, 'config', 'user.name', 'Source identity fixture');
+    localGit(root, 'add', ...sourceFiles);
+    localGit(root, 'commit', '-qm', 'fixture candidate');
+    plan.source = sourceIdentity(root);
+    writeFileSync(join(root, 'tests/reports/plan.json'), JSON.stringify(plan));
+    const receipts = join(root, 'evidence/vs-threejs', plan.source.commit, 'receipts');
+    mkdirSync(receipts, { recursive: true });
+    writeFileSync(join(receipts, 'test.json'), '{"status":"pass"}');
+    assert.equal(loadValidatedReleasePlan(root, 'tests/reports/plan.json').packages.length, names.length);
+
     writeFileSync(join(root, packages[0].tarball), 'changed');
     assert.throws(() => loadValidatedReleasePlan(root, 'tests/reports/plan.json'), /archive mismatch/);
     writeFileSync(join(root, packages[0].tarball), `archive ${packages[0].name}`);
