@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from "@aura3d/math";
 import { normalizeGeometryAttributes, validateGeometryMetadata } from "../RootGeometry.js";
 import type { AuraCustomGeometrySpec, AuraRootVec3 } from "../RootGeometry.js";
 
@@ -158,6 +159,14 @@ export interface AuraMeshDeformOptions {
   readonly up?: readonly [number, number, number];
   /** Whether target coordinates are absolute positions or offsets from base positions (the default). */
   readonly morphMode?: "absolute" | "relative";
+  /** Use transported frames and offset the mapping by phase in curve-parameter units. */
+  readonly flow?: {
+    readonly phase?: number;
+    /** Wrap instead of clamping. The curve must join with a matching endpoint tangent. */
+    readonly closed?: boolean;
+    /** Frame intervals used for parallel transport. Default 128. */
+    readonly segments?: number;
+  };
 }
 
 interface Stream {
@@ -663,12 +672,64 @@ function vector(value: AuraCurveVector): Vec3 {
   return [v[0]!, v[1]!, v[2]!];
 }
 
+function curveTangent(curve: AuraMeshCurve, t: number, closed = false): Vec3 {
+  const lower = closed && t < 1e-4 ? 1 + t - 1e-4 : Math.max(0, t - 1e-4);
+  const upper = closed && t > 1 - 1e-4 ? t + 1e-4 - 1 : Math.min(1, t + 1e-4);
+  const tangent = unit(curve.getTangent ? vector(curve.getTangent(t)) : sub(vector(curve.getPoint(upper)), vector(curve.getPoint(lower))));
+  if (Math.hypot(...tangent) === 0) throw new Error("Curve has a zero tangent at a sampled vertex.");
+  return tangent;
+}
+
+function projectedCurveNormal(up: Vec3, tangent: Vec3): Vec3 {
+  const project = (v: Vec3): Vec3 => {
+    const along = dot(v, tangent);
+    return sub(v, [tangent[0] * along, tangent[1] * along, tangent[2] * along]);
+  };
+  const normal = project(up);
+  if (Math.hypot(...normal) >= 1e-12 * Math.hypot(...up)) return unit(normal);
+  return unit(project(Math.abs(tangent[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1]));
+}
+
+function rotateCurveFrame(normal: Vector3, from: Vector3, to: Vector3): Vector3 {
+  const axis = from.cross(to);
+  const cosine = from.dot(to);
+  if (axis.length() < 1e-12) {
+    if (cosine < 0) throw new Error("Curve flow cannot transport a frame across a tangent reversal.");
+    return normal;
+  }
+  return normal.rotateByQuaternion(Quaternion.fromAxisAngle(axis.normalize(), Math.atan2(axis.length(), cosine)));
+}
+
+function curveFlowFrames(curve: AuraMeshCurve, up: Vec3, closed: boolean, segments: number) {
+  if (!Number.isInteger(segments) || segments < 2 || segments > 4096) throw new Error("Curve flow segments must be between 2 and 4096.");
+  const tangents = Array.from({ length: segments + 1 }, (_, i) => new Vector3(...curveTangent(curve, i / segments, closed)));
+  const first = tangents[0]!;
+  if (closed && (!new Vector3(...vector(curve.getPoint(0))).equals(new Vector3(...vector(curve.getPoint(1))), 1e-8) ||
+    !first.equals(tangents[segments]!, 1e-8))) {
+    throw new Error("Closed curve flow requires matching endpoint positions and tangents.");
+  }
+  const normals = [new Vector3(...projectedCurveNormal(up, first.toArray()))];
+  for (let i = 1; i <= segments; i++) normals.push(rotateCurveFrame(normals[i - 1]!, tangents[i - 1]!, tangents[i]!));
+  let correction = 0;
+  if (closed) {
+    const last = normals[segments]!, start = normals[0]!;
+    correction = Math.atan2(first.dot(last.cross(start)), last.dot(start));
+  }
+  return (t: number, tangent: Vec3): Vec3 => {
+    const i = Math.min(segments, Math.floor(t * segments));
+    const to = new Vector3(...tangent);
+    const normal = rotateCurveFrame(normals[i]!, tangents[i]!, to);
+    return (closed ? normal.rotateByQuaternion(Quaternion.fromAxisAngle(to, correction * t)) : normal).toArray();
+  };
+}
+
 /**
  * Bend the input longitudinal axis along a sampled curve: each vertex's coordinate on `axis` (default `"z"`)
  * picks a position along the curve, from `t = 0` at the low end of `range` to `t = 1` at the high end, and
  * its other two coordinates are carried sideways in a frame built from the curve direction and `up`. Curve
- * parameters are clamped to [0,1], so vertices outside `range` land in the cross-section at the nearer curve
- * end. Give the mesh enough segments along its length to bend smoothly. Authored tangent frames follow
+ * parameters are clamped to [0,1] by default. For CPU curve flow, pass `flow` and supply each instance's
+ * own curve and phase on each update. Closed flow wraps and distributes residual roll around the loop.
+ * Give the mesh enough segments along its length to bend smoothly. Authored tangent frames follow
  * the local deformation, including longitudinal scaling. Without tangents, normals rotate with the curve
  * frame. Throws when the mesh has no length on `axis` or the curve direction is zero at a vertex.
  *
@@ -704,33 +765,34 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw new Error("Curve deformation needs a finite non-zero input range.");
   const up = vector(options.up ?? [0, 1, 0]);
   if (Math.hypot(...up) === 0) throw new Error("Curve deformation up vector must be nonzero.");
+  const inputPhase = options.flow?.phase ?? 0;
+  if (!Number.isFinite(inputPhase)) throw new Error("Curve flow phase must be finite.");
+  const closed = options.flow?.closed ?? false;
+  const phase = closed ? inputPhase % 1 : inputPhase;
+  const frameNormal = options.flow ? curveFlowFrames(options.curve, up, closed, options.flow.segments ?? 128) : undefined;
   const parameter = (p: Vec3): number => (p[axisIndex] - min) / (max - min);
   const clampParameter = (t: number): number => Math.max(0, Math.min(1, t));
-  const mapAt = (p: Vec3, t: number): { p: Vec3; normal: Vec3; binormal: Vec3; tangent: Vec3 } => {
+  const mapAt = (p: Vec3, sourceT: number): { p: Vec3; normal: Vec3; binormal: Vec3; tangent: Vec3 } => {
+    const shifted = sourceT + phase;
+    const t = closed ? shifted - Math.floor(shifted) : clampParameter(shifted);
     const origin = vector(options.curve.getPoint(t));
-    const tangent = unit(options.curve.getTangent ? vector(options.curve.getTangent(t)) : sub(vector(options.curve.getPoint(Math.min(1, t + 1e-4))), vector(options.curve.getPoint(Math.max(0, t - 1e-4)))));
-    if (Math.hypot(...tangent) === 0) throw new Error("Curve has a zero tangent at a sampled vertex.");
-    const projection = sub(up, [tangent[0] * dot(up, tangent), tangent[1] * dot(up, tangent), tangent[2] * dot(up, tangent)]);
-    let normal = unit(projection);
-    if (Math.hypot(...projection) < 1e-12 * Math.hypot(...up)) {
-      const alternate: Vec3 = Math.abs(tangent[0]) < 0.8 ? [1, 0, 0] : [0, 0, 1];
-      normal = unit(sub(alternate, [tangent[0] * dot(alternate, tangent), tangent[1] * dot(alternate, tangent), tangent[2] * dot(alternate, tangent)]));
-    }
+    const tangent = curveTangent(options.curve, t, closed);
+    const normal = frameNormal ? frameNormal(t, tangent) : projectedCurveNormal(up, tangent);
     const first = axis === "z" ? unit(cross(normal, tangent)) : normal;
     const second = axis === "z" ? normal : axis === "x" ? unit(cross(tangent, normal)) : unit(cross(normal, tangent));
     const a = axis === "x" ? p[1] : p[0];
     const b = axis === "z" ? p[1] : p[2];
     return { p: [origin[0] + first[0] * a + second[0] * b, origin[1] + first[1] * a + second[1] * b, origin[2] + first[2] * a + second[2] * b], normal: first, binormal: second, tangent };
   };
-  const map = (p: Vec3) => mapAt(p, clampParameter(parameter(p)));
+  const map = (p: Vec3) => mapAt(p, parameter(p));
   const bases = Array.from({ length: mesh.vertexCount }, (_, i): Vec3 => [position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!]);
   const mapped = bases.map(map);
   const hasTangents = mesh.streams.some(({ kind }) => kind === "tangent");
   const longitudinal = hasTangents ? bases.map((base): Vec3 => {
     const t = parameter(base);
-    if (t < 0 || t > 1) return [0, 0, 0];
-    const lower = clampParameter(t - 1e-4);
-    const upper = clampParameter(t + 1e-4);
+    if (!closed && (t + phase < 0 || t + phase > 1)) return [0, 0, 0];
+    const lower = closed ? t - 1e-4 : Math.max(t - 1e-4, -phase);
+    const upper = closed ? t + 1e-4 : Math.min(t + 1e-4, 1 - phase);
     const distance = (upper - lower) * (max - min);
     return sub(mapAt(base, upper).p, mapAt(base, lower).p).map((component) => component / distance) as Vec3;
   }) : undefined;
@@ -774,6 +836,9 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
       morph.values.splice(i * 3, 3, ...transformed);
     }
   }
-  mesh.diagnostics.push({ code: "shape-deformed", message: "Base and morph positions were mapped along the curve; samples outside the selected input range were clamped." });
+  mesh.diagnostics.push({
+    code: "shape-deformed",
+    message: closed ? "Base and morph positions were mapped around the closed curve." : "Base and morph positions were mapped along the curve; samples outside the curve domain were clamped."
+  });
   return finish(mesh);
 }
