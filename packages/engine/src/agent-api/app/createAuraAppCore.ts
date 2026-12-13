@@ -15,6 +15,7 @@ import { devicePixelRatioSafe, markTiming, performanceNow } from "../platform.js
 import { renderer } from "../rendererDiagnostics.js";
 import { collectAuraSceneEvidence } from "../sceneEvidence.js";
 import { animatedPosition, animatedRotation, normalizeSceneSnapshot, scaleToVec3 } from "../sceneMath.js";
+import { validateHdriNode } from "../nodes/assets.js";
 import { configureCanvas, resolveCanvas } from "./canvas.js";
 import { resolveAppOutputColorPolicy } from "./colorManagement.js";
 import { normalizeAppToneMapping } from "./toneMappingNames.js";
@@ -302,6 +303,7 @@ export function createAuraAppWithPhysicsWorldAccess(
   // payload.extra.mountTiming (see markTiming in ./platform).
   markTiming("a3d:mount:create-app-start");
   let snapshot = normalizeSceneSnapshot(options.scene);
+  for (const node of snapshot.nodes) validateHdriNode(node);
   // N3: a lit scene with no authored look, output or post effect (or `looks.preset("plain")`) gets the neutral output and
   // the no-stacked-fill rule; the output rides as this app's `options.output`, so every later read sees it. Real browsers
   // only, like the cold-start look (unit tests and harnesses that inject a renderer keep their options untouched).
@@ -2324,6 +2326,55 @@ export function createAuraAppWithPhysicsWorldAccess(
     canvasSize: () => ({ width: canvas?.width ?? 0, height: canvas?.height ?? 0 })
   });
   // endregion parity:L7
+  const replaceScene = (nextScene: Parameters<AuraApp["setScene"]>[0], replacedRuntimeIds?: ReadonlySet<string>): void => {
+    assertMutableFrame();
+    // An app that booted on the plain path re-decides per scene: a later scene that authors a look, post effect or HDRI
+    // drops the neutral output (its look's own output applies again); a plain scene keeps it. Apps that did not boot on
+    // the plain path never gain it here, so existing games that switch scenes keep their look.
+    let normalizedNext = normalizeSceneSnapshot(nextScene);
+    for (const node of normalizedNext.nodes) validateHdriNode(node);
+    let nextPlainOutput = false;
+    if (plainBoot) {
+      const nextPlain = plainLookForNextScene(normalizedNext, authoredOptions);
+      normalizedNext = nextPlain.snapshot;
+      nextPlainOutput = nextPlain.output !== undefined;
+      options = nextPlain.output ? { ...authoredOptions, output: nextPlain.output } : authoredOptions;
+    }
+    const nextSnapshot = coldStartLookApplies(options) ? withColdStartLook(normalizedNext) : normalizedNext;
+    if (plainBoot && !nextPlainOutput && nextSnapshot !== normalizedNext) {
+      // A bare next scene got the hero stage: it takes the plain output too, as at boot.
+      const coldOutput = coldStartPlainOutput(authoredOptions);
+      if (coldOutput) options = { ...authoredOptions, output: coldOutput };
+    }
+    assertScenePhysicsPivotSupport(nextSnapshot.nodes);
+    const nextRenderSnapshot = flattenForRender(nextSnapshot, true);
+    // The preview bridge is a separate world, so prepare it before changing
+    // the live world or invalidating the old scene's node handles.
+    const nextRuntimePhysics = shouldUseProductionRendererForScene(nextRenderSnapshot)
+      ? undefined
+      : previewScenePhysics(nextRenderSnapshot);
+    let stagedBodies: ReturnType<typeof stageDeclaredBodies> | undefined;
+    try {
+      stagedBodies = stageDeclaredBodies(nextRenderSnapshot, nextSnapshot.nodes);
+    } catch (error) {
+      try { nextRuntimePhysics?.dispose(); } catch (cleanupError) { throw new AggregateError([error, cleanupError], "Could not stage or dispose scene physics."); }
+      throw error;
+    }
+    try {
+      clearAdvancedLightingScene(runtimeNodes);
+      snapshot = nextSnapshot;
+      renderSnapshot = nextRenderSnapshot;
+      runtimeNodes.reset(renderSnapshot, snapshot, replacedRuntimeIds);
+      stagedBodies.commit();
+    } catch (error) {
+      const failures: unknown[] = [error];
+      try { stagedBodies.rollback(); } catch (cleanupError) { failures.push(cleanupError); }
+      try { nextRuntimePhysics?.dispose(); } catch (cleanupError) { failures.push(cleanupError); }
+      if (failures.length > 1) throw new AggregateError(failures, "Could not commit or roll back scene physics.");
+      throw error;
+    }
+    mountCurrentScene({ runtimePhysics: nextRuntimePhysics });
+  };
   const app: AuraApp & { resetRuntimeClock(): void } = {
     canvas,
     // region parity:L7 (continued) — the members themselves must live in the
@@ -2391,54 +2442,7 @@ export function createAuraAppWithPhysicsWorldAccess(
       applyRootParticleQuality(canvas, quality.particleScale);
       productionController.setPerformanceQuality(quality);
     },
-    setScene(nextScene) {
-      assertMutableFrame();
-      // An app that booted on the plain path re-decides per scene: a later scene that authors a look, post effect or HDRI
-      // drops the neutral output (its look's own output applies again); a plain scene keeps it. Apps that did not boot on
-      // the plain path never gain it here, so existing games that switch scenes keep their look.
-      let normalizedNext = normalizeSceneSnapshot(nextScene);
-      let nextPlainOutput = false;
-      if (plainBoot) {
-        const nextPlain = plainLookForNextScene(normalizedNext, authoredOptions);
-        normalizedNext = nextPlain.snapshot;
-        nextPlainOutput = nextPlain.output !== undefined;
-        options = nextPlain.output ? { ...authoredOptions, output: nextPlain.output } : authoredOptions;
-      }
-      const nextSnapshot = coldStartLookApplies(options) ? withColdStartLook(normalizedNext) : normalizedNext;
-      if (plainBoot && !nextPlainOutput && nextSnapshot !== normalizedNext) {
-        // A bare next scene got the hero stage: it takes the plain output too, as at boot.
-        const coldOutput = coldStartPlainOutput(authoredOptions);
-        if (coldOutput) options = { ...authoredOptions, output: coldOutput };
-      }
-      assertScenePhysicsPivotSupport(nextSnapshot.nodes);
-      const nextRenderSnapshot = flattenForRender(nextSnapshot, true);
-      // The preview bridge is a separate world, so prepare it before changing
-      // the live world or invalidating the old scene's node handles.
-      const nextRuntimePhysics = shouldUseProductionRendererForScene(nextRenderSnapshot)
-        ? undefined
-        : previewScenePhysics(nextRenderSnapshot);
-      let stagedBodies: ReturnType<typeof stageDeclaredBodies> | undefined;
-      try {
-        stagedBodies = stageDeclaredBodies(nextRenderSnapshot, nextSnapshot.nodes);
-      } catch (error) {
-        try { nextRuntimePhysics?.dispose(); } catch (cleanupError) { throw new AggregateError([error, cleanupError], "Could not stage or dispose scene physics."); }
-        throw error;
-      }
-      try {
-        clearAdvancedLightingScene(runtimeNodes);
-        snapshot = nextSnapshot;
-        renderSnapshot = nextRenderSnapshot;
-        runtimeNodes.reset(renderSnapshot, snapshot);
-        stagedBodies.commit();
-      } catch (error) {
-        const failures: unknown[] = [error];
-        try { stagedBodies.rollback(); } catch (cleanupError) { failures.push(cleanupError); }
-        try { nextRuntimePhysics?.dispose(); } catch (cleanupError) { failures.push(cleanupError); }
-        if (failures.length > 1) throw new AggregateError(failures, "Could not commit or roll back scene physics.");
-        throw error;
-      }
-      mountCurrentScene({ runtimePhysics: nextRuntimePhysics });
-    },
+    setScene: (nextScene) => replaceScene(nextScene),
     nodes: runtimeNodes,
     /*
      * A getter, so touching `app.physics` is what constructs the world.
@@ -2967,7 +2971,7 @@ export function createAuraAppWithPhysicsWorldAccess(
     flags: qrFlags,
     app,
     getScene: () => snapshot,
-    setScene: (next) => app.setScene(next),
+    setScene: replaceScene,
     diagnostic: (message) => { diagnosticsState.warnings = [...diagnosticsState.warnings, message]; },
     prepareCompiledPhysicsAdd: (node, parentId, currentScene, parentGroups) => {
       const parent = parentId === undefined || !currentScene ? undefined : findRuntimeNodePath(currentScene.nodes, parentId);

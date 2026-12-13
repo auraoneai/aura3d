@@ -50,7 +50,7 @@ const snapshot = (nodes: readonly unknown[]): AuraSceneSnapshot => ({
 const hemi = { kind: "light", light: "hemisphere", name: "h", intensity: 0.8, color: "#bcd7ff", groundColor: "#352f28", position: [0, 1, 0] };
 const ambient = { kind: "light", light: "ambient", name: "a", intensity: 0.4, color: "#ffffff" };
 const sun = { kind: "light", light: "directional", name: "sun", intensity: 2, color: "#ffffff", position: [3, 4, 3] };
-const hdri = { kind: "environment", environment: "hdri", intensity: 0.9, texture: { kind: "aura-asset-ref", url: "/aura-environments/x.hdr" } };
+const hdri = { kind: "environment", environment: "hdri", intensity: 0.9, texture: { kind: "aura-asset-ref", id: "x", type: "texture", format: "hdr", url: "/aura-environments/x.hdr" } };
 const sky = colorToLinearRgb("#bcd7ff");
 const ground = colorToLinearRgb("#352f28");
 

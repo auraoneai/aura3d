@@ -1,9 +1,29 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
-import type { AuraAssetDefinition, AuraAssetRef, AuraAssetMap } from "./types.js";
+import type { AuraAssetDefinition, AuraAssetRef, AuraAssetMap, AuraSceneNode } from "./types.js";
 import { unique } from "../GameEvidence.js";
 
 export const auraAssetRefBrand: unique symbol = Symbol("AuraAssetRef");
+
+export function requireHdriTexture(value: unknown, field: "texture" | "reflectionTexture"): AuraAssetRef<"texture"> {
+  const asset = value as Partial<AuraAssetRef<"texture">> | null | undefined;
+  // Scene snapshots may come from JSON, where the TypeScript brand is absent.
+  if (asset?.kind !== "aura-asset-ref" || asset.type !== "texture"
+    || typeof asset.id !== "string" || !asset.id.trim()
+    || typeof asset.url !== "string" || !asset.url.trim()) {
+    throw Object.assign(new TypeError(`HDRI_TEXTURE_INVALID: ${field} requires a texture asset ref from defineAuraAssets with a non-empty URL.`), { code: "HDRI_TEXTURE_INVALID" });
+  }
+  return asset as AuraAssetRef<"texture">;
+}
+
+export function validateHdriNode(node: AuraSceneNode): void {
+  if (node.kind === "group") {
+    for (const child of node.children) validateHdriNode(child);
+  } else if (node.kind === "environment" && node.environment === "hdri") {
+    requireHdriTexture(node.texture, "texture");
+    if (node.reflectionTexture !== undefined) requireHdriTexture(node.reflectionTexture, "reflectionTexture");
+  }
+}
 
 export function defineAuraAssets<const T extends Record<string, AuraAssetDefinition>>(definitions: T): AuraAssetMap<T> {
   const refs: Record<string, AuraAssetRef> = {};

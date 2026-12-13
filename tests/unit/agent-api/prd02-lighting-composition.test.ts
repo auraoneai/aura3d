@@ -31,7 +31,7 @@ const spot: AuraLightNode = { kind: "light", light: "spot", intensity: 30, posit
 const ambient05: AuraLightNode = { kind: "light", light: "ambient", intensity: 0.5, color: "#ffffff" } as AuraLightNode;
 const hemisphere: AuraLightNode = { kind: "light", light: "hemisphere", intensity: 0.8, color: "#bcd7ff", position: [0, 1, 0] } as AuraLightNode;
 const envPreset = { kind: "environment", environment: "preset", preset: "studio", intensity: 1, name: "env" } as unknown as AuraSceneNode;
-const envHdri = { kind: "environment", environment: "hdri", intensity: 1, texture: { kind: "aura-asset-ref", url: "studio.hdr" }, name: "hdri" } as unknown as AuraSceneNode;
+const envHdri = { kind: "environment", environment: "hdri", intensity: 1, texture: { kind: "aura-asset-ref", id: "studio", type: "texture", format: "hdr", url: "studio.hdr" }, name: "hdri" } as unknown as AuraSceneNode;
 const envNone = { kind: "environment", environment: "none", intensity: 1, name: "none" } as unknown as AuraSceneNode;
 
 const lightSets: Record<string, AuraLightNode[]> = {

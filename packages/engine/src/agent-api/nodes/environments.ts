@@ -3,7 +3,7 @@
 import type { AuraAssetRef, AuraColor, AuraEnvironmentMapPreset, AuraEnvironmentNode, AuraVec3 } from "./types.js";
 import type { AuraEnvironmentOptions } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
-import { defineAuraAssets } from "./assets.js";
+import { defineAuraAssets, requireHdriTexture } from "./assets.js";
 import { environmentMapPresets, environments } from "./environments.composite.js";
 
 // ---------- PRD-02 §7 — environment sources (CCR-02-2 additions) ----------
@@ -128,10 +128,10 @@ const hdriEnvironment: AuraHdriBuilder = (options: AuraEnvironmentOptionsV2 & ({
   environment: "hdri",
   name: options.name ?? "hdri ibl environment",
   intensity: options.intensity ?? 1,
-  texture: "url" in options ? hdriUrlAsset(options.url, options.format) : options.texture,
+  texture: "url" in options ? hdriUrlAsset(options.url, options.format) : requireHdriTexture(options.texture, "texture"),
   ...("url" in options
     ? (options.reflectionUrl !== undefined ? { reflectionTexture: hdriUrlAsset(options.reflectionUrl, options.format) } : {})
-    : (options.reflectionTexture ? { reflectionTexture: options.reflectionTexture } : {})),
+    : (options.reflectionTexture !== undefined ? { reflectionTexture: requireHdriTexture(options.reflectionTexture, "reflectionTexture") } : {})),
   ...(options.diffuseIntensity !== undefined ? { diffuseIntensity: options.diffuseIntensity } : {}),
   ...(options.specularIntensity !== undefined ? { specularIntensity: options.specularIntensity } : {}),
   ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),

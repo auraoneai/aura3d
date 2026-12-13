@@ -6,7 +6,7 @@ import { bindPrd02EnvironmentProbe, createProductionRuntimeEnvironment, explicit
 import type { AuraEnvironmentNodeV2 } from "../../../packages/engine/src/agent-api/nodes/environments";
 import type { AuraAssetRef } from "../../../packages/engine/src/agent-api/nodes/types";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
-import { decodeProductionEnvironmentImage, upgradeProductionEnvironmentHdri } from "../../../packages/engine/src/agent-api/compiler/primitives";
+import { decodeProductionEnvironmentImage, loadProductionEnvironmentImage, upgradeProductionEnvironmentHdri } from "../../../packages/engine/src/agent-api/compiler/primitives";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { MockRenderDevice } from "../../../packages/rendering/src/RenderDevice";
 import { EnvironmentCache } from "../../../packages/rendering/src/environment/EnvironmentCache";
@@ -114,6 +114,47 @@ function typedResolution(asset: AuraAssetRef<"texture">, reflection?: AuraAssetR
   if (!resolution) throw new Error("expected typed HDRI resolution");
   return resolution;
 }
+
+describe("HDRI authoring inputs", () => {
+  const url = "https://site.test/lighting/sky.hdr";
+  const plain = { type: "texture", format: "hdr", url } as const;
+  const asset = defineAuraAssets({ sky: plain }).sky;
+
+  it("rejects malformed illumination and reflections before replacing a mounted scene", () => {
+    expect(() => environments.hdri({ url: " " })).toThrow("HDRI_URL_INVALID");
+    expect(() => environments.hdri({ texture: plain as never })).toThrow("HDRI_TEXTURE_INVALID: texture");
+    expect(() => environments.hdri({ texture: asset, reflectionTexture: plain as never })).toThrow("HDRI_TEXTURE_INVALID: reflectionTexture");
+
+    const current = scene().add(environments.hdri({ texture: asset })).add(primitives.box().runtime({ id: "box" }));
+    const app = createAuraApp(undefined as never, { scene: current, autoStart: false });
+    try {
+      const box = app.nodes.get("box");
+      const invalid = { ...current.toJSON(), nodes: [{ ...current.toJSON().nodes[0], texture: plain }] };
+      expect(() => app.setScene(invalid as never)).toThrow("HDRI_TEXTURE_INVALID: texture");
+      expect(app.nodes.get("box")).toBe(box);
+      expect(app.scene.nodes[0]).toMatchObject({ texture: asset });
+    } finally {
+      app.dispose();
+    }
+  });
+
+  it("decodes the same linear Radiance pixels from URL and typed forms with the sky hidden", async () => {
+    const brightRadiance = Buffer.from(radiance);
+    brightRadiance[brightRadiance.length - 5] = 130; // First pixel is red at 2.0.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(brightRadiance)));
+    const urlNode = environments.hdri({ url, background: false }).toJSON();
+    const typedNode = environments.hdri({ texture: asset, background: false }).toJSON();
+    expect(explicitEnvironmentResolution(urlNode as AuraEnvironmentNodeV2, null)).toEqual(
+      explicitEnvironmentResolution(typedNode as AuraEnvironmentNodeV2, null)
+    );
+    const [viaUrl, viaAsset] = await Promise.all([
+      loadProductionEnvironmentImage(urlNode.texture!),
+      loadProductionEnvironmentImage(typedNode.texture!)
+    ]);
+    expect(viaUrl).toEqual(viaAsset);
+    expect(viaUrl.data[0]).toBe(2);
+  });
+});
 
 async function until(assertion: () => void) {
   let last: unknown;

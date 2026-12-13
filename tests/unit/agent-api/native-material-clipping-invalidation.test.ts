@@ -69,12 +69,12 @@ describe("runtime material change notifications", () => {
     expect(observed).toHaveLength(1);
     expect(registry.remove("added")).toBe(true);
     expect(observed).toEqual([["box", "added"], ["box"]]);
-    added.setMaterial(material.pbr({ color: "#ffffff" }));
+    expect(() => added.setMaterial(material.pbr({ color: "#ffffff" }))).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(observed).toHaveLength(2);
     const previous = registry.require("box");
     registry.reset(snapshot("replacement"));
     expect(observed).toEqual([["box", "added"], ["box"], ["replacement"]]);
-    previous.setMaterial(material.pbr({ color: "#ff0000" }));
+    expect(() => previous.setMaterial(material.pbr({ color: "#ff0000" }))).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(observed).toHaveLength(3);
     registry.dispose();
   });
@@ -126,7 +126,7 @@ describe("runtime material change notifications", () => {
     expect(source.nodes[0]?.kind === "group" && source.nodes[0].children[0]?.kind === "primitive" && source.nodes[0].children[0].material).toBe(next);
     registry.remove("parent");
     expect(changed).toHaveBeenCalledTimes(2);
-    staleChild!.setMaterial(material.pbr({ color: "#000000" }));
+    expect(() => staleChild!.setMaterial(material.pbr({ color: "#000000" }))).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(changed).toHaveBeenCalledTimes(2);
     registry.dispose();
   });
@@ -145,7 +145,7 @@ describe("runtime material change notifications", () => {
     expect(changed).toHaveBeenCalledTimes(1);
     registry.remove("child");
     expect(changed).toHaveBeenCalledTimes(2);
-    child.setMaterial(material.pbr({ color: "#000000" }));
+    expect(() => child.setMaterial(material.pbr({ color: "#000000" }))).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(changed).toHaveBeenCalledTimes(2);
     registry.dispose();
   });
@@ -161,7 +161,7 @@ describe("runtime material change notifications", () => {
     expect(firstChanged).toHaveBeenCalledTimes(1);
     expect(secondChanged).not.toHaveBeenCalled();
     first.dispose();
-    retired.setMaterial(material.pbr({ color: "#000000" }));
+    expect(() => retired.setMaterial(material.pbr({ color: "#000000" }))).toThrow(/RUNTIME_NODE_RETIRED/);
     first.onChange(firstChanged)();
     expect(firstChanged).toHaveBeenCalledTimes(1);
     second.require("box").setMaterial(material.pbr({ color: "#000000" }));
@@ -273,7 +273,7 @@ describe("runtime scene change notifications", () => {
     expect(materialChanged).not.toHaveBeenCalled();
     registry.dispose();
     expect(registry.atmosphereNodeState(named)).toBeUndefined();
-    innerHandle.setVisible(false);
+    expect(() => innerHandle.setVisible(false)).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(changed).toHaveBeenCalledTimes(5);
   });
 
@@ -323,17 +323,17 @@ describe("runtime scene change notifications", () => {
     expect(events).toEqual([["box", "added"], ["box", "added"]]);
     release(); release();
     registry.remove("added");
-    added.visible = false;
+    expect(() => { added.visible = false; }).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(events).toEqual([["box", "added"], ["box", "added"], ["box"]]);
     registry.reset(snapshot("next"));
-    old.setPosition(4, 0, 0);
+    expect(() => old.setPosition(4, 0, 0)).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(events).toEqual([["box", "added"], ["box", "added"], ["box"], ["next"]]);
     otherRelease();
     registry.require("next").setVisible(false);
     expect(events).toHaveLength(4);
     registry.dispose();
     registry.onSceneChange(listener)();
-    old.visible = true;
+    expect(() => { old.visible = true; }).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(events).toHaveLength(4);
   });
 
@@ -375,7 +375,7 @@ describe("runtime scene change notifications", () => {
     registry.remove("fog");
     expect(runtimeNodeHandleForSceneNode(registry, group)).toBeUndefined();
     const count = events.length;
-    groupHandle.setVisible(false);
+    expect(() => groupHandle.setVisible(false)).toThrow(/RUNTIME_NODE_RETIRED/);
     expect(events).toHaveLength(count);
     registry.dispose();
   });
