@@ -662,9 +662,9 @@ function vector(value: AuraCurveVector): Vec3 {
  * picks a position along the curve, from `t = 0` at the low end of `range` to `t = 1` at the high end, and
  * its other two coordinates are carried sideways in a frame built from the curve direction and `up`. Curve
  * parameters are clamped to [0,1], so vertices outside `range` land in the cross-section at the nearer curve
- * end. Give the mesh enough segments along its length to bend smoothly; normals are rotated with the frame,
- * which is approximate on tight bends. Throws when the mesh has no length on `axis` or the curve direction is
- * zero at a vertex.
+ * end. Give the mesh enough segments along its length to bend smoothly. Authored tangent frames follow
+ * the local deformation, including longitudinal scaling. Without tangents, normals rotate with the curve
+ * frame. Throws when the mesh has no length on `axis` or the curve direction is zero at a vertex.
  *
  * @example
  * import { geometry, material } from "@aura3d/engine";
@@ -698,8 +698,9 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) throw new Error("Curve deformation needs a finite non-zero input range.");
   const up = vector(options.up ?? [0, 1, 0]);
   if (Math.hypot(...up) === 0) throw new Error("Curve deformation up vector must be nonzero.");
-  const map = (p: Vec3): { p: Vec3; normal: Vec3; binormal: Vec3; tangent: Vec3 } => {
-    const t = Math.max(0, Math.min(1, (p[axisIndex] - min) / (max - min)));
+  const parameter = (p: Vec3): number => (p[axisIndex] - min) / (max - min);
+  const clampParameter = (t: number): number => Math.max(0, Math.min(1, t));
+  const mapAt = (p: Vec3, t: number): { p: Vec3; normal: Vec3; binormal: Vec3; tangent: Vec3 } => {
     const origin = vector(options.curve.getPoint(t));
     const tangent = unit(options.curve.getTangent ? vector(options.curve.getTangent(t)) : sub(vector(options.curve.getPoint(Math.min(1, t + 1e-4))), vector(options.curve.getPoint(Math.max(0, t - 1e-4)))));
     if (Math.hypot(...tangent) === 0) throw new Error("Curve has a zero tangent at a sampled vertex.");
@@ -715,8 +716,18 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
     const b = axis === "z" ? p[1] : p[2];
     return { p: [origin[0] + first[0] * a + second[0] * b, origin[1] + first[1] * a + second[1] * b, origin[2] + first[2] * a + second[2] * b], normal: first, binormal: second, tangent };
   };
+  const map = (p: Vec3) => mapAt(p, clampParameter(parameter(p)));
   const bases = Array.from({ length: mesh.vertexCount }, (_, i): Vec3 => [position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!]);
   const mapped = bases.map(map);
+  const hasTangents = mesh.streams.some(({ kind }) => kind === "tangent");
+  const longitudinal = hasTangents ? bases.map((base): Vec3 => {
+    const t = parameter(base);
+    if (t < 0 || t > 1) return [0, 0, 0];
+    const lower = clampParameter(t - 1e-4);
+    const upper = clampParameter(t + 1e-4);
+    const distance = (upper - lower) * (max - min);
+    return sub(mapAt(base, upper).p, mapAt(base, lower).p).map((component) => component / distance) as Vec3;
+  }) : undefined;
   for (let i = 0; i < mesh.vertexCount; i += 1) position.splice(i * 3, 3, ...mapped[i]!.p);
   for (const stream of mesh.streams.filter((s) => s.kind === "normal" || s.kind === "tangent")) {
     for (let i = 0; i < mesh.vertexCount; i += 1) {
@@ -726,10 +737,30 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
       const b = axis === "z" ? direction[1] : direction[2];
       const along = direction[axisIndex];
       const frame = mapped[i]!;
-      const transformed = unit([0, 1, 2].map((c) => frame.normal[c]! * a + frame.binormal[c]! * b + frame.tangent[c]! * along) as Vec3);
+      const stretch = longitudinal?.[i];
+      let first = frame.normal, second = frame.binormal, third = frame.tangent;
+      let normalSign = 1;
+      if (stretch) {
+        const orientation = dot(stretch, frame.tangent);
+        if (stream.kind === "tangent") {
+          third = stretch;
+          if (orientation === 0) {
+            stream.values.splice(offset, 3, 0, 0, 0);
+            continue;
+          }
+          if (orientation < 0) stream.values[offset + 3]! *= -1;
+        } else if (orientation !== 0) {
+          // Inverse-transpose of the position differential, up to a positive scale.
+          normalSign = Math.sign(dot(cross(first, second), stretch));
+          [first, second, third] = [cross(second, stretch), cross(stretch, first), cross(first, second)];
+        }
+      }
+      const transformed = unit([0, 1, 2].map((c) => normalSign * (first[c]! * a + second[c]! * b + third[c]! * along)) as Vec3);
       stream.values.splice(offset, 3, ...transformed);
     }
-    if (stream.kind === "normal") mesh.diagnostics.push({ code: "normals-approximated", message: "Normals follow the local curve frame; curvature and longitudinal scaling are not included in the normal transform." });
+    if (stream.kind === "normal") mesh.diagnostics.push({ code: "normals-approximated", message: hasTangents
+      ? "Normals follow the sampled deformation differential where it is invertible."
+      : "Normals follow the local curve frame; curvature and longitudinal scaling are not included in the normal transform." });
   }
   for (const morph of mesh.streams.filter((s) => s.kind === "morph")) {
     for (let i = 0; i < mesh.vertexCount; i += 1) {

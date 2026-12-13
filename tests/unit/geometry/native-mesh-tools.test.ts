@@ -151,6 +151,28 @@ describe("native mesh modifiers", () => {
     expect(createMeshSurfaceSampler(input, { weightAttribute: "weight" }).sample().attributes.weight![0]).toBeGreaterThan(0);
   });
 
+  it("transforms authored tangent frames by the curve's longitudinal stretch", () => {
+    const input: AuraCustomGeometrySpec = {
+      kind: "aura-custom-geometry",
+      positions: [0, 0, 0, 0, 0, 1, 1, 1, 0],
+      normals: Array.from({ length: 3 }, () => [1, 1, -2]).flat(),
+      tangents: Array.from({ length: 3 }, () => [1, 1, 1, -1]).flat(),
+      indices: [0, 1, 2]
+    };
+    const { geometry } = deformAuraMeshAlongCurve(input, {
+      curve: { getPoint: (t) => [0, 0, 3 * t], getTangent: () => [0, 0, 1] }
+    });
+    for (let i = 0; i < 3; i++) {
+      expect(geometry.tangents![i * 4]).toBeCloseTo(1 / Math.sqrt(11));
+      expect(geometry.tangents![i * 4 + 1]).toBeCloseTo(1 / Math.sqrt(11));
+      expect(geometry.tangents![i * 4 + 2]).toBeCloseTo(3 / Math.sqrt(11));
+      expect(geometry.tangents![i * 4 + 3]).toBe(-1);
+    }
+    expect(geometry.normals![0]).toBeCloseTo(3 / Math.sqrt(22));
+    expect(geometry.normals![1]).toBeCloseTo(3 / Math.sqrt(22));
+    expect(geometry.normals![2]).toBeCloseTo(-2 / Math.sqrt(22));
+  });
+
   it("deforms positions and relative morphs along a curve, and rejects a zero-length domain", () => {
     const input: AuraCustomGeometrySpec = { kind: "aura-custom-geometry", positions: [-0.2, 0, 0, 0.2, 0, 0, 0, 0, 1], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2], morphTargets: [{ positions: [0, 0, 0.1, 0, 0, 0.1, 0, 0, 0] }] };
     const result = deformAuraMeshAlongCurve(input, { axis: "z", morphMode: "relative", curve: { getPoint: (t) => [2 * t, 0, 0], getTangent: () => [1, 0, 0] } });
