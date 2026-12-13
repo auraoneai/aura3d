@@ -11,6 +11,7 @@ import { DirectionalLight, identityMat4, PerspectiveCamera } from "@aura3d/scene
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { PBRMaterial } from "../../../packages/rendering/src/PBRMaterial";
+import type { RenderShaderProgram, ShaderSources } from "../../../packages/rendering/src/RenderDevice";
 import { rendererProgramCache } from "../../../packages/rendering/src/renderer/qrSubFlags";
 
 const FLAGS = resolveQrFlags({ options: { A3D_QR_CORE: true, A3D_QR_LIGHTING: true } });
@@ -90,5 +91,32 @@ describe("generated program warm", () => {
       expect.objectContaining({ dir: 1, point: 1 }),
       expect.objectContaining({ dir: 1, point: 2 })
     ]));
+  }));
+
+  it("times out on a slow shader without losing the program when the compile finishes", () => withRenderer(async (renderer) => {
+    const finishCompiles: (() => void)[] = [];
+    Object.assign(renderer.device, {
+      probe: { parallelShaderCompile: true },
+      compileAsync(sources: ShaderSources) {
+        return new Promise<RenderShaderProgram>((resolve) => {
+          finishCompiles.push(() => resolve(renderer.device.createShaderProgram(sources)));
+        });
+      }
+    });
+    const source = scene();
+    const viewCamera = camera();
+    await expect(renderer.precompile(source as never, viewCamera, { timeoutMs: 0 }))
+      .rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT_INVALID" });
+    expect(finishCompiles).toHaveLength(0);
+    await expect(renderer.precompile(source as never, viewCamera, { timeoutMs: 10 }))
+      .rejects.toMatchObject({ code: "PRECOMPILE_TIMEOUT" });
+    const firstRequests = finishCompiles.length;
+    expect(firstRequests).toBeGreaterThan(0);
+    const retry = renderer.precompile(source as never, viewCamera);
+    for (const finish of finishCompiles) finish();
+    await retry;
+    expect(finishCompiles).toHaveLength(firstRequests);
+    const cache = rendererProgramCache(renderer.device, FLAGS);
+    expect(cache.stats()).toMatchObject({ compiled: firstRequests, pending: 0, failed: 0 });
   }));
 });

@@ -741,6 +741,8 @@ export interface RendererInput {
 export interface RendererPrecompileOptions {
   /** Stop waiting and prevent further native warmup work; already issued GPU compilation cannot be cancelled. */
   readonly signal?: AbortSignal;
+  /** Optional time limit in milliseconds for this precompile request. */
+  readonly timeoutMs?: number;
   /** Total light counts by kind for additional generated forward variants, with the mounted scene's shadow and effect settings. */
   readonly anticipatedDirectLights?: readonly Readonly<Partial<Record<CollectedLight["kind"], number>>>[];
   /** Limit distinct generated program keys per view when warming anticipated lights. Defaults to 128. */
@@ -1464,11 +1466,18 @@ export class Renderer {
     if (maxVariants !== undefined && (!Number.isSafeInteger(maxVariants) || maxVariants < 1)) {
       throw new RenderDeviceError("The precompile variant budget must be a positive integer", "PRECOMPILE_VARIANT_BUDGET_INVALID");
     }
+    const { timeoutMs } = options;
+    if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647)) {
+      throw new RenderDeviceError("The precompile timeout must be a positive timer interval in milliseconds", "PRECOMPILE_TIMEOUT_INVALID");
+    }
     const controller = new AbortController();
     const abort = (): void => controller.abort(options.signal?.reason);
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted) abort();
     this.precompileControllers.add(controller);
+    const timeout = timeoutMs === undefined ? undefined : setTimeout(() => {
+      controller.abort(new RenderDeviceError(`Renderer precompile exceeded ${timeoutMs} ms`, "PRECOMPILE_TIMEOUT", { timeoutMs }));
+    }, timeoutMs);
     let operation: Prd07RendererOperation | undefined;
     let restoreFlags: (() => void) | undefined;
     try {
@@ -1477,6 +1486,7 @@ export class Renderer {
       restoreFlags = this.bindPrd07OperationFlags(operation, true, true);
       return await this.precompileWithPrd07Operation(sourceOrInput, camera, operation, controller.signal, { anticipated, maxVariants });
     } finally {
+      if (timeout !== undefined) clearTimeout(timeout);
       options.signal?.removeEventListener("abort", abort);
       this.precompileControllers.delete(controller);
       restoreFlags?.();

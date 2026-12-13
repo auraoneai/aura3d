@@ -339,6 +339,10 @@ and effect settings. The budget counts distinct generated program keys per
 view and defaults to 128 when anticipated lights are supplied. Exceeding it
 raises `PRECOMPILE_VARIANT_BUDGET_EXCEEDED` before compiling that view.
 
+Set `timeoutMs` to bound how long the call waits for asynchronous warmup.
+Expiry rejects with `PRECOMPILE_TIMEOUT`. A shader compile already issued
+to the GPU can finish later and a subsequent call can reuse the program.
+
 ### Animation — SA-01/02/03/04/05/06, SM-03 (lane L8 — LIVE)
 
 ```ts
