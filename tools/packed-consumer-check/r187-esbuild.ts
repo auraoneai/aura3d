@@ -15,6 +15,7 @@ const ENGINE = "@aura3d/engine";
 const ESBUILD = "0.25.11";
 const HISTORICAL = ["glass", "snap", "paired", "omit"] as const;
 const OPTIONAL_PACKAGE = /(?:^|\/)(?:@aura3d\/navigation-recast|recast-navigation|@recast-navigation\/[^/]+|@aura3d\/physics-rapier|@dimforge\/rapier3d-compat)(?:\/|$)/u;
+const PACKED_OPTIONAL_ADAPTER = /(?:^|\/)node_modules\/@aura3d\/engine\/dist\/(?:navigation-recast|physics-rapier)\//u;
 const NODE_POLYFILL = /^(?:node-stdlib-browser|node-libs-browser|@jspm\/core|.*node-polyfills.*)$/u;
 const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
@@ -30,7 +31,8 @@ export function historicalEsbuildEntries(listing: string): Record<string, string
 export function esbuildDependencyReport(metafile: Metafile) {
   const moduleEdges = Object.entries(metafile.inputs).flatMap(([importer, input]) =>
     input.imports.flatMap(edge =>
-      [edge.original, edge.path].some(name => name && (isBuiltin(name) || OPTIONAL_PACKAGE.test(name)))
+      PACKED_OPTIONAL_ADAPTER.test(edge.path.replaceAll("\\", "/"))
+        || [edge.original, edge.path].some(name => name && (isBuiltin(name) || OPTIONAL_PACKAGE.test(name)))
         ? [{ importer, ...edge }]
         : []));
   const outputExternals = Object.entries(metafile.outputs).flatMap(([output, file]) =>
