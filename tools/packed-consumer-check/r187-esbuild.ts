@@ -16,6 +16,7 @@ const ESBUILD = "0.25.11";
 const HISTORICAL = ["glass", "snap", "paired", "omit"] as const;
 const OPTIONAL_PACKAGE = /(?:^|\/)(?:@aura3d\/navigation-recast|recast-navigation|@recast-navigation\/[^/]+|@aura3d\/physics-rapier|@dimforge\/rapier3d-compat)(?:\/|$)/u;
 const PACKED_OPTIONAL_ADAPTER = /(?:^|\/)node_modules\/@aura3d\/engine\/dist\/(?:navigation-recast|physics-rapier)\//u;
+const OPTIONAL_PEER_IMPORT = /^(?:@dimforge\/rapier3d-compat|recast-navigation(?:\/generators)?)$/u;
 const NODE_POLYFILL = /^(?:node-stdlib-browser|node-libs-browser|@jspm\/core|.*node-polyfills.*)$/u;
 const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
@@ -44,6 +45,26 @@ export function esbuildDependencyReport(metafile: Metafile) {
   return { moduleEdges, outputExternals, retainedOptionalPackages, retainedNodePolyfills, engineSubtrees };
 }
 
+/** Static output closure of the cube, including shared chunks. Browser receipts
+ * separately measure dynamic imports that the app actually invokes at startup. */
+export function stockCubeStartup(metafile: Metafile, entry: string) {
+  const queue = Object.keys(metafile.outputs).filter(output => metafile.outputs[output]?.entryPoint === entry);
+  if (queue.length !== 1) throw new Error(`Expected one stock esbuild output for ${entry}`);
+  const startup: Metafile = { inputs: {}, outputs: {} };
+  while (queue.length) {
+    const path = queue.pop()!;
+    if (startup.outputs[path]) continue;
+    const output = metafile.outputs[path];
+    if (!output) throw new Error(`Missing esbuild output ${path}`);
+    startup.outputs[path] = output;
+    for (const edge of output.imports) {
+      if (!edge.external && edge.kind !== "dynamic-import") queue.push(edge.path);
+    }
+  }
+  const { retainedOptionalPackages, retainedNodePolyfills, engineSubtrees } = esbuildDependencyReport(startup);
+  return { outputs: Object.keys(startup.outputs).sort(), retainedOptionalPackages, retainedNodePolyfills, engineSubtrees };
+}
+
 function run(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) {
   const result = spawnSync(command, args, { cwd, env, encoding: "utf8", timeout: 300_000, maxBuffer: 8 * 1024 * 1024 });
   return {
@@ -57,22 +78,26 @@ function bundle(project: string, name: string, source: string, historical: boole
   const cwd = join(project, name);
   mkdirSync(cwd);
   writeFileSync(join(cwd, `${name}.mjs`), source);
-  const args = [`${name}.mjs`, "--bundle", "--format=esm", "--outfile=bundle.js", "--minify", "--loader:.wasm=file", "--metafile=graph.json"];
-  if (historical) args.push("--external:recast-navigation", "--external:node:*", "--external:@dimforge/rapier3d-compat");
+  const entry = `${name}.mjs`;
+  const args = [entry, "--bundle", "--format=esm", "--minify", "--loader:.wasm=file", "--metafile=graph.json"];
+  if (historical) args.push("--outfile=bundle.js", "--external:recast-navigation", "--external:node:*", "--external:@dimforge/rapier3d-compat");
+  else args.push("--splitting", "--outdir=dist");
   const build = run(join(project, "node_modules/.bin/esbuild"), args, cwd, env);
   const input = { args, sourceSha256: sha256(source) };
   if (!build.ok) return { ...input, status: "fail", diagnostic: build.stderr };
   const graph = JSON.parse(readFileSync(join(cwd, "graph.json"), "utf8")) as Metafile;
   assertIsolatedInputs(project, Object.keys(graph.inputs).map(path => resolve(cwd, path)));
   const dependencies = esbuildDependencyReport(graph);
+  const startup = historical ? undefined : stockCubeStartup(graph, entry);
   const outputs = Object.keys(graph.outputs).map(file => {
     const bytes = readFileSync(join(cwd, file));
     return { file, bytes: bytes.length, gzipBytes: gzipSync(bytes, { level: 9 }).length, sha256: sha256(bytes) };
   });
-  const stockBuildClean = dependencies.outputExternals.length === 0 && dependencies.retainedOptionalPackages.length === 0 &&
-    dependencies.retainedNodePolyfills.length === 0 && !dependencies.engineSubtrees["navigation-recast"] &&
-    !dependencies.engineSubtrees["physics-rapier"];
-  return { ...input, status: historical || stockBuildClean ? "pass" : "fail", dependencies, outputs, diagnostic: build.stderr };
+  const allowedExternals = dependencies.outputExternals.every(edge => edge.kind === "dynamic-import" && OPTIONAL_PEER_IMPORT.test(edge.path));
+  const stockBuildClean = startup && allowedExternals && startup.retainedOptionalPackages.length === 0 &&
+    dependencies.retainedNodePolyfills.length === 0 && !startup.engineSubtrees["navigation-recast"] &&
+    !startup.engineSubtrees["physics-rapier"];
+  return { ...input, status: historical || stockBuildClean ? "pass" : "fail", dependencies, startup, outputs, diagnostic: build.stderr };
 }
 
 export function checkR187Esbuild(root: string, planPath: string): void {

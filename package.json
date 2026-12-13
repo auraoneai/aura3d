@@ -191,6 +191,13 @@
     "./media-node": "./dist/engine/agent-api/media-node.js"
   },
   "imports": {
+    "#aura3d/legacy-physics-access": {
+      "aura3d-physics-on-demand": "./dist/engine/public/legacy-physics-access.js",
+      "aura3d-no-tla": "./dist/engine/public/legacy-physics-access.js",
+      "aura3d-physics-eager": "./dist/engine/public/legacy-physics-access.js",
+      "browser": "./dist/engine/public/browser-physics-access.js",
+      "default": "./dist/engine/public/legacy-physics-access.js"
+    },
     "#aura3d/rapier-init": {
       "aura3d-physics-on-demand": "./dist/physics-rapier/rapierInit.ondemand.js",
       "aura3d-no-tla": "./dist/physics-rapier/rapierInit.lazy.js",

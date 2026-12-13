@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Metafile } from "esbuild";
-import { esbuildDependencyReport, historicalEsbuildEntries } from "../../../tools/packed-consumer-check/r187-esbuild";
+import { esbuildDependencyReport, historicalEsbuildEntries, stockCubeStartup } from "../../../tools/packed-consumer-check/r187-esbuild";
 
 describe("r187 esbuild clean consumer", () => {
   it("replays the four documented browser entries and rejects ambiguous listings", () => {
@@ -44,5 +44,34 @@ describe("r187 esbuild clean consumer", () => {
       retainedNodePolyfills: ["node-stdlib-browser"],
       engineSubtrees: { "navigation-recast": 5 }
     });
+  });
+
+  it("counts static shared chunks and keeps deferred adapter chunks out of the startup closure", () => {
+    const recast = "node_modules/@aura3d/engine/dist/navigation-recast/index.js";
+    const rapier = "node_modules/@aura3d/engine/dist/physics-rapier/runtime.js";
+    const graph: Metafile = {
+      inputs: {},
+      outputs: {
+        "dist/cube.js": {
+          entryPoint: "cube.mjs", bytes: 10, exports: [], inputs: {},
+          imports: [
+            { kind: "dynamic-import", path: "dist/recast.js" },
+            { kind: "import-statement", path: "dist/shared.js" }
+          ]
+        },
+        "dist/recast.js": {
+          entryPoint: recast, bytes: 20, exports: [], imports: [], inputs: { [recast]: { bytesInOutput: 20 } }
+        },
+        "dist/shared.js": {
+          bytes: 30, exports: [], imports: [], inputs: { [rapier]: { bytesInOutput: 30 } }
+        }
+      }
+    };
+    expect(esbuildDependencyReport(graph).engineSubtrees).toEqual({ "navigation-recast": 20, "physics-rapier": 30 });
+    expect(stockCubeStartup(graph, "cube.mjs")).toMatchObject({
+      outputs: ["dist/cube.js", "dist/shared.js"],
+      engineSubtrees: { "physics-rapier": 30 }
+    });
+    expect(() => stockCubeStartup(graph, "missing.mjs")).toThrow("Expected one stock esbuild output");
   });
 });

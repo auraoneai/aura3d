@@ -14,6 +14,7 @@ import "../lanes/index.js";
 // consumers): `instances.mesh` throws "instancedMesh module was not loaded" without the first one.
 import "../agent-api/nodes/instancedMesh.js";
 import "../agent-api/nodes/batched.js";
+export { preloadPhysics } from "../agent-api/index.js";
 
 // ── Live surface (§6.6 keep-set) ────────────────────────────────────────
 export type { AuraComputeIndirectDispatchInput } from "../agent-api/nodes/compute.js";

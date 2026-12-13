@@ -246,7 +246,9 @@ describe("aura3d({ physics }) resolveId / load hooks", () => {
     const context = pluginContext({}, [], source);
     expect(await resolveWith(plugin, context, "./rapierInit.js", path.resolve("packages/physics-rapier/src/runtime.ts")))
       .toBe(path.resolve("packages/physics-rapier/src/rapierInit.ondemand.ts"));
-    expect(auraPhysicsPlugin().config({})).toBeNull();
+    expect(auraPhysicsPlugin().config({})).toEqual({
+      resolve: { conditions: ["aura3d-physics-eager", "module", "browser", "development|production"] }
+    });
   });
 
   it("rejects an unknown mode", () => {

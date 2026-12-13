@@ -1,6 +1,5 @@
 /**
- * Staged provider for an isolated engine entry. This module is intentionally
- * not connected to the 4.x root, whose synchronous first use remains intact.
+ * Readiness provider shared by the isolated entry and the packed browser root.
  */
 import type { LegacyPhysicsWorldAccess, PhysicsWorldConstructor, PhysicsWorldProvider } from "./PhysicsWorldAccess.js";
 

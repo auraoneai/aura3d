@@ -6,11 +6,20 @@ import { createPhysicsWithAccess, createRuntimeScenePhysicsWithAccess, type Aura
 
 export * from "./physics-core.js";
 
+/** Initialize the optional solver before using synchronous physics APIs in a browser build. */
+export function preloadPhysics(): Promise<void> {
+  return legacyPhysicsWorldAccess.preload();
+}
+
 // Preserve the original 4.x async loader and its initialization/error behavior.
 // Isolated entries instead use their own access.preload() implementation.
 const legacyNamespaceAccess: PhysicsWorldAccess = {
   requireReady: () => legacyPhysicsWorldAccess.requireReady(),
   async preload() {
+    if (legacyPhysicsWorldAccess.loadMode === "on-demand") {
+      await legacyPhysicsWorldAccess.preload();
+      return;
+    }
     const { ensurePhysics } = await import("@aura3d/physics/world");
     await ensurePhysics();
   }

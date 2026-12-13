@@ -307,6 +307,9 @@ function rewriteSpecifier(file: string, distRoot: string, specifier: string, rew
     // emitted mirror: `dist/<pkg>/...` for the root bundle pass,
     // `packages/<pkg>/dist/...` for the local package-dist pass.
     const resolved = join(dirname(file), specifier);
+    if (rewriteWorkspacePackages && file.endsWith(".js") && resolved === join(distRoot, "engine", "public", "legacy-physics-access.js")) {
+      return "#aura3d/legacy-physics-access";
+    }
     const crossMatch = /(?:^|\/)([a-z0-9-]+)\/src\/(.+)$/i.exec(resolved);
     // Only when the specifier leaves the file's own package: for the root pass
     // that's `dist/<pkg>/`; for the local pass, `packages/<pkg>/dist`.
