@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `0185eae8be2d6828b2326d8fef658253a51d1506` (batch 14).
+Measured Aura3D commit: `273850132e2295b05678b035b52fe8a649f4f44b` (batch 15).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `0185eae8be2d6828b2326d8fef658253a51d1506` (batch 14).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 177 (+77) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 181 (+81) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 149 | 2,053 (+1,953) | 268 (+248) | 0 |
+| Occurrences in the 100 port reports | 149 | 2,058 (+1,958) | 267 (+247) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -89,8 +89,8 @@ message. Each retained other blockers, notably `three/tsl`.
 | Scope | Highest-frequency sites in the current evaluation, in descending order |
 | --- | --- |
 | Approximate | renderer.setSize 198; Mesh 169; Scene 103; PerspectiveCamera 98; renderer.setPixelRatio 95; renderer.setAnimationLoop 89; WebGLRenderer 83; renderer.render 83; OrbitControls import 49 / constructor 49; PlaneGeometry 44; DirectionalLight 43; MeshBasicMaterial 41; MeshPhongMaterial 38 |
-| None | stats.js add-on 38; lil-gui add-on 34; three/tsl 17; Inspector add-on 16; Timer 14; DRACOLoader add-on 9; RenderPipeline 7; FontLoader import 5 / constructor 5; TextGeometry import 5; InstancedBufferAttribute 5; UltraHDRLoader add-on 5; XRControllerModelFactory add-on 5 |
-| Surviving Three.js package imports | stats.js add-on 38; lil-gui add-on 34; three/tsl 17; Inspector 16; DRACOLoader 9; FontLoader 5; TextGeometry 5; UltraHDRLoader 5; XRControllerModelFactory 5; VRButton 4 |
+| None | stats.js add-on 38; lil-gui add-on 33; three/tsl 17; Inspector add-on 16; Timer 14; DRACOLoader add-on 9; RenderPipeline 7; FontLoader import 5 / constructor 5; TextGeometry import 5; InstancedBufferAttribute 5; UltraHDRLoader add-on 5; XRControllerModelFactory add-on 5 |
+| Surviving Three.js package imports | stats.js add-on 38; lil-gui add-on 33; three/tsl 17; Inspector 16; DRACOLoader 9; FontLoader 5; TextGeometry 5; UltraHDRLoader 5; XRControllerModelFactory 5; VRButton 4 |
 
 ### Batch 2: typeface loading
 
@@ -206,7 +206,15 @@ app lifecycle migration. M1, bundle and run totals did not change.
 
 ### Batch 14: live video textures
 
+Evaluated `0185eae8be2d6828b2326d8fef658253a51d1506`.
+
 `webgl_materials_video` uses `texture.video` and retains the explicit
 sRGB color-space assignment. Its unresolved names drop from seven to five;
 the renderer, mesh, and composer still need a port. Recording the native
 route adds one approximate row to M1. Bundle and run totals did not change.
+
+### Batch 15: initially collapsed tuning panels
+
+`webgl_postprocessing_dof` no longer imports lil-gui. The native sliders
+start closed and reopen with the backtick key. The stats.js import still
+blocks the bundle; M1, bundle and run totals did not change.
