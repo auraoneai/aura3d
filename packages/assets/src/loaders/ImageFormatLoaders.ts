@@ -20,7 +20,7 @@ export interface NativeImageAsset {
   readonly width: number;
   readonly height: number;
   readonly colorSpace: "srgb" | "linear";
-  /** Mips in order for 2D images; PVR cubemap levels are grouped by mip, then by face. */
+  /** Mips in order for 2D images; cubemap levels are grouped by mip, then by face. */
   readonly levels: readonly NativeImageLevel[];
   readonly metadata: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
@@ -150,7 +150,12 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   if (d.getUint32(0, true) !== 0x20534444 || d.getUint32(4, true) !== 124 || d.getUint32(76, true) !== 32) throw new NativeImageError("malformed", "Invalid DDS header");
   const width = d.getUint32(16, true), height = d.getUint32(12, true), count = d.getUint32(28, true) || 1;
   checkSize(width, height, lim); checkMips(width, height, count, lim);
-  if (d.getUint32(112, true) & 0x0020fe00 || d.getUint32(24, true) > 1) throw new NativeImageError("unsupported", "DDS cubemaps and volume textures are not supported");
+  const caps2 = d.getUint32(112, true);
+  if (caps2 & 0x00200000 || d.getUint32(24, true) > 1) throw new NativeImageError("unsupported", "DDS volume textures are not supported");
+  const cubeFlag = Boolean(caps2 & 0x200);
+  const faceBits = caps2 & 0xfc00;
+  if ((faceBits && !cubeFlag) || (cubeFlag && faceBits !== 0xfc00)) throw new NativeImageError("malformed", "DDS cubemap must declare all six faces");
+  let faces = cubeFlag ? 6 : 1;
   let flags = d.getUint32(80, true), bits = d.getUint32(88, true); const fourcc = d.getUint32(84, true);
   let masks = [d.getUint32(92, true), d.getUint32(96, true), d.getUint32(100, true), d.getUint32(104, true)];
   let offset = 128, compression: NativeBlockFormat | undefined, colorSpace: "linear" | "srgb" = "linear";
@@ -163,7 +168,9 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
     if (code === "DXT2" || code === "DXT4") alphaMode = "premultiplied";
     if (code === "DX10") {
       assertRange(bytes, offset, 20, "DDS DX10 header"); const dxgi = d.getUint32(offset, true), dimension = d.getUint32(offset + 4, true), misc = d.getUint32(offset + 8, true), arraySize = d.getUint32(offset + 12, true);
-      if (dimension !== 3 || misc & 4 || arraySize !== 1) throw new NativeImageError("unsupported", "DDS DX10 arrays, volumes and cubes are unsupported");
+      if (dimension !== 3 || arraySize !== 1) throw new NativeImageError("unsupported", "DDS DX10 arrays and volumes are unsupported");
+      if (cubeFlag && !(misc & 4)) throw new NativeImageError("malformed", "DDS DX10 cubemap flags disagree");
+      faces = misc & 4 ? 6 : 1;
       const alphaValue = d.getUint32(offset + 16, true) & 7;
       if (alphaValue > 4) throw new NativeImageError("unsupported", `DDS DX10 alpha mode ${alphaValue} is unsupported`);
       alphaMode = (["unknown", "straight", "premultiplied", "opaque", "custom"] as const)[alphaValue]!;
@@ -189,6 +196,7 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
   } else if (!(flags & 1)) {
     masks[3] = 0;
   }
+  if (faces === 6 && width !== height) throw new NativeImageError("malformed", "DDS cubemap faces must be square");
   if (!compression && (![8, 16, 24, 32].includes(bits) || (channelModel === "rgb" && (!(flags & 0x40) || !masks[0] || !masks[1] || !masks[2])) || (channelModel === "luminance" && !masks[0]) || (channelModel === "alpha" && !masks[3]))) throw new NativeImageError("unsupported", "Unsupported DDS uncompressed pixel format");
   if (!compression && masks.some((mask, i) => masks.some((other, j) => i !== j && (mask & other) !== 0))) throw new NativeImageError("malformed", "DDS channel masks overlap");
   if (!compression && bits < 32 && masks.some((mask) => (mask >>> bits) !== 0)) throw new NativeImageError("malformed", "DDS channel mask exceeds pixel width");
@@ -210,7 +218,7 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
         const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)), tight = w * bits / 8;
         total += (i === 0 && hasPitch ? declaredPitch : alignment === "dword" ? aligned4(tight) : tight) * h;
       }
-      return total;
+      return total * faces;
     };
     const tightLength = lengthFor("tight"), dwordLength = lengthFor("dword"), remaining = bytes.length - offset;
     if (tightLength !== dwordLength && remaining === dwordLength) {
@@ -220,13 +228,14 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
     else if (tightLength !== dwordLength && remaining === tightLength) rowAlignment = "tight";
     else if (tightLength !== dwordLength && remaining !== tightLength && remaining !== dwordLength && remaining >= Math.min(tightLength, dwordLength)) diagnostics.push(`DDS row alignment is ambiguous; assuming ${rowAlignment} rows`);
   }
-  for (let i = 0; i < count; i++) {
+  for (let face = 0; face < faces; face++) for (let i = 0; i < count; i++) {
     const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)), tightRow = w * bits / 8, row = !compression && i === 0 && hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightRow) : tightRow;
     const size = compression ? blockSize(compression, w, h) : row * h;
-    assertRange(bytes, offset, size, `DDS mip ${i}`);
+    assertRange(bytes, offset, size, `DDS face ${face}, mip ${i}`);
     allocated += compression && options.gpuFormats?.includes(compression) ? size : w * h * 4;
     if (allocated > lim.decoded) throw new NativeImageError("limit", "DDS levels exceed allocation limit");
-    if (compression) levels.push(encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics));
+    let level: NativeImageLevel;
+    if (compression) level = encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics);
     else {
       const data = new Uint8Array(w * h * 4); const bpp = bits / 8;
       for (let p = 0; p < w * h; p++) {
@@ -235,16 +244,17 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
         for (let c = 0; c < 4; c++) data[p * 4 + c] = maskComponent(value, masks[c]!, c === 3 ? 255 : 0);
         if (channelModel === "luminance") data[p * 4 + 1] = data[p * 4 + 2] = data[p * 4]!;
       }
-      levels.push({ width: w, height: h, encoding: "rgba8", data });
+      level = { width: w, height: h, encoding: "rgba8", data };
     }
-    const level = levels[levels.length - 1]!;
     if (alphaMode === "opaque" && level.encoding === "rgba8") {
       const pixels = level.data as Uint8Array;
       for (let p = 3; p < pixels.length; p += 4) pixels[p] = 255;
     }
+    levels[i * faces + face] = level;
     offset += size;
   }
-  return output("dds", width, height, levels, { mipLevels: count, compression: compression ?? null, bitsPerPixel: compression ? null : bits, masks: compression ? null : masks, channelModel, alphaMode, rowAlignment: compression ? null : rowAlignment, pitch: compression ? null : hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightPitch) : tightPitch }, colorSpace, diagnostics);
+  if (faces === 6) diagnostics.push("DDS levels are mip-major, with faces in +X, -X, +Y, -Y, +Z, -Z order; the 2D texture bridge cannot upload them");
+  return output("dds", width, height, levels, { mipLevels: count, faceCount: faces, compression: compression ?? null, bitsPerPixel: compression ? null : bits, masks: compression ? null : masks, channelModel, alphaMode, rowAlignment: compression ? null : rowAlignment, pitch: compression ? null : hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightPitch) : tightPitch }, colorSpace, diagnostics);
 }
 function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): NativeImageAsset {
   assertRange(bytes, 0, 52, "PVR header"); const d = view(bytes);

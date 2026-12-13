@@ -257,8 +257,10 @@ installed-package or rendered-output evidence:
   other input, JavaScript objects, strings and runtime overhead, so there is no
   complete aggregate working-memory budget. The
   root typed-model route and installed-package rendering are not established.
-- DDS, PVR and KTX1 image sources reject the listed unsupported array, cube or
-  volume layouts; PVR targets little-endian v3. TIFF targets classic version
+- DDS and PVR parse single six-face cubemaps as mip-major subresources;
+  the 2D texture bridge does not upload those cubes. PVR accepts little-endian
+  v2 PVRTC1 and v3. DDS, PVR and KTX1 reject unsupported array and volume
+  layouts; KTX1 also rejects cubes. TIFF targets classic version
   42, with bounded channel/compression support and no tiled images. JXL and
   UltraHDR require explicitly supplied decoders; the UltraHDR decoder must
   apply the gain map and return linear float data. These restrictions need

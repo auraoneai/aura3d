@@ -157,6 +157,33 @@ describe("native image format sources", () => {
     expect(premul.metadata.alphaMode).toBe("premultiplied"); expect(premul.diagnostics.join(" ")).toContain("premultiplied");
   });
 
+  it("normalizes six DDS face-major mip chains into 18 ordered cube subresources (592)", async () => {
+    const blocks = Array.from({ length: 18 }, (_, i) => bytes(1 + i, 0, 0, 0, 0, 0, 0, 0));
+    const payload = concat(...blocks);
+    const legacy = dds(payload, { width: 4, height: 4, mips: 3, fourcc: "DXT1" });
+    put32(legacy, 112, 0xfe00);
+    const dx10 = dds(payload, { width: 4, height: 4, mips: 3, dxgi: 71 });
+    put32(dx10, 136, 4);
+    for (const fixture of [legacy, dx10]) {
+      const encoded = await parseImageFormat(fixture, "dds", { gpuFormats: ["bc1"] });
+      const decoded = await parseImageFormat(fixture, "dds");
+      expect(encoded.metadata).toMatchObject({ faceCount: 6, mipLevels: 3 });
+      expect(encoded.levels).toHaveLength(18);
+      expect(decoded.levels).toHaveLength(18);
+      for (let mip = 0; mip < 3; mip++) for (let face = 0; face < 6; face++) {
+        const index = mip * 6 + face;
+        const size = 4 >> mip;
+        expect(encoded.levels[index]).toEqual({ width: size, height: size, encoding: "bc1", data: blocks[face * 3 + mip] });
+        expect(decoded.levels[index]).toMatchObject({ width: size, height: size, encoding: "rgba8" });
+        expect(decoded.levels[index]!.data[2]).toBe(Math.round((1 + face * 3 + mip) * 255 / 31));
+      }
+      await expect(parseImageFormat(fixture.subarray(0, -8), "dds")).rejects.toThrow("DDS face 5, mip 2");
+      await expect(parseImageFormat(fixture, "dds", { maxDecodedBytes: 503 })).rejects.toMatchObject(error("limit"));
+    }
+    put32(legacy, 112, 0x7e00);
+    await expect(parseImageFormat(legacy, "dds")).rejects.toThrow("DDS cubemap must declare all six faces");
+  });
+
   it("decodes PVR channel ordering, 16-bit samples and mip levels", async () => {
     const image = await parseImageFormat(pvr(bytes(3,2,1,4, 30,20,10,40, 9,8,7,6), { width: 2, channels: "bgra", mips: 2, color: 1, flags: 2 }), "pvr");
     expect(image.colorSpace).toBe("srgb"); expect(rgba(image)).toEqual([1,2,3,4, 10,20,30,40]);
