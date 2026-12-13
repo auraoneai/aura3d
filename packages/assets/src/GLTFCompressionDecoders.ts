@@ -6,6 +6,8 @@ import type {
   GLTFMeshoptDecoder
 } from "./GLTFLoader";
 
+const MAX_MESHOPT_VIEW_BYTES = 256 * 1024 * 1024;
+
 /** The part of the `meshoptimizer` package's `MeshoptDecoder` that {@link createMeshoptDecoder} uses. */
 export interface GLTFMeshoptDecoderModule {
   readonly supported?: boolean;
@@ -88,15 +90,17 @@ export function createMeshoptDecoder(module: GLTFMeshoptDecoderModule): GLTFMesh
     const label = `glTF Meshopt bufferView ${descriptor.bufferViewIndex}`;
     if (module.supported === false) throw new Error(`${label}: decoder is unsupported in this environment`);
     if (typeof module.decodeGltfBuffer !== "function") throw new Error(`${label}: decoder module is missing decodeGltfBuffer`);
+    const byteLength = descriptor.count * descriptor.byteStride;
     if (!Number.isSafeInteger(descriptor.count) || descriptor.count < 0 ||
         !Number.isSafeInteger(descriptor.byteStride) || descriptor.byteStride <= 0 ||
-        !Number.isSafeInteger(descriptor.count * descriptor.byteStride)) {
+        !Number.isSafeInteger(byteLength)) {
       throw new Error(`${label}: invalid count or byteStride`);
     }
+    if (byteLength > MAX_MESHOPT_VIEW_BYTES) throw new Error(`${label}: decoded byte length exceeds the 256 MiB limit`);
     try {
       const ready = module.ready;
       if (ready) await ready;
-      const target = new Uint8Array(descriptor.count * descriptor.byteStride);
+      const target = new Uint8Array(byteLength);
       module.decodeGltfBuffer(target, descriptor.count, descriptor.byteStride, source, descriptor.mode, descriptor.filter);
       return target;
     } catch (error) {
