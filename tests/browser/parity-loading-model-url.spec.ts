@@ -77,18 +77,24 @@ interface RenderResult {
 type Declaration =
   | { readonly kind: "unverified-url"; readonly url: string }
   | { readonly kind: "typed"; readonly url: string; readonly sha256: string }
-  | { readonly kind: "inline"; readonly url: string };
+  | { readonly kind: "inline"; readonly url: string }
+  | { readonly kind: "blob"; readonly bytes: string };
 
 /** Mount one model on a 96x96 canvas, step until it draws (or 90 frames pass) and read the pixels back. */
 async function renderModel(page: Page, engineUrl: string, declaration: Declaration): Promise<RenderResult> {
   return await page.evaluate(async ({ engineUrl, declaration }) => {
     const engine = await import(engineUrl);
     const { camera, createAuraApp, defineAuraAssets, defineModelAssets, model, scene } = engine;
+    const blob = declaration.kind === "blob"
+      ? URL.createObjectURL(new Blob([Uint8Array.from(atob(declaration.bytes), byte => byte.charCodeAt(0))], { type: "model/gltf-binary" }))
+      : undefined;
     const ref = declaration.kind === "unverified-url"
       ? model.unverifiedUrl(declaration.url)
-      : declaration.kind === "typed"
-        ? defineModelAssets({ subject: { url: declaration.url, sha256: declaration.sha256 } }, { license: "MIT" }).refs.subject
-        : defineAuraAssets({ subject: { type: "model", format: "glb", url: declaration.url } }).subject;
+      : declaration.kind === "blob"
+        ? model.unverifiedUrl(blob!, { format: "glb", id: "r187-preview" })
+        : declaration.kind === "typed"
+          ? defineModelAssets({ subject: { url: declaration.url, sha256: declaration.sha256 } }, { license: "MIT" }).refs.subject
+          : defineAuraAssets({ subject: { type: "model", format: "glb", url: declaration.url } }).subject;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 96;
     document.body.append(canvas);
@@ -138,6 +144,7 @@ async function renderModel(page: Page, engineUrl: string, declaration: Declarati
       png: canvas.toDataURL("image/png")
     };
     if (app) await app.disposeAsync();
+    if (blob) URL.revokeObjectURL(blob);
     canvas.remove();
     return result;
   }, { engineUrl, declaration });
@@ -189,6 +196,76 @@ test.describe("parity loading: model from a URL", () => {
     expect(result.assets[0]!.provenance!.hash).toBeUndefined();
     expect(result.warnings.join("\n")).toContain("loads through model.unverifiedUrl with no SHA-256 check");
     expect(pageErrors).toEqual([]);
+  });
+
+  test("R187-557 draws an explicit-format blob preview and rejects invalid schemes before fetch", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await page.goto(`${server.origin}${HARNESS}`, { waitUntil: "domcontentloaded" });
+    const engineUrl = `${server.origin}/packages/engine/src/public/index.ts`;
+    const invalid = await page.evaluate(async (url) => {
+      const { model } = await import(url);
+      let requests = 0;
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (...args) => { requests += 1; return originalFetch(...args); };
+      try {
+        model.unverifiedUrl("file:///never-fetch.glb", { format: "glb" });
+        return { requests, message: "" };
+      } catch (error) {
+        return { requests, message: String(error) };
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    }, engineUrl);
+    expect(invalid.requests).toBe(0);
+    expect(invalid.message).toContain("only http(s), blob:, data: and relative URLs");
+    const result = await renderModel(page, engineUrl, { kind: "blob", bytes: fixture.toString("base64") });
+    await testInfo.attach("blob-preview", { body: Buffer.from(result.png.split(",")[1]!, "base64"), contentType: "image/png" });
+    expect(result.ready).toBe("resolved");
+    expect(result.errors).toEqual([]);
+    expect(result.center[0]).toBeGreaterThan(80);
+    expect(result.center[0]).toBeGreaterThan(2 * Math.max(result.center[1]!, result.center[2]!));
+    expect(result.corner.slice(0, 3).every((channel) => channel < 16)).toBe(true);
+    expect(result.redPixels).toBeGreaterThan(600);
+    expect(result.assets).toEqual([expect.objectContaining({
+      url: expect.stringMatching(/^blob:/),
+      provenance: expect.objectContaining({ source: "unsafe-url", unverifiedOptIn: true })
+    })]);
+    expect(result.assets[0]!.provenance!.hash).toBeUndefined();
+  });
+
+  test("R187-590 samples the remaining texture after an idempotent peer release", async ({ page }) => {
+    await page.goto(`${server.origin}${HARNESS}`, { waitUntil: "domcontentloaded" });
+    const receipt = await page.evaluate(async (assetRoot) => {
+      const { AssetManager } = await import(`${assetRoot}/AssetManager.ts`) as typeof import("../../packages/assets/src/AssetManager");
+      const { ImageLoader } = await import(`${assetRoot}/ImageLoader.ts`) as typeof import("../../packages/assets/src/ImageLoader");
+      const { TextureLoader } = await import(`${assetRoot}/TextureLoader.ts`) as typeof import("../../packages/assets/src/TextureLoader");
+      const { TextureLoaderThreeCompat } = await import(`${assetRoot}/loaders/TextureLoader.ts`) as typeof import("../../packages/assets/src/loaders/TextureLoader");
+      const surface = document.createElement("canvas");
+      surface.width = surface.height = 1;
+      const ctx = surface.getContext("2d")!;
+      ctx.fillStyle = "rgb(17, 83, 151)";
+      ctx.fillRect(0, 0, 1, 1);
+      const url = surface.toDataURL();
+      ctx.clearRect(0, 0, 1, 1);
+      const manager = new AssetManager({ credentials: "omit" });
+      manager.register(new ImageLoader());
+      manager.register(new TextureLoader());
+      const loader = new TextureLoaderThreeCompat(manager);
+      let pixel: number[];
+      let shared: boolean;
+      try {
+        const [a, b] = await Promise.all([loader.loadAsync(url), loader.loadAsync(url)]);
+        shared = a.source === b.source;
+        await a.release();
+        await a.release();
+        ctx.drawImage(b.source, 0, 0);
+        pixel = [...ctx.getImageData(0, 0, 1, 1).data];
+      } finally {
+        await loader.dispose();
+      }
+      return { pixel, shared, entries: manager.cache.snapshot().totalEntries };
+    }, `${server.origin}/packages/assets/src`);
+    expect(receipt).toEqual({ pixel: [17, 83, 151, 255], shared: true, entries: 0 });
   });
 
   test("model.unverifiedUrl renders a GLB from another origin", async ({ page }) => {

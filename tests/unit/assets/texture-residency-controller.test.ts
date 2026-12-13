@@ -44,6 +44,7 @@ class DeviceAdapter implements TextureResidencyAdapter<Uint8Array, Native> {
   readonly restoreListeners = new Set<() => void>();
   readonly fences = new Map<Native, ReturnType<typeof deferred<void>>>();
   readonly blockedUploads = new Map<Native, ReturnType<typeof deferred<void>>>();
+  peakBytes = 0;
   generationValue = 1;
   lost = false;
   externalBytes = 0;
@@ -86,6 +87,7 @@ class DeviceAdapter implements TextureResidencyAdapter<Uint8Array, Native> {
     const limit = Math.min(options.maxBytes, ...[...this.limits].map((item) => item.value));
     if (this.usageBytes() + 4 > limit) throw new Error("fallback exceeds budget");
     this.fallbacks.set(source.texture, new Uint8Array(source.fallback));
+    this.peakBytes = Math.max(this.peakBytes, this.usageBytes());
   }
   allocate(source: TextureResidencySource<Uint8Array>, levels: readonly { readonly level: number; readonly value: Uint8Array }[], options: { readonly maxBytes: number; readonly signal: AbortSignal }): Promise<{ allocation: Native; bytes: number }> {
     const bytes = this.estimate(source, levels.length);
@@ -101,6 +103,7 @@ class DeviceAdapter implements TextureResidencyAdapter<Uint8Array, Native> {
     };
     // Reservation is in the authoritative ledger before this method returns.
     this.allocations.add(allocation);
+    this.peakBytes = Math.max(this.peakBytes, this.usageBytes());
     this.uploads.push(allocation);
     if (this.failNextUpload) {
       this.failNextUpload = false;
@@ -260,6 +263,38 @@ describe("device texture residency controller", () => {
     first.release(); second.release();
     controller.dispose();
     await controller.whenSettled();
+  });
+
+  it("alternates distance under a fixed cap and drains both consumer fences on disposal (559)", async () => {
+    const fixture = makeSource();
+    const adapter = new DeviceAdapter();
+    const budget = 24;
+    const controller = new TestController(adapter, { budgetBytes: budget - adapter.fallbackAllowance });
+    const first = controller.acquire(fixture.source, { distanceMeters: 0 });
+    const second = controller.acquire(fixture.source, { distanceMeters: 100 });
+    for (const distance of [0, 100, 0, 100]) {
+      first.updateDemand({ distanceMeters: distance });
+      await controller.whenSettled();
+      const levels = adapter.published.get(fixture.source.texture)?.levels;
+      if (distance === 0) expect(levels).toEqual([1, 2]);
+      else expect(levels).toContain(2);
+    }
+    expect(adapter.peakBytes).toBeLessThanOrEqual(budget);
+    adapter.holdFences = adapter.holdFallbackFences = true;
+    const resident = adapter.published.get(fixture.source.texture)!;
+    const fallback = adapter.fallbacks.get(fixture.source.texture)!;
+    let released = 0;
+    const releases = [first, second].map(lease => lease.whenReleased().then(() => { released += 1; }));
+    controller.dispose();
+    await ticks();
+    expect(released).toBe(0);
+    adapter.completeFence(resident);
+    await ticks();
+    expect(released).toBe(0);
+    adapter.completeFallbackFence(fallback);
+    await Promise.all(releases);
+    expect(released).toBe(2);
+    expect(adapter.usageBytes()).toBe(0);
   });
 
   it("does not make one source's release wait for an unrelated source's fence", async () => {
