@@ -110,10 +110,12 @@ export class Path extends CurvePath<Vector2> {
   }
 
   clone(): this {
-    const copy = new Path();
+    const PathType = this.constructor as new () => this;
+    const copy = new PathType();
     for (const curve of this.curves) copy.add(curve.clone());
     copy.autoClose = this.autoClose;
-    copy.currentPoint = this.currentPoint;
-    return copy as this;
+    copy.currentPoint = this.currentPoint.clone();
+    copy.arcLengthDivisions = this.arcLengthDivisions;
+    return copy;
   }
 }

@@ -861,6 +861,11 @@ How sub-paths are sorted:
 - A hole that is inside no outline is kept as a shape of its own.
 - Sub-paths with fewer than three distinct points, or with no area, are ignored.
 
+For the Three.js r187 fill rules on nested simple outlines, use
+`toShapes({ fillRule: "nonzero" })` or `toShapes({ fillRule: "evenodd" })`. With nonzero fill,
+two concentric outlines drawn in the same direction fill the center. With even-odd fill,
+the inner outline cuts out a hole. Cloning a shape also clones its outline and holes.
+
 Sub-paths can be curved: `quadraticCurveTo`, `bezierCurveTo` and `splineThru` work as on `Path`.
 
 ```ts
