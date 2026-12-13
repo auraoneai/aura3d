@@ -398,7 +398,7 @@ function segmentsForData(data: LineData, mode: "line" | "loop" | "segments", lab
 
 function lineDataFromSpec(spec: AuraCustomGeometrySpec): LineData {
   if (spec.topology !== undefined && spec.topology !== "lines") throw new Error("LINE_GEOMETRY_UNSUPPORTED: line topology must be lines");
-  if (spec.normals || spec.uvs || spec.uv1s || spec.attributes || spec.groups || spec.drawRange || spec.morphTargets) {
+  if (spec.normals || spec.tangents || spec.uvs || spec.uv1s || spec.attributes || spec.groups || spec.drawRange || spec.morphTargets) {
     throw new Error("LINE_GEOMETRY_UNSUPPORTED: line geometry accepts positions, colors and indices only");
   }
   // Color strings use the same parser as authored line colors; numeric arrays

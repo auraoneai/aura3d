@@ -25,6 +25,7 @@ interface OwnedQueryBufferState {
   readonly vertexCount: number;
   positions: Float32Array;
   normals?: Float32Array;
+  tangents?: Float32Array;
   uvs?: Float32Array;
   uv1s?: Float32Array;
   colors?: Float32Array;
@@ -41,6 +42,7 @@ function buildOwnedQueryBufferState(spec: AuraCustomGeometrySpec, baseGeometry: 
   const normalized = normalizeGeometryAttributes(spec);
   const positions = normalized.positions.slice();
   const normals = normalized.normals?.slice();
+  const tangents = normalized.tangents?.slice();
   const uvs = normalized.uvs?.slice();
   const uv1s = normalized.uv1s?.slice();
   const colors = normalized.colors?.slice();
@@ -69,6 +71,7 @@ function buildOwnedQueryBufferState(spec: AuraCustomGeometrySpec, baseGeometry: 
     ...spec,
     positions,
     ...(normals ? { normals } : {}),
+    ...(tangents ? { tangents } : {}),
     ...(uvs ? { uvs } : {}),
     ...(uv1s ? { uv1s } : {}),
     ...(colors ? { colors } : {}),
@@ -81,6 +84,7 @@ function buildOwnedQueryBufferState(spec: AuraCustomGeometrySpec, baseGeometry: 
     vertexCount: normalized.vertexCount,
     positions,
     normals,
+    tangents,
     uvs,
     uv1s,
     colors,
@@ -106,8 +110,9 @@ export function applyOwnedQueryGeometryUpdate(
     runtimeOwnedQueryBuffers.set(handle, state);
   }
   const lineDefaults = node.kind === "line";
-  const aliases: Record<string, "positions" | "normals" | "uvs" | "uv1s" | "colors"> = {
+  const aliases: Record<string, "positions" | "normals" | "tangents" | "uvs" | "uv1s" | "colors"> = {
     position: "positions", positions: "positions", normal: "normals", normals: "normals",
+    tangent: "tangents", tangents: "tangents",
     uv: "uvs", uv0: "uvs", uvs: "uvs", uv1: "uv1s", uv1s: "uv1s", color: "colors", colors: "colors"
   };
   const field = aliases[name];
@@ -124,7 +129,7 @@ export function applyOwnedQueryGeometryUpdate(
       if (!source) throw new Error(`Aura3D geometry has no attribute "${name}".`);
       state[field] = source;
     }
-    const itemSize = field === "uvs" || field === "uv1s" ? 2 : field === "colors" ? 4 : 3;
+    const itemSize = field === "uvs" || field === "uv1s" ? 2 : field === "colors" || field === "tangents" ? 4 : 3;
     if (update.array.length % itemSize || update.offset + update.array.length / itemSize > state.vertexCount) {
       throw new RangeError(`Aura3D attribute "${name}" update exceeds its vertex range or has incomplete items.`);
     }

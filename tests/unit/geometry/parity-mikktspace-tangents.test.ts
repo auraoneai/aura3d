@@ -2,6 +2,9 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { computeAuraMikkTSpaceTangents, type AuraMikkTSpaceModule } from "../../../packages/engine/src/public/geometry-tools";
 import type { AuraCustomGeometrySpec } from "../../../packages/engine/src/agent-api/RootGeometry";
+import { geometry } from "../../../packages/engine/src/agent-api/nodes/geometry";
+import { createProductionPrimitiveGeometry } from "../../../packages/engine/src/agent-api/compiler/primitives";
+import { estimateAuraGeometryMemory, weldAuraGeometry, quantizeAuraGeometry, dequantizeAuraGeometry } from "../../../packages/engine/src/public/geometry-tools";
 
 // three.js r187 parity: BufferGeometryUtils.computeMikkTSpaceTangents. The reference implementation is
 // the standalone MIT-licensed `mikktspace` package (a dev dependency already used by the glTF tangent
@@ -32,6 +35,46 @@ function sphere(rings: number, sectors: number): AuraCustomGeometrySpec {
 }
 
 describe("computeAuraMikkTSpaceTangents", () => {
+  it("keeps an authored frame for each side of a mirrored seam through packing and upload", () => {
+    const mirrored: AuraCustomGeometrySpec = {
+      ...quad,
+      positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0],
+      normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+      uvs: [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0],
+      indices: [0, 1, 2, 3, 4, 5]
+    };
+    const result = computeAuraMikkTSpaceTangents(mirrored, mikk);
+    const spec = geometry.define({ ...result.geometry, tangents: result.tangents });
+    const componentSigns = [0, 1, 2, 3, 4, 5].map((corner) => result.tangents[corner * 4 + 3]);
+    expect(componentSigns).toEqual([-1, -1, -1, 1, 1, 1]);
+    const welded = weldAuraGeometry(spec).geometry;
+    expect(welded.positions).toHaveLength(18);
+    const quantized = quantizeAuraGeometry(welded);
+    expect(quantized.uncompressedFields).toContain("tangents");
+    const restored = dequantizeAuraGeometry(quantized);
+    expect(restored.tangents).toEqual(result.tangents);
+    expect(estimateAuraGeometryMemory(spec).logicalUpload.vertexStrideBytes).toBe(48);
+
+    const compiled = createProductionPrimitiveGeometry(geometry.custom(restored).toJSON());
+    try {
+      const buffer = compiled.vertexBuffer;
+      expect(buffer.format.getAttribute("tangent")).toMatchObject({ shaderName: "a_tangent", shaderLocation: 3, type: "float32", components: 4 });
+      for (let corner = 0; corner < 6; corner += 1) {
+        expect(buffer.getAttribute(corner, "tangent")).toEqual(Array.from(result.tangents.slice(corner * 4, corner * 4 + 4)));
+      }
+    } finally {
+      compiled.dispose();
+    }
+  });
+
+  it("rejects malformed, missing, and unrepresentable tangent components before building geometry", () => {
+    const valid = Array.from({ length: 16 }, () => 1);
+    const missing = valid.slice();
+    delete missing[5];
+    for (const tangents of [valid.slice(1), missing, [...valid.slice(1), Infinity], [...valid.slice(1), Number.MAX_VALUE]]) {
+      expect(() => geometry.define({ ...quad, tangents })).toThrow(/tangents.*finite/i);
+    }
+  });
   it("returns a non-indexed triangle list with one xyzw tangent per corner", () => {
     const { geometry, tangents } = computeAuraMikkTSpaceTangents(quad, mikk);
     expect(geometry.indices ?? []).toHaveLength(0);

@@ -175,6 +175,7 @@ export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGe
 
   record(spec.positions, "positions", "vector");
   if (spec.normals !== undefined) record(spec.normals, "normals", "vector");
+  if (spec.tangents !== undefined) record(spec.tangents, "tangents", "numeric");
   if (spec.uvs !== undefined) record(spec.uvs, "uvs", "vector");
   if (spec.uv1s !== undefined) record(spec.uv1s, "uv1s", "vector");
   if (spec.colors !== undefined) record(spec.colors, "colors", "color");
@@ -259,7 +260,7 @@ export function estimateAuraGeometryMemory(spec: AuraCustomGeometrySpec): AuraGe
   // Match createProductionGeometryFromCustomSpec/customAttributeLayout: the
   // renderer repacks the source, and only normalized 8/16-bit vec2/vec4
   // attributes keep their integer format. Other custom fields become floats.
-  let vertexStrideBytes = 24 + (normalized.uvs ? 8 : 0) + (normalized.uv1s ? 8 : 0) + (normalized.colors ? 16 : 0);
+  let vertexStrideBytes = 24 + (normalized.uvs ? 8 : 0) + (normalized.uv1s ? 8 : 0) + (normalized.colors ? 16 : 0) + (normalized.tangents ? 16 : 0);
   for (const entry of normalized.custom) {
     const source = spec.attributes![entry.name]!;
     const raw = source.data;
@@ -524,6 +525,7 @@ export function remapAuraGeometryVertices(spec: AuraCustomGeometrySpec, newToOld
     ...spec,
     positions,
     normals: normalized.normals ? copyPacked(normalized.normals, 3, newToOld) : undefined,
+    ...(normalized.tangents ? { tangents: copyPacked(normalized.tangents, 4, newToOld) } : {}),
     uvs: normalized.uvs ? copyPacked(normalized.uvs, 2, newToOld) : undefined,
     uv1s: normalized.uv1s ? copyPacked(normalized.uv1s, 2, newToOld) : undefined,
     colors: normalized.colors ? copyPacked(normalized.colors, 4, newToOld) : undefined,
@@ -571,6 +573,7 @@ export function weldAuraGeometry(spec: AuraCustomGeometrySpec, tolerance = 1e-6)
   boundsOf(normalized.positions);
   const extra: { data: ArrayLike<number>; itemSize: number; stride: number; offset: number }[] = [];
   if (normalized.normals) extra.push({ data: normalized.normals, itemSize: 3, stride: 3, offset: 0 });
+  if (normalized.tangents) extra.push({ data: normalized.tangents, itemSize: 4, stride: 4, offset: 0 });
   if (normalized.uvs) extra.push({ data: normalized.uvs, itemSize: 2, stride: 2, offset: 0 });
   if (normalized.uv1s) extra.push({ data: normalized.uv1s, itemSize: 2, stride: 2, offset: 0 });
   if (normalized.colors) extra.push({ data: normalized.colors, itemSize: 4, stride: 4, offset: 0 });

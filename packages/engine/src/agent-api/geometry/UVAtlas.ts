@@ -758,6 +758,7 @@ function remapGeometry(input: UVAtlasGeometry, remap: Uint32Array, indices: numb
     ...input,
     positions: copyVertexData(input.positions, 3, remap, vertexCount) as AuraCustomGeometrySpec["positions"],
     ...(input.normals !== undefined ? { normals: copyVertexData(input.normals, 3, remap, vertexCount) as AuraCustomGeometrySpec["normals"] } : {}),
+    ...(input.tangents !== undefined ? { tangents: copyVertexData(input.tangents, 4, remap, vertexCount) as AuraCustomGeometrySpec["tangents"] } : {}),
     ...(input.uvs !== undefined ? { uvs: copyVertexData(input.uvs, 2, remap, vertexCount) as AuraCustomGeometrySpec["uvs"] } : {}),
     ...(input.uv1s !== undefined ? { uv1s: copyVertexData(input.uv1s, 2, remap, vertexCount) as AuraVec2Attribute } : {}),
     ...(input.colors !== undefined ? { colors: copyColors(input.colors, remap, vertexCount) as AuraCustomGeometrySpec["colors"] } : {}),

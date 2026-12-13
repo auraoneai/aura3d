@@ -3148,6 +3148,7 @@ export type AuraAttributeArray = Float32Array | readonly number[] | readonly Aur
 export interface AuraDynamicGeometrySpec {
   readonly positions: Float32Array | readonly number[] | readonly AuraVec3[];
   readonly normals?: Float32Array | readonly number[] | readonly AuraVec3[];
+  readonly tangents?: AuraCustomGeometrySpec["tangents"];
   readonly uvs?: Float32Array | readonly (readonly [number, number])[];
   readonly uv1s?: AuraVec2Attribute;
   readonly colors?: Float32Array | readonly AuraColor[];

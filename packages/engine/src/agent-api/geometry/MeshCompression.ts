@@ -62,7 +62,7 @@ export interface AuraQuantizedStream {
 
 /** Name of a geometry field that `quantizeAuraGeometry` copies without quantizing. */
 export type AuraGeometryUncompressedField =
-  "colors" | "attributes" | "morphTargets" | "groups" | "drawRange" | "topology" | "bounds" | "dynamic";
+  "colors" | "tangents" | "attributes" | "morphTargets" | "groups" | "drawRange" | "topology" | "bounds" | "dynamic";
 
 /**
  * A geometry whose positions, normals and UVs are stored as 16-bit integers, as produced by
@@ -160,6 +160,7 @@ function copyPassthrough(spec: AuraCustomGeometrySpec): { passthrough: AuraQuant
   };
   const copyArray = <T>(value: T): T => (ArrayBuffer.isView(value) ? (value as unknown as Float32Array).slice() : Array.isArray(value) ? [...value] : value) as T;
   keep("colors", spec.colors === undefined ? undefined : copyArray(spec.colors));
+  keep("tangents", spec.tangents === undefined ? undefined : copyArray(spec.tangents));
   keep("attributes", spec.attributes === undefined ? undefined : Object.fromEntries(Object.entries(spec.attributes).map(([name, attribute]) => [name, { ...attribute, data: copyArray(attribute.data) }])));
   keep("morphTargets", spec.morphTargets?.map((target) => {
     const copy: Record<string, unknown> = { ...target };
@@ -178,7 +179,7 @@ function copyPassthrough(spec: AuraCustomGeometrySpec): { passthrough: AuraQuant
  * Quantize one custom geometry; the source is validated first and never modified. Positions, normals and UVs
  * become 16-bit integers, which halves those streams, and indices narrow to 16 bits when there are at most
  * 65,536 vertices; each stream reports the largest error it introduced in `maxError`. Colours, custom
- * attributes, morph targets, groups, draw range, topology and bounds are copied unchanged and listed in
+ * tangent frames, attributes, morph targets, groups, draw range, topology and bounds are copied unchanged and listed in
  * `uncompressedFields`. Throws a `RangeError` for a bit depth outside 8 to 16, more vertices than
  * `maxVertices`, or a normal component outside -1 to 1.
  *

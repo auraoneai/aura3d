@@ -1591,13 +1591,14 @@ function queryGeometryForUpdate(node: MutableAuraRuntimeSceneNode): AuraCustomGe
   if (node.geometry) return node.geometry;
   const source = createProductionPrimitiveGeometry(node);
   try {
-    const read = (name: "position" | "normal" | "uv" | "color") => {
+    const read = (name: "position" | "normal" | "tangent" | "uv" | "color") => {
       if (!source.vertexBuffer.format.hasAttribute(name)) return undefined;
       return Float32Array.from(Array.from({ length: source.vertexBuffer.vertexCount }, (_, i) => source.vertexBuffer.getAttribute(i, name)).flat());
     };
     return {
       kind: "aura-custom-geometry", positions: read("position")!,
       normals: read("normal"), uvs: read("uv"), colors: read("color"),
+      ...(source.vertexBuffer.format.hasAttribute("tangent") ? { tangents: read("tangent") } : {}),
       indices: source.indexBuffer ? source.indexBuffer.data.slice() : [],
       topology: source.topology
     };

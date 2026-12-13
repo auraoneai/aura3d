@@ -256,8 +256,8 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
   computeBoundingSphere: computeAuraGeometryBoundingSphere,
   /**
    * Per-vertex tangents for a custom geometry, packed as xyzw (w is the handedness sign, -1 where the UVs are
-   * mirrored). Needs `uvs`; normals are computed when the geometry has none. Pass the result to a shader as a named
-   * attribute.
+   * mirrored). Needs `uvs`; normals are computed when the geometry has none. Attach the result as
+   * `tangents` for standard normal mapping, or as a named attribute for a custom shader.
    *
    * @example
    * ```ts
@@ -269,7 +269,7 @@ export const geometry = /* @__PURE__ */ lazyNamespace(() => ({
    *   indices: [0, 1, 2, 0, 2, 3]
    * });
    * const tangents = geometry.computeTangents(quad); // Float32Array: 1, 0, 0, 1 for each vertex
-   * const withTangents = geometry.define({ ...quad, attributes: { tangentFrame: { itemSize: 4, data: tangents } } });
+   * const withTangents = geometry.define({ ...quad, tangents });
    * ```
    */
   computeTangents: (source: AuraCustomGeometrySpec): Float32Array => computeAuraGeometryTangents(source),
@@ -399,6 +399,7 @@ function splitAuraGeometryGroups(
     }
     const positions = new Float32Array(usedCount * 3);
     const normals = normalized.normals ? new Float32Array(usedCount * 3) : undefined;
+    const tangents = normalized.tangents ? new Float32Array(usedCount * 4) : undefined;
     const uvs = normalized.uvs ? new Float32Array(usedCount * 2) : undefined;
     const uv1s = normalized.uv1s ? new Float32Array(usedCount * 2) : undefined;
     const colors = normalized.colors ? new Float32Array(usedCount * 4) : undefined;
@@ -414,6 +415,7 @@ function splitAuraGeometryGroups(
         normals[pDst + 1] = normalized.normals[pSrc + 1]!;
         normals[pDst + 2] = normalized.normals[pSrc + 2]!;
       }
+      if (tangents && normalized.tangents) tangents.set(normalized.tangents.subarray(orig * 4, orig * 4 + 4), v * 4);
       if (uvs && normalized.uvs) {
         const uSrc = orig * 2, uDst = v * 2;
         uvs[uDst] = normalized.uvs[uSrc]!;
@@ -438,6 +440,7 @@ function splitAuraGeometryGroups(
         kind: "aura-custom-geometry" as const,
         positions,
         ...(normals ? { normals } : {}),
+        ...(tangents ? { tangents } : {}),
         ...(uvs ? { uvs } : {}),
         ...(uv1s ? { uv1s } : {}),
         ...(colors ? { colors } : {}),

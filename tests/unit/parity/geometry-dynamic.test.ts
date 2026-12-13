@@ -361,6 +361,33 @@ describe("L2-04 runtime setGeometry/updateAttribute — no realloc on stable ver
     expect(positions.length / 3).toBe(64);
   });
 
+  it("rebuilds for a new tangent stream, then keeps its buffer for whole and partial updates", () => {
+    const { node, positions, uvs, indices } = dynamicNode(8);
+    const registry = createAuraRuntimeNodeRegistry(snap(node));
+    const [entry] = createProductionRuntimePrimitiveEntries([node]);
+    const sync = () => selectProductionPrimitiveResource(
+      entry!, resolveProductionPrimitiveRuntimeState(entry!, registry).node, [0, 0, 10]
+    ).geometry.vertexBuffer;
+    const first = sync();
+    const handle = registry.get("dyn")!;
+    const tangents = Float32Array.from({ length: 32 }, (_, index) => index % 4 === 0 || index % 4 === 3 ? 1 : 0);
+    handle.setGeometry!({ positions, uvs, indices, tangents });
+    const withTangents = sync();
+    expect(withTangents).not.toBe(first);
+    expect(withTangents.getAttribute(1, "tangent")).toEqual([1, 0, 0, 1]);
+
+    const mirrored = tangents.slice();
+    mirrored[7] = -1;
+    handle.setGeometry!({ positions, uvs, indices, tangents: mirrored });
+    expect(sync()).toBe(withTangents);
+    expect(withTangents.getAttribute(1, "tangent")).toEqual([1, 0, 0, -1]);
+
+    handle.updateAttribute!("tangents", { array: Float32Array.of(0, 1, 0, -1), offset: 2 });
+    expect(sync()).toBe(withTangents);
+    expect(withTangents.getAttribute(2, "tangent")).toEqual([0, 1, 0, -1]);
+    expect(mirrored[11]).toBe(1);
+  });
+
   it("updateAttribute writes a partial range into the live vertex buffer", () => {
     const { node, positions, uvs, indices } = dynamicNode(32);
     const registry = createAuraRuntimeNodeRegistry(snap(node));

@@ -267,15 +267,16 @@ const quad = {
 };
 const { geometry, tangents } = computeAuraMikkTSpaceTangents(quad, mikk);
 // 6 corners, tangents.length === 24, every tangent is +X.
-const withTangents = { ...geometry, attributes: { tangentFrame: { itemSize: 4 as const, data: tangents } } };
+const withTangents = { ...geometry, tangents };
 ```
 
 The geometry is converted to a non-indexed triangle list first, because MikkTSpace assigns tangents
 per triangle corner. `negateSign` defaults to `true` (the glTF UV convention), as in three.js.
 
-The result is data. Custom geometry has no built-in tangent stream that the lit materials read, so
-the tangents reach a shader as a named attribute of a `material.custom` shader. A lit material on
-custom geometry still derives its normal-map basis in the shader.
+Attach the returned `tangents` to the expanded geometry to use them with a standard normal-mapped
+material. Each corner has four finite float32 components, with handedness in `w`. Omit `tangents`
+to derive the normal-map basis in the shader. You can also bind the array as a named attribute for
+a `material.custom` shader.
 
 ## Extruded text from a font
 

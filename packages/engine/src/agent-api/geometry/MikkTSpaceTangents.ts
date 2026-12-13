@@ -64,8 +64,8 @@ export interface AuraMikkTSpaceResult {
  *
  * The geometry is converted to a non-indexed triangle list first, because MikkTSpace assigns tangents
  * per triangle corner; the returned `geometry` and `tangents` describe that list. Positions, normals
- * and the first UV set are required. The tangents are data: bind them to a `material.custom` shader as
- * a named vertex attribute, or write them to a file. Custom geometry has no built-in tangent stream.
+ * and the first UV set are required. Attach the tangents to the returned geometry for standard
+ * normal-mapped materials, or use them as a named vertex attribute for a custom shader.
  *
  * @example
  * import { computeAuraMikkTSpaceTangents } from "@aura3d/engine/geometry-tools";
@@ -82,7 +82,7 @@ export interface AuraMikkTSpaceResult {
  * };
  * const { geometry, tangents } = computeAuraMikkTSpaceTangents(quad, mikk);
  * // 6 corners, tangents.length === 24, every tangent is +X.
- * const withTangents = { ...geometry, attributes: { tangentFrame: { itemSize: 4 as const, data: tangents } } };
+ * const withTangents = { ...geometry, tangents };
  */
 export function computeAuraMikkTSpaceTangents(
   spec: AuraCustomGeometrySpec,

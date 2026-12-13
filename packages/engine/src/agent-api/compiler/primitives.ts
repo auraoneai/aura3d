@@ -1327,6 +1327,7 @@ function createProductionGeometryFromCustomSpec(spec: AuraCustomGeometrySpec): G
     { semantic: "normal", components: 3, offset: 12 }
   ];
   let cursor = 24;
+  if (normalized.tangents) { attributes.push({ semantic: "tangent", components: 4, offset: cursor }); cursor += 16; }
   if (normalized.uvs) { attributes.push({ semantic: "uv", components: 2, offset: cursor }); cursor += 8; }
   if (normalized.uv1s) { attributes.push({ semantic: "uv1", components: 2, offset: cursor }); cursor += 8; }
   if (normalized.colors) { attributes.push({ semantic: "color", components: 4, offset: cursor }); cursor += 16; }
@@ -1354,6 +1355,7 @@ function createProductionGeometryFromCustomSpec(spec: AuraCustomGeometrySpec): G
     for (let index = 0; index < vertexCount; index += 1) {
       vertices.setAttribute(index, "position", [normalized.positions[index * 3]!, normalized.positions[index * 3 + 1]!, normalized.positions[index * 3 + 2]!]);
       vertices.setAttribute(index, "normal", [normals[index * 3]!, normals[index * 3 + 1]!, normals[index * 3 + 2]!]);
+      if (normalized.tangents) writeCustomGeometryTangent(vertices, index, normalized.tangents);
       if (normalized.uvs) vertices.setAttribute(index, "uv", [normalized.uvs[index * 2]!, normalized.uvs[index * 2 + 1]!]);
       if (normalized.uv1s) vertices.setAttribute(index, "uv1", [normalized.uv1s[index * 2]!, normalized.uv1s[index * 2 + 1]!]);
       if (normalized.colors) vertices.setAttribute(index, "color", [normalized.colors[index * 4]!, normalized.colors[index * 4 + 1]!, normalized.colors[index * 4 + 2]!, normalized.colors[index * 4 + 3]!]);
@@ -1378,6 +1380,11 @@ function resolveSpecNormals(spec: AuraCustomGeometrySpec, normalized: ReturnType
     return up;
   }
   return computeAuraGeometryNormals({ positions: normalized.positions, indices: normalized.indices });
+}
+
+function writeCustomGeometryTangent(vertices: VertexBuffer, vertex: number, tangents: Float32Array): void {
+  const offset = vertex * 4;
+  vertices.setAttribute(vertex, "tangent", [tangents[offset]!, tangents[offset + 1]!, tangents[offset + 2]!, tangents[offset + 3]!]);
 }
 
 const customGeometryBoundsCache = new WeakMap<AuraCustomGeometrySpec, GltfBounds>();
@@ -1522,7 +1529,7 @@ function applyDynamicGeometrySpec(resource: ProductionRuntimePrimitiveResource, 
     && customFootprintMatches(vertexBuffer, normalized.custom, spec)
     && geometry.topology === (spec.topology ?? "triangles")
     && vertexBuffer.format.hasAttribute("normal")
-    && !has("tangent");
+    && has("tangent") === (normalized.tangents !== undefined);
   const normals = resolveSpecNormals(spec, normalized);
 
   if (sameFootprint) {
@@ -1538,6 +1545,7 @@ function applyDynamicGeometrySpec(resource: ProductionRuntimePrimitiveResource, 
     for (let index = 0; index < normalized.vertexCount; index += 1) {
       vertexBuffer.setAttribute(index, "position", [normalized.positions[index * 3]!, normalized.positions[index * 3 + 1]!, normalized.positions[index * 3 + 2]!]);
       vertexBuffer.setAttribute(index, "normal", [normals[index * 3]!, normals[index * 3 + 1]!, normals[index * 3 + 2]!]);
+      if (normalized.tangents) writeCustomGeometryTangent(vertexBuffer, index, normalized.tangents);
       if (normalized.uvs) vertexBuffer.setAttribute(index, "uv", [normalized.uvs[index * 2]!, normalized.uvs[index * 2 + 1]!]);
       if (normalized.uv1s) vertexBuffer.setAttribute(index, "uv1", [normalized.uv1s[index * 2]!, normalized.uv1s[index * 2 + 1]!]);
       if (normalized.colors) vertexBuffer.setAttribute(index, "color", [normalized.colors[index * 4]!, normalized.colors[index * 4 + 1]!, normalized.colors[index * 4 + 2]!, normalized.colors[index * 4 + 3]!]);
@@ -1898,6 +1906,10 @@ export function customGeometryContentKey(spec: AuraCustomGeometrySpec): string {
   if (spec.drawRange) {
     hashFnvString(hash, `${spec.drawRange.start}:${spec.drawRange.count}`);
   }
+  if (normalized.tangents) {
+    hashFnvString(hash, "tangent");
+    hashFnvBytes(hash, normalized.tangents);
+  }
   const key = `custom|${topology}|${normalized.vertexCount}|${normalized.indices?.length ?? 0}|${hash.h1.toString(16).padStart(8, "0")}${hash.h2.toString(16).padStart(8, "0")}`;
   if (!spec.dynamic) {
     staticCustomGeometryKeyCache.set(spec, key);
@@ -2135,4 +2147,3 @@ function materialPoolForMount(scope: object): ProductionMaterialPool {
   }
   return pool;
 }
-

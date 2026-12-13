@@ -159,7 +159,7 @@ export interface AuraMeshDeformOptions {
 }
 
 interface Stream {
-  readonly kind: "position" | "normal" | "uv" | "uv1" | "color" | "custom" | "morph" | "morph-normal" | "morph-tangent";
+  readonly kind: "position" | "normal" | "tangent" | "uv" | "uv1" | "color" | "custom" | "morph" | "morph-normal" | "morph-tangent";
   readonly name: string;
   readonly size: number;
   readonly targetIndex?: number;
@@ -190,6 +190,7 @@ function readMesh(source: AuraCustomGeometrySpec): Mesh {
   if (indices.length === 0 || indices.length % 3 !== 0) throw new Error("Mesh modifiers require complete, nonempty triangles.");
   const streams: Stream[] = [{ kind: "position", name: "position", size: 3, values: Array.from(data.positions) }];
   if (data.normals) streams.push({ kind: "normal", name: "normal", size: 3, values: Array.from(data.normals) });
+  if (data.tangents) streams.push({ kind: "tangent", name: "tangent", size: 4, values: Array.from(data.tangents) });
   if (data.uvs) streams.push({ kind: "uv", name: "uv", size: 2, values: Array.from(data.uvs) });
   if (data.uv1s) streams.push({ kind: "uv1", name: "uv1", size: 2, values: Array.from(data.uv1s) });
   if (data.colors) streams.push({ kind: "color", name: "color", size: 4, values: Array.from(data.colors) });
@@ -270,7 +271,11 @@ function interpolatedVertex(mesh: Mesh, a: number, b: number): number {
   let interpolatedNormalLength = 0;
   for (const stream of mesh.streams) {
     for (let c = 0; c < stream.size; c += 1) {
-      stream.values.push(stream.kind === "position" ? position[c]! : (stream.values[a * stream.size + c]! + stream.values[b * stream.size + c]!) * 0.5);
+      const first = stream.values[a * stream.size + c]!;
+      const second = stream.values[b * stream.size + c]!;
+      // Handedness is discrete. On a split edge the new corner keeps the first vertex's sign.
+      const value = stream.kind === "position" ? position[c]! : stream.kind === "tangent" && c === 3 ? first : (first + second) * 0.5;
+      stream.values.push(value);
     }
     if (stream.kind === "normal") {
       const offset = index * 3;
@@ -388,12 +393,13 @@ function finish(mesh: Mesh, compact = false): AuraMeshModifierResult {
   });
   mesh.diagnostics.push({ code: "indices-rebuilt", message: compact ? "Indices and vertex order were rebuilt and unused vertices removed." : "The triangle index buffer was copied; non-indexed input becomes indexed." });
   mesh.diagnostics.push({ code: "bounds-recomputed", message: "Bounds were recalculated from the output base positions; morph extents are not included." });
-  const normals = stream("normal"), uvs = stream("uv"), uv1s = stream("uv1"), colors = stream("color");
+  const normals = stream("normal"), tangents = stream("tangent"), uvs = stream("uv"), uv1s = stream("uv1"), colors = stream("color");
   let maxIndex = 0;
   for (const index of indexValues) maxIndex = Math.max(maxIndex, index);
   const geometry: AuraCustomGeometrySpec = {
     kind: "aura-custom-geometry", positions,
     ...(normals ? { normals } : {}),
+    ...(tangents ? { tangents } : {}),
     ...(uvs ? { uvs } : {}),
     ...(uv1s ? { uv1s } : {}),
     ...(colors ? { colors } : {}),
@@ -708,16 +714,18 @@ export function deformAuraMeshAlongCurve(source: AuraCustomGeometrySpec, options
   const bases = Array.from({ length: mesh.vertexCount }, (_, i): Vec3 => [position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!]);
   const mapped = bases.map(map);
   for (let i = 0; i < mesh.vertexCount; i += 1) position.splice(i * 3, 3, ...mapped[i]!.p);
-  const normal = mesh.streams.find((s) => s.kind === "normal");
-  if (normal) {
+  for (const stream of mesh.streams.filter((s) => s.kind === "normal" || s.kind === "tangent")) {
     for (let i = 0; i < mesh.vertexCount; i += 1) {
-      const n: Vec3 = [normal.values[i * 3]!, normal.values[i * 3 + 1]!, normal.values[i * 3 + 2]!];
-      const a = axis === "x" ? n[1] : n[0]; const b = axis === "z" ? n[1] : n[2]; const along = n[axisIndex];
+      const offset = i * stream.size;
+      const direction: Vec3 = [stream.values[offset]!, stream.values[offset + 1]!, stream.values[offset + 2]!];
+      const a = axis === "x" ? direction[1] : direction[0];
+      const b = axis === "z" ? direction[1] : direction[2];
+      const along = direction[axisIndex];
       const frame = mapped[i]!;
       const transformed = unit([0, 1, 2].map((c) => frame.normal[c]! * a + frame.binormal[c]! * b + frame.tangent[c]! * along) as Vec3);
-      normal.values.splice(i * 3, 3, ...transformed);
+      stream.values.splice(offset, 3, ...transformed);
     }
-    mesh.diagnostics.push({ code: "normals-approximated", message: "Normals follow the local curve frame; curvature and longitudinal scaling are not included in the normal transform." });
+    if (stream.kind === "normal") mesh.diagnostics.push({ code: "normals-approximated", message: "Normals follow the local curve frame; curvature and longitudinal scaling are not included in the normal transform." });
   }
   for (const morph of mesh.streams.filter((s) => s.kind === "morph")) {
     for (let i = 0; i < mesh.vertexCount; i += 1) {

@@ -329,10 +329,11 @@ const quad = geometry.define({
   indices: [0, 1, 2, 0, 2, 3]
 });
 
-const placed = geometry.translate(geometry.rotate(geometry.scale(quad, [2, 1, 1]), "x", -Math.PI / 2), [0, 0.01, 0]);
 const centred = geometry.center(quad);
 const bound = geometry.computeBoundingSphere(quad);       // { center: [0.5, 0.5, 0], radius: 0.707 }
 const tangents = geometry.computeTangents(quad);          // Float32Array, xyzw per vertex
+const withTangents = geometry.define({ ...quad, tangents });
+const placed = geometry.translate(geometry.rotate(geometry.scale(withTangents, [2, 1, 1]), "x", -Math.PI / 2), [0, 0.01, 0]);
 const halves = geometry.addGroup(geometry.addGroup(quad, 0, 3, 0), 3, 3, 1);
 const firstHalf = geometry.setDrawRange(quad, 0, 3);
 const stars = geometry.fromPoints([[0, 0, 0], [1, 2, 0], [-1, 1, 3]]);
