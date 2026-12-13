@@ -25,6 +25,7 @@ import {
   type BufferUsage,
   type BufferUsageHint,
   type BufferUploadStats,
+  type ExternalBufferOptions,
   type DrawCommand,
   type GpuTargetInventoryEntry,
   type InstanceVertexAttribute,
@@ -544,6 +545,8 @@ export type WebGL2ErrorCheckMode = "strict" | "frame" | "sampled";
 
 export class WebGL2Buffer implements RenderBuffer {
   public disposed = false;
+  /** R187-317: a caller-owned buffer adopted by `wrapExternalBuffer`; never written to or deleted by the device. */
+  public external?: { readonly generation: number };
   /** PRD-01 Phase 6 (CONTRACTS §6.1): device-side cleanup hook — VAO eviction. */
   public onDispose?: () => void;
   private disposing = false;
@@ -585,7 +588,7 @@ export class WebGL2Buffer implements RenderBuffer {
         this.onDispose = undefined;
       }
       if (!this.nativeDeleteComplete) {
-        this.gl.deleteBuffer(this.handle);
+        if (!this.external) this.gl.deleteBuffer(this.handle);
         this.nativeDeleteComplete = true;
       }
       this.onRetirementComplete?.(this);
@@ -1230,6 +1233,8 @@ export class WebGL2Device implements RenderDevice {
       this.targetTextureCharges.clear();
       this.textureResidencyAdapter?.invalidate(true);
       this.shaderGeneration += 1;
+      // R187-317: external views are bound to the lost generation; the caller must wrap its restored buffer again.
+      for (const buffer of [...this.buffers]) if (buffer.external) buffer.dispose();
       this.outputColorSpaceNegotiation = undefined;
       this.displayP3Verified = false;
       for (const cancel of [...this.cancelParallelCompiles]) cancel();
@@ -2601,9 +2606,45 @@ export class WebGL2Device implements RenderDevice {
     return buffer;
   }
 
+  /** R187-317: see `RenderDevice.wrapExternalBuffer`. */
+  wrapExternalBuffer(handle: unknown, options: ExternalBufferOptions): RenderBuffer {
+    this.host.lifecycle.assertAlive();
+    const generation = this.shaderGeneration;
+    if (options.generation !== undefined && options.generation !== generation) {
+      throw new RenderDeviceError("External buffer belongs to an earlier context generation", "EXTERNAL_BUFFER_STALE", { generation: options.generation, current: generation });
+    }
+    if (!(typeof WebGLBuffer === "undefined" || handle instanceof WebGLBuffer) || !this.gl.isBuffer(handle as WebGLBuffer)) {
+      throw new RenderDeviceError("External buffer is not a live WebGLBuffer of this context", "INVALID_RESOURCE");
+    }
+    const { byteLength, stride, count } = options;
+    if (byteLength <= 0 || !Number.isInteger(byteLength)) {
+      throw new RenderDeviceError("Buffer byteLength must be a positive integer", "INVALID_BUFFER_SIZE", { byteLength });
+    }
+    if (stride !== undefined && count !== undefined && stride * count > byteLength) {
+      throw new RenderDeviceError("External buffer layout exceeds its declared byteLength", "BUFFER_OVERFLOW", { byteLength, stride, count });
+    }
+    const target = options.usage === "index" ? this.gl.ELEMENT_ARRAY_BUFFER : this.gl.ARRAY_BUFFER;
+    this.host.drawBinder.bindNoVertexArray();
+    this.stateCache.bindBuffer(target, handle as WebGLBuffer, () => this.gl.bindBuffer(target, handle as WebGLBuffer));
+    const nativeSize = this.gl.getBufferParameter(target, this.gl.BUFFER_SIZE) as number;
+    if (byteLength > nativeSize) {
+      throw new RenderDeviceError("External buffer byteLength exceeds the native buffer", "BUFFER_OVERFLOW", { byteLength, nativeSize });
+    }
+    const buffer = new WebGL2Buffer(this.nextId++, options.usage, byteLength, target, handle as WebGLBuffer, this.gl,
+      (retiring) => { this.retiringBuffers.add(retiring); this.buffers.delete(retiring); },
+      (retired) => { this.retiringBuffers.delete(retired); this.disposedBufferCount += 1; });
+    buffer.external = { generation };
+    buffer.onDispose = () => this.host.drawBinder.evictVertexArraysForBuffer(buffer.id);
+    this.buffers.add(buffer);
+    return buffer;
+  }
+
   updateBuffer(buffer: RenderBuffer, byteOffset: number, data: ArrayBufferView): void {
     this.host.lifecycle.assertAlive();
     const webglBuffer = this.host.drawBinder.requireBuffer(buffer);
+    if (webglBuffer.external) {
+      throw new RenderDeviceError("External buffers are owned by the caller and never written by the device", "EXTERNAL_BUFFER_READONLY", { bufferId: buffer.id });
+    }
     if (!Number.isSafeInteger(byteOffset) || byteOffset < 0 || byteOffset + data.byteLength > webglBuffer.byteLength) {
       throw new RenderDeviceError("Buffer update range is out of bounds", "BUFFER_RANGE_OUT_OF_BOUNDS", {
         byteOffset,
