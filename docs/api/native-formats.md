@@ -261,8 +261,10 @@ installed-package or rendered-output evidence:
   the 2D texture bridge does not upload those cubes. PVR accepts little-endian
   v2 PVRTC1 and v3. DDS, PVR and KTX1 reject unsupported array and volume
   layouts; KTX1 also rejects cubes. TIFF targets classic version
-  42, with bounded channel/compression support and no tiled images. JXL and
-  UltraHDR require explicitly supplied decoders; the UltraHDR decoder must
+  42, with bounded strip and tile decoding for the supported color models.
+  Orientation and associated-to-straight alpha conversion apply to the first
+  page only; its RGBA8 pixels can be uploaded through `texture.fromNativeImage`.
+  JXL and UltraHDR require explicitly supplied decoders; the UltraHDR decoder must
   apply the gain map and return linear float data. These restrictions need
   real encoded fixtures and independent checks.
 - The EXR source and tests are in

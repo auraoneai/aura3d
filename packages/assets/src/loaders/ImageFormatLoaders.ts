@@ -546,11 +546,10 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
   if (count > 4096) throw new NativeImageError("limit", "TIFF directory has too many entries");
   assertRange(bytes, ifd + 2, count * 12 + 4, "TIFF directory entries");
   const tags = new Map<number, number[]>();
-  const admittedTags = new Set([256, 257, 258, 259, 262, 266, 273, 274, 277, 278, 279, 284, 317, 320, 338, 339]);
-  let valueBytes = 0, hasTiles = false, ignoredTagCount = 0;
+  const admittedTags = new Set([256, 257, 258, 259, 262, 266, 273, 274, 277, 278, 279, 284, 317, 320, 322, 323, 324, 325, 338, 339]);
+  let valueBytes = 0, ignoredTagCount = 0;
   for (let i = 0; i < count; i++) {
     const p = ifd + 2 + i * 12, tag = d.getUint16(p, le), type = d.getUint16(p + 2, le), n = d.getUint32(p + 4, le), stride = ({ 1: 1, 3: 2, 4: 4 } as Record<number, number>)[type];
-    if ([322, 323, 324, 325].includes(tag)) hasTiles = true;
     if (!admittedTags.has(tag)) { ignoredTagCount++; continue; }
     if (!stride) throw new NativeImageError("unsupported", `TIFF tag ${tag} uses unsupported field type ${type}`);
     valueBytes += n * 8;
@@ -559,11 +558,10 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
     const values: number[] = []; for (let j = 0; j < n; j++) values.push(type === 1 ? bytes[pos + j]! : type === 3 ? d.getUint16(pos + j * 2, le) : d.getUint32(pos + j * 4, le));
     if (tags.has(tag)) throw new NativeImageError("malformed", `Duplicate TIFF tag ${tag}`); tags.set(tag, values);
   }
-  if (hasTiles) throw new NativeImageError("unsupported", "Tiled TIFF images are unsupported");
   const get = (tag: number, fallback: number): number => tags.get(tag)?.[0] ?? fallback;
   const width = get(256, 0), height = get(257, 0); checkSize(width, height, lim);
   const compression = get(259, 1), photo = get(262, 1), samples = get(277, 1), rows = get(278, height), planar = get(284, 1), predictor = get(317, 1), orientation = get(274, 1), sampleFormat = get(339, 1), fillOrder = get(266, 1);
-  const bits = tags.get(258) ?? [1], formats = tags.get(339) ?? [1], stripOffsets = tags.get(273) ?? [], stripCounts = tags.get(279) ?? [];
+  const bits = tags.get(258) ?? [1], formats = tags.get(339) ?? [1];
   if (!Number.isInteger(rows) || rows < 1 || rows > 0xffffffff || samples < 1 || samples > 4 || orientation < 1 || orientation > 8) throw new NativeImageError("malformed", "Invalid TIFF image dimensions or layout");
   if (bits.length !== 1 && bits.length !== samples || formats.length !== 1 && formats.length !== samples || ![1, 2, 4, 8, 16].includes(bits[0]!) || bits.some((n) => n !== bits[0]) || sampleFormat !== 1 || formats.some((n) => n !== 1) || ![1, 2].includes(planar) || ![1, 2].includes(predictor)) throw new NativeImageError("unsupported", "TIFF supports unsigned 1/2/4/8/16-bit samples and horizontal prediction only");
   const sampleBits = bits[0]!, maxValue = 2 ** sampleBits - 1, outputBytes = sampleBits === 16 ? 2 : 1;
@@ -574,19 +572,34 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
   if (extras && extras.length !== extraCount) throw new NativeImageError("malformed", "TIFF ExtraSamples count does not match samples per pixel");
   if (extras?.some((extra) => extra > 2)) throw new NativeImageError("unsupported", "TIFF ExtraSamples interpretation is unsupported");
   const hasAlpha = extraCount === 1 && (!extras || extras[0] === 1 || extras[0] === 2), associatedAlpha = hasAlpha && extras?.[0] === 1;
-  const stripsPerPlane = Math.ceil(height / rows), strips = stripsPerPlane * (planar === 2 ? samples : 1);
-  if (stripOffsets.length !== strips || stripCounts.length !== strips) throw new NativeImageError("malformed", "TIFF strip table does not match image height and planes");
-  const rowBytes = Math.ceil(width * (planar === 1 ? samples : 1) * sampleBits / 8), rawBytes = rowBytes * height * (planar === 2 ? samples : 1), stripWorking = rowBytes * Math.min(rows, height);
-  if (valueBytes + rawBytes + width * height * 4 * outputBytes + stripWorking > lim.decoded) throw new NativeImageError("limit", "TIFF decoded strips exceed allocation limit");
+  const tiled = [322, 323, 324, 325].some((tag) => tags.has(tag));
+  const tileWidth = get(322, 0), tileHeight = get(323, 0);
+  if (tiled && (tags.has(273) || tags.has(279) || tags.get(322)?.length !== 1 || tags.get(323)?.length !== 1 || tileWidth < 16 || tileHeight < 16 || tileWidth % 16 !== 0 || tileHeight % 16 !== 0)) {
+    throw new NativeImageError("malformed", "TIFF tile dimensions must be positive multiples of 16 and cannot be combined with strips");
+  }
+  const blockWidth = tiled ? tileWidth : width, blockHeight = tiled ? tileHeight : rows;
+  const across = Math.ceil(width / blockWidth), perPlane = across * Math.ceil(height / blockHeight);
+  const planes = planar === 2 ? samples : 1, blocks = perPlane * planes;
+  const offsets = tags.get(tiled ? 324 : 273) ?? [], counts = tags.get(tiled ? 325 : 279) ?? [], kind = tiled ? "tile" : "strip";
+  if (offsets.length !== blocks || counts.length !== blocks) throw new NativeImageError("malformed", `TIFF ${kind} table does not match image dimensions and planes`);
+  const pixelBits = (planar === 1 ? samples : 1) * sampleBits;
+  const rowBytes = Math.ceil(width * pixelBits / 8), rawBytes = rowBytes * height * planes;
+  const blockRowBytes = Math.ceil(blockWidth * pixelBits / 8), working = blockRowBytes * (tiled ? blockHeight : Math.min(rows, height));
+  const available = lim.decoded - valueBytes - rawBytes - width * height * 4 * outputBytes;
+  if (working > available) throw new NativeImageError("limit", `TIFF decoded ${kind}s exceed allocation limit`);
   const raw = new Uint8Array(rawBytes);
-  for (let i = 0; i < strips; i++) {
+  for (let i = 0; i < blocks; i++) {
     signal?.throwIfAborted();
-    const plane = planar === 2 ? Math.floor(i / stripsPerPlane) : 0, firstRow = (i % stripsPerPlane) * rows;
-    const start = stripOffsets[i]!, size = stripCounts[i]!, expected = rowBytes * Math.min(rows, height - firstRow); assertRange(bytes, start, size, `TIFF strip ${i}`);
+    const plane = Math.floor(i / perPlane), firstRow = Math.floor((i % perPlane) / across) * blockHeight, firstColumn = (i % across) * blockWidth;
+    const visibleRows = Math.min(blockHeight, height - firstRow), visibleBytes = Math.ceil(Math.min(blockWidth, width - firstColumn) * pixelBits / 8);
+    const start = offsets[i]!, size = counts[i]!, expected = blockRowBytes * (tiled ? blockHeight : visibleRows); assertRange(bytes, start, size, `TIFF ${kind} ${i}`);
     const src = bytes.subarray(start, start + size);
-    const decoded = compression === 1 ? src : compression === 32773 ? unpackPackBits(src, expected) : compression === 5 ? unpackLZW(src, expected, lim.decoded - valueBytes - rawBytes - width * height * 4 * outputBytes - expected) : await inflateStrip(src, expected, signal);
-    if (decoded.length !== expected) throw new NativeImageError("malformed", `TIFF strip ${i} length mismatch`);
-    raw.set(decoded, (plane * height + firstRow) * rowBytes);
+    const decoded = compression === 1 ? src : compression === 32773 ? unpackPackBits(src, expected) : compression === 5 ? unpackLZW(src, expected, available - expected) : await inflateStrip(src, expected, signal);
+    if (decoded.length !== expected) throw new NativeImageError("malformed", `TIFF ${kind} ${i} length mismatch`);
+    const destination = (plane * height + firstRow) * rowBytes + firstColumn * pixelBits / 8;
+    if (tiled) for (let row = 0; row < visibleRows; row++) {
+      raw.set(decoded.subarray(row * blockRowBytes, row * blockRowBytes + visibleBytes), destination + row * rowBytes);
+    } else raw.set(decoded, destination);
   }
   const rawView = view(raw);
   const samplePosition = (x: number, y: number, channel: number): number => ((planar === 2 ? channel * height : 0) + y) * rowBytes * 8 + (x * (planar === 1 ? samples : 1) + (planar === 1 ? channel : 0)) * sampleBits;
@@ -603,8 +616,9 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
     else if (sampleBits === 8) raw[byte] = value;
     else { const shift = fillOrder === 2 ? bit % 8 : 8 - sampleBits - bit % 8; raw[byte] = (raw[byte]! & ~(maxValue << shift)) | (value << shift); }
   };
-  if (predictor === 2) for (let y = 0; y < height; y++) for (let x = 1; x < width; x++) for (let c = 0; c < samples; c++) {
-    writeSample(x, y, c, (readSample(x, y, c) + readSample(x - 1, y, c)) & maxValue);
+  if (predictor === 2) for (let y = 0; y < height; y++) for (let x = 1; x < width; x++) {
+    if (x % blockWidth === 0) continue;
+    for (let c = 0; c < samples; c++) writeSample(x, y, c, (readSample(x, y, c) + readSample(x - 1, y, c)) & maxValue);
   }
   const palette = tags.get(320), paletteSize = 2 ** sampleBits; if (photo === 3 && (!palette || palette.length !== paletteSize * 3)) throw new NativeImageError("malformed", "TIFF palette size does not match sample depth");
   const outWidth = orientation >= 5 ? height : width, outHeight = orientation >= 5 ? width : height, data = outputBytes === 1 ? new Uint8Array(width * height * 4) : new Uint16Array(width * height * 4), outputMax = outputBytes === 1 ? 255 : 65535;
@@ -636,7 +650,7 @@ async function parseTIFF(bytes: Uint8Array, lim: Limits, signal?: AbortSignal): 
   if (hasAlpha && !extras) diagnostics.push("TIFF alpha has no ExtraSamples declaration; interpreted as straight alpha");
   if (extras?.[0] === 0) diagnostics.push("TIFF unspecified extra sample was not interpreted as alpha");
   if (ignoredTagCount) diagnostics.push(`${ignoredTagCount} TIFF metadata tags were not interpreted`);
-  return output("tiff", outWidth, outHeight, [{ width: outWidth, height: outHeight, encoding: outputBytes === 1 ? "rgba8" : "rgba16", data }], { orientation, compression, photometric: photo, littleEndian: le, bitsPerSample: sampleBits, planarConfiguration: planar, fillOrder }, "srgb", diagnostics);
+  return output("tiff", outWidth, outHeight, [{ width: outWidth, height: outHeight, encoding: outputBytes === 1 ? "rgba8" : "rgba16", data }], { orientation, compression, photometric: photo, littleEndian: le, bitsPerSample: sampleBits, planarConfiguration: planar, fillOrder, alphaMode: hasAlpha ? "straight" : "opaque" }, "srgb", diagnostics);
 }
 
 /** Decode an explicitly selected image format with bounded allocation and capability reporting. */

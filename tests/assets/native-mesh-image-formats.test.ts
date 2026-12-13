@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
 import { ImageFormatLoader, NativeImageError, parseImageFormat } from "../../packages/assets/src/loaders/ImageFormatLoaders";
 import { ImageFormatLoader as PublicImageFormatLoader, parseImageFormat as publicParseImageFormat } from "../../packages/assets/src/importers";
+import { texture } from "../../packages/engine/src/agent-api/nodes/texture";
 
 // These tiny specimens are authored here from the format definitions, not copied
 // from another engine. They deliberately use different channel values, padded
@@ -69,6 +70,7 @@ function tgaV2(image: Uint8Array, attributes: number): Uint8Array {
 interface TiffOptions {
   width: number; height: number; strips: Uint8Array[]; bits?: number; samples?: number; photo?: number; compression?: number;
   rows?: number; planar?: number; predictor?: number; orientation?: number; fillOrder?: number; extra?: number; palette?: number[]; little?: boolean;
+  tileSize?: readonly [number, number];
 }
 function tiff(o: TiffOptions): Uint8Array {
   const le = o.little ?? true, samples = o.samples ?? 1;
@@ -83,10 +85,16 @@ function tiff(o: TiffOptions): Uint8Array {
   if (o.extra !== undefined) tags.push({ id: 338, type: 3, values: [o.extra] });
   if (o.fillOrder !== undefined) tags.push({ id: 266, type: 3, values: [o.fillOrder] });
   if (o.palette) tags.push({ id: 320, type: 3, values: o.palette });
+  if (o.tileSize) {
+    tags.push({ id: 322, type: 4, values: [o.tileSize[0]] }, { id: 323, type: 4, values: [o.tileSize[1]] });
+    tags.find(tag => tag.id === 273)!.id = 324;
+    tags.find(tag => tag.id === 279)!.id = 325;
+    tags.splice(tags.findIndex(tag => tag.id === 278), 1);
+  }
   tags.sort((a, b) => a.id - b.id);
   let tail = 8 + 2 + tags.length * 12 + 4;
   for (const tag of tags) if (tag.values.length * (tag.type === 3 ? 2 : 4) > 4) tail += tag.values.length * (tag.type === 3 ? 2 : 4);
-  const offsets = tags.find((tag) => tag.id === 273)!; let start = tail;
+  const offsets = tags.find((tag) => tag.id === (o.tileSize ? 324 : 273))!; let start = tail;
   offsets.values = o.strips.map((strip) => { const at = start; start += strip.length; return at; });
   const out = new Uint8Array(start); out[0] = out[1] = le ? 0x49 : 0x4d; put16(out, 2, 42, le); put32(out, 4, 8, le); put16(out, 8, tags.length, le);
   let valueAt = 8 + 2 + tags.length * 12 + 4;
@@ -286,6 +294,46 @@ describe("native image format sources", () => {
     expect(image.levels[0]!.encoding).toBe("rgba16"); expect(rgba(image)).toEqual([0x1234,0x1234,0x1234,65535,0xabcd,0xabcd,0xabcd,65535]);
     const unspecified = tiff({ width: 1, height: 1, photo: 2, samples: 4, extra: 0, strips: [bytes(10,20,30,40)] });
     const ignored = await parseImageFormat(unspecified, "tiff"); expect(rgba(ignored)).toEqual([10,20,30,255]); expect(ignored.diagnostics.join(" ")).toContain("unspecified");
+  });
+
+  it("matches tiled and stripped TIFF with prediction, edge tiles, first-page orientation and straight alpha (605)", async () => {
+    const width = 19, height = 17;
+    const pixel = (x: number, y: number): number[] => [3 * x, 2 * y, x + y, 128];
+    const block = (left: number, top: number, columns: number, rows: number): Uint8Array => {
+      const data = new Uint8Array(columns * rows * 4);
+      for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
+        if (left + x >= width || top + y >= height) continue;
+        const previous = x === 0 ? [0, 0, 0, 0] : pixel(left + x - 1, top + y);
+        data.set(pixel(left + x, top + y).map((v, c) => v - previous[c]!), (y * columns + x) * 4);
+      }
+      return deflateSync(data);
+    };
+    const options = { width, height, samples: 4, photo: 2, orientation: 6, predictor: 2, extra: 1, compression: 8 };
+    const strips = tiff({ ...options, strips: [block(0, 0, width, height)] });
+    const tiles = [block(0, 0, 16, 16), block(16, 0, 16, 16), block(0, 16, 16, 16), block(16, 16, 16, 16)];
+    const tiledOptions = { ...options, strips: tiles, tileSize: [16, 16] as const };
+    const tiled = tiff(tiledOptions);
+    const second = tiff({ width: 1, height: 1, strips: [bytes(240)] });
+    const secondView = new DataView(second.buffer);
+    for (let i = 0; i < secondView.getUint16(8, true); i++) {
+      const at = 10 + i * 12;
+      if (secondView.getUint16(at, true) === 273) put32(second, at + 8, secondView.getUint32(at + 8, true) + tiled.length - 8);
+    }
+    put32(tiled, 10 + new DataView(tiled.buffer).getUint16(8, true) * 12, tiled.length);
+    const image = await parseImageFormat(concat(tiled, second.subarray(8)), "tiff");
+    expect([image.width, image.height, image.levels.length, image.metadata.alphaMode]).toEqual([height, width, 1, "straight"]);
+    expect(image.diagnostics).toContain("Additional TIFF pages were not decoded");
+    expect(rgba(image)).toEqual(rgba(await parseImageFormat(strips, "tiff")));
+    const corner = (18 * height) * 4;
+    expect(rgba(image).slice(corner, corner + 4)).toEqual([108, 64, 68, 128]);
+    const handle = texture.fromNativeImage(image);
+    try {
+      expect(handle.texture).toMatchObject({ width: height, height: width, format: "rgba8" });
+      expect(handle.texture.mipLevels).toHaveLength(1);
+      expect(Array.from(handle.texture.mipLevels[0]!.data)).toEqual(rgba(image));
+    } finally { handle.dispose(); }
+    await expect(parseImageFormat(tiff({ ...tiledOptions, strips: tiles.slice(0, 3) }), "tiff")).rejects.toMatchObject(error("malformed"));
+    await expect(parseImageFormat(tiff(tiledOptions), "tiff", { maxDecodedBytes: 3_000 })).rejects.toMatchObject(error("limit"));
   });
 
   it("decodes TIFF Deflate and LZW strips with independently generated byte streams", async () => {
