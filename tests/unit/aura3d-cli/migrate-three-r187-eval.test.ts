@@ -129,4 +129,38 @@ if (GPU.isAvailable()) log();
       expect(rows[0]?.mapping).toBe("none");
     }
   });
+
+  it("migrates typeface parsing and simple promise and callback loads", () => {
+    const { code, rows } = emitMigratedSource(`
+import { FontLoader as Loader } from "three/addons/loaders/FontLoader.js";
+const parseTypeface = null;
+const font = await new Loader().loadAsync(url);
+const loader = new Loader();
+loader.load(anotherUrl, (face) => log(face.measure("Hi", 2)));
+const other = loader.parse(json);
+`);
+    expect(code).toContain('import { parseTypeface as parseTypeface2 } from "@aura3d/engine/geometry-tools";');
+    expect(code).toContain("await globalThis.fetch(url).then(");
+    expect(code).toContain('.then(parseTypeface2).then((face) => log(face.measure("Hi", 2)))');
+    expect(code).toContain("const other = parseTypeface2(json)");
+    expect(code).not.toContain("three/addons");
+    expect(rows.map((row) => row.construct)).toEqual([
+      'import "three/addons/loaders/FontLoader.js"', "FontLoader.loadAsync", "FontLoader",
+      "FontLoader", "FontLoader.load", "FontLoader.parse",
+    ]);
+    expect(() => transformSync(code, { loader: "js", format: "esm" })).not.toThrow();
+  });
+
+  it("keeps the typeface add-on when Three.js text geometry or custom loader configuration remains", () => {
+    const font = 'import { FontLoader } from "three/addons/loaders/FontLoader.js";';
+    for (const source of [
+      `${font}\nimport { TextGeometry } from "three/addons/geometries/TextGeometry.js";\nconst font = await new FontLoader().loadAsync(url);`,
+      `${font}\nconst font = await new FontLoader(manager).loadAsync(url);`,
+      `${font}\nconst loader = new FontLoader();\nloader.load(url, () => {}, progress);`,
+    ]) {
+      const { code } = emitMigratedSource(source);
+      expect(code).toContain(font);
+      expect(code).not.toContain("globalThis.fetch");
+    }
+  });
 });

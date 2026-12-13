@@ -3,6 +3,20 @@ import ts from "typescript";
 const RENDERER = /^(?:THREE\.)?Web(?:GL|GPU)Renderer$/;
 const RENDERER_METHODS = new Set(["setSize", "setPixelRatio", "setClearColor", "setAnimationLoop", "render"]);
 
+export function applyMigrationEdits(
+  file: ts.SourceFile,
+  edits: { readonly node: ts.Node; readonly replacement: string }[],
+): string {
+  let source = file.text;
+  for (const { node, replacement } of edits.sort((a, b) => b.node.getStart(file) - a.node.getStart(file))) {
+    const start = node.getStart(file);
+    const lines = (node.getText(file).match(/\n/g)?.length ?? 0) - (replacement.match(/\n/g)?.length ?? 0);
+    const padding = lines > 0 ? `/*${"\n".repeat(lines)}*/` : "";
+    source = source.slice(0, start) + padding + replacement + source.slice(node.end);
+  }
+  return source;
+}
+
 export function readLiteralOptions(args: string) {
   const file = ts.createSourceFile("options.ts", `factory(${args})`, ts.ScriptTarget.Latest, true);
   const statement = file.statements[0];
@@ -70,14 +84,8 @@ export function migrateWebGpuCapabilityImport(source: string) {
     { node: statement!, replacement: `${importsText} ${initialization}` },
     ...calls.map(({ node, probe }) => ({ node, replacement: probe ? available : `${error}()` })),
   ];
-  for (const { node, replacement } of edits.sort((a, b) => b.node.getStart(file) - a.node.getStart(file))) {
-    const start = node.getStart(file);
-    const lines = node.getText(file).match(/\n/g)?.length ?? 0;
-    const padding = lines ? `/*${"\n".repeat(lines)}*/` : "";
-    source = source.slice(0, start) + padding + replacement + source.slice(node.end);
-  }
   return {
-    source,
+    source: applyMigrationEdits(file, edits),
     specifier: (statement!.moduleSpecifier as ts.StringLiteral).text,
     line: file.getLineAndCharacterOfPosition(statement!.moduleSpecifier.getStart(file)).line + 1,
   };

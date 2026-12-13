@@ -40,6 +40,7 @@ npx @aura3d/cli@latest migrate three "<glob>" [--write] [--report]
 - The command always prints the per-construct report on stdout and a one-line summary on stderr (`files, changed, approximate, unmapped`). `--report` is accepted and is the default behaviour.
 - `--write` replaces each changed file with the annotated rewrite.
 - Factories use aliases when their names collide with local declarations (for example, `scene as a3d_scene`). Renderer and `Mesh` constructors remain annotated manual steps: choose an app mount target and scene, and combine the geometry and material into a primitive or model. Three.js renderer lifecycle calls are preserved with guidance rather than removed or renamed.
+- Simple `FontLoader` calls can emit `fetch` and the public `parseTypeface` function. If the source still imports Three.js `TextGeometry`, the codemod preserves the font loader: the old geometry expects Three.js font shapes, not an Aura typeface. Move both to `@aura3d/engine/geometry-tools` and feed the extrusion to `geometry.custom` or `geometry.multiMaterial`.
 - Programmatic use: `migrateThreeToA3D(source)` (import-level rewrite; returns `code`, `rewrittenImports`, `warnings`) and `emitMigratedSource(source)` (construct-level; returns `code`, `rows`).
 
 ## 3. Mapping for the 40 most common APIs

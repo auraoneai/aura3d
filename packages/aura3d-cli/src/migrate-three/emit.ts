@@ -21,6 +21,7 @@
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
 import { inspectMigrationSyntax, migrateWebGpuCapabilityImport, readLiteralOptions } from "./syntax.js";
+import { migrateTypefaceImport } from "./typeface.js";
 
 export interface MigrateRow {
   readonly construct: string;
@@ -657,9 +658,11 @@ const CUSTOM_ATTRIBUTE_CALL = /\.setAttribute\(\s*(["'])([A-Za-z0-9_]+)\1\s*,\s*
 export function emitMigratedSource(source: string): MigrateResult {
   const webGpu = migrateWebGpuCapabilityImport(source);
   if (webGpu) source = webGpu.source;
+  const typeface = migrateTypefaceImport(source);
+  if (typeface) source = typeface.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
-  const rows: MigrateRow[] = [];
+  const rows: MigrateRow[] = [...(typeface?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",
     note: "Uses the public renderer adapter probe and accessibility-aware WebGPU fallback message.",
@@ -690,7 +693,7 @@ export function emitMigratedSource(source: string): MigrateResult {
     neededImports.set(from, names);
     return local;
   };
-  let rewritten = Number(webGpu !== undefined);
+  let rewritten = Number(webGpu !== undefined) + (typeface?.rows.length ?? 0);
 
   for (const c of constructs) {
     if (c.construct === "import") continue; // handled at the end
