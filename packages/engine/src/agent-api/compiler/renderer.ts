@@ -1614,7 +1614,7 @@ export async function createProductionRuntimeSceneRenderer(
       },
       // threejs-parity L7/SR-07: `app.precompile` — compiles the generated
       // programs this frame's draw records need, without presenting pixels.
-      async precompile(time = 0) {
+      async precompile(time = 0, options) {
         assertRendererOpen();
         invalidateBenchmarkFrame();
         return withPrd07RendererCanvasLock(productionRenderer, () => withPrd02ProbeFrameLock(productionRenderer.device, async () => {
@@ -1633,7 +1633,7 @@ export async function createProductionRuntimeSceneRenderer(
               const views = paritySurfaces.prepareViews(snapshot, runtimeNodes, time, { width: canvas.width, height: canvas.height });
               const source = advancedLightingBridge?.wrapSource(input.source) ?? input.source;
               assertRendererOpen();
-              return await productionRenderer.precompile(views ? { source, views } : source, input.camera);
+              return await productionRenderer.precompile(views ? { source, views } : source, input.camera, options);
             }
             finally { release(); }
           } finally { setRendererQrFlags(previous, productionRenderer.device); }

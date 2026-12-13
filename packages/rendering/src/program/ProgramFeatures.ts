@@ -9,6 +9,7 @@
  */
 
 import type { ProgramFeatures, TextureSlotFeature } from "../contracts/program";
+import { MAX_DIRECT_LIGHTS } from "../LightUniforms";
 import type { ShaderGraphCompileResult } from "./ShaderGraphCompiler";
 
 /** Graph code and layout are structural; live resource values travel separately. */
@@ -160,6 +161,13 @@ export function normalizeProgramFeatures(features: Partial<ProgramGraphFeatures>
 /** The light-count keys that bound the unrolled `fragment:lights` loop. */
 export function totalLightCount(lights: ProgramFeatures["lights"]): number {
   return lights.dir + lights.point + lights.spot + lights.rect;
+}
+
+/** The packed-light loop on both backends. A rectangle bucket of four is unbounded up to the packet capacity. */
+export function directLightLoopBound(lights: ProgramFeatures["lights"]): number {
+  if (lights.clustered) return 0;
+  const total = totalLightCount(lights);
+  return total <= 4 && lights.rect < 4 ? total : MAX_DIRECT_LIGHTS;
 }
 
 /** Texture map feature bits → define names, in frozen map order. */

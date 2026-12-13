@@ -2419,10 +2419,14 @@ export function createAuraAppWithPhysicsWorldAccess(
       parityL7ClearColor = { color: rgba, alpha };
       parityL7AuraRenderer()?.setClearColor?.(rgba, alpha);
     },
-    async precompile() {
+    async precompile(snapshotOrOptions) {
       await productionMountSettled;
       const startedAt = performanceNow();
-      const result = await productionController?.precompile?.();
+      const options = snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions : undefined;
+      if (options?.anticipatedDirectLights?.length && !productionController?.precompile) {
+        throw new RenderDeviceError("Anticipated direct lights require a mounted production renderer", "PRECOMPILE_LIGHT_CAPACITY_UNAVAILABLE");
+      }
+      const result = await productionController?.precompile?.(undefined, options);
       return result ?? { compiledPrograms: 0, durationMs: performanceNow() - startedAt };
     },
     // endregion parity:L7

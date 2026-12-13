@@ -48,7 +48,7 @@ import { VertexFormat } from "./VertexFormat";
 import { MAX_LIGHTS_PER_CLUSTER, type ClusteredForwardLightingResources, type ClusteredForwardTexturePool } from "./ClusteredForwardLighting";
 import { allShaderFeatures, potentiallyActiveShaderFeatures, programCacheSlot, shaderFeaturesFor, type ProgramCacheLike, type ProgramFeatures, type ShaderFeature } from "./contracts/program";
 import { materialLobes, potentiallyActiveMaterialLobes } from "./contracts/materialLobes";
-import { SHADOW_CONTACT_HARDENING_FEATURE } from "./program/ProgramFeatures";
+import { SHADOW_CONTACT_HARDENING_FEATURE, directLightLoopBound, totalLightCount } from "./program/ProgramFeatures";
 import { normalizeProgramFeatures, PROGRAM_CLIPPING_FEATURE, PROGRAM_LOG_DEPTH_FEATURE, PROGRAM_REVERSED_FOG_DEPTH_FEATURE, PROGRAM_OUTPUT_SRGB_FEATURE, PROGRAM_TRANSPARENCY_FEATURE, NATIVE_PROBE_GRID_FEATURE, NATIVE_VOXEL_INDIRECT_FEATURE, NATIVE_BAKED_LIGHTMAP_FEATURE, LEGACY_POINT_SHADOW_FEATURE, LEGACY_SPOT_SHADOW_FEATURE, PHOTOMETRIC_PROFILE_FEATURE, PROJECTED_SPOT_FEATURE, DEPTH_COVERAGE_FEATURE } from "./program/ProgramFeatures";
 import { weightedTransparencyIneligibility, type WeightedTransparencyBindings, type WeightedTransparencyPhase } from "./transparency/WeightedTransparency";
 import { featuresForGeometry, geometryHasSkin, materialFeatureWarning, materialRoutesToGeneratedProgram, withLiveAlphaCutoff } from "./program/MaterialFeatures";
@@ -3136,8 +3136,8 @@ export class ForwardPass extends BaseRenderPass {
         }
         // A pending variant whose only difference from a ready one is the direct-light bucket (a transient VFX
         // point light entering/leaving changes `lights.point`) keeps drawing with the ready program until the new
-        // one compiles: the light loop still breaks at the live `u_lightCount`, so at worst a just-added light is
-        // unshaded for a few frames instead of the mesh vanishing (Duneglide "empty world", Diamond black outfield).
+        // one compiles. The borrowed program must have enough room for the
+        // requested packet, and its loop still breaks at the live `u_lightCount`.
         if (!photometric?.active && !projected?.active && !this.options.weightedTransparency && !this.options.nativeDepthCoverage
           && this.lastProgramFeatures.features[SELECTIVE_BLOOM_FEATURE] !== true) {
           const fallback = readyLightVariantFallback(this.programCache(device), material, this.lastProgramFeatures);
@@ -3531,14 +3531,9 @@ const READY_LIGHT_VARIANTS_PER_MATERIAL = 8;
 const readyLightVariants = new WeakMap<ProgramCacheLike, WeakMap<Material, ReadyLightVariant[]>>();
 
 /** Program key with the per-kind direct-light buckets erased (keeps clustered/hemisphere, rect presence, any-light). */
-function directLightTotal(features: ProgramFeatures): number {
-  const lights = features.lights;
-  return lights.dir + lights.point + lights.spot + lights.rect;
-}
-
 function lightFamilyKey(features: ProgramFeatures): string {
   const lights = features.lights;
-  const total = lights.dir + lights.point + lights.spot + lights.rect;
+  const total = totalLightCount(lights);
   return programKey({ ...features, lights: { ...lights, dir: total > 0 ? 1 : 0, point: 0, spot: 0, rect: lights.rect > 0 ? 1 : 0 } });
 }
 
@@ -3562,22 +3557,33 @@ function readyLightVariantFallback(cache: ProgramCacheLike, material: Material, 
   if (!list || list.length === 0) return undefined;
   let family: string;
   try { family = lightFamilyKey(features); } catch { return undefined; }
-  // A ready sibling may only stand in when it was built for AT LEAST as many direct lights as are packed now: a
-  // program with a smaller light bound rejects the packet on WebGPU (WEBGPU_PBR_LIGHT_LAYOUT_MISMATCH broke Ion
-  // Circuit's load) and would read past its light array on WebGL. A light leaving is covered; a light arriving skips
-  // the draw until its variant compiles (games warm transient-light variants up front).
-  const needed = directLightTotal(features);
+  // Check the compiled packet capacity. The light buckets can differ even
+  // when both shaders compile for the full direct-light packet.
+  const needed = directLightLoopBound(features.lights);
   for (let i = list.length - 1; i >= 0; i -= 1) {
     const candidate = list[i]!;
     if (candidate.program.disposed) { list.splice(i, 1); continue; }
     try { candidate.family ??= lightFamilyKey(candidate.features); } catch { continue; }
-    if (candidate.family === family && directLightTotal(candidate.features) >= needed) return candidate;
+    if (candidate.family === family && directLightLoopBound(candidate.features.lights) >= needed) return candidate;
   }
   return undefined;
 }
 
 function lightBucket(count: number, max: 4 | 8 = 8): 0 | 1 | 2 | 4 | 8 {
   return count <= 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count <= 4 ? 4 : max;
+}
+
+export function forwardLightBuckets(
+  directional: number, point: number, spot: number, rect: number, clustered: boolean, hemisphere: boolean
+): ProgramFeatures["lights"] {
+  return {
+    dir: lightBucket(directional),
+    point: lightBucket(point),
+    spot: lightBucket(spot),
+    rect: lightBucket(rect, 4) as 0 | 1 | 2 | 4,
+    clustered: clustered || directional + point + spot + rect > FORWARD_DIRECT_LIGHT_CAPACITY,
+    hemisphere
+  };
 }
 
 /**
@@ -3609,16 +3615,7 @@ export function forwardPassFeatureAxes(
         : "exp2";
   const env = options.environmentLighting;
   return {
-    lights: {
-      dir: lightBucket(directional),
-      point: lightBucket(point),
-      spot: lightBucket(spot),
-      rect: lightBucket(rect, 4) as 0 | 1 | 2 | 4,
-      // #1140: mirrors resolveForwardClusteredLighting (clusters above the
-      // u_lightData capacity), not the per-kind key bucket.
-      clustered: clustered || directional + point + spot + rect > FORWARD_DIRECT_LIGHT_CAPACITY,
-      hemisphere: env?.proceduralMap !== undefined
-    },
+    lights: forwardLightBuckets(directional, point, spot, rect, clustered, env?.proceduralMap !== undefined),
     shadows: options.shadowMap
       ? {
           cascades: Math.max(1, Math.min(4, options.shadowMap.cascades?.length ?? 1)) as 0 | 1 | 2 | 3 | 4,

@@ -124,4 +124,27 @@ describe("transient light program fallback", () => {
     expect(frame(device, items, [sun])).toBe(1);
     device.dispose();
   });
+
+  it("keeps drawing when both point-light buckets compile for the full direct-light packet", async () => {
+    setRendererQrFlags(V2);
+    const device = new ParallelCompileDevice();
+    const { items, sun } = lit();
+    const points = Array.from({ length: 7 }, (_, i) => {
+      const light = new PointLight(`flash-${i}`);
+      light.transform.updateWorld(undefined, true);
+      return collectLight(light);
+    });
+    const warmLights = [sun, ...points.slice(0, 4)];
+    frame(device, items, warmLights);
+    await flush();
+    expect(frame(device, items, warmLights)).toBe(items.length);
+
+    device.hold = true;
+    expect(frame(device, items, [sun, ...points])).toBe(items.length);
+    expect(rendererProgramCachePeek(device, V2)?.stats().pending ?? 0).toBeGreaterThan(0);
+    device.release();
+    await flush();
+    expect(frame(device, items, [sun, ...points])).toBe(items.length);
+    device.dispose();
+  });
 });

@@ -99,7 +99,8 @@ import { webgl2DeviceHost } from "./webgl2/Counters";
 import { postDiagnostics, type PostDiagnosticSnapshot, type PostDiagnosticToken } from "./renderer/PostDiagnosticsScope";
 import { disposeRendererProgramCaches, qrCoreGeneratorOn, qrCoreOutputOn, qrGeneratedProgramsOn, qrMaterialsLobeProgramsOn, rendererOutputPass, rendererProgramCache } from "./renderer/qrSubFlags";
 import { resolveCoreOutputPostRoute, withCoreOutputOff, type CoreOutputPostSkipped } from "./renderer/coreOutputPostRoute";
-import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, forwardDrawReplaySafe, forwardItemBucket, forwardPassFeatureAxes, generatedSkinningForGeometry, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
+import { applyPrd02EnvironmentUniforms, assertForwardClippingSupported, forwardDrawReplaySafe, forwardItemBucket, forwardLightBuckets, forwardPassFeatureAxes, generatedSkinningForGeometry, hasForwardDrawHooks, nativeUnlitPrimitiveForGeometry, physicalVertexColorsForGeometry, prd02IblEnvironmentAvailable, selectiveItemsDecline, sortForwardRenderItems, splitForwardItems, type ForwardPassOptions } from "./ForwardPass";
+import { MAX_DIRECT_LIGHTS } from "./LightUniforms";
 import { PRD02_IBL_FEATURE } from "./contracts/environment";
 import { setOutputAlphaPreserving } from "./output/outputAlphaPreservation";
 import { prd02ItemIrradianceBindings, prd02ItemProbeBindings } from "./probes/ProbeBoxProjection";
@@ -740,6 +741,30 @@ export interface RendererInput {
 export interface RendererPrecompileOptions {
   /** Stop waiting and prevent further native warmup work; already issued GPU compilation cannot be cancelled. */
   readonly signal?: AbortSignal;
+  /** Total light counts by kind for additional generated forward variants, with the mounted scene's shadow and effect settings. */
+  readonly anticipatedDirectLights?: readonly Readonly<Partial<Record<CollectedLight["kind"], number>>>[];
+  /** Limit distinct generated program keys per view when warming anticipated lights. Defaults to 128. */
+  readonly maxGeneratedVariantsPerView?: number;
+}
+
+interface PrecompileVariantPlan {
+  readonly anticipated: readonly ProgramFeatures["lights"][];
+  readonly maxVariants?: number;
+}
+
+function anticipatedLightBuckets(options: RendererPrecompileOptions): readonly ProgramFeatures["lights"][] {
+  const scenarios = options.anticipatedDirectLights ?? [];
+  if (!Array.isArray(scenarios)) {
+    throw new RenderDeviceError("Anticipated direct lights must be an array of light counts", "PRECOMPILE_LIGHT_CAPACITY_INVALID");
+  }
+  return scenarios.map((counts) => {
+    const { directional = 0, point = 0, spot = 0, "rect-area": rect = 0 } = counts;
+    if (![directional, point, spot, rect].every((count) => Number.isSafeInteger(count) && count >= 0)
+        || directional + point + spot + rect > MAX_DIRECT_LIGHTS) {
+      throw new RenderDeviceError(`Anticipated direct light counts must be nonnegative integers totaling at most ${MAX_DIRECT_LIGHTS}`, "PRECOMPILE_LIGHT_CAPACITY_INVALID");
+    }
+    return forwardLightBuckets(directional, point, spot, rect, false, false);
+  });
 }
 
 /** Pixel rect, origin bottom-left (three/WebGL convention); WebGPU converts internally. */
@@ -1434,6 +1459,11 @@ export class Renderer {
   ): Promise<{ readonly compiledPrograms: number; readonly durationMs: number }> {
     this.assertAlive();
     assertWarmupActive([options.signal]);
+    const anticipated = anticipatedLightBuckets(options);
+    const maxVariants = options.maxGeneratedVariantsPerView ?? (anticipated.length ? 128 : undefined);
+    if (maxVariants !== undefined && (!Number.isSafeInteger(maxVariants) || maxVariants < 1)) {
+      throw new RenderDeviceError("The precompile variant budget must be a positive integer", "PRECOMPILE_VARIANT_BUDGET_INVALID");
+    }
     const controller = new AbortController();
     const abort = (): void => controller.abort(options.signal?.reason);
     options.signal?.addEventListener("abort", abort, { once: true });
@@ -1445,7 +1475,7 @@ export class Renderer {
       assertWarmupActive([controller.signal]);
       operation = beginPrd07RendererOperation(this);
       restoreFlags = this.bindPrd07OperationFlags(operation, true, true);
-      return await this.precompileWithPrd07Operation(sourceOrInput, camera, operation, controller.signal);
+      return await this.precompileWithPrd07Operation(sourceOrInput, camera, operation, controller.signal, { anticipated, maxVariants });
     } finally {
       options.signal?.removeEventListener("abort", abort);
       this.precompileControllers.delete(controller);
@@ -1458,9 +1488,13 @@ export class Renderer {
     sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene,
     camera: CameraLike | undefined,
     operation: Prd07RendererOperation | undefined,
-    signal: AbortSignal
+    signal: AbortSignal,
+    variantPlan: PrecompileVariantPlan
   ): Promise<{ readonly compiledPrograms: number; readonly durationMs: number }> {
     assertWarmupActive([signal]);
+    if (variantPlan.anticipated.length && !qrGeneratedProgramsOn(rendererQrFlags(this.device))) {
+      throw new RenderDeviceError("Anticipated direct lights require generated forward programs", "PRECOMPILE_LIGHT_CAPACITY_UNAVAILABLE");
+    }
     const generation = this.device.generation;
     const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
     const beforeDiagnostics = this.device.getDiagnostics();
@@ -1529,7 +1563,9 @@ export class Renderer {
         sourceMayClip(source),
         frameContext,
         false,
-        signal
+        signal,
+        undefined,
+        variantPlan
       ), [signal]);
       if (operation) refreshPrd07WarmupSnapshot(operation), assertPrd07RendererOperation(operation);
       // WP-03: direct-to-canvas forward draws have a target identity known
@@ -5930,17 +5966,22 @@ export class Renderer {
     frameContext?: FrameContributorContext,
     nativeDepthCoverage = false,
     signal?: AbortSignal,
-    bootUnculledItems?: readonly RenderItem[]
+    bootUnculledItems?: readonly RenderItem[],
+    variantPlan?: PrecompileVariantPlan
   ): Promise<{ readonly input: WarmupInput; readonly perItem: ReadonlyMap<RenderItem, readonly Partial<ProgramFeatures>[]>; readonly tier: AuraQualityTier; readonly cache: ReturnType<typeof rendererProgramCache> } | undefined> {
     const flags = rendererQrFlags(this.device);
     if (!qrGeneratedProgramsOn(flags)) return undefined;
     const tier: AuraQualityTier = this.qualityTierName ?? prd11LiveQualityTier(flags)?.tier ?? "high";
     const cache = rendererProgramCache(this.device, flags);
     const perItem = new Map<RenderItem, Partial<ProgramFeatures>[]>();
-    const input = this.collectWarmupInput(items, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage, perItem);
+    let input = this.collectWarmupInput(items, lights, environmentLighting, environmentFog, shadowMap, cameraViewProjection, flags, tier, shadowOptions, prewarmClipping, frameContext, nativeDepthCoverage, perItem);
+    const current = input.lights?.[0];
+    if (current && variantPlan?.anticipated.length) {
+      input = { ...input, lights: [current, ...variantPlan.anticipated.map((lights) => ({ ...lights, hemisphere: current.hemisphere }))] };
+    }
     if (input.materials.length > 0) {
       const warmup = (this.programWarmup ??= new ProgramWarmup(cache));
-      await warmup.warm(input, tier);
+      await warmup.warm(input, tier, variantPlan?.maxVariants);
     }
     if (bootUnculledItems && bootUnculledItems.length > 0) {
       try {

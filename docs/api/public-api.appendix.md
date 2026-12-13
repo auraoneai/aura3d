@@ -287,7 +287,7 @@ app.info: AuraRendererInfo          // render{calls,triangles,points,lines,
                                     // approximateGpuMemoryBytes?
 app.setPixelRatio(ratio)            // applies on the next frame
 app.setClearColor(color, alpha?)
-app.precompile(snapshot?): Promise<{ compiledPrograms, durationMs }>
+app.precompile(snapshotOrOptions?): Promise<{ compiledPrograms, durationMs }>
 
 new Clock({ now?, autoStart? })     // SR-06 — getDelta / getElapsedTime /
                                     // start / stop / running / elapsedTime
@@ -322,6 +322,22 @@ renderer.render({ source, camera?, target? })   // render into a target at
 "agx" | "neutral" | "cineon"` — all six operators map to shipped GLSL
 chunks, including Cineon (landed L7).
 Fixture: `tests/unit/parity/runtime.test.ts`.
+
+Warm a scene that normally has one directional light and can spawn one or
+two point lights. The mounted configuration is always included.
+
+```ts
+await app.precompile?.({
+  anticipatedDirectLights: [{ directional: 1, point: 1 }, { directional: 1, point: 2 }],
+  maxGeneratedVariantsPerView: 128
+});
+```
+
+Each configuration specifies total light counts and accepts up to 16 direct
+lights. Warmup uses the mounted scene's generated forward materials, shadows,
+and effect settings. The budget counts distinct generated program keys per
+view and defaults to 128 when anticipated lights are supplied. Exceeding it
+raises `PRECOMPILE_VARIANT_BUDGET_EXCEEDED` before compiling that view.
 
 ### Animation — SA-01/02/03/04/05/06, SM-03 (lane L8 — LIVE)
 

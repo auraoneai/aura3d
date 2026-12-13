@@ -39,7 +39,7 @@ function camera() {
   return cam;
 }
 
-interface Key { readonly pass: string; readonly shadows: { readonly cascades: number } }
+interface Key { readonly pass: string; readonly shadows: { readonly cascades: number }; readonly lights: { readonly dir: number; readonly point: number } }
 
 async function withRenderer<T>(fn: (renderer: Renderer) => Promise<T>): Promise<T> {
   const renderer = await Renderer.create({ backend: "mock", width: 320, height: 180, qrFlags: FLAGS });
@@ -70,5 +70,25 @@ describe("generated program warm", () => {
     const all = programs(renderer);
     expect(all.length).toBeGreaterThan(0);
     expect(all.filter((p) => p.pass !== "forward")).toEqual([]);
+  }));
+
+  it("precompiles anticipated direct-light buckets within the per-view budget", () => withRenderer(async (renderer) => {
+    const source = scene();
+    const viewCamera = camera();
+    const anticipatedDirectLights = [{ directional: 1, point: 1 }, { directional: 1, point: 2 }];
+    await expect(renderer.precompile(source as never, viewCamera, {
+      anticipatedDirectLights,
+      maxGeneratedVariantsPerView: 1
+    })).rejects.toMatchObject({ code: "PRECOMPILE_VARIANT_BUDGET_EXCEEDED" });
+    expect(programs(renderer)).toHaveLength(0);
+    await expect(renderer.precompile(source as never, viewCamera, {
+      anticipatedDirectLights: [{ directional: 1, point: 16 }]
+    })).rejects.toMatchObject({ code: "PRECOMPILE_LIGHT_CAPACITY_INVALID" });
+    await renderer.precompile(source as never, viewCamera, { anticipatedDirectLights });
+    expect(programs(renderer).map(({ lights }) => lights)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ dir: 1, point: 0 }),
+      expect.objectContaining({ dir: 1, point: 1 }),
+      expect.objectContaining({ dir: 1, point: 2 })
+    ]));
   }));
 });

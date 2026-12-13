@@ -309,7 +309,7 @@ describe("public app retirement with real mock-device ownership", () => {
     const renderer = renderers[0]!;
     const entered = deferred(), release = deferred();
     const failure = new Error("deferred device cleanup");
-    vi.spyOn(renderer, "precompile").mockImplementation(async () => {
+    const precompile = vi.spyOn(renderer, "precompile").mockImplementation(async () => {
       entered.resolve();
       await release.promise;
       return { compiledPrograms: 0, durationMs: 0 };
@@ -320,8 +320,10 @@ describe("public app retirement with real mock-device ownership", () => {
       if (fail) { fail = false; throw failure; }
       original();
     });
-    const work = app.precompile!();
+    const options = { anticipatedDirectLights: [{ directional: 1, point: 2 }], maxGeneratedVariantsPerView: 32 };
+    const work = app.precompile!(options);
     await entered.promise;
+    expect(precompile.mock.calls[0]?.[2]).toBe(options);
     const first = rejected(app.disposeAsync());
     expect(deviceDispose).not.toHaveBeenCalled();
     expect(() => app.step(0)).toThrow(/disposed/i);
