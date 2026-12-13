@@ -1,4 +1,6 @@
+import type { RenderItem } from "@aura3d/rendering";
 import { findUnsupportedExportProperties, readAttributeNormalized, transformPosition, traverseScene, type AuraExportAttribute, type AuraExportPrimitive, type AuraExportResult, type AuraExportScene } from "./ExportContext";
+import { sceneFromRenderItems, type RenderItemExportOptions } from "./RenderItemExport";
 
 /** STL stores independent triangle facets. It has no general scene or material model. */
 export const STL_EXPORT_CAPABILITIES = Object.freeze({
@@ -40,6 +42,15 @@ interface FacetSource {
 
 const DEFAULT_MAX_BYTES = 128 * 1024 * 1024;
 const DEFAULT_MAX_TRIANGLES = 1_000_000;
+
+/** Export all draw instances; set `bakePositionPose` to capture live morph and skin positions. */
+export function exportSTLFromRenderItems(
+  items: Iterable<RenderItem>,
+  options: STLExportOptions & Pick<RenderItemExportOptions, "bakePositionPose" | "metersPerUnit" | "filter" | "name"> = {}
+): AuraExportResult {
+  checkAbort(options.signal);
+  return exportSTL(sceneFromRenderItems(items, { ...options, instances: "expand" }), options);
+}
 
 /**
  * Flatten a scene to an ASCII or binary STL. Facet normals are computed from

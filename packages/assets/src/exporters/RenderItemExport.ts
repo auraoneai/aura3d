@@ -19,6 +19,8 @@ export interface RenderItemExportOptions {
   readonly instances?: "keep" | "expand";
   /** Bake instance RGBA multipliers into vertex colors when expanding, for formats such as PLY. */
   readonly bakeInstanceColors?: boolean;
+  /** For deformed items, snapshot morph and joint deformation into positions and omit other vertex channels. */
+  readonly bakePositionPose?: boolean;
 }
 
 // Vertex semantics that have a glTF attribute name. Camera-facing line
@@ -85,7 +87,7 @@ function readAttribute(geometry: Geometry, semantic: string, vertexCount: number
   return { values, itemSize: components as AuraExportAttribute["itemSize"] };
 }
 
-function primitiveOf(item: RenderItem, path: string, warn: (code: string, path: string, message: string) => void): AuraExportPrimitive {
+function primitiveOf(item: RenderItem, path: string, warn: (code: string, path: string, message: string) => void, bakePositionPose: boolean): AuraExportPrimitive {
   const geometry = item.geometry;
   const format = geometry.vertexBuffer.format;
   if (!format.hasAttribute("position")) throw new TypeError(`${path}.geometry has no position attribute`);
@@ -132,7 +134,62 @@ function primitiveOf(item: RenderItem, path: string, warn: (code: string, path: 
     }
     return record;
   });
+  if (bakePositionPose && (targets.length || item.skinning)) {
+    return { attributes: { POSITION: bakePositions(attributes, targets, item, path) }, ...(indices ? { indices } : {}), mode: geometry.topology };
+  }
   return { attributes, ...(indices ? { indices } : {}), mode: geometry.topology, ...(targets.length ? { targets } : {}) };
+}
+
+function bakePositions(
+  attributes: Readonly<Record<string, AuraExportAttribute>>,
+  targets: readonly Readonly<Record<string, AuraExportAttribute>>[],
+  item: RenderItem,
+  path: string
+): AuraExportAttribute {
+  const values = Float32Array.from(attributes.POSITION!.values);
+  for (const [index, target] of targets.entries()) {
+    const weight = item.morphWeights?.[index] ?? 0;
+    if (!Number.isFinite(weight)) throw new RangeError(`${path}.morphWeights must be finite`);
+    const delta = target.POSITION?.values;
+    if (!delta || weight === 0) continue;
+    for (let i = 0; i < values.length; i++) values[i] += delta[i]! * weight;
+  }
+  const skin = item.skinning;
+  if (skin) {
+    if (!Number.isSafeInteger(skin.jointCount) || skin.jointCount < 1 || skin.matrices?.length !== skin.jointCount * 16) {
+      throw new RangeError(`${path}.skinning has an incomplete joint palette`);
+    }
+    const sets = skin.extraInfluences ? ["0", "1"] : ["0"];
+    const influences = sets.map(set => {
+      const joints = attributes[`JOINTS_${set}`];
+      const weights = attributes[`WEIGHTS_${set}`];
+      if (joints?.itemSize !== 4 || weights?.itemSize !== 4) throw new Error(`${path}.skinning needs per-vertex joint and weight attributes`);
+      return { joints: joints.values, weights: weights.values };
+    });
+    const m = skin.matrices;
+    for (let vertex = 0; vertex < values.length / 3; vertex++) {
+      const offset = vertex * 3;
+      const x = values[offset]!, y = values[offset + 1]!, z = values[offset + 2]!;
+      let sx = 0, sy = 0, sz = 0, sum = 0;
+      for (const { joints, weights } of influences) {
+        for (let slot = vertex * 4; slot < vertex * 4 + 4; slot++) {
+          const weight = weights[slot]!;
+          if (!Number.isFinite(weight)) throw new RangeError(`${path}.skinning weights must be finite`);
+          if (weight === 0) continue;
+          const joint = joints[slot]!;
+          if (joint >= skin.jointCount) throw new RangeError(`${path}.skinning joint is outside the palette`);
+          const j = joint * 16;
+          sx += weight * (m[j]! * x + m[j + 4]! * y + m[j + 8]! * z + m[j + 12]!);
+          sy += weight * (m[j + 1]! * x + m[j + 5]! * y + m[j + 9]! * z + m[j + 13]!);
+          sz += weight * (m[j + 2]! * x + m[j + 6]! * y + m[j + 10]! * z + m[j + 14]!);
+          sum += weight;
+        }
+      }
+      if (sum > 0.0001) { values[offset] = sx; values[offset + 1] = sy; values[offset + 2] = sz; }
+    }
+  }
+  if (!values.every(Number.isFinite)) throw new RangeError(`${path} produces non-finite posed positions`);
+  return { itemSize: 3, values };
 }
 
 function vector(value: unknown, length: number): number[] | undefined {
@@ -230,20 +287,21 @@ export function sceneFromRenderItems(items: Iterable<RenderItem>, options: Rende
       }
     }
     const key = `${material ?? -1}|${item.drawRange?.start ?? 0}|${item.drawRange?.count ?? -1}`;
-    const shareable = !item.morphTargets?.length;
+    const bakePositionPose = options.bakePositionPose === true;
+    const shareable = !item.morphTargets?.length && !(bakePositionPose && item.skinning);
     let mesh = shareable ? meshIndex.get(item.geometry)?.get(key) : undefined;
     const name = options.name ? options.name(item, index) : item.label;
     if (mesh === undefined) {
-      const primitive = primitiveOf(item, path, warn);
+      const primitive = primitiveOf(item, path, warn, bakePositionPose);
       mesh = meshes.length;
-      meshes.push({ ...(name ? { name } : {}), primitives: [material === undefined ? primitive : { ...primitive, material }], ...(item.morphWeights?.length ? { weights: [...item.morphWeights] } : {}) });
+      meshes.push({ ...(name ? { name } : {}), primitives: [material === undefined ? primitive : { ...primitive, material }], ...(!bakePositionPose && item.morphWeights?.length ? { weights: [...item.morphWeights] } : {}) });
       if (shareable) {
         let byKey = meshIndex.get(item.geometry);
         if (!byKey) { byKey = new Map(); meshIndex.set(item.geometry, byKey); }
         byKey.set(key, mesh);
       }
     }
-    if (item.skinning) warn("SKINNING_POSE_LOST", `${path}.skinning`, "A render item carries a posed joint palette without its skeleton; the bind-pose geometry was exported.");
+    if (item.skinning && !bakePositionPose) warn("SKINNING_POSE_LOST", `${path}.skinning`, "A render item carries a posed joint palette without its skeleton; the bind-pose geometry was exported.");
     // The renderer draws model * instance * geometry * position.
     const model = matrixOf(item.modelMatrix, `${path}.modelMatrix`) ?? [...IDENTITY];
     const local = matrixOf(item.geometryMatrix, `${path}.geometryMatrix`);
