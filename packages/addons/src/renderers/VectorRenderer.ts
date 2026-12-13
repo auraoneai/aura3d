@@ -72,7 +72,17 @@ export interface VectorRendererOptions {
 }
 
 type ClipPoint = readonly [number, number, number, number];
-interface VectorPrimitive { readonly order: number; readonly depth: number; readonly sequence: number; readonly markup: string }
+export interface VectorProjectedPrimitive {
+  readonly topology: VectorGeometry["topology"];
+  readonly points: readonly (readonly [number, number])[];
+  readonly order: number;
+  readonly depth: number;
+  readonly style: VectorStyle;
+}
+export interface VectorProjection {
+  readonly viewport: VectorViewport;
+  readonly primitives: readonly VectorProjectedPrimitive[];
+}
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 const CLIP_EPSILON = 1e-10;
 
@@ -111,7 +121,7 @@ export class VectorRenderer {
     this.height = nextHeight;
   }
 
-  render(items: readonly VectorRenderItem[], view: VectorView): string {
+  project(items: readonly VectorRenderItem[], view: VectorView): VectorProjection {
     this.assertAlive();
     const viewMatrix = matrix(view.viewProjectionMatrix, "viewProjectionMatrix");
     const viewport = view.viewport ?? { x: 0, y: 0, width: this.width, height: this.height };
@@ -121,9 +131,8 @@ export class VectorRenderer {
     const depthOrder = view.depthOrder ?? "standard";
     if (depthOrder !== "standard" && depthOrder !== "reversed") throw new RangeError("Unknown vector depth order.");
     const planes = clipPlanes(depthRange);
-    const primitives: VectorPrimitive[] = [];
+    const primitives: VectorProjectedPrimitive[] = [];
     let submitted = 0;
-    let sequence = 0;
 
     for (const item of items) {
       if (item.skinning !== undefined || item.morphTargets !== undefined || item.morphWeights !== undefined || item.instanceTransforms !== undefined) {
@@ -154,7 +163,6 @@ export class VectorRenderer {
       const transform = multiply(model, matrix(item.geometryMatrix ?? IDENTITY, "geometryMatrix"));
       if (!transform.every(Number.isFinite)) throw new RangeError("Vector transformation overflowed.");
       const style = validateStyle({ ...this.resolveStyle?.(item), ...item.style });
-      const attributes = styleAttributes(style, topology);
 
       const pointAt = (streamIndex: number): ClipPoint => {
         const vertexIndex = indices ? indices[streamIndex] : streamIndex;
@@ -175,19 +183,43 @@ export class VectorRenderer {
         if (clipped.length < step) continue;
         const projected = clipped.map((point) => project(point, viewport));
         const depth = clipped.reduce((sum, point) => sum + point[2] / point[3], 0) / clipped.length;
-        const markup = topology === "points"
-          ? `<circle cx="${number(projected[0][0])}" cy="${number(projected[0][1])}" r="${number((style.pointSize ?? 4) / 2)}" ${attributes}/>`
-          : `<${topology === "triangles" ? "polygon" : "polyline"} points="${projected.map(([x, y]) => `${number(x)},${number(y)}`).join(" ")}" ${attributes}/>`;
-        primitives.push({ order, depth, sequence: sequence++, markup });
+        primitives.push({ topology, points: projected, depth, order, style });
       }
     }
-    primitives.sort((a, b) => a.order - b.order || (depthOrder === "reversed" ? a.depth - b.depth : b.depth - a.depth) || a.sequence - b.sequence);
+    primitives.sort((a, b) => a.order - b.order || (depthOrder === "reversed" ? a.depth - b.depth : b.depth - a.depth));
+    return { viewport: { ...viewport }, primitives };
+  }
+
+  render(items: readonly VectorRenderItem[], view: VectorView): string {
+    const frame = this.svgFrame(this.project(items, view));
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.viewBox}">${frame.content}</svg>`;
+  }
+
+  renderTo(target: SVGSVGElement, items: readonly VectorRenderItem[], view: VectorView): void {
+    const frame = this.svgFrame(this.project(items, view));
+    target.innerHTML = frame.content;
+    target.setAttribute("width", frame.width);
+    target.setAttribute("height", frame.height);
+    target.setAttribute("viewBox", frame.viewBox);
+  }
+
+  private svgFrame({ viewport, primitives }: VectorProjection): { width: string; height: string; viewBox: string; content: string } {
     const bg = this.background === undefined ? "" : `<rect width="100%" height="100%" fill="${escapeAttribute(this.background)}"/>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${number(this.width)}" height="${number(this.height)}" viewBox="0 0 ${number(this.width)} ${number(this.height)}">${bg}<svg x="${number(viewport.x)}" y="${number(viewport.y)}" width="${number(viewport.width)}" height="${number(viewport.height)}" viewBox="${number(viewport.x)} ${number(viewport.y)} ${number(viewport.width)} ${number(viewport.height)}" overflow="hidden">${primitives.map((primitive) => primitive.markup).join("")}</svg></svg>`;
+    const viewportBox = [viewport.x, viewport.y, viewport.width, viewport.height].map(number);
+    const content = `${bg}<svg x="${viewportBox[0]}" y="${viewportBox[1]}" width="${viewportBox[2]}" height="${viewportBox[3]}" viewBox="${viewportBox.join(" ")}" overflow="hidden">${primitives.map(primitiveMarkup).join("")}</svg>`;
+    const width = number(this.width), height = number(this.height);
+    return { width, height, viewBox: `0 0 ${width} ${height}`, content };
   }
 
   dispose(): void { this.disposed = true; }
   private assertAlive(): void { if (this.disposed) throw new Error("VectorRenderer is disposed."); }
+}
+
+function primitiveMarkup({ topology, points, style }: VectorProjectedPrimitive): string {
+  const attributes = styleAttributes(style, topology);
+  return topology === "points"
+    ? `<circle cx="${number(points[0][0])}" cy="${number(points[0][1])}" r="${number((style.pointSize ?? 4) / 2)}" ${attributes}/>`
+    : `<${topology === "triangles" ? "polygon" : "polyline"} points="${points.map(([x, y]) => `${number(x)},${number(y)}`).join(" ")}" ${attributes}/>`;
 }
 
 function positive(value: number, name: string): number {
