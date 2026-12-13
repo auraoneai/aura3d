@@ -251,7 +251,7 @@ describe("PBR detail shader integration", () => {
       const samples = Array.from({ length: grid }, (_, tile) => tile * CLUSTER_TILE_SIZE + 0.5);
       const lights = samples.flatMap((y, row) => samples.map((x, column) => ({ kind: "point" as const,
         color: [1, 1, 1] as const, intensity: 1, position: [2 * x / size - 1, 2 * y / size - 1, 0] as const,
-        direction: [0, 0, -1] as const, range: 0, spotAngle: 0, penumbra: 0, castsShadow: false,
+        direction: [0, 0, -1] as const, range: 0.5 / size, spotAngle: 0, penumbra: 0, castsShadow: false,
         layerMask: 0xffffffff, source: new PointLight(`tile-${row}-${column}`) })));
       const clustered = createClusteredForwardLighting(lights, size, size, matrix);
       try {
