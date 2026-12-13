@@ -50,7 +50,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 
 | # | three.js | Aura3D target | Verdict | What to know |
 |---|---|---|---|---|
-| 1 | `Scene` | `scene()` | approximate | Children become `.add(...)` or `nodes[]` entries |
+| 1 | `Scene` | `scene()` | approximate | Children become `.add(...)` or `nodes[]` entries. Simple solid-color assignments become `.background(color, { toneMapped: false })`. |
 | 2 | `PerspectiveCamera` | `camera.perspective(...)` / `camera.orbit(...)` | approximate | `fov/near/far` map 1:1; aspect derives from the viewport |
 | 3 | `OrthographicCamera` | `camera.orthographic(...)` | approximate | `left/right/top/bottom` collapse to `orthographicSize = (top - bottom) / 2` |
 | 4 | `WebGLRenderer` + loop | `createAuraApp(canvas, { scene })` | approximate | App owns loop, resize, context and disposal |

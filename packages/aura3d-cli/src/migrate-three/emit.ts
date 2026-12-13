@@ -22,6 +22,7 @@ import { migrateBoxLines } from "./box-line.js";
 import { migrateDataTextures } from "./data-texture.js";
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
+import { migrateSceneBackgrounds } from "./scene-background.js";
 import { inspectMigrationSyntax, migrateWebGpuCapabilityImport, readLiteralOptions } from "./syntax.js";
 import { migrateTypefaceImport } from "./typeface.js";
 import { migrateTimers } from "./timer.js";
@@ -703,9 +704,12 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (dataTextures) source = dataTextures.source;
   const boxLines = migrateBoxLines(source);
   if (boxLines) source = boxLines.source;
+  const sceneBackgrounds = migrateSceneBackgrounds(source);
+  if (sceneBackgrounds) source = sceneBackgrounds.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
-  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(dataTextures?.rows ?? []), ...(boxLines?.rows ?? [])];
+  const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(dataTextures?.rows ?? []),
+    ...(boxLines?.rows ?? []), ...(sceneBackgrounds?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",
     note: "Uses the public renderer adapter probe and accessibility-aware WebGPU fallback message.",

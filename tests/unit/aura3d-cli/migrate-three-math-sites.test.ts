@@ -15,12 +15,26 @@ function syntaxErrors(code: string): string[] {
 const emit = (source: string): string => emitMigratedSource(source).code;
 
 describe("migrate three: Color/Euler/Vector3 option sites vs standalone sites", () => {
-  it("scene.background = new THREE.Color(...) emits the hex string option, with no class import", () => {
+  it("sets a solid background through the scene builder, with no class import", () => {
     const code = emit(`import * as THREE from "three";\nconst s = new THREE.Scene();\ns.background = new THREE.Color(0x112233);\n`);
-    expect(code).toContain(`s.background = "#112233"`);
+    expect(code).toContain(`s.background("#112233", { toneMapped: false })`);
     expect(code).not.toContain("new Color");
     expect(code).not.toContain("@aura3d/math/three");
     expect(syntaxErrors(code)).toEqual([]);
+  });
+
+  it("ports a background after a scene assignment but not on an unrelated receiver", () => {
+    const { code, rows } = emitMigratedSource(`import * as THREE from "three";
+let world;
+function init() {
+  world = new THREE.Scene();
+  world.background = new THREE.Color("#abcdef");
+  other.background = new THREE.Color(0x112233);
+}
+function frame() { renderer.render(world, camera); }`);
+    expect(code).toContain('world.background("#abcdef", { toneMapped: false })');
+    expect(code).toContain('other.background = "#112233"');
+    expect(rows.filter(({ construct }) => construct === "Scene.background")).toMatchObject([{ line: 5, mapping: "approximate" }]);
   });
 
   it("fog and light colours built from THREE.Color emit hex strings", () => {
