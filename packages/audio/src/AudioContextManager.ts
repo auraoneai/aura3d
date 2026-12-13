@@ -23,7 +23,9 @@ export interface AudioContextLike {
 }
 
 export interface AudioContextManagerOptions {
+  /** A borrowed context. The caller is responsible for closing it. */
   readonly context?: AudioContextLike;
+  /** Creates a context owned by this manager. */
   readonly createContext?: () => AudioContextLike;
   /**
    * Configure iOS/Safari `navigator.audioSession.type` on unlock/resume so Web
@@ -235,7 +237,10 @@ export class AudioContextManager {
   }
 
   private contextRef?: AudioContextLike;
+  private ownedContext?: AudioContextLike;
   private attachedContext?: AudioContextLike;
+  private disposal?: Promise<void>;
+  private disposed = false;
   private unlocked = false;
   private everUnlocked = false;
   private interrupted = false;
@@ -244,6 +249,7 @@ export class AudioContextManager {
   private airplayBridge: AirplayKeepaliveBridge | null = null;
   private bridgeAcquired = false;
   private readonly stateListeners = new Set<(state: AudioContextState) => void>();
+  private readonly gestureListeners = new Set<() => void>();
 
   private readonly handleVisibilityChange = (): void => {
     if (isPageHidden()) {
@@ -289,7 +295,10 @@ export class AudioContextManager {
     } else if (raw === "interrupted") {
       this.interrupted = true;
       this.unlocked = false;
-    } else if (raw === "suspended" && !this.intentionalSuspend && !this.visibilitySuspended) {
+    } else if (raw === "suspended" && this.visibilitySuspended && !this.intentionalSuspend) {
+      // A quick return to the tab can precede completion of suspend().
+      if (!isPageHidden()) this.handleVisibilityChange();
+    } else if (raw === "suspended" && !this.intentionalSuspend) {
       this.interrupted = false;
       this.unlocked = false;
       if (wasInterrupted && this.everUnlocked && this.contextRef && !isPageHidden()) {
@@ -311,7 +320,11 @@ export class AudioContextManager {
     }
   };
 
-  constructor(private readonly options: AudioContextManagerOptions = {}) {
+  constructor(
+    private readonly options: AudioContextManagerOptions = {},
+    /** @internal Builds and installs an owning AudioSystem's replacement route. */
+    private readonly replaceManagedRoutes?: (context: AudioContextLike) => void
+  ) {
     this.ensureAudioSession();
     this.contextRef = options.context;
     if (this.contextRef) {
@@ -361,10 +374,11 @@ export class AudioContextManager {
   }
 
   get context(): AudioContextLike {
+    if (this.disposed) throw new Error("Audio context manager is disposed");
     if (!this.contextRef) {
       this.ensureAudioSession();
       const createContext = this.options.createContext ?? (() => new AudioContext() as unknown as AudioContextLike);
-      this.contextRef = createContext();
+      this.contextRef = this.ownedContext = createContext();
       this.bindContext(this.contextRef);
     }
     return this.contextRef;
@@ -372,9 +386,9 @@ export class AudioContextManager {
 
   /**
    * Replace the managed context with one supplied by the caller. State
-   * tracking and the visibility handling move to the new context. The
-   * previous context is neither closed nor suspended: whoever created it
-   * still owns it. Nodes built on the previous context keep using it.
+   * tracking and visibility handling move to the borrowed context. Nodes
+   * built on the previous context keep using it. On disposal, the manager
+   * closes any context it created and leaves supplied contexts with their callers.
    *
    * @example
    * import { AudioContextManager, type AudioContextLike } from "@aura3d/engine/audio";
@@ -385,9 +399,11 @@ export class AudioContextManager {
    * manager.context === myContext; // true
    */
   setContext(context: AudioContextLike): void {
+    if (this.disposed) throw new Error("Audio context manager is disposed");
     if (!context || typeof context.createGain !== "function") throw new TypeError("setContext needs an audio context");
     if (context.state === "closed") throw new Error("Cannot adopt a closed audio context");
     if (this.contextRef === context) return;
+    this.replaceManagedRoutes?.(context);
     this.contextRef = context;
     this.bindContext(context);
     const running = context.state === "running";
@@ -396,6 +412,7 @@ export class AudioContextManager {
     this.interrupted = false;
     this.intentionalSuspend = false;
     this.visibilitySuspended = false;
+    if (isPageHidden()) this.handleVisibilityChange();
     const next = this.state;
     for (const listener of [...this.stateListeners]) listener(next);
   }
@@ -419,11 +436,12 @@ export class AudioContextManager {
       globalThis as unknown as { addEventListener(type: string, listener: () => void): void; removeEventListener(type: string, listener: () => void): void },
     events: readonly string[] = ["pointerdown", "pointerup", "keydown", "touchstart", "touchend", "click"]
   ): () => void {
-    if (!target || typeof target.addEventListener !== "function") return () => undefined;
+    if (this.disposed || !target || typeof target.addEventListener !== "function") return () => undefined;
     let removed = false;
     const remove = (): void => {
       if (removed) return;
       removed = true;
+      this.gestureListeners.delete(remove);
       for (const type of events) target.removeEventListener(type, handler);
     };
     const handler = (): void => {
@@ -431,10 +449,12 @@ export class AudioContextManager {
       void this.unlock().then(() => { if (this.state === "running") remove(); }, () => undefined);
     };
     for (const type of events) target.addEventListener(type, handler);
+    this.gestureListeners.add(remove);
     return remove;
   }
 
   get state(): AudioContextState {
+    if (this.disposed) return "closed";
     if (!this.contextRef) {
       return "locked";
     }
@@ -463,6 +483,7 @@ export class AudioContextManager {
   }
 
   onStateChange(listener: (state: AudioContextState) => void): () => void {
+    if (this.disposed) return () => undefined;
     this.stateListeners.add(listener);
     return () => {
       this.stateListeners.delete(listener);
@@ -488,6 +509,7 @@ export class AudioContextManager {
     this.ensurePlaybackRouting(true);
     const ctx = this.context;
     await ctx.resume();
+    if (this.disposed || ctx !== this.contextRef) return;
     this.unlocked = ctx.state === "running";
     if (this.unlocked) {
       this.everUnlocked = true;
@@ -508,7 +530,19 @@ export class AudioContextManager {
     await this.unlock();
   }
 
-  async dispose(): Promise<void> {
+  dispose(): Promise<void> {
+    if (!this.disposed) this.releaseContextBindings();
+    return this.disposal ??= Promise.resolve().then(async () => {
+      if (this.ownedContext?.state !== "closed") await this.ownedContext?.close();
+      this.ownedContext = undefined;
+    }).catch((error: unknown) => {
+      this.disposal = undefined;
+      throw error;
+    });
+  }
+
+  private releaseContextBindings(): void {
+    this.disposed = true;
     if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
       document.removeEventListener("visibilitychange", this.handleVisibilityChange);
     }
@@ -520,7 +554,9 @@ export class AudioContextManager {
     }
     this.attachedContext?.removeEventListener?.("statechange", this.handleStateChange);
     this.attachedContext = undefined;
+    this.contextRef = undefined;
     this.stateListeners.clear();
+    for (const remove of this.gestureListeners) remove();
     this.unlocked = false;
     this.everUnlocked = false;
     this.interrupted = false;
@@ -531,8 +567,5 @@ export class AudioContextManager {
       this.bridgeAcquired = false;
     }
     this.airplayBridge = null;
-    if (this.contextRef && this.contextRef.state !== "closed") {
-      await this.contextRef.close();
-    }
   }
 }

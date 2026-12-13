@@ -1,4 +1,5 @@
 import type { AudioContextLike } from "./AudioContextManager";
+import { disconnectAudioLink } from "./audioGraphLinks";
 
 /**
  * The minimum a bus needs from a context: somewhere to send audio, and the ability to make a gain node.
@@ -20,6 +21,8 @@ export interface AudioBusContextLike {
 export class AudioBus {
   readonly input: GainNode;
   readonly output: GainNode;
+  private readonly destination: AudioNode;
+  private disposed = false;
   private muted = false;
   private storedVolume = 1;
 
@@ -30,8 +33,14 @@ export class AudioBus {
   ) {
     this.input = context.createGain();
     this.output = context.createGain();
+    this.destination = destination ?? context.destination;
     this.input.connect(this.output);
-    this.output.connect(destination ?? context.destination);
+    try {
+      this.output.connect(this.destination);
+    } catch (error) {
+      disconnectAudioLink([this.input, this.output]);
+      throw error;
+    }
   }
 
   get volume(): number {
@@ -58,8 +67,10 @@ export class AudioBus {
   }
 
   dispose(): void {
-    this.input.disconnect();
-    this.output.disconnect();
+    if (this.disposed) return;
+    this.disposed = true;
+    disconnectAudioLink([this.input, this.output]);
+    disconnectAudioLink([this.output, this.destination]);
   }
 }
 

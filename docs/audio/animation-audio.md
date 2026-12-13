@@ -63,6 +63,21 @@ const evidence = animationMixer.evidence({ unlocked: true });
 // evidence.busCount === 5 (master + voice/music/sfx/ambient)
 ```
 
+The caller owns a context supplied through the `context` option or
+`AudioContextManager.setContext()`. Disposing the manager closes contexts
+created by the manager, including those made by its `createContext` factory.
+
+When you call `system.contextManager.setContext(next)` on an `AudioSystem`,
+its replacement mixer keeps bus routes, volume, and mute settings. Read
+`system.mixer` again to get the new bus nodes and reconnect any inputs
+created outside the mixer. A bus destination tied to another context
+causes the swap to fail before changing the active mixer.
+
+Source and listener filter changes keep the current route if a new node
+cannot connect. `PositionalEmitter.evidence().spatializationError` reports
+when the emitter fell back to software attenuation. Read `emitter.pose`
+after a scene update for the resolved position, orientation, and velocity.
+
 ## `validateEpisodeAudioAssets`
 
 Purpose: confirm an episode's required audio assets are present (and,
