@@ -1291,5 +1291,42 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       fail({ url: failedUrl, error: safe, message: safe.message });
       throw safe;
     }
+  },
+
+  /** Loads six linear RGBA16F Radiance faces in +X, -X, +Y, -Y, +Z, -Z order. */
+  async loadHdrCube(urls: readonly string[], options: Pick<AuraTextureLoadOptions, "app"> = {}): Promise<TextureHandle> {
+    if (!Array.isArray(urls) || urls.length !== CUBE_FACE_ORDER.length ||
+        urls.some(url => typeof url !== "string" || url.trim() === "")) {
+      throw new AuraRuntimeError("unsupported-texture", "texture.loadHdrCube requires six face URLs in the order px, nx, py, ny, pz, nz");
+    }
+    const scope = options.app ? assetEventScopeForApp(options.app) : undefined;
+    if (options.app && !scope) throw textureOwnerClosed();
+    const signal = scope?.signal;
+    const progress: typeof emitAppAssetProgress = options.app ? event => scope?.emitProgress(event) : emitAppAssetProgress;
+    const fail: typeof emitAppAssetError = options.app ? event => scope?.emitError(event) : emitAppAssetError;
+    ensureTextureOwnerActive(signal);
+    let failedUrl = urls[0]!;
+    try {
+      const decoded = await awaitOwnedTextureWork(Promise.allSettled(urls.map(url =>
+        loadHdrTextureData(url, signal, event => progress({ url, item: url, loaded: event.loaded, total: event.total ?? event.loaded }))
+      )), signal);
+      ensureTextureOwnerActive(signal);
+      const faces = decoded.map((result, index) => {
+        failedUrl = urls[index]!;
+        if (result.status === "rejected") throw result.reason;
+        const face = result.value;
+        if (face.width !== face.height) throw new Error("HDR cube faces must be square");
+        if (decoded[0]?.status === "fulfilled" && face.width !== decoded[0].value.width) {
+          throw new Error("HDR cube faces must share identical dimensions");
+        }
+        return { ...face, format: "rgba16f" };
+      });
+      return this.cube({ faces, colorSpace: "linear" });
+    } catch (error) {
+      if (signal?.aborted) throw textureOwnerClosed();
+      const safe = safeAssetError(error, failedUrl);
+      fail({ url: failedUrl, error: safe, message: safe.message });
+      throw safe;
+    }
   }
 }));

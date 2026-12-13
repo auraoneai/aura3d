@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createAuraApp, defineAuraAssets, environments, scene, texture, type AuraEnvironmentNode } from "../../../packages/engine/src";
 import { auraTextureRefTexture } from "../../../packages/engine/src/agent-api/nodes/texture";
 import { decodeHdrTextureData, hdrFloatToHalf } from "../../../packages/engine/src/agent-api/loadHdrTexture";
 import { decodeRadianceHDR } from "../../../packages/assets/src/loaders/HDRLoader";
 import { decodeProductionEnvironmentImage } from "../../../packages/engine/src/agent-api/compiler/primitives";
+import { registerAppAssetEventHandlers } from "../../../packages/engine/src/agent-api/assetEvents";
 
 /** IEEE 754 binary16 to a number, written independently of the encoder under test. */
 function halfToFloat(half: number): number {
@@ -132,6 +133,37 @@ describe("texture.load of a .hdr URL", () => {
         textureRef.dispose();
       }
     }
+  });
+});
+
+describe("texture.loadHdrCube", () => {
+  const urls = ["px", "nx", "py", "ny", "pz", "nz"].map(face => `/sky/${face}.hdr`);
+  const solid = (r: number): Uint8Array => radianceFile(1, [[[r, 0.5, 0.25]]]);
+
+  test("preserves six distinct overbright half-float faces in axis order", async () => {
+    globalThis.fetch = vi.fn(async input => new Response(new Blob([solid(2 + urls.indexOf(String(input))).slice()])));
+    const handle = await texture.loadHdrCube(urls);
+    try {
+      const backing = auraTextureRefTexture(handle)!;
+      expect(backing).toMatchObject({ dimension: "cube", format: "rgba16f", colorSpace: "linear", width: 1, height: 1 });
+      expect(backing.cubeFaces.map(({ face }) => face)).toEqual(["px", "nx", "py", "ny", "pz", "nz"]);
+      expect(backing.cubeFaces.map(({ mipLevels }) => Array.from(mipLevels[0]!.data as Uint16Array, halfToFloat)))
+        .toEqual([2, 3, 4, 5, 6, 7].map(r => [r, 0.5, 0.25, 1]));
+    } finally { handle.dispose(); }
+  });
+
+  test("rejects invalid face counts before fetching and reports a mismatched face once", async () => {
+    const fetch = vi.fn(async (input: RequestInfo | URL) => new Response(new Blob([(String(input) === urls[3] ? FILE : solid(2)).slice()])));
+    globalThis.fetch = fetch;
+    await expect(texture.loadHdrCube(urls.slice(1))).rejects.toThrow(/six face URLs/);
+    expect(fetch).not.toHaveBeenCalled();
+    const errors: (string | undefined)[] = [];
+    const unregister = registerAppAssetEventHandlers({ onAssetError: event => errors.push(event.url) });
+    try {
+      await expect(texture.loadHdrCube(urls)).rejects.toThrow(/identical dimensions/);
+      expect(errors).toEqual([urls[3]]);
+      expect(fetch).toHaveBeenCalledTimes(6);
+    } finally { unregister(); }
   });
 });
 
