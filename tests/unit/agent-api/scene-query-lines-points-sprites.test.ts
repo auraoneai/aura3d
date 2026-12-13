@@ -125,6 +125,9 @@ describe("raycast: lines", () => {
     expect(strokeHit.distance).toBeCloseTo(16 / 9);
     close(strokeHit.pointOnObject, [0, 0.35 * 16 / 9, -16 / 9]);
     expect(raycast(ray, { ...options, nodes: [stroke], near: 1.6, far: 1.9 })).toHaveLength(1);
+    const limited = { ...options, nodes: [stroke], far: 1.5 };
+    expect(raycastFirst(ray, limited)).toBeUndefined();
+    expect(raycastFirst(ray, { ...limited, lineThreshold: 0.4 })?.distance).toBe(1);
   });
 });
 

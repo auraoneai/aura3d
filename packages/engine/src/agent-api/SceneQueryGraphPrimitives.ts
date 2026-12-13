@@ -186,13 +186,15 @@ export function intersectLineNode(
     const end = indices ? indices[j]! : j;
     if (!Number.isInteger(start) || start < 0 || start >= count || !Number.isInteger(end) || end < 0 || end >= count) continue;
     const a = at(start), b = at(end);
-    const screen = projection && pixelWidth > 0 ? pickPixelStroke(a, b, pixelWidth, origin, direction, projection) : undefined;
-    if (!screen && threshold === undefined) continue;
-    const closest = screen ?? closestRaySegment(origin, direction, a, b);
-    if ((!screen && closest.distance > (threshold ?? 0) + strokeRadius) || closest.t < near || closest.t > far) continue;
+    let hit = projection && pixelWidth > 0 ? pickPixelStroke(a, b, pixelWidth, origin, direction, projection) : undefined;
+    if (!hit || hit.t < near || hit.t > far) {
+      if (threshold === undefined) continue;
+      hit = closestRaySegment(origin, direction, a, b);
+      if (hit.distance > threshold + strokeRadius || hit.t < near || hit.t > far) continue;
+    }
     hits.push({
-      point: along(origin, direction, closest.t), distance: closest.t, normal: backward(direction),
-      index, distanceToRay: closest.distance, pointOnPrimitive: closest.onSegment
+      point: along(origin, direction, hit.t), distance: hit.t, normal: backward(direction),
+      index, distanceToRay: hit.distance, pointOnPrimitive: hit.onSegment
     });
   }
   return hits;
