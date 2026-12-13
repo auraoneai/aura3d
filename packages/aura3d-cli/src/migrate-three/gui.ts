@@ -4,6 +4,7 @@ import { applyMigrationEdits } from "./syntax.js";
 
 const SPEC = /^(?:three\/addons|three\/examples\/jsm)\/libs\/lil-gui\.module\.min\.js$/;
 const NOTE = "Uses a native tuning overlay for sliders and choices; overlay layout and controls differ from lil-gui.";
+const FOLDER_NOTE = "Uses the folder path as a label prefix; the native overlay has no collapsible groups.";
 
 export function migrateTuneGui(source: string) {
   if (!source.includes("/libs/lil-gui.module.min.js")) return;
@@ -32,8 +33,24 @@ export function migrateTuneGui(source: string) {
   const uses = identifiers.filter((id) => id.text === binding.text && !ts.isImportSpecifier(id.parent) && id !== binding);
   if (uses.length !== 1) return;
   const [use] = uses;
-  if (!use || !ts.isNewExpression(use.parent) || use.parent.expression !== use || use.parent.arguments?.length || use.parent.typeArguments) return;
+  if (!use || !ts.isNewExpression(use.parent) || use.parent.expression !== use || use.parent.typeArguments ||
+      (use.parent.arguments?.length ?? 0) > 1) return;
   const ctor = use.parent;
+  const options = ctor.arguments?.[0];
+  let panelWidth: number | undefined;
+  let panelTitle: string | undefined;
+  if (options) {
+    if (!ts.isObjectLiteralExpression(options)) return;
+    for (const prop of options.properties) {
+      if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) return;
+      if (prop.name.text === "width" && panelWidth === undefined && ts.isNumericLiteral(prop.initializer)) {
+        panelWidth = Number(prop.initializer.text);
+        if (!Number.isFinite(panelWidth) || panelWidth <= 0) return;
+      } else if (prop.name.text === "title" && panelTitle === undefined && ts.isStringLiteral(prop.initializer)) {
+        panelTitle = prop.initializer.text;
+      } else return;
+    }
+  }
   const decl = ctor.parent;
   if (!ts.isVariableDeclaration(decl) || decl.initializer !== ctor || !ts.isIdentifier(decl.name)) return;
   const panel = decl.name;
@@ -131,20 +148,48 @@ export function migrateTuneGui(source: string) {
   const factory = fresh("a3d_tuneOverlay");
   const change = fresh("a3d_tuneChange");
   const rows: MigrateRow[] = [];
-  const record = (node: ts.Node, construct: string) => rows.push({
-    construct, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, mapping: "approximate", note: NOTE,
+  const record = (node: ts.Node, construct: string, note = NOTE) => rows.push({
+    construct, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1, mapping: "approximate", note,
   });
   const keys = new Set<string>();
   const handled = new Set<ts.Node>([panel]);
   const schema: string[] = [];
   const handlers: string[] = [];
   const edits: { node: ts.Node; replacement: string }[] = [];
+  const folders = new Map<string, string>();
+  const receiverName = (receiver: ts.Expression): string | undefined => ts.isIdentifier(receiver) &&
+    (receiver.text === panel.text || folders.has(receiver.text)) ? receiver.text : undefined;
+  let lastController: { node: ts.Node; replacement: string } | undefined;
   let visibility: "open" | "close" | undefined;
   for (const node of scope.statements.slice(scope.statements.indexOf(declaration) + 1)) {
+    const folderDeclaration = ts.isVariableStatement(node) && !node.modifiers?.length &&
+      (node.declarationList.flags & ts.NodeFlags.Const) && node.declarationList.declarations.length === 1 ?
+      node.declarationList.declarations[0] : undefined;
+    const folderCall = folderDeclaration?.initializer && asCall(folderDeclaration.initializer, "addFolder");
+    if (folderDeclaration && folderCall) {
+      const parent = receiverName(folderCall.receiver);
+      const folderLabel = folderCall.args[0];
+      if (!parent || !ts.isIdentifier(folderDeclaration.name) || folderDeclaration.type || folderCall.args.length !== 1 ||
+          !folderLabel || !ts.isStringLiteral(folderLabel) || !folderLabel.text || folderDeclaration.name.text === panel.text ||
+          folders.has(folderDeclaration.name.text)) return;
+      const prefix = folders.get(parent);
+      folders.set(folderDeclaration.name.text, prefix ? `${prefix} / ${folderLabel.text}` : folderLabel.text);
+      handled.add(folderCall.receiver);
+      handled.add(folderDeclaration.name);
+      edits.push({ node, replacement: "" });
+      record(node, "GUI.addFolder", FOLDER_NOTE);
+      continue;
+    }
     if (!edits.length && ts.isVariableStatement(node) && (node.declarationList.flags & ts.NodeFlags.Const)) continue;
     if (!ts.isExpressionStatement(node)) break;
     const open = asCall(node.expression, "open");
     const visibilityCall = open ?? asCall(node.expression, "close");
+    if (open && !open.args.length && ts.isIdentifier(open.receiver) && folders.has(open.receiver.text)) {
+      handled.add(open.receiver);
+      edits.push({ node, replacement: "" });
+      record(node, "GUI.folder.open", FOLDER_NOTE);
+      continue;
+    }
     if (visibilityCall && !visibilityCall.args.length && ts.isIdentifier(visibilityCall.receiver) &&
         visibilityCall.receiver.text === panel.text) {
       handled.add(visibilityCall.receiver);
@@ -163,8 +208,8 @@ export function migrateTuneGui(source: string) {
       controller = receiver;
     }
     const add = asCall(controller, "add");
-    if (!add || !ts.isIdentifier(add.receiver) || add.receiver.text !== panel.text ||
-        ![2, 3, 4, 5].includes(add.args.length)) break;
+    const parent = add && receiverName(add.receiver);
+    if (!add || !parent || ![2, 3, 4, 5].includes(add.args.length)) break;
     const [target, key, lower, upper, step] = add.args;
     if (!ts.isIdentifier(target!) || !ts.isStringLiteral(key!) || key.text in Object.prototype || keys.has(key.text)) return;
     const min = modifiers.get("min") ?? lower, max = modifiers.get("max") ?? upper;
@@ -195,20 +240,32 @@ export function migrateTuneGui(source: string) {
       choices ? `value: ${ref}[${label}], options: ${choiceRef}` :
       labeled ? `value: ${labelsRef}[${valuesRef}.indexOf(${ref}[${label}])], options: ${labelsRef}` :
       `value: ${ref}[${label}] ? "On" : "Off", options: ["Off", "On"]`;
-    schema.push(`[${label}]: { ${options}${title && ts.isStringLiteral(title) ? `, label: ${JSON.stringify(title.text)}` : ""} }`);
+    const folder = folders.get(parent);
+    const caption = title && ts.isStringLiteral(title) ? title.text : undefined;
+    const display = folder ? `${folder} / ${caption ?? key.text}` : caption;
+    schema.push(`[${label}]: { ${options}${display !== undefined ? `, label: ${JSON.stringify(display)}` : ""} }`);
     const value = range || choices ? `${change}.value` : labeled ? `${valuesRef}[${labelsRef}.indexOf(${change}.value)]` :
       `${change}.value === "On"`;
     handlers.push(`case ${label}: ${ref}[${label}] = ${value};${listener ? ` ${listener}(${value});` : ""} break;`);
     const choiceDecl = choices ? ` const ${choiceRef} = ${choices};` :
       labeled ? ` const ${labelsRef} = ${JSON.stringify(labeled.labels)}; const ${valuesRef} = ${JSON.stringify(labeled.values)};` : "";
-    edits.push({ node, replacement: `const ${ref} = ${target.text};${choiceDecl}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` });
+    lastController = { node, replacement: `const ${ref} = ${target.text};${choiceDecl}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` };
+    edits.push(lastController);
     handled.add(add.receiver);
     record(node, "GUI.add");
   }
-  if (!edits.length || identifiers.some((id) => id.text === panel.text && !handled.has(id))) return;
-  const last = edits.at(-1)!;
+  if (!lastController || identifiers.some((id) => (id.text === panel.text || folders.has(id.text)) && !handled.has(id))) return;
+  if (visibility && (panelWidth !== undefined || panelTitle !== undefined)) return;
+  const last = lastController;
   const toggle = visibility === "close" ? ', toggleKey: "Backquote", hideHint: false' : ", toggleKey: false";
   last.replacement += ` const ${panel.text} = ${factory}({ id: ${JSON.stringify(panel.text)}, schema: { ${schema.join(", ")} }, onChange: (${change}) => { switch (${change}.key) { ${handlers.join(" ")} } }${toggle}, autoOpenParam: false, storage: null, eventTarget: null });${visibility ? "" : ` ${panel.text}.open();`}`;
+  if (panelWidth !== undefined || panelTitle !== undefined) {
+    const element = fresh("a3d_tuneElement");
+    last.replacement += ` const ${element} = ${panel.text}.element; if (${element}) {`;
+    if (panelWidth !== undefined) last.replacement += ` ${element}.style.width = ${JSON.stringify(`${panelWidth}px`)};`;
+    if (panelTitle !== undefined) last.replacement += ` ${element}.title = ${JSON.stringify(panelTitle)}; ${element}.setAttribute("aria-label", ${JSON.stringify(panelTitle)});`;
+    last.replacement += " }";
+  }
   edits.push({ node: declaration, replacement: "" });
   edits.push({ node: statement, replacement: `import { createAuraTuneOverlay as ${factory} } from "@aura3d/engine/devtools";` });
   record(statement, `import "${statement.moduleSpecifier.text}"`);

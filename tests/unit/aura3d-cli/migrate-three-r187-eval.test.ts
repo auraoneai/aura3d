@@ -87,6 +87,8 @@ function tick() {
 }`;
     const { code, rows } = emitMigratedSource(source);
     expect(code).not.toMatch(/\bTHREE\./);
+    expect(code).toMatch(/^\s*import \{ createAuraApp as a3d_createApp/m);
+    expect(code).toMatch(/^import .*; const a3d_rotation = \[0, 0, 0\]/m);
     expect(code).toContain("await init();");
     expect(code).toContain("async function init()");
     expect(code).toContain('const image = await a3d_texture.load("textures/tiles.png", { colorSpace: "srgb" });');
@@ -212,6 +214,44 @@ check(params);`;
     new Function("a3d_tuneOverlay", "record", "check", code.replace(/^import .*\n/, ""))(overlay, record, check);
     expect(record).toHaveBeenCalledWith(20);
     expect(emitMigratedSource(source.replace("Final: 20", "Final: makeMode()")).code).toContain("lil-gui.module");
+  });
+
+  it("flattens static folders into labeled native controls but retains folders with lifecycle calls", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { radius: 3 };
+const gui = new GUI();
+const shapes = gui.addFolder("Shapes");
+const circle = shapes.addFolder("Circle");
+circle.add(params, "radius", 2, 6).name("Radius").onChange(record);
+circle.open();`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toMatch(/lil-gui\.module|\b(?:shapes|circle)\b/);
+    const record = vi.fn();
+    const overlay = ({ schema, onChange }: { schema: unknown; onChange: (event: unknown) => void }) => {
+      expect(schema).toEqual({ radius: { value: 3, min: 2, max: 6, step: 0.004, label: "Shapes / Circle / Radius" } });
+      return { open: () => onChange({ key: "radius", value: 4 }) };
+    };
+    new Function("a3d_tuneOverlay", "record", code.replace(/^import .*\n/, ""))(overlay, record);
+    expect(record).toHaveBeenCalledWith(4);
+    expect(rows.filter((row) => row.construct === "GUI.addFolder").map((row) => row.mapping))
+      .toEqual(["approximate", "approximate"]);
+    expect(emitMigratedSource(source.replace("circle.open()", "circle.close()")).code).toContain("lil-gui.module");
+  });
+
+  it("applies a literal panel width and accessible title to the native overlay element", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { radius: 3 };
+const gui = new GUI({ width: 350, title: "Shape settings" });
+gui.add(params, "radius", 2, 6);`;
+    const { code } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    const element = { style: { width: "" }, title: "", setAttribute: vi.fn() };
+    const overlay = () => ({ element, open() {} });
+    new Function("a3d_tuneOverlay", code.replace(/^import .*\n/, ""))(overlay);
+    expect(element.style.width).toBe("350px");
+    expect(element.title).toBe("Shape settings");
+    expect(element.setAttribute).toHaveBeenCalledWith("aria-label", "Shape settings");
+    expect(emitMigratedSource(source.replace("width: 350", "width: getWidth()")).code).toContain("lil-gui.module");
   });
 
   it("uses Three's independent default plane height and always flags the axis difference", () => {

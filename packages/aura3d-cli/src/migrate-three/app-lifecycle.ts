@@ -248,7 +248,7 @@ export function migrateAppLifecycle(source: string) {
       Number(colorValue.initializer.text) > 0xffffff)) return;
   const matOpts = [color ? `color: ${color}` : "", write || image ? `map: ${image?.name ?? tex}` : ""].filter(Boolean).join(", ");
   const imports = `import { createAuraApp as ${boot}, camera as ${cameraApi}, material as ${materialApi}, primitives as ${primitiveApi}, scene as ${sceneApi}${write || image ? `, texture as ${textureApi}` : ""} } from "@aura3d/engine";`;
-  add(root, `${text(root)} ${imports} const ${angles} = [0, 0, 0];${write ? ` let ${tex};` : ""}`);
+  add(root, `${text(root)}\n${imports} const ${angles} = [0, 0, 0];${write ? ` let ${tex};` : ""}`);
   const [fov, , near, far] = perspective.arguments!.map(text);
   add(cam!, `${camera} = ${cameraApi}.perspective({ fov: ${fov}, near: ${near}, far: ${far}, position: [0, 0, ${text(p.right)}], target: [0, 0, 0] });`, "PerspectiveCamera");
   add(eye!, "");
