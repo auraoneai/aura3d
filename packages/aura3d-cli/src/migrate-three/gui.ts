@@ -69,13 +69,15 @@ export function migrateNumericGui(source: string) {
   const schema: string[] = [];
   const handlers: string[] = [];
   const edits: { node: ts.Node; replacement: string }[] = [];
-  let explicitOpen = false;
+  let visibility: "open" | "close" | undefined;
   for (const node of scope.statements.slice(scope.statements.indexOf(declaration) + 1)) {
     if (!ts.isExpressionStatement(node)) break;
     const open = asCall(node.expression, "open");
-    if (open && !open.args.length && ts.isIdentifier(open.receiver) && open.receiver.text === panel.text) {
-      handled.add(open.receiver);
-      explicitOpen = true;
+    const visibilityCall = open ?? asCall(node.expression, "close");
+    if (visibilityCall && !visibilityCall.args.length && ts.isIdentifier(visibilityCall.receiver) &&
+        visibilityCall.receiver.text === panel.text) {
+      handled.add(visibilityCall.receiver);
+      visibility = open ? "open" : "close";
       break;
     }
     const onChange = asCall(node.expression, "onChange");
@@ -100,7 +102,8 @@ export function migrateNumericGui(source: string) {
   }
   if (!edits.length || identifiers.some((id) => id.text === panel.text && !handled.has(id))) return;
   const last = edits.at(-1)!;
-  last.replacement += ` const ${panel.text} = ${factory}({ id: ${JSON.stringify(panel.text)}, schema: { ${schema.join(", ")} }, onChange: (${change}) => { switch (${change}.key) { ${handlers.join(" ")} } }, toggleKey: false, autoOpenParam: false, storage: null, eventTarget: null });${explicitOpen ? "" : ` ${panel.text}.open();`}`;
+  const toggle = visibility === "close" ? ', toggleKey: "Backquote", hideHint: false' : ", toggleKey: false";
+  last.replacement += ` const ${panel.text} = ${factory}({ id: ${JSON.stringify(panel.text)}, schema: { ${schema.join(", ")} }, onChange: (${change}) => { switch (${change}.key) { ${handlers.join(" ")} } }${toggle}, autoOpenParam: false, storage: null, eventTarget: null });${visibility ? "" : ` ${panel.text}.open();`}`;
   edits.push({ node: declaration, replacement: "" });
   edits.push({ node: statement, replacement: `import { createAuraTuneOverlay as ${factory} } from "@aura3d/engine/devtools";` });
   record(statement, `import "${statement.moduleSpecifier.text}"`);

@@ -35,6 +35,18 @@ gui.open();`;
       .toMatch(/^import .*from "three\/addons\/libs\/lil-gui.module.min.js"/m);
   });
 
+  it("leaves an initially collapsed numeric panel closed and lets the user reopen it", () => {
+    const { code } = emitMigratedSource(`import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { focus: 500 };
+const gui = new GUI();
+gui.add(params, "focus", 10, 3000, 10).onChange(updateFocus);
+gui.close();`);
+    expect(code).toContain('toggleKey: "Backquote", hideHint: false');
+    expect(code).toContain("gui.close()");
+    expect(code).not.toContain("gui.open()");
+    expect(code).not.toContain("lil-gui.module");
+  });
+
   it("migrates inline EXR loads, preserving the callback's dimensions", () => {
     const source = `import { EXRLoader as Loader } from "three/addons/loaders/EXRLoader.js";
 new Loader().load("image.exr", (image, info) => draw(image, info.width, info.height));
