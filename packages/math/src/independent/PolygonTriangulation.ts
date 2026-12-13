@@ -9,7 +9,10 @@
  * explicitly. Empty and entirely collinear rings contribute no area.
  * Triangulation accepts at most 4,096 holes and has an eight-million-predicate
  * budget; exceeding either limit throws a RangeError instead of returning
- * partial work. Certified visible fans and convex contours use fast paths that
+ * partial work. When the visibility-cut path exhausts its budget, the input is
+ * revalidated and triangulated by a sweep-line monotone partition under a
+ * second eight-million-predicate budget. `earcutLarge` takes that sweep path
+ * directly and accepts up to 65,536 holes under the same per-run budget. Certified visible fans and convex contours use fast paths that
  * can accommodate large rings; exact-coordinate spatial indexes accelerate
  * other contours and holes, but valid complex inputs can still exceed the
  * budget. Index building, traversal, and updates also count against the budget.
@@ -22,12 +25,16 @@
  * Triangles are counterclockwise in the xy plane.
  */
 
+import { triangulateMonotone } from "./MonotoneTriangulation.js";
+
 export interface PolygonPoint {
   readonly x: number;
   readonly y: number;
 }
 
 const MAX_HOLES = 4096;
+const MAX_LARGE_HOLES = 65_536;
+const OPERATION_LIMIT = "Polygon triangulation exceeded its operation limit";
 const MAX_PREDICATES = 8_000_000;
 const NORMAL_MIN = 2 ** -1022;
 const ROUNDING_BOUND = 8 * Number.EPSILON;
@@ -82,7 +89,7 @@ class Predicate {
   private operations = 0;
 
   spend(): void {
-    if (++this.operations > MAX_PREDICATES) throw new RangeError("Polygon triangulation exceeded its operation limit");
+    if (++this.operations > MAX_PREDICATES) throw new RangeError(OPERATION_LIMIT);
   }
 
   orientation(a: Vertex, b: Vertex, c: Vertex): number {
@@ -626,18 +633,35 @@ export function isClockWise(pts: readonly PolygonPoint[]): boolean {
   return twiceArea(verticesOf([pts]).rings[0]) < 0n;
 }
 
-function triangulateRings(input: readonly (readonly PolygonPoint[])[]): [number, number, number][] {
+function exactTriangulation(rings: Ring[], pred: Predicate): [number, number, number][] {
+  const domain = validateRings(rings, pred);
+  if (rings.some((ring) => twiceArea(ring) === 0n)) throw new RangeError("Polygon rings must have nonzero area");
+  return clip(joinHoles(rings, domain, pred), domain, pred, rings.length === 1);
+}
+
+function sweepTriangulation(rings: Ring[]): [number, number, number][] {
+  const pred = new Predicate();
+  validateRings(rings, pred);
+  if (rings.some((ring) => twiceArea(ring) === 0n)) throw new RangeError("Polygon rings must have nonzero area");
+  const oriented = rings.map((ring, index) => (twiceArea(ring) > 0n) === (index === 0) ? ring : ring.slice().reverse());
+  return triangulateMonotone(oriented, (a, b, c) => pred.orientation(a, b, c), () => pred.spend());
+}
+
+function triangulateRings(input: readonly (readonly PolygonPoint[])[], largeInput = false): [number, number, number][] {
   const pred = new Predicate();
   const original = verticesOf(input).rings;
   const all = original.map((ring) => cleanRing(ring, pred));
   if (isCollinear(all[0], pred)) return [];
   const rings = [all[0], ...all.slice(1).filter((ring) => !isCollinear(ring, pred))];
   let triangles = rings.length === 1 ? visibleFan(rings[0], pred) ?? convexFan(rings[0], pred) : null;
-  if (triangles === null) {
-    const domain = validateRings(rings, pred);
-    if (rings.some((ring) => twiceArea(ring) === 0n)) throw new RangeError("Polygon rings must have nonzero area");
-    triangles = clip(joinHoles(rings, domain, pred), domain, pred, rings.length === 1);
+  if (triangles === null && !largeInput) {
+    try {
+      triangles = exactTriangulation(rings, pred);
+    } catch (error) {
+      if (!(error instanceof RangeError) || error.message !== OPERATION_LIMIT) throw error;
+    }
   }
+  triangles ??= sweepTriangulation(rings);
   const points = original.flat();
   const area = rings.map(twiceArea).map((value) => value < 0n ? -value : value);
   const expected = area[0] - area.slice(1).reduce((sum, value) => sum + value, 0n);
@@ -660,10 +684,19 @@ export function triangulateShape(contour: readonly PolygonPoint[], holes: readon
 }
 
 export function earcut(data: ArrayLike<number>, holeIndices: readonly number[] | null, dim = 2): number[] {
+  return flatTriangulation(data, holeIndices, dim, MAX_HOLES, false);
+}
+
+/** `earcut` for many-hole input: skips the visibility-cut path and accepts up to 65,536 holes. */
+export function earcutLarge(data: ArrayLike<number>, holeIndices: readonly number[] | null, dim = 2): number[] {
+  return flatTriangulation(data, holeIndices, dim, MAX_LARGE_HOLES, true);
+}
+
+function flatTriangulation(data: ArrayLike<number>, holeIndices: readonly number[] | null, dim: number, maxHoles: number, largeInput: boolean): number[] {
   if (!Number.isInteger(dim) || dim < 2) throw new RangeError("Polygon dimension must be an integer of at least 2");
   if (!data || !Number.isSafeInteger(data.length) || data.length < 0 || data.length % dim !== 0) throw new RangeError("Polygon data length must be divisible by its dimension");
   const count = data.length / dim;
-  if (holeIndices && holeIndices.length > MAX_HOLES) throw new RangeError(`Polygon exceeds the ${MAX_HOLES}-hole limit`);
+  if (holeIndices && holeIndices.length > maxHoles) throw new RangeError(`Polygon exceeds the ${maxHoles}-hole limit`);
   const offsets = [0, ...(holeIndices ?? []), count];
   for (let i = 1; i < offsets.length; i++) {
     if (!Number.isInteger(offsets[i]) || offsets[i] < offsets[i - 1] || offsets[i] > count ||
@@ -677,7 +710,7 @@ export function earcut(data: ArrayLike<number>, holeIndices: readonly number[] |
     for (let j = offsets[i]; j < offsets[i + 1]; j++) ring.push({ x: data[j * dim], y: data[j * dim + 1] });
     rings.push(ring);
   }
-  return triangulateRings(rings).flat();
+  return triangulateRings(rings, largeInput).flat();
 }
 
 export const ShapeUtils = { area: shapeArea, isClockWise, triangulateShape } as const;
