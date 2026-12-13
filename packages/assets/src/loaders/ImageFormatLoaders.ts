@@ -40,6 +40,8 @@ export interface NativeImageOptions {
   readonly maxPixels?: number;
   readonly maxDecodedBytes?: number;
   readonly maxMipLevels?: number;
+  /** Select a contiguous KTX1 mip window, rebased to texture level zero. Defaults to all stored levels. */
+  readonly ktxMipRange?: { readonly firstLevel: number; readonly levelCount: number };
   /** Caller-declared GPU upload formats, not renderer-negotiated capabilities. Declare sRGB data only when the sRGB variant is supported. BC1–5 have CPU RGBA8 fallbacks. */
   readonly gpuFormats?: readonly NativeBlockFormat[];
   /** Overrides legacy DDS row alignment when its header cannot identify the mip layout. */
@@ -325,6 +327,9 @@ function parseKTX1(bytes: Uint8Array, options: NativeImageOptions, lim: Limits):
   const type = u(16), typeSize = u(20), format = u(24), internal = u(28), base = u(32), width = u(36), height = u(40), depth = u(44), arrays = u(48), faces = u(52), generateMipmaps = u(56) === 0, count = u(56) || 1, metadataBytes = u(60);
   checkSize(width, height, lim); checkMips(width, height, count, lim);
   if (depth !== 0 || arrays !== 0 || faces !== 1) throw new NativeImageError("unsupported", "KTX1 arrays, volumes and cubemaps are unsupported");
+  const { firstLevel, levelCount } = options.ktxMipRange ?? { firstLevel: 0, levelCount: count };
+  if (!Number.isSafeInteger(firstLevel) || !Number.isSafeInteger(levelCount) || firstLevel < 0 || levelCount < 1 || firstLevel > count - levelCount)
+    throw new NativeImageError("limit", "KTX1 mip range must fit the stored levels");
   assertRange(bytes, 64, metadataBytes, "KTX1 metadata");
   const keyValues: Record<string, Uint8Array> = Object.create(null) as Record<string, Uint8Array>;
   let metaAt = 64, metadataAllocation = 0, metadataEntries = 0;
@@ -382,13 +387,16 @@ function parseKTX1(bytes: Uint8Array, options: NativeImageOptions, lim: Limits):
     const expected = compression ? blockSize(compression, w, h) : row * h;
     if (size !== expected) throw new NativeImageError("malformed", `KTX1 mip ${i} size does not match dimensions`);
     assertRange(bytes, offset, aligned4(size), `KTX1 mip ${i}`);
+    const levelOffset = offset;
+    offset += aligned4(size);
+    if (i < firstLevel || i >= firstLevel + levelCount) continue;
     allocated += compression && options.gpuFormats?.includes(compression) ? size : w * h * 4 * (compression ? 1 : sampleBytes);
     if (allocated > lim.decoded) throw new NativeImageError("limit", "KTX1 levels and metadata exceed allocation limit");
-    if (compression) levels.push(encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics));
+    if (compression) levels.push(encodedLevel(compression, bytes.subarray(levelOffset, levelOffset + size), w, h, options, diagnostics));
     else {
       const data = sampleBytes === 1 ? new Uint8Array(w * h * 4) : new Uint16Array(w * h * 4);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const src = offset + y * row + x * nchan! * sampleBytes, dst = (y * w + x) * 4;
+        const src = levelOffset + y * row + x * nchan! * sampleBytes, dst = (y * w + x) * 4;
         const sample = (i: number): number => sampleBytes === 1 ? bytes[src + i]! : d.getUint16(src + i * 2, le);
         if (format === 0x1909 || format === 0x190a) data[dst] = data[dst + 1] = data[dst + 2] = sample(0);
         else if (format !== 0x1906) { const bgr = format === 0x80e0 || format === 0x80e1; data[dst] = sample(bgr ? 2 : 0); data[dst + 1] = nchan! > 1 ? sample(1) : 0; data[dst + 2] = nchan! > 2 ? sample(bgr ? 0 : 2) : 0; }
@@ -403,11 +411,10 @@ function parseKTX1(bytes: Uint8Array, options: NativeImageOptions, lim: Limits):
         const source = (y * w + x) * 4, target = ((flipY ? h - 1 - y : y) * w + (flipX ? w - 1 - x : x)) * 4;
         if (target > source) for (let channel = 0; channel < 4; channel++) { const tmp = pixels[source + channel]!; pixels[source + channel] = pixels[target + channel]!; pixels[target + channel] = tmp; }
       }
-    } else if ((flipX || flipY) && i === 0) diagnostics.push("Compressed KTX1 data retains source orientation; the consumer must apply metadata.uvTransform");
-    offset += aligned4(size);
+    } else if ((flipX || flipY) && i === firstLevel) diagnostics.push("Compressed KTX1 data retains source orientation; the consumer must apply metadata.uvTransform");
   }
   const retainedOrientation = levels[0]!.encoding !== "rgba8" && levels[0]!.encoding !== "rgba16";
-  return output("ktx1", width, height, levels, { mipLevels: count, generateMipmaps, internalFormat: internal, littleEndian: le, keyValues, uvTransform: { scale: [flipX && retainedOrientation ? -1 : 1, flipY && retainedOrientation ? -1 : 1], offset: [flipX && retainedOrientation ? 1 : 0, flipY && retainedOrientation ? 1 : 0] } }, [0x8c40, 0x8c41, 0x8c42, 0x8c43, 0x8c4c, 0x8c4d, 0x8c4e, 0x8c4f, 0x9275, 0x9279].includes(internal) ? "srgb" : "linear", diagnostics);
+  return output("ktx1", levels[0]!.width, levels[0]!.height, levels, { mipLevels: levelCount, ...(options.ktxMipRange ? { firstSourceMipLevel: firstLevel, sourceMipLevels: count } : {}), generateMipmaps, internalFormat: internal, littleEndian: le, keyValues, uvTransform: { scale: [flipX && retainedOrientation ? -1 : 1, flipY && retainedOrientation ? -1 : 1], offset: [flipX && retainedOrientation ? 1 : 0, flipY && retainedOrientation ? 1 : 0] } }, [0x8c40, 0x8c41, 0x8c42, 0x8c43, 0x8c4c, 0x8c4d, 0x8c4e, 0x8c4f, 0x9275, 0x9279].includes(internal) ? "srgb" : "linear", diagnostics);
 }
 function tgaColor(bytes: Uint8Array, offset: number, bits: number, alphaBits: number): [number, number, number, number] {
   if (bits === 8) return [bytes[offset]!, bytes[offset]!, bytes[offset]!, 255];

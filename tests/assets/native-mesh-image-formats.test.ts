@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
 import { ImageFormatLoader, NativeImageError, parseImageFormat } from "../../packages/assets/src/loaders/ImageFormatLoaders";
 import { ImageFormatLoader as PublicImageFormatLoader, parseImageFormat as publicParseImageFormat } from "../../packages/assets/src/importers";
-import { texture } from "../../packages/engine/src/agent-api/nodes/texture";
+import { auraTextureRefTexture, texture } from "../../packages/engine/src/agent-api/nodes/texture";
 
 // These tiny specimens are authored here from the format definitions, not copied
 // from another engine. They deliberately use different channel values, padded
@@ -255,6 +255,29 @@ describe("native image format sources", () => {
     expect(encoded.diagnostics.join(" ")).toContain("texture.fromNativeImage");
     const flipped = ktx([block], { type: 0, format: 0, internal: 0x83f0, base: 0x1907, orientation: "S=l,T=u" });
     expect((await parseImageFormat(flipped, "ktx1", { gpuFormats: ["bc1-rgb"] })).metadata.uvTransform).toEqual({ scale: [-1,-1], offset: [1,1] });
+  });
+
+  it("rebases a selected KTX1 mip window without changing the encoded block bytes", async () => {
+    const blocks = [new Uint8Array(32).fill(23), bytes(1,2,3,4,5,6,7,8), bytes(8,7,6,5,4,3,2,1)];
+    const file = ktx(blocks, { width: 8, height: 8, type: 0, format: 0, internal: 0x83f1, base: 0x1908, orientation: "S=l,T=u" });
+    const options = { gpuFormats: ["bc1"], ktxMipRange: { firstLevel: 1, levelCount: 2 } } as const;
+    const image = await parseImageFormat(file, "ktx1", options);
+    expect(image).toMatchObject({ width: 4, height: 4, metadata: { firstSourceMipLevel: 1, sourceMipLevels: 3, mipLevels: 2,
+      uvTransform: { scale: [-1, -1], offset: [1, 1] } } });
+    expect(image.levels.map(level => [level.width, level.height, level.encoding, level.data])).toEqual([
+      [4, 4, "bc1", blocks[1]], [2, 2, "bc1", blocks[2]]
+    ]);
+    const handle = texture.fromNativeImage(image);
+    try {
+      const backing = auraTextureRefTexture(handle)!;
+      expect(backing).toMatchObject({ width: 4, height: 4, mipLevelCount: 2 });
+      expect(backing.getMipLevel(0)?.data).toEqual(blocks[1]);
+      expect(backing.getMipLevel(1)?.data).toEqual(blocks[2]);
+    } finally { handle.dispose(); }
+    await expect(parseImageFormat(file, "ktx1", { ktxMipRange: { firstLevel: 2, levelCount: 2 } })).rejects.toMatchObject(error("limit"));
+    await expect(parseImageFormat(file.subarray(0, file.length - 1), "ktx1", {
+      ...options, ktxMipRange: { firstLevel: 0, levelCount: 1 }
+    })).rejects.toMatchObject(error("malformed"));
   });
 
   it("decodes TGA origin, RLE palette and gray-alpha", async () => {
