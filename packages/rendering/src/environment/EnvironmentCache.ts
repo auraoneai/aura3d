@@ -533,11 +533,10 @@ export function defaultProbeLoader(
     if (signal?.aborted) throw presetAbortReason(signal);
     if (key.preset === "neutral") {
       // Default environment: embedded, so a published-package app needs no /aura-environments fetch or copied file.
-      // The chunk is requested at once (network, no CPU), but decoding it is tens of ms of main-thread work that the first
-      // frame does not need: that frame is lit by the synchronous analytic floor, and the baked cube is built after it.
-      const loaderModule = import("./neutralEmbeddedLoader.js");
+      // The analytic floor lights the first frame without requesting or decoding the baked cube.
       await awaitPresetOperation(whenFirstFramePresented(), signal);
-      const { loadEmbeddedNeutralProbe } = await awaitPresetOperation(loaderModule, signal);
+      if (signal?.aborted) throw presetAbortReason(signal);
+      const { loadEmbeddedNeutralProbe } = await awaitPresetOperation(import("./neutralEmbeddedLoader.js"), signal);
       if (signal?.aborted) throw presetAbortReason(signal);
       return loadEmbeddedNeutralProbe();
     }

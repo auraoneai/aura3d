@@ -7,6 +7,8 @@ import { assertRendererFeatures } from "../RendererFeatureGates";
 import { registerPackedLoopDevice } from "../batching/BatchMembers";
 import { RenderDeviceError } from "../RenderDevice";
 import { resourceDisposalPending } from "../ResourceLifecycle";
+import { createDefaultShaderLibrary } from "../ShaderLibrary.js";
+import { TemporalHistory } from "../TemporalHistory.js";
 
 export async function createRenderer(options: RendererOptions = {}): Promise<Renderer> {
   const device = await createRenderDevice(options);
@@ -16,8 +18,7 @@ export async function createRenderer(options: RendererOptions = {}): Promise<Ren
     if (options.requiredFeatures && options.requiredFeatures.length > 0) {
       assertRendererFeatures(device, options.requiredFeatures);
     }
-    const shaderLibrary = options.shaderLibrary
-      ?? (await import("../ShaderLibrary.js")).createDefaultShaderLibrary();
+    const shaderLibrary = options.shaderLibrary ?? createDefaultShaderLibrary();
     // Keep the optional WebGPU drawing paths out of the default renderer bundle.
     const nativeDrawingPipelines = options.drawingPath && options.drawingPath.mode !== "forward"
       ? await Promise.all([
@@ -35,8 +36,6 @@ export async function createRenderer(options: RendererOptions = {}): Promise<Ren
         deferredProbeFromUniforms: probe.deferredProbeFromUniforms
       }))
       : undefined;
-    // Keep optional temporal code off the ordinary synchronous import path.
-    const { TemporalHistory } = await import("../TemporalHistory.js");
     const history = new TemporalHistory();
     try {
       return new Renderer(device, { ...options, shaderLibrary, ...(nativeDrawingPipelines ? { nativeDrawingPipelines } : {}) }, history);

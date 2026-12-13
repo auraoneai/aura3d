@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import sharp from "sharp";
+import { cubeFirstLoadPass, CUBE_REQUEST_LIMIT } from "./r187-cube-budget";
 
 const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
@@ -64,11 +65,17 @@ async function runCube(buildPath: string): Promise<void> {
     const origin = `http://127.0.0.1:${address.port}`;
     const page = await browser.newPage();
     const requests: string[] = [];
+    const successfulRequests: string[] = [];
     const errors: string[] = [];
     page.on("request", request => requests.push(request.url()));
     page.on("pageerror", error => errors.push(error.message));
     page.on("requestfailed", request => errors.push(`${request.url()}: ${request.failure()?.errorText}`));
-    page.on("response", response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
+    page.on("response", response => {
+      if (response.ok()) {
+        const url = new URL(response.url());
+        successfulRequests.push(url.origin === origin ? url.pathname : url.href);
+      } else if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+    });
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     let pixel: number[] = [];
     let screenshotSha256: string | null = null;
@@ -87,7 +94,7 @@ async function runCube(buildPath: string): Promise<void> {
     const optionalRequests = startup.filter(url => url.origin === origin && outputs.get(url.pathname)?.optional).map(url => url.pathname);
     const unexpectedRequests = startup.filter(url => url.origin !== origin || (url.pathname !== "/" && !outputs.has(url.pathname))).map(url => url.href);
     const rendered = pixel.length === 3 && pixel[0]! > 80 && pixel[0]! > pixel[1]! && pixel[1]! > pixel[2]!;
-    const pass = rendered && optionalRequests.length === 0 && unexpectedRequests.length === 0 && errors.length === 0;
+    const pass = cubeFirstLoadPass({ successfulRequests, pixel, optionalRequests, unexpectedRequests, errors });
     writeFileSync(join(directory, "browser.json"), JSON.stringify({
       schema: "aura3d.r187-esbuild-browser/1",
       status: pass ? "pass" : "fail",
@@ -97,9 +104,9 @@ async function runCube(buildPath: string): Promise<void> {
       browser: { name: "Chromium", version: browser.version(), profile: "SwiftShader" },
       screenshotSha256, pixel, rendered,
       requests: startup.map(url => url.origin === origin ? url.pathname : url.href),
-      optionalRequests, unexpectedRequests, errors,
+      successfulRequests, requestLimit: CUBE_REQUEST_LIMIT, optionalRequests, unexpectedRequests, errors,
     }, null, 2) + "\n");
-    if (!pass) throw new Error(`Stock cube failed: pixel [${pixel}], optional requests ${optionalRequests.length}, unexpected requests ${unexpectedRequests.length}, errors [${errors.join("; ")}]`);
+    if (!pass) throw new Error(`Stock cube failed: ${successfulRequests.length}/${CUBE_REQUEST_LIMIT} successful requests, pixel [${pixel}], optional requests ${optionalRequests.length}, unexpected requests ${unexpectedRequests.length}, errors [${errors.join("; ")}]`);
   } finally {
     await browser.close();
     if (server.listening) await new Promise<void>((close, reject) => server.close(error => error ? reject(error) : close()));

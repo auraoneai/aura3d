@@ -10,6 +10,8 @@ import { assertIsolatedInputs, retainedEngineSubtrees, retainedPackages } from "
 import { packedConsumerEnvironment } from "../package-clean-install/index";
 import { inspectInstalledRelease, loadValidatedReleasePlan } from "../release/exact-release-plan.mjs";
 import { redactText } from "../remote-acr/upload-artifacts.mjs";
+import { CUBE_REQUEST_LIMIT } from "./r187-cube-budget";
+import { wp04Profiles } from "./r187-profiles";
 
 const ENGINE = "@aura3d/engine";
 const ESBUILD = "0.25.11";
@@ -102,7 +104,10 @@ function bundle(project: string, name: string, source: string, historical: boole
     dependencies.retainedNodePolyfills.length === 0 && !startup.engineSubtrees["navigation-recast"] &&
     !startup.engineSubtrees["physics-rapier"];
   const entryOutput = historical ? undefined : Object.keys(graph.outputs).find(file => graph.outputs[file]?.entryPoint === entry);
-  return { ...input, status: historical || stockBuildClean ? "pass" : "fail", dependencies, startup, outputs, entryOutput, diagnostic: build.stderr };
+  const staticRequests = startup && 1 + startup.outputs.length;
+  const withinCubeBudget = name !== "cube" || (staticRequests !== undefined && staticRequests <= CUBE_REQUEST_LIMIT);
+  return { ...input, status: (name !== "cube" || stockBuildClean) && withinCubeBudget ? "pass" : "fail",
+    dependencies, startup, staticRequests, outputs, entryOutput, diagnostic: build.stderr };
 }
 
 export function checkR187Esbuild(root: string, planPath: string, retainCube = false): void {
@@ -134,21 +139,47 @@ export function checkR187Esbuild(root: string, planPath: string, retainCube = fa
     if (esbuildVersion !== ESBUILD) throw new Error(`Unexpected esbuild version ${esbuildVersion}`);
     const builds = Object.fromEntries(Object.entries(entries).map(([name, source]) => [name, bundle(project, name, source, true, env)]));
     builds.cube = bundle(project, "cube", cube, false, env);
-    const status = Object.values(builds).every(result => result.status === "pass") ? "pass" : "fail";
+    const physicsProject = join(workspace, "physics-consumer");
+    mkdirSync(physicsProject);
+    cpSync(join(project, "tarballs"), join(physicsProject, "tarballs"), { recursive: true });
+    writeFileSync(join(physicsProject, "package.json"), JSON.stringify({
+      ...manifest, dependencies: { ...manifest.dependencies, "@dimforge/rapier3d-compat": "0.20.0" },
+    }));
+    const physicsInstall = run("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], physicsProject, env);
+    if (!physicsInstall.ok) throw new Error(`Clean physics consumer install failed:\n${physicsInstall.stderr}`);
+    const physicsLock = inspectInstalledRelease(root, physicsProject, plan).lockfileSha256;
+    const profiles = Object.fromEntries(Object.entries(wp04Profiles).map(([name, profile]) => {
+      const physics = name === "physics-game";
+      const build = bundle(physics ? physicsProject : project, name, profile.source, false, env);
+      const startup = build.outputs?.filter(output => build.startup?.outputs.includes(output.file));
+      return [name, {
+        ...build,
+        lockfileSha256: physics ? physicsLock : installed.lockfileSha256,
+        staticBytes: startup?.reduce((bytes, output) => bytes + output.bytes, 0),
+        staticGzipBytes: startup?.reduce((bytes, output) => bytes + output.gzipBytes, 0),
+        assets: profile.assets.map(path => {
+          const data = readFileSync(join(root, path));
+          return { path, bytes: data.length, sha256: sha256(data) };
+        }),
+        sessionRequests: null, firstUsefulFrameMs: null,
+      }];
+    }));
+    const status = [...Object.values(builds), ...Object.values(profiles)].every(result => result.status === "pass") ? "pass" : "fail";
     const report = {
       schema: "aura3d.r187-esbuild-source/1", status, candidate: plan.reference, source: plan.source, engine,
       node: process.version, npm: run("npm", ["--version"], project, env).stdout.trim(), esbuild: esbuildVersion,
-      lockfileSha256: installed.lockfileSha256, listingSha256: sha256(listing), builds, browser: "not-run"
+      lockfileSha256: installed.lockfileSha256, listingSha256: sha256(listing), builds, profiles, browser: "not-run"
     };
     const output = join(root, "tests/reports/r187-esbuild", plan.source.commit);
     mkdirSync(output, { recursive: true });
     if (retainCube) {
       const retainedCube = join(output, "cube");
       rmSync(retainedCube, { recursive: true, force: true });
-      if (builds.cube.status === "pass") cpSync(join(project, "cube", "dist"), join(retainedCube, "dist"), { recursive: true });
+      if (builds.cube.entryOutput) cpSync(join(project, "cube", "dist"), join(retainedCube, "dist"), { recursive: true });
     }
     const lockfile = join(project, "package-lock.json");
     cpSync(lockfile, join(output, "package-lock.json"));
+    cpSync(join(physicsProject, "package-lock.json"), join(output, "physics-package-lock.json"));
     writeFileSync(join(output, "build.json"), `${JSON.stringify(report, null, 2)}\n`);
     console.log(`r187 esbuild ${status}: ${output}/build.json`);
     if (status === "fail") process.exitCode = 1;
