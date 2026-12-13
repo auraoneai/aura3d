@@ -210,14 +210,18 @@ export function dynamic(
   };
 }
 
-/** `helpers.axes({ size = 1 })` — X red, Y green, Z blue (three's `AxesHelper`). */
-export function axes(options: AuraHelperBaseOptions & { readonly size?: number } = {}): AuraNodeBuilder<AuraLineNode> {
+/** `helpers.axes({ size = 1, colors? })` — X red, Y green, Z blue by default. */
+export function axes(options: AuraHelperBaseOptions & {
+  readonly size?: number;
+  readonly colors?: readonly [AuraColor, AuraColor, AuraColor];
+} = {}): AuraNodeBuilder<AuraLineNode> {
   const size = options.size ?? 1;
   if (!Number.isFinite(size) || size <= 0) throw new Error("helpers.axes size must be a positive finite number");
   const s: Seg = { positions: [], colors: [] };
-  push(s, v(0, 0, 0), v(size, 0, 0), "#ff0000");
-  push(s, v(0, 0, 0), v(0, size, 0), "#00ff00");
-  push(s, v(0, 0, 0), v(0, 0, size), "#0000ff");
+  const [x, y, z] = options.colors ?? ["#ff0000", "#00ff00", "#0000ff"];
+  push(s, v(0, 0, 0), v(size, 0, 0), x);
+  push(s, v(0, 0, 0), v(0, size, 0), y);
+  push(s, v(0, 0, 0), v(0, 0, size), z);
   return build("axes", s, options);
 }
 
@@ -247,12 +251,13 @@ export function grid(options: AuraHelperBaseOptions & {
   return build("grid", s, options);
 }
 
-/** `helpers.polarGrid({ radius = 10, sectors = 16, rings = 5, division = 64 })` (three's `PolarGridHelper`). */
+/** Use `rings: 8` for three's PolarGridHelper ring count. */
 export function polarGrid(options: AuraHelperBaseOptions & {
   readonly radius?: number;
   readonly sectors?: number;
   readonly rings?: number;
   readonly division?: number;
+  readonly colors?: readonly [AuraColor, AuraColor];
   readonly colorCenterLine?: AuraColor;
   readonly colorGrid?: AuraColor;
 } = {}): AuraNodeBuilder<AuraLineNode> {
@@ -261,10 +266,11 @@ export function polarGrid(options: AuraHelperBaseOptions & {
   const rawRings = options.rings ?? 5;
   const rawDivision = options.division ?? 64;
   if (![rawSectors, rawRings, rawDivision].every(Number.isFinite)) throw new RangeError("helpers.polarGrid segment counts must be finite");
-  const sectors = Math.max(1, Math.floor(rawSectors));
+  const sectors = Math.max(0, Math.floor(rawSectors));
+  const spokes = sectors > 1 ? sectors : 0;
   const rings = Math.max(1, Math.floor(rawRings));
-  const division = Math.max(8, Math.floor(rawDivision));
-  if (sectors + rings * division > 262144) throw new RangeError("helpers.polarGrid exceeds 262144 segments");
+  const division = Math.max(1, Math.floor(rawDivision));
+  if (spokes + rings * division > 262144) throw new RangeError("helpers.polarGrid exceeds 262144 segments");
   const spoke = options.colorCenterLine ?? "#444444";
   const ring = options.colorGrid ?? "#888888";
   if (!Number.isFinite(radius) || radius <= 0) throw new Error("helpers.polarGrid radius must be a positive finite number");
@@ -275,13 +281,13 @@ export function polarGrid(options: AuraHelperBaseOptions & {
     for (let i = 0; i < division; i += 1) {
       const a0 = (i / division) * Math.PI * 2;
       const a1 = ((i + 1) / division) * Math.PI * 2;
-      push(s, v(Math.cos(a0) * rr, 0, Math.sin(a0) * rr), v(Math.cos(a1) * rr, 0, Math.sin(a1) * rr), ring);
+      push(s, v(Math.cos(a0) * rr, 0, Math.sin(a0) * rr), v(Math.cos(a1) * rr, 0, Math.sin(a1) * rr), options.colors?.[(r - 1) % 2] ?? ring);
     }
   }
   // Radial spokes.
-  for (let i = 0; i < sectors; i += 1) {
+  for (let i = 0; i < spokes; i += 1) {
     const a = (i / sectors) * Math.PI * 2;
-    push(s, v(0, 0, 0), v(Math.cos(a) * radius, 0, Math.sin(a) * radius), spoke);
+    push(s, v(0, 0, 0), v(Math.cos(a) * radius, 0, Math.sin(a) * radius), options.colors?.[i % 2] ?? spoke);
   }
   return build("polarGrid", s, options);
 }

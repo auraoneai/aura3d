@@ -79,6 +79,7 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
     resultBuffer?: InterpolantBuffer
   ) {
     if (!Number.isInteger(sampleSize) || sampleSize < 1) throw new RangeError("Interpolant sample size must be a positive integer");
+    if (resultBuffer && resultBuffer.length < sampleSize) throw new RangeError("Interpolant result buffer is smaller than the sample size");
     this.parameterPositions = parameterPositions;
     this.sampleValues = sampleValues;
     this.valueSize = sampleSize;
@@ -96,6 +97,7 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
    * const position = [value[0], value[1], value[2]]; // [2, 4, 6]
    */
   evaluate(t: number): InterpolantBuffer {
+    this.checkResultBuffer();
     const keys = this.evaluationKeys;
     const positions = keys?.positions ?? this.parameterPositions;
     const count = positions.length;
@@ -152,9 +154,14 @@ export abstract class Interpolant<TSettings extends object = Record<string, neve
    * track.copySampleValue(0); // the first key's value
    */
   copySampleValue(index: number): InterpolantBuffer {
+    this.checkResultBuffer();
     const size = this.valueSize, offset = index * size;
     for (let i = 0; i < size; i += 1) this.resultBuffer[i] = this.sampleValues[offset + i]!;
     return this.resultBuffer;
+  }
+
+  private checkResultBuffer(): void {
+    if (this.resultBuffer.length < this.valueSize) throw new RangeError("Interpolant result buffer is smaller than the sample size");
   }
 
   /**
@@ -366,7 +373,9 @@ export class CubicInterpolant extends Interpolant<CubicInterpolantSettings> {
 /**
  * Spherical linear interpolation of unit quaternions stored as `x, y, z, w`.
  * It takes the shorter arc and keeps unit length. `sampleSize` is 4, or a
- * multiple of 4 to interpolate several quaternions per key.
+ * multiple of 4 to interpolate several quaternions per key. Normalize
+ * non-unit source keys before construction; held endpoint samples are copied
+ * verbatim, and the interpolation weights assume unit inputs.
  *
  * @example
  * import { QuaternionLinearInterpolant } from "@aura3d/engine/math";
