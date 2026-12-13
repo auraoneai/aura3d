@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { AnimationClip, QuaternionKeyframeTrack, Skeleton, VectorKeyframeTrack, poseSkeletonFromClip, retargetClip } from "@aura3d/animation";
 import type { RenderItem } from "@aura3d/rendering";
+import {
+  registerActorBoneAttachment, registerActorBoneMatrixSource, resolveActorBoneAttachments
+} from "../../../packages/engine/src/agent-api/app/actorAnimationHandle.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
 import { intersectLineNode } from "../../../packages/engine/src/agent-api/SceneQueryGraphPrimitives.js";
 import { lineSegmentPairs } from "../../../packages/engine/src/agent-api/LineSegmentPairs.js";
@@ -93,6 +96,39 @@ describe("r187 rig and line acceptance", () => {
       expect(distances({ scale: 2, __parityL2Geometry: geometry })).toEqual([0, 10, 10, 34]);
     } finally {
       lineNodeHandler.dispose!(node);
+    }
+  });
+
+  it("R187-428 places a child attachment at the current animated world pose", () => {
+    const owner = {};
+    const skeleton = new Skeleton([
+      { name: "upper", parentIndex: -1, translation: [0, 1, 0] },
+      { name: "lower", parentIndex: 0, translation: [2, 0, 0] }
+    ]);
+    const clip = new AnimationClip({ name: "raise", duration: 1, tracks: [
+      QuaternionKeyframeTrack("upper.rotation", [0, 1], [0, 0, 0, 1, 0, 0, Math.SQRT1_2, Math.SQRT1_2])
+    ] });
+    const offset = identity.slice();
+    offset[12] = 1;
+    const detachSource = registerActorBoneMatrixSource("actor", name => {
+      const index = skeleton.getBoneIndex(name);
+      return index < 0 ? null : skeleton.worldMatrices()[index]!;
+    }, owner);
+    const detach = registerActorBoneAttachment("actor", { targetId: "socket", bone: "lower", offset, scale: 1 }, owner);
+    let position: number[] = [];
+    const handles = new Map([["socket", {
+      setPosition: (...xyz: number[]) => { position = xyz; }, setRotation() {}, setScale() {}
+    }]]);
+    try {
+      for (const [time, expected] of [[0, [3, 1, 0]], [1, [0, 4, 0]]] as const) {
+        poseSkeletonFromClip(skeleton, clip, time);
+        expect(resolveActorBoneAttachments("actor", identity, handles, owner)).toBe(1);
+        expect(position).toHaveLength(3);
+        expected.forEach((value, axis) => expect(Math.abs(position[axis]! - value)).toBeLessThanOrEqual(1e-5));
+      }
+    } finally {
+      detach();
+      detachSource();
     }
   });
 });
