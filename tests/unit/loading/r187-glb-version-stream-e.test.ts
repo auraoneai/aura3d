@@ -14,6 +14,8 @@ it("R187-511: selects the authored default and explicit alternate with independe
   const alternate = asset.createScene({ sceneName: "alternate" });
   expect(defaultScene.root.children.map((child) => child.name)).toEqual(["default-root"]);
   expect(alternate.root.children.map((child) => child.name)).toEqual(["alternate-root"]);
+  expect(defaultScene.root.children.map((child) => child.userData.gltfNodeIndex)).toEqual([1]);
+  expect(alternate.root.children.map((child) => child.userData.gltfNodeIndex)).toEqual([0]);
   const clone = asset.createScene({ sceneIndex: 1 });
   defaultScene.root.children[0]!.transform.setPosition(3, 2, 1);
   expect(clone.root.children[0]!.getWorldPosition()).toEqual([0, 0, 0]);
