@@ -1,11 +1,79 @@
 import { expect, test } from "@playwright/test";
 import type { Texture } from "../../packages/rendering/src/Texture";
+import type { TextureBinding } from "../../packages/rendering/src/TextureBinding";
 import { encodeBasisFixture } from "../fixtures/gltf/basis-ktx2";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 
 let server: ExampleDevServer;
 test.beforeAll(async () => { server = await startExampleDevServer(); });
 test.afterAll(async () => { await server.close(); });
+
+for (const backend of ["webgl2", "webgpu"] as const) {
+  test(`R187-485 ${backend} samples the six reflected axes of a URL cube`, async ({ page }, testInfo) => {
+    await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`, { waitUntil: "domcontentloaded" });
+    const colors = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [255, 0, 255], [0, 255, 255]];
+    const pixels = await page.evaluate(async ({ backend, colors, origin }) => {
+      const { texture } = await import(origin + "/packages/engine/src/public/index.ts") as typeof import("../../packages/engine/src/public/index");
+      const { createRenderDevice, RenderPipeline, Sampler, TextureBinding, VertexFormat } =
+        await import(origin + "/packages/rendering/src/index.ts") as typeof import("../../packages/rendering/src/index");
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 4;
+      const image = document.createElement("canvas");
+      image.width = image.height = 4;
+      const ctx = image.getContext("2d")!;
+      const urls = colors.map(([r, g, b]) => {
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(0, 0, 4, 4);
+        return image.toDataURL();
+      });
+      const cube = await texture.loadCube(urls);
+      try {
+        const device = await createRenderDevice({
+          backend, ...(backend === "webgl2" ? { canvas, antialias: false, errorCheckMode: "strict" } : { requireNativeRendering: true })
+        });
+        try {
+          if (device.kind !== backend) throw new Error(`Unexpected backend: ${device.kind}`);
+          const target = device.createRenderTarget({ width: 4, height: 4, format: "rgba8", depth: false });
+          const vertices = new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
+          const buffer = device.createBuffer("vertex", vertices.byteLength, vertices);
+          const shader = device.createShaderProgram({
+            label: "r187-url-cube-reflection",
+            marker: "r187-url-cube-reflection",
+            vertex: "#version 300 es\n// r187-url-cube-reflection\nlayout(location=0) in vec3 a_position; void main(){gl_Position=vec4(a_position,1.0);}",
+            fragment: "#version 300 es\n// r187-url-cube-reflection\nprecision highp float; uniform samplerCube u_cube; uniform vec3 u_incident; out vec4 outColor; void main(){outColor=textureLod(u_cube,reflect(u_incident,vec3(0,0,1)),0.0);}",
+            portableBindings: [{ name: "u_cube", kind: "texture-cube", required: true }, { name: "u_incident", kind: "vec3" }],
+            webgpu: {
+              vertex: "/* @aura3d-bindings */\n@vertex fn main(@location(0) p:vec3<f32>)->@builtin(position) vec4<f32>{return vec4<f32>(p,1.0);}",
+              fragment: "/* @aura3d-bindings */\n@fragment fn main()->@location(0) vec4<f32>{return textureSampleLevel(u_cubeTexture,u_cubeSampler,reflect(aura.u_incident,vec3<f32>(0,0,1)),0.0);}"
+            }
+          });
+          const pipeline = new RenderPipeline({
+            shader, vertexFormat: VertexFormat.P3, renderState: { cullMode: "none", depthTest: false, depthWrite: false, blend: false }
+          });
+          try {
+            const sampler = new Sampler({ minFilter: "nearest", magFilter: "nearest" });
+            const binding = new TextureBinding({ name: "u_cube", texture: cube.texture, sampler, required: true });
+            const output: number[][] = [];
+            for (const incident of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, -1], [0, 0, 1]] as const) {
+              const uniforms = new Map<string, TextureBinding | readonly [number, number, number]>([["u_cube", binding], ["u_incident", incident]]);
+              device.beginFrame(4, 4);
+              try {
+                device.setRenderTarget(target);
+                device.clear([0, 0, 0, 0]);
+                device.draw(pipeline.createDrawCommand({ vertexBuffer: buffer, vertexCount: 3, uniforms }));
+              } finally { device.endFrame(); }
+              await device.waitForSubmittedWork?.();
+              output.push(Array.from(device.readPixelsAsync ? await device.readPixelsAsync(1, 1, 1, 1) : device.readPixels(1, 1, 1, 1)));
+            }
+            return output;
+          } finally { pipeline.dispose(); shader.dispose(); buffer.dispose(); target.dispose(); }
+        } finally { device.dispose(); }
+      } finally { cube.dispose(); }
+    }, { backend, colors, origin: server.origin });
+    await testInfo.attach(`R187-485-${backend}-reflected-axes`, { body: JSON.stringify(pixels), contentType: "application/json" });
+    expect(pixels).toEqual(colors.map(rgb => [...rgb, 255]));
+  });
+}
 
 test("R187-477 and R187-495 sample source URL textures in WebGL2 and release the image lease once", async ({ page }, testInfo) => {
   const root = "/fixtures/r187/nested/textures/";
