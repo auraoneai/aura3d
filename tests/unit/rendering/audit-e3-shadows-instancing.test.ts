@@ -88,25 +88,23 @@ const SPREAD = Array.from({ length: 63 }, (_, i) => [((i * 37) % 80) - 40, 0, -(
 describe("SI-1: instanced items select the cascade from their instances", () => {
   it("selects the cascade from the current shape after refreshing a morph envelope", () => {
     const geometry = Geometry.litCube(1);
+    const material = new PBRMaterial();
     try {
       const positions = Array.from({ length: geometry.vertexBuffer.vertexCount }, () => [0, 0, -50] as const);
       geometry.morphTargets = [{ positions: positions.flat() }];
       expect(geometry.refreshBounds().min[2]).toBeLessThan(-50);
       const item: RenderItem = {
         geometry,
-        material: new PBRMaterial(),
+        material,
         modelMatrix: translation(0, 0, -5)
       };
-      try {
-        for (const instanced of [item, { ...item, instanceTransforms: instancesAt([[0, 0, 0]]) }]) {
-          expect(pickedTag(instanced)).toBe(0);
-          expect(pickedTag({ ...instanced, morphTargets: [{ positions }], morphWeights: [0] })).toBe(0);
-          expect(pickedTag({ ...instanced, morphTargets: [{ positions }], morphWeights: [1] })).toBe(2);
-        }
-      } finally {
-        item.material.dispose();
+      for (const instanced of [item, { ...item, instanceTransforms: instancesAt([[0, 0, 0]]) }]) {
+        expect(pickedTag(instanced)).toBe(0);
+        expect(pickedTag({ ...instanced, morphTargets: [{ positions }], morphWeights: [0] })).toBe(0);
+        expect(pickedTag({ ...instanced, morphTargets: [{ positions }], morphWeights: [1] })).toBe(2);
       }
     } finally {
+      material.dispose();
       geometry.dispose();
     }
   });
