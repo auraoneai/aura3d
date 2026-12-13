@@ -52,6 +52,7 @@ import { geometry } from "../nodes/geometry.js";
 import { material } from "../nodes/material.js";
 import { asRuntimeCompiled, compileScene, compilerSlot, updateCompiledScene } from "../../contracts/compiler.js";
 import { inheritCompiledBatchFrame, retainCompiledBatchFrame, type MountSceneCompileContext } from "./compileScene.js";
+import { settleModelLoadBatches } from "./modelLoadBatches.js";
 import { createDegradationSink } from "./degradation.js";
 import type { QrFlags } from "@aura3d/rendering/contracts";
 import { markTiming, mediaMatches } from "../platform.js";
@@ -568,7 +569,7 @@ export async function createProductionRuntimeSceneRenderer(
         // and fail closed with AssetDecoderUnavailable; flag off spreads {}.
         const { typedGLBActorDecoderOptions } = await import("../AssetDecoders.js");
         const decoderOptions = typedGLBActorDecoderOptions(flags, mountContext?.assetOptions);
-        return await Promise.all(modelNodes.map(async (node, index) => {
+        const loadActor = async (node: (typeof modelNodes)[number], index: number) => {
           const actor = await createTypedGLBActor({
             asset: node.asset,
             id: node.runtime?.id ?? node.asset.id ?? `model-${index + 1}`,
@@ -596,7 +597,14 @@ export async function createProductionRuntimeSceneRenderer(
           // renderer or texture residency if the combination is unsupported.
           assertFramePivotSupported(node, runtimeNodes, frameUsesLegacyModelMatrix(runtimeOwner), actor);
           return { node, actor };
-        }));
+        };
+        const limit = mountContext?.assetOptions?.modelLoadConcurrency;
+        if (limit === undefined) return await Promise.all(modelNodes.map(loadActor));
+        const settled = await settleModelLoadBatches(modelNodes, loadActor, limit, mountAbort.signal);
+        const failure = settled.find((result) => result.status === "rejected");
+        if (failure) throw failure.reason;
+        ensureMountActive();
+        return settled.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
       })()
     : [];
   // Initial opt-in text needs the selected device's limits before admission.

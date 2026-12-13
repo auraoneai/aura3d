@@ -1150,6 +1150,7 @@ const mg = createGame({
   pixelRatio: targetPixelRatio,
   scene: buildScene,
   onAssetError: startup.onAssetError,
+  assets: { modelLoadConcurrency: 2, maxTextureSize: 1024 },
   input: { actions: { fire: [...DEFAULT_BINDINGS.fire] }, pointer: true },
   sound: { cues: { ...CUES } },
   juice: {

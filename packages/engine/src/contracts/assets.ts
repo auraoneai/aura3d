@@ -18,6 +18,8 @@ export interface AuraAssetsOption {
   readonly decoders?: AuraAssetDecodersOption;
   readonly variant?: "optimized" | "source" | "mobile";
   readonly maxTextureSize?: number;
+  /** Maximum concurrent model actor loads during scene mount. A positive safe integer; omitted means unbounded. */
+  readonly modelLoadConcurrency?: number;
   readonly lod?: false;
   /**
    * Non-secret, unique authentication generation for this app or worker.

@@ -561,7 +561,7 @@ export async function loadProductionGLTFRenderPipeline(options: ProductionGLTFRe
       ...(textureBudget !== undefined ? { textureBudget } : {}),
       ...(textureBudgetDevice ? { textureBudgetDevice } : {}),
       ...(options.retainTextureResidencySources ? { retainTextureResidencySources: true } : {}),
-      ...(maxTextureSize !== undefined ? { maxTextureSize } : {}),
+      ...(maxTextureSize !== undefined ? { maxTextureSize, qrAssets: true } : {}),
       ...(options.tangents !== undefined ? { tangents: options.tangents } : {}),
       ...(options.materialsR185 ? { materialsR185: true } : {}),
       ...(options.materialsTransmission ? { materialsTransmission: true } : {}),

@@ -52,6 +52,7 @@ import { createRuntimeAddedCollectedLights, isRenderableModelNode, productionRen
 import { createAssetProvenance, isBridgeLoadableModelAsset } from "../diagnostics.js";
 import { sanitizeDiagnosticText } from "../sanitizeDiagnostics.js";
 import { applyModelTintBridge } from "./modelMaterials.js";
+import { settleModelLoadBatches } from "./modelLoadBatches.js";
 import { createProductionRuntimePrimitiveEntries, disposeProductionPrimitiveMaterial } from "./primitives.js";
 import { withCompileEvidence } from "./compileEvidence.js";
 import { lookupOwnedCanvasContext } from "./ownedCanvasContext.js";
@@ -1868,7 +1869,7 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
         const decoderOptions = typedGLBActorDecoderOptions(ctx.flags, mount.assetOptions, mountCaps);
         // Wait for all concurrent loads before propagating a failure so every
         // successfully created actor can release its own resources.
-        const settled = await Promise.allSettled(modelNodes.map(async (node, index) => ({
+        const settled = await settleModelLoadBatches(modelNodes, async (node, index) => ({
           node,
           actor: await createTypedGLBActor({
             asset: node.asset,
@@ -1887,7 +1888,7 @@ async function compileSceneReal(snapshot: AuraSceneSnapshot, ctx: SceneCompileCo
             ...decoderOptions,
             ...applyModelTintBridge(node)
           })
-        })));
+        }), mount.assetOptions?.modelLoadConcurrency, mount.request?.signal);
         const failure = settled.find((result): result is PromiseRejectedResult => result.status === "rejected");
         const loaded = settled.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
         if (failure || mount.request?.signal?.aborted) {

@@ -190,6 +190,14 @@ not rendered-device evidence.
 Optional unsupported extensions may still require a
 file-specific review; successful parsing does not prove full visual fidelity.
 
+## Scene model loading options
+
+Set `assets.modelLoadConcurrency` on the app to cap the number of model
+actors loading concurrently during a scene mount. Use a positive safe integer
+(for example, `assets: { modelLoadConcurrency: 2 }`). Omit it to load all
+actors concurrently. This controls actor acquisition, not GPU upload or
+retained texture memory.
+
 ## Decoder deployment
 
 The in-progress Vite integration resolves a same-origin decoder directory

@@ -196,6 +196,25 @@ describe("glTF device-partitioned decode budgets", () => {
     } finally { first.dispose(); second.dispose(); a.dispose(); b.dispose(); }
   });
 
+  it("resizes a 2048 browser bitmap to the production pipeline's 1024 cap", async () => {
+    const original = { width: 2048, height: 2048, close: vi.fn() };
+    const resized = { width: 1024, height: 1024, close: vi.fn() };
+    const createBitmap = vi.fn(async (_blob: Blob, options?: ImageBitmapOptions) =>
+      options?.resizeWidth ? resized : original);
+    vi.stubGlobal("createImageBitmap", createBitmap);
+    const pipeline = await loadProductionGLTFRenderPipeline({ url: fixtureUrl(), assetId: "bitmap-cap", maxTextureSize: 1024 });
+    try {
+      expect(createBitmap).toHaveBeenCalledTimes(2);
+      expect(createBitmap).toHaveBeenLastCalledWith(expect.any(Blob), expect.objectContaining({
+        resizeWidth: 1024, resizeHeight: 1024
+      }));
+      expect(textureOf(pipeline.resources)).toMatchObject({ width: 1024, height: 1024, source: resized });
+      expect(original.close).toHaveBeenCalledOnce();
+      expect(resized.close).not.toHaveBeenCalled();
+    } finally { pipeline.dispose(); }
+    expect(resized.close).toHaveBeenCalledOnce();
+  });
+
   it("snapshots the production pipeline's budget device and limits before asynchronous parsing", async () => {
     const a = new MockRenderDevice();
     const b = new MockRenderDevice();
