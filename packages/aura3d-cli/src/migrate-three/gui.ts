@@ -99,6 +99,22 @@ export function migrateTuneGui(source: string) {
     const index = Number(initial.argumentExpression.text);
     return Number.isInteger(index) && index >= 0 && index < names.size ? options.getText(file) : undefined;
   };
+  const labeledChoices = (options: ts.Expression, initial: ts.Expression | undefined) => {
+    if (!ts.isObjectLiteralExpression(options) || !initial || options.properties.length < 2) return;
+    const labels: string[] = [];
+    const values: (string | number)[] = [];
+    for (const property of options.properties) {
+      if (!ts.isPropertyAssignment(property) ||
+          !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) ||
+          property.name.text === "__proto__" || labels.includes(property.name.text)) return;
+      const value = ts.isStringLiteral(property.initializer) ? property.initializer.text : numeric(property.initializer);
+      if (typeof value === "number" && !Number.isFinite(value) || values.includes(value)) return;
+      labels.push(property.name.text);
+      values.push(value);
+    }
+    const initialValue = ts.isStringLiteral(initial) ? initial.text : numeric(initial);
+    return values.includes(initialValue) ? { labels, values } : undefined;
+  };
   const safeCallback = (node: ts.Expression): boolean => {
     if (ts.isIdentifier(node) || ts.isArrowFunction(node)) return true;
     if (!ts.isFunctionExpression(node) || node.asteriskToken) return false;
@@ -136,35 +152,56 @@ export function migrateTuneGui(source: string) {
       break;
     }
     const onChange = asCall(node.expression, "onChange");
-    const controller = onChange?.receiver ?? node.expression;
-    const caption = asCall(controller, "name");
-    const add = asCall(caption?.receiver ?? controller, "add");
+    let controller = onChange?.receiver ?? node.expression;
+    const modifiers = new Map<string, ts.Expression>();
+    for (;;) {
+      const modifier = ["name", "min", "max", "step"].find((method) => asCall(controller, method));
+      if (!modifier) break;
+      const { receiver, args } = asCall(controller, modifier)!;
+      if (args.length !== 1 || ts.isSpreadElement(args[0]!) || modifiers.has(modifier)) return;
+      modifiers.set(modifier, args[0]!);
+      controller = receiver;
+    }
+    const add = asCall(controller, "add");
     if (!add || !ts.isIdentifier(add.receiver) || add.receiver.text !== panel.text ||
         ![2, 3, 4, 5].includes(add.args.length)) break;
-    const [target, key, min, max, step] = add.args;
+    const [target, key, lower, upper, step] = add.args;
     if (!ts.isIdentifier(target!) || !ts.isStringLiteral(key!) || key.text in Object.prototype || keys.has(key.text)) return;
+    const min = modifiers.get("min") ?? lower, max = modifiers.get("max") ?? upper;
+    const stepValue = modifiers.get("step") ?? step;
+    const hasSliderModifier = ["min", "max", "step"].some((modifier) => modifiers.has(modifier));
+    if (hasSliderModifier && (add.args.length === 3 || !min || !max ||
+        (lower && !Number.isFinite(numeric(lower))) || (upper && !Number.isFinite(numeric(upper))) ||
+        (step && (!Number.isFinite(numeric(step)) || numeric(step) <= 0)))) return;
     const range = min && max ? [numeric(min), numeric(max)] : undefined;
     const initial = !range ? propertyInitializer(target, key.text) : undefined;
     const choices = min && !max ? stringChoices(min, initial) : undefined;
-    const increment = step ? numeric(step) : range ? (range[1]! - range[0]!) / 1000 : 0;
+    const labeled = min && !max ? labeledChoices(min, initial) : undefined;
+    const increment = stepValue ? numeric(stepValue) : range ? (range[1]! - range[0]!) / 1000 : 0;
     if (range ? !range.every(Number.isFinite) || range[0]! >= range[1]! || !Number.isFinite(increment) || increment <= 0 :
-        min ? !choices : initial?.kind !== ts.SyntaxKind.TrueKeyword && initial?.kind !== ts.SyntaxKind.FalseKeyword) return;
-    const title = caption?.args[0];
-    if (caption && (caption.args.length !== 1 || !title || !ts.isStringLiteral(title))) return;
+        min ? !choices && !labeled : initial?.kind !== ts.SyntaxKind.TrueKeyword && initial?.kind !== ts.SyntaxKind.FalseKeyword) return;
+    const title = modifiers.get("name");
+    if (title && !ts.isStringLiteral(title)) return;
     const callback = onChange?.args[0];
     if ((onChange && onChange.args.length !== 1) || (callback && !safeCallback(callback))) return;
     keys.add(key.text);
     const ref = fresh(`a3d_tuneModel_${schema.length}`);
     const choiceRef = choices && fresh(`a3d_tuneChoices_${schema.length}`);
+    const labelsRef = labeled && fresh(`a3d_tuneLabels_${schema.length}`);
+    const valuesRef = labeled && fresh(`a3d_tuneValues_${schema.length}`);
     const listener = callback && fresh(`a3d_tuneListener_${schema.length}`);
     const label = JSON.stringify(key.text);
     const options = range ? `value: ${ref}[${label}], min: ${range[0]}, max: ${range[1]}, step: ${increment}` :
       choices ? `value: ${ref}[${label}], options: ${choiceRef}` :
+      labeled ? `value: ${labelsRef}[${valuesRef}.indexOf(${ref}[${label}])], options: ${labelsRef}` :
       `value: ${ref}[${label}] ? "On" : "Off", options: ["Off", "On"]`;
     schema.push(`[${label}]: { ${options}${title && ts.isStringLiteral(title) ? `, label: ${JSON.stringify(title.text)}` : ""} }`);
-    const value = range || choices ? `${change}.value` : `${change}.value === "On"`;
+    const value = range || choices ? `${change}.value` : labeled ? `${valuesRef}[${labelsRef}.indexOf(${change}.value)]` :
+      `${change}.value === "On"`;
     handlers.push(`case ${label}: ${ref}[${label}] = ${value};${listener ? ` ${listener}(${value});` : ""} break;`);
-    edits.push({ node, replacement: `const ${ref} = ${target.text};${choices ? ` const ${choiceRef} = ${choices};` : ""}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` });
+    const choiceDecl = choices ? ` const ${choiceRef} = ${choices};` :
+      labeled ? ` const ${labelsRef} = ${JSON.stringify(labeled.labels)}; const ${valuesRef} = ${JSON.stringify(labeled.values)};` : "";
+    edits.push({ node, replacement: `const ${ref} = ${target.text};${choiceDecl}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` });
     handled.add(add.receiver);
     record(node, "GUI.add");
   }

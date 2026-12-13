@@ -98,6 +98,38 @@ gui.add(params, "radius", 2, 6);`);
     expect(code).toContain("min: 2, max: 6, step: 0.004");
   });
 
+  it.each(['.min(2).max(6).step(0.5)', ', 2, 6).step(0.5)'])("ports a bounded modifier chain %s", (suffix) => {
+    const call = suffix.startsWith(".") ? `gui.add(params, "radius")${suffix}` : `gui.add(params, "radius"${suffix}`;
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { radius: 3 };
+const gui = new GUI();
+${call}.name("Radius");`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    expect(code).toContain('min: 2, max: 6, step: 0.5, label: "Radius"');
+    expect(rows.find(({ construct }) => construct === "GUI.add")?.mapping).toBe("approximate");
+    expect(emitMigratedSource(source.replace("0.5", "getStep()")).code).toContain("lil-gui.module");
+  });
+
+  it("ports labeled numeric choices without changing model and callback types", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { mode: 10 };
+const gui = new GUI();
+gui.add(params, "mode", { Draft: 10, Final: 20 }).onChange(record);
+check(params);`;
+    const { code } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    const record = vi.fn();
+    const check = (params: { mode: number }) => expect(params.mode).toBe(20);
+    const overlay = ({ schema, onChange }: { schema: unknown; onChange: (event: unknown) => void }) => {
+      expect(schema).toEqual({ mode: { value: "Draft", options: ["Draft", "Final"] } });
+      return { open: () => onChange({ key: "mode", value: "Final" }) };
+    };
+    new Function("a3d_tuneOverlay", "record", "check", code.replace(/^import .*\n/, ""))(overlay, record, check);
+    expect(record).toHaveBeenCalledWith(20);
+    expect(emitMigratedSource(source.replace("Final: 20", "Final: makeMode()")).code).toContain("lil-gui.module");
+  });
+
   it("uses Three's independent default plane height and always flags the axis difference", () => {
     const { code } = emitMigratedSource(`import * as THREE from "three";
 const wide = new THREE.PlaneGeometry(width());
