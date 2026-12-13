@@ -632,7 +632,8 @@ function queryGraphPrimitive(
   let found: GraphPrimitiveHit[] = [];
   if (node.kind === "line" && query.lineThreshold !== undefined) {
     const line = geometry ? { line: node.line, positions: geometry.positions } : node;
-    found = intersectLineNode(line, world, origin, direction, near, far, query.lineThreshold, geometry?.indices);
+    const indices = geometry?.indices?.length ? geometry.indices : undefined;
+    found = intersectLineNode(line, world, origin, direction, near, far, query.lineThreshold, indices);
   } else if (node.kind === "points" && query.pointsThreshold !== undefined) {
     found = intersectPointsNode(geometry ?? node, world, origin, direction, near, far, query.pointsThreshold);
   } else if (node.kind === "sprite" && query.spriteCamera !== undefined) {

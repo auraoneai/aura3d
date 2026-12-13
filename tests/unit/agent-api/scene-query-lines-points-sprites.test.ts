@@ -187,6 +187,20 @@ describe("raycast: positions changed at run time", () => {
   } as const);
   const up = { origin: [0, 4, 0], direction: [0, 0, -1] } as const;
 
+  it("queries a mounted line in vertex order after replacing its indices with an empty array", () => {
+    const app = build();
+    try {
+      const handle = app.nodes.require("wire");
+      const positions = [[-2, 4, -5], [2, 4, -5], [3, 4, -5]] as const;
+      handle.setGeometry!({ positions, indices: [1, 2] });
+      expect(raycast(up, options(app))).toEqual([]);
+      handle.setGeometry!({ positions, indices: new Uint16Array(0) });
+      expect(raycast(up, options(app))).toMatchObject([{ nodeId: "wire", index: 0 }]);
+    } finally {
+      app.dispose();
+    }
+  });
+
   it("queries the positions set with handle.setGeometry, not the ones the node was created with", () => {
     const app = build();
     expect(raycast(down, options(app)).map((hit) => hit.nodeId)).toEqual(["wire", "cloud"]);
