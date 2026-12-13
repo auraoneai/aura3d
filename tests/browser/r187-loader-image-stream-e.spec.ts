@@ -1,16 +1,107 @@
 import { realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { ViteDevServer } from "vite";
 import { installedAuraPackageAliases } from "./installed-package-resolve";
 import { createServer } from "./native-vite-server";
 
+const mikk = createRequire(import.meta.url)("mikktspace") as {
+  generateTangents(positions: Float32Array, normals: Float32Array, uvs: Float32Array): Float32Array;
+};
+const mirrored = {
+  positions: [-0.8, -0.8, 0, 0.8, -0.8, 0, 0.8, 0.8, 0, -0.8, -0.8, 0, 0.8, 0.8, 0, -0.8, 0.8, 0],
+  normals: Array.from({ length: 6 }, () => [0, 0, 1]).flat(),
+  uvs: [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0],
+  reference: [1, 0, 0, -1, 1, 0, 0, -1, 1, 0, 0, -1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
+};
+
 const moduleName = "virtual:r187-loader-image-stream-e";
 const moduleId = `\0${moduleName}`;
 const script = String.raw`
-import { texture } from "@aura3d/engine";
+import { resolveQrFlags, texture } from "@aura3d/engine";
 import { createGLTFRenderResources, FileLoader, GLTFLoader, ImageBitmapLoader, ImageLoader, LoadContext } from "@aura3d/engine/assets";
-import { createRenderDevice, RenderPipeline, Sampler, Texture, TextureBinding, VertexFormat } from "@aura3d/rendering";
+import { computeAuraMikkTSpaceTangents } from "@aura3d/engine/geometry-tools";
+import { DirectionalLight } from "@aura3d/engine/renderer";
+import { exportGLTF } from "@aura3d/assets/exporters";
+import { createRenderDevice, Renderer, RenderPipeline, Sampler, Texture, TextureBinding, VertexFormat } from "@aura3d/rendering";
+
+window.r187MirroredTangents = async ({ backend, positions, normals, uvs, reference, raw }) => {
+  const input = { kind: "aura-custom-geometry", positions, normals, uvs, indices: [] };
+  const generator = { generateTangents: () => Float32Array.from(raw) };
+  const tangents = computeAuraMikkTSpaceTangents(input, generator).tangents;
+  const flipped = computeAuraMikkTSpaceTangents(input, generator, { negateSign: false }).tangents;
+  const frames = [reference, tangents, flipped];
+  const normalMap = { width: 1, height: 1, data: Uint8Array.of(183, 157, 236, 255) };
+  const png = Uint8Array.from(atob(texture.toDataURL(normalMap).split(",")[1]), c => c.charCodeAt(0));
+  const { data } = exportGLTF({
+    metersPerUnit: 1, upAxis: "Y", uvOrigin: "top-left",
+    roots: [0, 1, 2], nodes: frames.map((_, mesh) => ({ mesh })),
+    meshes: frames.map((values, i) => ({ name: "mesh-" + i, primitives: [{
+      material: 0, attributes: {
+        POSITION: { itemSize: 3, values: positions }, NORMAL: { itemSize: 3, values: normals },
+        TEXCOORD_0: { itemSize: 2, values: uvs }, TANGENT: { itemSize: 4, values }
+      }
+    }] })),
+    materials: [{ name: "mirrored-normal-map", baseColor: [0.75, 0.75, 0.75, 1], roughness: 1,
+      metallic: 0, doubleSided: true, normalTexture: "normal.png" }],
+    dependencies: [{ name: "normal.png", mimeType: "image/png", data: png }]
+  }, { binary: true });
+  const url = URL.createObjectURL(new Blob([data], { type: "model/gltf-binary" }));
+  const loader = new GLTFLoader();
+  try {
+    const asset = await loader.load({ url, type: "gltf", format: "glb" }, new LoadContext());
+    const resources = await createGLTFRenderResources(asset, { materialsR185: true, failOnMissingTexture: true });
+    try {
+      const size = 64;
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const renderer = await Renderer.create({ backend, canvas, width: size, height: size, antialias: false,
+        clearColor: [0, 0, 0, 1], qrFlags: resolveQrFlags({ options: ["core", "materials"], env: {} }) });
+      try {
+        const target = renderer.device.createRenderTarget({ width: size, height: size, format: "rgba8", depth: true });
+        try {
+          const material = resources.materialLibrary.get("mirrored-normal-map");
+          if (!material?.getParameter("u_normalTexture")) throw new Error("Missing normal-map binding");
+          const light = new DirectionalLight();
+          const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+          const captures = [];
+          for (const mesh of asset.meshes) {
+            const geometry = resources.geometryLibrary.get(mesh.name);
+            const capture = [];
+            for (const direction of [[-0.6, 0, -0.8], [0.6, 0, -0.8], [0, -0.6, -0.8], [0, 0.6, -0.8], [0, 0, -1]]) {
+              const diagnostics = await renderer.renderAsync({
+                renderItems: [{ geometry, material, modelMatrix: identity, modelViewProjectionMatrix: identity }],
+                renderTarget: target, cameraPosition: [0, 0, 4], cameraPolicy: "identity",
+                postprocess: false, shadow: false, environmentLighting: false,
+                collectedLights: [{ kind: "directional", direction, color: [1, 1, 1], intensity: 2,
+                  position: [0, 0, 0], range: 0, spotAngle: 0, penumbra: 0, layerMask: 0xffffffff, castsShadow: false, source: light }]
+              });
+              if (!diagnostics.drawCalls || diagnostics.lastError) throw new Error(JSON.stringify(diagnostics));
+              renderer.device.setRenderTarget(target);
+              const pixels = renderer.device.readPixelsAsync ? await renderer.device.readPixelsAsync(0, 0, size, size) : renderer.device.readPixels(0, 0, size, size);
+              renderer.device.setRenderTarget(null);
+              for (let y = 12; y < size - 12; y++) for (let x = 12; x < size - 12; x++) {
+                const logicalY = backend === "webgl2" ? y : size - 1 - y;
+                if (Math.abs(x - logicalY) > 4) capture.push(pixels[(y * size + x) * 4]);
+              }
+            }
+            captures.push(capture);
+          }
+          const maxDiff = other => Math.max(...captures[0].map((value, i) => Math.abs(value - other[i])));
+          return { backend: renderer.device.kind, adapter: renderer.device.info,
+            tangents: asset.meshes.map(mesh => mesh.tangents.flat()),
+            minReference: Math.min(...captures[0].slice(-captures[0].length / 5)),
+            authoredByteMax: maxDiff(captures[1]), flippedByteMax: maxDiff(captures[2]) };
+        } finally { target.dispose(); }
+      } finally { renderer.dispose(); }
+    } finally {
+      await resources.disposeAsync();
+      resources.scene.dispose();
+      loader.dispose(asset);
+    }
+  } finally { URL.revokeObjectURL(url); }
+};
 
 async function samplerProbe(backend) {
   const canvas = document.createElement("canvas");
@@ -282,7 +373,7 @@ test.beforeAll(async () => {
   const root = process.env.A3D_INSTALLED_PACKAGE_ROOT;
   if (!root) throw new Error("A3D_INSTALLED_PACKAGE_ROOT must identify the validated packed candidate consumer");
   const aliases = installedAuraPackageAliases();
-  for (const name of ["@aura3d/engine", "@aura3d/engine/assets", "@aura3d/rendering"]) {
+  for (const name of ["@aura3d/engine", "@aura3d/engine/assets", "@aura3d/engine/geometry-tools", "@aura3d/engine/renderer", "@aura3d/assets/exporters", "@aura3d/rendering"]) {
     const entry = aliases.find((alias) => alias.find === name);
     if (!entry || realpathSync(entry.replacement).includes("/packages/")) throw new Error(`Expected packed ${name} entrypoint`);
   }
@@ -317,6 +408,25 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await server?.close(); });
 
 for (const backend of ["webgl2", "webgpu"] as const) {
+  test(`R187-376 ${backend} preserves mirrored normal-map tangents across GLB`, async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
+    const raw = mikk.generateTangents(Float32Array.from(mirrored.positions), Float32Array.from(mirrored.normals), Float32Array.from(mirrored.uvs));
+    await page.goto(`${origin}r187-stream-e.html`);
+    await page.waitForFunction(() => "r187MirroredTangents" in window);
+    const result = await page.evaluate(input => (window as unknown as {
+      r187MirroredTangents(input: unknown): Promise<{
+        backend: string; tangents: number[][]; minReference: number; authoredByteMax: number; flippedByteMax: number;
+      }>
+    }).r187MirroredTangents(input), { ...mirrored, raw: Array.from(raw), backend });
+    await testInfo.attach(`R187-376-${backend}`, { body: JSON.stringify(result), contentType: "application/json" });
+    expect(result.backend).toBe(backend);
+    const flipped = mirrored.reference.map((value, i) => i % 4 === 3 ? -value : value);
+    expect(result.tangents).toEqual([mirrored.reference, mirrored.reference, flipped]);
+    expect(result.minReference).toBeGreaterThan(10);
+    expect(result.authoredByteMax).toBeLessThanOrEqual(1);
+    expect(result.flippedByteMax).toBeGreaterThan(10);
+  });
+
   test(`R187-464 ${backend} samples the authored mip chain without sampler state bleed`, async ({ page }, testInfo) => {
     await page.goto(`${origin}r187-stream-e.html`);
     await page.waitForFunction(() => "r187MipFilters" in window);
