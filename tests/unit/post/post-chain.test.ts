@@ -498,6 +498,14 @@ describe("effects.pass library", () => {
     expect(effects.pass.film({ grayscale: true, animate: false }).uniforms).toMatchObject({ u_grayscale: 1, u_animate: 0 });
   });
 
+  it("gives color correction an opt-in display-domain vibrance adjustment (668)", () => {
+    expect(effects.pass.colorCorrection().uniforms).toHaveProperty("u_vibrance", 0);
+    expect(effects.pass.colorCorrection({ vibrance: 0.75 })).toMatchObject({
+      insertAt: "after-tonemap", uniforms: { u_vibrance: 0.75 }
+    });
+    expect(() => effects.pass.colorCorrection({ vibrance: 1.01 })).toThrowError(/vibrance/);
+  });
+
   it("selects blend alpha handling without changing the default", () => {
     expect(effects.pass.blend({ buffer: "b" }).uniforms?.u_alphaMode).toBe(0);
     expect(effects.pass.blend({ buffer: "b", alphaMode: "straight-rgba" }).uniforms?.u_alphaMode).toBe(1);

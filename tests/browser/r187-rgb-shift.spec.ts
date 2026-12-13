@@ -15,6 +15,30 @@ test.describe("R187-670 RGB shift and radial aberration", () => {
   test.afterAll(async () => { await server.close(); });
 
   for (const backend of ["webgl2", "webgpu"] as const) {
+    test(`R187-668 display vibrance on ${backend}`, async ({ page }, testInfo) => {
+      test.setTimeout(180_000);
+      const measured: number[][][] = [];
+      for (const amount of [0, 0.5, 1]) {
+        await page.goto(`${server.origin}/tests/browser/r187-rgb-shift.html?backend=${backend}&effect=vibrance&amount=${amount}`);
+        await page.waitForFunction(() => typeof window.r187RgbShift !== "undefined");
+        const receipt = await page.evaluate(() => window.r187RgbShift);
+        const patches = [42, 128, 214].map(x => receipt.row.slice(x * 4, x * 4 + 4));
+        await testInfo.attach(`vibrance-${amount}`, { body: JSON.stringify({ ...receipt, row: undefined, patches }), contentType: "application/json" });
+        expect(receipt.backend).toBe(backend);
+        expect(receipt.errors).toEqual([]);
+        expect(receipt.shaderFailures).toEqual([]);
+        expect(receipt.stages).toContainEqual(expect.stringContaining(".color-correction"));
+        expect(patches.map(patch => patch[3])).toEqual([255, 255, 255]);
+        const expected = [[128, 128, 128], [153 + 17.37 * amount, 128 - 4.68 * amount, 128 - 4.68 * amount], [230, 26, 26]];
+        patches.forEach((patch, i) => expected[i]!.forEach((value, channel) => expect(Math.abs(patch[channel]! - value)).toBeLessThanOrEqual(1)));
+        expect(patches[0]![0]).toBe(patches[0]![1]);
+        expect(patches[0]![1]).toBe(patches[0]![2]);
+        measured.push(patches);
+      }
+      const gain = (patch: number) => measured[2]![patch]![0]! - measured[0]![patch]![0]!;
+      expect(gain(1)).toBeGreaterThan(gain(2));
+    });
+
     test(backend, async ({ page }, testInfo) => {
       test.setTimeout(180_000);
       for (const effect of ["shift", "radial"] as const) {

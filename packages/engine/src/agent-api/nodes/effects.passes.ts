@@ -285,7 +285,7 @@ void main() {
 
 /**
  * Order: exposure, slope/offset/power, (colour + add) ^ pow * mul, brightness, contrast, hue rotation about the
- * grey axis, saturation.
+ * grey axis, saturation and vibrance.
  */
 const CORRECTION_GLSL = `${LUMA}
 uniform float u_exposure;
@@ -299,6 +299,7 @@ uniform float u_brightness;
 uniform float u_contrast;
 uniform float u_hue;
 uniform float u_saturation;
+uniform float u_vibrance;
 void main() {
   vec4 src = texture(u_color, v_uv);
   vec3 c = src.rgb * u_exposure;
@@ -310,7 +311,10 @@ void main() {
   float cosA = cos(u_hue);
   float sinA = sin(u_hue);
   c = c * cosA + cross(axis, c) * sinA + axis * dot(axis, c) * (1.0 - cosA);
-  c = mix(vec3(a3dLuma(c)), c, u_saturation);
+  float luma = a3dLuma(c);
+  vec3 chroma = abs(c - vec3(luma));
+  float vibranceWeight = 1.0 - min(1.0, chroma.r + chroma.g + chroma.b);
+  c = mix(vec3(luma), c, u_saturation + u_vibrance * vibranceWeight);
   outColor = vec4(max(c, vec3(0.0)), src.a);
 }`;
 
@@ -473,6 +477,8 @@ export interface AuraColorCorrectionPassOptions extends AuraPostPassCommonOption
   readonly hue?: number;
   /** 0 greyscale, 1 unchanged, above 1 more saturated. */
   readonly saturation?: number;
+  /** -1 to 1; adjusts saturation more on less saturated colors. Default 0. */
+  readonly vibrance?: number;
 }
 
 /**
@@ -736,7 +742,7 @@ export const postPassLibrary = {
 
   /**
    * Colour correction in one pass: exposure, ASC CDL slope/offset/power, per-channel power, multiply and add,
-   * brightness, contrast, hue rotation and saturation.
+   * brightness, contrast, hue rotation, saturation and vibrance, in display space after tone mapping.
    *
    * @example
    * import { effects } from "@aura3d/engine";
@@ -748,7 +754,8 @@ export const postPassLibrary = {
     u_slope: triple(options.slope, 1, "colorCorrection slope"), u_offset: triple(options.offset, 0, "colorCorrection offset"), u_power: triple(options.power, 1, "colorCorrection power"),
     u_powRgb: triple(options.powRgb, 1, "colorCorrection powRgb"), u_mulRgb: triple(options.mulRgb, 1, "colorCorrection mulRgb"), u_addRgb: triple(options.addRgb, 0, "colorCorrection addRgb"),
     u_brightness: num(options.brightness, 0, "colorCorrection brightness", -1, 1), u_contrast: num(options.contrast, 0, "colorCorrection contrast", -1, 1),
-    u_hue: num(options.hue, 0, "colorCorrection hue", -1e6, 1e6), u_saturation: num(options.saturation, 1, "colorCorrection saturation", 0, 8)
+    u_hue: num(options.hue, 0, "colorCorrection hue", -1e6, 1e6), u_saturation: num(options.saturation, 1, "colorCorrection saturation", 0, 8),
+    u_vibrance: num(options.vibrance, 0, "colorCorrection vibrance", -1, 1)
   }),
 
   /**

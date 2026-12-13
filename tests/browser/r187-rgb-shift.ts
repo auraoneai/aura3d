@@ -3,6 +3,7 @@ import { camera, createAuraApp, effects, primitives, scene } from "@aura3d/engin
 const params = new URLSearchParams(location.search);
 const backend = params.get("backend") === "webgpu" ? "webgpu" : "webgl2";
 const radial = params.get("effect") === "radial";
+const vibrance = params.get("effect") === "vibrance";
 
 async function render() {
   const canvas = document.createElement("canvas");
@@ -23,12 +24,17 @@ async function render() {
     await app.ready();
     if (app.backend !== backend) throw new Error(`BACKEND_MISMATCH:${backend}:${app.backend}`);
     if (!app.post?.addChain || !app.post.whenReady || !app.screenshotAsync) throw new Error("Post chain readback unavailable");
-    const effect = radial ? effects.pass.chromaticAberration({ strength: 0.25 }) : effects.pass.rgbShift({ amount: 2 / 256, angle: 0 });
+    const effect = vibrance ? effects.pass.colorCorrection({ vibrance: Number(params.get("amount")) })
+      : radial ? effects.pass.chromaticAberration({ strength: 0.25 }) : effects.pass.rgbShift({ amount: 2 / 256, angle: 0 });
+    const source = vibrance ? `void main() {
+      vec3 swatch = v_uv.x < 0.333333 ? vec3(128.0) : v_uv.x < 0.666667 ? vec3(153.0, 128.0, 128.0) : vec3(230.0, 26.0, 26.0);
+      outColor = vec4(swatch / 255.0, 1.0);
+    }` : `void main() {
+      float bar = step(0.25, v_uv.x) - step(0.75, v_uv.x);
+      outColor = vec4(vec3(bar), 1.0);
+    }`;
     app.post.addChain(effects.chain({ name: "r187-rgb-shift", passes: [
-      effects.shaderPass({ name: "bar", insertAt: "after-tonemap", glsl: `void main() {
-        float bar = step(0.25, v_uv.x) - step(0.75, v_uv.x);
-        outColor = vec4(vec3(bar), 1.0);
-      }` }),
+      effects.shaderPass({ name: vibrance ? "swatches" : "bar", insertAt: "after-tonemap", glsl: source }),
       effect
     ] }));
     await app.post.whenReady();
