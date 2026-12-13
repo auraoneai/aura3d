@@ -1,5 +1,6 @@
 import { camera, createAuraApp, defineModelAssets, geometry, helpers, lights, material, model, primitives, scene } from "@aura3d/engine";
 import { createAuraTextGeometry, parseTypeface } from "@aura3d/engine/geometry-tools";
+import { Quaternion, Vector3 } from "@aura3d/math/three";
 import { boxLineGeometry, createColorMap, curvePresets, heightfieldGeometry, parametricSurface, surfacePresets, sweepGeometry } from "@aura3d/engine/procedural";
 import type { AuraActorAnimationApi, AuraApp, AuraLiveHelper, AuraRuntimeNodeHandle } from "@aura3d/engine";
 
@@ -95,6 +96,52 @@ const baseScene = (): Builder => scene().background("#000000")
   .camera(camera.perspective({ position: [0, 0, 8], target: [0, 0, 0], fov: 40, near: 0.1, far: 50 }));
 
 const CASES: Record<string, (backend: Backend) => Promise<Omit<CaseResult, "backend">>> = {
+  async streamEShadedProbes(backend) {
+    const coefficients = Array.from({ length: 8 }, (_, i) => {
+      const sh = Array<number>(27).fill(0);
+      sh[0] = 0.5; sh[1] = 0.4; sh[2] = 0.35;
+      sh[9] = 0.015 * (i + 1);
+      sh[4] = -0.08 + 0.02 * i;
+      sh[8] = 0.01 * i;
+      return sh;
+    });
+    const grid = helpers.probeGridShaded({
+      min: [-1, -1, -1], max: [1, 1, 1], divisions: [2, 2, 2], coefficients, size: 0.35,
+      rotation: [0.36, 0.45, 0.28]
+    }).runtime({ id: "sh-grid" });
+    const single = helpers.probeShaded({ coefficients: coefficients[0]!.map((v, i) => i === 9 ? 0.2 : i < 3 ? v : 0),
+      size: 0.8 }).runtime({ id: "sh-single" });
+    const { app, canvas } = await mount(backend, scene().background("#000000")
+      .camera(camera.orthographic({ position: [0, 0, 8], target: [0, 0, 0], orthographicSize: 2.4 }))
+      .add(grid).add(single));
+    const frames: Record<string, Frame> = {};
+    const pixels: Record<string, Array<[number, number]>> = {};
+    const axes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+    try {
+      const rotation = new Quaternion().fromArray(app.nodes.require("sh-grid").getWorldQuaternion());
+      const centers = grid.toJSON().instances!.map(({ position }) => {
+        const p = new Vector3(...position!).applyQuaternion(rotation);
+        return [p.x, p.y, p.z] as const;
+      });
+      for (const mode of ["grid", "single"] as const) {
+        app.nodes.require("sh-grid").setVisible(mode === "grid");
+        app.nodes.require("sh-single").setVisible(mode === "single");
+        for (const [i, [x, y, z]] of axes.entries()) {
+          if (mode === "single" && i > 1) break;
+          const key = `${mode}-${i}`;
+          app.camera.setPose({ position: [8 * x, 8 * y, 8 * z], target: [0, 0, 0], up: y ? [0, 0, -1] : [0, 1, 0] }, { cut: true });
+          frames[key] = await capture(app);
+          const m = app.camera.evidence().viewProjection;
+          pixels[key] = (mode === "grid" ? centers : [[0, 0, 0]] as const).map(([px, py, pz]) => {
+            const w = m[3]! * px + m[7]! * py + m[11]! * pz + m[15]!;
+            return [Math.floor(80 + 80 * (m[0]! * px + m[4]! * py + m[8]! * pz + m[12]!) / w),
+              Math.floor(80 - 80 * (m[1]! * px + m[5]! * py + m[9]! * pz + m[13]!) / w)];
+          });
+        }
+      }
+      return { frames, measurements: { coefficients, pixels }, errors: errorsOf(app) };
+    } finally { app.dispose(); canvas.remove(); }
+  },
   async streamEWireSphere(backend) {
     const { app, canvas } = await mount(backend, baseScene()
       .add(primitives.box({ size: 0.1, position: [0, -2, 0], material: material.basic({ color: "#ffffff" }) }))

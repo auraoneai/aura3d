@@ -1,9 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { helpers, material, primitives } from "@aura3d/engine";
 import { Color } from "@aura3d/math/three";
+import { evaluateSH9Irradiance, evaluateSH9Radiance } from "@aura3d/rendering";
 import { createProductionPrimitiveMaterial } from "../../../packages/engine/src/agent-api/compiler/primitives";
 
 describe("R187 stream E helper geometry", () => {
+  it("R187-775/776 retain the nine RGB terms per probe in instance order", () => {
+    const coefficients = Array.from({ length: 8 }, (_, row) => Float32Array.from({ length: 27 }, (_, i) => (1 + row * 27 + i) / 100));
+    const config = { min: [-1, -2, -3], max: [1, 2, 3], divisions: [2, 2, 2], coefficients } as const;
+    const grid = helpers.probeGridShaded(config).toJSON();
+    expect(grid.instances?.map(({ position }) => position)).toEqual([
+      [-1, -2, -3], [-1, -2, 3], [-1, 2, -3], [-1, 2, 3], [1, -2, -3], [1, -2, 3], [1, 2, -3], [1, 2, 3]
+    ]);
+    const compiled = createProductionPrimitiveMaterial(grid);
+    try {
+      const binding = compiled.getParameter("u_shAtlas") as import("@aura3d/rendering").TextureBinding;
+      expect([binding.texture!.width, binding.texture!.height]).toEqual([9, 8]);
+      const atlas = binding.texture!.data as Float32Array;
+      const direction = [1, 2, 2].map((v) => v / 3) as [number, number, number];
+      for (const [row, source] of coefficients.entries()) {
+        const decoded = Float32Array.from({ length: 27 }, (_, i) => atlas[row * 36 + Math.floor(i / 3) * 4 + i % 3]!);
+        const expected = evaluateSH9Irradiance(source, direction);
+        evaluateSH9Radiance(decoded, ...direction).forEach((value, i) => expect(value).toBeCloseTo(expected[i]!, 5));
+      }
+    } finally { compiled.dispose(); }
+    expect(helpers.probeShaded({ coefficientSpace: "irradiance", coefficients: coefficients[0]! }).toJSON().instances).toHaveLength(1);
+    expect(() => helpers.probeGridShaded({ ...config, coefficients: coefficients.slice(1) })).toThrow(/one SH9/);
+    expect(() => helpers.probeShaded({ coefficients: [1, 2, 3] })).toThrow(/nine RGB/);
+  });
   it("R187-726 migrates CSS RGB to a compiled material with separate opacity", () => {
     const variants = ["#40bf40", "hsl(120, 50%, 50%)", "rgb(25% 75% 25%)"];
     const reference = new Color("#40bf40").toArray();

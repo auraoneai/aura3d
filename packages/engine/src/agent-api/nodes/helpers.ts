@@ -29,6 +29,7 @@ import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
 import { primitive } from "./primitives.js";
 import type { AuraClipGroup } from "./clipping.js";
+import { probeGridShaded, probeShaded } from "./probeShaded.js";
 
 export interface AuraHelperBaseOptions {
   readonly name?: string;
@@ -947,6 +948,8 @@ export const helpers = {
   audioOrientation,
   probe,
   probeGrid,
+  probeShaded,
+  probeGridShaded,
   octree,
   collider,
   areaLight,

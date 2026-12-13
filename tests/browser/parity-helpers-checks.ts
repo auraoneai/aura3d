@@ -113,6 +113,32 @@ export function defineHelperTests(backend: Backend): void {
     test.beforeAll(async () => { server = await startExampleDevServer(); });
     test.afterAll(async () => { await server.close(); });
 
+    test("R187-775/R187-776 evaluate irradiance from the full SH basis", async ({ page }) => {
+      const { frames, m } = await run(page, server.origin, "streamEShadedProbes", backend);
+      const linear = (byte: number) => {
+        const c = byte / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      const axes = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+      const single: number[] = [];
+      for (const [key, frame] of Object.entries(frames)) {
+        const [mode, axis] = key.split("-");
+        const [x, y, z] = axes[Number(axis)]!;
+        const points = m.pixels[key] as Array<[number, number]>;
+        expect(points).toHaveLength(mode === "grid" ? 8 : 1);
+        for (const [i, [px, py]] of points.entries()) {
+          const sh = m.coefficients[i] as number[];
+          const actual = [0, 1, 2].map((c) => linear(frame[(py * SIZE + px) * 4 + c]!));
+          const expected = [0, 1, 2].map((c) => 0.886227 * sh[c]!
+            + 1.023328 * (mode === "single" ? -x! * (c === 0 ? 0.2 : 0) : -y! * sh[3 + c]! + z! * sh[6 + c]! - x! * sh[9 + c]!));
+          for (let c = 0; c < 3; c += 1) expect(Math.abs(actual[c]! / expected[c]! - 1), `${key} cell ${i} channel ${c}`).toBeLessThanOrEqual(0.02);
+          if (mode === "single") single.push(actual[0]!);
+        }
+      }
+      expect(Object.keys(frames)).toHaveLength(8);
+      expect(Math.abs((single[1]! - single[0]!) / (2 * 1.023328 * 0.2) - 1)).toBeLessThanOrEqual(0.02);
+    });
+
     test("R187-795 wire sphere tracks a moving point light to within one pixel and hides", async ({ page }) => {
       const { frames, m } = await run(page, server.origin, "streamEWireSphere", backend);
       const focal = 80 / Math.tan(Math.PI / 9);
