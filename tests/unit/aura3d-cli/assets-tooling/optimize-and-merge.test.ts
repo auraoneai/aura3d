@@ -152,6 +152,69 @@ describe("assets optimize and merge-clips (real glTF documents)", () => {
     expect([...kept.animations].sort()).toEqual(["rest", "run"]);
   });
 
+  needsToolkit("preserves sampled joint rotations and lossless data maps across optimize and merge (555)", async () => {
+    const tk = toolkit!;
+    const io = new tk.NodeIO();
+    const doc = new tk.Document();
+    const buffer = doc.createBuffer();
+    const accessor = (type: string, values: Float32Array | Uint16Array) => doc.createAccessor().setType(type).setArray(values).setBuffer(buffer);
+    const joint = doc.createNode("hip");
+    const skin = doc.createSkin("rig").addJoint(joint);
+    const png = (rgb: number[]) => tk.sharp(Buffer.from(rgb), { raw: { width: 2, height: 1, channels: 3 } }).png().toBuffer();
+    const normal = doc.createTexture("normal").setMimeType("image/png").setImage(await png([128, 128, 255, 165, 128, 249]));
+    const orm = doc.createTexture("orm").setMimeType("image/png").setImage(await png([255, 60, 10, 140, 180, 50]));
+    const surface = doc.createMaterial("body").setNormalTexture(normal).setMetallicRoughnessTexture(orm).setOcclusionTexture(orm);
+    const primitive = doc.createPrimitive()
+      .setAttribute("POSITION", accessor("VEC3", new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])))
+      .setAttribute("TEXCOORD_0", accessor("VEC2", new Float32Array([0, 0, 1, 0, 0, 1])))
+      .setAttribute("JOINTS_0", accessor("VEC4", new Uint16Array(12)))
+      .setAttribute("WEIGHTS_0", accessor("VEC4", new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])))
+      .setMaterial(surface);
+    doc.createScene().addChild(joint).addChild(doc.createNode("body").setMesh(doc.createMesh().addPrimitive(primitive)).setSkin(skin));
+    const base = join(dir, "rotation-base.glb"), optimized = join(dir, "rotation-optimized.glb");
+    await io.write(base, doc);
+    expect((await optimizeGlbFile({ input: base, output: optimized, toolkit: tk })).skinned).toBe(true);
+    const takes = [{ name: "turn", axis: 1, angle: 0.8 }, { name: "nod", axis: 0, angle: -0.6 }];
+    const poseAt = (axis: number, angle: number) => Array.from({ length: 4 }, (_, i) =>
+      i === 3 ? Math.cos(angle / 2) : i === axis ? Math.sin(angle / 2) : 0);
+    const clips = [];
+    for (const { name, axis, angle } of takes) {
+      const file = join(dir, `rotation-${name}.glb`);
+      const sampler = doc.createAnimationSampler().setInterpolation("LINEAR")
+        .setInput(accessor("SCALAR", new Float32Array([0, 1])))
+        .setOutput(accessor("VEC4", new Float32Array([...poseAt(axis, 0), ...poseAt(axis, angle)])));
+      const animation = doc.createAnimation(name).addSampler(sampler)
+        .addChannel(doc.createAnimationChannel().setTargetNode(joint).setTargetPath("rotation").setSampler(sampler));
+      await io.write(file, doc);
+      animation.dispose();
+      clips.push({ name, file });
+    }
+    const output = join(dir, "rotation-merged.glb");
+    await mergeGlbClips({ base: optimized, output, clips, toolkit: tk });
+    const roundTrip = (await io.read(output)).getRoot();
+    const animations = roundTrip.listAnimations();
+    expect(animations.map((animation: { getName(): string }) => animation.getName()).sort()).toEqual(["nod", "turn"]);
+    const rotations = roundTrip.listSkins()[0].listJoints();
+    for (const animation of animations) {
+      const { axis, angle } = takes.find(({ name }) => name === animation.getName())!;
+      const [channel] = animation.listChannels();
+      expect(channel.getTargetNode()).toBe(rotations[0]);
+      expect(channel.getTargetPath()).toBe("rotation");
+      const sampler = channel.getSampler();
+      expect(sampler.getInterpolation()).toBe("LINEAR");
+      expect([...sampler.getInput().getArray()]).toEqual([0, 1]);
+      const keys: Float32Array = sampler.getOutput().getArray();
+      for (const t of [0, 0.5, 1]) {
+        const measured = 2 * Math.atan2(keys[axis]! * (1 - t) + keys[axis + 4]! * t, keys[3]! * (1 - t) + keys[7]! * t);
+        expect(Math.abs(measured - angle * t) * 180 / Math.PI).toBeLessThan(0.1);
+      }
+    }
+    const material = roundTrip.listMaterials()[0];
+    expect(material.getNormalTexture().getMimeType()).toBe("image/png");
+    expect(material.getMetallicRoughnessTexture().getMimeType()).toBe("image/png");
+    expect(material.getOcclusionTexture()).toBe(material.getMetallicRoughnessTexture());
+  });
+
   test("clip specs validate their shape", () => {
     expect(parseClipSpec("run=a.glb")).toEqual({ name: "run", file: "a.glb" });
     expect(() => parseClipSpec("run")).toThrowError(/name=file/);
