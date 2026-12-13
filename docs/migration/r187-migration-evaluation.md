@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `7955bf0bc307aff5e118bfbde80c7fd4c642e9ca` (batch 22).
+Measured Aura3D commit: `1db96f8051b72a345f7eaa27518c6691752952e8` (batch 23).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -290,6 +290,14 @@ bundles with zero unresolved names. The browser spec replays the unedited
 upstream source and verifies its source and output hashes against the receipt
 before testing rendering, rotation and painted texture updates. M1 and build
 counts are unchanged; the run count changes from 0 to 1 pending ACR.
+
+### Batch 23: chained bounds and labeled choices
+
+The tuning overlay now accepts literal chained slider bounds and step and
+literal label-to-value choices with distinct string or numeric values.
+The remaining corpus panels combine controls with unsupported constructs
+so the full rerun removed no imports. M1 remains 177 approximate / 40 none /
+0 pending; 14 bundles pass, 86 fail and one port is eligible for ACR.
 
 ## Remaining gaps and public routes
 
