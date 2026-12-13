@@ -305,6 +305,7 @@ export function rethrowShaderFailure(error: unknown): never {
 
 export function snapshotDiagnostics(value: MutableDiagnostics, shaderFailureStore?: Parameters<typeof getShaderFailures>[0]): AuraDiagnostics {
   const shaderFailures: readonly ShaderFailureRecord[] = getShaderFailures(shaderFailureStore);
+  const { backendSelection, environment, ...renderer } = value.renderer;
   const report: AuraDiagnostics = {
     backend: value.backend,
     fps: value.fps,
@@ -312,7 +313,8 @@ export function snapshotDiagnostics(value: MutableDiagnostics, shaderFailureStor
     renderSize: value.renderSize,
     assets: [...value.assets],
     evidence: value.evidence,
-    renderer: value.renderer,
+    // Preserve readiness and backend observations before the detailed lists consume the renderer budget.
+    renderer: { ...(backendSelection === undefined ? {} : { backendSelection }), environment, ...renderer },
     ...(value.renderPath ? { renderPath: value.renderPath } : {}),
     warnings: [...value.warnings],
     errors: shaderFailures.length > 0 ? [...value.errors, ...shaderFailures.map(formatShaderFailure)] : [...value.errors],

@@ -174,6 +174,35 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("typed root EXR environment", () => {
+  it("retains live HDRI readiness alongside a large renderer report", async () => {
+    const url = "/hdri/hangar_interior_1k.hdr";
+    const hdr = readFileSync(new URL("../../../public/hdri/hangar_interior_1k.hdr", import.meta.url));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(hdr)));
+    const { sources } = captureRenderer();
+    const canvas = new FakeCanvas() as unknown as HTMLCanvasElement;
+    const readyPipelines = new Set<string>();
+    Object.defineProperty(canvas, Symbol.for("a3d.internal.startupTrace"), {
+      value: ({ phase, pipeline }: { phase: string; pipeline?: string }) => {
+        if (phase === "ibl-ready" && pipeline) readyPipelines.add(pipeline);
+      }
+    });
+    const app = createAuraApp(canvas, {
+      scene: scene().add(environments.hdri({ url, intensity: 0.35, background: false })).addMany(
+        Array.from({ length: 128 }, (_, index) => primitives.box({ name: `scene primitive ${index}` }))
+      ),
+      autoStart: false, resize: false, strict: true, renderer: { backend: "webgl2" },
+      qualityRebuild: { flags: ["game", "-post"] }
+    });
+    try {
+      await app.readyStrict();
+      expect(app.diagnostics().errors).toEqual([]);
+      await app.stepAsync(1 / 60);
+      expect(sources.length).toBeGreaterThan(0);
+      await until(() => expect(readyPipelines).toEqual(new Set(["root-hdri", "compiled-probe"])));
+      await until(() => expect(app.diagnostics().renderer?.environment).toMatchObject({ hdriStatus: "ready", iblPixelBacked: true }));
+    } finally { app.dispose(); await app.disposeAsync(); }
+  }, 30_000);
+
   it("decodes admitted DWAA bytes into correctly oriented probe pixels and verifies integrity", async () => {
     // Verify that the first EXR part really advertises the DWAA compression
     // code (8); the typed HDRI path selects part zero and the root layer.
