@@ -4469,7 +4469,7 @@ function applyGraphCascadeUniforms(options: ForwardPassOptions, item: RenderItem
       || !texture.texture || !texture.validate().ok || texture.texture.dimension !== "2d" || texture.sampler.compare !== undefined
       || (device.kind === "webgpu" && texture.texture.format === "depth24")
       || !Number.isFinite(strength) || strength < 0 || strength > 1
-      || !Number.isFinite(bias) || bias < 0 || !Number.isFinite(slopeBias) || slopeBias < 0 || !Number.isFinite(normalBias) || normalBias < 0
+      || !Number.isFinite(bias) || !Number.isFinite(slopeBias) || slopeBias < 0 || !Number.isFinite(normalBias) || normalBias < 0
       || texel.length !== 2 || !texel.every((value) => Number.isFinite(value) && value > 0)) {
       throw new RenderDeviceError("Invalid graph cascade shadow binding", "GRAPH_CASCADE_CONTRACT", { index, material: item.label });
     }

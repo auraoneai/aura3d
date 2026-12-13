@@ -56,8 +56,8 @@ export class ShadowMap {
       throw new RangeError("ShadowMap size must be a positive integer");
     }
     const bias = options.bias ?? 0.001;
-    if (!Number.isFinite(bias) || bias < 0) {
-      throw new RangeError("ShadowMap bias must be finite and non-negative");
+    if (!Number.isFinite(bias)) {
+      throw new RangeError("ShadowMap bias must be finite");
     }
     this.bias = bias;
     this.filterKernel = createShadowFilterKernel(options);

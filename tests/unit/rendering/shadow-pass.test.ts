@@ -345,7 +345,8 @@ describe("ShadowPass", () => {
   it("validates shadow map size and bias", () => {
     expect(new ShadowMap({ size: 256, bias: 0.005 }).size).toBe(256);
     expect(() => new ShadowMap({ size: 0 })).toThrow(/size/);
-    expect(() => new ShadowMap({ bias: -1 })).toThrow(/bias/);
+    expect(new ShadowMap({ size: 4, bias: -0.005 }).resize(8).bias).toBe(-0.005);
+    expect(() => new ShadowMap({ bias: Infinity })).toThrow(/bias/);
   });
 
   it("builds a validated PCF filter kernel for bounded soft-shadow evidence", () => {

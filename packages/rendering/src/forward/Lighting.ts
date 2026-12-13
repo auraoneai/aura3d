@@ -227,8 +227,8 @@ export function applyForwardShadowMapUniforms(
       strength
     });
   }
-  if (!Number.isFinite(bias) || bias < 0) {
-    throw new RenderDeviceError("Forward shadow-map bias must be finite and non-negative", "FORWARD_SHADOW_MAP_CONTRACT", {
+  if (!Number.isFinite(bias)) {
+    throw new RenderDeviceError("Forward shadow-map bias must be finite", "FORWARD_SHADOW_MAP_CONTRACT", {
       label: item.label,
       bias
     });

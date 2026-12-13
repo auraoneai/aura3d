@@ -646,7 +646,7 @@ function bridgeShadowMap(
     texture: new TextureBinding({ name: "u_shadowMapTexture", texture, sampler: NEAREST_CLAMP, required: true }),
     lightMatrix,
     strength: config.strength,
-    bias: config.bias > 0 ? config.bias : BRIDGE_AUTO_DEPTH_BIAS,
+    bias: config.bias === 0 ? BRIDGE_AUTO_DEPTH_BIAS : config.bias,
     slopeBias: BRIDGE_SLOPE_BIAS,
     // C-11: `normalBias` is in shadow texels (1.5 × texel world size).
     normalBias: Math.max(0, config.normalBias) * texelWorld,

@@ -208,6 +208,10 @@ Limit: it cannot be set on the materials of a loaded model.
 
 ## Contact-hardening soft shadows: `shadow.contactHardening`
 
+For directional shadows on the forward renderer, a nonzero `shadow.bias` is a signed offset
+subtracted from the receiver's normalized depth before comparison. Invert the sign when porting
+a three.js directional shadow bias. Omit the option or use `0` for Aura3D's automatic offset.
+
 A fixed filter kernel makes a shadow equally soft everywhere. With `contactHardening: true` on a directional light,
 each receiver searches the shadow map for the occluders around it and filters with a radius proportional to their
 distance. The shadow is sharp where the caster touches the receiver and soft far from it.

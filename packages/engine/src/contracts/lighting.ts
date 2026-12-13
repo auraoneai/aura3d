@@ -69,6 +69,7 @@ export interface AuraLightingOptions { readonly model?: AuraLightingModel; reado
 export interface AuraShadowOptions {
   readonly intensity?: number;
   readonly mapSize?: 512 | 1024 | 2048 | 4096;
+  /** Signed offset subtracted from receiver depth. For a three.js depth bias, invert its sign. */
   readonly bias?: number;
   readonly normalBias?: number;
   /**
