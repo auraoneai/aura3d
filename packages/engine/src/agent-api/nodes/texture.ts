@@ -31,13 +31,15 @@ import {
   type TexturePixelData,
   type TextureUpdateRegion
 } from "@aura3d/rendering";
-import { AssetManager, EXRLoader, ImageLoader, LoadContext, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetHandle, type AuraEXRTextureData, type TextureDescriptorAsset } from "@aura3d/assets/browser";
+import { AssetManager, EXRLoader, ImageLoader, LoadContext, fetchBytes, redactAssetUrl, TextureLoader as AssetTextureLoader, type AssetDecoderRegistry, type AssetHandle, type AssetRequestOptions, type AuraEXRTextureData, type GLTFAsset, type TextureDescriptorAsset } from "@aura3d/assets/browser";
 import { assetEventScopeForApp, emitAppAssetError, emitAppAssetProgress, safeAssetError } from "../assetEvents.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { lazyNamespace } from "../lazyNamespace.js";
 import { loadNativeTexture, type AuraNativeTextureLoadOptions, type NativeTextureConversionLimits } from "./loadNativeTexture.js";
 import { loadHdrTextureData } from "../loadHdrTexture.js";
 import { textureUtilBuilders } from "../textureUtils.js";
+import { createAppAssetDecoders } from "../AssetDecoders.js";
+import { applyAppLoadingToModel } from "../loading/appLoading.js";
 import type {
   AuraAssetRef,
   AuraTextureCanvasOptions,
@@ -56,6 +58,13 @@ import type {
 } from "./types.js";
 
 const CUBE_FACE_ORDER: readonly TextureCubeFace[] = ["px", "nx", "py", "ny", "pz", "nz"];
+
+export interface AuraTextureKtx2LoadOptions extends AuraTextureLoadOptions {
+  /** Reuse a caller-owned registry configured for the target GPU. The default registry decodes to portable RGBA. */
+  readonly ktx2Registry?: AssetDecoderRegistry;
+}
+
+const portableKtx2Capabilities = { astc: false, bptc: false, etc2: false, s3tc: false, s3tcSrgb: false };
 
 /** Raw, layer-contiguous RGBA volume pixels. Volume depth halves with each mip. */
 export interface AuraTexture3DOptions {
@@ -768,6 +777,43 @@ function ensureTextureOwnerActive(signal?: AbortSignal): void {
   if (signal?.aborted) throw textureOwnerClosed();
 }
 
+async function loadKtx2Texture(
+  url: string,
+  request: AssetRequestOptions | undefined,
+  options: AuraTextureKtx2LoadOptions,
+  signal: AbortSignal | undefined,
+  progress: (loaded: number, total?: number) => void
+): Promise<TextureHandle> {
+  const data = await fetchBytes(url, signal, ({ loaded, total }) => progress(loaded, total), {
+    ...request, maxBytes: Math.min(request?.maxBytes ?? Infinity, 64 * 1024 * 1024)
+  });
+  ensureTextureOwnerActive(signal);
+  const owned = options.ktx2Registry ? undefined : createAppAssetDecoders(undefined, portableKtx2Capabilities, { maxTextureSize: 32768 });
+  const registry = options.ktx2Registry ?? owned!;
+  try {
+    const { imageDecoder } = await registry.require(["ktx2"]);
+    ensureTextureOwnerActive(signal);
+    if (!imageDecoder) throw new Error("KTX2 registry did not provide an image decoder");
+    // The registry's embedded-image path only needs the document URL for request policy.
+    const decoded = await imageDecoder({ name: redactAssetUrl(url), mimeType: "image/ktx2", data }, 0, { url } as GLTFAsset, { signal });
+    ensureTextureOwnerActive(signal);
+    const colorSpace = options.colorSpace ?? decoded.colorSpace ?? "linear";
+    const compressed = decoded.format !== undefined && isCompressedTextureFormat(decoded.format);
+    const useFallback = compressed && (colorSpace !== decoded.colorSpace || options.flipY === true);
+    if (useFallback && !decoded.fallbackMipLevels?.length) throw new Error("KTX2 color space or orientation override requires RGBA fallback levels");
+    const mipLevels = useFallback ? decoded.fallbackMipLevels : decoded.mipLevels;
+    if (!mipLevels?.length) throw new Error("KTX2 registry did not provide mip levels");
+    return new TextureHandle(new Texture({
+      width: decoded.width, height: decoded.height, colorSpace,
+      format: useFallback ? "rgba8" : decoded.format,
+      mipLevels, fallbackMipLevels: useFallback ? undefined : decoded.fallbackMipLevels,
+      flipY: options.flipY ?? false, generateMipmaps: false, label: `texture.load:${redactAssetUrl(url)}`
+    }), { anisotropy: options.anisotropy ?? 1, minFilter: mipLevels.length > 1 ? "linear-mipmap-linear" : "linear" });
+  } finally {
+    owned?.dispose();
+  }
+}
+
 /**
  * A loader may ignore cancellation. Reject the owner promptly, but keep
  * observing the work so any eventual acquisition can be released.
@@ -1097,7 +1143,7 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
    * `@aura3d/assets` (`ImageLoader` → `TextureLoader`). Progress/error events
    * flow to `createAuraApp({ onAssetProgress, onAssetError })` (ST-06).
    */
-  async load(url: string, options: AuraTextureLoadOptions = {}): Promise<TextureHandle> {
+  async load(url: string, options: AuraTextureKtx2LoadOptions = {}): Promise<TextureHandle> {
     const eventScope = options.app ? assetEventScopeForApp(options.app) : undefined;
     // Never silently turn an explicitly owned request into a standalone one.
     if (options.app && !eventScope) throw textureOwnerClosed();
@@ -1110,6 +1156,14 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       : emitAppAssetError;
     try {
       ensureTextureOwnerActive(signal);
+      if (/\.ktx2(?:[?#].*)?$/i.test(url)) {
+        const input: { asset: { url: string; request?: AssetRequestOptions } } = { asset: { url } };
+        const { asset: request } = eventScope ? applyAppLoadingToModel(eventScope, input) : input;
+        const pending = loadKtx2Texture(request.url, request.request, options, signal, (loaded, total) => {
+          if (!signal?.aborted) progress({ url: request.url, item: request.url, loaded, total: total ?? loaded });
+        });
+        return await awaitOwnedTextureWork(pending, signal, (late) => late.dispose());
+      }
       // AD-03/ST-07: EXR URLs decode through the real OpenEXR pipeline and
       // land as data textures — three's `EXRLoader` output shape (linear
       // HDR, flipY false, no mips).
