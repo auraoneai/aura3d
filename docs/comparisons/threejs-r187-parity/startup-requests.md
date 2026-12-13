@@ -203,6 +203,12 @@ rendering/renderer/PostprocessExecution.js: ../post/v2Entry.js
 rendering/renderer/RendererFactory.js: ../webgpu/DeferredPipeline.js, ../webgpu/MeshletPipeline.js, ../webgpu/VisibilityBufferPipeline.js, ./NativeDeferredAdmission.js, ../webgpu/DeferredProbe.js
 ```
 
+### Compiler import boundaries
+
+The primitive compiler imports the fetch and texture residency leaves directly.
+The existing finalize step rewrites these sibling source paths to emitted assets
+files; the public assets barrel remains unchanged.
+
 ### Integration patches (not applied by this stream)
 
 Keep the admitted-frame retry, the explicit custom-pass readiness path, and the
