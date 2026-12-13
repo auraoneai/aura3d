@@ -1,18 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 
-test.use({
-  launchOptions: { args: [
-    "--enable-unsafe-webgpu",
-    "--ignore-gpu-blocklist",
-    "--enable-unsafe-swiftshader",
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-features=Vulkan",
-    "--use-vulkan=swiftshader"
-  ] }
-});
-
 test.describe("rendered stroke picking", () => {
   let server: ExampleDevServer;
   test.beforeAll(async () => { server = await startExampleDevServer(); });
@@ -53,10 +41,10 @@ test.describe("rendered stroke picking", () => {
         document.body.append(canvas);
         const app = createAuraApp(canvas, {
           scene: scene().background("#000000").camera(camera.perspective(view))
-            .add(lines.fat({ points: [], width: 0.25, worldUnits: true, runtime: game.runtimeNode("route") }))
+            .add(lines.fat({ points: [[-1.375, 0.5, 0], [1.375, 0.5, 0]], width: 0.25, worldUnits: true, runtime: game.runtimeNode("route") }))
             .add(lines.segments({ points: [[-1, 1.4375, 0], [1, 1.4375, 0]], width: 8, runtime: game.runtimeNode("css") }))
-            .add(lines.segments({ points: [], runtime: game.runtimeNode("disjoint") }))
-            .add(lines.segments({ points: [], width: 0.125, worldUnits: true, runtime: game.runtimeNode("wire") })),
+            .add(lines.segments({ points: [[-1.375, -0.75, 0], [-0.5, -0.75, 0]], runtime: game.runtimeNode("disjoint") }))
+            .add(lines.segments({ points: [[-0.6, -1.35, 0], [0.6, -1.35, 0]], width: 0.125, worldUnits: true, runtime: game.runtimeNode("wire") })),
           autoStart: false, resize: false, pixelRatio, strict: true,
           renderer: { backend, allowFallback: false },
           qualityRebuild: { flags: ["A3D_PARITY_LINES"], allowUrlFlags: false }
