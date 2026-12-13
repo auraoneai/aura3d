@@ -124,6 +124,23 @@ describe("ShapePath.toShapes", () => {
     expect(path.toShapes({ fillRule: "evenodd" }).map(filledArea)).toEqual([27, 4]);
   });
 
+  it("preserves curve sampling in the outline and holes of a clone", () => {
+    const shape = new Shape().absellipse(0, 0, 3, 2, 0, 2 * Math.PI);
+    const hole = new Path().absellipse(0, 0, 1, 0.5, 0, 2 * Math.PI);
+    shape.holes.push(hole);
+    const curve = shape.curves[0]!;
+    const holeCurve = hole.curves[0]!;
+    curve.arcLengthDivisions = 8;
+    holeCurve.arcLengthDivisions = 11;
+    const copy = shape.clone();
+    const copiedCurve = copy.curves[0]!;
+    const copiedHole = copy.holes[0]!.curves[0]!;
+    expect(copiedCurve.arcLengthDivisions).toBe(8);
+    expect(copiedHole.arcLengthDivisions).toBe(11);
+    expect(copiedCurve.getLength()).toBe(curve.getLength());
+    expect(copiedHole.getLength()).toBe(holeCurve.getLength());
+  });
+
   it("clones shapes, holes, and circular arcs without changing the cap or wall", () => {
     const shape = new Shape();
     shape.add(new ArcCurve(0, 0, 3, 0, Math.PI * 2, true));

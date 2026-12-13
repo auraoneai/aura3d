@@ -60,9 +60,11 @@ export class EllipseCurve extends CurveBase<Vector2> {
   }
 
   clone(): this {
-    return new EllipseCurve(
+    const copy = new EllipseCurve(
       this.aX, this.aY, this.xRadius, this.yRadius,
       this.aStartAngle, this.aEndAngle, this.aClockwise, this.aRotation
-    ) as this;
+    );
+    copy.arcLengthDivisions = this.arcLengthDivisions;
+    return copy as this;
   }
 }
