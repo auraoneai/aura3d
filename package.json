@@ -11,6 +11,7 @@
     "dist/animation",
     "dist/assets",
     "dist/audio",
+    "dist/browser",
     "dist/aura3d-cli",
     "dist/apps",
     "dist/controls",
@@ -46,154 +47,311 @@
   "exports": {
     ".": {
       "types": "./dist/engine/public/index.d.ts",
-      "browser": "./dist/engine/public/index.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/index.js",
+      "aura3d-no-tla": "./dist/engine/public/index.js",
+      "aura3d-physics-eager": "./dist/engine/public/index.js",
+      "browser": "./dist/browser/engine.js",
       "import": "./dist/engine/public/index.js",
       "default": "./dist/engine/public/index.js"
     },
     "./math": {
       "types": "./dist/math/index.d.ts",
-      "browser": "./dist/math/index.js",
+      "aura3d-physics-on-demand": "./dist/math/index.js",
+      "aura3d-no-tla": "./dist/math/index.js",
+      "aura3d-physics-eager": "./dist/math/index.js",
+      "browser": "./dist/browser/math.js",
       "import": "./dist/math/index.js",
       "require": "./dist/math/index.cjs",
       "default": "./dist/math/index.js"
     },
-    "./scene": "./dist/scene/index.js",
-    "./scene/math": "./dist/scene/MathTypes.js",
-    "./ecs": "./dist/ecs/index.js",
-    "./controls": "./dist/controls/index.js",
+    "./scene": {
+      "aura3d-physics-on-demand": "./dist/scene/index.js",
+      "aura3d-no-tla": "./dist/scene/index.js",
+      "aura3d-physics-eager": "./dist/scene/index.js",
+      "browser": "./dist/browser/scene.js",
+      "import": "./dist/scene/index.js",
+      "default": "./dist/scene/index.js"
+    },
+    "./scene/math": {
+      "aura3d-physics-on-demand": "./dist/scene/MathTypes.js",
+      "aura3d-no-tla": "./dist/scene/MathTypes.js",
+      "aura3d-physics-eager": "./dist/scene/MathTypes.js",
+      "browser": "./dist/browser/scene-math.js",
+      "import": "./dist/scene/MathTypes.js",
+      "default": "./dist/scene/MathTypes.js"
+    },
+    "./ecs": {
+      "aura3d-physics-on-demand": "./dist/ecs/index.js",
+      "aura3d-no-tla": "./dist/ecs/index.js",
+      "aura3d-physics-eager": "./dist/ecs/index.js",
+      "browser": "./dist/browser/ecs.js",
+      "import": "./dist/ecs/index.js",
+      "default": "./dist/ecs/index.js"
+    },
+    "./controls": {
+      "aura3d-physics-on-demand": "./dist/controls/index.js",
+      "aura3d-no-tla": "./dist/controls/index.js",
+      "aura3d-physics-eager": "./dist/controls/index.js",
+      "browser": "./dist/browser/controls.js",
+      "import": "./dist/controls/index.js",
+      "default": "./dist/controls/index.js"
+    },
     "./physics": {
       "types": "./dist/physics/index.d.ts",
-      "browser": "./dist/engine/public/browser-physics.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/browser-physics.js",
+      "aura3d-no-tla": "./dist/engine/public/browser-physics.js",
+      "aura3d-physics-eager": "./dist/engine/public/browser-physics.js",
+      "browser": "./dist/browser/physics.js",
       "import": "./dist/physics/index.js",
       "default": "./dist/physics/index.js"
     },
-    "./physics/solverless": "./dist/physics/solverless.js",
-    "./physics/world": "./dist/physics/world.js",
-    "./animation": "./dist/animation/index.js",
+    "./physics/solverless": {
+      "aura3d-physics-on-demand": "./dist/physics/solverless.js",
+      "aura3d-no-tla": "./dist/physics/solverless.js",
+      "aura3d-physics-eager": "./dist/physics/solverless.js",
+      "browser": "./dist/browser/physics-solverless.js",
+      "import": "./dist/physics/solverless.js",
+      "default": "./dist/physics/solverless.js"
+    },
+    "./physics/world": {
+      "aura3d-physics-on-demand": "./dist/physics/world.js",
+      "aura3d-no-tla": "./dist/physics/world.js",
+      "aura3d-physics-eager": "./dist/physics/world.js",
+      "browser": "./dist/browser/physics-world.js",
+      "import": "./dist/physics/world.js",
+      "default": "./dist/physics/world.js"
+    },
+    "./animation": {
+      "aura3d-physics-on-demand": "./dist/animation/index.js",
+      "aura3d-no-tla": "./dist/animation/index.js",
+      "aura3d-physics-eager": "./dist/animation/index.js",
+      "browser": "./dist/browser/animation.js",
+      "import": "./dist/animation/index.js",
+      "default": "./dist/animation/index.js"
+    },
     "./assets": {
       "browser": {
         "types": "./dist/assets/browser-index.d.ts",
-        "default": "./dist/assets/browser-index.js"
+        "aura3d-physics-on-demand": "./dist/assets/browser-index.js",
+        "aura3d-no-tla": "./dist/assets/browser-index.js",
+        "aura3d-physics-eager": "./dist/assets/browser-index.js",
+        "default": "./dist/browser/assets.js"
       },
       "types": "./dist/assets/index.d.ts",
       "import": "./dist/assets/index.js",
       "default": "./dist/assets/index.js"
     },
-    "./input": "./dist/input/index.js",
-    "./audio": "./dist/audio/index.js",
-    "./scripting": "./dist/scripting/index.js",
-    "./workflows": "./dist/workflows/index.js",
-    "./editor-runtime": "./dist/editor-runtime/index.js",
+    "./input": {
+      "aura3d-physics-on-demand": "./dist/input/index.js",
+      "aura3d-no-tla": "./dist/input/index.js",
+      "aura3d-physics-eager": "./dist/input/index.js",
+      "browser": "./dist/browser/input.js",
+      "import": "./dist/input/index.js",
+      "default": "./dist/input/index.js"
+    },
+    "./audio": {
+      "aura3d-physics-on-demand": "./dist/audio/index.js",
+      "aura3d-no-tla": "./dist/audio/index.js",
+      "aura3d-physics-eager": "./dist/audio/index.js",
+      "browser": "./dist/browser/audio.js",
+      "import": "./dist/audio/index.js",
+      "default": "./dist/audio/index.js"
+    },
+    "./scripting": {
+      "aura3d-physics-on-demand": "./dist/scripting/index.js",
+      "aura3d-no-tla": "./dist/scripting/index.js",
+      "aura3d-physics-eager": "./dist/scripting/index.js",
+      "browser": "./dist/browser/scripting.js",
+      "import": "./dist/scripting/index.js",
+      "default": "./dist/scripting/index.js"
+    },
+    "./workflows": {
+      "aura3d-physics-on-demand": "./dist/workflows/index.js",
+      "aura3d-no-tla": "./dist/workflows/index.js",
+      "aura3d-physics-eager": "./dist/workflows/index.js",
+      "browser": "./dist/browser/workflows.js",
+      "import": "./dist/workflows/index.js",
+      "default": "./dist/workflows/index.js"
+    },
+    "./editor-runtime": {
+      "aura3d-physics-on-demand": "./dist/editor-runtime/index.js",
+      "aura3d-no-tla": "./dist/editor-runtime/index.js",
+      "aura3d-physics-eager": "./dist/editor-runtime/index.js",
+      "browser": "./dist/browser/editor-runtime.js",
+      "import": "./dist/editor-runtime/index.js",
+      "default": "./dist/editor-runtime/index.js"
+    },
     "./renderer": {
       "types": "./dist/engine/public/renderer.d.ts",
-      "browser": "./dist/engine/public/renderer.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/renderer.js",
+      "aura3d-no-tla": "./dist/engine/public/renderer.js",
+      "aura3d-physics-eager": "./dist/engine/public/renderer.js",
+      "browser": "./dist/browser/renderer.js",
       "import": "./dist/engine/public/renderer.js",
       "default": "./dist/engine/public/renderer.js"
     },
     "./devtools": {
       "types": "./dist/engine/public/devtools.d.ts",
-      "browser": "./dist/engine/public/devtools.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/devtools.js",
+      "aura3d-no-tla": "./dist/engine/public/devtools.js",
+      "aura3d-physics-eager": "./dist/engine/public/devtools.js",
+      "browser": "./dist/browser/devtools.js",
       "import": "./dist/engine/public/devtools.js",
       "default": "./dist/engine/public/devtools.js"
     },
     "./game": {
       "types": "./dist/game/index.d.ts",
-      "browser": "./dist/game/index.js",
+      "aura3d-physics-on-demand": "./dist/game/index.js",
+      "aura3d-no-tla": "./dist/game/index.js",
+      "aura3d-physics-eager": "./dist/game/index.js",
+      "browser": "./dist/browser/game.js",
       "import": "./dist/game/index.js",
       "default": "./dist/game/index.js"
     },
     "./game/capture": {
       "types": "./dist/game/capture/index.d.ts",
-      "browser": "./dist/game/capture/index.js",
+      "aura3d-physics-on-demand": "./dist/game/capture/index.js",
+      "aura3d-no-tla": "./dist/game/capture/index.js",
+      "aura3d-physics-eager": "./dist/game/capture/index.js",
+      "browser": "./dist/browser/game-capture.js",
       "import": "./dist/game/capture/index.js",
       "default": "./dist/game/capture/index.js"
     },
     "./game/art": {
       "types": "./dist/game/art/index.d.ts",
-      "browser": "./dist/game/art/index.js",
+      "aura3d-physics-on-demand": "./dist/game/art/index.js",
+      "aura3d-no-tla": "./dist/game/art/index.js",
+      "aura3d-physics-eager": "./dist/game/art/index.js",
+      "browser": "./dist/browser/game-art.js",
       "import": "./dist/game/art/index.js",
       "default": "./dist/game/art/index.js"
     },
     "./game/util": {
       "types": "./dist/game/util/index.d.ts",
-      "browser": "./dist/game/util/index.js",
+      "aura3d-physics-on-demand": "./dist/game/util/index.js",
+      "aura3d-no-tla": "./dist/game/util/index.js",
+      "aura3d-physics-eager": "./dist/game/util/index.js",
+      "browser": "./dist/browser/game-util.js",
       "import": "./dist/game/util/index.js",
       "default": "./dist/game/util/index.js"
     },
     "./game/styles.css": "./dist/game/styles.css",
     "./scatter": {
       "types": "./dist/engine/agent-api/nodes/scatter.d.ts",
-      "browser": "./dist/engine/agent-api/nodes/scatter.js",
+      "aura3d-physics-on-demand": "./dist/engine/agent-api/nodes/scatter.js",
+      "aura3d-no-tla": "./dist/engine/agent-api/nodes/scatter.js",
+      "aura3d-physics-eager": "./dist/engine/agent-api/nodes/scatter.js",
+      "browser": "./dist/browser/scatter.js",
       "import": "./dist/engine/agent-api/nodes/scatter.js",
       "default": "./dist/engine/agent-api/nodes/scatter.js"
     },
     "./worker": {
       "types": "./dist/engine/public/worker.d.ts",
-      "browser": "./dist/engine/public/worker.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/worker.js",
+      "aura3d-no-tla": "./dist/engine/public/worker.js",
+      "aura3d-physics-eager": "./dist/engine/public/worker.js",
+      "browser": "./dist/browser/worker.js",
       "import": "./dist/engine/public/worker.js",
       "default": "./dist/engine/public/worker.js"
     },
     "./lighting": {
       "types": "./dist/rendering/lighting/index.d.ts",
-      "browser": "./dist/rendering/lighting/index.js",
+      "aura3d-physics-on-demand": "./dist/rendering/lighting/index.js",
+      "aura3d-no-tla": "./dist/rendering/lighting/index.js",
+      "aura3d-physics-eager": "./dist/rendering/lighting/index.js",
+      "browser": "./dist/browser/lighting.js",
       "import": "./dist/rendering/lighting/index.js",
       "default": "./dist/rendering/lighting/index.js"
     },
     "./v5": {
       "types": "./dist/engine/public/v5.d.ts",
-      "browser": "./dist/engine/public/v5.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/v5.js",
+      "aura3d-no-tla": "./dist/engine/public/v5.js",
+      "aura3d-physics-eager": "./dist/engine/public/v5.js",
+      "browser": "./dist/browser/v5.js",
       "import": "./dist/engine/public/v5.js",
       "default": "./dist/engine/public/v5.js"
     },
     "./v5/context": {
       "types": "./dist/engine/public/v5-context.d.ts",
-      "browser": "./dist/engine/public/v5-context.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/v5-context.js",
+      "aura3d-no-tla": "./dist/engine/public/v5-context.js",
+      "aura3d-physics-eager": "./dist/engine/public/v5-context.js",
+      "browser": "./dist/browser/v5-context.js",
       "import": "./dist/engine/public/v5-context.js",
       "default": "./dist/engine/public/v5-context.js"
     },
     "./v5/game": {
       "types": "./dist/game/v5.d.ts",
-      "browser": "./dist/game/v5.js",
+      "aura3d-physics-on-demand": "./dist/game/v5.js",
+      "aura3d-no-tla": "./dist/game/v5.js",
+      "aura3d-physics-eager": "./dist/game/v5.js",
+      "browser": "./dist/browser/v5-game.js",
       "import": "./dist/game/v5.js",
       "default": "./dist/game/v5.js"
     },
     "./v5/math/hull": {
       "types": "./dist/math/independent/hull-entry.d.ts",
-      "browser": "./dist/math/independent/hull-entry.js",
+      "aura3d-physics-on-demand": "./dist/math/independent/hull-entry.js",
+      "aura3d-no-tla": "./dist/math/independent/hull-entry.js",
+      "aura3d-physics-eager": "./dist/math/independent/hull-entry.js",
+      "browser": "./dist/browser/v5-math-hull.js",
       "import": "./dist/math/independent/hull-entry.js",
       "default": "./dist/math/independent/hull-entry.js"
     },
     "./v5/internal": {
       "types": "./dist/engine/public/v5-internal.d.ts",
-      "browser": "./dist/engine/public/v5-internal.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/v5-internal.js",
+      "aura3d-no-tla": "./dist/engine/public/v5-internal.js",
+      "aura3d-physics-eager": "./dist/engine/public/v5-internal.js",
+      "browser": "./dist/browser/v5-internal.js",
       "import": "./dist/engine/public/v5-internal.js",
       "default": "./dist/engine/public/v5-internal.js"
     },
     "./shader-graph-runtime": {
       "types": "./dist/engine/public/shader-graph-runtime.d.ts",
-      "browser": "./dist/engine/public/shader-graph-runtime.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/shader-graph-runtime.js",
+      "aura3d-no-tla": "./dist/engine/public/shader-graph-runtime.js",
+      "aura3d-physics-eager": "./dist/engine/public/shader-graph-runtime.js",
+      "browser": "./dist/browser/shader-graph-runtime.js",
       "import": "./dist/engine/public/shader-graph-runtime.js",
       "default": "./dist/engine/public/shader-graph-runtime.js"
     },
     "./geometry-tools": {
       "types": "./dist/engine/public/geometry-tools.d.ts",
-      "browser": "./dist/engine/public/geometry-tools.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/geometry-tools.js",
+      "aura3d-no-tla": "./dist/engine/public/geometry-tools.js",
+      "aura3d-physics-eager": "./dist/engine/public/geometry-tools.js",
+      "browser": "./dist/browser/geometry-tools.js",
       "import": "./dist/engine/public/geometry-tools.js",
       "default": "./dist/engine/public/geometry-tools.js"
     },
     "./procedural": {
       "types": "./dist/engine/public/procedural.d.ts",
-      "browser": "./dist/engine/public/procedural.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/procedural.js",
+      "aura3d-no-tla": "./dist/engine/public/procedural.js",
+      "aura3d-physics-eager": "./dist/engine/public/procedural.js",
+      "browser": "./dist/browser/procedural.js",
       "import": "./dist/engine/public/procedural.js",
       "default": "./dist/engine/public/procedural.js"
     },
     "./sculpt": {
       "types": "./dist/engine/public/sculpt.d.ts",
-      "browser": "./dist/engine/public/sculpt.js",
+      "aura3d-physics-on-demand": "./dist/engine/public/sculpt.js",
+      "aura3d-no-tla": "./dist/engine/public/sculpt.js",
+      "aura3d-physics-eager": "./dist/engine/public/sculpt.js",
+      "browser": "./dist/browser/sculpt.js",
       "import": "./dist/engine/public/sculpt.js",
       "default": "./dist/engine/public/sculpt.js"
     },
-    "./media-node": "./dist/engine/agent-api/media-node.js"
+    "./media-node": {
+      "aura3d-physics-on-demand": "./dist/engine/agent-api/media-node.js",
+      "aura3d-no-tla": "./dist/engine/agent-api/media-node.js",
+      "aura3d-physics-eager": "./dist/engine/agent-api/media-node.js",
+      "browser": "./dist/browser/media-node.js",
+      "import": "./dist/engine/agent-api/media-node.js",
+      "default": "./dist/engine/agent-api/media-node.js"
+    }
   },
   "imports": {
     "#aura3d/legacy-physics-access": {
@@ -396,6 +554,7 @@
     "meshoptimizer": "1.2.0"
   },
   "sideEffects": [
+    "./dist/browser/*.js",
     "*.css",
     "./dist/engine/agent-api/app/render.worker.js",
     "./dist/assets/workers/zstd.worker.js",

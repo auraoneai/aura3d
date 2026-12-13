@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { assertWorkerPackageLayout } from "./worker-layout.mjs";
 import { emitPackagedWorker } from "./worker-bundle.mjs";
+import { packBrowser } from "../../packages/engine/pack-browser.mjs";
 import { declarationCommentRanges, directoryIndexSpecifier, findBareWorkspaceImports, isDirectorySpecifier, offsetInRanges, specifierPattern } from "./specifiers.ts";
 
 const root = process.cwd();
@@ -110,6 +111,7 @@ assertWorkerPackageLayout({
 });
 await emitPackagedWorker(root);
 
+await packBrowser(root);
 console.log(`Finalized dist exports for ${packageNames.length} packages.`);
 
 // GU47 E-F (eint EF-1): the built-in VFX sprite pages resolve as
