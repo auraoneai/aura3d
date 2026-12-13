@@ -4155,7 +4155,7 @@ function meshoptFallbackPlaceholders(document: GLTFDocument): ReadonlySet<number
   }
   if (missing.size === 0) return missing;
 
-  const owners = new Map<number, typeof GLTF_MESHOPT_EXTENSION_NAMES[number]>();
+  const placeholders = new Set<number>();
   for (const [viewIndex, view] of (json.bufferViews ?? []).entries()) {
     const isFallback = missing.has(view.buffer);
     for (const name of GLTF_MESHOPT_EXTENSION_NAMES) {
@@ -4177,13 +4177,12 @@ function meshoptFallbackPlaceholders(document: GLTFDocument): ReadonlySet<number
       throw new Error(`glTF bufferView ${viewIndex} ${name} has an invalid fallback byte range`);
     }
     const other = GLTF_MESHOPT_EXTENSION_NAMES.find((candidate) => candidate !== name)!;
-    const owner = owners.get(view.buffer);
-    if ((owner && owner !== name) || buffer.extensions?.[other]?.fallback === true || view.extensions?.[other]) {
+    if (buffer.extensions?.[other]?.fallback === true || view.extensions?.[other]) {
       throw new Error(`glTF buffer ${view.buffer} has conflicting meshopt fallback extensions`);
     }
-    owners.set(view.buffer, name);
+    placeholders.add(view.buffer);
   }
-  return new Set(owners.keys());
+  return placeholders;
 }
 
 async function loadBuffer(

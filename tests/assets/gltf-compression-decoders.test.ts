@@ -158,6 +158,34 @@ describe("glTF compression decoder hooks", () => {
     });
   }
 
+  it("decodes separate EXT and KHR views sharing an unmarked fallback buffer", async () => {
+    const ext = await meshoptTriangle("EXT_meshopt_compression", 0);
+    const khr = await meshoptTriangle("KHR_meshopt_compression", 1);
+    const compressed = Buffer.concat([ext.compressed, khr.compressed]);
+    const extensions = [...ext.json.extensionsUsed, ...khr.json.extensionsUsed];
+    const view = khr.json.bufferViews[0]!;
+    const extension = view.extensions.KHR_meshopt_compression!;
+    const document = {
+      ...ext.json,
+      extensionsUsed: extensions,
+      extensionsRequired: extensions,
+      buffers: [{ byteLength: compressed.length }, { byteLength: 72 }],
+      bufferViews: [
+        ext.json.bufferViews[0],
+        { ...view, byteOffset: 36, extensions: { KHR_meshopt_compression: { ...extension, byteOffset: ext.compressed.length } } }
+      ],
+      accessors: [...ext.json.accessors, { ...khr.json.accessors[0]!, bufferView: 1 }],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 } }, { attributes: { POSITION: 1 } }] }]
+    };
+    const meshoptDecoder = vi.fn(createMeshoptDecoder(MeshoptDecoder));
+    const asset = await new GLTFLoader({ meshoptDecoder }).load({ url: dataGLB(document, compressed) }, context());
+    expect(meshoptDecoder).toHaveBeenCalledTimes(2);
+    expect(asset.meshes.map((mesh) => mesh.positions)).toEqual([
+      [[-1, -1, 0], [1, -1, 0], [0, 1, 0]],
+      [[-1, -1, 0], [1, -1, 0], [0, 1, 0]]
+    ]);
+  });
+
   it("rejects unavailable Meshopt buffers unless every view has a valid required compressed source", async () => {
     const extension = "KHR_meshopt_compression";
     const { json, compressed } = await meshoptTriangle(extension, 1);
