@@ -126,8 +126,9 @@ describe("r187 rig and line acceptance", () => {
     lineNodeHandler.compile(stroke, ctx, out);
     try {
       lineNodeHandler.update!(stroke, undefined as never, ctx, out, 0);
-      expect(items[0]!.material.getParameter("u_linePixelRatio")).toBe(dpr);
-      expect(items[0]!.material.getParameter("u_lineResolution")).toEqual([canvas.width, canvas.height]);
+      const material = items[0]?.material;
+      expect(material?.getParameter("u_linePixelRatio")).toBe(dpr);
+      expect(material?.getParameter("u_lineResolution")).toEqual([canvas.width, canvas.height]);
     } finally {
       lineNodeHandler.dispose!(stroke);
     }
