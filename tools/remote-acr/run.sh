@@ -94,7 +94,7 @@ AURA3D_ARTIFACTS_BLOB_URL="${AURA3D_ARTIFACTS_BLOB_URL:-}"
 AURA3D_ACR_IDENTITY_TASK="${AURA3D_ACR_IDENTITY_TASK:-}"
 AURA3D_ARTIFACT_TRANSPORT="${AURA3D_ARTIFACT_TRANSPORT:-managed-identity}"
 case "$AURA3D_ARTIFACT_TRANSPORT" in managed-identity|legacy-sas) ;; *) echo "FATAL: invalid artifact transport." >&2; exit 2;; esac
-ACR_TIMEOUT_ARGS=(--timeout 3600)  # policy: every ACR build/run is bounded at 1800 s
+ACR_TIMEOUT_ARGS=(--timeout 1800)
 BUILD="${BUILD:-1}"
 KEEP_IMAGE="${KEEP_IMAGE:-}"
 CONTEXT_PROFILE="${CONTEXT_PROFILE:-slim}"
@@ -191,8 +191,6 @@ if [ "$AURA3D_NATIVE_ACCEPTANCE" = 1 ]; then
   elif [ "$AURA3D_ACCEPTANCE_KIND" = external-codec-fixtures ]; then
     node tools/remote-acr/external-codec-run.mjs --phase preflight --gate "$AURA3D_CODE_COMPLETE_GATE" --lock "$AURA3D_EXTERNAL_CODEC_LOCK" --npm-inputs "$AURA3D_EXTERNAL_CODEC_NPM_INPUTS" --run-id "$RUN_ID"
   fi
-  # ACR policy for native jobs: every build/run is bounded at 1800 s.
-  ACR_TIMEOUT_ARGS=(--timeout 3600)
   if [ "$AURA3D_ARTIFACT_TRANSPORT" = legacy-sas ]; then
     [ "$AURA3D_ACCEPTANCE_KIND" = browser ] || { echo "FATAL: historical acceptance keeps the managed-identity transport." >&2; exit 2; }
     [ -z "$AURA3D_ACR_IDENTITY_TASK" ] && [ -z "$AURA3D_ARTIFACTS_BLOB_URL" ] && [ -z "${AURA3D_ARTIFACTS_CLIENT_ID:-}" ] \
@@ -476,13 +474,13 @@ if [ "$AURA3D_ARTIFACT_TRANSPORT" = legacy-sas ]; then
 fi
 set +e
 if [ "$AURA3D_ARTIFACT_TRANSPORT" = legacy-sas ]; then
-  RUN_COMMAND=("$AZ_WRAPPER" acr run -r "$ACR_NAME" -g "$ACR_RG" -f task.playwright.yaml --values "$A3D_SAS_VALUES_FILE" --timeout 3600 "$A3D_SAS_DIR")
+  RUN_COMMAND=("$AZ_WRAPPER" acr run -r "$ACR_NAME" -g "$ACR_RG" -f task.playwright.yaml --values "$A3D_SAS_VALUES_FILE" "${ACR_TIMEOUT_ARGS[@]}" "$A3D_SAS_DIR")
 elif [ "$AURA3D_NATIVE_ACCEPTANCE" = 1 ]; then
   # The existing task carries the preauthorized identity; override its job
   # content with this gate-verified context and YAML. No IAM is modified.
   RUN_COMMAND=("$AZ_WRAPPER" acr task run -n "$AURA3D_ACR_IDENTITY_TASK" -r "$ACR_NAME" -g "$ACR_RG" --context "$CTX" --file tools/remote-acr/task.playwright.yaml)
 else
-  RUN_COMMAND=("$AZ_WRAPPER" acr run -r "$ACR_NAME" -g "$ACR_RG" -f tools/remote-acr/task.playwright.yaml /dev/null)
+  RUN_COMMAND=("$AZ_WRAPPER" acr run -r "$ACR_NAME" -g "$ACR_RG" -f tools/remote-acr/task.playwright.yaml "${ACR_TIMEOUT_ARGS[@]}" /dev/null)
 fi
 "${RUN_COMMAND[@]}" \
   --set "LOGIN_SERVER=${LOGIN_SERVER}" \

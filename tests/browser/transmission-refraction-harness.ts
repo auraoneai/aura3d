@@ -113,6 +113,7 @@ async function renderTexturedAnisotropy(canvas: HTMLCanvasElement, rotation: num
     materialEnvironmentSpecularScale: 1
   });
   rendererProofCapture(renderer, {
+    viewport: { width: canvas.width, height: canvas.height },
     source: {
       renderItems: [{
         geometry: Geometry.uvSphere(0.92, 64, 32, { textured: true }),
@@ -160,6 +161,7 @@ async function renderTransmission(
   const source = createSource(options);
   const result = rendererProofCapture(renderer, {
     source,
+    viewport: { width: canvas.width, height: canvas.height },
     metadata: {
       assetId: `synthetic-transmission-${options.refractionScale}-${options.ior ?? 1.72}-${options.attenuationDistance ?? 5}`,
       assetUri: "aura3d://browser-proof/transmission-refraction",

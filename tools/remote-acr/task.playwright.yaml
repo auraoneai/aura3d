@@ -38,4 +38,4 @@ steps:
       - AURA3D_PW_GLOBAL_TIMEOUT_MS={{.Values.PW_GLOBAL_TIMEOUT_MS}}
       - AURA3D_PLAYWRIGHT_CONFIG={{.Values.PLAYWRIGHT_CONFIG}}
       - PLAYWRIGHT_JSON_OUTPUT_NAME=tests/reports/remote-acr-report.json
-    timeout: 3600
+    timeout: 1800

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import type { AuraApp } from "@aura3d/engine";
 import { startExampleDevServer, type ExampleDevServer } from "../example-dev-server";
 
 /**
@@ -23,6 +24,7 @@ const APP = "/apps/showcase-bunker-zero/";
 const DESKTOP = { width: 1280, height: 720 };
 const PHONE = { width: 390, height: 844 };
 const CARD = { width: 1440, height: 900 };
+type LiveAppWindow = Window & { __AURA3D_LIVE_APPS__?: { all(): readonly AuraApp[] } };
 
 /** Luma stats of a PNG plus a JPEG re-encode made in the page, so each shot costs one screenshot (software GL makes each one slow). */
 async function lumaStats(page: Page, png: Buffer, jpegQuality: number) {
@@ -88,7 +90,7 @@ async function grab(page: Page, target: string, id: string, extra: Record<string
   const handle = withHud ? null : await page.addStyleTag({ content: CANVAS_ONLY });
   await page.waitForTimeout(250);
   const png = await page.screenshot({ type: "png" });
-  await handle?.evaluate((el) => el.remove());
+  await handle?.evaluate((el) => { el.parentNode?.removeChild(el); });
   const { jpg, ...stats } = await lumaStats(page, png, withHud ? 0.84 : 0.72);
   log(`GL_META ${JSON.stringify({ target, id, hud: withHud, ...extra, ...stats, ...(await gameInfo(page)) })}`);
   const b64 = jpg;
@@ -161,6 +163,25 @@ test.describe("bunker zero audit-fix", () => {
   let server: ExampleDevServer;
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
+
+  test("bz-desktop-hdri @f1", async ({ page }) => {
+    const hdrResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/hdri/hangar_interior_1k.hdr" && response.ok(),
+      { timeout: 420_000 });
+    const [response] = await Promise.all([hdrResponse, open(page, server, "desktop-hdri", APP, DESKTOP)]);
+    expect((await response.body()).subarray(0, 10).toString()).toBe("#?RADIANCE");
+    await page.waitForFunction(() => {
+      const liveWindow = window as LiveAppWindow;
+      const environment = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
+      return environment?.hdriStatus === "ready" && environment.iblPixelBacked;
+    }, undefined, { timeout: 180_000 });
+    const diagnostics = await page.evaluate(() => {
+      const liveWindow = window as LiveAppWindow;
+      return liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
+    });
+    log(`BZ_HDRI_RESULT ${JSON.stringify(diagnostics)}`);
+    await grab(page, "desktop-hdri", "probe-ready");
+  });
 
   // ---- steady-state luma (LIGHT-03, RH-03, C24, RP-05) -----------------------------------------------------------
   test("bz-desktop-f1 @luma", async ({ page }) => {

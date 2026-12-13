@@ -27,7 +27,7 @@ const hdriAssets = defineAuraAssets({
   missing: { type: "texture", format: "hdr", url: "/fixtures/environment-corpus/hdri/b3-does-not-exist.hdr", hash: "b3missing00000000" }
 });
 
-type B3VariantId = "baseline" | "hdri" | "hdriFallback" | "dualProbe" | "envDim";
+export type B3VariantId = "baseline" | "hdri" | "hdriFallback" | "dualProbe" | "envDim" | "typedHidden" | "urlHidden";
 
 interface B3Environment {
   readonly preset: string | undefined;
@@ -36,12 +36,13 @@ interface B3Environment {
   readonly dualProbe?: boolean;
 }
 
-interface B3Capture {
+export interface B3Capture {
   readonly id: B3VariantId;
   readonly environment: B3Environment;
   readonly warnings: readonly string[];
   readonly drawCalls: number;
   readonly pixels: readonly number[];
+  readonly png?: string;
   readonly width: number;
   readonly height: number;
 }
@@ -55,7 +56,7 @@ declare global {
   }
 }
 
-const variantIds: readonly B3VariantId[] = ["baseline", "hdri", "hdriFallback", "dualProbe", "envDim"];
+const variantIds: readonly B3VariantId[] = ["baseline", "hdri", "hdriFallback", "dualProbe", "envDim", "typedHidden", "urlHidden"];
 
 void run().catch((error: unknown) => {
   window.__AURA3D_B3_ERROR__ =
@@ -77,12 +78,14 @@ async function renderVariant(id: B3VariantId): Promise<B3Capture> {
   const app = createAuraApp(stage, {
     pixelRatio: 1,
     resize: false,
-    renderer: { mode: "production", qualityProfile: "production", fallback: "safe-basic" },
+    preserveDrawingBuffer: true,
+    quality: "production",
+    renderer: { backend: "webgl2" },
     scene: sceneForVariant(id)
   });
   try {
     await waitForAppDraw(app);
-    if (id === "hdri" || id === "dualProbe" || id === "envDim") {
+    if (id !== "baseline" && id !== "hdriFallback") {
       await waitForIblPixelBacked(app);
     }
     if (id === "hdriFallback") {
@@ -109,6 +112,7 @@ async function renderVariant(id: B3VariantId): Promise<B3Capture> {
       warnings: [...(diagnostics.renderer?.warnings ?? [])],
       drawCalls: diagnostics.drawCalls,
       pixels: Array.from(pixels),
+      ...(["hdri", "dualProbe", "envDim"].includes(id) ? { png: canvas.toDataURL("image/png").split(",")[1] } : {}),
       width: canvas.width,
       height: canvas.height
     };
@@ -118,6 +122,8 @@ async function renderVariant(id: B3VariantId): Promise<B3Capture> {
 }
 
 function environmentForVariant(id: B3VariantId) {
+  if (id === "typedHidden") return environments.hdri({ texture: hdriAssets.studioSmall, background: false });
+  if (id === "urlHidden") return environments.hdri({ url: hdriAssets.studioSmall.url, background: false });
   if (id === "hdri" || id === "envDim") {
     return environments.hdri({ texture: hdriAssets.studioSmall, intensity: 1 });
   }

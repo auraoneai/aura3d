@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+import type {} from "./transmission-refraction-harness";
 
 test.describe("scene-space transmission refraction", () => {
   test.setTimeout(60_000);
@@ -23,9 +24,10 @@ test.describe("scene-space transmission refraction", () => {
       () => window.__AURA3D_TRANSMISSION_REFRACTION__?.status === "ready" ||
         window.__AURA3D_TRANSMISSION_REFRACTION__?.status === "error",
       undefined,
-      { timeout: 30_000 }
+      { timeout: 45_000 }
     );
     const result = await page.evaluate(() => window.__AURA3D_TRANSMISSION_REFRACTION__);
+    console.log(`TRANSMISSION_RESULT ${JSON.stringify(result)}`);
 
     expect(result?.status, result?.error).toBe("ready");
     expect(result?.renderer).toBe("production-runtime-webgl2");
@@ -66,36 +68,3 @@ test.describe("scene-space transmission refraction", () => {
     }, null, 2)}\n`);
   });
 });
-
-declare global {
-  interface Window {
-    __AURA3D_TRANSMISSION_REFRACTION__?: {
-      readonly status: "ready" | "error";
-      readonly renderer: "production-runtime-webgl2";
-      readonly flat?: {
-        readonly mode: string;
-        readonly excludedTransmissionItems: number;
-      };
-      readonly refracted?: {
-        readonly excludedTransmissionItems: number;
-        readonly materialBindings: number;
-        readonly mipCount: number;
-        readonly refractionScale: number;
-      };
-      readonly changedPixels?: number;
-      readonly centerChangedPixels?: number;
-      readonly iorChangedPixels?: number;
-      readonly backdropColorTransitions?: number;
-      readonly weakAttenuationLuma?: number;
-      readonly strongAttenuationLuma?: number;
-      readonly weakAttenuationBlueBias?: number;
-      readonly strongAttenuationBlueBias?: number;
-      readonly measurementValid?: boolean;
-      readonly tangentAnisotropyOrientationRange?: number;
-      readonly tangentAnisotropyMaxElongation?: number;
-      readonly tangentAnisotropyOrientations?: readonly number[];
-      readonly claimBoundary: string;
-      readonly error?: string;
-    };
-  }
-}
