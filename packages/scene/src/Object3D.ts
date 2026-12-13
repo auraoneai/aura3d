@@ -280,7 +280,8 @@ export class SkinnedMesh extends Mesh {
     if (!this.renderable) throw new Error("SkinnedMesh requires a renderable before skinning can be assigned.");
     this.renderable.skinning = {
       jointCount: skinning.jointCount,
-      matrices: new Float32Array(skinning.matrices)
+      matrices: new Float32Array(skinning.matrices),
+      ...(skinning.extraInfluences ? { extraInfluences: true } : {})
     };
     return this;
   }

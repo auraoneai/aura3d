@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GLTFLoader, LoadContext, createGLTFRenderResources, createGLTFCorpusReport, validateGLTFCorpusManifest, type DecodedGLTFImage, type GLTFCorpusManifest } from "../../packages/assets/src";
-import { DEFAULT_SKINNED_LIT_SHADER_NAME } from "../../packages/rendering/src";
+import { GLTFLoader, LoadContext, createGLTFRenderResources, createGLTFSceneAnimationRuntime, createGLTFCorpusReport, validateGLTFCorpusManifest, type DecodedGLTFImage, type GLTFCorpusManifest } from "../../packages/assets/src";
+import { DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME, DEFAULT_SKINNED_LIT_SHADER_NAME, computeSkinnedGeometryBounds } from "../../packages/rendering/src";
+import { deserializeScene, serializeScene } from "../../packages/scene/src";
 
 const externalCharacterManifestPath = resolve("tests/assets/corpus/animated-character-corpus.manifest.json");
 const externalCharacterFixturePaths = {
@@ -59,6 +60,7 @@ describe("glTF animation corpus fixture", () => {
     try {
       const material = resources.materialLibrary.get("corpus-skinned-pbr");
       expect(material?.shaderKey).toBe(DEFAULT_SKINNED_LIT_SHADER_NAME);
+      expect(resources.geometryLibrary.get("corpus-skinned-triangle")?.vertexBuffer.format.hasAttribute("joints1")).toBe(false);
       expect(material?.renderState.cullMode).toBe("none");
       expect(material?.getParameter("u_baseColor")).toEqual([0.3, 0.45, 0.95, 0.72]);
       expect(material?.getParameter("u_metallic")).toBe(0.7);
@@ -91,21 +93,37 @@ describe("glTF animation corpus fixture", () => {
     }
   });
 
-  it("parses and retains secondary skin influence sets instead of discarding them", async () => {
-    // JOINTS_1/WEIGHTS_1 used to be reported as unsupported and dropped, so vertices
-    // bound to more than four joints lost their extra influences. They are now parsed,
-    // retained on the mesh, and rendered by the eight-influence shaders.
+  it("normalizes and binds both skin influence sets through animation and variant changes", async () => {
     const { url } = createInlineSkinnedAnimationFixture({ extraInfluences: true });
     const asset = await new GLTFLoader().load({ url }, new LoadContext());
 
     expect(asset.meshes[0]?.joints[0]).toEqual([0, 1, 0, 0]);
-    expect(asset.meshes[0]?.joints1).toBeDefined();
-    expect(asset.meshes[0]?.weights1).toBeDefined();
-    expect(asset.meshes[0]?.joints1).toHaveLength(asset.meshes[0]?.joints.length ?? 0);
-    expect(asset.meshes[0]?.weights1).toHaveLength(asset.meshes[0]?.weights.length ?? 0);
+    expect(asset.meshes[0]?.joints1?.[0]).toEqual([0, 0, 0, 7]);
+    expect(asset.meshes[0]?.weights).toEqual([[0.25, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0]]);
+    expect(asset.meshes[0]?.weights1).toEqual([[0, 0, 0, 0.75], [1, 0, 0, 0], [0, 0, 0, 0]]);
     expect(asset.loaderDiagnostics.features).toContain("skinning-eight-influences");
     expect(asset.loaderDiagnostics.unsupportedFeatures).not.toContain("skinning-extra-influences:JOINTS_1/WEIGHTS_1");
     expect(asset.toJSON().loaderDiagnostics.unsupportedFeatures).not.toContain("skinning-extra-influences:JOINTS_1/WEIGHTS_1");
+    const resources = await createGLTFRenderResources(asset, { imageDecoder: decodeSkinBaseTexture });
+    try {
+      const geometry = resources.geometryLibrary.get("corpus-skinned-triangle")!;
+      expect(geometry.vertexBuffer.getDecodedAttribute(0, "joints1")).toEqual([0, 0, 0, 7]);
+      expect(geometry.vertexBuffer.getDecodedAttribute(0, "weights1")).toEqual([0, 0, 0, 0.75]);
+      expect(resources.materialLibrary.get("corpus-skinned-pbr")?.shaderKey).toBe(DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME);
+      const renderable = resources.scene.collectRenderables()[0]!.renderable;
+      expect(renderable.skinning).toMatchObject({ jointCount: 8, extraInfluences: true });
+      const runtime = createGLTFSceneAnimationRuntime({ scene: resources.scene, clips: asset.animations, asset });
+      expect(runtime.applyClip(asset.animations[0]!, 1).skinningPalettesUpdated).toBe(1);
+      expect(renderable.skinning?.matrices[7 * 16 + 12]).toBeCloseTo(1);
+      expect(computeSkinnedGeometryBounds(geometry, renderable.skinning).max[0]).toBeCloseTo(1.2);
+      const restored = deserializeScene(serializeScene(resources.scene)).collectRenderables()[0]!.renderable;
+      expect(restored.skinning?.extraInfluences).toBe(true);
+      expect(restored.skinning?.matrices[7 * 16 + 12]).toBeCloseTo(1);
+      expect(await resources.setMaterialVariant("cool-skin")).toBe("applied");
+      expect(resources.materialLibrary.get(renderable.material)?.shaderKey).toBe(DEFAULT_SKINNED_LIT_EIGHT_INFLUENCE_SHADER_NAME);
+    } finally {
+      resources.dispose();
+    }
   });
 
   it("reports identity inverse-bind fallback when a glTF skin omits inverseBindMatrices", async () => {
@@ -204,20 +222,27 @@ async function decodeSkinBaseTexture(): Promise<DecodedGLTFImage> {
 }
 
 function createInlineSkinnedAnimationFixture(options: { readonly extraInfluences?: boolean; readonly omitInverseBindMatrices?: boolean } = {}): { readonly url: string } {
+  const extraJoints = options.extraInfluences ? [3, 4, 5, 6, 7, 8] : [];
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const chunks = [
     floatBytes([-0.2, -0.25, 0, 0.2, -0.25, 0, 0, 0.3, 0]),
     floatBytes([0, 0, 1, 0, 0, 1, 0, 0, 1]),
     floatBytes([0, 1, 1, 1, 0.5, 0]),
     uint16Bytes([0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0]),
-    floatBytes([1, 0, 0, 0, 0.25, 0.75, 0, 0, 0, 1, 0, 0]),
+    floatBytes(options.extraInfluences ? [0.25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] : [1, 0, 0, 0, 0.25, 0.75, 0, 0, 0, 1, 0, 0]),
     floatBytes([
-      1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
-      1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.4, 0, 0, 1
+      ...identity,
+      1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.4, 0, 0, 1,
+      ...extraJoints.flatMap(() => identity)
     ]),
     floatBytes([0, 0.5, 1]),
     floatBytes([0, 0, 0, 1, 0, 0, 0.70710677, 0.70710677, 0, 0, 0, 1]),
     floatBytes([0, 0.5, 1]),
-    floatBytes([0, 0, 0, 0.5, 0, 0, 1, 0, 0])
+    floatBytes([0, 0, 0, 0.5, 0, 0, 1, 0, 0]),
+    ...(options.extraInfluences ? [
+      uint16Bytes([0, 0, 0, 7, 7, 0, 0, 0, 0, 0, 0, 0]),
+      floatBytes([0, 0, 0, 0.75, 1, 0, 0, 0, 0, 0, 0, 0])
+    ] : [])
   ];
   const offsets: number[] = [];
   let cursor = 0;
@@ -238,11 +263,15 @@ function createInlineSkinnedAnimationFixture(options: { readonly extraInfluences
       { bufferView: 2, componentType: 5126, count: 3, type: "VEC2" },
       { bufferView: 3, componentType: 5123, count: 3, type: "VEC4" },
       { bufferView: 4, componentType: 5126, count: 3, type: "VEC4" },
-      { bufferView: 5, componentType: 5126, count: 2, type: "MAT4" },
+      { bufferView: 5, componentType: 5126, count: 2 + extraJoints.length, type: "MAT4" },
       { bufferView: 6, componentType: 5126, count: 3, type: "SCALAR", min: [0], max: [1] },
       { bufferView: 7, componentType: 5126, count: 3, type: "VEC4" },
       { bufferView: 8, componentType: 5126, count: 3, type: "SCALAR", min: [0], max: [1] },
-      { bufferView: 9, componentType: 5126, count: 3, type: "VEC3" }
+      { bufferView: 9, componentType: 5126, count: 3, type: "VEC3" },
+      ...(options.extraInfluences ? [
+        { bufferView: 10, componentType: 5123, count: 3, type: "VEC4" },
+        { bufferView: 11, componentType: 5126, count: 3, type: "VEC4" }
+      ] : [])
     ],
     images: [{ name: "skin-base-image", uri: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8AAQv8BD/kD/YURmXYAAAAASUVORK5CYII=" }],
     textures: [{ name: "skin-base-texture", source: 0 }],
@@ -284,7 +313,7 @@ function createInlineSkinnedAnimationFixture(options: { readonly extraInfluences
             TEXCOORD_0: 2,
             JOINTS_0: 3,
             WEIGHTS_0: 4,
-            ...(options.extraInfluences ? { JOINTS_1: 3, WEIGHTS_1: 4 } : {})
+            ...(options.extraInfluences ? { JOINTS_1: 10, WEIGHTS_1: 11 } : {})
           },
           material: 0,
           extensions: { KHR_materials_variants: { mappings: [{ material: 1, variants: [0] }] } }
@@ -292,14 +321,15 @@ function createInlineSkinnedAnimationFixture(options: { readonly extraInfluences
       }
     ],
     nodes: [
-      { name: "character-root", children: [1, 2] },
+      { name: "character-root", children: [1, 2, ...extraJoints] },
       { name: "tip-joint", translation: [0.4, 0, 0] },
-      { name: "rendered-body", mesh: 0, skin: 0 }
+      { name: "rendered-body", mesh: 0, skin: 0 },
+      ...extraJoints.map((joint) => ({ name: `joint-${joint}` }))
     ],
     skins: [{
       name: "corpus-armature",
       skeleton: 0,
-      joints: [0, 1],
+      joints: [0, 1, ...extraJoints],
       ...(options.omitInverseBindMatrices ? {} : { inverseBindMatrices: 5 })
     }],
     animations: [
@@ -311,7 +341,7 @@ function createInlineSkinnedAnimationFixture(options: { readonly extraInfluences
         ],
         channels: [
           { sampler: 0, target: { node: 1, path: "rotation" } },
-          { sampler: 1, target: { node: 0, path: "translation" } }
+          { sampler: 1, target: { node: options.extraInfluences ? 8 : 0, path: "translation" } }
         ]
       }
     ],

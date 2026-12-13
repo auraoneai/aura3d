@@ -59,6 +59,7 @@ import {
   type GLTFMaterialVariantMappingAsset,
   type GLTFMeshAsset,
   type GLTFResolvedTextureInfo,
+  type GLTFRuntimeMaterialContract,
   type GLTFSceneCreateOptions,
   type GLTFTextureAsset
 } from "./GLTFLoader";
@@ -890,6 +891,7 @@ export async function createGLTFRenderResources(
         contract: {
           ...parsed.contract,
           ...(renderable.skinning ? { skinned: true } : {}),
+          ...(renderable.skinning?.extraInfluences ? { extraInfluences: true } : {}),
           ...(renderable.instanceTransforms ? { instanced: true } : {})
         }
       });
@@ -1099,7 +1101,7 @@ async function applyGLTFMaterialVariant(options: {
   readonly renderableBindings: readonly GLTFRenderableBinding[];
   readonly buildMaterial: (
     material: GLTFMaterialAsset,
-    contract: { readonly skinned?: boolean; readonly instanced?: boolean }
+    contract: GLTFRuntimeMaterialContract
   ) => Promise<Material>;
   readonly ownMaterial: (created: Promise<Material>) => Promise<Material>;
   readonly variantMaterial: (key: string, create: () => Promise<Material>) => Promise<Material>;
@@ -1123,6 +1125,7 @@ async function applyGLTFMaterialVariant(options: {
     const contract = {
       ...parsed.contract,
       ...(renderable.skinning ? { skinned: true } : {}),
+      ...(renderable.skinning?.extraInfluences ? { extraInfluences: true } : {}),
       ...(renderable.instanceTransforms ? { instanced: true } : {})
     };
     const mapping = variant === null
@@ -1786,7 +1789,8 @@ async function createGeometry(
   const needsTangent = mesh.tangents.length > 0 || (needsUv && materials.some((candidate) => materialNeedsTangents(candidate) || (candidate !== undefined && !candidate.unlit)));
   const needsColor = mesh.colors.length > 0;
   const needsSkinning = mesh.skinIndex !== undefined || mesh.joints.length > 0 || mesh.weights.length > 0;
-  const format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsUv1, needsColor, needsSkinning);
+  const extraInfluences = needsSkinning && Boolean(mesh.weights1?.length);
+  const format = vertexFormatForGLTFMesh(needsNormal, needsUv, needsTangent, needsUv1, needsColor, needsSkinning, extraInfluences);
   const renderNormals = needsNormal && mesh.normals.length === 0
     ? generateMeshNormals(mesh.positions, mesh.indices, mesh.topology)
     : mesh.normals;
@@ -1831,6 +1835,10 @@ async function createGeometry(
     if (format.hasAttribute("joints")) {
       vertices.setAttribute(index, "joints", mesh.joints[index] ?? [0, 0, 0, 0]);
       vertices.setAttribute(index, "weights", mesh.weights[index] ?? [0, 0, 0, 0]);
+    }
+    if (extraInfluences) {
+      vertices.setAttribute(index, "joints1", mesh.joints1![index]!);
+      vertices.setAttribute(index, "weights1", mesh.weights1![index]!);
     }
   }
   const indices = mesh.indices && mesh.indices.length > 0 ? new IndexBuffer(mesh.indices, mesh.positions.length) : null;
@@ -2136,7 +2144,7 @@ function materialNeedsTangents(material: GLTFMaterialAsset | undefined): boolean
   return Boolean(material?.normalTexture || material?.clearcoat?.normalTexture);
 }
 
-function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTangent: boolean, needsUv1: boolean, needsColor: boolean, needsSkinning: boolean): VertexFormat {
+function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTangent: boolean, needsUv1: boolean, needsColor: boolean, needsSkinning: boolean, extraInfluences: boolean): VertexFormat {
   if (!needsColor && !needsSkinning && !needsUv1) {
     if (needsUv && needsTangent) return VertexFormat.P3N3T4T2;
     if (needsUv) return needsNormal ? VertexFormat.P3N3T2 : new VertexFormat([
@@ -2145,7 +2153,7 @@ function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTa
     ], 20);
     return needsNormal ? VertexFormat.P3N3 : VertexFormat.P3;
   }
-  if (!needsColor && needsSkinning && !needsUv) return needsNormal ? VertexFormat.P3N3J4W4 : VertexFormat.P3J4W4;
+  if (!needsColor && needsSkinning && !needsUv && !extraInfluences) return needsNormal ? VertexFormat.P3N3J4W4 : VertexFormat.P3J4W4;
   const attributes: VertexAttributeDescriptor[] = [{ semantic: "position", components: 3, offset: 0 }];
   let offset = 12;
   if (needsNormal) {
@@ -2172,6 +2180,12 @@ function vertexFormatForGLTFMesh(needsNormal: boolean, needsUv: boolean, needsTa
     attributes.push({ semantic: "joints", components: 4, offset });
     offset += 16;
     attributes.push({ semantic: "weights", components: 4, offset });
+    offset += 16;
+  }
+  if (extraInfluences) {
+    attributes.push({ semantic: "joints1", components: 4, offset });
+    offset += 16;
+    attributes.push({ semantic: "weights1", components: 4, offset });
     offset += 16;
   }
   return new VertexFormat(attributes, offset);
@@ -2204,7 +2218,7 @@ async function createMaterial(
   asset: GLTFAsset,
   material: GLTFMaterialAsset,
   getTexture: GLTFTextureGetter,
-  options: { readonly skinned?: boolean; readonly instanced?: boolean } = {},
+  options: GLTFRuntimeMaterialContract = {},
   renderStateOverrides: readonly GLTFMaterialRenderStateOverride[] = [],
   materialsR185 = false,
   qrTransmission?: Omit<GLTFTransmissionQrContext, "materialsR185">,
@@ -2298,6 +2312,7 @@ async function createMaterial(
     ]);
     const runtimeMaterial = new SkinnedLitMaterial({
       name: material.name,
+      extraInfluences: options.extraInfluences === true,
       renderState,
       baseColor: material.baseColorFactor,
       baseColorTexture,
@@ -2460,7 +2475,7 @@ async function createMaterial(
 
 function createDefaultGLTFMaterial(
   mesh: GLTFMeshAsset,
-  options: { readonly instanced?: boolean; readonly skinned?: boolean } = {},
+  options: GLTFRuntimeMaterialContract = {},
   materialsR185 = false
 ): Material {
   // Use a neutral light-gray base color instead of glTF-spec white ([1,1,1,1])
@@ -2483,7 +2498,7 @@ function createDefaultGLTFMaterial(
     environmentIntensity: DEFAULT_PBR_ENVIRONMENT_INTENSITY
   } as const;
   if (options.skinned) {
-    return new SkinnedLitMaterial(defaults);
+    return new SkinnedLitMaterial({ ...defaults, extraInfluences: options.extraInfluences === true });
   }
   if (options.instanced) {
     return new InstancedPBRMaterial(defaults);

@@ -442,6 +442,7 @@ export interface GLTFSkinBindingProvenance {
 export interface GLTFRuntimeMaterialContract {
   readonly skinned?: boolean;
   readonly instanced?: boolean;
+  readonly extraInfluences?: boolean;
 }
 
 export interface GLTFRuntimeMaterialKey {
@@ -1116,6 +1117,9 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
             `glTF mesh ${meshIndex} primitive ${primitiveIndex} declares only one of JOINTS_1/WEIGHTS_1; both are required for eight-influence skinning`
           );
         }
+        if (weights1.length > 0 && (joints.length === 0 || weights.length === 0)) {
+          throw new Error(`glTF mesh ${meshIndex} primitive ${primitiveIndex} requires JOINTS_0/WEIGHTS_0 before JOINTS_1/WEIGHTS_1`);
+        }
         const primitiveMaterialIndex = resolvePrimitiveMaterialIndex(primitive, materials, meshIndex, primitiveIndex);
         const primitiveMaterial = primitiveMaterialIndex === undefined ? undefined : materials[primitiveMaterialIndex];
         const primitiveMaterialVariants = resolvePrimitiveMaterialVariants(primitive, materialVariants, materials, meshIndex, primitiveIndex);
@@ -1129,18 +1133,19 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
         const typedColors = colors.map((color) => [color[0] ?? 1, color[1] ?? 1, color[2] ?? 1, color[3] ?? 1] as const);
         const typedJoints = joints.map((joint) => [joint[0] ?? 0, joint[1] ?? 0, joint[2] ?? 0, joint[3] ?? 0] as const);
         const weightNormalization: SkinWeightNormalizationStats = { degenerate: 0, rescaled: 0 };
-        const typedWeights = weights.map((weight) => normalizeSkinWeights([
-          weight[0] ?? 0,
-          weight[1] ?? 0,
-          weight[2] ?? 0,
-          weight[3] ?? 0
-        ], weightNormalization));
-        reportSkinWeightNormalization(meshIndex, primitiveIndex, weightNormalization);
+        const typedWeights1: (readonly [number, number, number, number])[] = [];
+        const typedWeights = weights.map((weight, vertex) => {
+          const primary = [weight[0] ?? 0, weight[1] ?? 0, weight[2] ?? 0, weight[3] ?? 0] as const;
+          const secondary = weights1[vertex];
+          if (!secondary) return normalizeSkinWeights(primary, weightNormalization);
+          const [a, b, c, d, e, f, g, h] = normalizeSkinWeightComponents([
+            ...primary, secondary[0] ?? 0, secondary[1] ?? 0, secondary[2] ?? 0, secondary[3] ?? 0
+          ] as [number, number, number, number, number, number, number, number], weightNormalization);
+          typedWeights1.push([e, f, g, h]);
+          return [a, b, c, d] as const;
+        });
+        reportSkinWeightNormalization(meshIndex, primitiveIndex, weightNormalization, typedWeights1.length > 0);
         const typedJoints1 = joints1.map((joint) => [joint[0] ?? 0, joint[1] ?? 0, joint[2] ?? 0, joint[3] ?? 0] as const);
-        // The second set is intentionally NOT independently renormalized: glTF weights
-        // are normalized across all influences together, so rescaling one half in
-        // isolation would corrupt the combined sum.
-        const typedWeights1 = weights1.map((weight) => [weight[0] ?? 0, weight[1] ?? 0, weight[2] ?? 0, weight[3] ?? 0] as const);
         const morphTargets = readMorphTargets(json, buffers, primitive, positions.length, meshIndex, primitiveIndex, accessorCache, readMorphTargetNames(mesh));
         const resolvedPrimitive = resolvePrimitiveMode(primitive, indices?.map((index) => index[0] ?? 0), positions.length, meshIndex, primitiveIndex);
         const geometry = createGeometryAsset(typedPositions, resolvedPrimitive.indices);
@@ -2424,48 +2429,51 @@ export function normalizeSkinWeights(
   weights: readonly [number, number, number, number],
   stats?: SkinWeightNormalizationStats
 ): readonly [number, number, number, number] {
-  const sanitized: [number, number, number, number] = [
-    Number.isFinite(weights[0]) && weights[0] > 0 ? weights[0] : 0,
-    Number.isFinite(weights[1]) && weights[1] > 0 ? weights[1] : 0,
-    Number.isFinite(weights[2]) && weights[2] > 0 ? weights[2] : 0,
-    Number.isFinite(weights[3]) && weights[3] > 0 ? weights[3] : 0
-  ];
-  const sum = sanitized[0] + sanitized[1] + sanitized[2] + sanitized[3];
+  const copy: [number, number, number, number] = [...weights];
+  return normalizeSkinWeightComponents(copy, stats);
+}
+
+function normalizeSkinWeightComponents<T extends number[]>(weights: T, stats?: SkinWeightNormalizationStats): T {
+  let sum = 0;
+  for (let index = 0; index < weights.length; index += 1) {
+    const weight = weights[index]!;
+    const sanitized = Number.isFinite(weight) && weight > 0 ? weight : 0;
+    weights[index] = sanitized;
+    sum += sanitized;
+  }
   if (sum < SKIN_WEIGHT_DEGENERATE_EPSILON) {
     if (stats) stats.degenerate += 1;
-    return [1, 0, 0, 0] as const;
+    weights.fill(0);
+    weights[0] = 1;
+    return weights;
   }
-  if (Math.abs(sum - 1) <= 1e-5) {
-    return sanitized as readonly [number, number, number, number];
-  }
+  if (Math.abs(sum - 1) <= 1e-5) return weights;
   if (stats) {
     if (Math.abs(sum - 1) <= SKIN_WEIGHT_QUANTIZATION_TOLERANCE) stats.withinTolerance = (stats.withinTolerance ?? 0) + 1;
     else stats.rescaled += 1;
   }
-  return [
-    sanitized[0] / sum,
-    sanitized[1] / sum,
-    sanitized[2] / sum,
-    sanitized[3] / sum
-  ] as const;
+  for (let index = 0; index < weights.length; index += 1) weights[index] = weights[index]! / sum;
+  return weights;
 }
 
 function reportSkinWeightNormalization(
   meshIndex: number,
   primitiveIndex: number,
-  stats: SkinWeightNormalizationStats
+  stats: SkinWeightNormalizationStats,
+  extraInfluences: boolean
 ): void {
+  const attributes = extraInfluences ? "WEIGHTS_0/WEIGHTS_1" : "WEIGHTS_0";
   if (stats.degenerate === 0 && stats.rescaled === 0) {
     // Rounding noise only (sum within 5% of 1): debug level, never a console warning.
     if ((stats.withinTolerance ?? 0) > 0 && typeof console !== "undefined" && typeof console.debug === "function") {
-      console.debug(`glTF mesh ${meshIndex} primitive ${primitiveIndex} WEIGHTS_0: ${stats.withinTolerance} vertex(es) within 5% of sum 1 renormalized`);
+      console.debug(`glTF mesh ${meshIndex} primitive ${primitiveIndex} ${attributes}: ${stats.withinTolerance} vertex(es) within 5% of sum 1 renormalized`);
     }
     return;
   }
   if (typeof console === "undefined" || typeof console.warn !== "function") return;
   console.warn(
-    `glTF mesh ${meshIndex} primitive ${primitiveIndex} WEIGHTS_0 normalized: ` +
-      `${stats.degenerate} degenerate vertex(es) set to [1,0,0,0], ${stats.rescaled} rescaled to sum 1`
+    `glTF mesh ${meshIndex} primitive ${primitiveIndex} ${attributes} normalized: ` +
+      `${stats.degenerate} degenerate vertex(es) fully bound to the first joint, ${stats.rescaled} rescaled to sum 1`
   );
 }
 
@@ -5246,7 +5254,7 @@ function attachMeshPrimitives(
   }
 }
 
-function skinningForMesh(mesh: GLTFMeshAsset, skins: readonly GLTFSkinAsset[], nodeSkinIndex?: number, nodeWorldMatrix?: Mat4): { readonly jointCount: number; readonly matrices: Float32Array } | undefined {
+function skinningForMesh(mesh: GLTFMeshAsset, skins: readonly GLTFSkinAsset[], nodeSkinIndex?: number, nodeWorldMatrix?: Mat4): Renderable["skinning"] {
   const skinIndex = nodeSkinIndex;
   if (skinIndex === undefined) return undefined;
   if (mesh.joints.length === 0 || mesh.weights.length === 0) {
@@ -5259,13 +5267,16 @@ function skinningForMesh(mesh: GLTFMeshAsset, skins: readonly GLTFSkinAsset[], n
   if (skin.joints.length > MAX_RENDERABLE_SKIN_JOINTS) {
     return undefined;
   }
-  if (!nodeWorldMatrix) return skin.skinningPalette;
+  const extra = mesh.weights1?.length ? { extraInfluences: true } : {};
+  if (!nodeWorldMatrix) {
+    return skin.skinningPalette && { ...skin.skinningPalette, ...extra };
+  }
   const inverseMeshWorld = invertLoaderMat4(nodeWorldMatrix);
   const matrices = new Float32Array(skin.jointBindMatrices.length * 16);
   for (let index = 0; index < skin.jointBindMatrices.length; index += 1) {
     matrices.set(multiplyLoaderMat4(inverseMeshWorld, skin.jointBindMatrices[index]!), index * 16);
   }
-  return { jointCount: skin.jointBindMatrices.length, matrices };
+  return { jointCount: skin.jointBindMatrices.length, matrices, ...extra };
 }
 
 function composeLoaderMat4(translation: Vec3, rotation: Quat, scale: Vec3): Mat4 {
@@ -5353,16 +5364,18 @@ function createRuntimeMaterialKeyResolver(
 }
 
 function runtimeMaterialContract(
-  skinning: { readonly jointCount: number; readonly matrices: Float32Array } | undefined,
+  skinning: Renderable["skinning"],
   instanceTransforms: Float32Array | undefined
 ): GLTFRuntimeMaterialContract {
   return {
     ...(skinning ? { skinned: true } : {}),
+    ...(skinning?.extraInfluences ? { extraInfluences: true } : {}),
     ...(instanceTransforms ? { instanced: true } : {})
   };
 }
 
 function runtimeMaterialSignature(contract: GLTFRuntimeMaterialContract): string {
+  if (contract.skinned && contract.extraInfluences) return contract.instanced ? "skinned8+instanced" : "skinned8";
   if (contract.skinned && contract.instanced) return "skinned+instanced";
   if (contract.skinned) return "skinned";
   if (contract.instanced) return "instanced";
@@ -5370,6 +5383,8 @@ function runtimeMaterialSignature(contract: GLTFRuntimeMaterialContract): string
 }
 
 function runtimeMaterialContractFromSignature(signature: string): GLTFRuntimeMaterialContract | undefined {
+  if (signature === "skinned8+instanced") return { skinned: true, extraInfluences: true, instanced: true };
+  if (signature === "skinned8") return { skinned: true, extraInfluences: true };
   if (signature === "skinned+instanced") return { skinned: true, instanced: true };
   if (signature === "skinned") return { skinned: true };
   if (signature === "instanced") return { instanced: true };

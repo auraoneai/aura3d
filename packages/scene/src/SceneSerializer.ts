@@ -62,6 +62,7 @@ export interface SerializedSceneNode {
     skinning?: {
       jointCount: number;
       matrices: readonly number[];
+      extraInfluences?: boolean;
       negativeZero?: readonly number[];
     };
     morphWeights?: readonly number[];
@@ -973,8 +974,8 @@ const RENDERABLE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
 const SERIALIZED_RENDERABLE_PROPERTIES: ReadonlySet<PropertyKey> = new Set([
   ...RENDERABLE_PROPERTIES, "sharedId", "negativeZero"
 ]);
-const SKINNING_PROPERTIES: ReadonlySet<PropertyKey> = new Set(["jointCount", "matrices", "paletteKey"]);
-const SERIALIZED_SKINNING_PROPERTIES: ReadonlySet<PropertyKey> = new Set(["jointCount", "matrices", "negativeZero"]);
+const SKINNING_PROPERTIES: ReadonlySet<PropertyKey> = new Set(["jointCount", "matrices", "paletteKey", "extraInfluences"]);
+const SERIALIZED_SKINNING_PROPERTIES: ReadonlySet<PropertyKey> = new Set(["jointCount", "matrices", "negativeZero", "extraInfluences"]);
 
 /** Reject extra state, including non-enumerable/accessor state, without invoking getters. */
 function assertKnownProperties(value: object, allowed: ReadonlySet<PropertyKey>, path: string, code: string): void {
@@ -1379,7 +1380,9 @@ function serializeSkinning(value: NonNullable<Renderable["skinning"]>): Serializ
   const skinning = deserializeSkinning(value, true);
   const matrices = Array.from(skinning.matrices);
   const negativeZero = matrices.flatMap((entry, index) => Object.is(entry, -0) ? [index] : []);
-  return { jointCount: skinning.jointCount, matrices, ...(negativeZero.length ? { negativeZero } : {}) };
+  return { jointCount: skinning.jointCount, matrices,
+    ...(skinning.extraInfluences ? { extraInfluences: true } : {}),
+    ...(negativeZero.length ? { negativeZero } : {}) };
 }
 
 function deserializeSkinning(value: unknown, runtime = false): NonNullable<Renderable["skinning"]> {
@@ -1397,7 +1400,12 @@ function deserializeSkinning(value: unknown, runtime = false): NonNullable<Rende
       throw new ValidationError("SCENE_SKINNING", "Scene renderable.skinning.paletteKey must be an object cache identity.");
     }
   }
-  const { jointCount, matrices, negativeZero } = value as { jointCount?: unknown; matrices?: unknown; negativeZero?: unknown };
+  const { jointCount, matrices, negativeZero, extraInfluences } = value as {
+    jointCount?: unknown; matrices?: unknown; negativeZero?: unknown; extraInfluences?: unknown;
+  };
+  if (extraInfluences !== undefined && typeof extraInfluences !== "boolean") {
+    throw new ValidationError("SCENE_SKINNING", "Scene skinning extraInfluences must be a boolean.");
+  }
   if (typeof jointCount !== "number" || !Number.isInteger(jointCount) || jointCount <= 0 || jointCount > MAX_RENDERABLE_SKINNING_JOINTS) {
     throw new ValidationError("SCENE_SKINNING", `Scene skinning jointCount must be an integer in [1, ${MAX_RENDERABLE_SKINNING_JOINTS}].`);
   }
@@ -1423,7 +1431,7 @@ function deserializeSkinning(value: unknown, runtime = false): NonNullable<Rende
   if (!palette.every(Number.isFinite)) {
     throw new ValidationError("SCENE_SKINNING", "Scene skinning matrices must be representable as finite float32 values.");
   }
-  return { jointCount, matrices: palette };
+  return { jointCount, matrices: palette, ...(extraInfluences ? { extraInfluences } : {}) };
 }
 
 function serializeCamera(node: SceneNode): SerializedSceneNode["camera"] {

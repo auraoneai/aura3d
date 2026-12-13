@@ -32,6 +32,7 @@ export interface RenderableDescriptor {
   skinning?: {
     readonly jointCount: number;
     readonly matrices: Float32Array;
+    readonly extraInfluences?: boolean;
   };
   morphWeights?: readonly number[];
   instanceTransforms?: Float32Array | readonly number[];
@@ -59,10 +60,7 @@ export class Renderable {
   layerMask: number;
   castShadow: boolean;
   receiveShadow: boolean;
-  skinning?: {
-    readonly jointCount: number;
-    readonly matrices: Float32Array;
-  };
+  skinning?: RenderableDescriptor["skinning"];
   morphWeights: number[];
   instanceTransforms?: Float32Array;
   instanceColors?: Float32Array;
@@ -84,7 +82,8 @@ export class Renderable {
       }
       this.skinning = {
         jointCount: descriptor.skinning.jointCount,
-        matrices: new Float32Array(descriptor.skinning.matrices)
+        matrices: new Float32Array(descriptor.skinning.matrices),
+        ...(descriptor.skinning.extraInfluences ? { extraInfluences: true } : {})
       };
     }
     this.morphWeights = [...(descriptor.morphWeights ?? [])];
