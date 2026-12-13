@@ -321,6 +321,19 @@ test.describe("parity-audio", () => {
     writeFileSync(resolve(REPORT_ROOT, "analyser.json"), `${JSON.stringify(result, null, 2)}\n`);
   });
 
+  test("browser AudioLoader decodes known PCM and drops late results after cancellation", async ({ page }) => {
+    await page.goto(`${server.origin}${HARNESS}`, { waitUntil: "domcontentloaded" });
+    const result = await page.evaluate(async (url) => {
+      const { probeAudioLoader } = await import(url) as typeof import("./parity-audio-loader-harness");
+      return probeAudioLoader();
+    }, "/tests/browser/parity-audio-loader-harness.ts");
+    writeFileSync(resolve(REPORT_ROOT, "loader.json"), `${JSON.stringify(result, null, 2)}\n`);
+    expect(result).toEqual({
+      frames: 128, channels: 1, sampleRate: 48_000, impulse: 0.5,
+      cancellation: "AbortError", lateFrames: 128, completeEvents: 0
+    });
+  });
+
   test("preserves one audible route through 100 live filter swaps and rejected replacements", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

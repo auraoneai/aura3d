@@ -251,6 +251,13 @@ A load that is cancelled because the app was disposed or the scene was replaced 
 - Rendered, software WebGL2: `tests/browser/parity-loading-manager.spec.ts` (2 tests). Two models declared as `first.glb` and `props/second.glb` are fetched from `/fixtures/parity-loading/manager/...?rev=7` with the configured header on every request, the counts end at 2 of 2 with one `onLoad`, and the models draw (more than 600 red pixels of 9216). With one URL answering 404, that item ends as `error`, `onError` names it and `onLoad` still fires.
 - Not verified: WebGPU; the worker renderer.
 
+## Audio decoding
+
+Import `AudioLoader` from `@aura3d/assets` and pass the Web Audio context
+that should decode the file. Importing the loader leaves audio context
+creation to the caller. If a request is cancelled during decoding, the load
+rejects with the abort reason and discards the late decoded buffer.
+
 ## HDR images from a URL
 
 three.js: `new HDRLoader().load(url)` (formerly `RGBELoader`), and assigning the result to `scene.environment`.
