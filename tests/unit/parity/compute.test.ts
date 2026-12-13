@@ -19,6 +19,7 @@ class FakeBuffer {
     this.data = new Uint8Array(descriptor.size);
   }
   get size(): number { return this.descriptor.size; }
+  get usage(): number { return this.descriptor.usage; }
   destroy(): void { this.destroyed += 1; }
   async mapAsync(): Promise<void> {
     if (this.failMap()) throw new Error("map failed");
@@ -32,7 +33,7 @@ interface Recorded {
   shaderModules: { label?: string; code: string }[];
   pipelines: { label?: string; layout: unknown; compute: { module: unknown; entryPoint: string } }[];
   bindGroups: { layout: unknown; entries: { binding: number; resource: { buffer: FakeBuffer } }[] }[];
-  passes: { pipeline: unknown; bindGroup: unknown; dispatch: [number, number | undefined, number | undefined] | null; ended: boolean }[];
+  passes: { pipeline: unknown; bindGroup: unknown; dispatch: [number, number | undefined, number | undefined] | null; indirect?: { buffer: unknown; offset: number }; ended: boolean }[];
   submits: number;
   buffers: FakeBuffer[];
   writes: { buffer: FakeBuffer; offset: number; bytes: number }[];
@@ -73,6 +74,7 @@ function fakeDevice(options: { limits?: Record<string, number>; failMap?: boolea
             setPipeline: (pipeline: unknown) => { pass.pipeline = pipeline; },
             setBindGroup: (_index: number, group: unknown) => { pass.bindGroup = group; },
             dispatchWorkgroups: (x: number, y?: number, z?: number) => { pass.dispatch = [x, y, z]; },
+            dispatchWorkgroupsIndirect: (buffer, offset) => { pass.indirect = { buffer, offset }; },
             end: () => { pass.ended = true; }
           };
         },
@@ -296,6 +298,34 @@ describe("SH-04 compute: dispatch", () => {
     expect(log.passes.at(-1)!.dispatch).toEqual([16, 1, 1]);
   });
 
+  it("submits GPU-resident indirect counts without copying or mapping the argument buffer", () => {
+    const { ctx, log, pipeline, data, params } = setup();
+    const args = ctx.createBuffer({ size: 16, indirect: true });
+    const allocations = log.buffers.length;
+    const uploads = log.writes.length;
+    ctx.dispatchIndirect({ pipeline, bindings: { 0: data, 1: params }, indirect: { buffer: args, offset: 4 } });
+    expect(log.passes[0]).toMatchObject({ indirect: { buffer: args.native, offset: 4 }, dispatch: null, ended: true });
+    expect(log.submits).toBe(1);
+    expect(log.buffers).toHaveLength(allocations);
+    expect(log.writes).toHaveLength(uploads);
+    expect((args.native.usage! & COMPUTE_BUFFER_USAGE.INDIRECT) !== 0).toBe(true);
+  });
+
+  it("rejects invalid indirect usage, offsets, ownership and simultaneous writes before submitting", () => {
+    const { ctx, log, pipeline, data, params } = setup();
+    const args = ctx.createBuffer({ size: 16, indirect: true });
+    const foreign = createComputeContext(fakeDevice().device).createBuffer({ size: 12, indirect: true });
+    const run = (buffer: unknown, offset?: number) => () => ctx.dispatchIndirect({ pipeline, bindings: { 0: data, 1: params }, indirect: { buffer, offset } });
+    for (const invalidCase of [run(data), run(foreign), run(args, -4), run(args, 2), run(args, 8)]) {
+      expect(codeOf(invalidCase)).toBe("compute-invalid-spec");
+    }
+    expect(codeOf(() => ctx.createBuffer({ size: 16, usage: "uniform", indirect: true }))).toBe("compute-invalid-spec");
+    expect(codeOf(() => ctx.dispatchIndirect({ pipeline, bindings: { 0: args, 1: params }, indirect: { buffer: args } }))).toBe("compute-invalid-spec");
+    args.dispose();
+    expect(codeOf(run(args))).toBe("compute-disposed");
+    expect(log.submits).toBe(0);
+  });
+
   it("rejects missing, undeclared, duplicated and wrong-kind bindings", () => {
     const { ctx, pipeline, data, params } = setup();
     const other = ctx.createBuffer({ size: 16 });
@@ -372,7 +402,8 @@ describe("SH-04 compute: engine surface (WebGPU-only, never a silent no-op)", ()
     for (const call of [
       () => surface.pipeline({ wgsl: WGSL }),
       () => surface.buffer({ size: 4 }),
-      () => surface.dispatch({ pipeline: {}, bindings: {}, workgroups: [1] })
+      () => surface.dispatch({ pipeline: {}, bindings: {}, workgroups: [1] }),
+      () => surface.dispatchIndirect({ pipeline: {}, bindings: {}, indirect: { buffer: {} } })
     ]) {
       let error: unknown;
       try { call(); } catch (e) { error = e; }

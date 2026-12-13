@@ -159,7 +159,8 @@ const BUFFER_USAGE = {
   INDEX: 0x0010,
   VERTEX: 0x0020,
   UNIFORM: 0x0040,
-  STORAGE: 0x0080
+  STORAGE: 0x0080,
+  INDIRECT: 0x0100
 } as const;
 const MAP_MODE = {
   READ: 0x0001
@@ -3279,6 +3280,14 @@ export class WebGPUDevice implements RenderDevice {
   }
 
   createBuffer(usage: BufferUsage, byteLength: number, initialData?: ArrayBufferView, _usageHint?: BufferUsageHint): RenderBuffer {
+    return this.allocateBuffer(usage, byteLength, initialData, bufferUsageFlags(usage));
+  }
+
+  createIndirectStorageBuffer(byteLength: number): RenderBuffer {
+    return this.allocateBuffer("storage", byteLength, undefined, bufferUsageFlags("storage") | BUFFER_USAGE.INDIRECT);
+  }
+
+  private allocateBuffer(usage: BufferUsage, byteLength: number, initialData: ArrayBufferView | undefined, nativeUsage: number): RenderBuffer {
     this.assertAlive();
     if (byteLength <= 0 || !Number.isInteger(byteLength)) {
       throw new RenderDeviceError("Buffer byteLength must be a positive integer", "INVALID_BUFFER_SIZE", { byteLength });
@@ -3293,7 +3302,7 @@ export class WebGPUDevice implements RenderDevice {
     const handle = this.device.createBuffer({
       label: `aura3d-${usage}-${this.nextId}`,
       size: alignTo(byteLength, 4),
-      usage: bufferUsageFlags(usage)
+      usage: nativeUsage
     });
     let registered = false;
     try {

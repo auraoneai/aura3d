@@ -1462,6 +1462,7 @@ export type { OctreeNode } from "./performance/Octree.js";
 // SH-04 / L1-12: public WebGPU-only compute surface (WGSL required).
 export { COMPUTE_BUFFER_USAGE, ComputeBuffer, ComputeContext, ComputeError, ComputeLimits, ComputePipeline, createComputeContext } from "./compute/index.js";
 export type { ComputeBindingSpec, ComputeBindingType, ComputeBufferSpec, ComputeBufferUsage, ComputeDispatchInput, ComputeDispatchResult, ComputeErrorCode, ComputeGPUBufferLike, ComputeGPUDeviceLike, ComputePipelineSpec, ComputeWorkgroups, ComputeWorkgroupSize } from "./compute/index.js";
+export type { ComputeIndirectDispatchInput } from "./compute/index.js";
 export { ComputeSampler } from "./compute/ComputeContext.js";
 export type { ComputeRenderOwner, ComputeSamplerSpec } from "./compute/types.js";
 export type { ProjectedDecalBasis, ProjectedDecalGeometryResult, ProjectedDecalRay, ProjectedDecalRaycastHit, ProjectedDecalRaycastResult, ProjectedDecalShape } from "./production-runtime/geometry/ProjectedDecalGeometry.js";

@@ -10,6 +10,7 @@ import {
   type ComputeDispatchResult,
   type ComputeGPUBufferLike,
   type ComputeGPUDeviceLike,
+  type ComputeIndirectDispatchInput,
   type ComputePipelineSpec,
   type ComputeRenderOwner,
   type ComputeSamplerSpec
@@ -724,6 +725,8 @@ export class ComputeContext {
     if (typeof spec !== "object" || spec === null) throw invalid("computeBuffer needs a spec object");
     const usage = spec.usage ?? "storage";
     if (usage !== "storage" && usage !== "uniform") throw invalid(`buffer usage must be "storage" or "uniform", got ${String(usage)}`);
+    if (spec.indirect !== undefined && typeof spec.indirect !== "boolean") throw invalid("buffer indirect must be a boolean");
+    if (spec.indirect && usage !== "storage") throw invalid("indirect dispatch requires a storage buffer");
     const hasData = spec.data !== undefined;
     if (!hasData && spec.size === undefined) throw invalid("computeBuffer needs `size` or `data`");
     if (spec.size !== undefined && (!Number.isInteger(spec.size) || spec.size < 1)) throw invalid("buffer size must be a positive integer number of bytes");
@@ -735,7 +738,10 @@ export class ComputeContext {
     const bindingLimit = usage === "uniform" ? this.limits.get("maxUniformBufferBindingSize") : this.limits.get("maxStorageBufferBindingSize");
     if (size > bindingLimit) throw invalid(`${usage} buffer of ${size} bytes exceeds the device binding limit ${bindingLimit}`);
     if (size > this.limits.get("maxBufferSize")) throw invalid(`buffer of ${size} bytes exceeds maxBufferSize ${this.limits.get("maxBufferSize")}`);
-    const gpuUsage = (usage === "uniform" ? COMPUTE_BUFFER_USAGE.UNIFORM : COMPUTE_BUFFER_USAGE.STORAGE) | COMPUTE_BUFFER_USAGE.COPY_SRC | COMPUTE_BUFFER_USAGE.COPY_DST;
+    const baseUsage = usage === "uniform"
+      ? COMPUTE_BUFFER_USAGE.UNIFORM | COMPUTE_BUFFER_USAGE.COPY_SRC | COMPUTE_BUFFER_USAGE.COPY_DST
+      : SHARED_STORAGE_USAGE;
+    const gpuUsage = baseUsage | (spec.indirect ? COMPUTE_BUFFER_USAGE.INDIRECT : 0);
     this.assertLive();
     let renderBuffer: RenderBuffer | undefined;
     let native: ComputeGPUBufferLike;
@@ -743,7 +749,12 @@ export class ComputeContext {
       // The renderer owns the allocation and tracks its native lease. This is
       // the exact buffer later supplied to graph storage bindings, so compute
       // and drawing never copy data between allocations or device generations.
-      renderBuffer = this.renderOwner.createBuffer("storage", size);
+      if (spec.indirect) {
+        if (!this.renderOwner.createIndirectStorageBuffer) throw invalid("the bound render owner does not support indirect storage buffers");
+        renderBuffer = this.renderOwner.createIndirectStorageBuffer(size);
+      } else {
+        renderBuffer = this.renderOwner.createBuffer("storage", size);
+      }
       let shared: ComputeGPUBufferLike | undefined;
       try {
         if (!renderBuffer || renderBuffer.disposed || renderBuffer.usage !== "storage" || renderBuffer.byteLength !== size) {
@@ -753,6 +764,7 @@ export class ComputeContext {
         this.renderOwner.resourceInterop.assertUsable(handle);
         shared = handle as unknown as ComputeGPUBufferLike;
         if (handle.size < size || (handle.usage & SHARED_STORAGE_USAGE) !== SHARED_STORAGE_USAGE) throw invalid("render buffer lacks native storage/copy usage or capacity");
+        if (spec.indirect && (handle.usage & COMPUTE_BUFFER_USAGE.INDIRECT) === 0) throw invalid("render buffer lacks native indirect usage");
         // Native GPUObject labels are mutable. Preserve the compute label on
         // the shared allocation; structural test devices may omit that field.
         if (spec.label !== undefined && "label" in handle && typeof handle.label === "string") {
@@ -988,10 +1000,18 @@ export class ComputeContext {
     this.assertLive();
     // Structural encoders and binding getters may synchronously reenter
     // disposal. Keep referenced buffers alive through encoding and submit.
-    return this.withQueueUse(() => this.dispatchImpl(input));
+    return this.withQueueUse(() => this.dispatchImpl(input, "direct"));
   }
 
-  private dispatchImpl(input: ComputeDispatchInput): ComputeDispatchResult {
+  /** Submit a compute pass with GPU-resident workgroup counts. */
+  dispatchIndirect(input: ComputeIndirectDispatchInput): void {
+    this.assertLive();
+    this.withQueueUse(() => this.dispatchImpl(input, "indirect"));
+  }
+
+  private dispatchImpl(input: ComputeDispatchInput, mode: "direct"): ComputeDispatchResult;
+  private dispatchImpl(input: ComputeIndirectDispatchInput, mode: "indirect"): void;
+  private dispatchImpl(input: ComputeDispatchInput | ComputeIndirectDispatchInput, mode: "direct" | "indirect"): ComputeDispatchResult | void {
     this.assertLive();
     if (typeof input !== "object" || input === null) throw invalid("dispatch needs an input object");
     const pipeline = input.pipeline;
@@ -1111,23 +1131,23 @@ export class ComputeContext {
     }
     if (supplied.size > 0) throw invalid(`dispatch supplied undeclared binding(s) ${[...supplied.keys()].join(", ")}; declare them in the pipeline's \`bindings\``);
 
-    const [wx, wy, wz] = pipeline.workgroupSize;
-    let groups: Triple;
-    if (input.workgroups !== undefined && input.items !== undefined) throw invalid("dispatch takes `workgroups` or `items`, not both");
-    if (input.workgroups !== undefined) {
-      groups = normalizeTriple(input.workgroups, "workgroups");
-    } else if (input.items !== undefined) {
-      const [ix, iy, iz] = normalizeTriple(input.items, "items");
-      groups = [Math.ceil(ix / wx), Math.ceil(iy / wy), Math.ceil(iz / wz)];
+    let result: ComputeDispatchResult | undefined;
+    let indirect: { buffer: ComputeBuffer; offset: number } | undefined;
+    if (mode === "direct") {
+      result = this.directDispatchSize(pipeline, input as ComputeDispatchInput);
     } else {
-      throw invalid("dispatch needs `workgroups` or `items`");
+      const args = (input as ComputeIndirectDispatchInput).indirect;
+      const buffer = args?.buffer;
+      if (!(buffer instanceof ComputeBuffer) || buffer.owner !== this) throw invalid("indirect dispatch needs a compute buffer from this compute context");
+      buffer.validateForDispatch();
+      if (((buffer.native.usage ?? 0) & COMPUTE_BUFFER_USAGE.INDIRECT) === 0) throw invalid("dispatch buffer lacks native indirect usage");
+      const offset = args.offset === undefined ? 0 : args.offset;
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset % 4 !== 0 || offset > buffer.size - 12) {
+        throw invalid("indirect dispatch needs a four-byte-aligned offset with room for three u32 counts");
+      }
+      addAccess(buffer.native, "read");
+      indirect = { buffer, offset };
     }
-    const maxPerDimension = this.limits.get("maxComputeWorkgroupsPerDimension");
-    if (groups.some((count) => count > maxPerDimension)) {
-      throw invalid(`workgroup counts [${groups.join(", ")}] exceed maxComputeWorkgroupsPerDimension ${maxPerDimension}`);
-    }
-    const invocations = groups[0] * groups[1] * groups[2] * wx * wy * wz;
-    if (!Number.isSafeInteger(invocations)) throw invalid("dispatch invocation count exceeds safe integer precision");
 
     const groupsByIndex = new Map<number, Array<{ binding: number; resource: unknown }>>();
     for (const entry of entries) {
@@ -1144,9 +1164,37 @@ export class ComputeContext {
     const pass = encoder.beginComputePass({ label: pipeline.label ?? "aura3d-compute" });
     pass.setPipeline(pipeline.native);
     for (const group of bindGroups) pass.setBindGroup(group.index, group.native);
-    pass.dispatchWorkgroups(groups[0], groups[1], groups[2]);
+    if (indirect) {
+      if (!pass.dispatchWorkgroupsIndirect) throw invalid("the bound WebGPU device does not support indirect dispatch");
+      indirect.buffer.validateForDispatch();
+      pass.dispatchWorkgroupsIndirect(indirect.buffer.native, indirect.offset);
+    } else {
+      pass.dispatchWorkgroups(...result!.workgroups);
+    }
     pass.end();
     this.submit([encoder.finish()], accesses);
+    return result;
+  }
+
+  private directDispatchSize(pipeline: ComputePipeline, input: ComputeDispatchInput): ComputeDispatchResult {
+    const [wx, wy, wz] = pipeline.workgroupSize;
+    const { workgroups, items } = input;
+    let groups: Triple;
+    if (workgroups !== undefined && items !== undefined) throw invalid("dispatch takes `workgroups` or `items`, not both");
+    if (workgroups !== undefined) {
+      groups = normalizeTriple(workgroups, "workgroups");
+    } else if (items !== undefined) {
+      const [ix, iy, iz] = normalizeTriple(items, "items");
+      groups = [Math.ceil(ix / wx), Math.ceil(iy / wy), Math.ceil(iz / wz)];
+    } else {
+      throw invalid("dispatch needs `workgroups` or `items`");
+    }
+    const maxPerDimension = this.limits.get("maxComputeWorkgroupsPerDimension");
+    if (groups.some((count) => count > maxPerDimension)) {
+      throw invalid(`workgroup counts [${groups.join(", ")}] exceed maxComputeWorkgroupsPerDimension ${maxPerDimension}`);
+    }
+    const invocations = groups[0] * groups[1] * groups[2] * wx * wy * wz;
+    if (!Number.isSafeInteger(invocations)) throw invalid("dispatch invocation count exceeds safe integer precision");
     return { workgroups: groups, invocations };
   }
 

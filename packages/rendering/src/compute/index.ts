@@ -10,6 +10,7 @@ export type {
   ComputeErrorCode,
   ComputeGPUBufferLike,
   ComputeGPUDeviceLike,
+  ComputeIndirectDispatchInput,
   ComputePipelineSpec,
   ComputeWorkgroups,
   ComputeWorkgroupSize

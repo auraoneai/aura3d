@@ -236,7 +236,7 @@ export type { FightingGameSnapshot } from "./game-kits/fighting.js";
 export type { RacketBallState, RacketBallStepEvents, RacketSportsGameKit, RacketSurfacePhysicsOptions } from "./game-kits/racketSports.js";
 export type { GameArcadeVehicle, GameArcadeVehicleInput, GameArcadeVehicleState, GameCombatEvent, GameCombatMove, GameCombatWorld, GameCombatWorldSnapshot, GameEffectsController, GameInputController, GameInputReplayEvent, GameInputReplayPlan } from "./GameRuntimeCore.js";
 export type { AuraBatchedMeshHandle, AuraBatchedMeshOptions } from "./nodes/batched.js";
-export type { AuraComputeBuffer, AuraComputeBufferSpec, AuraComputeDeviceSource, AuraComputeDispatchInput, AuraComputeDispatchResult, AuraComputePipeline, AuraComputePipelineSpec, AuraComputeSurface } from "./nodes/compute.js";
+export type { AuraComputeBuffer, AuraComputeBufferSpec, AuraComputeDeviceSource, AuraComputeDispatchInput, AuraComputeDispatchResult, AuraComputeIndirectDispatchInput, AuraComputePipeline, AuraComputePipelineSpec, AuraComputeSurface } from "./nodes/compute.js";
 export type { AuraDynamicHelper, AuraDynamicHelperOptions, AuraHelperBaseOptions } from "./nodes/helpers.js";
 // three.js r187 parity, helpers: live helpers bound to a scene object (docs/api/parity-geometry-addons-helpers.md).
 export type { AuraBoxHelperOptions, AuraCameraHelperMatrix, AuraCameraHelperOptions, AuraCameraHelperPose, AuraLightHelperOptions, AuraLiveHelper, AuraLiveHelperOptions, AuraSkeletonHelperOptions } from "./nodes/helpers.js";
