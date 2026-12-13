@@ -42,7 +42,9 @@ describe("R187-501 OBJ instances", () => {
       try {
         expect(asset.meshes).toHaveLength(2);
         for (const [index, mesh] of asset.meshes.entries()) {
-          const centroid = [0, 1, 2].map(axis => mesh.positions.reduce((sum, p) => sum + p[axis]!, 0) / mesh.positions.length);
+          const positions = mesh.indices?.map(vertex => mesh.positions[vertex]!) ?? mesh.positions;
+          expect(positions).toHaveLength(3);
+          const centroid = [0, 1, 2].map(axis => positions.reduce((sum, p) => sum + p[axis]!, 0) / positions.length);
           expect(centroid).toEqual(index === 0 ? [4, 3, 0] : [3, 8, 0]);
           const material = asset.materials.find(value => value.name === mesh.material)!;
           expect(material.sourceName ?? material.name).toBe(`paint_tint_${index + 1}`);
