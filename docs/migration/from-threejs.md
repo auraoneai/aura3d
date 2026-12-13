@@ -82,7 +82,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 26 | `OutputPass` | `createAuraApp({ output })` | approximate | Output stage is built in |
 | 27 | `ShaderPass` | `app.addPostPass` / `effects.shaderPass({ glsl })` | approximate | |
 | 28 | `SSAOPass` / `GTAOPass` | `effects.ambientOcclusion` | approximate | Depth and quality differ |
-| 29 | `Fog` / `FogExp2` | `effects.fog({ mode: "linear", color, near, far })` / `effects.fog({ mode: "exp2", color, density })` | approximate | Replace the `scene.fog` assignment with `scene.add(...)` and enable `A3D_QR_VFX_FOG` if disabled. Set `fog: false` on materials that opt out. |
+| 29 | `Fog` / `FogExp2` | `effects.fog({ mode: "linear", color, near, far })` / `effects.fog({ mode: "exp2", color, density })` | approximate | A one-time assignment on a recognized scene builder becomes `scene.add(...)`. Fog reads, mutations, and replacement need manual migration. Enable `A3D_QR_VFX_FOG` if disabled, and set `fog: false` on materials that opt out. |
 | 30 | `InstancedMesh` | `instances.box` / `instances.mesh` | approximate | Transforms and colours are declarative |
 | 31 | `SkinnedMesh`, `Bone`, `Skeleton` | `model(assets.x)` + `AnimationController` | approximate | Skeleton rides inside the GLB |
 | 32 | `AnimationMixer` | `AnimationController` | approximate | Play clips by name with a crossfade option |

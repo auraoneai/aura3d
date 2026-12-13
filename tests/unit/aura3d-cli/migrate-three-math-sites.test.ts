@@ -53,6 +53,24 @@ function frame() { renderer.render(world, camera); }`);
     expect(syntaxErrors(code)).toEqual([]);
   });
 
+  it.each([
+    ["Fog(0xaabbcc, 2, 20)", 'mode: "linear", color: "#aabbcc", near: 2, far: 20'],
+    ["FogExp2(0xaabbcc, 0.02)", 'mode: "exp2", color: "#aabbcc", density: 0.02'],
+  ])("adds a one-time %s assignment to the native scene builder", (ctor, spec) => {
+    const source = `import * as THREE from "three";
+let world;
+function init() {
+  world = new THREE.Scene();
+  world.fog = new THREE.${ctor};
+  other.fog = new THREE.${ctor};
+}`;
+    const code = emit(source);
+    expect(code).toContain(`world.add(effects.fog({ ${spec} })`);
+    expect(code).toContain(`other.fog = effects.fog({ ${spec} })`);
+    expect(syntaxErrors(code)).toEqual([]);
+    expect(emit(`${source}\nworld.fog.density = 0.04;`)).toContain("world.fog = effects.fog");
+  });
+
   it("a non-literal colour argument converts through the class and imports it", () => {
     const code = emit(`import * as THREE from "three";\nconst p = new THREE.PointLight(new THREE.Color(r, g, b), 1);\n`);
     expect(code).toContain("lights.point({ color: `#${new Color(r, g, b).getHexString()}`, intensity: 1 })");

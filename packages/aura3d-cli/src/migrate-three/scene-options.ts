@@ -2,8 +2,8 @@ import ts from "typescript";
 import type { MigrateRow } from "./emit.js";
 import { applyMigrationEdits } from "./syntax.js";
 
-export function migrateSceneBackgrounds(source: string) {
-  if (!source.includes("background") || !source.includes("THREE.Scene")) return;
+export function migrateSceneOptions(source: string) {
+  if ((!source.includes("background") && !source.includes("fog")) || !source.includes("THREE.Scene")) return;
   const file = ts.createSourceFile("migration.ts", source, ts.ScriptTarget.Latest, true);
   const namespaces = file.statements.flatMap((statement) => {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) ||
@@ -18,7 +18,7 @@ export function migrateSceneBackgrounds(source: string) {
     ts.isIdentifier(node.expression.expression) && node.expression.expression.text === "THREE" && node.expression.name.text === name;
   const isScene = (node: ts.Node | undefined): boolean => isCtor(node, "Scene") && node.arguments?.length === 0;
   const refs = new Map<string, ts.Identifier[]>();
-  const backgrounds: ts.BinaryExpression[] = [];
+  const assignments: ts.BinaryExpression[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isIdentifier(node)) {
       const list = refs.get(node.text) ?? [];
@@ -27,7 +27,7 @@ export function migrateSceneBackgrounds(source: string) {
     }
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
         ts.isExpressionStatement(node.parent) && ts.isPropertyAccessExpression(node.left) &&
-        ts.isIdentifier(node.left.expression) && node.left.name.text === "background") backgrounds.push(node);
+        ts.isIdentifier(node.left.expression) && ["background", "fog"].includes(node.left.name.text)) assignments.push(node);
     ts.forEachChild(node, visit);
   };
   visit(file);
@@ -36,17 +36,8 @@ export function migrateSceneBackgrounds(source: string) {
 
   const edits: { node: ts.Node; replacement: string }[] = [];
   const rows: MigrateRow[] = [];
-  for (const node of backgrounds) {
-    if (!ts.isPropertyAccessExpression(node.left) || !ts.isIdentifier(node.left.expression) ||
-        !isCtor(node.right, "Color") || node.right.arguments?.length !== 1) continue;
-    const value = node.right.arguments[0];
-    let color: string;
-    if (value && ts.isNumericLiteral(value) && Number.isInteger(Number(value.text)) &&
-        Number(value.text) >= 0 && Number(value.text) <= 0xffffff) {
-      color = `#${Number(value.text).toString(16).padStart(6, "0")}`;
-    } else if (value && ts.isStringLiteral(value) && /^#[0-9a-f]{6}$/i.test(value.text)) {
-      color = value.text;
-    } else continue;
+  for (const node of assignments) {
+    if (!ts.isPropertyAccessExpression(node.left) || !ts.isIdentifier(node.left.expression)) continue;
     const name = node.left.expression.text;
     const entries = refs.get(name) ?? [];
     const declarations = entries.filter((id) => ts.isVariableDeclaration(id.parent) && id.parent.name === id);
@@ -64,6 +55,22 @@ export function migrateSceneBackgrounds(source: string) {
     if (!anchor || (!ts.isVariableStatement(anchor) && !ts.isExpressionStatement(anchor)) ||
         anchor.parent !== node.parent.parent || anchor.end > node.getStart(file) ||
         !(ts.isBlock(anchor.parent) || ts.isSourceFile(anchor.parent))) continue;
+    if (node.left.name.text === "fog") {
+      if ((!isCtor(node.right, "Fog") && !isCtor(node.right, "FogExp2")) ||
+          entries.some((id) => ts.isPropertyAccessExpression(id.parent) && id.parent.expression === id &&
+            id.parent.name.text === "fog" && id.parent !== node.left)) continue;
+      edits.push({ node, replacement: `${name}.add(${node.right.getText(file)})` });
+      continue;
+    }
+    if (!isCtor(node.right, "Color") || node.right.arguments?.length !== 1) continue;
+    const value = node.right.arguments[0];
+    let color: string;
+    if (value && ts.isNumericLiteral(value) && Number.isInteger(Number(value.text)) &&
+        Number(value.text) >= 0 && Number(value.text) <= 0xffffff) {
+      color = `#${Number(value.text).toString(16).padStart(6, "0")}`;
+    } else if (value && ts.isStringLiteral(value) && /^#[0-9a-f]{6}$/i.test(value.text)) {
+      color = value.text;
+    } else continue;
     edits.push({ node, replacement: `${name}.background("${color}", { toneMapped: false })` });
     rows.push({ construct: "Scene.background", line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
       mapping: "approximate", note: "Sets the native scene builder's solid background without tone mapping." });
