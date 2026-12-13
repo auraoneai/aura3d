@@ -788,7 +788,7 @@ async function loadKtx2Texture(
     ...request, maxBytes: Math.min(request?.maxBytes ?? Infinity, 64 * 1024 * 1024)
   });
   ensureTextureOwnerActive(signal);
-  const owned = options.ktx2Registry ? undefined : createAppAssetDecoders(undefined, portableKtx2Capabilities, { maxTextureSize: 32768 });
+  const owned = options.ktx2Registry ? undefined : createAppAssetDecoders(undefined, portableKtx2Capabilities, { maxTextureSize: 4096 });
   const registry = options.ktx2Registry ?? owned!;
   try {
     const { imageDecoder } = await registry.require(["ktx2"]);

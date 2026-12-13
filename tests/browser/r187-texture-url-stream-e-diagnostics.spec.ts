@@ -1,0 +1,136 @@
+import { expect, test } from "@playwright/test";
+import type { Texture } from "../../packages/rendering/src/Texture";
+import { encodeBasisFixture } from "../fixtures/gltf/basis-ktx2";
+import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
+
+let server: ExampleDevServer;
+test.beforeAll(async () => { server = await startExampleDevServer(); });
+test.afterAll(async () => { await server.close(); });
+
+test("R187-477 and R187-495 sample source URL textures in WebGL2 and release the image lease once", async ({ page }, testInfo) => {
+  const root = "/fixtures/r187/nested/textures/";
+  const files = ["alpha-etc1s.ktx2", "alpha-uastc.ktx2"];
+  const fixtures = await Promise.all([encodeBasisFixture(false, false, true), encodeBasisFixture(true, true, true)]);
+  await page.route("**/fixtures/r187/nested/textures/*", async route => {
+    const name = new URL(route.request().url()).pathname.split("/").at(-1);
+    const index = files.findIndex(file => file === name);
+    if (index !== -1) {
+      await route.fulfill({ status: 200, contentType: "image/ktx2", body: Buffer.from(fixtures[index]!) });
+    } else {
+      await route.fulfill({ status: 404 });
+    }
+  });
+  await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`, { waitUntil: "domcontentloaded" });
+  const result = await page.evaluate(async ({ origin, root, files }) => {
+    const { texture } = await import(origin + "/packages/engine/src/public/index.ts");
+    const { createAssetDecoderRegistry } = await import(origin + "/packages/assets/src/browser-index.ts");
+    const { textureUploadFormat, resolveCompressedTextureFormatReal, probeCompressedTextureCapabilities } =
+      await import(origin + "/packages/rendering/src/webgl2/TextureFormats.ts") as typeof import("../../packages/rendering/src/webgl2/TextureFormats");
+    const { isCompressedTextureFormat } =
+      await import(origin + "/packages/rendering/src/Texture.ts") as typeof import("../../packages/rendering/src/Texture");
+    const grayCanvas = document.createElement("canvas");
+    grayCanvas.width = grayCanvas.height = 1;
+    grayCanvas.getContext("2d")!.fillStyle = "#808080";
+    grayCanvas.getContext("2d")!.fillRect(0, 0, 1, 1);
+    const png = await new Promise<Blob>((resolve, reject) =>
+      grayCanvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG encoding failed"))));
+    const grayUrl = URL.createObjectURL(png);
+    const canvas = document.createElement("canvas");
+    canvas.width = 8; canvas.height = 1;
+    const gl = canvas.getContext("webgl2", { premultipliedAlpha: false });
+    if (!gl) throw new Error("WebGL2 unavailable");
+    const program = gl.createProgram()!;
+    try {
+      for (const [type, source] of [
+        [gl.VERTEX_SHADER, "#version 300 es\nout vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.0-1.0,0,1);}"],
+        [gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D image; out vec4 color; void main(){color=texture(image,uv);}"]
+      ] as const) {
+        const shader = gl.createShader(type)!;
+        gl.shaderSource(shader, source); gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? "Shader failed");
+        gl.attachShader(program, shader); gl.deleteShader(shader);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "Program link failed");
+      gl.useProgram(program);
+      const sample = (backing: Texture): { format: string; sizes: number[][]; pixels: number[][] } => {
+        const native = gl.createTexture();
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, native);
+          const compressed = isCompressedTextureFormat(backing.format)
+            ? resolveCompressedTextureFormatReal(backing.format, backing.colorSpace, gl)
+            : null;
+          const upload = compressed === null ? textureUploadFormat(gl, backing) : undefined;
+          const sizes: number[][] = [], pixels: number[][] = [];
+          for (let level = 0; level < backing.mipLevelCount; level++) {
+            const mip = backing.getMipLevel(level);
+            const width = mip?.width ?? backing.width;
+            const height = mip?.height ?? backing.height;
+            sizes.push([width, height]);
+            if (compressed !== null && mip) {
+              gl.compressedTexImage2D(gl.TEXTURE_2D, level, compressed, width, height, 0, mip.data);
+            } else if (mip && upload) {
+              gl.texImage2D(gl.TEXTURE_2D, level, upload.internalFormat, width, height, 0, upload.format, upload.type, mip.data);
+            } else if (upload && backing.source) {
+              gl.texImage2D(gl.TEXTURE_2D, level, upload.internalFormat, upload.format, upload.type, backing.source);
+            } else {
+              throw new Error(`No source for mip ${level}`);
+            }
+          }
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          for (const [level, [width]] of sizes.entries()) {
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, level);
+            gl.viewport(0, 0, width!, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+            const bytes = new Uint8Array(width! * 4);
+            gl.readPixels(0, 0, width!, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+            pixels.push([...bytes]);
+          }
+          if (gl.getError() !== gl.NO_ERROR) throw new Error(`WebGL upload or sample failed: ${backing.format}`);
+          return { format: backing.format, sizes, pixels };
+        } finally { gl.deleteTexture(native); }
+      };
+      const capabilities = probeCompressedTextureCapabilities(gl);
+      const registry = createAssetDecoderRegistry({ basePath: "/aura-decoders/", capabilities, maxTextureSize: 8, workerCount: 1 });
+      const ktx2 = [];
+      try {
+        for (const file of files) {
+          const compressed = await texture.load(root + file, { ktx2Registry: registry });
+          try {
+            const fallback = await texture.load(root + file);
+            try { ktx2.push({ compressed: sample(compressed.texture), fallback: sample(fallback.texture) }); }
+            finally { fallback.dispose(); }
+          } finally { compressed.dispose(); }
+        }
+      } finally { await registry.disposeAsync(); }
+      const loaded = await texture.load(grayUrl);
+      const linear = texture.data({ width: 1, height: 1, data: new Uint8Array([128, 128, 128, 255]) });
+      const bitmap = loaded.texture.source as ImageBitmap;
+      const originalClose = bitmap.close.bind(bitmap);
+      let closes = 0;
+      bitmap.close = () => { closes++; originalClose(); };
+      try {
+        const srgbSample = sample(loaded.texture).pixels[0]![0]!;
+        const linearSample = sample(linear.texture).pixels[0]![0]!;
+        loaded.dispose(); loaded.dispose();
+        for (let tick = 0; tick < 30 && closes === 0; tick++) await new Promise(resolve => setTimeout(resolve, 10));
+        return { ktx2, srgbSample: srgbSample / 255, linearSample: linearSample / 255, closes };
+      } finally { linear.dispose(); loaded.dispose(); }
+    } finally { gl.deleteProgram(program); URL.revokeObjectURL(grayUrl); }
+  }, { origin: server.origin, root, files });
+
+  expect(Math.abs(result.srgbSample - 0.216)).toBeLessThanOrEqual(0.005);
+  expect(Math.abs(result.linearSample - 0.502)).toBeLessThanOrEqual(0.005);
+  expect(result.closes).toBe(1);
+  for (const [index, pair] of result.ktx2.entries()) {
+    const sizes = index === 0 ? [[8, 8]] : [[8, 8], [4, 4], [2, 2], [1, 1]];
+    expect(pair.compressed.format).not.toBe("rgba8");
+    expect(pair.fallback.format).toBe("rgba8");
+    expect(pair.compressed.sizes).toEqual(sizes);
+    expect(pair.fallback.sizes).toEqual(sizes);
+    for (const source of [pair.compressed, pair.fallback]) {
+      for (let x = 0; x < 8; x++) expect(Math.abs(source.pixels[0]![x * 4 + 3]! - (x * 32 + 16))).toBeLessThanOrEqual(18);
+    }
+  }
+  await testInfo.attach("R187-477-495-source-samples", { body: JSON.stringify(result), contentType: "application/json" });
+});
