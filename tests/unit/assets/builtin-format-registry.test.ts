@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Count evaluations of two on-demand parser modules. A vitest module factory
+// Count evaluations of on-demand parser modules. A vitest module factory
 // runs the first time the module is imported, so the counters prove that a
 // parser is imported by the first load of its format and not before.
 const imports = vi.hoisted(() => ({ fbx: 0, legacy: 0 }));
+const objImports = vi.hoisted(() => ({ count: 0 }));
+vi.mock("../../../packages/assets/src/builtin-formats/obj", async (original) => { objImports.count++; return original(); });
 vi.mock("../../../packages/assets/src/builtin-formats/fbx", async (original) => { imports.fbx += 1; return original(); });
 vi.mock("../../../packages/assets/src/builtin-formats/legacy", async (original) => { imports.legacy += 1; return original(); });
 
@@ -126,6 +128,24 @@ describe("built-in model format registry", () => {
 
   it("leaves the glTF-only registry unchanged for applications that pass it explicitly", () => {
     expect(createDefaultFormatRegistry().list()).toEqual(["gltf"]);
+  });
+
+  it("shares one OBJ initialization and keeps the glTF-only registry isolated (551)", async () => {
+    const fetch = serve({ "/a.obj": OBJ, "/b.obj": OBJ });
+    const registry = createBuiltinFormatRegistry();
+    const first = await loadRenderableAsset("https://assets.test/a.obj", { formatRegistry: registry });
+    const second = await loadRenderableAsset("https://assets.test/b.obj", { formatRegistry: registry });
+    try {
+      expect([first.selectedFormat, second.selectedFormat]).toEqual(["obj", "obj"]);
+      expect(objImports.count).toBe(1);
+      const before = fetch.mock.calls.length;
+      await expect(loadRenderableAsset("https://assets.test/a.obj", { formatRegistry: createDefaultFormatRegistry() })).rejects.toThrow();
+      expect(fetch.mock.calls.length).toBe(before);
+      expect(objImports.count).toBe(1);
+    } finally {
+      await first.dispose?.();
+      await second.dispose?.();
+    }
   });
 
   it("imports a parser module on the first load of its format, once", async () => {

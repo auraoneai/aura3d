@@ -86,6 +86,51 @@ describe("AudioLoader request policy", () => {
     expect(context.decodeAudioData).toHaveBeenCalledOnce();
   });
 
+  it("admits one verified body and rejects digest, origin and stream size failures before decoding (553)", async () => {
+    const context = decoder();
+    const loader = new AudioLoader(context);
+    const bytes = new TextEncoder();
+    const fetch = mockFetch(() => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes.encode("ab"));
+        controller.enqueue(bytes.encode("c"));
+        controller.close();
+      }
+    })));
+    await expect(loader.load({ url: `${ORIGIN}/a.wav`, maxBytes: 3, integrity: wrongIntegrity() }, new LoadContext())).rejects.toThrow(/integrity mismatch/);
+    await expect(loader.load({ url: "https://unlisted.example.test/a.wav" }, new LoadContext({ allowedOrigins: [ORIGIN] }))).rejects.toThrow(/not allowed/);
+    expect(fetch).toHaveBeenCalledOnce();
+    await expect(loader.load({ url: `${ORIGIN}/a.wav`, maxBytes: 2 }, new LoadContext())).rejects.toThrow(/exceeds maxBytes/);
+    expect(context.decodeAudioData).not.toHaveBeenCalled();
+    await loader.load({ url: `${ORIGIN}/a.wav`, maxBytes: 3, integrity: { version: 1, digest: await sha256("abc") } }, new LoadContext());
+    expect(context.decodeAudioData).toHaveBeenCalledOnce();
+  });
+
+  it("aborts after the second chunk with monotonic progress and no partial decode (558)", async () => {
+    const context = decoder();
+    const abort = new AbortController();
+    const progress: number[] = [];
+    const cancel = vi.fn();
+    mockFetch(() => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1, 2]));
+        controller.enqueue(new Uint8Array([3]));
+        controller.enqueue(new Uint8Array([4]));
+      },
+      cancel
+    })));
+    await expect(new AudioLoader(context).load({
+      url: `${ORIGIN}/a.wav`, signal: abort.signal,
+      onProgress: ({ loadedBytes }) => {
+        progress.push(loadedBytes);
+        if (progress.length === 2) abort.abort(new Error("after chunk two"));
+      }
+    }, new LoadContext())).rejects.toThrow("after chunk two");
+    expect(progress).toEqual([2, 3]);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(context.decodeAudioData).not.toHaveBeenCalled();
+  });
+
   it("aborts in-flight transport from either the caller or the owning context and suppresses callbacks", async () => {
     const { started } = hangingFetch();
     const progress = vi.fn();
