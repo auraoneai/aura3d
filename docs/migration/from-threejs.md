@@ -101,6 +101,8 @@ The four-argument `new THREE.DataTexture(bytes, width, height, THREE.RedFormat)`
 
 The single-argument `new THREE.CanvasTexture(canvas)` maps to `texture.canvas({ canvas, colorSpace: "linear" })`, preserving Three.js's default of no sRGB decoding. Set `handle.needsUpdate = true` after repainting, and migrate sampler settings and material assignments separately.
 
+The single-argument `new THREE.VideoTexture(video)` maps to `texture.video({ video, colorSpace: "linear" })`. An immediately following color-space assignment on the same binding is converted to the native string value. Port custom sampler settings separately.
+
 `BoxLineGeometry` nested in `THREE.LineSegments` with a default or hex-color-only `LineBasicMaterial` maps to `geometry.custom(boxLineGeometry(...), ...)` for supported numeric dimensions and segment counts. Literal vertex translations use `geometry.translate`; rework any operations on the resulting scene node separately.
 
 Inline `new EXRLoader().loadAsync("image.exr")` and `new HDRLoader().loadAsync("image.hdr")` (or `RGBELoader`) map to `texture.load`. Callback loads can also migrate when they do not use the immediate return value and read only dimensions from the callback metadata. Loader configuration, progress hooks, and other metadata still require a manual port.

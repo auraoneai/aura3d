@@ -4,6 +4,19 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("migrates a default video texture and its adjacent color-space setting", () => {
+    const { code, rows } = emitMigratedSource(`import * as THREE from "three";
+let tex;
+tex = new THREE.VideoTexture(video);
+tex.colorSpace = THREE.SRGBColorSpace;
+other.colorSpace = THREE.SRGBColorSpace;
+`);
+    expect(code).toContain('tex = a3d_dataTexture.video({ video: video, colorSpace: "linear" })');
+    expect(code).toContain('tex.colorSpace = "srgb"');
+    expect(code).toContain("other.colorSpace = THREE.SRGBColorSpace");
+    expect(rows.find(({ construct }) => construct === "VideoTexture")?.mapping).toBe("approximate");
+  });
+
   it("migrates numeric lil-gui sliders with bound values and change handlers", () => {
     const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
 const params = { exposure: 1, offset: 0 };

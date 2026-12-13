@@ -3,7 +3,8 @@ import type { MigrateRow } from "./emit.js";
 import { applyMigrationEdits } from "./syntax.js";
 
 export function migrateLiveTextures(source: string) {
-  if (!source.includes("CanvasTexture") && !(source.includes("DataTexture") && source.includes("RedFormat"))) return;
+  if (!source.includes("CanvasTexture") && !source.includes("VideoTexture") &&
+      !(source.includes("DataTexture") && source.includes("RedFormat"))) return;
   const file = ts.createSourceFile("migration.ts", source, ts.ScriptTarget.Latest, true);
   const namespaces = file.statements.flatMap((statement) => {
     if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier) ||
@@ -34,7 +35,44 @@ export function migrateLiveTextures(source: string) {
   const isMember = (node: ts.Node | undefined, name: string): boolean =>
     !!node && ts.isPropertyAccessExpression(node) && !node.questionDotToken &&
     ts.isIdentifier(node.expression) && node.expression.text === "THREE" && node.name.text === name;
+  const migrateVideoColorSpace = (node: ts.NewExpression) => {
+    const parent = node.parent;
+    const assigned = ts.isBinaryExpression(parent) && parent.right === node &&
+      parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(parent.left) &&
+      ts.isExpressionStatement(parent.parent);
+    const declared = ts.isVariableDeclaration(parent) && parent.initializer === node && ts.isIdentifier(parent.name) &&
+      ts.isVariableDeclarationList(parent.parent) && parent.parent.declarations.length === 1 &&
+      ts.isVariableStatement(parent.parent.parent);
+    if (!assigned && !declared) return;
+    const name = (ts.isBinaryExpression(parent) ? parent.left : parent.name) as ts.Identifier;
+    const statement = assigned ? parent.parent : parent.parent.parent;
+    const scope = statement.parent;
+    if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) return;
+    const next = scope.statements[scope.statements.indexOf(statement as ts.Statement) + 1];
+    if (!next || !ts.isExpressionStatement(next) || !ts.isBinaryExpression(next.expression)) return;
+    const { left, right, operatorToken } = next.expression;
+    if (operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isPropertyAccessExpression(left) ||
+        !ts.isIdentifier(left.expression) || left.expression.text !== name.text || left.name.text !== "colorSpace") return;
+    const colorSpace = isMember(right, "SRGBColorSpace") ? "srgb" :
+      isMember(right, "LinearSRGBColorSpace") || isMember(right, "NoColorSpace") ? "linear" : undefined;
+    if (colorSpace) edits.push({ node: right, replacement: JSON.stringify(colorSpace) });
+  };
   const visit = (node: ts.Node): void => {
+    if (ts.isNewExpression(node) && isMember(node.expression, "VideoTexture") &&
+        node.arguments?.length === 1 && !node.typeArguments) {
+      const [video] = node.arguments;
+      if (video && !ts.isSpreadElement(video)) {
+        edits.push({ node, replacement: `${texture}.video({ video: ${video.getText(file)}, colorSpace: "linear" })` });
+        migrateVideoColorSpace(node);
+        rows.push({
+          construct: "VideoTexture",
+          line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+          mapping: "approximate",
+          note: "Uses texture.video to upload decoded frames. Port custom sampler settings separately.",
+        });
+        return;
+      }
+    }
     if (ts.isNewExpression(node) && isMember(node.expression, "CanvasTexture") &&
         node.arguments?.length === 1 && !node.typeArguments) {
       const [canvas] = node.arguments;
