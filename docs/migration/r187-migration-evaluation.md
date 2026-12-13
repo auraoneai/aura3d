@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `5bb6330e049f3cb52a39a6ebcc0e72af2fda3052` (batch 7).
+Measured Aura3D commit: `88edb931f997c4cc6fb0526f59cda12cd5138c0c` (batch 8).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -52,7 +52,7 @@ Measured Aura3D commit: `5bb6330e049f3cb52a39a6ebcc0e72af2fda3052` (batch 7).
 | --- | ---: | ---: | ---: | ---: |
 | Existing M1 counter | 37 | 176 (+76) | 40 (+20) | 0 |
 | Expanded mapping table (including generated rows) | 37 | 180 (+80) | 40 (+20) | 0 |
-| Occurrences in the 100 port reports | 175 | 2,013 (+1,913) | 274 (+254) | 0 |
+| Occurrences in the 100 port reports | 175 | 2,017 (+1,917) | 272 (+252) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -144,7 +144,16 @@ moves one row from none to approximate; bundle and run totals are unchanged.
 
 ### Batch 7: live red-channel data textures
 
+Evaluated `5bb6330e049f3cb52a39a6ebcc0e72af2fda3052`.
+
 `webgl_materials_toon`, `webaudio_visualizer` and `webgpu_compute_audio`
 now emit native R8 texture handles for unsigned-byte `DataTexture` calls with
 `RedFormat`. The byte array stays live for `needsUpdate`. These are three
 fewer unmatched occurrences; M1 table, bundle and run totals did not change.
+
+### Batch 8: box-grid line geometry
+
+Both `webxr_vr_teleport` and `webxr_xr_cubes` replace their box-grid import
+and translated line geometry with native `boxLineGeometry` and
+`geometry.custom`. They still import their respective XR button and the
+controller model factory. M1 table, bundle and run totals did not change.
