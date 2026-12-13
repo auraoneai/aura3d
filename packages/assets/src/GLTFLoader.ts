@@ -1045,7 +1045,7 @@ export class GLTFLoader implements AssetLoader<GLTFAsset> {
     const effectiveRequest: AssetLoadRequest = { ...request, ...requestOptions, signal };
     if (signal?.aborted) throw signal.reason ?? new DOMException("Asset load aborted", "AbortError");
     const documentUrl = resolveAbsoluteDocumentUrl(request.url);
-    const baseUrl = request.url.startsWith("data:") ? "" : new URL(".", documentUrl).toString();
+    const baseUrl = /^(?:blob|data):/i.test(documentUrl) ? "" : new URL(".", documentUrl).toString();
     const dependencyContext = new LoadContext({ ...requestOptions, documentUrl, baseUrl, signal });
     const document = await loadDocument(effectiveRequest);
     let json = document.json;

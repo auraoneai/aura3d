@@ -341,6 +341,19 @@ describe("WebGL P3 encoded display tails", () => {
     } finally { f.device.dispose(); }
   });
 
+  it.each([["off", false], ["off", true], ["fxaa", false], ["fxaa", true]] as const)(
+    "honors sRGB final dither with %s AA and dither=%s", (antiAliasing, enabled) => {
+      const f = fixture();
+      try {
+        f.run({ outputColorSpace: "srgb", antiAliasing, filmGrain: { intensity: 0 }, dither: enabled }, 1);
+        const final = finalDraw(f.state.draws);
+        expect(final?.source).toContain("if (u_ditherEnabled != 0) disp += triangularDither(");
+        expect(final?.source.includes("ApplyFXAA")).toBe(antiAliasing === "fxaa");
+        expect(final?.uniforms.get("u_ditherEnabled")).toBe(enabled ? 1 : 0);
+      } finally { f.device.dispose(); }
+    }
+  );
+
   it("invalidates afterimage history across P3 and sRGB while retaining it within each gamut", () => {
     const f = fixture();
     try {

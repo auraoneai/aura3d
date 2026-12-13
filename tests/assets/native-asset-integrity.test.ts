@@ -91,6 +91,21 @@ describe("admitted asset integrity", () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
+  it("loads an explicit-format GLB object URL through the production asset pipeline (R187-557)", async () => {
+    const url = URL.createObjectURL(new Blob([makeGlb().slice().buffer], { type: "model/gltf-binary" }));
+    try {
+      const loaded = await loadProductionGLTFRenderPipeline({ url, assetId: "blob-preview", request: { format: "glb" } });
+      try {
+        expect(loaded.asset.meshes[0]?.name).toBe("binary");
+        expect(loaded.asset.meshes[0]?.positions).toHaveLength(3);
+      } finally {
+        loaded.dispose();
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  });
+
   it("verifies admitted document and external resource bytes before exposing render resources", async () => {
     installCrypto();
     const source = doc("trusted", true, true);

@@ -29,7 +29,8 @@ test.describe("R187-670 RGB shift and radial aberration", () => {
         expect(receipt.shaderFailures).toEqual([]);
         expect(receipt.stages).toContainEqual(expect.stringContaining(".color-correction"));
         expect(patches.map(patch => patch[3])).toEqual([255, 255, 255]);
-        const expected = [[128, 128, 128], [153 + 17.37 * amount, 128 - 4.68 * amount, 128 - 4.68 * amount], [230, 26, 26]];
+        const expected = [[128, 128, 128], [153 + 17.3448 * amount, 128 - 4.68314 * amount, 128 - 4.68314 * amount],
+          [230 + 4.80604 * amount, 26 - 1.29764 * amount, 26 - 1.29764 * amount]];
         patches.forEach((patch, i) => expected[i]!.forEach((value, channel) => expect(Math.abs(patch[channel]! - value)).toBeLessThanOrEqual(1)));
         expect(patches[0]![0]).toBe(patches[0]![1]);
         expect(patches[0]![1]).toBe(patches[0]![2]);

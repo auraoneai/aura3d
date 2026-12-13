@@ -51,6 +51,7 @@ uniform float u_grainIntensity;
 uniform float u_grainSize;
 uniform float u_grainLuminanceResponse;
 uniform float u_rcasSharpness;    // 0 disables; FSR1 limit 0.25
+uniform int u_ditherEnabled;
 uniform int u_outputAlphaMode;    // 0 straight, 1 opaque, 2 premultiplied
 in vec2 v_uv;
 out vec4 outColor;
@@ -64,7 +65,7 @@ void main() {
     ? rcas(u_source, v_uv, u_texelSize, u_rcasSharpness)
     : source.rgb;
   disp += filmGrain(gl_FragCoord.xy, u_frame, u_grainIntensity, u_grainSize, u_grainLuminanceResponse, luma709(disp));
-  disp += triangularDither(gl_FragCoord.xy, u_frame);
+  if (u_ditherEnabled != 0) disp += triangularDither(gl_FragCoord.xy, u_frame);
   vec4 result = vec4(clamp(disp, 0.0, 1.0), source.a);
   if (u_outputAlphaMode == 1) result.a = 1.0;
   if (u_outputAlphaMode == 2) result.rgb *= result.a;
@@ -120,6 +121,7 @@ uniform float u_grainLuminanceResponse;
 uniform float u_vignetteIntensity;
 uniform float u_vignetteSmoothness;
 uniform float u_vignetteRoundness;
+uniform int u_ditherEnabled;
 uniform int u_outputAlphaMode;
 uniform vec3 u_vignetteColor;
 uniform vec2 u_resolution;
@@ -157,7 +159,7 @@ void main() {
   vec4 color = ApplyFXAA(u_source, u_texelSize, uv);
   vec3 disp = color.rgb;
   disp += filmGrain(gl_FragCoord.xy, u_frame, u_grainIntensity, u_grainSize, u_grainLuminanceResponse, luma709(disp));
-  disp += triangularDither(gl_FragCoord.xy, u_frame);
+  if (u_ditherEnabled != 0) disp += triangularDither(gl_FragCoord.xy, u_frame);
   vec4 result = vec4(clamp(disp, 0.0, 1.0), color.a);
   if (u_outputAlphaMode == 1) result.a = 1.0;
   if (u_outputAlphaMode == 2) result.rgb *= result.a;

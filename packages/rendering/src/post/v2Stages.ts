@@ -2304,6 +2304,7 @@ export function runV2LdrTail(
     bindLut(gl, prog);
     gl.uniform1i(gl.getUniformLocation(prog, "u_source"), 0);
     gl.uniform1i(gl.getUniformLocation(prog, "u_outputAlphaMode"), outputAlphaMode);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_ditherEnabled"), pipeline.dither ? 1 : 0);
     gl.uniform2f(gl.getUniformLocation(prog, "u_texelSize"), 1 / w, 1 / h);
     gl.uniform2f(gl.getUniformLocation(prog, "u_outputTexel"), 1 / w, 1 / h);
     gl.uniform1f(gl.getUniformLocation(prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
@@ -2526,7 +2527,7 @@ export function runV2LdrTail(
     gl.bindTexture(gl.TEXTURE_2D, asGlTarget(current).colorHandle);
     gl.uniform1i(gl.getUniformLocation(prog, "u_source"), 0);
     gl.uniform1i(gl.getUniformLocation(prog, "u_outputAlphaMode"), outputAlphaMode);
-    if (p3) gl.uniform1i(gl.getUniformLocation(prog, "u_ditherEnabled"), pipeline.dither ? 1 : 0);
+    gl.uniform1i(gl.getUniformLocation(prog, "u_ditherEnabled"), pipeline.dither ? 1 : 0);
     gl.uniform2f(gl.getUniformLocation(prog, "u_texelSize"), 1 / w, 1 / h);
     gl.uniform1f(gl.getUniformLocation(prog, "u_frame"), frameContext?.frameId ?? state.frameIndex);
     gl.uniform1f(gl.getUniformLocation(prog, "u_grainIntensity"), grain?.intensity ?? 0);
