@@ -13,7 +13,7 @@ import { Vector3 } from "../../../packages/math/src/Vector3";
 import { Ray } from "../../../packages/math/src/Ray";
 import { Capsule } from "../../../packages/math/src/Capsule";
 import { Triangle } from "../../../packages/math/src/Triangle";
-import { generateStreetAssets } from "../../../packages/addons/src/generators/EnvironmentGenerators";
+import { CityInstanceAllocator, createCityPrototypes, generateRollerCoaster, generateStreetAssets } from "../../../packages/addons/src/generators/EnvironmentGenerators";
 
 // R187-170-373 acceptance probes for Timer (R187-328), NURBSUtils (R187-271), SelectionHelper (R187-286)
 // and ShapePath fill rules (R187-350).
@@ -364,5 +364,95 @@ describe("R187-274 Octree scene-graph ingestion", () => {
     const cyclic: Node = { children: [] };
     cyclic.children.push(cyclic);
     expect(() => new Octree().fromGraph(cyclic)).toThrow(/cycle/);
+  });
+});
+
+describe("R187-282 RollerCoaster track kit", () => {
+  const terrain = (x: number, z: number): number => 0.6 * Math.sin(x * 0.15) + 0.4 * Math.cos(z * 0.2);
+  const points: readonly (readonly [number, number, number])[] = [[0, 6, 0], [24, 11, -4], [40, 5, 12], [30, 9, 34], [6, 4, 30], [-8, 8, 14]];
+
+  it("closes the loop within 1 mm, keeps gauge within 1% and lands supports on terrain within 1 cm", () => {
+    const coaster = generateRollerCoaster({ points, gauge: 1.2, steps: 400, terrainHeight: terrain });
+    const [left, right] = coaster.rails, steps = 400;
+    const at = (line: Float32Array, k: number) => [line[k * 3]!, line[k * 3 + 1]!, line[k * 3 + 2]!] as const;
+    const gap = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+    for (const line of [left, right]) {
+      expect(gap(at(line, 0), at(line, steps))).toBeLessThanOrEqual(0.001);
+      // No kink at the seam: the closing step matches its neighbours and keeps direction.
+      const before = gap(at(line, steps - 1), at(line, steps)), after = gap(at(line, 0), at(line, 1));
+      expect(Math.abs(before - after) / after).toBeLessThan(0.05);
+      const d0 = at(line, steps).map((v, i) => v - at(line, steps - 1)[i]!), d1 = at(line, 1).map((v, i) => v - at(line, 0)[i]!);
+      const cosine = (d0[0]! * d1[0]! + d0[1]! * d1[1]! + d0[2]! * d1[2]!) / (Math.hypot(...d0) * Math.hypot(...d1));
+      expect(cosine).toBeGreaterThan(Math.cos(3 * Math.PI / 180));
+    }
+    let worstGauge = 0;
+    for (let k = 0; k <= steps; k += 1) worstGauge = Math.max(worstGauge, Math.abs(gap(at(left, k), at(right, k)) - 1.2) / 1.2);
+    expect(worstGauge).toBeLessThanOrEqual(0.01);
+    // Every rail vertex lies one rail radius from the sampled centre line.
+    const railPart = coaster.parts.find((part) => part.materialSlot === "rail")!;
+    const railPositions = railPart.geometry.positions as Float32Array;
+    expect(railPositions.length / 3).toBe(2 * (steps + 1) * 9);
+    for (let v = 0; v < railPositions.length / 3; v += 97) {
+      const line = v < (steps + 1) * 9 ? left : right, k = Math.floor((v % ((steps + 1) * 9)) / 9);
+      expect(Math.abs(gap([railPositions[v * 3]!, railPositions[v * 3 + 1]!, railPositions[v * 3 + 2]!], at(line, k)) - 0.06)).toBeLessThan(1e-4);
+    }
+    // Rail faces wind outward from their centre line.
+    const indices = railPart.geometry.indices as Uint16Array | Uint32Array, normals = railPart.geometry.normals as Float32Array;
+    for (let i = 0; i < indices.length; i += 3 * 37) {
+      const [a, b, c] = [indices[i]!, indices[i + 1]!, indices[i + 2]!].map((n) => [railPositions[n * 3]!, railPositions[n * 3 + 1]!, railPositions[n * 3 + 2]!]);
+      const e1 = b!.map((x, j) => x - a![j]!), e2 = c!.map((x, j) => x - a![j]!);
+      const face = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
+      const n = indices[i]! * 3;
+      expect(face[0]! * normals[n]! + face[1]! * normals[n + 1]! + face[2]! * normals[n + 2]!).toBeGreaterThan(0);
+    }
+    expect(coaster.placements.length).toBeGreaterThan(10);
+    const supportPositions = coaster.parts.find((part) => part.materialSlot === "support")!.geometry.positions as Float32Array;
+    for (const support of coaster.placements) {
+      expect(Math.abs(support.position[1] - terrain(support.position[0], support.position[2]))).toBeLessThanOrEqual(0.01);
+      let lowest = Infinity;
+      for (let i = 0; i < supportPositions.length; i += 3) {
+        if (Math.hypot(supportPositions[i]! - support.position[0], supportPositions[i + 2]! - support.position[2]) <= 0.13) lowest = Math.min(lowest, supportPositions[i + 1]!);
+      }
+      expect(Math.abs(lowest - support.position[1])).toBeLessThanOrEqual(0.01);
+    }
+    expect(coaster.parts.map((part) => part.materialSlot)).toEqual(["rail", "tie", "support"]);
+    expect(() => generateRollerCoaster({ points: [[0, 0, 0], [0, 0, 0], [1, 0, 0]] })).toThrow(RangeError);
+  });
+});
+
+describe("R187-301 city prototypes and stable instance allocator", () => {
+  it("draws prototype x material batches per pass for 1000 mixed instances and keeps IDs across edits", () => {
+    const prototypes = createCityPrototypes();
+    expect(Object.values(prototypes).map((p) => p.parts.map((part) => part.materialSlot))).toEqual([["carBody", "glass", "tire"], ["clothing", "skin"], ["facade", "glass", "roof"]]);
+    for (const prototype of Object.values(prototypes)) {
+      let lowest = Infinity;
+      for (const part of prototype.parts) { const p = part.geometry.positions as Float32Array; for (let i = 1; i < p.length; i += 3) lowest = Math.min(lowest, p[i]!); }
+      expect(Math.abs(lowest)).toBeLessThanOrEqual(0.01);
+    }
+    const city = new CityInstanceAllocator(prototypes);
+    const kinds = ["car", "pedestrian", "skyscraper"] as const, ids: number[] = [];
+    for (let i = 0; i < 1000; i += 1) ids.push(city.add(kinds[i % 3]!, { position: [i % 40, 0, Math.floor(i / 40)], yaw: i * 0.01 }));
+    expect(city.size).toBe(1000);
+    expect(new Set(ids).size).toBe(1000);
+    expect(city.drawCount()).toBe(8);
+    expect(city.drawCount(2)).toBe(16);
+    const before = city.batches();
+    expect(before.reduce((sum, batch) => sum + (batch.materialSlot === before.find((b) => b.kind === batch.kind)!.materialSlot ? batch.ids.length : 0), 0)).toBe(1000);
+    // Remove every 10th instance, move 50 others, then add new ones: survivors keep their IDs and new IDs are fresh.
+    for (let i = 0; i < 1000; i += 10) expect(city.remove(ids[i]!)).toBe(true);
+    for (let i = 1; i < 500; i += 10) city.update(ids[i]!, { position: [100, 0, i], yaw: Math.PI });
+    const added = city.add("car", { position: [0, 0, -5] });
+    expect(ids.includes(added)).toBe(false);
+    expect(city.size).toBe(901);
+    for (let i = 0; i < 1000; i += 1) expect(city.get(ids[i]!)?.id).toBe(i % 10 === 0 ? undefined : ids[i]);
+    const moved = ids[11]!, carBatch = city.batches().find((b) => b.kind === kinds[11 % 3] && b.materialSlot === prototypes[kinds[11 % 3]!].parts[0]!.materialSlot)!;
+    const slot = carBatch.ids.indexOf(moved);
+    expect(Array.from(carBatch.matrices.subarray(slot * 16 + 12, slot * 16 + 15))).toEqual([100, 0, 11]);
+    expect(carBatch.matrices[slot * 16]).toBeCloseTo(-1, 6);
+    expect(city.drawCount()).toBe(8);
+    for (const id of [...ids, added]) if (city.get(id)?.kind === "pedestrian") city.remove(id);
+    expect(city.drawCount()).toBe(6);
+    expect(() => city.update(ids[0]!, { yaw: 1 })).toThrow(RangeError);
+    expect(() => city.add("tram" as never, { position: [0, 0, 0] })).toThrow(RangeError);
   });
 });

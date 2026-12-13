@@ -572,3 +572,264 @@ export function generateStreetAssets(options: StreetAssetGeneratorOptions): Gene
   }
   return writer.result();
 }
+
+export interface RollerCoasterOptions {
+  /** World-space control points of the track centre line, joined by a uniform Catmull-Rom spline. */
+  readonly points: readonly GeneratorVec3[];
+  /** Join the last point back to the first. Default true. */
+  readonly closed?: boolean;
+  /** Distance between the two rail centre lines. Default 1. */
+  readonly gauge?: number;
+  readonly railRadius?: number;
+  /** Arc-length samples along the track. Default 256. */
+  readonly steps?: number;
+  readonly radialSegments?: number;
+  readonly tieSpacing?: number;
+  readonly supportSpacing?: number;
+  readonly supportRadius?: number;
+  /** Ground height under the track; supports run from it to the track. Default 0. */
+  readonly terrainHeight?: (x: number, z: number) => number;
+  readonly budget?: GeneratorBudget;
+}
+
+export interface GeneratedRollerCoaster extends GeneratedEnvironment {
+  /** Rail centre lines as xyz triplets, `steps + 1` points each; a closed track ends where it starts. */
+  readonly rails: readonly [Float32Array, Float32Array];
+  /** Arc length of the centre line. */
+  readonly length: number;
+}
+
+function catmullRom(points: readonly GeneratorVec3[], closed: boolean, t: number): { readonly point: MutableVec3; readonly tangent: MutableVec3 } {
+  const n = points.length, segments = closed ? n : n - 1;
+  const i = Math.min(Math.floor(t), segments - 1), f = t - i;
+  const get = (k: number): GeneratorVec3 => points[closed ? ((k % n) + n) % n : Math.max(0, Math.min(n - 1, k))]!;
+  const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+  const point: MutableVec3 = [0, 0, 0], tangent: MutableVec3 = [0, 0, 0];
+  for (let axis = 0; axis < 3; axis += 1) {
+    const a = p0[axis]!, b = p1[axis]!, c = p2[axis]!, d = p3[axis]!;
+    const c1 = -a + c, c2 = 2 * a - 5 * b + 4 * c - d, c3 = -a + 3 * b - 3 * c + d;
+    point[axis] = 0.5 * (2 * b + c1 * f + c2 * f * f + c3 * f * f * f);
+    tangent[axis] = 0.5 * (c1 + 2 * c2 * f + 3 * c3 * f * f);
+  }
+  return { point, tangent };
+}
+
+/** An axis-aligned box in the (a, b, c) basis, wound outward. */
+function orientedBox(w: MeshWriter, center: GeneratorVec3, axes: readonly GeneratorVec3[], half: GeneratorVec3): void {
+  w.budget.claim(24, 12);
+  for (let face = 0; face < 6; face += 1) {
+    const axis = face >> 1, sign = face & 1 ? -1 : 1, normal = mul(axes[axis]!, sign);
+    const b = mul(axes[(axis + 1) % 3]!, half[(axis + 1) % 3]!), c = mul(axes[(axis + 2) % 3]!, half[(axis + 2) % 3]!);
+    const middle = add(center, mul(normal, half[axis]!));
+    const corners = [add(middle, mul(add(b, c), -1)), add(middle, add(b, mul(c, -1))), add(middle, add(b, c)), add(middle, add(mul(b, -1), c))];
+    const outward = dot(cross(b, c), normal) > 0, base = w.count;
+    corners.forEach((p, i) => w.vertex(p, normal, i === 1 || i === 2 ? 1 : 0, i >= 2 ? 1 : 0, IDENTITY));
+    if (outward) { w.triangle(base, base + 1, base + 2); w.triangle(base, base + 2, base + 3); }
+    else { w.triangle(base, base + 2, base + 1); w.triangle(base, base + 3, base + 2); }
+  }
+}
+
+/**
+ * Procedural roller coaster (three's `examples/jsm/misc/RollerCoaster.js` track, lift and support kit):
+ * two tubular rails at a constant gauge along an arc-length-sampled spline, cross ties, and vertical
+ * supports from the terrain to the track. Rails share the `rail` slot, ties `tie` and supports `support`.
+ *
+ * @example
+ * const coaster = generateRollerCoaster({
+ *   points: [[0, 4, 0], [20, 9, 0], [20, 3, 20], [0, 6, 20]],
+ *   terrainHeight: (x, z) => terrain.heightAt(x, z)
+ * });
+ */
+export function generateRollerCoaster(options: RollerCoasterOptions): GeneratedRollerCoaster {
+  const closed = options.closed ?? true;
+  if (!Array.isArray(options.points) || options.points.length < (closed ? 3 : 2) || options.points.length > 4096) throw new RangeError(`points must contain ${closed ? 3 : 2} to 4096 coordinates.`);
+  const points = options.points.map((p, i) => point3(p, `points[${i}]`));
+  points.forEach((p, i) => {
+    if (!closed && i === points.length - 1) return;
+    const q = points[(i + 1) % points.length]!;
+    if (Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 1e-6) throw new RangeError("Consecutive roller coaster points must be distinct.");
+  });
+  const gauge = numberIn(options.gauge ?? 1, "gauge", 0.05, 100), railRadius = numberIn(options.railRadius ?? 0.06, "railRadius", 0.001, gauge / 2);
+  const steps = integerIn(options.steps ?? 256, "steps", 8, 20_000), radial = integerIn(options.radialSegments ?? 8, "radialSegments", 3, 64);
+  const tieSpacing = numberIn(options.tieSpacing ?? 1.5, "tieSpacing", 0.1, 1_000), supportSpacing = numberIn(options.supportSpacing ?? 6, "supportSpacing", 0.5, 10_000);
+  const supportRadius = numberIn(options.supportRadius ?? 0.12, "supportRadius", 0.01, 10), terrain = options.terrainHeight ?? (() => 0);
+  const budget = new ResourceBudget(options.budget), writer = new EnvironmentWriter(budget);
+  const spans = closed ? points.length : points.length - 1, dense = steps * 8;
+  const cumulative = new Float64Array(dense + 1);
+  let previous = catmullRom(points, closed, 0).point;
+  for (let j = 1; j <= dense; j += 1) {
+    const current = catmullRom(points, closed, j / dense * spans).point;
+    cumulative[j] = cumulative[j - 1]! + Math.hypot(current[0] - previous[0], current[1] - previous[1], current[2] - previous[2]);
+    previous = current;
+  }
+  const length = cumulative[dense]!;
+  const centres: MutableVec3[] = [], frames: { readonly t: MutableVec3; readonly l: MutableVec3; readonly u: MutableVec3 }[] = [];
+  let lastLateral: MutableVec3 = [1, 0, 0];
+  for (let k = 0, j = 0; k <= steps; k += 1) {
+    const target = k / steps * length;
+    while (j < dense - 1 && cumulative[j + 1]! < target) j += 1;
+    const span = cumulative[j + 1]! - cumulative[j]!, f = span > 0 ? Math.min(1, Math.max(0, (target - cumulative[j]!) / span)) : 0;
+    const sample = catmullRom(points, closed, (j + f) / dense * spans), t = unit(sample.tangent);
+    const side = cross(t, [0, 1, 0]);
+    const l = Math.hypot(...side) > 1e-6 ? unit(side) : lastLateral;
+    lastLateral = l;
+    centres.push(sample.point); frames.push({ t, l, u: cross(l, t) });
+  }
+  if (closed) { centres[steps] = centres[0]!; frames[steps] = frames[0]!; }
+  const rails: [Float32Array, Float32Array] = [new Float32Array((steps + 1) * 3), new Float32Array((steps + 1) * 3)];
+  const rail = writer.part("rail");
+  rails.forEach((line, side) => {
+    budget.claim((steps + 1) * (radial + 1), steps * radial * 2);
+    const base = rail.count, offset = (side === 0 ? -0.5 : 0.5) * gauge;
+    for (let k = 0; k <= steps; k += 1) {
+      const centre = add(centres[k]!, mul(frames[k]!.l, offset));
+      line.set(centre, k * 3);
+      for (let j = 0; j <= radial; j += 1) {
+        const theta = j / radial * TAU, direction = add(mul(frames[k]!.l, Math.cos(theta)), mul(frames[k]!.u, Math.sin(theta)));
+        rail.vertex(add(centre, mul(direction, railRadius)), direction, j / radial, k / steps * length, IDENTITY);
+      }
+    }
+    for (let k = 0; k < steps; k += 1) for (let j = 0; j < radial; j += 1) {
+      const a = base + k * (radial + 1) + j, b = a + 1, c = a + radial + 1, d = c + 1;
+      rail.triangle(a, c, b); rail.triangle(b, c, d);
+    }
+  });
+  const sampleAt = (distance: number): number => Math.min(steps, Math.round(distance / length * steps));
+  const ties = Math.max(1, Math.floor(length / tieSpacing)), tie = writer.part("tie");
+  for (let i = 0; i < ties; i += 1) {
+    const k = sampleAt((i + 0.5) * tieSpacing), frame = frames[k]!;
+    orientedBox(tie, add(centres[k]!, mul(frame.u, -(railRadius + 0.05))), [frame.l, frame.u, frame.t], [gauge / 2 + 0.2, 0.05, 0.1]);
+  }
+  const supports = Math.max(1, Math.floor(length / supportSpacing)), support = writer.part("support");
+  budget.instances(supports);
+  for (let i = 0; i < supports; i += 1) {
+    const centre = centres[sampleAt((i + 0.5) * supportSpacing)]!;
+    const ground = numberIn(terrain(centre[0], centre[2]), "terrainHeight", -LIMIT_DIMENSION, LIMIT_DIMENSION), top = centre[1] - railRadius - 0.12;
+    if (top - ground < 0.3) continue;
+    branch(support, [centre[0], ground, centre[2]], [centre[0], top, centre[2]], supportRadius, supportRadius * 0.8, 8, IDENTITY);
+    writer.placements.push({ position: [centre[0], ground, centre[2]], yaw: 0, scale: 1, kind: "support", id: `support-${i}` });
+  }
+  return Object.assign(writer.result(), { rails: rails as readonly [Float32Array, Float32Array], length });
+}
+
+export type CityPrototypeKind = "car" | "pedestrian" | "skyscraper";
+const CITY_PROTOTYPE_KINDS: readonly CityPrototypeKind[] = ["car", "pedestrian", "skyscraper"];
+
+/** One reusable city object in local space, standing on the origin and facing +Z. */
+export interface CityPrototype {
+  readonly kind: CityPrototypeKind;
+  readonly parts: readonly GeneratedMesh[];
+}
+
+/**
+ * Car, person and skyscraper prototypes (three's `examples/jsm/misc/city` Car, Person and Skyscraper) with
+ * one part per material slot, for instancing through {@link CityInstanceAllocator}.
+ */
+export function createCityPrototypes(): Readonly<Record<CityPrototypeKind, CityPrototype>> {
+  const build = (kind: CityPrototypeKind, emit: (writer: EnvironmentWriter) => void): CityPrototype => {
+    const writer = new EnvironmentWriter(new ResourceBudget());
+    emit(writer);
+    return Object.freeze({ kind, parts: writer.result().parts });
+  };
+  return Object.freeze({
+    car: build("car", (w) => {
+      box(w.part("carBody"), [0, 0.55, 0], [1.8, 0.6, 4.2], IDENTITY);
+      box(w.part("glass"), [0, 1.12, -0.2], [1.6, 0.55, 2.2], IDENTITY);
+      for (const [x, z] of [[-0.8, 1.35], [0.8, 1.35], [-0.8, -1.35], [0.8, -1.35]] as const) {
+        branch(w.part("tire"), [x - 0.12, 0.35, z], [x + 0.12, 0.35, z], 0.35, 0.35, 12, IDENTITY);
+      }
+    }),
+    pedestrian: build("pedestrian", (w) => {
+      branch(w.part("clothing"), [0, 0, 0], [0, 1.45, 0], 0.18, 0.22, 10, IDENTITY);
+      foliage(w.part("skin"), [0, 1.62, 0], [0.12, 0.14, 0.12], IDENTITY);
+    }),
+    skyscraper: build("skyscraper", (w) => {
+      box(w.part("facade"), [0, 20, 0], [12, 40, 12], IDENTITY);
+      for (let floor = 1; floor < 10; floor += 1) box(w.part("glass"), [0, floor * 4, 0], [12.1, 1.6, 12.1], IDENTITY);
+      box(w.part("roof"), [0, 40.4, 0], [8, 0.8, 8], IDENTITY);
+    })
+  });
+}
+
+export interface CityInstance {
+  readonly id: number;
+  readonly kind: CityPrototypeKind;
+  readonly position: GeneratorVec3;
+  readonly yaw: number;
+  readonly scale: number;
+}
+
+/** One draw: a prototype part instanced over every live instance of that prototype, in ascending ID order. */
+export interface CityInstanceBatch {
+  readonly kind: CityPrototypeKind;
+  readonly materialSlot: string;
+  readonly geometry: AuraCustomGeometrySpec;
+  readonly ids: Uint32Array;
+  /** Column-major 4x4 world matrices, 16 floats per instance. */
+  readonly matrices: Float32Array;
+}
+
+/**
+ * Allocates city instances with stable numeric IDs that are never reused, and groups them into one batch
+ * per prototype material slot. A render pass therefore issues `batches().length` draws however many
+ * instances exist; editing or removing an instance never changes another instance's ID.
+ *
+ * @example
+ * const city = new CityInstanceAllocator();
+ * const car = city.add("car", { position: [4, 0, 10], yaw: Math.PI / 2 });
+ * city.update(car, { position: [6, 0, 10] });
+ * const draws = city.batches(); // one { geometry, matrices, ids } per prototype material slot
+ */
+export class CityInstanceAllocator {
+  private readonly instances = new Map<number, CityInstance>();
+  private nextId = 1;
+
+  constructor(
+    readonly prototypes: Readonly<Record<CityPrototypeKind, CityPrototype>> = createCityPrototypes(),
+    readonly maxInstances = LIMIT_INSTANCES
+  ) {
+    integerIn(maxInstances, "maxInstances", 0, LIMIT_INSTANCES);
+  }
+
+  get size(): number { return this.instances.size; }
+
+  add(kind: CityPrototypeKind, placement: { readonly position: GeneratorVec3; readonly yaw?: number; readonly scale?: number }): number {
+    if (!CITY_PROTOTYPE_KINDS.includes(kind)) throw new RangeError(`Unknown city prototype "${String(kind)}".`);
+    if (this.instances.size >= this.maxInstances) throw new RangeError(`City instance budget exceeded (${this.maxInstances}).`);
+    const id = this.nextId++;
+    this.instances.set(id, this.validated(id, kind, placement.position, placement.yaw ?? 0, placement.scale ?? 1));
+    return id;
+  }
+
+  update(id: number, patch: { readonly position?: GeneratorVec3; readonly yaw?: number; readonly scale?: number }): void {
+    const current = this.instances.get(id);
+    if (!current) throw new RangeError(`Unknown city instance ${id}.`);
+    this.instances.set(id, this.validated(id, current.kind, patch.position ?? current.position, patch.yaw ?? current.yaw, patch.scale ?? current.scale));
+  }
+
+  remove(id: number): boolean { return this.instances.delete(id); }
+
+  get(id: number): CityInstance | undefined { return this.instances.get(id); }
+
+  batches(): CityInstanceBatch[] {
+    const out: CityInstanceBatch[] = [];
+    for (const kind of CITY_PROTOTYPE_KINDS) {
+      const live = [...this.instances.values()].filter((instance) => instance.kind === kind).sort((a, b) => a.id - b.id);
+      if (live.length === 0) continue;
+      const ids = Uint32Array.from(live, (instance) => instance.id), matrices = new Float32Array(live.length * 16);
+      live.forEach((instance, i) => {
+        const c = Math.cos(instance.yaw) * instance.scale, s = Math.sin(instance.yaw) * instance.scale, [x, y, z] = instance.position;
+        matrices.set([c, 0, -s, 0, 0, instance.scale, 0, 0, s, 0, c, 0, x, y, z, 1], i * 16);
+      });
+      for (const part of this.prototypes[kind].parts) out.push({ kind, materialSlot: part.materialSlot, geometry: part.geometry, ids, matrices });
+    }
+    return out;
+  }
+
+  /** Draw calls for `passes` render passes: one per live prototype material slot per pass. */
+  drawCount(passes = 1): number { return this.batches().length * integerIn(passes, "passes", 0, 64); }
+
+  private validated(id: number, kind: CityPrototypeKind, position: GeneratorVec3, yaw: number, scale: number): CityInstance {
+    return Object.freeze({ id, kind, position: point3(position, "position"), yaw: numberIn(yaw, "yaw", -1e6, 1e6), scale: numberIn(scale, "scale", 1e-4, 1e4) });
+  }
+}
