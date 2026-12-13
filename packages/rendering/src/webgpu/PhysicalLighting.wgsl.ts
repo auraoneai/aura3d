@@ -122,7 +122,7 @@ fn a3dPhysicalIndirect(
   return result;
 }
 fn a3dPhysicalDistanceFalloff(distance: f32, range: f32, decay: f32) -> f32 {
-  let d = max(distance, 0.0);
+  let d = max(distance, 0.0001);
   var window = 1.0;
   if (range > 0.0) {
     let ratio = d / range;
@@ -130,8 +130,8 @@ fn a3dPhysicalDistanceFalloff(distance: f32, range: f32, decay: f32) -> f32 {
     let remaining = clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
     window = remaining * remaining;
   }
-  var power = 1.0;
-  if (decay > 0.0) { power = pow(d, decay); }
+  var power = d * d;
+  if (decay != 2.0) { power = pow(d, decay); }
   return window / max(power, 0.01);
 }
 `;

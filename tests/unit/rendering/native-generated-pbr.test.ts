@@ -383,6 +383,8 @@ describe("generated native PBR program contract", () => {
     expect(program.resources.map(({ uniform }) => uniform)).toEqual(["u_baseColorMap", "u_dfgLut"]);
     expect(program.fragment).toContain("slot < 3u");
     expect(program.fragment).toContain("let spot = material.lights[index * 6u + 3u]");
+    expect(program.fragment).toContain("let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);");
+    expect(program.fragment).toContain("a3dPhysicalDistanceFalloff(distanceToLight, positionRange.w, decay)");
     expect(program.fragment).toContain("attenuation *= smoothstep(outer, inner, cone)");
     expect(program.fragment).toContain("a3dPhysicalDirect(n, view, light.direction, light.radiance, pbr, viewDfg, lightDfg)");
     expect(program.fragment).toContain("generatedSheenDirect(n, view, light.direction");
@@ -415,6 +417,7 @@ describe("generated native PBR program contract", () => {
     expect(program.fragment).toContain("floor(clusterPixel / 64.0)");
     expect(program.fragment).toContain("textureLoad(u_clusterLightIndicesTexture, vec2i(i32(slot), cluster), 0).r");
     expect(program.fragment).toContain("textureLoad(u_clusterLightDataTexture, vec2i(4, i32(index)), 0)");
+    expect(program.fragment).toContain("let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);");
     expect(program.fragment).not.toContain("material.lights[index * 6u");
     expect(program.fragment).toContain("f32(index) == material.contactShadow.w");
     expect(program.fragment).toContain("generatedForwardShadow(input.worldPosition, n, light.direction)");

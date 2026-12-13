@@ -14218,7 +14218,10 @@ fn shadePbr(normalInput: vec3<f32>, tangentFrame: vec4<f32>, uv: vec2<f32>, worl
         clusteredDirection = select(clusteredDirection, toLight / max(distanceToLight, 0.0001), distanceToLight > 0.0001);
         // range <= 0 means infinite (physical descriptors, PRD-02 §6.3).
         let rangeFalloff = select(clamp(1.0 - pow(distanceToLight / max(positionRange.w, 0.0001), 4.0), 0.0, 1.0), 1.0, positionRange.w <= 0.0);
-        attenuation = rangeFalloff * rangeFalloff / max(distanceToLight * distanceToLight, 1.0);
+        let decay = select(textureLoad(u_clusterLightData, vec2<i32>(4, lightIndex), 0).x, 2.0, directionKind.w > 2.5);
+        var distancePower = distanceToLight * distanceToLight;
+        if (decay != 2.0) { distancePower = pow(max(distanceToLight, 0.0001), decay); }
+        attenuation = rangeFalloff * rangeFalloff / max(distancePower, 1.0);
       }
       let clusteredNdotL = max(dot(normal, clusteredDirection), 0.0);
       clusteredDirect = clusteredDirect + baseColor * colorIntensity.rgb * colorIntensity.a * attenuation * clusteredNdotL;

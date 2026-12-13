@@ -1253,6 +1253,29 @@ describe("PBR material and direct light contracts", () => {
     ]);
   });
 
+  it("preserves point and spot decay in uniform and clustered packets", () => {
+    const scene = new Scene();
+    const point = scene.createLight("point", "point") as PointLight;
+    const spot = scene.createLight("spot", "spot") as SpotLight;
+    const fallback = scene.createLight("point", "default");
+    point.decay = 0;
+    spot.decay = 1.5;
+    scene.root.addChild(point);
+    scene.root.addChild(spot);
+    scene.root.addChild(fallback);
+    const collected = new LightCollector().collect(scene);
+    const direct = LightUniforms.pack(collected).data;
+    const clustered = createClusteredForwardLighting(collected, 64, 64);
+    try {
+      const tiled = clustered.lightData.texture!.textureLevels[0]!.data as Float32Array;
+      const decaySlot = (index: number) => index * LightUniforms.floatsPerLight + 16;
+      expect([0, 1, 2].map(index => direct[decaySlot(index)])).toEqual([0, 1.5, 2]);
+      expect([0, 1, 2].map(index => tiled[decaySlot(index)])).toEqual([0, 1.5, 2]);
+    } finally {
+      clustered.dispose();
+    }
+  });
+
   it("collects rectangular emitters with finite dimensions and orientation data", () => {
     const scene = new Scene();
     const panel = scene.createLight("rect-area", "key-panel") as RectAreaLight;

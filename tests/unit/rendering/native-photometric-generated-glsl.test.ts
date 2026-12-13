@@ -44,7 +44,9 @@ describe("generated photometric forward GLSL", () => {
     expect(punctual).toContain("if (profileOffsets.w > 0.0)");
     expect(punctual).toMatch(/colorIntensity\.a\s*=\s*a3dPhotometricCandela\(/);
     expect(punctual).toContain("profileMeta.zw, worldPos - positionRange.xyz, directionKind.xyz");
-    expect(punctual).toContain("a3dGetDistanceAttenuation(distanceToLight, positionRange.w, 2.0)");
+    expect(punctual).toContain("float decay = kind > 2.5 ? 2.0 : u_lightData[baseIndex + 4].x;");
+    expect(punctual).toMatch(/if \(profileOffsets\.w > 0\.0\) \{\s*decay = 2\.0;/);
+    expect(punctual).toContain("a3dGetDistanceAttenuation(distanceToLight, positionRange.w, decay)");
     expect(punctual).toContain("attenuation *= smoothstep(outer, inner, cone)");
     expect(punctual).toContain("return colorIntensity.rgb * colorIntensity.a * attenuation;");
     const main = fragment.slice(fragment.indexOf("void main()"));

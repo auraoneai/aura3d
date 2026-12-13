@@ -1589,7 +1589,9 @@ vec3 auraGraphDirect(vec3 n, vec3 v, vec3 base, float rough, float metal, vec3 w
       l = distanceToLight > 0.0001 ? delta / distanceToLight : l;
       float ratio = distanceToLight / max(p.w, 0.0001);
       float range = p.w <= 0.0 ? 1.0 : clamp(1.0 - ratio * ratio * ratio * ratio, 0.0, 1.0);
-      attenuation = range * range / max(distanceToLight * distanceToLight, 1.0);
+      float decay = right.x;
+      float distancePower = decay == 2.0 ? distanceToLight * distanceToLight : pow(max(distanceToLight, 0.0001), decay);
+      attenuation = range * range / max(distancePower, 1.0);
     }
     if (d.w > 1.5) {
       vec3 fromLight = world - p.xyz;
@@ -1872,7 +1874,9 @@ fn auraGraphDirect(n: vec3<f32>, v: vec3<f32>, base: vec3<f32>, rough: f32, meta
       if (distanceToLight > 0.0001) { l = delta / distanceToLight; }
       let ratio = distanceToLight / max(p.w, 0.0001);
       let range = select(clamp(1.0 - ratio * ratio * ratio * ratio, 0.0, 1.0), 1.0, p.w <= 0.0);
-      attenuation = range * range / max(distanceToLight * distanceToLight, 1.0);
+      var distancePower = distanceToLight * distanceToLight;
+      if (right.x != 2.0) { distancePower = pow(max(distanceToLight, 0.0001), right.x); }
+      attenuation = range * range / max(distancePower, 1.0);
     }
     if (d.w > 1.5) {
       let fromLight = world - p.xyz;

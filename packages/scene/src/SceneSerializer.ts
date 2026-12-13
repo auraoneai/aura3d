@@ -104,6 +104,7 @@ export interface SerializedSceneNode {
     intensity: number;
     castsShadow: boolean;
     range?: number;
+    decay?: number;
     angle?: number;
     penumbra?: number;
     width?: number;
@@ -912,6 +913,7 @@ function deserializeNode(data: SerializedSceneNode, context: DeserializationCont
     node.castsShadow = data.light!.castsShadow;
   }
   if (data.light?.range !== undefined && (node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight)) node.range = data.light.range;
+  if (data.light?.decay !== undefined && (node instanceof PointLight || node instanceof SpotLight)) node.decay = data.light.decay;
   if (data.light?.angle !== undefined && node instanceof SpotLight) node.angle = data.light.angle;
   if (data.light?.penumbra !== undefined && node instanceof SpotLight) node.penumbra = data.light.penumbra;
   if (data.light?.width !== undefined && node instanceof RectAreaLight) node.width = data.light.width;
@@ -1010,6 +1012,7 @@ function assertKnownNodeProperties(node: SceneNode): void {
     for (const name of ["kind", "color", "castsShadow", "currentIntensity"]) allowed.add(name);
   }
   if (node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight) allowed.add("currentRange");
+  if (node instanceof PointLight || node instanceof SpotLight) allowed.add("currentDecay");
   if (node instanceof SpotLight) {
     allowed.add("currentAngle");
     allowed.add("currentPenumbra");
@@ -1602,6 +1605,7 @@ function serializeLight(node: SceneNode): SerializedSceneNode["light"] {
       intensity: node.intensity,
       castsShadow: node.castsShadow,
       ...(node instanceof PointLight || node instanceof SpotLight || node instanceof RectAreaLight ? { range: node.range } : {}),
+      ...((node instanceof PointLight || node instanceof SpotLight) && node.decay !== 2 ? { decay: node.decay } : {}),
       ...(node instanceof SpotLight ? { angle: node.angle, penumbra: node.penumbra } : {}),
       ...(node instanceof RectAreaLight ? { width: node.width, height: node.height, ...(node.twoSided ? { twoSided: true } : {}) } : {})
     };

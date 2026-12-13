@@ -590,18 +590,14 @@ fn generatedSheenDirect(n: vec3f, v: vec3f, l: vec3f, color: vec3f, roughness: f
 }`;
 
 const DIRECT_LIGHT_WGSL = `struct GeneratedDirectLight { direction: vec3f, radiance: vec3f, };
-fn generatedDirectLight(colorIntensity: vec4f, positionRange: vec4f, directionKind: vec4f, spot: vec4f, twoSided: bool, world: vec3f) -> GeneratedDirectLight {
+fn generatedDirectLight(colorIntensity: vec4f, positionRange: vec4f, directionKind: vec4f, spot: vec4f, decay: f32, twoSided: bool, world: vec3f) -> GeneratedDirectLight {
   var light: GeneratedDirectLight;
   if (directionKind.w < 0.5) {
     light.direction = -directionKind.xyz; light.radiance = colorIntensity.rgb * colorIntensity.a; return light;
   }
   let offset = positionRange.xyz - world; let distanceToLight = max(length(offset), 0.0001);
   light.direction = offset / distanceToLight;
-  var attenuation = 1.0 / max(distanceToLight * distanceToLight, 0.01);
-  if (positionRange.w > 0.0) {
-    let window = clamp(1.0 - pow(distanceToLight / positionRange.w, 4.0), 0.0, 1.0);
-    attenuation *= window * window;
-  }
+  var attenuation = a3dPhysicalDistanceFalloff(distanceToLight, positionRange.w, decay);
   if (directionKind.w > 1.5) {
     let facing = dot(normalize(directionKind.xyz), normalize(world - positionRange.xyz));
     let cone = select(facing, abs(facing), twoSided);
@@ -1448,24 +1444,26 @@ ${logDepth && !writesDepthCoverage ? "struct GeneratedLogDepthOutput { @location
     let positionRange = textureLoad(u_clusterLightDataTexture, vec2i(1, i32(index)), 0);
     let directionKind = textureLoad(u_clusterLightDataTexture, vec2i(2, i32(index)), 0);
     let spot = textureLoad(u_clusterLightDataTexture, vec2i(3, i32(index)), 0);
-    ${f.shadows.localShadows || f.lights.rect ? "let areaRight = textureLoad(u_clusterLightDataTexture, vec2i(4, i32(index)), 0);" : ""}
+    let areaRight = textureLoad(u_clusterLightDataTexture, vec2i(4, i32(index)), 0);
     let areaUp = textureLoad(u_clusterLightDataTexture, vec2i(5, i32(index)), 0);` : `if (f32(slot) >= material.direct.x) { break; }
     let index = slot; let colorIntensity = material.lights[index * 6u]; let positionRange = material.lights[index * 6u + 1u];
     let directionKind = material.lights[index * 6u + 2u]; let spot = material.lights[index * 6u + 3u];
-    ${f.shadows.localShadows || f.lights.rect ? "let areaRight = material.lights[index * 6u + 4u];" : ""}
+    let areaRight = material.lights[index * 6u + 4u];
     let areaUp = material.lights[index * 6u + 5u];`}
-    ${photometricProfile ? `var effectiveColorIntensity = colorIntensity;
+    ${photometricProfile ? `var decay = select(areaRight.x, 2.0, directionKind.w > 2.5);
+    var effectiveColorIntensity = colorIntensity;
     let photoOffsets = material.photometricOffsets[index];
     let photoMeta = material.photometricMeta[index];
     if (photoOffsets.w > 0.0) {
+      decay = 2.0;
       effectiveColorIntensity.a = a3dPhotometricCandela(u_a3dPhotometricAtlasTexture, vec4i(photoOffsets), vec2i(photoMeta.xy),
         photoMeta.zw, input.worldPosition - positionRange.xyz, directionKind.xyz);
-    }` : ""}
+    }` : "let decay = select(areaRight.x, 2.0, directionKind.w > 2.5);"}
     ${f.lights.rect ? `let sampleCount = select(1u, 4u, directionKind.w > 2.5);
     for (var sampleIndex = 0u; sampleIndex < sampleCount; sampleIndex += 1u) {
     var light: GeneratedDirectLight;
     if (directionKind.w > 2.5) { light = generatedRectLight(colorIntensity, positionRange, directionKind, spot, areaRight, areaUp, sampleIndex, input.worldPosition); }
-    else { light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, areaUp.w > 0.5, input.worldPosition); }` : `var light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, areaUp.w > 0.5, input.worldPosition);`}
+    else { light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, decay, areaUp.w > 0.5, input.worldPosition); }` : `var light = generatedDirectLight(${photometricProfile ? "effectiveColorIntensity" : "colorIntensity"}, positionRange, directionKind, spot, decay, areaUp.w > 0.5, input.worldPosition);`}
     ${f.shadows.cascades || f.shadows.contact || pointShadow || spotShadow ? `let shadowKind = directionKind.w;
     let castsShadow = spot.z;` : ""}
     ${f.shadows.cascades ? `

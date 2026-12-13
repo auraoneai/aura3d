@@ -109,12 +109,14 @@ vec3 a3dDirect(vec3 N, vec3 V, vec3 albedo, float roughness, vec3 worldPos) {
       vec3 toLight = positionRange.xyz - worldPos;
       float distanceToLight = length(toLight);
       lightDirection = distanceToLight > 0.0001 ? toLight / distanceToLight : -directionKind.xyz;
-      // Built-in window: range <= 0 is infinite, else (1 - (d / range)^4)^2, then inverse-square.
+      // Apply the range window and the authored inverse-power exponent.
       float ratio = distanceToLight / max(positionRange.w, 0.0001);
       float ratio2 = ratio * ratio;
       float rangeFalloff = positionRange.w <= 0.0 ? 1.0 : clamp(1.0 - ratio2 * ratio2, 0.0, 1.0);
       rangeFalloff *= rangeFalloff;
-      attenuation = rangeFalloff / max(distanceToLight * distanceToLight, 1.0);
+      float decay = areaRight.x;
+      float distancePower = decay == 2.0 ? distanceToLight * distanceToLight : pow(max(distanceToLight, 0.0001), decay);
+      attenuation = rangeFalloff / max(distancePower, 1.0);
     }
     if (kind > 1.5) {
       vec3 fromLight = worldPos - positionRange.xyz;

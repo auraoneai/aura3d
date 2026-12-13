@@ -3,9 +3,10 @@
  *
  * Reads today's packed `u_lightData[96]` (6 vec4s per light:
  * colorIntensity, positionRange, directionKind, spotShadowLayer, areaRight,
- * areaUp; kind = directionKind.w: 0 dir, 1 point, 2 spot, >2.5 rect) so the
+ * areaUp; areaRight.x carries decay for point/spot lights;
+ * kind = directionKind.w: 0 dir, 1 point, 2 spot, >2.5 rect) so the
  * generator is complete with every other lane's stub. Attenuation is the
- * three.js r155+ `getDistanceAttenuation(d, cutoff, decay = 2)` — the legacy
+ * three.js r155+ `getDistanceAttenuation(d, cutoff, decay)` — the legacy
  * `max(d², 1)` coupling is removed inside this chunk only.
  * The clustered path keeps `u_clusterLightData`/`u_clusterLightIndices`
  * under `#ifdef LIGHTS_CLUSTERED`. Shadow gates (`spotShadowLayer.z`) are
@@ -31,7 +32,8 @@ uniform vec2 u_clusterViewportSize;
 
 // three.js r155+ physically based falloff: (1 - (d/cutoff)^4)^2 / pow(d, decay).
 float a3dGetDistanceAttenuation(float distanceToLight, float cutoffDistance, float decayExponent) {
-  float distanceFalloff = 1.0 / max(pow(distanceToLight, decayExponent), 0.01);
+  float distancePower = decayExponent == 2.0 ? distanceToLight * distanceToLight : pow(distanceToLight, decayExponent);
+  float distanceFalloff = 1.0 / max(distancePower, 0.01);
   if (cutoffDistance > 0.0) {
     float falloff = clamp(1.0 - pow(distanceToLight / cutoffDistance, 4.0), 0.0, 1.0);
     distanceFalloff *= falloff * falloff;
@@ -46,6 +48,7 @@ vec3 a3dLegacyLightRadiance(int baseIndex, vec3 worldPos, out vec3 L) {
   vec4 directionKind = u_lightData[baseIndex + 2];
   vec4 spotShadowLayer = u_lightData[baseIndex + 3];
   float kind = directionKind.w;
+  float decay = kind > 2.5 ? 2.0 : u_lightData[baseIndex + 4].x;
 #ifdef A3D_PHOTOMETRIC_PROFILE
   // Profile samples are absolute candelas. A present profile with zero scale
   // stays dark instead of falling back to the authored scalar intensity.
@@ -53,6 +56,7 @@ vec3 a3dLegacyLightRadiance(int baseIndex, vec3 worldPos, out vec3 L) {
     int slot = baseIndex / 6;
     vec4 profileOffsets = u_a3dPhotometricOffsets[slot];
     if (profileOffsets.w > 0.0) {
+      decay = 2.0;
       vec4 profileMeta = u_a3dPhotometricMeta[slot];
       colorIntensity.a = a3dPhotometricCandela(
         u_a3dPhotometricAtlas, ivec4(profileOffsets), ivec2(profileMeta.xy),
@@ -69,7 +73,7 @@ vec3 a3dLegacyLightRadiance(int baseIndex, vec3 worldPos, out vec3 L) {
   vec3 toLight = positionRange.xyz - worldPos;
   float distanceToLight = max(length(toLight), 0.0001);
   L = toLight / distanceToLight;
-  float attenuation = a3dGetDistanceAttenuation(distanceToLight, positionRange.w, 2.0);
+  float attenuation = a3dGetDistanceAttenuation(distanceToLight, positionRange.w, decay);
   if (kind > 1.5) {
     // spot: cone from packed angles (x outer radians, y penumbra fraction)
     vec3 lightToFragment = normalize(worldPos - positionRange.xyz);
@@ -99,6 +103,7 @@ vec3 a3dClusteredLightRadiance(int lightIndex, vec3 worldPos, out vec3 L) {
   vec4 directionKind = texelFetch(u_clusterLightData, ivec2(2, lightIndex), 0);
   vec4 spotShadowLayer = texelFetch(u_clusterLightData, ivec2(3, lightIndex), 0);
   float kind = directionKind.w;
+  float decay = kind > 2.5 ? 2.0 : texelFetch(u_clusterLightData, ivec2(4, lightIndex), 0).x;
   if (kind < 0.5) {
     L = -directionKind.xyz;
     return colorIntensity.rgb * colorIntensity.a;
@@ -106,7 +111,7 @@ vec3 a3dClusteredLightRadiance(int lightIndex, vec3 worldPos, out vec3 L) {
   vec3 toLight = positionRange.xyz - worldPos;
   float distanceToLight = max(length(toLight), 0.0001);
   L = toLight / distanceToLight;
-  float attenuation = a3dGetDistanceAttenuation(distanceToLight, positionRange.w, 2.0);
+  float attenuation = a3dGetDistanceAttenuation(distanceToLight, positionRange.w, decay);
   if (kind > 1.5) {
     vec3 lightToFragment = normalize(worldPos - positionRange.xyz);
     float cone = dot(normalize(directionKind.xyz), lightToFragment);

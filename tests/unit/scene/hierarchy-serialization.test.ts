@@ -321,6 +321,7 @@ describe("scene hierarchy, query, and serialization", () => {
     directional.intensity = 3;
     directional.castsShadow = true;
     point.range = 7;
+    point.decay = 0;
     spot.angle = Math.PI / 6;
     spot.penumbra = 0.25;
     area.width = 4;
@@ -375,7 +376,9 @@ describe("scene hierarchy, query, and serialization", () => {
     expect(restored.findByName("sun")[0]).toBeInstanceOf(DirectionalLight);
     expect(restored.collectLights()).toHaveLength(4);
     expect((restoredPoint as PointLight).range).toBe(7);
+    expect((restoredPoint as PointLight).decay).toBe(0);
     expect((restoredSpot as SpotLight).penumbra).toBe(0.25);
+    expect((restoredSpot as SpotLight).decay).toBe(2);
     expect(restoredArea).toBeInstanceOf(RectAreaLight);
     expect(restoredArea).toMatchObject({ width: 4, height: 2, range: 15 });
   });

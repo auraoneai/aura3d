@@ -172,6 +172,8 @@ export function createProductionRuntimeCollectedLight(
   source.transform.setPosition(...descriptor.position);
   if (source instanceof PointLight || source instanceof SpotLight) {
     source.range = Math.max(0.001, descriptor.range);
+    const decay = descriptor.decay ?? 2;
+    if (Number.isFinite(Math.fround(decay))) source.decay = decay;
   }
   if (source instanceof RectAreaLight) {
     source.width = descriptor.authoredWidth ?? 1;

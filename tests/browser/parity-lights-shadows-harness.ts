@@ -332,9 +332,30 @@ const CASES: Record<string, (backend: Backend) => Promise<Record<string, Shot>>>
       base: await run({}),
       distance: await run({ distance: 2 }),
       // 8 pi lumens is 2 candela for a point light; the authored intensity must lose to it.
-      power: await run({ power: 8 * Math.PI, intensity: 99 }),
-      decay1: await run({ decay: 1 })
+      power: await run({ power: 8 * Math.PI, intensity: 99 })
     };
+  }
+  ,
+  async punctualDecay(backend) {
+    const darkLights = Array.from({ length: 16 }, (_, i) => lights.directional({ name: `dark-${i}`, intensity: 0 }));
+    const run = async (kind: "point" | "spot", decay: number, clustered: boolean): Promise<Shot> => {
+      const options = { position: [0, 1, 0] as const, intensity: 2, distance: 0, decay };
+      const light = kind === "point" ? lights.point(options)
+        : lights.spot({ ...options, target: [0, 0, 0], angle: 1.45, penumbra: 0.1 });
+      const session = await mount(backend, [light, ...(clustered ? darkLights : []), floor()], {
+        camera: camera.orthographic({ position: [0, 20, 0.001], target: [0, 0, 0], orthographicSize: 4 })
+      });
+      try { return await session.shot(); } finally { session.dispose(); }
+    };
+    const shots: Record<string, Shot> = {};
+    for (const kind of ["point", "spot"] as const) {
+      for (const clustered of [false, true]) {
+        for (const decay of [0, 1, 2]) {
+          shots[`${kind}-${clustered ? "clustered" : "direct"}-${decay}`] = await run(kind, decay, clustered);
+        }
+      }
+    }
+    return shots;
   }
   ,
   /**
