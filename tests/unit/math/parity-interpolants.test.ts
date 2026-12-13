@@ -217,6 +217,39 @@ describe("CubicInterpolant", () => {
     expect(spline.evaluate(1.5)[0]).toBeCloseTo(10, 12);
   });
 
+  it("uses the last sample at each repeated time on forward and reverse seeks", () => {
+    const times = new Float32Array([0, 0, 1, 1, 2, 2, 2]);
+    const values = new Float32Array([-1, 0, 3, 4, 6, 7, 8]);
+    const buffer = new Float64Array(1);
+    const spline = new CubicInterpolant(times, values, 1, buffer);
+    const reference = new CubicInterpolant([0, 1, 2], [0, 4, 8], 1);
+    const seeks = [-1, 0, 0.5, 1, 1.5, 2, 3, 1.5, 1, 0.5, 0];
+    for (const time of seeks) {
+      expect(spline.evaluate(time)).toBe(buffer);
+      expect(buffer[0]).toBeCloseTo(reference.evaluate(time)[0]!, 12);
+    }
+    expect(spline.parameterPositions).toBe(times);
+    expect(spline.sampleValues).toBe(values);
+    expect(spline.copySampleValue(2)[0]).toBe(3);
+  });
+
+  it("reindexes edits across wrap boundaries, including a track with one distinct key", () => {
+    const times = [0, 1, 2, 3, 4, 5, 6];
+    const values = [99, 0, 99, 4, 5, 99, 0];
+    const spline = new CubicInterpolant(times, values, 1);
+    const reference = new CubicInterpolant([0, 1, 2, 3], [0, 4, 5, 0], 1);
+    spline.evaluate(0.5);
+    times.splice(0, times.length, 0, 0, 1, 1, 2, 3, 3);
+    spline.settings = reference.settings = { endingStart: "wrap-around", endingEnd: "wrap-around" };
+    spline.invalidate();
+    for (const time of [0.5, 2.5, 0.25]) {
+      expect(spline.evaluate(time)[0]).toBeCloseTo(reference.evaluate(time)[0]!, 12);
+    }
+    spline.parameterPositions = times.map(() => 1);
+    values[6] = 12;
+    expect([-1, 1, 2].map(time => spline.evaluate(time)[0])).toEqual([12, 12, 12]);
+  });
+
   it("passes through every key", () => {
     const spline = new CubicInterpolant(TIMES, VALUES, 1);
     TIMES.forEach((time, index) => expect(spline.evaluate(time)[0]).toBeCloseTo(VALUES[index]!, 12));
