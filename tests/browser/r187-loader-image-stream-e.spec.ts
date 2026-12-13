@@ -9,7 +9,92 @@ const moduleName = "virtual:r187-loader-image-stream-e";
 const moduleId = `\0${moduleName}`;
 const script = `
 import { texture } from "@aura3d/engine";
-import { FileLoader } from "@aura3d/engine/assets";
+import { FileLoader, ImageBitmapLoader, ImageLoader, LoadContext } from "@aura3d/engine/assets";
+
+function imageFixture() {
+  const bytes = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 255, 255, 0, 255]);
+  return texture.toDataURL({ width: 2, height: 2, data: bytes });
+}
+
+function readPixels(source, width, height) {
+  const canvas = new OffscreenCanvas(width, height);
+  const context = canvas.getContext("2d");
+  context.drawImage(source, 0, 0);
+  return Array.from(context.getImageData(0, 0, width, height).data);
+}
+
+window.r187Bitmap = async () => {
+  const url = imageFixture();
+  const loader = new ImageBitmapLoader().setOptions({ flipY: true, premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const flipped = await loader.loadAsync(url);
+  const actualFlip = readPixels(flipped, 2, 2);
+  flipped.close();
+  const explicit = await loader.setOptions({ imageOrientation: "from-image" }).loadAsync(url);
+  const actualExplicit = readPixels(explicit, 2, 2);
+  explicit.close();
+
+  const nativeDecode = window.createImageBitmap;
+  let start;
+  let finish;
+  const started = new Promise(resolve => { start = resolve; });
+  const ready = new Promise(resolve => { finish = resolve; });
+  let closes = 0;
+  let deliveries = 0;
+  window.createImageBitmap = async (...args) => {
+    const bitmap = await nativeDecode(...args);
+    const close = bitmap.close.bind(bitmap);
+    bitmap.close = () => { closes++; close(); };
+    start();
+    await ready;
+    return bitmap;
+  };
+  try {
+    const controller = new AbortController();
+    const pending = loader.load(url, () => deliveries++, undefined, undefined, { signal: controller.signal });
+    await Promise.race([started, pending]);
+    controller.abort(new Error("stop decode"));
+    const reason = await pending.catch(error => error.message);
+    finish();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    return { actualFlip, actualExplicit, closes, deliveries, reason };
+  } finally {
+    finish();
+    window.createImageBitmap = nativeDecode;
+  }
+};
+
+window.r187ImageFallback = async () => {
+  const url = imageFixture();
+  const loader = new ImageLoader();
+  const native = await loader.load({ url }, new LoadContext());
+  const expected = readPixels(native.source, native.width, native.height);
+  await loader.dispose(native);
+  const decode = window.createImageBitmap;
+  const create = URL.createObjectURL;
+  const revoke = URL.revokeObjectURL;
+  const created = [];
+  const revoked = [];
+  try {
+    window.createImageBitmap = undefined;
+    URL.createObjectURL = (blob) => {
+      const objectUrl = create(blob);
+      created.push(objectUrl);
+      return objectUrl;
+    };
+    URL.revokeObjectURL = (objectUrl) => { revoked.push(objectUrl); revoke(objectUrl); };
+    const image = await loader.load({ url }, new LoadContext());
+    const matches = readPixels(image.source, image.width, image.height).every((value, i) => value === expected[i]);
+    const dimensions = [image.source.naturalWidth, image.source.naturalHeight];
+    await loader.dispose(image);
+    const failure = await loader.load({ url: "data:image/png;base64,AAAA" }, new LoadContext())
+      .then(() => undefined, error => error.message);
+    return { dimensions, matches, failure, created: created.length, allRevoked: created.every((url, i) => url === revoked[i]), revoked: revoked.length };
+  } finally {
+    window.createImageBitmap = decode;
+    URL.createObjectURL = create;
+    URL.revokeObjectURL = revoke;
+  }
+};
 
 window.r187Image = async () => {
   const source = { width: 2, height: 1, data: new Uint8Array([188, 128, 0, 255, 31, 91, 251, 27]) };
@@ -110,6 +195,22 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => { await server?.close(); });
+
+test("R187-488 honors bitmap orientation precedence and closes one late decode", async ({ page }, testInfo) => {
+  await page.goto(`${origin}r187-stream-e.html`);
+  const result = await page.evaluate(() => (window as unknown as { r187Bitmap(): Promise<unknown> }).r187Bitmap());
+  await testInfo.attach("R187-488-bitmap", { body: JSON.stringify(result), contentType: "application/json" });
+  const top = [255, 0, 0, 255, 0, 255, 0, 128];
+  const bottom = [0, 0, 255, 255, 255, 255, 0, 255];
+  expect(result).toEqual({ actualFlip: [...bottom, ...top], actualExplicit: [...top, ...bottom], closes: 1, deliveries: 0, reason: "stop decode" });
+});
+
+test("R187-489 HTML image fallback matches four corners and revokes both object URLs", async ({ page }, testInfo) => {
+  await page.goto(`${origin}r187-stream-e.html`);
+  const result = await page.evaluate(() => (window as unknown as { r187ImageFallback(): Promise<unknown> }).r187ImageFallback());
+  await testInfo.attach("R187-489-image-fallback", { body: JSON.stringify(result), contentType: "application/json" });
+  expect(result).toEqual({ dimensions: [2, 2], matches: true, failure: expect.stringContaining("Image decode failed"), created: 2, allRevoked: true, revoked: 2 });
+});
 
 test("R187-473 preserves alpha and round-trips exact opaque PNG bytes", async ({ page }, testInfo) => {
   await page.goto(`${origin}r187-stream-e.html`);

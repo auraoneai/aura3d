@@ -1,9 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { Skeleton } from "@aura3d/animation";
-import { createCornerFramedCamera, frameCorners } from "@aura3d/scene";
+import { createCornerFramedCamera, frameCorners, PerspectiveCamera, SceneNode } from "@aura3d/scene";
 import { Vector3, Matrix4 } from "@aura3d/math";
 
 describe("R187 scene stream E", () => {
+  it("R187-434: resolves the first matching sibling and restricts IDs to the subtree", () => {
+    const parent = new SceneNode({ name: "parent" });
+    const first = new SceneNode({ name: "shared" });
+    const second = new SceneNode({ name: "shared" });
+    const outside = new SceneNode({ name: "shared" });
+    parent.addChild(first);
+    parent.addChild(second);
+    expect(parent.getObjectByName("shared")).toBe(first);
+    expect(parent.getObjectById(parent.id)).toBe(parent);
+    expect(parent.getObjectById(second.id)).toBe(second);
+    expect(parent.getObjectById(outside.id)).toBeUndefined();
+  });
+
+  it("R187-435: aims object +Z and camera -Z at a world target under a rotated parent", () => {
+    const parent = new SceneNode();
+    parent.transform.setRotation(0, Math.SQRT1_2, 0, Math.SQRT1_2);
+    const target = [5, 2, -4] as const;
+    for (const [node, z] of [[new SceneNode(), 1], [new PerspectiveCamera(), -1]] as const) {
+      parent.addChild(node);
+      node.transform.setPosition(1, 0, 2);
+      node.lookAt(target);
+      const eye = node.getWorldPosition();
+      const forward = node.localToWorld([0, 0, z]).map((value, i) => value - eye[i]!);
+      const delta = target.map((value, i) => value - eye[i]!);
+      const dot = forward.reduce((sum, value, i) => sum + value * delta[i]!, 0);
+      expect(dot / (Math.hypot(...forward) * Math.hypot(...delta))).toBeGreaterThan(0.99999);
+    }
+  });
+
   it("R187-383: estimates FOV without moving the near plane and frames the portal corners", () => {
     const camera = createCornerFramedCamera({ near: 0.1, far: 100 });
     camera.transform.setPosition(0, 1, 4);
