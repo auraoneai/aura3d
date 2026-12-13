@@ -16,7 +16,7 @@ describe("r187 esbuild clean consumer", () => {
 
   it("records original and resolved optional edges, emitted externals and polyfills", () => {
     const recast = "node_modules/@aura3d/engine/dist/navigation-recast/index.js";
-    const packedRapier = "node_modules/@aura3d/engine/dist/physics-rapier/index.js";
+    const packedRapier = "node_modules/@aura3d/engine/dist/physics-rapier/runtime.js";
     const polyfill = "node_modules/node-stdlib-browser/index.js";
     const rapier = "node_modules/@dimforge/rapier3d-compat/rapier.js";
     const edges: Metafile["inputs"][string]["imports"] = [
@@ -25,7 +25,7 @@ describe("r187 esbuild clean consumer", () => {
       { kind: "import-statement", path: rapier, original: "@dimforge/rapier3d-compat" },
       { kind: "import-statement", path: polyfill, original: "path" },
       { kind: "dynamic-import", path: recast, original: "../../navigation-recast/index.js" },
-      { kind: "import-statement", path: packedRapier, original: "../../physics-rapier/index.js" },
+      { kind: "import-statement", path: packedRapier, original: "../../physics-rapier/runtime.js" },
       { kind: "import-statement", path: "./mesh.js" }
     ];
     const graph: Metafile = {

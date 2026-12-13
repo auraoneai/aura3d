@@ -18,10 +18,12 @@ digraph aura3d {
   "audio" [label="audio\ntier 2"];
   "audio" -> "scene";
   "aura3d-cli" [label="aura3d-cli\ntier 6"];
+  "aura3d-cli" -> "animation";
   "aura3d-cli" -> "asset-index";
   "aura3d-cli" -> "assets";
   "aura3d-cli" -> "audio";
   "aura3d-cli" -> "rendering";
+  "aura3d-mcp" [label="aura3d-mcp\ntier 6"];
   "controls" [label="controls\ntier 3"];
   "controls" -> "input";
   "controls" -> "math";

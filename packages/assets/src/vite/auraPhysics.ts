@@ -113,7 +113,7 @@ function cleanId(id: string): string {
 export function isRapierInitRequest(source: string, importer: string | undefined): boolean {
   if (source === RAPIER_INIT_SPECIFIER) return true;
   if (!importer || !/^\.\/rapierInit(?:\.lazy|\.ondemand)?(?:\.[cm]?[jt]s)?$/.test(source)) return false;
-  return /[\\/]physics-rapier[\\/](?:src[\\/]|dist[\\/])?index\.[cm]?[jt]sx?$/.test(cleanId(importer));
+  return /[\\/]physics-rapier[\\/](?:src[\\/]|dist[\\/])?(?:index|runtime)\.[cm]?[jt]sx?$/.test(cleanId(importer));
 }
 
 /** Source of the stub that replaces the Rapier initialisation module in a stripped build (no Rapier import). */

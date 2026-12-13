@@ -270,6 +270,8 @@ export const PRODUCER_ORDERING_GRAPH = Object.freeze({
     hashes: [
       "pnpm-lock.yaml",
       "packages/physics-rapier/src/index.ts",
+      "packages/physics-rapier/src/runtime.ts",
+      "packages/physics-rapier/src/rapierInit.ts",
       "tests/fixtures/optional-rapier-browser.ts"
     ]
   },

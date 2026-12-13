@@ -65,6 +65,7 @@ export const aliasEntries = [
   ["@aura3d/apps", "./packages/apps/src/index.ts"],
   ["@aura3d/create-aura3d", "./packages/create-aura3d/src/index.ts"],
   ["@aura3d/physics-rapier", "./packages/physics-rapier/src/index.ts"],
+  ["@aura3d/physics-rapier/runtime", "./packages/physics-rapier/src/runtime.ts"],
   ["@aura3d/physics", "./packages/physics/src/index.ts"],
   ["@aura3d/navigation-recast", "./packages/navigation-recast/src/index.ts"],
   ["@aura3d/product-studio", "./packages/product-studio/src/index.ts"],

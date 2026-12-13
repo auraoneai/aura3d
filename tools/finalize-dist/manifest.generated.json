@@ -354,6 +354,10 @@
       "file": "packages/physics-rapier/src/index.ts"
     },
     {
+      "name": "@aura3d/physics-rapier/runtime",
+      "file": "packages/physics-rapier/src/runtime.ts"
+    },
+    {
       "name": "@aura3d/physics",
       "file": "packages/physics/src/index.ts"
     },

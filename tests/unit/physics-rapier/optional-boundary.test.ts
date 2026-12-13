@@ -143,7 +143,7 @@ describe("optional physical simulation boundary", { timeout: 120_000 }, () => {
     legacyGateway,
     "packages/physics/src/world.ts",
     "packages/physics/src/PhysicsWorld.ts",
-    "@aura3d/physics-rapier"
+    "@aura3d/physics-rapier/runtime"
   ];
 
   it("allows the root entry to reach the backend only through its documented synchronous chain", () => {
@@ -196,7 +196,7 @@ describe("optional physical simulation boundary", { timeout: 120_000 }, () => {
     expect(engine.peerDependencies["@dimforge/rapier3d-compat"]).toBe(adapter.dependencies["@dimforge/rapier3d-compat"]);
     expect(engine.peerDependenciesMeta["@dimforge/rapier3d-compat"]?.optional).toBe(true);
     expect(adapter.sideEffects).toBe(false);
-    const adapterSource = readFileSync(resolve(root, "packages/physics-rapier/src/index.ts"), "utf8");
+    const adapterSource = readFileSync(resolve(root, "packages/physics-rapier/src/ColliderSidecar.ts"), "utf8");
     for (const dependency of ["@gltf-transform/core", "@gltf-transform/extensions", "meshoptimizer"]) {
       // invariant: source must keep `import("<sidecar dep>")` in the rapier adapter — gltf-transform/meshoptimizer load lazily so the optional physics entry stays light
       expect(adapterSource).toContain(`import("${dependency}")`);

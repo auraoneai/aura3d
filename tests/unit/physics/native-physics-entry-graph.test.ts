@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 const providerPath = resolve("packages/engine/src/agent-api/physics/PhysicsWorldProvider.ts");
 const legacyPath = resolve("packages/engine/src/public/legacy-physics-access.ts");
 const worldPath = resolve("packages/physics/src/world.ts");
-const rapierPath = resolve("packages/physics-rapier/src/index.ts");
+const rapierPath = resolve("packages/physics-rapier/src/runtime.ts");
+const rapierBarrelPath = resolve("packages/physics-rapier/src/index.ts");
+const colliderSidecarPath = resolve("packages/physics-rapier/src/ColliderSidecar.ts");
 const initPath = resolve("packages/physics-rapier/src/rapierInit.ts");
 
 const registry = JSON.parse(readFileSync(resolve("aura.exports.json"), "utf8")) as {
@@ -166,6 +168,9 @@ describe("staged legacy and isolated physics entry graphs", () => {
     expect(sourceEdges(legacyPath).static).toContain("@aura3d/physics/world");
     expect(legacy.has(worldPath)).toBe(true);
     expect(legacy.has(rapierPath)).toBe(true);
+    expect(legacy.has(rapierBarrelPath)).toBe(false);
+    expect(legacy.has(colliderSidecarPath)).toBe(false);
+    expect(eagerGraph(rapierBarrelPath).has(colliderSidecarPath)).toBe(true);
     expect(legacy.has(initPath)).toBe(true);
     expect(legacy.get(initPath)?.dynamic).toContain("@dimforge/rapier3d-compat");
   });
@@ -188,7 +193,7 @@ describe("staged legacy and isolated physics entry graphs", () => {
     "packages/game/src/v5.ts"
   ])("keeps the staged entry dependency free of the eager legacy backend: %s", (entry) => {
     const graph = eagerGraph(resolve(entry));
-    const forbidden = [legacyPath, worldPath, rapierPath, initPath]
+    const forbidden = [legacyPath, worldPath, rapierPath, rapierBarrelPath, colliderSidecarPath, initPath]
       .filter((path) => graph.has(path))
       .map((path) => relative(process.cwd(), path));
     const firstPath = forbidden.length > 0 ? eagerPath(graph, resolve(entry), resolve(forbidden[0]!)) : undefined;
