@@ -116,6 +116,15 @@ export interface AuraXRInputSlotEventMap {
  */
 export interface AuraXRControllerModelOptions {
   readonly color?: AuraColor;
+  /** First matching profile in the input source's preference order, keyed by handedness. */
+  readonly profiles?: Readonly<Record<string, Readonly<Partial<Record<A3DXRHandedness, {
+    readonly asset: AuraAssetRef<"model">;
+    readonly components?: Readonly<Record<string, {
+      readonly input: "trigger" | "squeeze" | { readonly axis: number };
+      readonly min: { readonly position: AuraVec3; readonly rotation: AuraQuat };
+      readonly max: { readonly position: AuraVec3; readonly rotation: AuraQuat };
+    }>>;
+  }>>>>>;
 }
 
 /**
@@ -300,6 +309,7 @@ interface SlotState {
   pinching: boolean;
   pointerHit?: SceneQueryHit;
   pointerAttached: boolean;
+  controllerModel?: ControllerProfile;
   readonly api: AuraXRInputSlot;
 }
 
@@ -307,6 +317,25 @@ const SESSION_EVENTS = ["select", "selectstart", "selectend", "squeeze", "squeez
 const CONTROLLER_PARTS = ["handle", "head", "trigger"] as const;
 const HAND_SIDES = ["left", "right"] as const;
 type SkinnedHand = NonNullable<NonNullable<AuraXRHandModelOptions["skinned"]>["left"]>;
+type ControllerProfile = NonNullable<NonNullable<AuraXRControllerModelOptions["profiles"]>[string][A3DXRHandedness]>;
+
+function admittedGLB(asset: AuraAssetRef<"model">): boolean {
+  return asset.format === "glb" && !asset.unverifiedUrl && isBridgeLoadableModelAsset(asset);
+}
+
+function controllerPose(profile: ControllerProfile, sample: WebXRControllerSample): AnimationPose {
+  const bones: AnimationPose["bones"] = Object.create(null);
+  for (const [name, { input, min, max }] of Object.entries(profile.components ?? {})) {
+    const value = input === "trigger" ? sample.primaryValue : input === "squeeze" ? Number(sample.squeezePressed)
+      : ((sample.axes[input.axis] ?? 0) + 1) / 2;
+    const t = Math.max(0, Math.min(1, value));
+    bones[name] = {
+      position: new Vector3(...min.position).lerp(new Vector3(...max.position), t),
+      rotation: new Quaternion(...normalizedQuaternion(min.rotation)).slerp(new Quaternion(...normalizedQuaternion(max.rotation)), t)
+    };
+  }
+  return { bones };
+}
 
 function skinnedHandPose(hand: WebXRHandSample, rig: SkinnedHand): AnimationPose | undefined {
   const poses = new Map<AuraXRHandJointName, { position: Vector3; rotation: Quaternion }>();
@@ -382,6 +411,19 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const initialSlots = options.slots ?? 2;
   if (!Number.isInteger(initialSlots) || initialSlots < 0) throw new RangeError("XR input rig slot count must be a non-negative integer.");
   const controllerModel = options.controllerModels === true ? {} : options.controllerModels || undefined;
+  for (const byHandedness of Object.values(controllerModel?.profiles ?? {})) {
+    for (const profile of Object.values(byHandedness)) {
+      if (!profile || !admittedGLB(profile.asset)) throw new TypeError("XR controller profiles require admitted GLB assets.");
+      for (const [name, { input, min, max }] of Object.entries(profile.components ?? {})) {
+        if (!name.trim() || (typeof input === "object" && (!Number.isInteger(input.axis) || input.axis < 0)) ||
+            [min, max].some(({ position, rotation }) => position.length !== 3 || !position.every(Number.isFinite) ||
+              rotation.length !== 4 || !Number.isFinite(Math.hypot(...rotation)) || Math.hypot(...rotation) === 0)) {
+          throw new TypeError(`Invalid XR controller component "${name}".`);
+        }
+      }
+    }
+  }
+  if (controllerModel?.profiles && !registry.remove) throw new TypeError("XR controller profiles require a removable node registry.");
   const pointer = options.pointers === true ? {} : options.pointers || undefined;
   const handPointer = pointer?.mode === "hand" ? pointer : undefined;
   const handModel = options.handModels === true ? {} : options.handModels || undefined;
@@ -390,7 +432,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   for (const side of HAND_SIDES) {
     const rig = handModel?.skinned?.[side];
     if (!rig) continue;
-    if (rig.asset.format !== "glb" || !isBridgeLoadableModelAsset(rig.asset) || rig.asset.unverifiedUrl) {
+    if (!admittedGLB(rig.asset)) {
       throw new TypeError(`XR ${side} hand requires an admitted GLB asset.`);
     }
     const bones = new Set<string>();
@@ -564,9 +606,30 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
     const handle = live(slot, suffix);
     if (handle.visible !== visible) handle.setVisible(visible);
   };
-  const showGrip = (slot: SlotState, visible: boolean): void => {
+  const showGrip = (slot: SlotState, visible: boolean, sample?: WebXRControllerSample): void => {
     show(slot, "grip", visible);
-    if (controllerModel) for (const part of CONTROLLER_PARTS) show(slot, `grip/model/${part}`, visible);
+    if (!controllerModel) return;
+    const id = `${slot.base}/grip/profile`;
+    let profile: ControllerProfile | undefined;
+    const profiles = controllerModel.profiles;
+    if (sample && profiles) for (const name of sample.profiles) {
+      if (!Object.hasOwn(profiles, name)) continue;
+      profile = profiles[name]?.[sample.handedness];
+      if (profile) break;
+    }
+    let handle = get(id);
+    if (handle && slot.controllerModel !== profile) {
+      registry.remove?.(handle);
+      handle = undefined;
+    }
+    if (profile && visible) {
+      handle ??= add(model(profile.asset, { scaleMode: "world", castShadow: false, receiveShadow: false })
+        .runtime({ id }), { parent: `${slot.base}/grip` });
+      handle.setAnimationPose(controllerPose(profile, sample!));
+      if (!handle.visible) handle.setVisible(true);
+    } else if (handle?.visible) handle.setVisible(false);
+    slot.controllerModel = profile;
+    for (const part of CONTROLLER_PARTS) show(slot, `grip/model/${part}`, visible && !profile);
   };
   const showTargetRay = (slot: SlotState, visible: boolean): void => {
     show(slot, "target-ray", visible);
@@ -705,7 +768,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       slot.controller = controller;
       if (connecting) emit(slot, "connected");
       slot.gripTracked = applyMatrix(slot, "grip", controller.gripMatrix);
-      showGrip(slot, slot.gripTracked);
+      showGrip(slot, slot.gripTracked, controller);
       slot.targetRayTracked = applyMatrix(slot, "target-ray", controller.targetRayMatrix);
       showTargetRay(slot, slot.targetRayTracked);
       updateHand(slot, hands.get(controller.id));

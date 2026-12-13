@@ -846,6 +846,66 @@ describe("xr input rig: default models", () => {
     await runtime.exit();
   });
 
+  it("R187-757 selects admitted models and replaces stale profiles before drawing", async () => {
+    const assets = defineAuraAssets({
+      left: { type: "model", format: "glb", url: "/left.glb", hash: "sha256-" + "a".repeat(64) },
+      right: { type: "model", format: "glb", url: "/right.glb", hash: "sha256-" + "b".repeat(64) }
+    });
+    const min = { position: [0, 0, 0] as const, rotation: IDENTITY };
+    const max = { position: [0, 0.02, 0] as const, rotation: axisAngle([1, 0, 0], Math.PI / 2) };
+    const { session, runtime, nodes, frame } = setup({
+      controllerModels: { profiles: {
+        first: { left: { asset: assets.left, components: { trigger: { input: "trigger", min, max } } } },
+        second: { right: { asset: assets.right, components: { stick: { input: { axis: 0 }, min, max } } } }
+      } }
+    });
+    const makeSource = (handedness: "left" | "right", profiles: string[]) => {
+      const source = new Source({ handedness, grip: { position: [1, 2, 3], orientation: IDENTITY } });
+      source.profiles.splice(0, source.profiles.length, ...profiles);
+      return source;
+    };
+    const left = makeSource("left", ["second", "first"]);
+    session.inputSources = [left];
+    await runtime.enter("immersive-vr");
+    frame();
+    const id = "xr-input/0/grip/profile";
+    const first = nodes.require(id);
+    expect(runtimeNodeQueryState(first)?.node).toMatchObject({ asset: assets.left });
+    expectVec(first.getWorldPosition(), [1, 2, 3]);
+    expect(nodes.require("xr-input/0/grip/model/trigger").visible).toBe(false);
+    const expectResponse = (node: AuraRuntimeNodeHandle, name: string, t: number) => {
+      const { position: p, rotation: q } = node.animationPose()!.bones[name]!;
+      expectVec([p!.x, p!.y, p!.z], [0, 0.02 * t, 0]);
+      expectSameRotation([q!.x, q!.y, q!.z, q!.w], axisAngle([1, 0, 0], Math.PI * t / 2));
+    };
+    expectResponse(first, "trigger", 0);
+    left.gamepad.buttons[0]!.value = 0.5;
+    frame();
+    expect(nodes.require(id)).toBe(first);
+    expectResponse(first, "trigger", 0.5);
+    left.gamepad.buttons[0]!.value = 1;
+    frame();
+    expectResponse(first, "trigger", 1);
+    const right = makeSource("right", ["second"]);
+    right.gamepad.axes[0] = 1;
+    session.inputSources = [right];
+    frame();
+    const second = nodes.require(id);
+    expect(second).not.toBe(first);
+    expect(runtimeNodeQueryState(first)).toBeUndefined();
+    expect(runtimeNodeQueryState(second)?.node).toMatchObject({ asset: assets.right });
+    expectResponse(second, "stick", 1);
+    right.profiles[0] = "unrecognized";
+    frame();
+    expect(nodes.get(id)).toBeUndefined();
+    expect(nodes.require("xr-input/0/grip/model/trigger").visible).toBe(true);
+    right.profiles[0] = "second";
+    frame();
+    expect(nodes.get(id)).toBeDefined();
+    await runtime.exit();
+    expect(nodes.get(id)).toBeUndefined();
+  });
+
   it("R187-759 submits handed local bone poses with bind offsets and hides an incomplete skin before drawing", async () => {
     const assets = defineAuraAssets({
       left: { type: "model", format: "glb", url: "/left.glb", hash: "sha256-" + "a".repeat(64) },
