@@ -96,6 +96,7 @@ export class AudioSource {
   private loopStartRef: number;
   private loopEndRef: number;
   private playbackRateRef = 1;
+  private playbackRateScale = 1;
   private detuneRef: number;
   private offsetSeconds = 0;
   /** Unconsumed buffer seconds of an active sprite; undefined means unrestricted. */
@@ -441,8 +442,18 @@ export class AudioSource {
    * destination rate applied for the whole interval.
    */
   setPlaybackRate(rate: number, rampMs = 0): void {
+    this.applyPlaybackRate(rate, this.playbackRateScale, rampMs);
+  }
+
+  /** @internal Apply a spatial rate multiplier without replacing the authored playback rate. */
+  setPlaybackRateScale(scale: number, rampMs = 0): void {
+    this.applyPlaybackRate(this.playbackRateRef, scale, rampMs);
+  }
+
+  private applyPlaybackRate(authoredRate: number, scale: number, rampMs: number): void {
     this.assertAlive();
-    if (!Number.isFinite(rate) || rate <= 0) {
+    const rate = authoredRate * scale;
+    if (!Number.isFinite(authoredRate) || authoredRate <= 0 || !Number.isFinite(rate) || rate <= 0) {
       throw new RangeError("Audio source playback rate must be a positive finite number");
     }
     if (!Number.isFinite(rampMs) || rampMs < 0) throw new RangeError("Audio source rate ramp must be a non-negative finite number");
@@ -450,7 +461,8 @@ export class AudioSource {
     this.capture(now);
     const currentRate = this.rateAt(now);
     const priorRamp = this.rateTimeConstant > 0;
-    this.playbackRateRef = rate;
+    this.playbackRateRef = authoredRate;
+    this.playbackRateScale = scale;
     const param = this.node?.playbackRate;
     if (param && priorRamp) {
       param.cancelScheduledValues?.(now);
@@ -485,7 +497,8 @@ export class AudioSource {
     if (!Number.isFinite(when) || when < 0) throw new RangeError("Audio source start time must be a non-negative finite number");
     validateLoop(this.loopStartRef, this.loopEndRef, this.clip.duration);
     const resumeRamp = this.stateRef === "paused" && this.rateTimeConstant > 0;
-    const heldRate = resumeRamp ? this.rateStart : this.playbackRateRef;
+    const rate = this.playbackRateRef * this.playbackRateScale;
+    const heldRate = resumeRamp ? this.rateStart : rate;
     const heldTimeConstant = this.rateTimeConstant;
     const wasStarted = this.activeStarted;
     const wasInLoop = this.loopEntered;
@@ -511,14 +524,14 @@ export class AudioSource {
     this.loopEntered = false;
     this.activeClip = this.clip;
     this.rateStart = heldRate;
-    this.rateTarget = this.playbackRateRef;
+    this.rateTarget = rate;
     this.rateChangedAt = now;
     this.rateTimeConstant = resumeRamp && typeof source.playbackRate?.setTargetAtTime === "function" ? heldTimeConstant : 0;
     this.rateAutomated = this.rateTimeConstant > 0;
     if (this.rateTimeConstant > 0) source.playbackRate.setTargetAtTime(this.rateTarget, now, this.rateTimeConstant);
     else if (source.playbackRate) {
-      source.playbackRate.value = this.playbackRateRef;
-      this.rateStart = this.playbackRateRef;
+      source.playbackRate.value = rate;
+      this.rateStart = rate;
     }
     this.scheduledStop = undefined;
     source.onended = () => {

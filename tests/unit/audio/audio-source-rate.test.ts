@@ -58,6 +58,28 @@ describe("AudioSource.setPlaybackRate (PRD-09 §7.5/1724)", () => {
 });
 
 describe("PositionalEmitter doppler → playbackRate (PRD-09 1725)", () => {
+  it("R187-751 composes each update with the authored rate without compounding", () => {
+    const ctx = new FakeContext();
+    const emitter = new PositionalEmitter({
+      context: asCtx(ctx), clip: clip(),
+      position: { x: 10, y: 0, z: 0 }, velocity: { x: -50, y: 0, z: 0 }
+    });
+    emitter.source.playbackRate = 1.25;
+    emitter.play();
+    const listener = { x: 0, y: 0, z: 0 };
+    const first = emitter.update(listener);
+    emitter.update(listener);
+    expect(emitter.source.playbackRate).toBe(1.25);
+    const node = ctx.ofKind<FakeSource>("source")[0];
+    const ramps = node.playbackRate.calls.filter((c) => c.method === "setTargetAtTime");
+    expect(ramps.map((call) => call.args[0])).toEqual([1.25 * first.dopplerShift, 1.25 * first.dopplerShift]);
+    emitter.source.playbackRate = 0.75;
+    emitter.stop();
+    emitter.play();
+    expect(ctx.ofKind<FakeSource>("source")[1].playbackRate.value).toBeCloseTo(0.75 * first.dopplerShift, 10);
+    emitter.dispose();
+  });
+
   it("two update() passes with different closing speeds produce two ramped rates", () => {
     const ctx = new FakeContext();
     ctx.currentTime = 1;

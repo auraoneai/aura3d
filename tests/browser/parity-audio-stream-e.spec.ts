@@ -57,4 +57,36 @@ test.describe("Stream E native browser audio acceptance", () => {
     expect(observations.elapsed).toBeGreaterThan(0);
     expect(observations.delta).toBeCloseTo(observations.elapsed, 12);
   });
+
+  test("R187-752 removing a voice leaves a separate mixer bus audible", async ({ page }) => {
+    const observations = await page.evaluate(async () => {
+      const { AudioClip, AudioMixer, AudioSource } = await import("/packages/audio/src/index.ts");
+      const context = new OfflineAudioContext(1, 24_000, 48_000);
+      const like = context as unknown as ConstructorParameters<typeof AudioMixer>[0];
+      const mixer = new AudioMixer(like);
+      const createVoice = (bus: string, level: number) => {
+        const buffer = context.createBuffer(1, 24_000, context.sampleRate);
+        buffer.getChannelData(0).fill(level);
+        return new AudioSource({ context: like, clip: new AudioClip({ buffer }), destination: mixer.createBus(bus).input });
+      };
+      const keep = createVoice("keep", 0.2);
+      const remove = createVoice("remove", 0.1);
+      keep.play();
+      remove.play();
+      const held = context.suspend(0.25);
+      const render = context.startRendering();
+      await held;
+      remove.dispose();
+      await context.resume();
+      try {
+        const samples = (await render).getChannelData(0);
+        return { before: samples[6_000], after: samples[18_000] };
+      } finally {
+        keep.dispose();
+        mixer.dispose();
+      }
+    });
+    expect(observations.before).toBeCloseTo(0.3, 5);
+    expect(observations.after).toBeCloseTo(0.2, 5);
+  });
 });

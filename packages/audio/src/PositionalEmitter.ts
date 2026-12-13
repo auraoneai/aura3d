@@ -282,6 +282,7 @@ export class PositionalEmitter {
       filter.frequency.value = 20_000;
       filter.connect(spatial.panner);
     } catch (error) {
+      if (filter && spatial) disconnectAudioLink([filter, spatial.panner]);
       spatial?.dispose();
       spatial = undefined;
       filter = undefined;
@@ -580,7 +581,7 @@ export class PositionalEmitter {
     this.lastDoppler = this.dopplerEnabled
       ? computeDopplerShift(this.positionRef, this.velocityRef, listenerPosition, listenerVelocity, this.dopplerOptions)
       : 1;
-    if (this.dopplerEnabled) this.source.setPlaybackRate(this.lastDoppler, 50);
+    if (this.dopplerEnabled) this.source.setPlaybackRateScale(this.lastDoppler, 50);
     this.applyGain();
     return this.evidence();
   }
