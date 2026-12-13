@@ -26,7 +26,7 @@ import { disposePrd07GpuSimsForOwner } from "./vfx/contributors";
 import { isTrustedQrFlags, type QrFlags } from "./contracts/core";
 import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagnostics, resolvePostprocessTargetFormat, linearHdrWithoutTone, nativeDofConflicts, postprocessRequiresDepthTexture, validateNativeDofRoute, webgpuAutoExposureRequested, webgpuDepthOfFieldRequested, webgpuMultisampledDepthServesPost, webgpuNativeDepthPassesCover, webgpuNativeDofGap } from "./renderer/PostprocessExecution";
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
-import type { RendererHost } from "./renderer/RendererHost";
+import type { PostHistoryCompletion, RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
 import { beginRendererPrecompileRequest } from "./renderer/PrecompileRequest";
 import { collectItemBounds, isIterable, renderableWorldBounds, sceneFromSource, toMat4 } from "./renderer/RenderShared";
@@ -3852,11 +3852,29 @@ export class Renderer {
     return target;
   }
 
+  private beginViewPostHistory() {
+    const completions: PostHistoryCompletion[] = [];
+    this.host.deferViewPostHistory = completion => { completions.push(completion); };
+    return {
+      commit: () => {
+        for (const completion of completions) completion.commit();
+        completions.length = 0;
+      },
+      close: () => {
+        this.host.deferViewPostHistory = undefined;
+        for (const completion of completions) {
+          try { completion.abort(); } catch { /* Resource invalidation can retire a lease first. */ }
+        }
+      }
+    };
+  }
+
   private renderViews(sourceOrInput: RendererInput | RenderSource | Iterable<RenderItem> | Scene, camera: CameraLike | undefined, views: readonly RendererView[]): RenderDeviceDiagnostics {
     const frame = this.prepareViews(sourceOrInput, camera, views);
     const priorMissCount = this.pendingAuthoredFrame?.pendingProgramDraws?.count ?? 0;
     const originalWidth = this.width, originalHeight = this.height;
     let last!: RenderDeviceDiagnostics;
+    const postHistory = this.beginViewPostHistory();
     this.renderingViews = true;
     try {
       views.forEach((view, index) => {
@@ -3873,9 +3891,11 @@ export class Renderer {
       this.height = frame.height;
       if (this.holdOutputOnPendingPrograms(priorMissCount)) return last;
       this.inspectPhase("view-composite", ["views.color"], ["output"], () => this.compositeViews(views, frame.output));
+      postHistory.commit();
       this.markFrameSubmitted();
       return last;
     } finally {
+      postHistory.close();
       this.width = originalWidth;
       this.height = originalHeight;
       this.activeViewId = "single";
@@ -3891,6 +3911,7 @@ export class Renderer {
     const priorMissCount = this.pendingAuthoredFrame?.pendingProgramDraws?.count ?? 0;
     const originalWidth = this.width, originalHeight = this.height;
     let last!: RenderDeviceDiagnostics;
+    const postHistory = this.beginViewPostHistory();
     this.renderingViews = true;
     try {
       for (let index = 0; index < views.length; index += 1) {
@@ -3908,9 +3929,11 @@ export class Renderer {
       this.height = frame.height;
       if (this.holdOutputOnPendingPrograms(priorMissCount)) return last;
       this.inspectPhase("view-composite", ["views.color"], ["output"], () => this.compositeViews(views, frame.output));
+      postHistory.commit();
       this.markFrameSubmitted();
       return last;
     } finally {
+      postHistory.close();
       this.width = originalWidth;
       this.height = originalHeight;
       this.activeViewId = "single";

@@ -201,6 +201,33 @@ describe("transient light program fallback", () => {
       expect(post).toHaveBeenCalledTimes(4);
       expect(commit).toHaveBeenCalledTimes(4);
       expect(prepare.mock.results.at(-1)?.value.history).toBe(prepare.mock.results[1]?.value.historyOutput);
+
+      const { host } = renderer as unknown as { host: import("../../../packages/rendering/src/renderer/RendererHost").RendererHost };
+      const historyWrite = { commit: vi.fn(), abort: vi.fn() };
+      post.mockImplementation(() => { host.deferViewPostHistory?.(historyWrite); });
+      const state = renderer as unknown as {
+        readonly activeTemporalReportId: string;
+        recordPendingProgramDraw(draw: import("../../../packages/rendering/src/RenderDevice").PendingProgramDraw): void;
+      };
+      const rightMiss = {
+        ...steady,
+        source: { ...steady.source, renderItems: items.map((item, index) => index === 0 ? {
+          ...item,
+          onBeforeRender: () => {
+            if (state.activeTemporalReportId === "right") {
+              state.recordPendingProgramDraw({ programKey: "right-program", pass: "forward", material: "right-material" });
+            }
+          }
+        } : item)
+        }
+      };
+      device.hold = true;
+      expect(renderer.render(rightMiss).pendingProgramDraws).toMatchObject({
+        count: 1, presentationHeld: true, draws: [{ viewId: "right" }]
+      });
+      expect(historyWrite.commit).not.toHaveBeenCalled();
+      expect(historyWrite.abort).toHaveBeenCalledTimes(1);
+      expect(destinationCleared).toHaveBeenCalledTimes(2);
     } finally {
       device.release();
       renderer.dispose();

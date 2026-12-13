@@ -1104,6 +1104,7 @@ export class RendererPostprocessPipeline {
     const temporal =
       (postprocess.taa as { temporal?: TemporalGpuBindings } | undefined)?.temporal ??
       (postprocess.motionBlur as { temporal?: TemporalGpuBindings } | undefined)?.temporal;
+    const deferHistory = this.host.deferViewPostHistory;
     executePostGraphWebGL2(host, current, {
       pipeline,
       passes: descriptors,
@@ -1111,6 +1112,7 @@ export class RendererPostprocessPipeline {
       ...(postprocess.cameraFrame ? { cameraFrame: postprocess.cameraFrame } : {}),
       ...(postprocess.postFrameContext ? { frameContext: postprocess.postFrameContext } : {}),
       ...(temporal ? { temporal } : {}),
+      ...(deferHistory ? { deferHistory } : {}),
       ...(outputTarget ? { outputTarget } : {}),
       ...(postprocess.depthRange ? { depthRange: postprocess.depthRange } : {})
     });

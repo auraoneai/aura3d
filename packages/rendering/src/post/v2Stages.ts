@@ -2229,7 +2229,8 @@ export function runV2LdrTail(
   outTarget: RenderTarget | undefined,
   /** CCR-03-12 (Phase 6): C-13 custom-pass frame context (source/items/sceneDepth). */
   frameContext?: PostFrameContextBag,
-  encodedSurface?: EncodedDisplaySurfaceLease
+  encodedSurface?: EncodedDisplaySurfaceLease,
+  deferHistory?: (completion: import("../renderer/RendererHost").PostHistoryCompletion) => void
 ): void {
   const diagnosticToken = frameContext?.diagnosticToken;
   const recordStage = (stage: string): void => recordPostStage(stage, diagnosticToken);
@@ -2553,7 +2554,10 @@ export function runV2LdrTail(
     host.stateCache.invalidate();
     scratch.release(currentLease);
     currentLease = undefined;
-    for (const history of pendingHistory) history.commit();
+    for (const history of pendingHistory) {
+      if (deferHistory) deferHistory(history);
+      else history.commit();
+    }
   } catch (error) {
     for (const history of pendingHistory) {
       try { history.abort(); } catch { /* Preserve the failure that interrupted presentation. */ }
