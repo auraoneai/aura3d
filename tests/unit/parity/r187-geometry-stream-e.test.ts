@@ -17,7 +17,7 @@ describe("R187 geometry stream E", () => {
     expect(budget.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ code: "operation-limit" })]));
     const lockedGrid = simplifyAuraMesh(grid, { targetTriangleCount: 4, lockBoundary: true });
     expect(lockedGrid.stats.outputTriangles).toBe(8);
-    const triangle = { kind: grid.kind, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] };
+    const triangle = { kind: grid.kind, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], indices: [0, 1, 2] };
     const locked = simplifyAuraMesh(triangle, { targetTriangleCount: 0, lockBoundary: true });
     expect(locked.stats.outputTriangles).toBe(1);
     expect(locked.geometry.positions).toEqual(Float32Array.from(triangle.positions));
