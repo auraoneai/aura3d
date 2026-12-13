@@ -352,7 +352,10 @@ export function createProductionParitySurfaces(
           environmentLighting: source.environmentLighting,
           environmentFog: source.environmentFog,
           frustumCulling: source.frustumCulling
-        }, face.index as 0 | 1 | 2 | 3 | 4 | 5, face.renderTarget, face.viewProjectionMatrix, { cameraPosition: face.position });
+        }, face.index as 0 | 1 | 2 | 3 | 4 | 5, face.renderTarget, face.viewProjectionMatrix, {
+          cameraPosition: face.position,
+          cameraMatrices: face
+        });
       };
     };
     const reportCubeFailure = (key: string, error: unknown): void =>

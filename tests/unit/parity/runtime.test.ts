@@ -19,7 +19,8 @@ import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
 import { createRenderTarget } from "../../../packages/engine/src/public/renderer";
 import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags";
 import { createProductionParitySurfaces } from "../../../packages/engine/src/agent-api/compiler/paritySurfaces";
-import { multiplyMat4, perspectiveMat4 } from "../../../packages/scene/src";
+import { createProductionPrimitiveMaterial } from "../../../packages/engine/src/agent-api/compiler/primitives";
+import { identityMat4, multiplyMat4, perspectiveMat4 } from "../../../packages/scene/src";
 import { TemporalHistory } from "../../../packages/rendering/src/TemporalHistory";
 import type { ShaderLibrary } from "../../../packages/rendering/src/ShaderLibrary";
 import {
@@ -31,6 +32,7 @@ import {
   group,
   groups,
   lights,
+  material,
   primitives,
   raycast,
   raycastFirst,
@@ -629,6 +631,44 @@ describe("parity L7 — cube-camera reflection reaches the shader (SC-01, R-08)"
       expect(ball.get("u_environmentCubeMap")).toBeInstanceOf(TextureBinding);
       expect(ball.get("u_environmentMapIntensity") as number).toBeCloseTo(1, 6);
     } finally {
+      renderer.dispose();
+    }
+  });
+
+  it("binds the authored probe-face camera to materials that use separate view and projection uniforms", async () => {
+    const renderer = await Renderer.create({ backend: "mock", width: 8, height: 8 });
+    const device = renderer.device as MockRenderDevice;
+    const draw = vi.spyOn(device, "draw");
+    const warn = vi.fn();
+    const probeSurfaces = createProductionParitySurfaces(renderer, warn);
+    const snapshot = scene().add(cameras.cube({ name: "env", resolution: 8, near: 0.5, far: 40 })).toJSON();
+    const geometry = Geometry.box();
+    const wall = createProductionPrimitiveMaterial(primitives.box({ material: material.basic({ color: "#ff0000" }) }).toJSON());
+    const items = [{ geometry, material: wall, frustumCulled: false }];
+    const projection = perspectiveMat4(Math.PI / 2, 1, 0.5, 40);
+    try {
+      probeSurfaces.prepare({ renderItems: items }, snapshot, undefined, 0, 1);
+      expect(warn).not.toHaveBeenCalled();
+      expect(draw).toHaveBeenCalledTimes(6);
+      const views = draw.mock.calls.map(([command]) => command.uniforms?.get("u_viewMatrix"));
+      expect(new Set(views.map((view) => JSON.stringify(view))).size).toBe(6);
+      for (const [command] of draw.mock.calls) {
+        expect(command.uniforms?.get("u_viewMatrix")).toBeInstanceOf(Float32Array);
+        expect(command.uniforms?.get("u_projectionMatrix")).toEqual(Float32Array.from(projection));
+      }
+
+      const target = device.createRenderTarget({ width: 8, height: 8 });
+      try {
+        renderer.renderProbeFace(items, 0, target, Float32Array.from(projection));
+        expect(device.drawCommands[0]?.uniforms?.get("u_viewMatrix")).toEqual(Float32Array.from(identityMat4()));
+        expect(device.drawCommands[0]?.uniforms?.get("u_projectionMatrix")).toEqual(Float32Array.from(projection));
+      } finally {
+        target.dispose();
+      }
+    } finally {
+      probeSurfaces.dispose();
+      geometry.dispose();
+      wall.dispose();
       renderer.dispose();
     }
   });

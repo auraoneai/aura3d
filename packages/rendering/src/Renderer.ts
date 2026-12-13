@@ -1017,6 +1017,11 @@ export interface RendererProbeFaceOptions {
   readonly sky?: AuraSkySpecLike | null;
   readonly skyOnly?: boolean;
   readonly cameraPosition?: readonly [number, number, number];
+  /** Supplies the individual transforms used by materials with separate view and projection uniforms. */
+  readonly cameraMatrices?: {
+    readonly viewMatrix: Float32Array | readonly number[];
+    readonly projectionMatrix: Float32Array | readonly number[];
+  };
 }
 
 /**
@@ -1422,6 +1427,9 @@ export class Renderer {
       environmentFog: prd07View && rendererQrFlags(this.device).on("A3D_QR_VFX_FOG")
         ? prd07RendererLegacyFog(prd07View, frameCamera) : collectEnvironmentFog(source),
       cameraViewProjectionMatrix: vp,
+      cameraViewMatrix: options.cameraMatrices?.viewMatrix ?? frameCamera?.viewMatrix,
+      // Callers providing only the combined transform use an identity view.
+      auraFrameCamera: { projectionMatrix: options.cameraMatrices?.projectionMatrix ?? frameCamera?.projectionMatrix ?? vp },
       ...(frameContext ? { frameContext } : {}),
       cameraPosition: options.cameraPosition ?? frameCamera?.position ?? [0, 0, 0],
       outputColorSpace: "linear",
