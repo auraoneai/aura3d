@@ -10,6 +10,7 @@
 // and its buffer.
 
 import { parseAuraColor } from "../color.js";
+import { Matrix4 } from "@aura3d/math/three";
 import {
   bindLiveLine, liveLightState, liveNodeSpec, subscribeActorPose, subscribeFrameCollected, writeLiveLine,
   type ActorPoseNode, type ActorPoseSource, type LiveItemsReader, type LiveLineBinding, type LiveLineColor, type LiveLineData
@@ -476,6 +477,8 @@ function expandFromTransform(box: { min: [number, number, number]; max: [number,
 export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOptions = {}): AuraLiveHelper {
   const resolve = resolveTarget(app, target, "helpers.boxOf");
   const color = linear(options.color ?? "#ffff00");
+  const instanceWorld = new Matrix4();
+  const instance = new Matrix4();
   return mountLive(app, "helpers.boxOf", options, true, (itemsFor) => {
     const root = resolve();
     if (!root || !root.visible) return EMPTY;
@@ -490,13 +493,6 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
           return;
         }
         const items = itemsFor?.(handle) ?? [];
-        if (items.some((item) => item.instanceTransforms !== undefined)) {
-          // An instanced node: its handle already unions every instance.
-          const all = handle.bounds();
-          expand(box, all.min[0], all.min[1], all.min[2]);
-          expand(box, all.max[0], all.max[1], all.max[2]);
-          return;
-        }
         if (items.length === 0) {
           // A child with no runtime id publishes no draw list: measure it from its world transform.
           expandFromTransform(box, handle);
@@ -505,13 +501,24 @@ export function boxOf(app: LiveApp, target: Target, options: AuraBoxHelperOption
         for (const item of items) {
           const bounds = item.geometry.bounds;
           if (!bounds) continue;
-          const m = item.modelMatrix;
-          for (let corner = 0; corner < 8; corner += 1) {
-            const x = (corner & 1 ? bounds.max : bounds.min)[0]!;
-            const y = (corner & 2 ? bounds.max : bounds.min)[1]!;
-            const z = (corner & 4 ? bounds.max : bounds.min)[2]!;
-            if (!m) expand(box, x, y, z);
-            else expand(box, m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+          const expandCorners = (m?: ArrayLike<number>) => {
+            for (let corner = 0; corner < 8; corner += 1) {
+              const x = (corner & 1 ? bounds.max : bounds.min)[0]!;
+              const y = (corner & 2 ? bounds.max : bounds.min)[1]!;
+              const z = (corner & 4 ? bounds.max : bounds.min)[2]!;
+              if (!m) expand(box, x, y, z);
+              else expand(box, m[0]! * x + m[4]! * y + m[8]! * z + m[12]!, m[1]! * x + m[5]! * y + m[9]! * z + m[13]!, m[2]! * x + m[6]! * y + m[10]! * z + m[14]!);
+            }
+          };
+          const transforms = item.instanceTransforms;
+          if (transforms instanceof Float32Array || Array.isArray(transforms)) {
+            for (let offset = 0; offset + 16 <= transforms.length; offset += 16) {
+              instance.fromArray(transforms, offset);
+              const m = item.modelMatrix ? instanceWorld.multiplyMatrices({ elements: item.modelMatrix }, instance) : instance;
+              expandCorners(m.elements);
+            }
+          } else {
+            expandCorners(item.modelMatrix);
           }
         }
       });

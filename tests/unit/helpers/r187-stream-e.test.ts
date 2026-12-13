@@ -1,7 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { helpers } from "@aura3d/engine";
+import { helpers, material, primitives } from "@aura3d/engine";
+import { Color } from "@aura3d/math/three";
+import { createProductionPrimitiveMaterial } from "../../../packages/engine/src/agent-api/compiler/primitives";
 
 describe("R187 stream E helper geometry", () => {
+  it("R187-726 migrates CSS RGB to a compiled material with separate opacity", () => {
+    const variants = ["#40bf40", "hsl(120, 50%, 50%)", "rgb(25% 75% 25%)"];
+    const reference = new Color("#40bf40").toArray();
+    for (const css of variants) {
+      const color = `#${new Color(css).getHexString()}`;
+      const compiled = createProductionPrimitiveMaterial(primitives.box({ material: material.pbr({ color, opacity: 0.4 }) }).toJSON());
+      try {
+        const rgba = compiled.getParameter("u_baseColor") as readonly number[];
+        expect(rgba[3]).toBeCloseTo(0.4, 6);
+        rgba.slice(0, 3).forEach((channel, i) => expect(Math.abs(channel - reference[i]!)).toBeLessThanOrEqual(1 / 255));
+      } finally {
+        compiled.dispose();
+      }
+    }
+  });
+  it("R187-777 snapshots eight child bounds, respects depth zero, and rejects a cycle", () => {
+    type Node = { min: [number, number, number]; max: [number, number, number]; children?: Node[] };
+    const root: Node = { min: [0, 0, 0], max: [2, 2, 2], children: [] };
+    for (let i = 0; i < 8; i += 1) {
+      const min: Node["min"] = [i & 1, (i >> 1) & 1, (i >> 2) & 1];
+      root.children!.push({ min, max: [min[0] + 1, min[1] + 1, min[2] + 1] });
+    }
+    const first = helpers.octree({ root }).toJSON();
+    expect(first.positions).toHaveLength(216);
+    expect(helpers.octree({ root, maxDepth: 0 }).toJSON().positions).toHaveLength(24);
+    root.children!.pop();
+    expect(helpers.octree({ root }).toJSON().positions).toHaveLength(192);
+    expect(first.positions).toHaveLength(216);
+    root.children!.push(root);
+    expect(() => helpers.octree({ root })).toThrow(/acyclic/);
+  });
+
   it("R187-786 keeps size-2 endpoints and allows replacing just the Y color", () => {
     const defaults = helpers.axes({ size: 2 }).toJSON();
     const changed = helpers.axes({ size: 2, colors: ["#ff0000", "#ffffff", "#0000ff"] }).toJSON();

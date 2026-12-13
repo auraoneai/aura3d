@@ -1,11 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { DiscreteInterpolant, Interpolant, LinearInterpolant, MathUtils, QuaternionLinearInterpolant } from "@aura3d/math";
+import { BezierInterpolant, DiscreteInterpolant, Interpolant, LinearInterpolant, MathUtils, QuaternionLinearInterpolant } from "@aura3d/math";
 import {
   Cylindrical, LinearToSRGB, Matrix2, Plane, SRGBToLinear, Spherical, Vector2, Vector3,
   WebGLCoordinateSystem, WebGPUCoordinateSystem
 } from "@aura3d/math/three";
 
 describe("R187 stream E numerical acceptance", () => {
+  it("R187-718 inverts authored handle times and reports every adjusted component at import", () => {
+    const valid = new BezierInterpolant([2, 7], [1, 9], 1, undefined, { outTangents: [3, -4], inTangents: [0, 0, 4, 12] });
+    const cubic = (a: number, b: number, c: number, d: number, t: number) =>
+      a * (1 - t) ** 3 + 3 * b * (1 - t) ** 2 * t + 3 * c * (1 - t) * t ** 2 + d * t ** 3;
+    for (const u of [0.01, 0.2, 0.5, 0.8, 0.99]) {
+      expect(Math.abs(valid.evaluate(cubic(2, 3, 4, 7, u))[0]! - cubic(1, -4, 12, 9, u))).toBeLessThan(1e-6);
+    }
+    const tangents = { outTangents: [-1, 2, 3, 4], inTangents: [0, 0, 0, 0, 9, 2, 4, 8] };
+    const adjustments: unknown[] = [];
+    new BezierInterpolant([2, 7], [1, 2, 3, 4], 2, undefined, {
+      ...tangents, handleTimes: "clamp", onHandleTimeAdjustment: (event) => adjustments.push(event)
+    });
+    expect(adjustments).toEqual([
+      { key: 0, component: 0, side: "out", time: -1, adjustedTime: 2 },
+      { key: 1, component: 0, side: "in", time: 9, adjustedTime: 7 }
+    ]);
+    expect(() => new BezierInterpolant([2, 7], [1, 2, 3, 4], 2, undefined, { ...tangents, handleTimes: "reject" })).toThrow(RangeError);
+  });
+
   it("R187-716 round-trips byte codes and both sRGB knees", () => {
     expect([WebGLCoordinateSystem, WebGPUCoordinateSystem]).toEqual([2000, 2001]);
     for (let i = 0; i < 256; i++) {

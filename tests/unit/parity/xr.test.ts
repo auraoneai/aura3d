@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { WebXRSessionController } from "../../../packages/input/src/WebXRSessionController";
 import { createAuraXRRuntime, type AuraXRRuntimeOptions } from "../../../packages/engine/src/agent-api/xr/xrRuntime";
-import { createXRButton, type AuraXRButtonElementLike } from "../../../packages/engine/src/agent-api/xr/xrButton";
+import { createXRButton, type AuraXRButtonElementLike, type AuraXRButtonOptions } from "../../../packages/engine/src/agent-api/xr/xrButton";
 import {
   applyXRViewOverride,
   getXRViewCamera,
@@ -427,7 +427,7 @@ class FakeElement implements AuraXRButtonElementLike {
   }
 }
 
-function makeButton(rig: ReturnType<typeof makeRig>, extra: { mode?: "immersive-vr" | "immersive-ar" } = {}) {
+function makeButton(rig: ReturnType<typeof makeRig>, extra: Pick<AuraXRButtonOptions, "mode" | "preferredModes" | "sessionInit"> = {}) {
   const elements: FakeElement[] = [];
   const parent = { appendChild: vi.fn() };
   const handle = createXRButton({

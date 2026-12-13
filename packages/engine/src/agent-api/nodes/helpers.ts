@@ -78,6 +78,7 @@ export function probe(options: AdvancedOptions<ProbeHelperOptions> = {}): AuraNo
 export function probeGrid(options: AdvancedOptions<ProbeGridHelperOptions>): AuraNodeBuilder<AuraLineNode> {
   return advanced(buildProbeGridHelper({ min: options.min, max: options.max, divisions: options.divisions, size: options.size, maxProbes: options.maxProbes }), options);
 }
+/** Snapshot the tree. Build again with `helpers.dynamic` whenever the tree's revision changes. */
 export function octree(options: AdvancedOptions<OctreeHelperOptions>): AuraNodeBuilder<AuraLineNode> {
   return advanced(buildOctreeHelper({ root: options.root, maxDepth: options.maxDepth, maxNodes: options.maxNodes }), options);
 }

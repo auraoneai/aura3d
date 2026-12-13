@@ -435,6 +435,8 @@ export interface BezierInterpolantTangents {
   readonly inTangents?: InterpolantSamples;
   /** Outgoing handle of every key and component as `(time, value)` pairs: `keys * sampleSize * 2` numbers. */
   readonly outTangents?: InterpolantSamples;
+  readonly handleTimes?: "clamp" | "reject";
+  readonly onHandleTimeAdjustment?: (adjustment: { readonly key: number; readonly component: number; readonly side: "in" | "out"; readonly time: number; readonly adjustedTime: number }) => void;
 }
 
 /**
@@ -468,6 +470,7 @@ export class BezierInterpolant extends Interpolant {
   inTangents?: InterpolantSamples;
   /** Outgoing handles; see the class description for the layout. */
   outTangents?: InterpolantSamples;
+  private readonly handleTimes: NonNullable<BezierInterpolantTangents["handleTimes"]>;
 
   constructor(
     parameterPositions: InterpolantSamples,
@@ -479,6 +482,26 @@ export class BezierInterpolant extends Interpolant {
     super(parameterPositions, sampleValues, sampleSize, resultBuffer);
     this.inTangents = tangents.inTangents;
     this.outTangents = tangents.outTangents;
+    this.handleTimes = tangents.handleTimes ?? "clamp";
+    if (this.inTangents && this.outTangents) {
+      for (let key = 1; key < parameterPositions.length; key += 1) {
+        const start = parameterPositions[key - 1]!, end = parameterPositions[key]!;
+        for (let component = 0; component < sampleSize; component += 1) {
+          for (const [side, index, handles] of [["out", key - 1, this.outTangents], ["in", key, this.inTangents]] as const) {
+            const time = handles[(index * sampleSize + component) * 2]!;
+            const adjustedTime = this.handleTime(time, start, end);
+            if (time !== adjustedTime) tangents.onHandleTimeAdjustment?.({ key: index, component, side, time, adjustedTime });
+          }
+        }
+      }
+    }
+  }
+
+  private handleTime(time: number, start: number, end: number): number {
+    if (!Number.isFinite(time)) throw new RangeError("Bézier handle time must be finite");
+    const adjusted = Math.min(end, Math.max(start, time));
+    if (this.handleTimes === "reject" && adjusted !== time) throw new RangeError("Bézier handle time is outside its key interval");
+    return adjusted;
   }
 
   protected interpolate(i1: number, t0: number, t: number, t1: number): InterpolantBuffer {
@@ -495,8 +518,8 @@ export class BezierInterpolant extends Interpolant {
       }
       const out = (offset0 + i) * 2, into = (offset1 + i) * 2;
       // Clamping the handle times makes the time coordinate monotonic, so exactly one curve point has time t.
-      const c1t = Math.min(t1, Math.max(t0, outTangents[out]!));
-      const c2t = Math.min(t1, Math.max(t0, inTangents[into]!));
+      const c1t = this.handleTime(outTangents[out]!, t0, t1);
+      const c2t = this.handleTime(inTangents[into]!, t0, t1);
       const u = solveBezierParameter(t0, c1t, c2t, t1, t, linear);
       const w = 1 - u;
       result[i] = w * w * w * v0 + 3 * w * w * u * outTangents[out + 1]! + 3 * w * u * u * inTangents[into + 1]! + u * u * u * v1;

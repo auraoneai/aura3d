@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { Matrix4 } from "@aura3d/math/three";
 import { group, helpers, lights, lines, primitives, raycastFirst, scene } from "../../../packages/engine/src/agent-api/index.js";
 import type { AuraApp, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
@@ -57,6 +58,28 @@ const bounds = (positions: readonly AuraVec3[]) => {
 };
 
 describe("live helpers: in-place updates and resource lifetime", () => {
+  it("R187-725 boxes current instance matrices under a mirrored parent, ignoring empty children", () => {
+    const h = harness(scene().add(group("root", [
+      primitives.box().runtime({ id: "mesh" }),
+      group("empty", [], { position: [100, 100, 100] })
+    ]).runtime({ id: "root" })));
+    const helper = helpers.boxOf(h.app, "root");
+    const mesh = h.registry.require("mesh");
+    const modelMatrix = new Matrix4().makeScale(-2, 3, 1).setPosition(10, 0, 0).elements;
+    const geometry = { bounds: { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] } };
+    const placements = new Float32Array([
+      ...new Matrix4().makeTranslation(1, 0, 0).elements,
+      ...new Matrix4().makeTranslation(3, 1, 0).elements
+    ]);
+    const submitted = new Map([[mesh, [{ geometry, modelMatrix, instanceTransforms: placements }]]]);
+    h.frame([helper.handle], submitted);
+    expect(bounds(helper.positions)).toEqual({ min: [3, -1.5, -0.5], max: [9, 4.5, 0.5] });
+    placements[28] = 6;
+    h.frame([helper.handle], submitted);
+    expect(bounds(helper.positions)).toEqual({ min: [-3, -1.5, -0.5], max: [9, 4.5, 0.5] });
+    helper.dispose();
+  });
+
   it("boxOf follows its target, keeps one GPU buffer and releases it on dispose", () => {
     const h = harness(scene().add(primitives.box({ name: "crate", size: [2, 1, 4], position: [0, 0, 0] }).runtime({ id: "crate" })));
     const outline = helpers.boxOf(h.app, "crate");

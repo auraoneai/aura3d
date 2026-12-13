@@ -17,9 +17,32 @@ afterEach(() => {
   delete ColorManagement.spaces["test-xyz"];
   delete ColorManagement.spaces["test-red-blue-swap"];
   delete ColorManagement.spaces["test-unsupported"];
+  delete ColorManagement.spaces["stream-e-source"];
+  delete ColorManagement.spaces["stream-e-target"];
+  delete ColorManagement.spaces["stream-e-invalid"];
 });
 
 describe("independent mutable color", () => {
+  it("R187-727 composes two independent RGB matrices and leaves input intact on rejection or disable", () => {
+    const from = new Matrix3(1, 2, 0, 0, 1, 1, 1, 0, 1);
+    const into = new Matrix3(1, 0, 2, 2, 1, 0, 0, 1, 3);
+    const base = { primaries: [], luminanceCoefficients: [0, 1, 0], toXYZ: from, fromXYZ: into };
+    ColorManagement.define({
+      "stream-e-source": { ...base, transfer: LinearTransfer },
+      "stream-e-target": { ...base, transfer: LinearTransfer, toXYZ: new Matrix3() },
+      "stream-e-invalid": { ...base, transfer: "unsupported" }
+    });
+    const color = new Color(0.2, 0.3, 0.4);
+    ColorManagement.convert(color, "stream-e-source", "stream-e-target");
+    expectRGB(color, [0.8 + 2 * 0.6, 2 * 0.8 + 0.7, 0.7 + 3 * 0.6], 6);
+    const raw = new Color(0.25, 0.5, 0.75);
+    expect(() => ColorManagement.convert(raw, SRGBColorSpace, "stream-e-invalid")).toThrow(RangeError);
+    expectRGB(raw, [0.25, 0.5, 0.75]);
+    ColorManagement.enabled = false;
+    expect(ColorManagement.convert(raw, "stream-e-source", "stream-e-target")).toBe(raw);
+    expectRGB(raw, [0.25, 0.5, 0.75]);
+  });
+
   it("uses the CSS sRGB transfer on both sides of its thresholds and for extended values", () => {
     // unified 4.x contract: the CSS Color 4 §10.2 functions with decimal constants (within 1e-5 of the exact ones on [0, 1]),
     // strict `<` breakpoints, and no sign reflection: negative channels stay on the linear segment.
