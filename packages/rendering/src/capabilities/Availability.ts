@@ -9,7 +9,11 @@ type ContextLookup = (canvas: HTMLCanvasElement | OffscreenCanvas | undefined, k
 const LOOKUP = Symbol.for("@aura3d/rendering/canvas-context-lookup/v1");
 
 function scratchCanvas(): HTMLCanvasElement | OffscreenCanvas | undefined {
-  if (typeof document !== "undefined" && typeof document.createElement === "function") return document.createElement("canvas");
+  if (typeof document !== "undefined" && typeof document.createElement === "function") {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    return canvas;
+  }
   const offscreen = (globalThis as { OffscreenCanvas?: typeof OffscreenCanvas }).OffscreenCanvas;
   return offscreen ? new offscreen(1, 1) : undefined;
 }
@@ -60,14 +64,14 @@ export function isWebGPUAvailable(): boolean {
 }
 
 /**
- * Resolve to true when WebGPU is present and the browser returns an adapter
- * for this device, so a WebGPU renderer can actually be created.
+ * Resolve to true when the browser returns an adapter. This does not request a
+ * device or check a renderer's required features, limits or canvas readiness.
  *
  * @example
  * ```ts
  * import { requestWebGPUAvailability } from "@aura3d/engine/renderer";
  *
- * async function pickBackend(): Promise<"webgpu" | "webgl2"> {
+ * async function preferredBackend(): Promise<"webgpu" | "webgl2"> {
  *   return (await requestWebGPUAvailability()) ? "webgpu" : "webgl2";
  * }
  * ```
