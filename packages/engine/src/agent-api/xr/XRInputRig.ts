@@ -144,7 +144,9 @@ export interface AuraXRPointerOptions {
  */
 export interface AuraXRHandModelOptions {
   readonly color?: AuraColor;
-  /** Sphere radius used for a joint whose radius the device does not report. Defaults to 0.008 metres. */
+  /** Joint marker shape. Both shapes span two joint radii on each local axis. Defaults to "sphere". */
+  readonly primitive?: "sphere" | "box";
+  /** Radius used for a joint whose radius the device does not report. Defaults to 0.008 metres. */
   readonly fallbackJointRadius?: number;
 }
 
@@ -341,6 +343,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
   const handPointer = pointer?.mode === "hand" ? pointer : undefined;
   const handModel = options.handModels === true ? {} : options.handModels || undefined;
   const fallbackRadius = handModel?.fallbackJointRadius ?? 0.008;
+  const jointPrimitive = handModel?.primitive === "box" ? primitives.box : primitives.sphere;
   const pointerLength = pointer?.length ?? 5;
   if (pointer && (!Number.isFinite(pointerLength) || pointerLength <= 0)) throw new RangeError("XR pointer length must be a positive number of metres.");
 
@@ -384,7 +387,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
       }).runtime({ id: `${base}/target-ray/pointer` })));
     }
     const jointNodes = XR_HAND_JOINT_NAMES.map((name) => hiddenNode(group(`xr ${name} ${index}`, handModel ? [
-      hiddenNode(primitives.sphere({
+      hiddenNode(jointPrimitive({
         name: `xr ${name} model ${index}`, scale: fallbackRadius * 2, castShadow: false,
         material: { color: handModel.color ?? "#e8c4a8", roughness: 0.7 }
       }).runtime({ id: `${base}/hand/${name}/model` }))
@@ -568,7 +571,7 @@ export function createXRInputRig(options: AuraXRInputRigOptions): AuraXRInputRig
         ...(sample.orientation ? { rotation: quaternionToEulerZYX(normalizedQuaternion(sample.orientation)) } : {})
       });
       slot.jointRadii.set(name, sample.radius);
-      // A unit sphere has radius 0.5, so a scale of two radii gives the joint's size.
+      // The unit marker is one metre across.
       if (handModel) live(slot, `hand/${name}/model`).setScale((sample.radius > 0 ? sample.radius : fallbackRadius) * 2);
       showJoint(slot, name, true);
     }

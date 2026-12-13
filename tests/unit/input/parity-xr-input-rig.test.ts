@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { A3DXREventLike, A3DXRFrameLike, A3DXRInputSourceLike, A3DXRPlaneLike, A3DXRSessionLike } from "../../../packages/input/src/WebXRSessionController";
 import { WebXRSessionController } from "../../../packages/input/src/WebXRSessionController";
 import { group, primitives, scene, xr } from "../../../packages/engine/src/public/index";
-import { createAuraRuntimeNodeRegistry } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
+import { createAuraRuntimeNodeRegistry, runtimeNodeQueryState } from "../../../packages/engine/src/agent-api/app/runtimeNodes";
 import { createAuraXRRuntime } from "../../../packages/engine/src/agent-api/xr/xrRuntime";
 import { createXRInputRig, XR_HAND_JOINT_NAMES, type AuraXRInputEvent } from "../../../packages/engine/src/agent-api/xr/XRInputRig";
 import type { AuraRuntimeNodeHandle, AuraSceneSnapshot } from "../../../packages/engine/src/agent-api/nodes/types";
@@ -811,6 +811,38 @@ describe("xr input rig: default models", () => {
     expect(pointer.visible).toBe(true);
     await runtime.exit();
     expect(pointer.visible).toBe(false);
+  });
+
+  it("R187-759 places box markers for 25 joints per hand and hides lost joints before drawing", async () => {
+    const rendered: boolean[][] = [];
+    let markers: AuraRuntimeNodeHandle[] = [];
+    const { session, runtime, nodes, frame } = setup({ handModels: { primitive: "box", fallbackJointRadius: 0.01 } },
+      () => rendered.push(markers.map((marker) => marker.visible)));
+    const left = handJoints([-0.5, 1, -1]);
+    const right = handJoints([0.5, 1, -1]);
+    right["wrist"]!.radius = 0;
+    const sources = [
+      new Source({ handedness: "left", joints: left }),
+      new Source({ handedness: "right", joints: right })
+    ];
+    session.inputSources = sources;
+    markers = [left, right].flatMap((_, slot) => XR_HAND_JOINT_NAMES.map((name) => nodes.require(`xr-input/${slot}/hand/${name}/model`)));
+    await runtime.enter("immersive-vr");
+    frame();
+    expect(rendered.at(-1)).toEqual(new Array(50).fill(true));
+    for (const [i, marker] of markers.entries()) {
+      const expected = (i < 25 ? left : right)[XR_HAND_JOINT_NAMES[i % 25]!]!;
+      expect(runtimeNodeQueryState(marker)?.node).toMatchObject({ kind: "primitive", primitive: "box" });
+      expectVec(marker.getWorldPosition(), expected.position);
+      expect(marker.scale).toBeCloseTo(2 * (expected.radius || 0.01), 12);
+    }
+    const remaining = { ...left };
+    delete remaining["index-finger-tip"];
+    sources[0]!.setJoints(remaining);
+    sources[1]!.setJoints(null);
+    frame();
+    expect(rendered.at(-1)).toEqual(markers.map((_, index) => index < 25 && XR_HAND_JOINT_NAMES[index] !== "index-finger-tip"));
+    await runtime.exit();
   });
 });
 
