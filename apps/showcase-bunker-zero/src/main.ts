@@ -113,7 +113,7 @@ import {
   bunkerWardenVentMaterial
 } from "./art/shaders";
 import { createWorkerRendererWorker } from "@aura3d/engine/worker";
-import { createStartupFailure } from "./startup";
+import { createStartupFailure, observeStartupModels } from "./startup";
 
 installBlackFrameGuard();
 
@@ -1167,6 +1167,8 @@ const mg = createGame({
   evidence: { schema: 1, sections: { bunkerZero: () => window.__gameEvidence ?? { status: "unbound" } } }
 });
 const app = mg.app;
+const startupModels = observeStartupModels(app.loading, console.info,
+  () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize);
 // A1: the shared loading helper drives the game shell's loading bar until the renderer is mounted.
 const loading = createLoadingProgress({ shell: mg.shell });
 loading.set(0.05, "Loading Bunker Zero");
@@ -3034,6 +3036,7 @@ elHud.classList.remove("hidden");
 void loading.track(mg.ready(), 1, "Starting renderer");
 void mg.ready().then(async () => {
   if (startup.failed) return;
+  startupModels.presented();
   // Idol wow pass (artifacts/idol/FIRST-SECONDS.md, lessons R2): every floor's Idol weapons, enemies, doors and pickups
   // are mounted with the scene (all floors still visible here, before hideAllRuntime). Settle their programs, the HDRI
   // and every texture upgrade before the sim starts (appReady) and the loading screen hides, so no program compiles in
@@ -3087,4 +3090,4 @@ void mg.ready().then(async () => {
   });
 }).catch((err: unknown) => {
   startup.fail(err instanceof Error ? err.message : String(err));
-});
+}).finally(startupModels.stop);

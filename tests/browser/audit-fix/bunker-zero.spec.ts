@@ -112,24 +112,37 @@ async function serveAppAssets(page: Page): Promise<void> {
   });
 }
 
-async function open(page: Page, server: ExampleDevServer, name: string, url: string, viewport: { width: number; height: number }, scale = 1): Promise<number> {
+async function open(page: Page, server: ExampleDevServer, name: string, url: string, viewport: { width: number; height: number }, scale = 1, verifyStartup?: () => Promise<void>): Promise<number> {
   await serveAppAssets(page);
   page.on("pageerror", (e) => log(`GL_ERR ${name} pageerror ${e.message.slice(0, 300)}`));
-  page.on("crash", () => log(`BZ_STARTUP ${name} {"status":"crashed"}`));
+  let lastProgress: string | undefined;
+  let crashError: Error | undefined;
+  const crashed = new Promise<never>((_, reject) => {
+    page.once("crash", () => {
+      const message = lastProgress ?? "no startup progress received";
+      crashError = new Error(`Bunker Zero ${name}: page crashed; last progress: ${message}`);
+      log(`BZ_STARTUP ${name} ${JSON.stringify({ status: "crashed", lastProgress: message })}`);
+      reject(crashError);
+    });
+  });
+  void crashed.catch(() => undefined);
   page.on("console", (m) => {
-    if (m.text().startsWith("BZ_STARTUP ")) log(`BZ_STARTUP ${name} ${m.text().slice("BZ_STARTUP ".length)}`);
-    else if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${m.text().slice(0, 240)}`);
+    const line = m.text();
+    if (line.startsWith("BZ_STARTUP progress ")) lastProgress = line;
+    if (line.startsWith("BZ_STARTUP ")) log(`BZ_STARTUP ${name} ${line.slice("BZ_STARTUP ".length)}`);
+    else if (m.type() === "error" || m.type() === "warning") log(`GL_CONSOLE ${name} ${m.type()} ${line.slice(0, 240)}`);
   });
   page.on("response", (response) => {
     if (response.status() >= 400) log(`GL_HTTP ${name} ${response.status()} ${response.url()}`);
   });
   await page.setViewportSize(viewport);
   void scale;
-  const navigation = await page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" });
+  const navigation = await Promise.race([crashed, page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" })]);
   expect(navigation?.ok(), `Bunker Zero route returned HTTP ${navigation?.status()} at ${url}`).toBe(true);
   try {
-    await page.waitForFunction(`(${READY}) || document.getElementById("render-error")`, undefined, { timeout: 420_000, polling: 500 });
+    await Promise.race([crashed, page.waitForFunction(`(${READY}) || document.getElementById("render-error")`, undefined, { timeout: 420_000, polling: 500 })]);
   } catch (error) {
+    if (crashError) throw crashError;
     const startup = await page.evaluate(() => {
       const liveWindow = window as LiveAppWindow;
       const app = liveWindow.__AURA3D_LIVE_APPS__?.all()[0];
@@ -157,6 +170,7 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   }
   const startupError = await page.locator("#render-error").allTextContents();
   expect(startupError, `Bunker Zero startup: ${startupError.join("\n")}`).toEqual([]);
+  if (verifyStartup) await Promise.race([crashed, verifyStartup()]);
   // the onboarding card (C27) pauses a first visit; close it so before and after builds both run the sim
   await page.evaluate(() => (globalThis as any).__AURA_BUNKER_ZERO_QA__?.dismissIntro?.());
   // phones: a first touch shows the touch layer even where (pointer: coarse) does not match in the emulated context
@@ -213,12 +227,14 @@ test.describe("bunker zero audit-fix", () => {
     });
     // Exercise the live HDRI load without the separate gameplay shader/texture prewarm sweep.
     const route = backend === "auto" ? `${APP}?warm=0` : `${APP}?warm=0&backend=${backend}`;
-    await Promise.all([hdrResponse, open(page, server, name, route, DESKTOP)]);
-    await page.waitForFunction(() => {
-      const liveWindow = window as LiveAppWindow;
-      const environment = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
-      return environment?.hdriStatus === "ready" && environment.iblPixelBacked;
-    }, undefined, { timeout: 180_000 });
+    await Promise.all([hdrResponse, open(page, server, name, route, DESKTOP, 1, async () => {
+      await hdrResponse;
+      await page.waitForFunction(() => {
+        const liveWindow = window as LiveAppWindow;
+        const environment = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
+        return environment?.hdriStatus === "ready" && environment.iblPixelBacked;
+      }, undefined, { timeout: 180_000 });
+    })]);
     const diagnostics = await page.evaluate(() => {
       const liveWindow = window as LiveAppWindow;
       const diagnostics = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics();

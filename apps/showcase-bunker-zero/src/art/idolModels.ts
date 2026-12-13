@@ -31,7 +31,14 @@ import type { EnemyRigPose } from "./proceduralModels";
  * `?bzidol=0` forces the procedural look everywhere for comparison.
  */
 
-const catalog = idolAssets as unknown as Partial<Record<string, AuraAssetRef<"model">>>;
+const catalog: ReadonlyMap<string, AuraAssetRef<"model">> = new Map(
+  Object.values(idolAssets).map((ref): [string, AuraAssetRef<"model">] => [
+    ref.id,
+    // These content-addressed public models never need cookies. Use a reusable request identity
+    // so actors on different floors share the parse and decoded textures for each GLB.
+    { ...ref, request: { credentials: "omit" } }
+  ])
+);
 
 export function idolEnabled(): boolean {
   if (typeof location === "undefined") return true;
@@ -40,8 +47,7 @@ export function idolEnabled(): boolean {
 
 export function idolModel(key: string): AuraAssetRef<"model"> | undefined {
   if (!idolEnabled()) return undefined;
-  const ref = catalog[key];
-  return ref?.type === "model" ? ref : undefined;
+  return catalog.get(key);
 }
 
 /** Placement of a normalised Idol GLB (front +Z, grounded, centred) inside a procedural node's local frame. */

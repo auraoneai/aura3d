@@ -1,6 +1,9 @@
 import { expect, it, vi } from "vitest";
+import type { AuraLoadingHandlers, AuraLoadingItem } from "@aura3d/engine";
+import { requestIdentityDetails } from "@aura3d/engine/assets";
 import { idolAssets } from "../../../apps/showcase-bunker-zero/src/art/idol-assets";
-import { createStartupFailure } from "../../../apps/showcase-bunker-zero/src/startup";
+import { idolModel } from "../../../apps/showcase-bunker-zero/src/art/idolModels";
+import { createStartupFailure, observeStartupModels } from "../../../apps/showcase-bunker-zero/src/startup";
 
 it("publishes a required GLB failure without waiting for other pending mount loads", () => {
   const report = vi.fn();
@@ -25,4 +28,45 @@ it("leaves optional environment and texture failures to the renderer's fallback"
   startup.onAssetError({ assetId: idolAssets.bzGuard.id });
   expect(publishReady).toHaveBeenCalledTimes(1);
   expect(report).not.toHaveBeenCalled();
+});
+
+it("allows repeated public Idol actors to share an admitted request without cookies", async () => {
+  const source = idolAssets.bzGuard;
+  const model = idolModel(source.id)!;
+  expect(model.url).toBe(source.url);
+  expect(model.integrity).toBe(source.integrity);
+  expect(model.request?.credentials).toBe("omit");
+  const a = await requestIdentityDetails(model.request, model.url);
+  const b = await requestIdentityDetails(idolModel(source.id)?.request, model.url);
+  expect(a.reusable).toBe(true);
+  expect(b.key).toBe(a.key);
+});
+
+it("reports each unique completed model's encoded bytes separately from first draw", () => {
+  const items: AuraLoadingItem[] = [];
+  let onProgress: AuraLoadingHandlers["onProgress"];
+  const model = idolAssets.bzGuard;
+  const log = vi.fn();
+  const stop = vi.fn();
+  const loading = {
+    items: () => items,
+    subscribe: (handlers: AuraLoadingHandlers) => {
+      onProgress = handlers.onProgress;
+      return stop;
+    }
+  };
+  const observer = observeStartupModels(loading, log, () => 1234);
+  const item = { url: model.url, assetId: model.id } as const;
+  items.push({ ...item, status: "loading" });
+  onProgress?.(model.url, 0, items.length);
+  expect(log).not.toHaveBeenCalled();
+  items.push({ ...item, status: "loaded" }, { ...item, status: "loaded" });
+  onProgress?.(model.url, 2, items.length);
+  observer.presented();
+  observer.stop();
+  expect(log.mock.calls.map(([line]) => JSON.parse(line.slice("BZ_STARTUP progress ".length)))).toEqual([
+    { phase: "model-loaded", modelId: model.id, cumulativeBytes: model.sizeBytes, usedJSHeapSize: 1234 },
+    { phase: "first-draw-presented", uniqueModelsLoaded: 1, cumulativeBytes: model.sizeBytes, usedJSHeapSize: 1234 }
+  ]);
+  expect(stop).toHaveBeenCalledOnce();
 });
