@@ -5,6 +5,7 @@ import {
   transformPosition,
   traverseScene,
   type AuraExportAttribute,
+  type AuraExportMaterial,
   type AuraExportResult,
   type AuraExportScene,
   type AuraExportWarning
@@ -124,9 +125,10 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
   }
 
   if ((scene.materials?.length ?? 0) > 1_000_000) throw new Error("OBJ scene exceeds material count limit");
-  for (let i = 0; i < (scene.materials?.length ?? 0); i++) {
+  function writeMaterial(material: AuraExportMaterial): string {
     checkAbort(options.signal);
-    const material = scene.materials![i];
+    const i = materialNames.length;
+    if (i >= 1_000_000) throw new Error("OBJ scene exceeds material count limit");
     const originalName = material.name ?? `material_${i}`;
     const name = uniqueLabel(originalName, usedMaterialNames);
     materialNames.push(name);
@@ -173,6 +175,22 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
       }
     }
     appendMtl("");
+    return name;
+  }
+  for (const material of scene.materials ?? []) writeMaterial(material);
+  const authoredMaterialCount = materialNames.length;
+  const tintedMaterials = new Map<string, string>();
+  function materialFor(index: number | undefined, tint: readonly number[] | undefined): string {
+    if (!tint) return index === undefined ? "aura_default" : materialNames[index]!;
+    const key = `${index ?? -1}:${tint.join(",")}`;
+    const existing = tintedMaterials.get(key);
+    if (existing) return existing;
+    const material = index === undefined ? undefined : scene.materials![index];
+    const base = material?.baseColor ?? [1, 1, 1, 1];
+    const baseColor = [base[0] * tint[0]!, base[1] * tint[1]!, base[2] * tint[2]!, base[3] * tint[3]!] as const;
+    const name = writeMaterial({ ...material, name: `${materialNames[index ?? -1] ?? "aura_default"}_tint_${tintedMaterials.size + 1}`, baseColor });
+    tintedMaterials.set(key, name);
+    return name;
   }
   appendMtl("newmtl aura_default", "Kd 1 1 1", "d 1", "");
 
@@ -206,7 +224,7 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
     pendingUncoloredPrimitives.length = 0;
   };
 
-  traverseScene(scene, (node, nodeIndex, world) => {
+  traverseScene(scene, (node, nodeIndex, nodeWorld) => {
     checkAbort(options.signal);
     if (++visitCount > 1_000_000) throw new Error("OBJ scene traversal exceeds its instance limit");
     reached.add(nodeIndex);
@@ -234,14 +252,32 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
       warn("SKIN_BINDING_LOST", `${path}.skin`, "OBJ does not preserve node skin bindings");
     }
     if (node.weights?.length) warn("MORPH_WEIGHTS_LOST", `${path}.weights`, "OBJ does not preserve node morph weights");
-    if (node.mesh === undefined) warn("EMPTY_NODE_LOST", path, "OBJ does not preserve nodes without geometry");
-    if (node.mesh !== undefined) {
-      if (!Number.isInteger(node.mesh) || node.mesh < 0 || node.mesh >= meshes.length) throw new Error(`Invalid mesh reference at ${path}.mesh`);
-      const mesh = meshes[node.mesh];
-      reachedMeshes.add(node.mesh);
-      if (mesh.name !== undefined && safeLabel(mesh.name) !== mesh.name) warn("NAME_CHANGED", `meshes[${node.mesh}].name`, "OBJ group name was sanitized");
-      if (mesh.weights?.length) warn("MORPH_WEIGHTS_LOST", `meshes[${node.mesh}].weights`, "OBJ does not preserve mesh morph weights");
-      const label = node.name ?? mesh.name ?? `node_${nodeIndex}`;
+    if (node.mesh === undefined) {
+      warn("EMPTY_NODE_LOST", path, "OBJ does not preserve nodes without geometry");
+      return;
+    }
+    if (!Number.isInteger(node.mesh) || node.mesh < 0 || node.mesh >= meshes.length) throw new Error(`Invalid mesh reference at ${path}.mesh`);
+    const mesh = meshes[node.mesh];
+    reachedMeshes.add(node.mesh);
+    if (mesh.name !== undefined && safeLabel(mesh.name) !== mesh.name) warn("NAME_CHANGED", `meshes[${node.mesh}].name`, "OBJ group name was sanitized");
+    if (mesh.weights?.length) warn("MORPH_WEIGHTS_LOST", `meshes[${node.mesh}].weights`, "OBJ does not preserve mesh morph weights");
+    const label = node.name ?? mesh.name ?? `node_${nodeIndex}`;
+    const instances = node.instances;
+    if (instances && (instances.transforms.length % 16 || (instances.colors && instances.colors.length !== instances.transforms.length / 4))) {
+      throw new Error(`Invalid instance transforms or colors at ${path}.instances`);
+    }
+    const instanceCount = instances ? instances.transforms.length / 16 : 1;
+    for (let instance = 0; instance < instanceCount; instance++) {
+      checkAbort(options.signal);
+      if (instances && ++visitCount > 1_000_000) throw new Error("OBJ scene traversal exceeds its instance limit");
+      const offset = instance * 16;
+      const transform = instances ? Array.from(instances.transforms.slice(offset, offset + 16)) : undefined;
+      const tint = instances?.colors ? Array.from(instances.colors.slice(instance * 4, instance * 4 + 4)) : undefined;
+      if ((transform && !transform.every(Number.isFinite)) || (tint && !tint.every(Number.isFinite))) throw new Error(`Non-finite instance transform or color at ${path}.instances`);
+      writeObject(transform ? composeInstance(nodeWorld, transform) : nodeWorld, instances ? `${label}_${instance}` : label, tint);
+    }
+
+    function writeObject(world: readonly number[], label: string, tint: readonly number[] | undefined): void {
       const objectName = uniqueLabel(label, objectNames);
       if (label !== objectName) warn("NAME_CHANGED", `${path}.name`, "OBJ object name was sanitized or made unique");
       append(`o ${objectName}`);
@@ -275,7 +311,7 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
           const index = indexAt(i);
           if (!Number.isInteger(index) || index < 0 || index >= vertexCount) throw new Error(`${primitivePath} index out of range`);
         }
-        if (primitive.material !== undefined && (!Number.isInteger(primitive.material) || primitive.material < 0 || primitive.material >= materialNames.length)) throw new Error(`Invalid material reference at ${primitivePath}`);
+        if (primitive.material !== undefined && (!Number.isInteger(primitive.material) || primitive.material < 0 || primitive.material >= authoredMaterialCount)) throw new Error(`Invalid material reference at ${primitivePath}`);
         if (primitive.targets?.length) warn("MORPH_TARGETS_LOST", `${primitivePath}.targets`, "OBJ does not preserve morph targets");
         for (const key of Object.keys(primitive.attributes)) {
           if (key !== "POSITION" && key !== "NORMAL" && key !== "TEXCOORD_0" && key !== "COLOR_0") warn("ATTRIBUTE_LOST", `${primitivePath}.attributes.${key}`, "This vertex attribute has no supported OBJ representation");
@@ -298,7 +334,7 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
         const groupName = uniqueLabel(requestedGroup, groupNames);
         if (groupName !== requestedGroup) warn("GROUP_NAME_CHANGED", primitivePath, "OBJ group name was shortened or made unique");
         append(`g ${groupName}`);
-        append(`usemtl ${primitive.material === undefined ? "aura_default" : materialNames[primitive.material]}`);
+        append(`usemtl ${materialFor(primitive.material, tint)}`);
         let warnedColorRange = false;
         for (let index = 0; index < vertexCount; index++) {
           if ((index & 4095) === 0) checkAbort(options.signal);
@@ -346,7 +382,9 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
       }
     }
   }, options.signal);
-  for (const warning of findUnsupportedExportProperties(scene)) warnings.push(warning);
+  for (const warning of findUnsupportedExportProperties(scene)) {
+    if (warning.code !== "UNSUPPORTED_PROPERTY" || !/^nodes\[\d+\]\.instances$/.test(warning.path ?? "")) warnings.push(warning);
+  }
   for (let i = 0; i < scene.nodes.length; i++) if (!reached.has(i)) warn("UNREACHABLE_NODE_LOST", `nodes[${i}]`, "Node is not reachable from any scene root");
   for (let i = 0; i < meshes.length; i++) if (!reachedMeshes.has(i)) warn("UNREACHABLE_MESH_LOST", `meshes[${i}]`, "Mesh is not referenced by a reachable node");
   for (const name of sourceDependencies.keys()) if (!emittedDependencies.has(name)) warn("DEPENDENCY_LOST", `dependencies.${name}`, "Dependency is not referenced by an exported material");
@@ -355,6 +393,13 @@ export function exportOBJ(scene: AuraExportScene, options: OBJExportOptions = {}
   dependencies.unshift({ name: libraryName, data: mtl });
   checkAbort(options.signal);
   return { data: encoder.encode(`${lines.join("\n")}\n`), mimeType: "model/obj", warnings, dependencies };
+}
+
+function composeInstance(world: readonly number[], instance: readonly number[]): number[] {
+  return instance.map((_, index) => {
+    const row = index % 4, col = index - row;
+    return world[row]! * instance[col]! + world[row + 4]! * instance[col + 1]! + world[row + 8]! * instance[col + 2]! + world[row + 12]! * instance[col + 3]!;
+  });
 }
 
 function checkedLimit(value: number | undefined, fallback: number, label: string): number {
