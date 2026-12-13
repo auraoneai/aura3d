@@ -38,7 +38,7 @@ test("WebGPU compiles generated lit morph programs with and without skinning", a
       const programPath = "/packages/rendering/src/program/ProgramGenerator.ts";
       const featuresPath = "/packages/rendering/src/program/ProgramFeatures.ts";
       const pbrPath = "/packages/rendering/src/webgpu/GeneratedPbrProgram.ts";
-      const deformationPath = "/packages/rendering/src/lanes/prd06/index.ts";
+      const deformationPath = "/packages/rendering/src/lanes/prd06.ts";
       try {
         await import(deformationPath);
         const { generateProgramImpl } = await import(programPath) as typeof import("../../packages/rendering/src/program/ProgramGenerator");
