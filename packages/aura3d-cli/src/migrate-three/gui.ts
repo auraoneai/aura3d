@@ -3,9 +3,9 @@ import type { MigrateRow } from "./emit.js";
 import { applyMigrationEdits } from "./syntax.js";
 
 const SPEC = /^(?:three\/addons|three\/examples\/jsm)\/libs\/lil-gui\.module\.min\.js$/;
-const NOTE = "Uses a native tuning overlay for numeric sliders; overlay layout and controls differ from lil-gui.";
+const NOTE = "Uses a native tuning overlay for sliders and switches; overlay layout and controls differ from lil-gui.";
 
-export function migrateNumericGui(source: string) {
+export function migrateTuneGui(source: string) {
   if (!source.includes("/libs/lil-gui.module.min.js")) return;
   const file = ts.createSourceFile("migration.ts", source, ts.ScriptTarget.Latest, true);
   const imports = file.statements.filter(ts.isImportDeclaration).filter((node) =>
@@ -52,6 +52,27 @@ export function migrateNumericGui(source: string) {
     if (!ts.isPropertyAccessExpression(access) || access.questionDotToken || access.name.text !== method) return;
     return { receiver: access.expression, args: node.arguments };
   };
+  const isBooleanProperty = (target: ts.Identifier, key: string): boolean => {
+    const declarations = identifiers.filter((id) => id.text === target.text &&
+      ts.isVariableDeclaration(id.parent) && id.parent.name === id);
+    const model = declarations[0]?.parent;
+    if (declarations.length !== 1 || !model || !ts.isVariableDeclaration(model) ||
+        !ts.isVariableDeclarationList(model.parent) || !(model.parent.flags & ts.NodeFlags.Const) ||
+        !model.initializer || !ts.isObjectLiteralExpression(model.initializer)) return false;
+    let value: ts.Expression | undefined;
+    for (const prop of model.initializer.properties) {
+      if (!ts.isPropertyAssignment(prop) || (!ts.isIdentifier(prop.name) && !ts.isStringLiteral(prop.name))) return false;
+      if (prop.name.text === key) value = prop.initializer;
+    }
+    return value?.kind === ts.SyntaxKind.TrueKeyword || value?.kind === ts.SyntaxKind.FalseKeyword;
+  };
+  const safeCallback = (node: ts.Expression): boolean => {
+    if (ts.isIdentifier(node) || ts.isArrowFunction(node)) return true;
+    if (!ts.isFunctionExpression(node) || node.asteriskToken) return false;
+    const usesReceiver = (child: ts.Node): boolean => child.kind === ts.SyntaxKind.ThisKeyword ||
+      ts.forEachChild(child, usesReceiver) === true;
+    return !usesReceiver(node);
+  };
   const names = new Set(identifiers.map((id) => id.text));
   const fresh = (base: string) => {
     let local = base;
@@ -81,22 +102,30 @@ export function migrateNumericGui(source: string) {
       break;
     }
     const onChange = asCall(node.expression, "onChange");
-    const add = asCall(onChange?.receiver ?? node.expression, "add");
-    if (!add || !ts.isIdentifier(add.receiver) || add.receiver.text !== panel.text || add.args.length !== 5) break;
+    const controller = onChange?.receiver ?? node.expression;
+    const caption = asCall(controller, "name");
+    const add = asCall(caption?.receiver ?? controller, "add");
+    if (!add || !ts.isIdentifier(add.receiver) || add.receiver.text !== panel.text ||
+        (add.args.length !== 5 && add.args.length !== 2)) break;
     const [target, key, min, max, step] = add.args;
     if (!ts.isIdentifier(target!) || !ts.isStringLiteral(key!) || key.text in Object.prototype || keys.has(key.text)) return;
-    const range = [min!, max!, step!].map(numeric);
-    if (!range.every(Number.isFinite) || range[0]! >= range[1]! || range[2]! <= 0) return;
+    const range = min && max && step ? [numeric(min), numeric(max), numeric(step)] : undefined;
+    if (range ? !range.every(Number.isFinite) || range[0]! >= range[1]! || range[2]! <= 0 :
+        !isBooleanProperty(target, key.text)) return;
+    const title = caption?.args[0];
+    if (caption && (caption.args.length !== 1 || !title || !ts.isStringLiteral(title))) return;
     const callback = onChange?.args[0];
-    if ((onChange && onChange.args.length !== 1) || (callback && !ts.isIdentifier(callback))) return;
+    if ((onChange && onChange.args.length !== 1) || (callback && !safeCallback(callback))) return;
     keys.add(key.text);
     const ref = fresh(`a3d_tuneModel_${schema.length}`);
     const listener = callback && fresh(`a3d_tuneListener_${schema.length}`);
     const label = JSON.stringify(key.text);
-    const [lo, hi, inc] = range;
-    schema.push(`[${label}]: { value: ${ref}[${label}], min: ${lo}, max: ${hi}, step: ${inc} }`);
-    handlers.push(`case ${label}: ${ref}[${label}] = ${change}.value;${listener ? ` ${listener}(${change}.value);` : ""} break;`);
-    edits.push({ node, replacement: `const ${ref} = ${target.text};${callback ? ` const ${listener} = ${callback.text};` : ""}` });
+    const options = range ? `value: ${ref}[${label}], min: ${range[0]}, max: ${range[1]}, step: ${range[2]}` :
+      `value: ${ref}[${label}] ? "On" : "Off", options: ["Off", "On"]`;
+    schema.push(`[${label}]: { ${options}${title && ts.isStringLiteral(title) ? `, label: ${JSON.stringify(title.text)}` : ""} }`);
+    const value = range ? `${change}.value` : `${change}.value === "On"`;
+    handlers.push(`case ${label}: ${ref}[${label}] = ${value};${listener ? ` ${listener}(${value});` : ""} break;`);
+    edits.push({ node, replacement: `const ${ref} = ${target.text};${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` });
     handled.add(add.receiver);
     record(node, "GUI.add");
   }

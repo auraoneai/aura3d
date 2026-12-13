@@ -19,7 +19,7 @@
  */
 
 import { migrateBoxLines } from "./box-line.js";
-import { migrateNumericGui } from "./gui.js";
+import { migrateTuneGui } from "./gui.js";
 import { migrateHdrTextureImports } from "./hdr-texture.js";
 import { migrateLiveTextures } from "./live-texture.js";
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
@@ -710,7 +710,7 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (sceneBackgrounds) source = sceneBackgrounds.source;
   const hdrTextures = migrateHdrTextureImports(source);
   if (hdrTextures) source = hdrTextures.source;
-  const gui = migrateNumericGui(source);
+  const gui = migrateTuneGui(source);
   if (gui) source = gui.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);

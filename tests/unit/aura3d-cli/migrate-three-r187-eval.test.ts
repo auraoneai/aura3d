@@ -1,9 +1,29 @@
 import { transformSync } from "esbuild";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-three/emit";
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("ports literal boolean settings as labeled switches and notifies handlers with booleans", () => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const params = { enabled: false };
+const gui = new GUI();
+gui.add(params, "enabled").name("Enabled").onChange((value) => record(value));
+check(params);`;
+    const { code } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    const record = vi.fn();
+    const check = (params: { enabled: boolean }) => expect(params.enabled).toBe(true);
+    const overlay = ({ schema, onChange }: { schema: unknown; onChange: (event: unknown) => void }) => {
+      expect(schema).toEqual({ enabled: { value: "Off", options: ["Off", "On"], label: "Enabled" } });
+      return { open: () => onChange({ key: "enabled", value: "On" }) };
+    };
+    new Function("a3d_tuneOverlay", "record", "check", code.replace(/^import .*\n/, ""))(overlay, record, check);
+    expect(record).toHaveBeenCalledWith(true);
+    expect(emitMigratedSource(source.replace("enabled: false", "enabled: false, enabled: 0")).code)
+      .toContain('from "three/addons/libs/lil-gui.module.min.js"');
+  });
+
   it("migrates a default video texture and its adjacent color-space setting", () => {
     const { code, rows } = emitMigratedSource(`import * as THREE from "three";
 let tex;

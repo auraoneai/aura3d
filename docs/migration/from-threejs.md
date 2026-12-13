@@ -107,7 +107,7 @@ The single-argument `new THREE.VideoTexture(video)` maps to `texture.video({ vid
 
 Inline `new EXRLoader().loadAsync("image.exr")` and `new HDRLoader().loadAsync("image.hdr")` (or `RGBELoader`) map to `texture.load`. Callback loads can also migrate when they do not use the immediate return value and read only dimensions from the callback metadata. Loader configuration, progress hooks, and other metadata still require a manual port.
 
-An unconfigured lil-gui panel with consecutive numeric sliders (literal min/max/step and optional named change callbacks) maps to `createAuraTuneOverlay` from `@aura3d/engine/devtools`. Sliders still write to the source object and notify callbacks; the panel layout, snapping, and reset behavior follow Aura. A panel that starts collapsed reopens with the backtick key. Use `.dispose()` when the panel's owning scene is torn down. Folders, other controller types, and additional GUI calls require a manual port.
+An unconfigured lil-gui panel with consecutive numeric sliders (literal min/max/step) or boolean properties of constant object literals maps to `createAuraTuneOverlay` from `@aura3d/engine/devtools`. The overlay retains literal labels, writes values to the source object and notifies callbacks. Booleans appear as Off/On switches; layout, snapping, and reset behavior follow Aura. A panel that starts collapsed reopens with the backtick key. Use `.dispose()` when the panel's owning scene is torn down. Folders, other controller types, and additional GUI calls require a manual port.
 
 ### Off-center orthographic cameras
 
