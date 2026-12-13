@@ -550,6 +550,7 @@ export interface WebGPUSamplerDescriptorLike {
   readonly minFilter?: "nearest" | "linear";
   readonly magFilter?: "nearest" | "linear";
   readonly mipmapFilter?: "nearest" | "linear";
+  readonly lodMaxClamp?: number;
   readonly addressModeU?: "clamp-to-edge" | "repeat" | "mirror-repeat";
   readonly addressModeV?: "clamp-to-edge" | "repeat" | "mirror-repeat";
   readonly addressModeW?: "clamp-to-edge" | "repeat" | "mirror-repeat";
@@ -13025,7 +13026,7 @@ function webgpuSamplerDescriptor(sampler: Sampler): WebGPUSamplerDescriptorLike 
   const descriptor: WebGPUSamplerDescriptorLike = {
     minFilter,
     magFilter,
-    ...(mipmapFilter ? { mipmapFilter } : {}),
+    ...(mipmapFilter ? { mipmapFilter } : { lodMaxClamp: 0 }),
     addressModeU: sampler.addressU,
     addressModeV: sampler.addressV,
     ...(sampler.addressW ? { addressModeW: sampler.addressW } : {})
