@@ -50,12 +50,12 @@ function fixture() {
 describe("r187 closure coverage", () => {
   it("seeds the full historical inventory with stable IDs and no inferred closure", () => {
     const inventory = frozenInventory();
-    const ledger = seedLedger(inventory, candidate);
-    expect(ledger.rows).toHaveLength(798);
-    expect(ledger.rows.map((row) => row.id)).toEqual(Array.from({ length: 798 }, (_, i) => `R187-${String(i + 1).padStart(3, "0")}`));
-    const count = (status: string) => ledger.rows.filter((row) => row.original.status === status).length;
+    const { rows }: { rows: { id: string; original: { status: string }; disposition: string }[] } = seedLedger(inventory, candidate);
+    expect(rows).toHaveLength(798);
+    expect(rows.map((row) => row.id)).toEqual(Array.from({ length: 798 }, (_, i) => `R187-${String(i + 1).padStart(3, "0")}`));
+    const count = (status: string) => rows.filter((row) => row.original.status === status).length;
     expect(["equivalent", "weaker", "missing", "na"].map(count)).toEqual([301, 364, 86, 47]);
-    expect(ledger.rows.every((row) => row.disposition === "unresolved")).toBe(true);
+    expect(rows.every((row) => row.disposition === "unresolved")).toBe(true);
   });
 
   it("accepts parent and child evidence for every required backend/platform cell", () => {

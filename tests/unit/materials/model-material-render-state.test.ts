@@ -9,7 +9,7 @@ import { model } from "../../../packages/engine/src/agent-api/nodes/model";
 import { material } from "../../../packages/engine/src/agent-api/nodes/material";
 import { applyModelTintBridge } from "../../../packages/engine/src/agent-api/compiler/modelMaterials";
 import { modelRenderStateOverrides } from "../../../packages/engine/src/agent-api/compiler/modelRenderState";
-import { applyMaterialOverrides, lowerModelMaterialOverrides, snapshotMaterials } from "../../../packages/engine/src/production-runtime/ModelMaterialOverrides";
+import { applyMaterialOverrides, lowerModelMaterialOverrides, snapshotMaterials, type TypedGLBActorMaterialOverride } from "../../../packages/engine/src/production-runtime/ModelMaterialOverrides";
 import { renderStateForGLTFMaterial, type GLTFMaterialRenderStateOverride } from "../../../packages/assets/src/GLTFRenderResources";
 import type { GLTFMaterialAsset } from "../../../packages/assets/src/GLTFLoader";
 import { Material, type RenderState } from "../../../packages/rendering/src/Material";
@@ -195,8 +195,8 @@ describe("imported models: render-state options per material name", () => {
     const surface = new Material({
       name: "Body", shaderKey: "unused", renderState, parameters: { u_baseColor: [1, 1, 1, 1] }
     });
-    const lowered = applyModelTintBridge(node(options)).materialOverrides ?? [];
-    applyMaterialOverrides(snapshotMaterials([surface]), [surface], lowered.filter((entry) => !("renderState" in entry)));
+    const lowered = (applyModelTintBridge(node(options)).materialOverrides ?? []) as readonly (TypedGLBActorMaterialOverride | GLTFMaterialRenderStateOverride)[];
+    applyMaterialOverrides(snapshotMaterials([surface]), [surface], lowered.filter((entry): entry is TypedGLBActorMaterialOverride => !("renderState" in entry)));
     expect(surface.getParameter("u_baseColor")).toEqual([1, 1, 1, 1]);
     expect(surface.renderState).toMatchObject({ blend: false, depthWrite: true });
     surface.dispose();

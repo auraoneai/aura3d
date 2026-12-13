@@ -539,7 +539,7 @@ export function buildWorld(options: WorldOptions): World {
           model(MESHY_ASSETS.nsBossGolem, {
             name: `boss-guards-${i}-body`,
             targetHeight: 4.2,
-            role: "enemy",
+            role: "primaryCharacter",
             castShadow: false,
             receiveShadow: true
           }).runtime({ id: `boss-guards-${i}-body` })

@@ -10,7 +10,7 @@
 // gem caches, PCB texture or lens clutter). The sim and its rules are untouched; this file only draws.
 
 import {
-  game, lights, effects, scene, camera, environments, defineAuraAssets, model, primitives, material, type AuraApp
+  game, lights, effects, scene, camera, environments, defineAuraAssets, model, primitives, material, type AuraApp, type AuraAssetRef
 } from "@aura3d/engine";
 import { MESHY_ASSETS } from "../meshy-assets";
 import { createFlipbookAtlas, createGradingLut, createSnapshotInterpolator, type SnapshotInterpolator } from "@aura3d/engine/game";
@@ -203,12 +203,12 @@ export function buildScene(): unknown {
   const portalMat = material.custom(dualEnergyFieldSpec({ coreColor: [0.2, 0.42, 1.0], edgeColor: [0.7, 0.85, 1.0], pulseSpeed: 3.2, scanScale: 12.0, opacity: 0.5 }));
   const beamMat = material.custom(dualEnergyFieldSpec({ coreColor: [1.0, 0.68, 0.22], edgeColor: [1.0, 0.94, 0.64], pulseSpeed: 4.0, scanScale: 10.0, opacity: 0.5 }));
 
-  const MESHY_SENTRY_ASSET: Record<GhostId, typeof MESHY_ASSETS.gcSentryHunter> = {
+  const MESHY_SENTRY_ASSET = {
     blitz: MESHY_ASSETS.gcSentryHunter,
     sly: MESHY_ASSETS.gcSentryAmbusher,
     flick: MESHY_ASSETS.gcSentryDrifter,
     dim: MESHY_ASSETS.gcSentrySkittish
-  };
+  } satisfies Record<GhostId, AuraAssetRef<"model">>;
   const perimeterProps = [
     { name: "meshy-rack-fl", asset: MESHY_ASSETS.gcServerRack, pos: [-12.6, 0, -7.5] as [number, number, number], rotY: 0.35, dim: 3.4 },
     { name: "meshy-chip-ml", asset: MESHY_ASSETS.gcMicrochipTower, pos: [-12.8, 0, 0] as [number, number, number], rotY: 0.15, dim: 3.2 },
@@ -226,16 +226,16 @@ export function buildScene(): unknown {
       .position(0, -999, 0)
       .runtime(game.runtimeNode("meshy-courier")),
     ...(["blitz", "sly", "flick", "dim"] as const).map((gid) =>
-      model(MESHY_SENTRY_ASSET[gid], { name: `meshy-sentry-${gid}`, targetMaxDimension: 1.24, role: "enemy", castShadow: true, receiveShadow: true })
+      model(MESHY_SENTRY_ASSET[gid], { name: `meshy-sentry-${gid}`, targetMaxDimension: 1.24, role: "primaryCharacter", castShadow: true, receiveShadow: true })
         .position(0, -999, 0)
         .runtime(game.runtimeNode(`meshy-sentry-${gid}`))
     ),
     ...Array.from({ length: 4 }, (_, i) =>
-      model(MESHY_ASSETS.gcSurgeCore, { name: `meshy-cell-${i}`, targetMaxDimension: 0.78, role: "prop", castShadow: false, receiveShadow: true })
+      model(MESHY_ASSETS.gcSurgeCore, { name: `meshy-cell-${i}`, targetMaxDimension: 0.78, role: "setDressing", castShadow: false, receiveShadow: true })
         .position(0, -999, 0)
         .runtime(game.runtimeNode(`meshy-cell-${i}`))
     ),
-    model(MESHY_ASSETS.gcGemCache, { name: "meshy-bonus", targetMaxDimension: 1.05, role: "prop", castShadow: true, receiveShadow: true })
+    model(MESHY_ASSETS.gcGemCache, { name: "meshy-bonus", targetMaxDimension: 1.05, role: "setDressing", castShadow: true, receiveShadow: true })
       .position(0, -999, 0)
       .runtime(game.runtimeNode("meshy-bonus")),
     ...perimeterProps.map((p) =>

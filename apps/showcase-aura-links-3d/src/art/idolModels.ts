@@ -58,7 +58,7 @@ export function buildIdolTreeBatches(
     if (i % 3 === 0) coniferCypressTransforms.push(entry);
     else coniferPineTransforms.push(entry);
   });
-  const buildMeshyBatch = (name: string, ref: typeof MESHY_ASSETS.linksPineTree, list: readonly { position: Vec3; rotation: Vec3; scale: Vec3 }[]) => {
+  const buildMeshyBatch = (name: string, ref: typeof MESHY_ASSETS.linksPineTree | typeof MESHY_ASSETS.linksCypressTree, list: readonly { position: Vec3; rotation: Vec3; scale: Vec3 }[]) => {
     const build = (sub: readonly { position: Vec3; rotation: Vec3; scale: Vec3 }[]) =>
       instances.model(ref, {
         name,

@@ -7,7 +7,7 @@ const html = readFileSync("marketing/index.html", "utf8");
 const hrefs = [...html.matchAll(/\s(?:href|src|data-demo-route)="([^"]+)"/g)].map((match) => match[1]!);
 const catalog = JSON.parse(readFileSync("tools/site/games.catalog.json", "utf8")) as { games: { url: string; appFolder: string }[] };
 const appFolders = new Map(catalog.games.map((game) => [game.url, game.appFolder]));
-const sceneSources = new Map(sceneSourceEntries());
+const sceneSources = new Map<string, string>(sceneSourceEntries());
 const origin = "https://aura3d.auraone.ai";
 const missing: string[] = [];
 const badHashes: string[] = [];
