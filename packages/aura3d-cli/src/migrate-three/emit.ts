@@ -80,6 +80,7 @@ const ADDON_IMPORT_ACTIONS: Readonly<Record<string, AddonImportAction>> = {
   "postprocessing/BloomPass.js": { kind: "comment", note: "BloomPass constructs rewrite to effects.bloom() — drop the import." },
   "postprocessing/SMAAPass.js": { kind: "comment", note: "Add the emitted effects.antiAlias({ mode: \"smaa\" }) node to the scene." },
   "postprocessing/FXAAPass.js": { kind: "comment", note: "Add the emitted effects.antiAlias({ mode: \"fxaa\" }) node to the scene instead of passing it to an EffectComposer." },
+  "postprocessing/AfterimagePass.js": { kind: "comment", note: "Add the emitted effects.afterimage node to the scene instead of passing it to an EffectComposer." },
   "postprocessing/TAARenderPass.js": { kind: "comment", note: "TAARenderPass constructs rewrite to effects.antiAlias({ mode: \"taa\" }) — drop the import." },
   "postprocessing/SSAARenderPass.js": { kind: "comment", note: "SSAARenderPass constructs rewrite to effects.antiAlias({}) — MSAA is a framebuffer mode (createAuraApp antialias), not a post mode; drop the import." },
   "postprocessing/BokehPass.js": { kind: "comment", note: "BokehPass constructs rewrite to effects.depthOfField() — drop the import." },
@@ -441,6 +442,11 @@ function mapPostPassArgs(construct: string, target: string): EmitArgs {
         };
       case "TAARenderPass":
         return { call: `${target}({ mode: "taa" })` };
+      case "AfterimagePass":
+        return {
+          call: `${target}({ decay: ${!a[0] || a[0] === "undefined" ? "0.96" : a[0]} })`,
+          comment: "a3d: add this node to the scene; port enable and damp controls separately"
+        };
       case "SSAARenderPass":
         return {
           call: `${target}({})`,
@@ -614,6 +620,7 @@ const EMIT_ARGS: Readonly<Record<string, EmitArgs>> = {
   UnrealBloomPass: mapPostPassArgs("UnrealBloomPass", "effects.bloom"),
   SMAAPass: mapPostPassArgs("SMAAPass", "effects.antiAlias"),
   FXAAPass: mapPostPassArgs("FXAAPass", "effects.antiAlias"),
+  AfterimagePass: mapPostPassArgs("AfterimagePass", "effects.afterimage"),
   TAARenderPass: mapPostPassArgs("TAARenderPass", "effects.antiAlias"),
   SSAARenderPass: mapPostPassArgs("SSAARenderPass", "effects.antiAlias"),
   SSAOPass: mapPostPassArgs("SSAOPass", "effects.ambientOcclusion"),

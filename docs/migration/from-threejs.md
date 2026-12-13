@@ -95,7 +95,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 39 | `Raycaster` | `raycast` | approximate | |
 | 40 | `FBXLoader`, `STLLoader`, `PLYLoader`, `ColladaLoader` and other non-glTF loaders | none | none | glTF is the interchange format: `aura3d assets convert` brings FBX, OBJ, DAE, USD, PLY, STL, 3MF, VOX and BVH files to GLB |
 
-Also `none`: `GlitchPass`, `HalftonePass`, `AfterimagePass`, `MaskPass`, `GPUComputationRenderer` and the exporters. `Layers` is `approximate`: node specs take `layers` bitmasks.
+Also `none`: `GlitchPass`, `HalftonePass`, `MaskPass`, `GPUComputationRenderer` and the exporters. `AfterimagePass` maps approximately to `effects.afterimage({ decay })`; attach the node to the scene and port runtime controls separately. `Layers` is `approximate`: node specs take `layers` bitmasks.
 
 ### Off-center orthographic cameras
 

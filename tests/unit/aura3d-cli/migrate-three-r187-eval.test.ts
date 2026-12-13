@@ -4,6 +4,16 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("emits the native afterimage effect with the Three.js default and explicit damping", () => {
+    const { code, rows } = emitMigratedSource(`import { AfterimagePass } from "three/addons/postprocessing/AfterimagePass.js";
+const defaultTrail = new AfterimagePass();
+const trail = new AfterimagePass(0.8);
+`);
+    expect(code).toContain("const defaultTrail = effects.afterimage({ decay: 0.96 })");
+    expect(code).toContain("const trail = effects.afterimage({ decay: 0.8 })");
+    expect(code).not.toMatch(/^\s*import .*from "three/m);
+    expect(rows.map((row) => row.mapping)).toEqual(["approximate", "approximate", "approximate"]);
+  });
   it("emits the native view-space normal preview with supported options", () => {
     const { code, rows } = emitMigratedSource(`import * as THREE from "three";
 const preview = new THREE.MeshNormalMaterial();
