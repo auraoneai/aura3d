@@ -162,6 +162,18 @@ function packed(files: Record<string, string>): PackedPackage {
 }
 
 describe("packed runtime export analysis of real emitted JavaScript", () => {
+  it("verifies a bundled entry alongside a module-per-file graph", () => {
+    const leaves = Object.fromEntries(Array.from({ length: 2_048 }, (_, index) =>
+      [`leaf-${index}.js`, "export const value = 1;"]));
+    const analyzer = createRuntimeExportAnalyzer(packed({
+      ...leaves,
+      "index.js": Object.keys(leaves).map(path => `import "./${path}";`).join("\n") + "\nexport const value = 1;",
+      "browser.js": "export const value = 1;"
+    }));
+    expect(analyzer.analyze("./index.js", "import")).toMatchObject({ verified: true, names: ["value"] });
+    expect(analyzer.analyze("./browser.js", "browser")).toMatchObject({ verified: true, names: ["value"] });
+  });
+
   it("accepts a class `extends` clause but still rejects TypeScript-only syntax", () => {
     const ok = createRuntimeExportAnalyzer(packed({ "index.js": "class Base {}\nexport class Child extends Base {}\n" })).analyze("./index.js", "import");
     expect(ok).toMatchObject({ verified: true, names: ["Child"] });

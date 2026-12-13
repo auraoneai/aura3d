@@ -30,7 +30,8 @@ interface ModuleInfo {
 }
 type Resolution = { kind: "binding"; id: string } | { kind: "missing" | "ambiguous" | "unknown" };
 
-const MAX_MODULES = 2_048;
+// One analyzer caches both the module-per-file graph and condition-specific browser bundles.
+const MAX_MODULES = 4_096;
 const MAX_DEPTH = 128;
 const MAX_RESOLUTION_STEPS = 250_000;
 
