@@ -497,6 +497,23 @@ describe("Geometry transforms", () => {
     expect(geometry.computeBoundingBox()).toEqual({ min: [0, 0, 0], max: [1, 1, 0] });
   });
 
+  it("keeps the farthest-vertex sphere for morphs that only change directions", () => {
+    const geometry = quad();
+    try {
+      const position = geometry.getAttribute("position")!;
+      position.setXYZ(0, 2, 0, 0);
+      position.setXYZ(1, 0, 1, 0);
+      position.setXYZ(2, -2, 0, 0);
+      position.setXYZ(3, 0, -1, 0);
+      const sphere = geometry.computeBoundingSphere();
+      expect(sphere).toEqual({ center: [0, 0, 0], radius: 2 });
+      geometry.morphTargets = [{ positions: new Float32Array(12), normals: new Float32Array(12).fill(1) }];
+      expect(geometry.computeBoundingSphere()).toEqual(sphere);
+    } finally {
+      geometry.dispose();
+    }
+  });
+
   it("transforms morph directions relative to each renormalized base direction", () => {
     const geometry = quad();
     geometry.computeTangents();

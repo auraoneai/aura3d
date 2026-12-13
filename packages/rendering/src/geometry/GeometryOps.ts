@@ -203,7 +203,7 @@ export function setGeometryDrawRange(geometry: Geometry, start: number, count: n
 export function computeGeometryBoundingSphere(geometry: Geometry): BoundingSphere3 {
   const box = geometry.refreshBounds();
   const center: [number, number, number] = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
-  if (geometry.morphTargets?.length) {
+  if (geometry.morphTargets?.some((target) => target.positions.some((value) => value !== 0))) {
     const radius = Math.hypot(box.max[0] - center[0], box.max[1] - center[1], box.max[2] - center[2]);
     return { center, radius };
   }
