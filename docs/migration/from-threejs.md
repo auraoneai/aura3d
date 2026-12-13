@@ -101,7 +101,7 @@ The four-argument `new THREE.DataTexture(bytes, width, height, THREE.RedFormat)`
 
 `BoxLineGeometry` nested in `THREE.LineSegments` with a default or hex-color-only `LineBasicMaterial` maps to `geometry.custom(boxLineGeometry(...), ...)` for supported numeric dimensions and segment counts. Literal vertex translations use `geometry.translate`; rework any operations on the resulting scene node separately.
 
-Inline `new EXRLoader().loadAsync("image.exr")` maps to `texture.load`. Callback loads can also migrate when they do not use the immediate return value and read only dimensions from the callback metadata. Loader configuration, progress hooks, and other metadata still require a manual port.
+Inline `new EXRLoader().loadAsync("image.exr")` and `new HDRLoader().loadAsync("image.hdr")` (or `RGBELoader`) map to `texture.load`. Callback loads can also migrate when they do not use the immediate return value and read only dimensions from the callback metadata. Loader configuration, progress hooks, and other metadata still require a manual port.
 
 An unconfigured lil-gui panel with consecutive numeric sliders (literal min/max/step and optional named change callbacks) maps to `createAuraTuneOverlay` from `@aura3d/engine/devtools`. Sliders still write to the source object and notify callbacks; the panel layout, snapping, and reset behavior follow Aura. Use `.dispose()` when the panel's owning scene is torn down. Folders, other controller types, and additional GUI calls require a manual port.
 

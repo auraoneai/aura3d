@@ -20,8 +20,8 @@
 
 import { migrateBoxLines } from "./box-line.js";
 import { migrateDataTextures } from "./data-texture.js";
-import { migrateExrImport } from "./exr.js";
 import { migrateNumericGui } from "./gui.js";
+import { migrateHdrTextureImports } from "./hdr-texture.js";
 import { threeMappingFor, type ThreeMapping } from "./mappings.js";
 import { matchingParen, parseThreeSource, type ThreeConstruct } from "./parse.js";
 import { migrateSceneBackgrounds } from "./scene-background.js";
@@ -708,14 +708,14 @@ export function emitMigratedSource(source: string): MigrateResult {
   if (boxLines) source = boxLines.source;
   const sceneBackgrounds = migrateSceneBackgrounds(source);
   if (sceneBackgrounds) source = sceneBackgrounds.source;
-  const exr = migrateExrImport(source);
-  if (exr) source = exr.source;
+  const hdrTextures = migrateHdrTextureImports(source);
+  if (hdrTextures) source = hdrTextures.source;
   const gui = migrateNumericGui(source);
   if (gui) source = gui.source;
   const constructs = parseThreeSource(source);
   const { bindings, identifiers, rendererCalls } = inspectMigrationSyntax(source);
   const rows: MigrateRow[] = [...(typeface?.rows ?? []), ...(timers?.rows ?? []), ...(dataTextures?.rows ?? []),
-    ...(boxLines?.rows ?? []), ...(sceneBackgrounds?.rows ?? []), ...(exr?.rows ?? []), ...(gui?.rows ?? [])];
+    ...(boxLines?.rows ?? []), ...(sceneBackgrounds?.rows ?? []), ...(hdrTextures?.rows ?? []), ...(gui?.rows ?? [])];
   if (webGpu) rows.push({
     construct: `import "${webGpu.specifier}"`, line: webGpu.line, mapping: "approximate",
     note: "Uses the public renderer adapter probe and accessibility-aware WebGPU fallback message.",

@@ -39,6 +39,20 @@ const map = await new Loader().loadAsync("map.exr?raw");
       .toMatch(/^import .*from "three\/addons\/loaders\/EXRLoader.js"/m);
   });
 
+  it.each(["HDRLoader", "RGBELoader"])("migrates inline %s loads as Radiance HDR textures", (loader) => {
+    const source = `import { ${loader} } from "three/addons/loaders/${loader}.js";
+new ${loader}().load("image.hdr", (image, info) => draw(image, info.width));
+const map = await new ${loader}().loadAsync("map.HDR#sample");`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).toContain('a3d_hdrTexture.load("image.hdr").then(');
+    expect(code).toContain('width: a3d_hdrHandle.texture.width');
+    expect(code).toContain('await a3d_hdrTexture.load("map.HDR#sample")');
+    expect(code).not.toContain(`new ${loader}`);
+    expect(rows.some(({ construct, mapping }) => construct === `${loader}.load` && mapping === "approximate")).toBe(true);
+    expect(emitMigratedSource(source.replace("image.hdr", "image.exr")).code)
+      .not.toContain("a3d_hdrTexture");
+  });
+
   it("ports translated box grids and their line color, but keeps unsupported material options manual", () => {
     const source = `import * as THREE from "three";
 import { BoxLineGeometry as Grid } from "three/addons/geometries/BoxLineGeometry.js";

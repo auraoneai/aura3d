@@ -2,21 +2,32 @@ import ts from "typescript";
 import type { MigrateRow } from "./emit.js";
 import { applyMigrationEdits } from "./syntax.js";
 
-const SPEC = /^(?:three\/addons|three\/examples\/jsm)\/loaders\/EXRLoader\.js$/;
-const NOTE = "Uses texture.load for native linear EXR decode; port loading-manager and progress hooks separately.";
+const SPEC = /^(?:three\/addons|three\/examples\/jsm)\/loaders\/(EXRLoader|HDRLoader|RGBELoader)\.js$/;
+const NOTE = "Uses texture.load for native linear HDR texture decode; port loading-manager and progress hooks separately.";
 
-export function migrateExrImport(source: string) {
-  if (!source.includes("/loaders/EXRLoader.js")) return;
+export function migrateHdrTextureImports(source: string) {
+  if (!/\/loaders\/(?:EXRLoader|HDRLoader|RGBELoader)\.js/.test(source)) return;
+  let rows: MigrateRow[] = [];
+  for (const loader of ["EXRLoader", "HDRLoader", "RGBELoader"]) {
+    const migrated = migrateHdrTextureImport(source, loader);
+    if (!migrated) continue;
+    source = migrated.source;
+    rows = rows.concat(migrated.rows);
+  }
+  return rows.length ? { source, rows } : undefined;
+}
+
+function migrateHdrTextureImport(source: string, loader: string) {
   const file = ts.createSourceFile("migration.ts", source, ts.ScriptTarget.Latest, true);
   const imports = file.statements.filter(ts.isImportDeclaration).filter((node) =>
-    ts.isStringLiteral(node.moduleSpecifier) && SPEC.test(node.moduleSpecifier.text));
+    ts.isStringLiteral(node.moduleSpecifier) && SPEC.exec(node.moduleSpecifier.text)?.[1] === loader);
   const [statement] = imports;
   if (imports.length !== 1 || !statement || !ts.isStringLiteral(statement.moduleSpecifier)) return;
   const clause = statement.importClause;
   const named = clause?.namedBindings;
   if (!named || !ts.isNamedImports(named) || named.elements.length !== 1 || clause?.name || clause?.isTypeOnly) return;
   const [entry] = named.elements;
-  if (!entry || entry.isTypeOnly || (entry.propertyName ?? entry.name).text !== "EXRLoader") return;
+  if (!entry || entry.isTypeOnly || (entry.propertyName ?? entry.name).text !== loader) return;
 
   const identifiers: ts.Identifier[] = [];
   const visit = (node: ts.Node): void => {
@@ -30,8 +41,10 @@ export function migrateExrImport(source: string) {
     for (let i = 2; names.has(local); i++) local = `${base}${i}`;
     return local;
   };
-  const texture = fresh("a3d_exrTexture");
-  const handle = fresh("a3d_exrHandle");
+  const exr = loader === "EXRLoader";
+  const texture = fresh(exr ? "a3d_exrTexture" : "a3d_hdrTexture");
+  const handle = fresh(exr ? "a3d_exrHandle" : "a3d_hdrHandle");
+  const extension = exr ? /\.exr(?:[?#].*)?$/i : /\.hdr(?:[?#].*)?$/i;
   const edits: { node: ts.Node; replacement: string }[] = [{
     node: statement, replacement: `import { texture as ${texture} } from "@aura3d/engine";`,
   }];
@@ -48,7 +61,7 @@ export function migrateExrImport(source: string) {
     const call = access.parent;
     if (!ts.isCallExpression(call) || call.expression !== access || call.questionDotToken || call.typeArguments) return;
     const [url, callback] = call.arguments;
-    if (!url || !ts.isStringLiteral(url) || !/\.exr(?:[?#].*)?$/i.test(url.text)) return;
+    if (!url || !ts.isStringLiteral(url) || !extension.test(url.text)) return;
     const method = access.name.text;
     const request = `${texture}.load(${url.getText(file)})`;
     if (method === "loadAsync" && call.arguments.length === 1) {
@@ -66,8 +79,8 @@ export function migrateExrImport(source: string) {
       const continuation = meta ? `(${handle}) => (${callback.getText(file)})(${handle}${metadata})` : callback.getText(file);
       edits.push({ node: call, replacement: `void ${request}.then(${continuation})` });
     } else return;
-    record(ctor, "EXRLoader");
-    record(call, `EXRLoader.${method}`);
+    record(ctor, loader);
+    record(call, `${loader}.${method}`);
   }
   if (edits.length === 1) return;
   const ordered = [...edits].sort((a, b) => a.node.getStart(file) - b.node.getStart(file));
