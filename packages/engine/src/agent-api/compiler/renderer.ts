@@ -38,7 +38,7 @@ import { runtimeMaterialRevision, type RuntimeMaterialChange } from "../app/runt
 import { createAppTextureResidency, type AppTextureResidency } from "./textureResidency.js";
 import { createAdvancedLightingBridge, type AdvancedLightingBridge } from "./advancedLightingBridge.js";
 import { qrCoreGeneratorOn } from "@aura3d/rendering";
-import { programCacheSlot } from "@aura3d/rendering/contracts";
+import { assertWarmupActive, programCacheSlot } from "@aura3d/rendering/contracts";
 import { materialRoutesToGeneratedProgram } from "@aura3d/rendering";
 import { createProductionRuntimeShadowOptions, describeProductionSpotShadow } from "./shadows.js";
 import { seedRuntimeShadowAutoUpdate } from "./shadowUpdate.js";
@@ -1618,6 +1618,7 @@ export async function createProductionRuntimeSceneRenderer(
         assertRendererOpen();
         invalidateBenchmarkFrame();
         return withPrd07RendererCanvasLock(productionRenderer, () => withPrd02ProbeFrameLock(productionRenderer.device, async () => {
+          assertWarmupActive([options?.signal]);
           if (disposed) throw new Error("Renderer was disposed before precompile");
           const endOperation = beginOperation();
           try {

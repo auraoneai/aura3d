@@ -50,7 +50,7 @@ import { setWorldBuilderFlags } from "../world/flags.js";
 import { appExtensionsAll } from "../../contracts/app.js";
 import { snapshotAuraAssetsOption } from "./assetsOptionSnapshot.js";
 import { diagnosticsSectionsAll } from "../../contracts/diagnostics.js";
-import type { AuraQualityTier } from "@aura3d/rendering/contracts";
+import { assertWarmupActive, beginRendererPrecompileRequest, waitForWarmup, type AuraQualityTier } from "@aura3d/rendering/contracts";
 import { bindShaderFailureStore, createShaderFailureStore, onShaderFailure, RenderDeviceError, setShaderFailureMode } from "@aura3d/rendering";
 import { createAuraRuntimeNodeRegistry, prepareRuntimeNodeWorldPose, runtimeNodeHandleForSceneNode, runtimeNodeParentedTransform } from "./runtimeNodes.js";
 import { setPrd01ModelMatrixCache } from "../compiler/renderInput.js";
@@ -2420,14 +2420,23 @@ export function createAuraAppWithPhysicsWorldAccess(
       parityL7AuraRenderer()?.setClearColor?.(rgba, alpha);
     },
     async precompile(snapshotOrOptions) {
-      await productionMountSettled;
-      const startedAt = performanceNow();
       const options = snapshotOrOptions && !("schema" in snapshotOrOptions) ? snapshotOrOptions : undefined;
-      if (options?.anticipatedDirectLights?.length && !productionController?.precompile) {
-        throw new RenderDeviceError("Anticipated direct lights require a mounted production renderer", "PRECOMPILE_LIGHT_CAPACITY_UNAVAILABLE");
+      const deadline = options?.timeoutMs === undefined ? undefined : beginRendererPrecompileRequest(options.signal, options.timeoutMs);
+      const signal = deadline?.controller.signal ?? options?.signal;
+      try {
+        await (signal ? waitForWarmup(productionMountSettled, [signal]) : productionMountSettled);
+        if (signal) assertWarmupActive([signal]);
+        const startedAt = performanceNow();
+        if (options?.anticipatedDirectLights?.length && !productionController?.precompile) {
+          throw new RenderDeviceError("Anticipated direct lights require a mounted production renderer", "PRECOMPILE_LIGHT_CAPACITY_UNAVAILABLE");
+        }
+        const requestOptions = deadline ? { ...options, timeoutMs: undefined, signal } : options;
+        const work = productionController?.precompile?.(undefined, requestOptions);
+        const result = await (signal && work ? waitForWarmup(work, [signal]) : work);
+        return result ?? { compiledPrograms: 0, durationMs: performanceNow() - startedAt };
+      } finally {
+        deadline?.release();
       }
-      const result = await productionController?.precompile?.(undefined, options);
-      return result ?? { compiledPrograms: 0, durationMs: performanceNow() - startedAt };
     },
     // endregion parity:L7
     get scene() {

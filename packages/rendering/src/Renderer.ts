@@ -28,6 +28,7 @@ import { RendererPostprocessPipeline, collectPostprocess, createPostprocessDiagn
 import { postprocessSceneClearColor } from "./renderer/postprocessClearColor";
 import type { RendererHost } from "./renderer/RendererHost";
 import { createRenderer } from "./renderer/RendererFactory";
+import { beginRendererPrecompileRequest } from "./renderer/PrecompileRequest";
 import { collectItemBounds, isIterable, renderableWorldBounds, sceneFromSource, toMat4 } from "./renderer/RenderShared";
 import { RendererShadowOrchestrator, collectForwardShadowMap, collectRendererShadowOptions } from "./renderer/ShadowOrchestration";
 import { shadowFrameCamera, type Prd02BridgeFrameCamera } from "./shadows/Prd02ShadowBridge";
@@ -1466,18 +1467,8 @@ export class Renderer {
     if (maxVariants !== undefined && (!Number.isSafeInteger(maxVariants) || maxVariants < 1)) {
       throw new RenderDeviceError("The precompile variant budget must be a positive integer", "PRECOMPILE_VARIANT_BUDGET_INVALID");
     }
-    const { timeoutMs } = options;
-    if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647)) {
-      throw new RenderDeviceError("The precompile timeout must be a positive timer interval in milliseconds", "PRECOMPILE_TIMEOUT_INVALID");
-    }
-    const controller = new AbortController();
-    const abort = (): void => controller.abort(options.signal?.reason);
-    options.signal?.addEventListener("abort", abort, { once: true });
-    if (options.signal?.aborted) abort();
+    const { controller, release } = beginRendererPrecompileRequest(options.signal, options.timeoutMs);
     this.precompileControllers.add(controller);
-    const timeout = timeoutMs === undefined ? undefined : setTimeout(() => {
-      controller.abort(new RenderDeviceError(`Renderer precompile exceeded ${timeoutMs} ms`, "PRECOMPILE_TIMEOUT", { timeoutMs }));
-    }, timeoutMs);
     let operation: Prd07RendererOperation | undefined;
     let restoreFlags: (() => void) | undefined;
     try {
@@ -1486,8 +1477,7 @@ export class Renderer {
       restoreFlags = this.bindPrd07OperationFlags(operation, true, true);
       return await this.precompileWithPrd07Operation(sourceOrInput, camera, operation, controller.signal, { anticipated, maxVariants });
     } finally {
-      if (timeout !== undefined) clearTimeout(timeout);
-      options.signal?.removeEventListener("abort", abort);
+      release();
       this.precompileControllers.delete(controller);
       restoreFlags?.();
       endPrd07RendererOperation(operation);

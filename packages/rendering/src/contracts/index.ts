@@ -25,3 +25,5 @@ export * from "./device";
 export * from "./rendererFactory";
 export * from "./renderItem";
 export * from "./renderSource";
+export { beginRendererPrecompileRequest } from "../renderer/PrecompileRequest";
+export { assertWarmupActive, waitForWarmup } from "../webgpu/NativePipelineWarmup";
