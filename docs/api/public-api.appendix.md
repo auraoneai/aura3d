@@ -96,6 +96,11 @@ covered by ST-05.
 Fixtures: `tests/unit/parity/texture.test.ts`, `exr.test.ts`,
 `gltf-decoders.test.ts`.
 
+Authored PBR primitives multiply `roughness` by the green channel of
+`roughnessMap` and `metalness` by the blue channel of `metalnessMap`.
+An omitted map leaves its scalar unchanged. `texTransforms.metallicRoughness`
+sets the shared UV transform for both channels of the packed texture.
+
 For sampled, CPU-backed 2D RGBA8 textures, the native WebGPU source path can
 generate missing mip levels when mip generation is enabled. Supplied levels
 and explicit overrides take precedence. sRGB color is filtered in linear

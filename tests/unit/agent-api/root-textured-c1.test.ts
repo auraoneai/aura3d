@@ -69,11 +69,14 @@ describe("root textured C1 pipeline", () => {
     expect(Array.from(out)).toEqual([255, 20, 90, 255, 255, 50, 120, 255]);
   });
 
-  test("missing channels fall back to scalar spec values", () => {
+  test("missing channels default to neutral multipliers and permit explicit fills", () => {
     const out = compositeMetallicRoughnessPixels(undefined, undefined, 1, 0.5, 0.25);
     expect(Array.from(out)).toEqual([255, 128, 64, 255]);
     const rough = new Uint8Array([0, 200, 0, 255]);
     const partial = compositeMetallicRoughnessPixels(rough, undefined, 1, 0.5, 0.25);
     expect(Array.from(partial)).toEqual([255, 200, 64, 255]);
+    expect(Array.from(compositeMetallicRoughnessPixels(rough, undefined, 1))).toEqual([255, 200, 255, 255]);
+    const metal = new Uint8Array([0, 0, 175, 255]);
+    expect(Array.from(compositeMetallicRoughnessPixels(undefined, metal, 1))).toEqual([255, 255, 175, 255]);
   });
 });

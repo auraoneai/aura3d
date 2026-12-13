@@ -210,6 +210,32 @@ describe("direct admitted PVR material assets", () => {
     } finally { await app.disposeAsync(); }
   });
 
+  it("keeps scalar roughness and metalness linear when only the other channel has a map", async () => {
+    const bytes = pvr(BASE_PIXELS, COARSE_PIXEL, "linear");
+    vi.stubGlobal("fetch", vi.fn(async () => response(bytes)));
+    const map = asset("single-channel", bytes);
+    const transform = { offset: [0.125, 0.25], scale: [2, 3], rotation: Math.PI / 4 } as const;
+    const spec = { roughness: 0.5, metallic: 0.75, texTransforms: { metallicRoughness: transform } };
+    const { app, device } = await harness(scene()
+      .add(primitives.box({ name: "metal-only", material: material.pbr({ ...spec, metalnessMap: map }) }))
+      .add(primitives.box({ name: "rough-only", material: material.pbr({ ...spec, roughnessMap: map }) })));
+    try {
+      for (const [name, packed] of [
+        ["metal-only", [255, 255, 30, 255, 255, 255, 60, 255, 255, 255, 90, 255, 255, 255, 120, 255]],
+        ["rough-only", [255, 20, 255, 255, 255, 50, 255, 255, 255, 80, 255, 255, 255, 110, 255, 255]]
+      ] as const) {
+        await waitStatus(app, name, "textured", ["metallicRoughness"]);
+        const submitted = draw(app, device(), name);
+        expect(Array.from(submitted.textures.get("u_metallicRoughnessMap")!.data!)).toEqual(packed);
+        expect(submitted.uniforms?.get("u_roughness")).toBe(0.5);
+        expect(submitted.uniforms?.get("u_metallic")).toBe(0.75);
+        expect(submitted.uniforms?.get("u_metallicRoughnessTextureOffset")).toEqual(transform.offset);
+        expect(submitted.uniforms?.get("u_metallicRoughnessTextureScale")).toEqual(transform.scale);
+        expect(submitted.uniforms?.get("u_metallicRoughnessTextureRotation")).toBe(transform.rotation);
+      }
+    } finally { await app.disposeAsync(); }
+  });
+
   it("builds the submitted extension atlas from the separate native base mips", async () => {
     const clearPixels = Uint8Array.of(11, 12, 13, 255, 14, 15, 16, 255, 17, 18, 19, 255, 20, 21, 22, 255);
     const sheenPixels = Uint8Array.of(31, 32, 33, 255, 34, 35, 36, 255, 37, 38, 39, 255, 40, 41, 42, 255);
