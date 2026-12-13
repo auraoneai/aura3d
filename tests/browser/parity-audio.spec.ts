@@ -328,10 +328,12 @@ test.describe("parity-audio", () => {
       return probeAudioLoader();
     }, "/tests/browser/parity-audio-loader-harness.ts");
     writeFileSync(resolve(REPORT_ROOT, "loader.json"), `${JSON.stringify(result, null, 2)}\n`);
-    expect(result).toEqual({
-      frames: 128, channels: 1, sampleRate: 48_000, impulse: 0.5,
+    expect(result).toMatchObject({
+      frames: 128, channels: 1, sampleRate: 48_000,
       cancellation: "AbortError", lateFrames: 128, completeEvents: 0
     });
+    // Decoders may normalize positive PCM16 by 32767 or by 32768.
+    expect(Math.abs(result.impulse - 0.5)).toBeLessThanOrEqual(1 / 32768);
   });
 
   test("preserves one audible route through 100 live filter swaps and rejected replacements", async ({ page }) => {

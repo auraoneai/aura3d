@@ -63,7 +63,7 @@ document.querySelector<HTMLButtonElement>("#audio-start")?.addEventListener("cli
     await system.unlock();
     const context = system.contextManager.context as AudioContext;
     const clip = new AudioClip({ name: "browser-tone", buffer: createToneBuffer(context) });
-    const source = new AudioSource({ context: system.contextManager.context, clip, volume: 0.01 });
+    const source = new AudioSource({ context: system.contextManager.context, clip, volume: 0.01, loop: true });
 
     source.play();
     const sourceStateAfterPlay = source.state;
@@ -74,6 +74,7 @@ document.querySelector<HTMLButtonElement>("#audio-start")?.addEventListener("cli
     source.resume();
     const sourceStateAfterResume = source.state;
     source.stop();
+    source.loop = false;
     source.playSprite(0, Math.min(0.02, clip.duration));
     await new Promise((resolve) => setTimeout(resolve, 25));
     source.stop();

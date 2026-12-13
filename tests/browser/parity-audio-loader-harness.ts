@@ -52,7 +52,7 @@ export async function probeAudioLoader() {
     frames: buffer.length,
     channels: buffer.numberOfChannels,
     sampleRate: buffer.sampleRate,
-    impulse: buffer.getChannelData(0)[0],
+    impulse: buffer.getChannelData(0)[0]!,
     cancellation,
     lateFrames: late?.length,
     completeEvents: progress.filter((phase) => phase === "complete").length

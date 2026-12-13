@@ -63,7 +63,7 @@ test.describe("audio browser runtime", () => {
         test.use({ viewport, screen, deviceScaleFactor, isMobile, hasTouch, userAgent });
       }
 
-      test("preserves borrowed audio and stream playback across a context swap and backgrounding", async ({ page, context }, testInfo) => {
+      test("preserves borrowed audio and stream playback across a context swap and backgrounding", async ({ page, context, browserName }, testInfo) => {
         await page.goto(`${server.origin}/tests/browser/parity-audio-harness.html`, { waitUntil: "domcontentloaded" });
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
@@ -127,6 +127,15 @@ test.describe("audio browser runtime", () => {
         expect(before).toMatchObject({ original: "running", replacement: "running", track: "live", volume: 0.5, rebound: true });
         const backgroundTab = await context.newPage();
         try {
+          await backgroundTab.goto(`${server.origin}/tests/browser/parity-audio-harness.html`, { waitUntil: "domcontentloaded" });
+          if (browserName === "chromium") {
+            // Playwright emulates focus on every page, which masks native tab visibility.
+            for (const tab of [page, backgroundTab]) {
+              const session = await context.newCDPSession(tab);
+              await session.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+              await session.detach();
+            }
+          }
           await backgroundTab.bringToFront();
           await expect.poll(read).toMatchObject({ visibility: "hidden", original: "running", replacement: "suspended", track: "live" });
           const hidden = await read();
