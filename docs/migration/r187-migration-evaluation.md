@@ -44,15 +44,15 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `ec2425a0b97e0ff081ef54b3fe678ff8422128e0` (batch 5).
+Measured Aura3D commit: `be08811d213fbfdd6776a4a76af2e0480343ea9c` (batch 6).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
 | Counting scope | Exact | Approximate (max 100) | None (max 20) | Pending (max 0) |
 | --- | ---: | ---: | ---: | ---: |
-| Existing M1 counter | 37 | 175 (+75) | 41 (+21) | 0 |
-| Expanded mapping table (including generated rows) | 37 | 179 (+79) | 41 (+21) | 0 |
-| Occurrences in the 100 port reports | 175 | 2,008 (+1,908) | 279 (+259) | 0 |
+| Existing M1 counter | 37 | 176 (+76) | 40 (+20) | 0 |
+| Expanded mapping table (including generated rows) | 37 | 180 (+80) | 40 (+20) | 0 |
+| Occurrences in the 100 port reports | 175 | 2,010 (+1,910) | 277 (+257) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -126,7 +126,16 @@ row raises M1 from 173 to 174 approximate; it is not an exact replacement.
 
 ### Batch 5: view-space normal material
 
+Evaluated `ec2425a0b97e0ff081ef54b3fe678ff8422128e0`.
+
 Both `MeshNormalMaterial` sites now emit the public `material.normal()`
 preview. This moves one M1 row from none to approximate; the preview's
 geometry and render-state constraints prevent treating it as exact.
 Bundle and static-run totals did not change.
+
+### Batch 6: afterimage
+
+`webgl_postprocessing_afterimage` now uses `effects.afterimage` and no
+longer imports the Three.js pass. The remaining lil-gui import blocks its
+bundle, and the composer and runtime pass controls still need a port. M1
+moves one row from none to approximate; bundle and run totals are unchanged.
