@@ -46,6 +46,7 @@ import { colorToLinearRgba } from "../colorUtils.js";
 import { localMatrixOf } from "../sceneGraph.js";
 import { worldTransformOf } from "./sceneGraph.js";
 import { normalizeLinePositions, validateLineDashOptions } from "../nodes/lines.js";
+import { lineSegmentPairs } from "../LineSegmentPairs.js";
 import { getMaterialClipping } from "../nodes/scene.js";
 import { AuraRuntimeError } from "./errors.js";
 import { liveLineBindingFor, setLiveLineWriter, setLiveNodeReader, type LiveLineData, type LiveLineMount } from "./liveLines.js";
@@ -366,23 +367,6 @@ interface LineData {
   readonly indices?: readonly number[];
 }
 
-function polylineSegments(positions: readonly AuraVec3[], mode: "line" | "loop" | "segments", colors?: readonly LineColor[]): LineSegment[] {
-  const segment = (start: number, end: number): LineSegment => ({
-    start: positions[start]!,
-    end: positions[end]!,
-    ...(colors ? { startColor: colors[start]!, endColor: colors[end]! } : {})
-  });
-  if (mode === "segments") {
-    const out: LineSegment[] = [];
-    for (let i = 0; i + 1 < positions.length; i += 2) out.push(segment(i, i + 1));
-    return out;
-  }
-  const out: LineSegment[] = [];
-  for (let i = 0; i + 1 < positions.length; i += 1) out.push(segment(i, i + 1));
-  if (mode === "loop" && positions.length > 2) out.push(segment(positions.length - 1, 0));
-  return out;
-}
-
 function segmentsForData(data: LineData, mode: "line" | "loop" | "segments", label: string): LineSegment[] {
   const order = data.indices ?? data.positions.map((_, i) => i);
   const positions = order.map((i) => {
@@ -393,7 +377,11 @@ function segmentsForData(data: LineData, mode: "line" | "loop" | "segments", lab
   const colors = data.colors ? order.map((i) => data.colors![i]!) : undefined;
   if (positions.length !== 0 && positions.length < (mode === "loop" ? 3 : 2)) throw new Error(`${label} has too few points`);
   if (mode === "segments" && positions.length % 2) throw new Error(`${label} requires an even number of points`);
-  return polylineSegments(positions, mode, colors);
+  return lineSegmentPairs(mode, positions.length).map(([start, end]) => ({
+    start: positions[start]!,
+    end: positions[end]!,
+    ...(colors ? { startColor: colors[start]!, endColor: colors[end]! } : {})
+  }));
 }
 
 function lineDataFromSpec(spec: AuraCustomGeometrySpec): LineData {

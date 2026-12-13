@@ -6,6 +6,7 @@
  */
 
 import type { AuraLineNode, AuraPointsNode, AuraSpriteNode, AuraVec3 } from "./nodes/types.js";
+import { lineSegmentPairs } from "./LineSegmentPairs.js";
 
 /** One line, point or sprite hit, before the node identity is attached. */
 export interface GraphPrimitiveHit {
@@ -95,28 +96,17 @@ function backward(direction: AuraVec3): AuraVec3 {
   return [-direction[0], -direction[1], -direction[2]];
 }
 
-/** Vertex index pairs of a line node, in draw order. */
-export function lineSegmentPairs(mode: AuraLineNode["line"], vertexCount: number): readonly (readonly [number, number])[] {
-  const pairs: [number, number][] = [];
-  if (mode === "segments") {
-    for (let i = 0; i + 1 < vertexCount; i += 2) pairs.push([i, i + 1]);
-    return pairs;
-  }
-  for (let i = 0; i + 1 < vertexCount; i += 1) pairs.push([i, i + 1]);
-  if (mode === "loop" && vertexCount > 2) pairs.push([vertexCount - 1, 0]);
-  return pairs;
-}
-
 /**
- * Every segment of a line node the ray passes within `threshold` world units
- * of. One hit per segment, at the ray's closest approach to that segment.
+ * One hit per segment within the world-space threshold plus any world-space
+ * stroke radius, at the ray's closest approach to the centerline.
  */
 export function intersectLineNode(
-  node: Pick<AuraLineNode, "line" | "positions">, world: ArrayLike<number>, origin: AuraVec3, direction: AuraVec3,
+  node: Pick<AuraLineNode, "line" | "positions" | "width" | "worldUnits">, world: ArrayLike<number>, origin: AuraVec3, direction: AuraVec3,
   near: number, far: number, threshold: number, indices?: ArrayLike<number>
 ): GraphPrimitiveHit[] {
   const positions = flatXyz(node.positions);
   const count = Math.floor(positions.length / 3);
+  const strokeRadius = node.line === "fat" && node.worldUnits === true ? (node.width ?? 1) / 2 : 0;
   const at = (index: number): AuraVec3 => transformPoint(world, [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!]);
   const hits: GraphPrimitiveHit[] = [];
   const pairs = lineSegmentPairs(node.line, indices?.length ?? count);
@@ -126,7 +116,7 @@ export function intersectLineNode(
     const end = indices ? indices[j]! : j;
     if (!Number.isInteger(start) || start < 0 || start >= count || !Number.isInteger(end) || end < 0 || end >= count) continue;
     const closest = closestRaySegment(origin, direction, at(start), at(end));
-    if (closest.distance > threshold || closest.t < near || closest.t > far) continue;
+    if (closest.distance > threshold + strokeRadius || closest.t < near || closest.t > far) continue;
     hits.push({
       point: along(origin, direction, closest.t), distance: closest.t, normal: backward(direction),
       index, distanceToRay: closest.distance, pointOnPrimitive: closest.onSegment

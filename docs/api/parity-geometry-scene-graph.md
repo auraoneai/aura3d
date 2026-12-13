@@ -618,9 +618,11 @@ A line or points hit carries:
 | `distance` | Distance along the ray to the closest approach. |
 | `point` | The point on the ray at that distance. |
 | `pointOnObject` | The closest point on the line, or the point itself. |
-| `distanceToRay` | How far the ray passed from the line or point. Always at most the threshold. |
+| `distanceToRay` | How far the ray passed from the line center or point. |
 
-To pick what the user sees, convert pixels to world units at the object's distance. Under a
+For fat lines with `worldUnits: true`, the hit radius is half the stroke width plus
+`lineThreshold`. Line hits measure distance from the centerline and include a rounded tolerance
+around each segment endpoint. For pixel-width strokes, convert pixels to world units at the object's distance. Under a
 perspective camera one pixel at view depth `d` is `2 * d * tan(fov / 2) / viewportHeight` world units:
 
 ```ts

@@ -65,6 +65,18 @@ describe("raycast: lines", () => {
     expect(() => raycast(down, { nodes: [wire()], mode: "mesh", lineThreshold: -1 })).toThrow(/lineThreshold/);
     expect(() => raycast(down, { nodes: [wire()], mode: "mesh", pointsThreshold: Number.NaN })).toThrow(/pointsThreshold/);
   });
+
+  it("uses world-space stroke width plus the threshold for fat lines", () => {
+    const cast = (width: number, y: number) => raycastFirst(
+      { origin: [0, y, 0], direction: [0, 0, -1] },
+      { nodes: [lines.fat({ points: [[-1, 0, 0], [1, 0, 0]], width, worldUnits: true }).scale(2).position(0, 0, -5).toJSON()],
+        mode: "mesh", lineThreshold: 0.01 }
+    );
+    expect(cast(0.2, 0.25)).toBeUndefined();
+    expect(cast(2, 0.25)).toMatchObject({ distance: 5, distanceToRay: 0.25, index: 0 });
+    expect(cast(2, 1.005)?.index).toBe(0);
+    expect(cast(2, 1.02)).toBeUndefined();
+  });
 });
 
 describe("raycast: points", () => {

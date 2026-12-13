@@ -4,8 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  closestRaySegment, intersectLineNode, intersectPointsNode, intersectSpriteNode, lineSegmentPairs
+  closestRaySegment, intersectLineNode, intersectPointsNode, intersectSpriteNode
 } from "../../../packages/engine/src/agent-api/SceneQueryGraphPrimitives";
+import { lineSegmentPairs } from "../../../packages/engine/src/agent-api/LineSegmentPairs";
 
 type V3 = readonly [number, number, number];
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
