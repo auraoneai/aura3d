@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, type Plugin } from "vite";
+import { rawKtx2Chain } from "../fixtures/gltf/raw-ktx2";
 
 // This acceptance spec consumes the exact already-installed candidate. It never
 // installs or repairs dependencies and must run only after CODE_COMPLETE_GO.
@@ -14,6 +15,10 @@ let server: Server;
 let origin = "";
 const observed: Array<{ path: string; contentType: string }> = [];
 const mounts = new Map<string, string>();
+const rawFixtures = [
+  { file: "raw-rgba.ktx2", ...rawKtx2Chain(false) },
+  { file: "raw-rgba-zstd.ktx2", ...rawKtx2Chain(true) }
+];
 
 async function buildConsumer(base: string): Promise<string> {
   if (!installedRoot) throw new Error("A3D_INSTALLED_PACKAGE_ROOT must point to the verified packed candidate installation");
@@ -30,7 +35,23 @@ async function buildConsumer(base: string): Promise<string> {
   writeFileSync(path.join(root, "index.html"), '<!doctype html><html><body><script type="module" src="./src/main.ts"></script></body></html>');
   writeFileSync(path.join(root, "src", "main.ts"), `
     import { transcodeKTX2BasisTexture } from "@aura3d/assets";
+    import { decodeRawFixture } from "./raw-fixture";
     const base = import.meta.env.BASE_URL;
+    window.decodeRaw = async (file) => {
+      const url = new URL(base + file, location.origin).href;
+      const onPage = await decodeRawFixture(url);
+      const worker = new Worker(new URL("./raw.worker.ts", import.meta.url), { type: "module" });
+      try {
+        const inWorker = await new Promise((resolve, reject) => {
+          worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.decoded);
+          worker.onerror = ({ message }) => reject(new Error(message));
+          worker.postMessage(url);
+        });
+        return { onPage, inWorker };
+      } finally {
+        worker.terminate();
+      }
+    };
     window.decodeFixture = async (signal) => {
       const bytes = new Uint8Array(await (await fetch(base + "fixture.ktx2")).arrayBuffer());
       const result = await transcodeKTX2BasisTexture(bytes, {
@@ -39,9 +60,34 @@ async function buildConsumer(base: string): Promise<string> {
       return { width: result.width, height: result.height, first: Array.from(result.data.slice(0, 4)), length: result.data.length };
     };
   `);
-  await build({ root, base, configFile: false, logLevel: "error", plugins: [auraDecodersPlugin({ codecs: ["basis"] })], build: { outDir: "dist" } });
+  writeFileSync(path.join(root, "src", "raw-fixture.ts"), `
+    import { transcodeKTX2BasisTexture } from "@aura3d/assets";
+    export async function decodeRawFixture(url) {
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load raw KTX2: " + response.status);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const decoded = await transcodeKTX2BasisTexture(bytes, { targetFormat: "bc7-rgba-unorm", includeFallback: false });
+      return {
+        width: decoded.width, height: decoded.height, format: decoded.format, colorSpace: decoded.colorSpace,
+        mipLevels: decoded.mipLevels?.map(({ width, height, data }) => ({ width, height, data: Array.from(data) }))
+      };
+    }
+  `);
+  writeFileSync(path.join(root, "src", "raw.worker.ts"), `
+    import { decodeRawFixture } from "./raw-fixture";
+    self.onmessage = async ({ data }) => {
+      try { self.postMessage({ decoded: await decodeRawFixture(data) }); }
+      catch (error) { self.postMessage({ error: String(error) }); }
+    };
+  `);
+  await build({
+    root, base, configFile: false, logLevel: "error",
+    plugins: [auraDecodersPlugin({ codecs: ["basis"] })],
+    worker: { format: "es" }, build: { outDir: "dist" }
+  });
   const dist = path.join(root, "dist");
   copyFileSync("tests/assets/native-fixtures/ktx2-red-4x4.ktx2", path.join(dist, "fixture.ktx2"));
+  for (const fixture of rawFixtures) writeFileSync(path.join(dist, fixture.file), fixture.bytes);
   return dist;
 }
 
@@ -80,6 +126,41 @@ test.afterAll(async () => {
 });
 
 for (const base of ["/", "/nested/"]) {
+  test(`packed raw RGBA8 mip chains decode on the page and in a worker at ${base}`, async ({ page, context }, testInfo) => {
+    observed.length = 0;
+    const blocked: string[] = [];
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await context.route("**/*", async route => {
+      if (new URL(route.request().url()).origin !== origin) {
+        blocked.push(route.request().url());
+        await route.abort();
+      } else await route.continue();
+    });
+    await page.goto(`${origin}${base}`);
+    const results = [];
+    for (const { file, original } of rawFixtures) {
+      const result = await page.evaluate(async file => {
+        const { decodeRaw } = window as unknown as { decodeRaw(file: string): Promise<{ onPage: unknown; inWorker: unknown }> };
+        return decodeRaw(file);
+      }, file);
+      results.push({ file, ...result });
+      const expected = {
+        width: 4, height: 4, format: "rgba8", colorSpace: "linear",
+        mipLevels: original.map(({ width, height, data }) => ({ width, height, data: Array.from(data) }))
+      };
+      expect.soft(result.onPage, file).toEqual(expected);
+      expect.soft(result.inWorker, file).toEqual(expected);
+      expect.soft(observed.filter(entry => entry.path === `${base}${file}`)).toHaveLength(2);
+    }
+    await testInfo.attach("raw-ktx2-results", {
+      body: JSON.stringify({ results, observed, blocked, errors }, null, 2), contentType: "application/json"
+    });
+    expect(observed.some(({ path }) => path.includes("/aura-decoders/"))).toBe(false);
+    expect(blocked).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   test(`packed KTX2 decodes offline with same-origin worker at ${base}`, async ({ page, context }, testInfo) => {
     observed.length = 0;
     const blocked: string[] = [];

@@ -47,7 +47,7 @@ tests/browser/native-temporal-reconstruction.spec.ts
 tests/browser/native-color-output.spec.ts
 tests/browser/native-dynamic-textures.spec.ts tests=6
 tests/browser/native-input-coordinates.spec.ts tests=2
-tests/browser/native-deployment-contracts.spec.ts tests=2
+tests/browser/native-deployment-contracts.spec.ts tests=4
 
 [group native-gpu]
 project = chromium-gpu-headless

@@ -9,16 +9,9 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
-import { zstdCompressSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
-import {
-  createDefaultContainer,
-  KHR_DF_TRANSFER_LINEAR,
-  KHR_SUPERCOMPRESSION_ZSTD,
-  VK_FORMAT_R8G8B8A8_UNORM,
-  write as writeKtx2
-} from "ktx-parse";
 import { MeshoptDecoder } from "meshoptimizer";
+import { rawKtx2Chain as rawChain } from "../../fixtures/gltf/raw-ktx2.js";
 import { GLTFLoader } from "../../../packages/assets/src/GLTFLoader.js";
 import { LoadContext } from "../../../packages/assets/src/LoadContext.js";
 import { transcodeKTX2BasisTexture } from "../../../packages/assets/src/KTX2BasisTextureTranscoder.js";
@@ -558,26 +551,6 @@ describe("independent real compressed glTF fixtures", () => {
 });
 
 describe("raw KTX2 mipmaps", () => {
-  function rawChain(zstd: boolean, orientation?: string) {
-    const original = [4, 2, 1].map((width, index) => ({
-      width,
-      height: width,
-      data: Uint8Array.from({ length: width * width * 4 }, (_, component) => 40 * index + component)
-    }));
-    const container = createDefaultContainer();
-    container.vkFormat = VK_FORMAT_R8G8B8A8_UNORM;
-    container.pixelWidth = 4;
-    container.pixelHeight = 4;
-    container.dataFormatDescriptor[0]!.transferFunction = KHR_DF_TRANSFER_LINEAR;
-    if (orientation !== undefined) container.keyValue.KTXorientation = orientation;
-    if (zstd) container.supercompressionScheme = KHR_SUPERCOMPRESSION_ZSTD;
-    container.levels = original.map(({ data }) => ({
-      levelData: zstd ? zstdCompressSync(data) : data,
-      uncompressedByteLength: data.byteLength
-    }));
-    return { bytes: writeKtx2(container), original };
-  }
-
   test.each([false, true])("decodes authored RGBA8 down to 1x1 (zstd=%s)", async (zstd) => {
     const { bytes, original } = rawChain(zstd);
     const options = { targetFormat: "bc7-rgba-unorm", includeFallback: false } as const;
