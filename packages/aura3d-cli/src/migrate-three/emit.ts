@@ -291,6 +291,29 @@ const CLASSIC_OPTION_CONSTANTS: Readonly<Record<string, Readonly<Record<string, 
   normalMapType: { TangentSpaceNormalMap: "tangent", ObjectSpaceNormalMap: "object" },
 };
 
+function mapNormalMaterialArgs(args: string): EmitArgsResult | null {
+  if (!args) return { call: "material.normal()" };
+  const options = readLiteralOptions(args);
+  if (!options) return null;
+  const fields: string[] = [];
+  const dropped: string[] = [];
+  for (const option of options) {
+    if (option.unsupported !== undefined) {
+      dropped.push(option.unsupported);
+      continue;
+    }
+    const { key, value } = option;
+    const constant = /^THREE\.(FrontSide|BackSide|DoubleSide)$/.exec(value)?.[1] as keyof typeof SIDE_CONSTANTS | undefined;
+    if (key === "side" && constant) fields.push(`side: "${SIDE_CONSTANTS[constant]}"`);
+    else if (key === "depthWrite" || key === "colorWrite") fields.push(`${key}: ${value}`);
+    else dropped.push(`${key}: ${value}`);
+  }
+  return {
+    call: `material.normal(${fields.length ? `{ ${fields.join(", ")} }` : ""})`,
+    comment: dropped.length ? `a3d: unmapped material keys — ${dropped.join("; ")}` : undefined,
+  };
+}
+
 function mapClassicMaterialArgs(model: "basic" | "lambert" | "phong"): EmitArgs {
   const target = `material.${model}`;
   return (args) => {
@@ -582,6 +605,7 @@ const EMIT_ARGS: Readonly<Record<string, EmitArgs>> = {
   MeshLambertMaterial: mapClassicMaterialArgs("lambert"),
   MeshPhongMaterial: mapClassicMaterialArgs("phong"),
   MeshBasicMaterial: mapClassicMaterialArgs("basic"),
+  MeshNormalMaterial: mapNormalMaterialArgs,
   DirectionalLight: mapLightArgs("DirectionalLight", "lights.directional"),
   PointLight: mapLightArgs("PointLight", "lights.point"),
   SpotLight: mapLightArgs("SpotLight", "lights.spot"),

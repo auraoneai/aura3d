@@ -66,7 +66,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 13 | `MeshPhysicalMaterial` | `material.physical(...)` | approximate | |
 | 14 | `MeshBasicMaterial`, `MeshLambertMaterial`, `MeshPhongMaterial` | `material.basic/lambert/phong(...)` | approximate | Preserves the shading model and supported literal options; port texture sources, live material edits and unsupported options separately |
 | 15 | `MeshToonMaterial`, `MeshMatcapMaterial`, `MeshDepthMaterial` | `material.toon`, `material.matcap`, `material.depth` | approximate | Manual alternatives with backend and target limits; see below |
-| — | `MeshNormalMaterial` | none | none | This codemod row is not mapped; inspect the public material APIs separately |
+| — | `MeshNormalMaterial` | `material.normal(...)` | approximate | Preserves the view-space preview on triangle primitives and supported render options; migrate normal maps and deformation separately |
 | 16 | `ShaderMaterial` / `RawShaderMaterial` | `material.custom({ glsl, uniforms })` | approximate | Uniforms auto-declared; prelude names are documented in examples |
 | 17 | `DirectionalLight` | `lights.directional({ shadow: true })` | approximate | Shadow camera extents are derived |
 | 18 | `PointLight` / `SpotLight` | `lights.point` / `lights.spot` | approximate | |

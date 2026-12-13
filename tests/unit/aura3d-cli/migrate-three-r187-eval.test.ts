@@ -4,6 +4,18 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("emits the native view-space normal preview with supported options", () => {
+    const { code, rows } = emitMigratedSource(`import * as THREE from "three";
+const preview = new THREE.MeshNormalMaterial();
+const twoSided = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide, depthWrite: false, flatShading: true });
+`);
+    expect(code).toContain('import { material } from "@aura3d/engine";');
+    expect(code).toContain("const preview = material.normal()");
+    expect(code).toContain('material.normal({ side: "double", depthWrite: false })');
+    expect(code).toContain("unmapped material keys — flatShading: true");
+    expect(code).not.toContain("new THREE.MeshNormalMaterial");
+    expect(rows.map((row) => row.mapping)).toEqual(["approximate", "approximate"]);
+  });
   it("maps Timer updates, stable reads, and visibility resets to a manually stepped frame loop", () => {
     const { code, rows } = emitMigratedSource(`import * as THREE from "three";
 const timer = new THREE.Timer();
