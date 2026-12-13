@@ -83,9 +83,9 @@ describe("scene camera projection serialization", () => {
     // The film-shifted perspective seam is x=0.9 at z=-5.
     expect(project(restoredPerspectiveLeft.projectionMatrix, 0.9, 0, -5)[0]).toBeCloseTo(1, 7);
     expect(project(restoredPerspectiveRight.projectionMatrix, 0.9, 0, -5)[0]).toBeCloseTo(-1, 7);
-    // The asymmetric orthographic bounds are cropped after the existing zoom.
-    expect(project(restoredOrthographicLeft.projectionMatrix, -0.5, 0, -5)[0]).toBeCloseTo(1, 7);
-    expect(project(restoredOrthographicRight.projectionMatrix, -0.5, 0, -5)[0]).toBeCloseTo(-1, 7);
+    // The asymmetric orthographic tiles meet at the original center after zoom.
+    expect(project(restoredOrthographicLeft.projectionMatrix, -1, 0, -5)[0]).toBeCloseTo(1, 7);
+    expect(project(restoredOrthographicRight.projectionMatrix, -1, 0, -5)[0]).toBeCloseTo(-1, 7);
 
     perspectiveLeft.clearViewOffset();
     restoredPerspectiveLeft.clearViewOffset();
@@ -132,6 +132,21 @@ describe("scene camera projection serialization", () => {
     const withoutPayload = deserializeScene(document).getNodeById("legacy-perspective") as PerspectiveCamera;
     expect(withoutPayload).toMatchObject({ aspect: 1, near: 0.1, far: 1000, focalLength: undefined, filmGauge: 35, filmOffset: 0 });
     expect(withoutPayload.fovYRadians).toBeCloseTo(Math.PI / 3);
+  });
+
+  it("preserves the opt-in film shift mode through scene serialization", () => {
+    const scene = new Scene();
+    const camera = scene.createPerspectiveCamera({
+      id: "film-shift", near: 1, focalLength: 50, filmOffset: 3.5, zoom: 2, filmOffsetMode: "film"
+    });
+    scene.root.addChild(camera);
+    const document = finiteJsonRoundTrip(scene);
+    expect(document.root.children[0]!.camera).toMatchObject({ filmOffsetMode: "film" });
+    const restored = deserializeScene(document).getNodeById("film-shift") as PerspectiveCamera;
+    expect(restored.filmOffsetMode).toBe("film");
+    expectSameMatrix(restored.projectionMatrix, camera.projectionMatrix);
+    document.root.children[0]!.camera!.filmOffsetMode = "invalid" as never;
+    expect(() => deserializeScene(document)).toThrow(/filmOffsetMode/);
   });
 
   it("retains every supported scene-camera depth mode and clip interval", () => {

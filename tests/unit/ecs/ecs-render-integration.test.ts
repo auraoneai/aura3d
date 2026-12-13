@@ -134,7 +134,7 @@ describe("ECS render components and systems", () => {
       expect(cam.viewProjectionMatrix).toBeDefined();
     });
 
-    it("supports orthographic kind", () => {
+    it("keeps the authored orthographic center fixed when zooming", () => {
       const world = new World();
       world.registerComponent(TransformComponent);
       world.registerComponent(HierarchyComponent);
@@ -149,13 +149,21 @@ describe("ECS render components and systems", () => {
 
       const cam = new CameraComponent();
       cam.kind = "orthographic";
+      cam.left = 2;
+      cam.right = 6;
+      cam.bottom = 4;
+      cam.top = 8;
+      cam.zoom = 2;
       world.add(camEntity, CameraComponent, cam);
 
       world.update({ deltaTime: 1 / 60, elapsedTime: 0, frame: 0 });
 
-      // Orthographic projection first element should be finite and non-zero
-      expect(Number.isFinite(cam.projectionMatrix[0])).toBe(true);
-      expect(cam.projectionMatrix[0]).not.toBe(0);
+      const projection = cam.projectionMatrix;
+      const projectX = (x: number) => projection[0]! * x + projection[12]!;
+      expect(projectX(3)).toBeCloseTo(-1);
+      expect(projectX(4)).toBeCloseTo(0);
+      expect(projectX(5)).toBeCloseTo(1);
+      expect(projection[5]! * 6 + projection[13]!).toBeCloseTo(0);
     });
   });
 

@@ -6,7 +6,7 @@ import { DirectionalLight } from "./DirectionalLight.js";
 import { normalizeQuat, type Mat4, type Quat, type Vec3 } from "./MathTypes.js";
 import { Group, InstancedMesh, Mesh, Object3D, SkinnedMesh } from "./Object3D.js";
 import { OrthographicCamera } from "./OrthographicCamera.js";
-import { PerspectiveCamera } from "./PerspectiveCamera.js";
+import { PerspectiveCamera, type PerspectiveCameraOptions } from "./PerspectiveCamera.js";
 import { PointLight } from "./PointLight.js";
 import { MAX_RENDERABLE_SKINNING_JOINTS, Renderable } from "./Renderable.js";
 import { RectAreaLight } from "./RectAreaLight.js";
@@ -82,6 +82,7 @@ export interface SerializedSceneNode {
     focalLength?: number;
     filmGauge?: number;
     filmOffset?: number;
+    filmOffsetMode?: PerspectiveCameraOptions["filmOffsetMode"];
     viewOffset?: CameraViewOffset;
     depth?: ProjectionOptions;
     left?: number;
@@ -885,6 +886,7 @@ function deserializeNode(data: SerializedSceneNode, context: DeserializationCont
       id: data.id, name: data.name, fovYRadians: projection?.authoredFovYRadians ?? data.camera?.fovYRadians,
       aspect: data.camera?.aspect, near: data.camera?.near, far,
       focalLength: projection?.focalLength, filmGauge: projection?.filmGauge, filmOffset: projection?.filmOffset,
+      filmOffsetMode: projection?.filmOffsetMode,
       viewOffset: projection?.viewOffset, depth: projection?.depth, zoom: readPerspectiveZoom(data.camera?.zoom),
       focus: readPerspectiveZoom(data.camera?.focus, "focus")
     }) :
@@ -1003,7 +1005,7 @@ function assertKnownNodeProperties(node: SceneNode): void {
     ]) allowed.add(name);
   }
   if (node instanceof PerspectiveCamera) {
-    for (const name of ["authoredFovYRadians", "aspect", "focalLength", "filmGauge", "filmOffset", "zoom", "focus"]) allowed.add(name);
+    for (const name of ["authoredFovYRadians", "aspect", "focalLength", "filmGauge", "filmOffset", "filmOffsetMode", "zoom", "focus"]) allowed.add(name);
   }
   if (node instanceof OrthographicCamera) {
     for (const name of ["left", "right", "bottom", "top", "zoom", "resizeMode"]) allowed.add(name);
@@ -1441,7 +1443,7 @@ function serializeCamera(node: SceneNode): SerializedSceneNode["camera"] {
   if (node instanceof PerspectiveCamera) {
     const projection = readCameraProjectionFields({
       viewOffset: node.viewOffset, depth: node.depth, focalLength: node.focalLength,
-      filmGauge: node.filmGauge, filmOffset: node.filmOffset,
+      filmGauge: node.filmGauge, filmOffset: node.filmOffset, filmOffsetMode: node.filmOffsetMode,
       ...(node.focalLength !== undefined ? { authoredFovYRadians: node.getAuthoredFieldOfView() } : {})
     }, true);
     return {
@@ -1514,7 +1516,7 @@ function readCameraFar(camera: SerializedCamera | undefined, perspective: boolea
 }
 
 type CameraProjectionFields = Pick<NonNullable<SerializedSceneNode["camera"]>,
-  "viewOffset" | "depth" | "focalLength" | "filmGauge" | "filmOffset" | "authoredFovYRadians">;
+  "viewOffset" | "depth" | "focalLength" | "filmGauge" | "filmOffset" | "filmOffsetMode" | "authoredFovYRadians">;
 
 /** Validate new fields independently of legacy optional camera fields. */
 function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | undefined, perspective: boolean): CameraProjectionFields {
@@ -1533,6 +1535,10 @@ function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | un
   const focalLength = optionalNumber("focalLength", camera.focalLength, "a positive finite number", (value) => value > 0);
   const filmGauge = optionalNumber("filmGauge", camera.filmGauge, "a positive finite number", (value) => value > 0);
   const filmOffset = optionalNumber("filmOffset", camera.filmOffset, "a finite number", () => true);
+  const { filmOffsetMode } = camera;
+  if (filmOffsetMode !== undefined && filmOffsetMode !== "film" && filmOffsetMode !== "frustum") {
+    throw new ValidationError("SCENE_CAMERA_PROJECTION", "Camera filmOffsetMode must be 'film' or 'frustum'.");
+  }
   // A focal length overrides the authored FOV. Retain even an out-of-range
   // finite inactive FOV, just as the camera constructor does; it becomes
   // subject to FOV validation if the lens override is later removed.
@@ -1540,7 +1546,8 @@ function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | un
   if (authoredFovYRadians !== undefined && focalLength === undefined && (authoredFovYRadians <= 0 || authoredFovYRadians >= Math.PI)) {
     throw new ValidationError("SCENE_CAMERA_PROJECTION", "Camera authoredFovYRadians must be in (0, PI) without a focal length.");
   }
-  if (!perspective && (focalLength !== undefined || filmGauge !== undefined || filmOffset !== undefined || authoredFovYRadians !== undefined)) {
+  if (!perspective && (focalLength !== undefined || filmGauge !== undefined || filmOffset !== undefined ||
+      filmOffsetMode !== undefined || authoredFovYRadians !== undefined)) {
     throw new ValidationError("SCENE_CAMERA_PROJECTION", "Physical lens options require a perspective camera.");
   }
 
@@ -1571,7 +1578,8 @@ function readCameraProjectionFields(camera: Partial<CameraProjectionFields> | un
   return {
     ...(viewOffset !== undefined ? { viewOffset } : {}), ...(depth !== undefined ? { depth } : {}),
     ...(focalLength !== undefined ? { focalLength } : {}), ...(filmGauge !== undefined ? { filmGauge } : {}),
-    ...(filmOffset !== undefined ? { filmOffset } : {}), ...(authoredFovYRadians !== undefined ? { authoredFovYRadians } : {})
+    ...(filmOffset !== undefined ? { filmOffset } : {}), ...(filmOffsetMode !== undefined ? { filmOffsetMode } : {}),
+    ...(authoredFovYRadians !== undefined ? { authoredFovYRadians } : {})
   };
 }
 
@@ -1593,7 +1601,8 @@ function serializedCameraProjectionFields(fields: CameraProjectionFields): Camer
     ...(fields.focalLength !== undefined ? { focalLength: fields.focalLength } : {}),
     ...(fields.authoredFovYRadians !== undefined ? { authoredFovYRadians: fields.authoredFovYRadians } : {}),
     ...(fields.filmGauge !== undefined && fields.filmGauge !== 35 ? { filmGauge: fields.filmGauge } : {}),
-    ...(fields.filmOffset !== undefined && fields.filmOffset !== 0 ? { filmOffset: fields.filmOffset } : {})
+    ...(fields.filmOffset !== undefined && fields.filmOffset !== 0 ? { filmOffset: fields.filmOffset } : {}),
+    ...(fields.filmOffsetMode === "film" ? { filmOffsetMode: fields.filmOffsetMode } : {})
   };
 }
 

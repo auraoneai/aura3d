@@ -22,7 +22,8 @@ export type OrthographicResizeMode = "fit-vertical" | "fit-horizontal" | "preser
 
 /**
  * A camera without foreshortening, looking down its local -Z axis. `left`, `right`, `bottom` and `top`
- * bound the visible rectangle in the camera's own units (default -1 to 1), divided by `zoom`; near
+ * bound the visible rectangle in the camera's own units (default -1 to 1). Zoom scales the
+ * rectangle around its center before any view offset is applied. Near
  * defaults to 0.1 and far to 1000. `resize(width, height)` refits the rectangle to the new aspect
  * according to `resizeMode`: `"fit-vertical"` (default) keeps the height, `"fit-horizontal"` keeps the
  * width, and `"preserve-frustum"` grows either side so the original rectangle stays fully visible.
@@ -76,7 +77,13 @@ export class OrthographicCamera extends Camera {
     if (!Number.isFinite(this.far) || this.far <= this.near) {
       throw new ValidationError("CAMERA_FAR", "Orthographic far plane must be finite and greater than near.");
     }
-    const [left, right, bottom, top] = applyCameraViewOffset(this.left / this.zoom, this.right / this.zoom, this.bottom / this.zoom, this.top / this.zoom, this.viewOffset);
+    const centerX = this.left / 2 + this.right / 2;
+    const centerY = this.bottom / 2 + this.top / 2;
+    const halfWidth = (this.right / 2 - this.left / 2) / this.zoom;
+    const halfHeight = (this.top / 2 - this.bottom / 2) / this.zoom;
+    const [left, right, bottom, top] = applyCameraViewOffset(
+      centerX - halfWidth, centerX + halfWidth, centerY - halfHeight, centerY + halfHeight, this.viewOffset
+    );
     return orthographicMat4(left, right, bottom, top, this.near, this.far, this.depth);
   }
 

@@ -4,6 +4,7 @@ import {
   createCornerFramedCamera,
   deserializeScene,
   frameCorners,
+  OrthographicCamera,
   PerspectiveCamera,
   Scene,
   serializeScene,
@@ -21,6 +22,22 @@ function project(camera: { viewProjectionMatrix: ArrayLike<number> }, point: rea
     (m[2]! * x + m[6]! * y + m[10]! * z + m[14]!) / w
   ];
 }
+
+describe("OrthographicCamera off-center zoom", () => {
+  it("zooms around the authored center and then crops the zoomed window to a tile", () => {
+    const camera = new OrthographicCamera({ left: 2, right: 6, bottom: 4, top: 8, zoom: 2 });
+    expect(project(camera, [4, 6, -5])[0]).toBeCloseTo(0, 12);
+    expect(project(camera, [4, 6, -5])[1]).toBeCloseTo(0, 12);
+    expect(project(camera, [3, 5, -5])[0]).toBeCloseTo(-1, 12);
+    expect(project(camera, [5, 7, -5])[0]).toBeCloseTo(1, 12);
+
+    camera.setViewOffset(800, 800, 400, 0, 400, 400);
+    expect(project(camera, [4, 6, -5])[0]).toBeCloseTo(-1, 12);
+    expect(project(camera, [4, 6, -5])[1]).toBeCloseTo(-1, 12);
+    expect(project(camera, [5, 7, -5])[0]).toBeCloseTo(1, 12);
+    expect(project(camera, [5, 7, -5])[1]).toBeCloseTo(1, 12);
+  });
+});
 
 describe("PerspectiveCamera zoom", () => {
   it("defaults to 1 and leaves the projection matrix exactly as it was", () => {
@@ -49,13 +66,30 @@ describe("PerspectiveCamera zoom", () => {
     expect(project(camera, [10, 0, -10])[0]).toBeCloseTo(1, 12); // tan(45 deg) * 10 * aspect 2 = 20 wide half; zoom 2 -> 10
   });
 
-  it("keeps lens shift and view offsets proportional under zoom", () => {
+  it("crops the zoomed window to the specified view offset", () => {
     const tile = { fullWidth: 800, fullHeight: 400, x: 400, y: 0, width: 400, height: 400 };
     const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, aspect: 2, near: 1, far: 100, viewOffset: tile, zoom: 2 });
     // The full picture is 2 x 1 at distance 1 after zoom; the right tile shows x in [0, 1].
     expect(project(camera, [0, 0, -1])[0]).toBeCloseTo(-1, 12);
     expect(project(camera, [1, 0, -1])[0]).toBeCloseTo(1, 12);
     expect(project(camera, [0.5, 0.5, -1])[1]).toBeCloseTo(1, 12);
+  });
+
+  it("keeps the r187 film shift fixed as zoom changes and scales it for a portrait tile", () => {
+    const camera = new PerspectiveCamera({
+      near: 1, far: 100, focalLength: 50, filmGauge: 35, filmOffset: 3.5, filmOffsetMode: "film"
+    });
+    for (const zoom of [1, 2]) {
+      camera.zoom = zoom;
+      camera.updateCameraMatrices();
+      expect(project(camera, [0.1, 0, -1])[0]).toBeCloseTo(0, 12);
+    }
+    camera.setViewOffset(400, 800, 200, 0, 200, 400);
+    const { min, max } = camera.getViewBounds(1);
+    expect(min[0]).toBeCloseTo(0.2, 12);
+    expect(max[0]).toBeCloseTo(0.2875, 12);
+    expect(project(camera, [min[0], min[1], -1]).slice(0, 2)).toEqual([expect.closeTo(-1, 12), expect.closeTo(-1, 12)]);
+    expect(project(camera, [max[0], max[1], -1]).slice(0, 2)).toEqual([expect.closeTo(1, 12), expect.closeTo(1, 12)]);
   });
 
   it("rejects a zoom that is zero, negative or not finite", () => {

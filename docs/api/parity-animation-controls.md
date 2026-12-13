@@ -652,9 +652,11 @@ lens.zoom = 1;                        // change it later, then refresh the matri
 lens.updateCameraMatrices();
 ```
 
-Film gauge, focal length, lens shift and view offsets are unchanged: `getFilmWidth()`,
-`getFilmHeight()`, `getFocalLength()`, `setFocalLength(mm)`, `setViewOffset(...)`,
-`clearViewOffset()`. The orthographic camera already had `zoom`.
+Use `filmOffsetMode: "film"` when porting an r187 camera that uses `filmOffset`.
+At the near plane, the lens shift is `near * filmOffset / getFilmWidth()` at every zoom level.
+Native cameras default to `"frustum"`, which scales the shift with the visible width.
+When a camera uses a view offset, the film width comes from the full image aspect.
+Orthographic zoom keeps the center of the authored bounds fixed before cropping to a view offset.
 
 ### Several cameras in one picture
 
