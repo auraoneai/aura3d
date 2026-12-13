@@ -249,6 +249,34 @@ describe("scientific format imports", () => {
     expect(arc.positions[10]).toBeGreaterThan(0);
   });
 
+  it("projects separate travel and extrusion lines and selects a layer without connectors (567)", async () => {
+    const nativeFetch = globalThis.fetch, url = "https://example.test/toolpath.gcode";
+    const source = "G21\nG90\nG0 X1\nG3 X0 Y1 I-1 J0 E1\nG0 Z0.2\nG0 X1\nG1 X2 E2\n";
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => String(input) === url
+      ? Promise.resolve(new Response(source)) : nativeFetch(input, init));
+    const loader = new ScientificRenderableLoader("gcode", { gcodeLayerZ: 0.2 });
+    const asset = await loader.load({ url }, new LoadContext());
+    expect(asset.meshes.map(mesh => mesh.topology)).toEqual(["lines", "lines"]);
+    expect(asset.meshes.map(mesh => mesh.materialIndex)).toEqual([0, 1]);
+    expect(asset.materials.map(material => material.name)).toEqual(["travel", "extrusion"]);
+    const segments = asset.meshes.map(mesh => mesh.indices!.map(index => mesh.positions[index]!));
+    expect(segments.map(segment => segment.length)).toEqual([2, 2]);
+    for (const [i, segment] of segments.entries()) {
+      for (const [j, position] of segment.entries()) {
+        expect(position[0]).toBeCloseTo(i + j, 4);
+        expect(position[1]).toBeCloseTo(1, 4);
+        expect(position[2]).toBeCloseTo(0.2, 4);
+      }
+    }
+    const lower = new ScientificRenderableLoader("gcode", { gcodeLayerZ: 0 });
+    const lowerAsset = await lower.load({ url }, new LoadContext());
+    const arc = lowerAsset.meshes[1]!;
+    expect(arc.indices!.length).toBeGreaterThan(2);
+    expect(arc.positions[arc.indices!.at(-1)!]).toEqual([0, 1, 0]);
+    loader.dispose(asset);
+    lower.dispose(lowerAsset);
+  });
+
   it("rejects unsupported, overflowing and unbounded scientific inputs", async () => {
     expect(() => parseGCode(`G1 X1${"0".repeat(309)}`)).toThrow();
     expect(() => parseGCode("G1 X1 F999999999999999999999999999999999999999")).toThrow(/f32 range/);

@@ -25,6 +25,8 @@ export interface ScientificImportOptions {
   readonly maxOutputBytes?: number;
   readonly maxSegments?: number;
   readonly arcTolerance?: number;
+  /** For rendered G-code, include only segments whose endpoints are both at this Z height (mm). */
+  readonly gcodeLayerZ?: number;
   /** Overrides the unspecified unit of numeric XYZ point lists. */
   readonly xyzUnits?: string;
   /** Optional detached NRRD bytes; the loader applies the dependency integrity policy to them. */
@@ -886,8 +888,9 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
   const vertexCount = positions.length / 3;
   if (vertexCount > lim.elements || positions.length * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render geometry exceeds limit");
   const pointIndices: number[] = [], lineIndices: number[] = [], triangleIndices: number[] = [];
+  const extrusionIndices: number[] = [];
   const push = (out: number[], ...values: number[]): void => {
-    if ((pointIndices.length + lineIndices.length + triangleIndices.length + values.length) * 4 + positions.length * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render indices exceed limit");
+    if ((pointIndices.length + lineIndices.length + triangleIndices.length + extrusionIndices.length + values.length) * 4 + positions.length * 4 > maxBinary) fail("SCIENTIFIC_ALLOCATION_LIMIT", "Scientific render indices exceed limit");
     for (const value of values) out.push(value);
   };
   if (asset.kind === "points") {
@@ -909,15 +912,23 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
     }
     if (!asset.cells.length) for (let i = 0; i < vertexCount; i++) push(pointIndices, i);
   }
-  // GCode stores one start/end pair per segment, so it can draw without indices.
-  const primitives: Array<{ mode: number; indices?: number[] }> = [];
+  if (asset.kind === "toolpath") {
+    const layerZ = options.gcodeLayerZ;
+    if (layerZ !== undefined && !Number.isFinite(layerZ)) fail("SCIENTIFIC_MALFORMED", "GCode layer height must be finite");
+    for (let segment = 0; segment < asset.extrusion.length; segment++) {
+      const at = segment * 6;
+      if (layerZ !== undefined && (Math.abs(positions[at + 2]! - layerZ) > 1e-6 || Math.abs(positions[at + 5]! - layerZ) > 1e-6)) continue;
+      push(asset.extrusion[segment]! > 0 && !asset.rapid[segment] ? extrusionIndices : lineIndices, segment * 2, segment * 2 + 1);
+    }
+  }
+  const primitives: Array<{ mode: number; indices?: number[]; material?: number }> = [];
   if (asset.kind === "points") primitives.push({ mode: 0 });
-  if (asset.kind === "toolpath") primitives.push({ mode: 1 });
   if (pointIndices.length) primitives.push({ mode: 0, indices: pointIndices });
   if (lineIndices.length) primitives.push({ mode: 1, indices: lineIndices });
   if (triangleIndices.length) primitives.push({ mode: 4, indices: triangleIndices });
+  if (extrusionIndices.length) primitives.push({ mode: 1, indices: extrusionIndices, material: 1 });
   if (!primitives.length) fail("SCIENTIFIC_MALFORMED", "Scientific data does not contain a renderable primitive");
-  const byteLength = positions.length * 4 + (pointIndices.length + lineIndices.length + triangleIndices.length) * 4;
+  const byteLength = positions.length * 4 + (pointIndices.length + lineIndices.length + triangleIndices.length + extrusionIndices.length) * 4;
   const bytes = new Uint8Array(byteLength), view = byteView(bytes);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < positions.length; i++) {
@@ -937,11 +948,15 @@ function createScientificGLTF(asset: ScientificAsset, options: ScientificImportO
     }
     const bufferView = bufferViews.length; bufferViews.push({ buffer: 0, byteOffset: start, byteLength: offset - start });
     const accessor = accessors.length; accessors.push({ bufferView, componentType: 5125, count: primitive.indices.length, type: "SCALAR" });
-    return { attributes: { POSITION: 0 }, mode: primitive.mode, material: 0, indices: accessor };
+    return { attributes: { POSITION: 0 }, mode: primitive.mode, material: primitive.material ?? 0, indices: accessor };
   });
   let binary = "";
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  const gltf = { asset: { version: "2.0", generator: "Aura3D scientific import" }, buffers: [{ uri: `data:application/octet-stream;base64,${btoa(binary)}`, byteLength }], bufferViews, accessors, materials: [{ name: "scientific-data", pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0, roughnessFactor: 1 }, doubleSided: true }], meshes: [{ primitives: gltfPrimitives }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 };
+  const materials = asset.kind === "toolpath"
+    ? [{ name: "travel", pbrMetallicRoughness: { baseColorFactor: [0.38, 0.38, 0.38, 1] } },
+      { name: "extrusion", pbrMetallicRoughness: { baseColorFactor: [0.12, 0.7, 0.9, 1] } }]
+    : [{ name: "scientific-data", pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0, roughnessFactor: 1 }, doubleSided: true }];
+  const gltf = { asset: { version: "2.0", generator: "Aura3D scientific import" }, buffers: [{ uri: `data:application/octet-stream;base64,${btoa(binary)}`, byteLength }], bufferViews, accessors, materials, meshes: [{ primitives: gltfPrimitives }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 };
   const losses: ScientificDiagnostic[] = [{ code: "SCIENTIFIC_RENDER_ATTRIBUTE_LOSS", message: "Source attributes, units and metadata remain in scientific data but are not mapped to rendered material or geometry." }];
   return { url: `data:model/gltf+json,${encodeURIComponent(JSON.stringify(gltf))}`, losses };
 }
