@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -46,7 +47,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
             matched: await specular(1, 1, white, true), dark: await specular(1.5, 1, white, false) };
         } finally { renderer.dispose(); geometry.dispose(); target.dispose(); }
       }, backend);
-      await testInfo.attach("instanced-environment-specular", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "instanced-environment-specular", result);
       expect(result.backend).toBe(backend);
       for (const row of [result.full, result.half, result.tint, result.matched, result.dark]) {
         expect(row.draws).toBe(1);

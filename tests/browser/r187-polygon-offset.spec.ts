@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -81,7 +82,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
           for (const material of [green, yellow, red, blue]) material.dispose();
         }
       }, backend);
-      await testInfo.attach("polygon-offset-orbit", { body: JSON.stringify(reports), contentType: "application/json" });
+      await reportR187Metric(testInfo, "polygon-offset-orbit", reports);
       expect(reports.map(({ mode }) => mode)).toEqual(["standard", "reversed"]);
       for (const report of reports) {
         expect(report).toMatchObject({ backend, misses: 0, leaks: 0 });

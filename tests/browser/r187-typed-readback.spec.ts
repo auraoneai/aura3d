@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -68,7 +69,7 @@ void main() {
           device.dispose();
         }
       }, backend);
-      await testInfo.attach("typed-readback", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "typed-readback", result);
       const ids: number[] = [], hdr: number[] = [];
       for (const y of [3, 4]) for (const x of [2, 3, 4, 5, 6]) {
         ids.push(1000 + y * 11 + x, 0, 0, 1);

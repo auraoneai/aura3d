@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -74,7 +75,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
           return { backend: device.kind, measurements };
         } finally { renderer.dispose(); sphere.dispose(); material.dispose(); target.dispose(); }
       }, backend);
-      await testInfo.attach("anisotropy-axis", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "anisotropy-axis", result);
       expect(result.backend).toBe(backend);
       for (const { basis, zero, quarter, rotation } of result.measurements) {
         expect(Math.min(zero.peak, quarter.peak), basis).toBeGreaterThan(0.01);

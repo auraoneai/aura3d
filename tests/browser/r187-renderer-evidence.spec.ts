@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { assertContextLoss, runContextLossHarness } from "./parity-context-loss-cases";
 
@@ -16,7 +17,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
   test(`R187-044 ${backend}: restores pixels without duplicate or stale loss events`, async ({ page }, testInfo) => {
     test.setTimeout(240_000);
     const result = await runContextLossHarness(page, server.origin, backend);
-    await testInfo.attach("context-loss", { body: JSON.stringify(result), contentType: "application/json" });
+    await reportR187Metric(testInfo, "context-loss", result);
     assertContextLoss(result, backend);
   });
 }
@@ -90,7 +91,7 @@ test("R187-076 WebGPU: a shader graph dispatches indirectly from GPU-written cou
       app.dispose();
     }
   });
-  await testInfo.attach("graph-indirect-dispatch", { body: JSON.stringify(result), contentType: "application/json" });
+  await reportR187Metric(testInfo, "graph-indirect-dispatch", result);
   expect(result.backend).toBe("webgpu");
   expect(result.adapter).toBeTruthy();
   expect(result.invalidOffset).toContain("four-byte-aligned offset");

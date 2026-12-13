@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 
 let server: ExampleDevServer;
@@ -68,7 +69,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
         canvas.remove();
       }
     }, backend);
-    await testInfo.attach("resize-reuse", { body: JSON.stringify(result), contentType: "application/json" });
+    await reportR187Metric(testInfo, "resize-reuse", result);
     expect(result.backend).toBe(backend);
     expect(result.first).toEqual({ resized: true, cssWidth: 320, cssHeight: 180, devicePixelRatio: 2, width: 640, height: 360 });
     expect(result.css).toEqual([320, 180]);

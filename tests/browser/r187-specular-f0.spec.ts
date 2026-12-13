@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -54,7 +55,7 @@ void main() {
           } finally { shader.dispose(); buffer.dispose(); target.dispose(); }
         } finally { device.dispose(); }
       }, backend);
-      await testInfo.attach("specular-f0", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "specular-f0", result);
       expect(result.backend).toBe(backend);
       expect(result.pixels).toHaveLength(8);
       for (let channel = 0; channel < 3; channel++) {

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import type { RenderCommandState } from "../../packages/rendering/src/RenderDevice";
 import { startExampleDevServer } from "./example-dev-server";
 
@@ -128,7 +129,7 @@ void main() { color = u_color; }`,
           device.dispose();
         }
       }, backend);
-      await testInfo.attach("depth-stencil-mask", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "depth-stencil-mask", result);
       expect(result.backend).toBe(backend);
       expect(result.multisampleDepth).toBe(backend === "webgpu" ? "MULTISAMPLE_DEPTH_RESOLVE_UNSUPPORTED" : "sampleable");
       const expected = Array.from({ length: 8 }, (_, x) => x >= 2 && x < 6 ? [0, 255, 0, 255] : [255, 0, 0, 255]).flat();

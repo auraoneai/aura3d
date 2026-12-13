@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 import { addQuad, GltfBuilder, NEAREST_REPEAT, solidPng } from "./parity-loading-gltf-fixtures";
 
@@ -82,7 +83,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
         }
         return results;
       }, { backend, count: variants.length });
-      await testInfo.attach("imported-thickness", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "imported-thickness", result);
       expect(result.map(row => row.backend)).toEqual(variants.map(() => backend));
       const colorDelta = (a: number, b: number) =>
         Math.max(...result[a]!.pixel.slice(0, 3).map((value, c) => Math.abs(value - result[b]!.pixel[c]!)));

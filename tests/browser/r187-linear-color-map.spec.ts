@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -47,7 +48,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
           replacement.dispose();
         }
       }, backend);
-      await testInfo.attach("linear-base-color", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "linear-base-color", result);
       expect(result.backend).toBe(backend);
       for (const [index, [rgb, alpha]] of [[0.216, 129 / 255], [128 / 255, 65 / 255], [0.216, 193 / 255]].entries()) {
         const pixel = result.pixels[index]!;

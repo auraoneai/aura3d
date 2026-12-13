@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 import { addQuad, GltfBuilder } from "./parity-loading-gltf-fixtures";
 
@@ -67,7 +68,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
         };
         return { withDepth: await draw(true), withoutDepth: await draw(false) };
       }, backend);
-      await testInfo.attach("model-color-write", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "model-color-write", result);
       const red = [255, 0, 0, 255];
       expect(result.withDepth).toEqual({ backend, pixels: [[0, 255, 0, 255], [0, 0, 0, 255], red] });
       expect(result.withoutDepth).toEqual({ backend, pixels: [red, red, red] });

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 test("R187-011 WebGPU: divergent texture samples select the control mip as UVs pan", async ({ page }, testInfo) => {
@@ -82,7 +83,7 @@ test("R187-011 WebGPU: divergent texture samples select the control mip as UVs p
         image.dispose();
       }
     });
-    await testInfo.attach("divergent-mips", { body: JSON.stringify(result), contentType: "application/json" });
+    await reportR187Metric(testInfo, "divergent-mips", result);
     for (const { control, branch } of result) {
       expect(control.backend).toBe("webgpu");
       expect(branch.backend).toBe("webgpu");

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -67,7 +68,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
         }
         return { original, replacement, cycle };
       }, backend);
-      await testInfo.attach("shader-chunks", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "shader-chunks", result);
       expect(result.original).toEqual({ backend, pixel: [255, 0, 0, 255], expansions: 1 });
       expect(result.replacement).toEqual({ backend, pixel: [0, 255, 0, 255], expansions: 1 });
       expect(result.cycle).toContain("r187_outer -> r187_inner -> r187_outer");

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -62,9 +63,9 @@ for (const backend of ["webgl2", "webgpu"] as const) {
       }, backend);
       const maxByteDelta = Math.max(...result.sync.pixels.map((value, index) => Math.abs(value - result.async.pixels[index]!)));
       const center = result.sync.pixels.slice((16 * 32 + 16) * 4, (16 * 32 + 16) * 4 + 4);
-      await testInfo.attach("render-entrypoints", {
-        body: JSON.stringify({ backend: result.backend, syncIds: result.sync.ids, asyncIds: result.async.ids, maxByteDelta, center,
-          errors: result.errors, staleDraws: result.staleDraws }), contentType: "application/json"
+      await reportR187Metric(testInfo, "render-entrypoints", {
+        backend: result.backend, syncIds: result.sync.ids, asyncIds: result.async.ids, maxByteDelta, center,
+        errors: result.errors, staleDraws: result.staleDraws
       });
       expect(result.backend).toBe(backend);
       expect(result.sync.ids.map(id => id.split("-")[0])).toEqual(["opaque", "transparent"]);

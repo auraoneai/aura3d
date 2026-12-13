@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import type { ClippingGroupInput, RenderItem } from "../../packages/rendering/src";
 import { startExampleDevServer } from "./example-dev-server";
 
@@ -83,7 +84,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
           renderer.dispose(); geometry.dispose(); material.dispose(); target.dispose(); buffer.dispose(); shader.dispose();
         }
       }, backend);
-      await testInfo.attach("clipping-masks", { body: JSON.stringify(report), contentType: "application/json" });
+      await reportR187Metric(testInfo, "clipping-masks", report);
       expect(report.backend).toBe(backend);
       expect(report.overflow).toMatch(/plane count exceeds/i);
       for (const frame of report.frames) {

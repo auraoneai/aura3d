@@ -1,6 +1,7 @@
 import { test } from "@playwright/test";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 import { assertFormats, runFormatsHarness } from "./parity-render-target-formats-cases";
+import { reportR187Metric } from "./r187-metric-report";
 
 /**
  * three.js r187 parity (s11): the render-target and data-texture format cases on the WebGPU back end, with the same
@@ -31,7 +32,7 @@ test.describe("r187 parity s11: render-target and data-texture formats on WebGPU
     await server.close();
   });
 
-  test("WebGPU: every colour format renders and reads back with the expected values and precision", async ({ page }) => {
+  test("WebGPU: every colour format renders and reads back with the expected values and precision", async ({ page }, testInfo) => {
     test.setTimeout(300_000);
     await page.goto(server.origin, { waitUntil: "domcontentloaded" });
     const adapter = await page.evaluate(async () => {
@@ -41,6 +42,8 @@ test.describe("r187 parity s11: render-target and data-texture formats on WebGPU
     });
     test.skip(adapter === null, "this browser returns no WebGPU adapter; the WebGPU side is then covered by the unit tests only");
     test.info().annotations.push({ type: "webgpu-adapter", description: JSON.stringify(adapter) });
-    assertFormats(await runFormatsHarness(page, server.origin, "webgpu"), "webgpu");
+    const result = await runFormatsHarness(page, server.origin, "webgpu");
+    await reportR187Metric(testInfo, "render-target-formats", result);
+    assertFormats(result, "webgpu");
   });
 });

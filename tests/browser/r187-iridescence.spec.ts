@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { evalIridescence } from "../qr/prd04/oracles/native-reference-optics";
 import { startExampleDevServer } from "./example-dev-server";
 
@@ -109,7 +110,7 @@ fn a3dPrd04IridescenceFresnelMix${mixFunction(chunk.wgsl!, "fn")}
       });
       const median = measurements.map(x => x.deltaE).sort((a, b) => a - b)[Math.floor(samples.length / 2)]!;
       const control = gpu.pixels.slice(samples.length * 8);
-      await testInfo.attach("spectral-iridescence", { body: JSON.stringify({ backend: gpu.backend, median, measurements, control }), contentType: "application/json" });
+      await reportR187Metric(testInfo, "spectral-iridescence", { backend: gpu.backend, median, measurements, control });
       expect(gpu.backend).toBe(backend);
       expect(median).toBeLessThanOrEqual(2);
       expect(control[0]).toBeCloseTo(0.04, 3);

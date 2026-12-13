@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 import { addQuad, GltfBuilder, unlitColor } from "./parity-loading-gltf-fixtures";
 
@@ -140,7 +141,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
           } finally { target.dispose(); shader.dispose(); witness.dispose(); renderer.dispose(); }
         } finally { await app.disposeAsync(); canvas.remove(); }
       }, backend);
-      await testInfo.attach("skinned-clipping", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "skinned-clipping", result);
       expect(result.backend).toBe(backend);
       expect(result.errors).toEqual([]);
       expect(result.frames[1]!.x - result.frames[0]!.x).toBeGreaterThan(5);

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import sharp from "sharp";
 import { startExampleDevServer, type ExampleDevServer } from "./example-dev-server";
 
@@ -90,7 +91,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
     }
     const after = await red();
     const cleanup = await event("dispose");
-    await testInfo.attach("worker-lifecycle", { body: JSON.stringify({ backend, before, after, cleanup }), contentType: "application/json" });
+    await reportR187Metric(testInfo, "worker-lifecycle", { backend, before, after, cleanup });
     expect(after).toBeGreaterThan(before + 40);
     expect(cleanup).toMatchObject({ resized: { backend, width: 160, height: 96 }, retiredCallbacks: [] });
   });

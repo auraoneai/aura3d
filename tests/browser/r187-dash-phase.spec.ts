@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -58,7 +59,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
         const actual = mask.flatMap((on, x) => x > start + 2 && x < end - 2 && on !== mask[x - 1] ? [x] : []);
         return { ...row, dpr, actual, expected };
       });
-      await testInfo.attach("dash-phase", { body: JSON.stringify(results), contentType: "application/json" });
+      await reportR187Metric(testInfo, "dash-phase", results);
       expect(results.map(({ dpr }) => dpr)).toEqual([1, 2]);
       for (const { backend: actualBackend, dpr, size, actual, expected } of results) {
         expect(actualBackend).toBe(backend);

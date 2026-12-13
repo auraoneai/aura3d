@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 for (const backend of ["webgl2", "webgpu"] as const) {
@@ -60,7 +61,7 @@ for (const backend of ["webgl2", "webgpu"] as const) {
         }
         return values;
       }, backend);
-      await testInfo.attach("bump-slope", { body: JSON.stringify(result), contentType: "application/json" });
+      await reportR187Metric(testInfo, "bump-slope", result);
       for (const { left, right } of result) {
         expect(Math.min(left, right)).toBeGreaterThan(0.01);
         expect(Math.max(left, right)).toBeLessThan(0.98);

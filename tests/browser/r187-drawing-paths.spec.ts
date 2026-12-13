@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reportR187Metric } from "./r187-metric-report";
 import { startExampleDevServer } from "./example-dev-server";
 
 test("R187-080 WebGPU: each opaque drawing path preserves coverage when the environment forces forward", async ({ page }, testInfo) => {
@@ -50,7 +51,7 @@ test("R187-080 WebGPU: each opaque drawing path preserves coverage when the envi
       } finally { material.dispose(); geometry.dispose(); canvas.remove(); }
       return results;
     });
-    await testInfo.attach("drawing-path-coverage", { body: JSON.stringify(rows), contentType: "application/json" });
+    await reportR187Metric(testInfo, "drawing-path-coverage", rows);
     expect(rows.map(({ mode }) => mode)).toEqual(["deferred", "meshlet", "visibility"]);
     for (const row of rows) {
       expect(row.native).toMatchObject({ requested: row.mode, active: row.mode, triangles: 100 });
