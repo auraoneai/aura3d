@@ -220,6 +220,7 @@ export class Ray {
 
   intersectsBox(box: Box3Like): boolean { return this.intersectBox(box, new Vector3()) !== null; }
 
+  /** Writes the hit in the ray's coordinate space; a unit direction makes ray parameters distances in those units. */
   intersectTriangle(a: Vector3, b: Vector3, c: Vector3, backfaceCulling: boolean, target: Vector3): Vector3 | null {
     const e1x = b.x - a.x, e1y = b.y - a.y, e1z = b.z - a.z;
     const e2x = c.x - a.x, e2y = c.y - a.y, e2z = c.z - a.z;

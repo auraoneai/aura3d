@@ -130,6 +130,7 @@ export class Vector3 {
 
   applyNormalMatrix(m: ElementsLike): this { return this.applyMatrix3(m).normalize(); }
 
+  /** Applies a homogeneous transform; a zero homogeneous w yields non-finite components. */
   applyMatrix4(m: ElementsLike): this {
     const e = m.elements, { x, y, z } = this;
     const w = e[3] * x + e[7] * y + e[11] * z + e[15];
@@ -138,6 +139,7 @@ export class Vector3 {
       (e[2] * x + e[6] * y + e[10] * z + e[14]) / w);
   }
 
+  /** Supply a unit quaternion for a rigid rotation. */
   applyQuaternion(q: { readonly x: number; readonly y: number; readonly z: number; readonly w: number }): this {
     const { x, y, z } = this;
     const { x: qx, y: qy, z: qz, w: qw } = q;

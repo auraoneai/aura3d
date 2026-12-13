@@ -1,5 +1,5 @@
 import { Frustum } from "./Frustum.js";
-import { Matrix4, WebGLCoordinateSystem } from "./Matrix4.js";
+import { Matrix4, WebGLCoordinateSystem, type ProjectionDepthRange } from "./Matrix4.js";
 import type { Vector3Like } from "./Vector3.js";
 import type { Box3Like } from "./Box3.js";
 
@@ -15,6 +15,7 @@ export interface FrustumArrayView {
   readonly matrixWorldInverse?: MatrixSource;
   /** Aura3D scene cameras name the inverse world matrix `viewMatrix`. */
   readonly viewMatrix?: MatrixSource;
+  readonly depthRange?: ProjectionDepthRange;
 }
 
 /** A camera made of several views, such as the two eyes of a headset. */
@@ -22,6 +23,8 @@ export interface FrustumArrayCameraLike {
   readonly cameras: readonly FrustumArrayView[];
   /** Clip-space convention of the projection matrices; overrides `FrustumArray.coordinateSystem` when set. */
   readonly coordinateSystem?: number;
+  /** Explicit clip range for views that do not specify their own. */
+  readonly depthRange?: ProjectionDepthRange;
   readonly reversedDepth?: boolean;
 }
 
@@ -101,7 +104,9 @@ export class FrustumArray {
         combined.multiplyMatrices({ elements: elementsOf(view.projectionMatrix) }, { elements: elementsOf(inverseWorld) });
       }
       const frustum = this.frustums[i] ?? (this.frustums[i] = new Frustum());
-      frustum.setFromProjectionMatrix(combined, coordinateSystem, reversedDepth);
+      const depthRange = view.depthRange ?? cameraArray.depthRange;
+      if (depthRange) frustum.setFromProjectionMatrixDepthRange(combined, depthRange, reversedDepth);
+      else frustum.setFromProjectionMatrix(combined, coordinateSystem, reversedDepth);
     }
     this.count = cameras.length;
     return this;
