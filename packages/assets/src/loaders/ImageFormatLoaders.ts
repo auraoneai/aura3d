@@ -14,6 +14,8 @@ export interface NativeImageLevel {
   /** Uncompressed levels contain interleaved RGBA pixels. Compressed levels retain encoded blocks. */
   readonly data: Uint8Array | Uint16Array | Float32Array;
   readonly encoding: "rgba8" | "rgba16" | "rgba32f" | NativeBlockFormat;
+  /** Decoded RGBA8 for a DDS cube subresource that also retains GPU blocks. */
+  readonly fallbackRgba8?: Uint8Array;
 }
 export interface NativeImageAsset {
   readonly format: NativeImageFormat;
@@ -232,10 +234,19 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
     const w = Math.max(1, Math.floor(width / 2 ** i)), h = Math.max(1, Math.floor(height / 2 ** i)), tightRow = w * bits / 8, row = !compression && i === 0 && hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightRow) : tightRow;
     const size = compression ? blockSize(compression, w, h) : row * h;
     assertRange(bytes, offset, size, `DDS face ${face}, mip ${i}`);
-    allocated += compression && options.gpuFormats?.includes(compression) ? size : w * h * 4;
+    const retainBlocks = compression && options.gpuFormats?.includes(compression)
+      && (faces !== 6 || compression === "bc1" || (compression === "bc3" && alphaMode !== "opaque"));
+    allocated += (retainBlocks ? size : w * h * 4) + (retainBlocks && faces === 6 ? w * h * 4 : 0);
     if (allocated > lim.decoded) throw new NativeImageError("limit", "DDS levels exceed allocation limit");
     let level: NativeImageLevel;
-    if (compression) level = encodedLevel(compression, bytes.subarray(offset, offset + size), w, h, options, diagnostics);
+    if (compression) {
+      const blocks = bytes.subarray(offset, offset + size);
+      level = encodedLevel(compression, blocks, w, h, retainBlocks ? options : {}, diagnostics);
+      if (retainBlocks && faces === 6) {
+        const fallbackRgba8 = decompressBC(compression === "bc1" && alphaMode === "opaque" ? "bc1-rgb" : compression, blocks, w, h);
+        level = { ...level, fallbackRgba8 };
+      }
+    }
     else {
       const data = new Uint8Array(w * h * 4); const bpp = bits / 8;
       for (let p = 0; p < w * h; p++) {
@@ -253,7 +264,7 @@ function parseDDS(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): 
     levels[i * faces + face] = level;
     offset += size;
   }
-  if (faces === 6) diagnostics.push("DDS levels are mip-major, with faces in +X, -X, +Y, -Y, +Z, -Z order; the 2D texture bridge cannot upload them");
+  if (faces === 6) diagnostics.push("DDS levels are mip-major, with faces in +X, -X, +Y, -Y, +Z, -Z order");
   return output("dds", width, height, levels, { mipLevels: count, faceCount: faces, compression: compression ?? null, bitsPerPixel: compression ? null : bits, masks: compression ? null : masks, channelModel, alphaMode, rowAlignment: compression ? null : rowAlignment, pitch: compression ? null : hasPitch ? declaredPitch : rowAlignment === "dword" ? aligned4(tightPitch) : tightPitch }, colorSpace, diagnostics);
 }
 function parsePVR(bytes: Uint8Array, options: NativeImageOptions, lim: Limits): NativeImageAsset {

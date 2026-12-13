@@ -99,6 +99,7 @@ function descriptorOf(texture: Texture | TextureDescriptor): TextureDescriptor {
     ...(texture.data ? { data: texture.getMipLevel(0)?.data ?? texture.data } : {}),
     ...(texture.mipLevels.length ? { mipLevels: texture.mipLevels.map((level, index) => texture.getMipLevel(index) ?? level) } : {}),
     ...(texture.cubeFaces.length ? { cubeFaces: texture.cubeFaces.map((face) => ({ ...face, mipLevels: face.mipLevels.map((level, index) => texture.getMipLevel(index, face.face) ?? level) })) } : {}),
+    ...(texture.fallbackCubeFaces.length ? { fallbackCubeFaces: texture.fallbackCubeFaces } : {}),
     ...(texture.source ? { source: texture.source } : {}),
     // A replacement supplied after a compressed edit is the current fallback.
     ...(hasValidFallback && texture.fallbackReplaced ? { fallbackMipLevels: texture.fallbackTextureLevels } : {}),
@@ -206,7 +207,8 @@ function dropOneLevel(desc: TextureDescriptor): TextureDescriptor | undefined {
     if (desc.cubeFaces.some((face) => face.mipLevels.length < 2)) return undefined;
     const cubeFaces = desc.cubeFaces.map((face) => ({ ...face, mipLevels: face.mipLevels.slice(1) }));
     const first = cubeFaces[0]!.mipLevels[0]!;
-    return { ...desc, width: first.width, height: first.height, cubeFaces, mipLevelCount };
+    const fallbackCubeFaces = desc.fallbackCubeFaces?.map((face) => ({ ...face, mipLevels: face.mipLevels.slice(1) }));
+    return { ...desc, width: first.width, height: first.height, cubeFaces, fallbackCubeFaces, mipLevelCount };
   }
   if (desc.mipLevels && desc.mipLevels.length > 1) {
     const mipLevels = desc.mipLevels.slice(1);

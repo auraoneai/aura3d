@@ -46,6 +46,8 @@ export interface TextureDescriptor {
   readonly source?: TexImageSource;
   readonly fallbackData?: Uint8Array | Uint8ClampedArray;
   readonly fallbackMipLevels?: readonly TextureMipLevelDescriptor[];
+  /** Complete decoded RGBA8 faces for a compressed cube. */
+  readonly fallbackCubeFaces?: readonly TextureCubeFaceDescriptor[];
   /** C-18 (PR 0a): layer count when `dimension` is "2d-array" (morph textures). */
   readonly layers?: number;
   /** Volume depth. Required for 3D textures; it shrinks at each mip level. */
@@ -182,6 +184,7 @@ export class Texture {
   public generateMipmaps: boolean;
   public readonly fallbackData: Uint8Array | null;
   public readonly fallbackMipLevels: readonly TextureMipLevel[];
+  private _fallbackCubeFaces: readonly TextureCubeFaceLevel[] = [];
   /** C-18: layer count for `2d-array` textures; 1 for 2d/cube. */
   public readonly layers: number;
   public readonly depth: number;
@@ -298,7 +301,7 @@ export class Texture {
         throw new Error("Cube textures must define cubeFaces instead of 2D data, mipLevels, source, or fallbacks");
       }
       if (descriptor.renderAttachment === true) {
-        if (this.cubeFaces.length > 0 || isCompressedTextureFormat(this.format)) {
+        if (this.cubeFaces.length > 0 || isCompressedTextureFormat(this.format) || descriptor.fallbackCubeFaces !== undefined) {
           throw new Error("Cube render attachments are device-allocated and cannot define cubeFaces or compressed formats");
         }
         return;
@@ -307,8 +310,19 @@ export class Texture {
         throw new Error("Depth cube textures require renderAttachment allocation");
       }
       validateCubeFaces(this.cubeFaces, this.width, this.height, this.format);
+      if (descriptor.fallbackCubeFaces !== undefined) {
+        if (!isCompressedTextureFormat(this.format)) throw new Error("Cube fallbacks require a compressed format");
+        const faces = copyCpuData ? cloneCubeFaces(descriptor.fallbackCubeFaces) : descriptor.fallbackCubeFaces;
+        validateCubeFaces(faces, this.width, this.height, "rgba8");
+        if (faces[0]?.mipLevels.length !== this.mipLevelCount) throw new Error("Cube fallback must contain every allocated mip level");
+        if (this.format === "bc1-rgb-unorm" && faces.some(face => face.mipLevels.some(({ data }) => data.some((value, i) => i % 4 === 3 && value !== 255)))) {
+          throw new Error("BC1 RGB cube fallback must have opaque alpha");
+        }
+        this._fallbackCubeFaces = faces;
+      }
       return;
     }
+    if (descriptor.fallbackCubeFaces !== undefined) throw new Error("Cube fallbacks require a cube texture");
     if (this.cubeFaces.length > 0) {
       throw new Error("2D textures cannot define cubeFaces");
     }
@@ -403,6 +417,7 @@ export class Texture {
     (this as { cubeFaces: readonly TextureCubeFaceLevel[] }).cubeFaces = [];
     (this as { fallbackData: Uint8Array | null }).fallbackData = null;
     (this as { fallbackMipLevels: readonly TextureMipLevel[] }).fallbackMipLevels = [];
+    this._fallbackCubeFaces = [];
     this.fallbackReplacement = null;
     this.mipOverrides.clear();
     this.mipRevisions.clear();
@@ -435,6 +450,7 @@ export class Texture {
     if (this.disposed) return;
     (this as { fallbackData: Uint8Array | null }).fallbackData = null;
     (this as { fallbackMipLevels: readonly TextureMipLevel[] }).fallbackMipLevels = [];
+    this._fallbackCubeFaces = [];
     this.fallbackReplacement = null;
   }
 
@@ -457,14 +473,14 @@ export class Texture {
   }
 
   get fallbackByteLength(): number {
-    return this.fallbackTextureLevels.reduce((total, level) => total + level.data.byteLength, 0);
+    return this.fallbackTextureLevels.reduce((total, level) => total + level.data.byteLength, 0) + cubeByteLength(this.fallbackCubeFaces);
   }
 
   /** Bytes retained by CPU content references, including snapshots and borrowed update data. */
   get cpuByteLength(): number {
     return (this.data?.byteLength ?? 0)
       + this.mipLevels.reduce((sum, level) => sum + level.data.byteLength, 0)
-      + this.cubeFaces.reduce((sum, face) => sum + face.mipLevels.reduce((bytes, level) => bytes + level.data.byteLength, 0), 0)
+      + cubeByteLength(this.cubeFaces) + cubeByteLength(this._fallbackCubeFaces)
       + (this.fallbackData?.byteLength ?? 0)
       + this.fallbackMipLevels.reduce((sum, level) => sum + level.data.byteLength, 0)
       + (this.fallbackReplacement ?? []).reduce((sum, level) => sum + level.data.byteLength, 0)
@@ -483,6 +499,10 @@ export class Texture {
     if (isCompressedTextureFormat(this.format) && (this.mipOverrides.size > 0 || this.fallbackInvalid)) return this.fallbackReplacement ?? [];
     if (this.fallbackMipLevels.length > 0) return this.fallbackMipLevels;
     return this.fallbackData ? [{ width: this.width, height: this.height, data: this.fallbackData }] : [];
+  }
+
+  get fallbackCubeFaces(): readonly TextureCubeFaceLevel[] {
+    return this.mipOverrides.size > 0 || this.fallbackInvalid ? [] : this._fallbackCubeFaces;
   }
 
   /** C-18 (PR 0a): content revision, incremented by `update`. */
@@ -993,6 +1013,10 @@ function cloneMipLevels(levels: readonly TextureMipLevelDescriptor[], label: str
     }
     return { width: level.width, height: level.height, ...(level.depth === undefined ? {} : { depth: level.depth }), data: clonePixelData(level.data) };
   });
+}
+
+function cubeByteLength(faces: readonly TextureCubeFaceLevel[]): number {
+  return faces.reduce((sum, face) => sum + face.mipLevels.reduce((bytes, level) => bytes + level.data.byteLength, 0), 0);
 }
 
 function cloneCubeFaces(faces: readonly TextureCubeFaceDescriptor[]): TextureCubeFaceLevel[] {

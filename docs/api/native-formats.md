@@ -257,8 +257,12 @@ installed-package or rendered-output evidence:
   other input, JavaScript objects, strings and runtime overhead, so there is no
   complete aggregate working-memory budget. The
   root typed-model route and installed-package rendering are not established.
-- DDS and PVR parse single six-face cubemaps as mip-major subresources;
-  the 2D texture bridge does not upload those cubes. PVR accepts little-endian
+- DDS and PVR parse single six-face cubemaps as mip-major subresources.
+  `texture.fromNativeImage` accepts DDS cubes. The default decode uploads RGBA8;
+  a supported BC1 or BC3 `gpuFormats` hint retains GPU blocks. WebGL2 uses the
+  retained decoded faces when those blocks cannot be uploaded safely. For WebGPU
+  without compatible BC (including opaque BC1 RGB), omit the hint. PVR cube
+  upload is not supported by the bridge. PVR accepts little-endian
   v2 PVRTC1 and v3. DDS, PVR and KTX1 reject unsupported array and volume
   layouts; KTX1 also rejects cubes. TIFF targets classic version
   42, with bounded strip and tile decoding for the supported color models.

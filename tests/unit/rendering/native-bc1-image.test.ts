@@ -52,8 +52,12 @@ function webgl(options: { readonly compression?: boolean; readonly maxBytes?: nu
   };
   const gl = {
     TEXTURE_2D: 0x0de1, TEXTURE_2D_ARRAY: 0x8c1a, TEXTURE_CUBE_MAP: 0x8513,
+    TEXTURE_CUBE_MAP_POSITIVE_X: 0x8515, TEXTURE_CUBE_MAP_NEGATIVE_X: 0x8516,
+    TEXTURE_CUBE_MAP_POSITIVE_Y: 0x8517, TEXTURE_CUBE_MAP_NEGATIVE_Y: 0x8518,
+    TEXTURE_CUBE_MAP_POSITIVE_Z: 0x8519, TEXTURE_CUBE_MAP_NEGATIVE_Z: 0x851a,
     RGBA: 0x1908, RGBA8: 0x8058, SRGB8_ALPHA8: 0x8c43, UNSIGNED_BYTE: 0x1401,
     TEXTURE_BASE_LEVEL: 0x813c, TEXTURE_MAX_LEVEL: 0x813d,
+    TEXTURE_WRAP_S: 0x2802, TEXTURE_WRAP_T: 0x2803, TEXTURE_WRAP_R: 0x8072, CLAMP_TO_EDGE: 0x812f,
     SYNC_GPU_COMMANDS_COMPLETE: 0x9117, ALREADY_SIGNALED: 0x911a, CONDITION_SATISFIED: 0x911c, TIMEOUT_EXPIRED: 0x911b,
     fenceSync: () => ({}), flush: () => undefined, clientWaitSync: () => 0x911a, deleteSync: () => undefined,
     createTexture: () => ({}), deleteTexture: record("deleteTexture"), bindTexture: record("bindTexture"),
@@ -104,6 +108,41 @@ async function webgpu(hasBcFeature: boolean) {
   const device = await WebGPUDevice.create({ adapter: { requestDevice: async () => native as unknown as WebGPUDeviceLike } });
   return { device, textures, uploads };
 }
+
+describe("DDS cube upload (R187-592)", () => {
+  it.each(["native", "no-extension", "driver-rejects", "decoded"] as const)("uploads all 18 face/mip targets via %s", async (path) => {
+    const blocks = Array.from({ length: 18 }, (_, i) => [1 + i, 0, 0, 0, 0, 0, 0, 0]);
+    const dds = opaqueDds(Uint8Array.from(blocks.flat()));
+    const header = new DataView(dds.buffer);
+    header.setUint32(28, 3, true);
+    header.setUint32(136, 4, true);
+    header.setUint32(144, 1, true);
+    const ctx = webgl({ compression: path !== "no-extension", failFirstCompressed: path === "driver-rejects" });
+    const asset = await parseImageFormat(dds, "dds", path === "decoded" ? {} : { gpuFormats: ["bc1"] });
+    expect(() => texture.fromNativeImage({ ...asset, levels: asset.levels.slice(0, -1) })).toThrow(/DDS cube faces/);
+    const handle = texture.fromNativeImage(asset);
+    try {
+      ctx.registry.getTextureHandle(handle.texture);
+      const encoded = path === "native";
+      const calls = encoded ? ctx.calls.compressedTexImage2D : ctx.calls.texImage2D;
+      expect(calls).toHaveLength(18);
+      for (let index = 0; index < 18; index++) {
+        const face = Math.floor(index / 3), mip = index % 3, size = 4 >> mip;
+        const rgba = [0, 0, Math.round((1 + index) * 255 / 31), 255];
+        expect(calls![index]).toEqual(encoded
+          ? [0x8515 + face, mip, 0x8c4d, size, size, 0, blocks[index]]
+          : [0x8515 + face, mip, ctx.gl.SRGB8_ALPHA8, size, size, 0, ctx.gl.RGBA, ctx.gl.UNSIGNED_BYTE, Array.from({ length: size * size }, () => rgba).flat()]);
+      }
+      expect(ctx.calls.texParameteri).toContainEqual([ctx.gl.TEXTURE_CUBE_MAP, ctx.gl.TEXTURE_MAX_LEVEL, 2]);
+      if (path === "driver-rejects") await drainWebglRetirements(ctx.registry);
+      expect(textureBudgetReport(ctx.device as never).textureBytes).toBe(encoded ? 144 : 504);
+    } finally {
+      handle.dispose();
+      await drainWebglRetirements(ctx.registry);
+    }
+    expect(textureBudgetReport(ctx.device as never).textureBytes).toBe(0);
+  });
+});
 
 describe("opaque BC1 imported images", () => {
   it("preserves public image metadata, mips, ownership, and opaque selector 3", async () => {

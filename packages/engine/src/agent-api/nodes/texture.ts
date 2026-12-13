@@ -27,6 +27,7 @@ import {
   type TextureCubeFace,
   type TextureCubeFaceDescriptor,
   type TextureFormat,
+  type TextureMipLevelDescriptor,
   type TextureMipUpdateOptions,
   type TexturePixelData,
   type TextureUpdateRegion
@@ -97,6 +98,7 @@ export interface NativeImageTextureSource {
     readonly height: number;
     readonly encoding: string;
     readonly data: Uint8Array | Uint16Array | Float32Array;
+    readonly fallbackRgba8?: Uint8Array;
   }[];
   readonly metadata: Readonly<Record<string, unknown>>;
   readonly diagnostics: readonly string[];
@@ -622,9 +624,13 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
   requirePositiveInteger(asset.height, "native image height");
   if (!Number.isSafeInteger(asset.width) || !Number.isSafeInteger(asset.height) || asset.width * asset.height > NATIVE_IMAGE_TEXTURE_MAX_PIXELS) nativeImageError("dimensions exceed the pixel limit");
   if (asset.colorSpace !== "linear" && asset.colorSpace !== "srgb") nativeImageError("invalid color space");
-  if (!Array.isArray(asset.levels) || asset.levels.length < 1 || asset.levels.length > Math.floor(Math.log2(Math.max(asset.width, asset.height))) + 1) nativeImageError("invalid mip count");
-
   const metadata = asset.metadata;
+  const cube = asset.format === "dds" && metadata.faceCount === 6;
+  const faces = cube ? CUBE_FACE_ORDER.length : 1;
+  if (!Array.isArray(asset.levels)) nativeImageError("image levels are required");
+  const mipCount = asset.levels.length / faces;
+  if (!Number.isInteger(mipCount) || mipCount < 1 || mipCount > Math.floor(Math.log2(Math.max(asset.width, asset.height))) + 1 ||
+      (cube && (asset.width !== asset.height || metadata.mipLevels !== mipCount))) nativeImageError("invalid mip count or DDS cube faces");
   const pixelFormat = metadata.pixelFormat;
   if (asset.format === "pvr") {
     if (metadata.flags !== undefined && (!Number.isSafeInteger(metadata.flags) || (metadata.flags as number) < 0 || (metadata.flags as number) > 0xffffffff)) nativeImageError("invalid PVR flags");
@@ -658,8 +664,9 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
   const orientation = nativeImageTransform(metadata);
   let sourceBytes = 0, fallbackBytes = 0, convertedBytes = 0;
   for (const [index, level] of asset.levels.entries()) {
-    const width = Math.max(1, Math.floor(asset.width / 2 ** index));
-    const height = Math.max(1, Math.floor(asset.height / 2 ** index));
+    const mip = Math.floor(index / faces);
+    const width = Math.max(1, Math.floor(asset.width / 2 ** mip));
+    const height = Math.max(1, Math.floor(asset.height / 2 ** mip));
     if (!level || level.width !== width || level.height !== height || level.encoding !== encoding) nativeImageError(`mip ${index} has inconsistent dimensions or encoding`);
     const expected = pvrUnorm16 ? width * height * 8 : isCompressedTextureFormat(format)
       ? Math.ceil(width / 4) * Math.ceil(height / 4) * (format === "bc1-rgb-unorm" || format === "bc1-rgba-unorm" || format === "etc2-rgb8unorm" ? 8 : 16)
@@ -667,7 +674,10 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
     if ((pvrUnorm16 ? !(level.data instanceof Uint16Array) : format === "rgba32f" ? !(level.data instanceof Float32Array) : !(level.data instanceof Uint8Array)) || level.data.byteLength !== expected) nativeImageError(`mip ${index} has invalid pixel or block bytes`);
     sourceBytes += expected;
     if (pvrUnorm16) convertedBytes += width * height * 16;
-    if (format === "bc1-rgb-unorm") fallbackBytes += width * height * 4;
+    if (cube && isCompressedTextureFormat(format)) {
+      if (!(level.fallbackRgba8 instanceof Uint8Array) || level.fallbackRgba8.byteLength !== width * height * 4) nativeImageError(`DDS cube subresource ${index} has invalid decoded fallback bytes`);
+      fallbackBytes += width * height * 4;
+    } else if (format === "bc1-rgb-unorm") fallbackBytes += width * height * 4;
     const retainedBytes = (pvrUnorm16 ? convertedBytes : sourceBytes) + fallbackBytes;
     if (retainedBytes > convertedLimit) nativeImageError(pvrUnorm16
       ? "converted mip pixels exceed the decoded-byte limit"
@@ -717,22 +727,29 @@ function textureFromNativeImage(asset: NativeImageTextureSource, limits?: Native
     for (let i = 3; i < data.length; i += 4) data[i] = data instanceof Float32Array ? 1 : 255;
     return { width: level.width, height: level.height, data };
   });
-  const fallbackMipLevels = format === "bc1-rgb-unorm"
+  const fallbackMipLevels = !cube && format === "bc1-rgb-unorm"
     ? asset.levels.map((level) => ({ width: level.width, height: level.height, data: decodeOpaqueBc1(level.data as Uint8Array, level.width, level.height) }))
     : undefined;
+  const cubeFaces = (mips: readonly TextureMipLevelDescriptor[]): TextureCubeFaceDescriptor[] =>
+    CUBE_FACE_ORDER.map((face, index) => ({ face, mipLevels: mips.filter((_level, i) => i % faces === index) }));
   const diagnostics = [...asset.diagnostics];
   if (pvrPremultiplied) diagnostics.push(straighten.some(Boolean)
     ? "Linear premultiplied PVR RGBA8 was converted to straight alpha; RGB recovery is quantized"
     : "Premultiplied PVR pixels were verified fully opaque; alpha association does not change the pixels");
   if (pvrUnorm16) diagnostics.push("PVR unsigned-normalized 16-bit pixels were converted to linear RGBA32F; nearest filtering is used, and some WebGPU paths require float32-filterable");
   if (metadata.generateMipmaps === true) diagnostics.push("The requested generated mip pyramid was not created; only supplied levels are used");
-  if (format === "bc1-rgb-unorm") diagnostics.push("BC1 RGB uses an opaque RGBA8 fallback on WebGPU and when WebGL cannot safely preserve opaque alpha");
+  if (cube && isCompressedTextureFormat(format)) diagnostics.push("DDS cube retains an RGBA8 fallback for WebGL2; for WebGPU without the required compression, decode without a gpuFormats hint");
+  else if (format === "bc1-rgb-unorm") diagnostics.push("BC1 RGB uses an opaque RGBA8 fallback on WebGPU and when WebGL cannot safely preserve opaque alpha");
   else if (isCompressedTextureFormat(format)) diagnostics.push("This compressed image has no decoded fallback and requires a compatible device format");
   const handle = new TextureHandle(new Texture({
     width: asset.width, height: asset.height, format, colorSpace: pvrUnorm16 ? "linear" : asset.colorSpace,
-    mipLevels: levels, fallbackMipLevels, flipY: false, generateMipmaps: false, label: `texture.fromNativeImage:${asset.format}`
+    ...(cube ? {
+      cubeFaces: cubeFaces(levels),
+      ...(isCompressedTextureFormat(format) ? { fallbackCubeFaces: cubeFaces(asset.levels.map(({ width, height, fallbackRgba8 }) => ({ width, height, data: fallbackRgba8! }))) } : {})
+    } : { mipLevels: levels, fallbackMipLevels }),
+    flipY: false, generateMipmaps: false, label: `texture.fromNativeImage:${asset.format}`
   }), {
-    minFilter: pvrUnorm16 && levels.length > 1 ? "nearest-mipmap-nearest" : format === "rgba32f" ? "nearest" : levels.length > 1 ? "linear-mipmap-linear" : "linear",
+    minFilter: pvrUnorm16 && mipCount > 1 ? "nearest-mipmap-nearest" : format === "rgba32f" ? "nearest" : mipCount > 1 ? "linear-mipmap-linear" : "linear",
     magFilter: format === "rgba32f" ? "nearest" : "linear",
     diagnostics
   });

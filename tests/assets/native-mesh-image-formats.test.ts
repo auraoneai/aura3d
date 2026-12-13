@@ -181,12 +181,13 @@ describe("native image format sources", () => {
       for (let mip = 0; mip < 3; mip++) for (let face = 0; face < 6; face++) {
         const index = mip * 6 + face;
         const size = 4 >> mip;
-        expect(encoded.levels[index]).toEqual({ width: size, height: size, encoding: "bc1", data: blocks[face * 3 + mip] });
+        expect(encoded.levels[index]).toEqual({ width: size, height: size, encoding: "bc1", data: blocks[face * 3 + mip], fallbackRgba8: decoded.levels[index]!.data });
         expect(decoded.levels[index]).toMatchObject({ width: size, height: size, encoding: "rgba8" });
         expect(decoded.levels[index]!.data[2]).toBe(Math.round((1 + face * 3 + mip) * 255 / 31));
       }
       await expect(parseImageFormat(fixture.subarray(0, -8), "dds")).rejects.toThrow("DDS face 5, mip 2");
       await expect(parseImageFormat(fixture, "dds", { maxDecodedBytes: 503 })).rejects.toMatchObject(error("limit"));
+      await expect(parseImageFormat(fixture, "dds", { gpuFormats: ["bc1"], maxDecodedBytes: 647 })).rejects.toMatchObject(error("limit"));
     }
     put32(legacy, 112, 0x7e00);
     await expect(parseImageFormat(legacy, "dds")).rejects.toThrow("DDS cubemap must declare all six faces");

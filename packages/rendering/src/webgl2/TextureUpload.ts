@@ -740,12 +740,15 @@ export class WebGL2TextureRegistry {
         // original texture. Do not revive that stale fallback during downscale.
         const fallbackLevels = original.fallbackTextureLevels.length === 0 ? [] : completeUploadLevels(texture.fallbackTextureLevels);
         assertLive();
-        if (fallbackLevels.length === 0 || texture.dimension === "cube") {
+        const fallbackBytes = texture.dimension === "cube"
+          ? (original.fallbackCubeFaces.length > 0 ? texture.fallbackByteLength : 0)
+          : fallbackLevels.reduce((sum, level) => sum + level.data.byteLength, 0);
+        if (fallbackBytes === 0) {
           throw new RenderDeviceError(needsOpaqueFallback
             ? "Opaque BC1 RGB blocks need RGBA8 fallback data because WebGL may expose transparent alpha"
             : "Compressed texture format is not supported and no RGBA8 fallback data was provided", "COMPRESSED_TEXTURE_UNSUPPORTED", { label: texture.label, format: texture.format, needsOpaqueFallback });
         }
-        setTextureBudgetResidentBytes(original, fallbackLevels.reduce((sum, level) => sum + level.data.byteLength, 0), this.host.device);
+        setTextureBudgetResidentBytes(original, fallbackBytes, this.host.device);
         submittedStorage = true;
         this.uploadRgba8FallbackTexture(texture, fallbackLevels, assertLive);
         this.finishTextureUpload(original, handle, "fallback", uploadRevision, pendingRegion, uploadColorSpace, uploadAutoMipmaps);
@@ -1075,10 +1078,12 @@ export class WebGL2TextureRegistry {
       // replacement supplied for the current content (or an unchanged valid
       // fallback after a metadata edit) can be uploaded into this storage.
       const fallbackLevels = texture.fallbackTextureLevels.length === 0 ? [] : completeUploadLevels(texture.fallbackTextureLevels);
-      if (fallbackLevels.length === 0) {
+      const fallbackBytes = texture.dimension === "cube"
+        ? texture.fallbackByteLength : fallbackLevels.reduce((sum, level) => sum + level.data.byteLength, 0);
+      if (fallbackBytes === 0) {
         throw new RenderDeviceError("Cannot update a compressed texture while using its uncompressed fallback without replacement fallback levels", "COMPRESSED_TEXTURE_UNSUPPORTED", { label: texture.label, format: texture.format });
       }
-      setTextureBudgetResidentBytes(texture, fallbackLevels.reduce((sum, level) => sum + level.data.byteLength, 0), this.host.device);
+      setTextureBudgetResidentBytes(texture, fallbackBytes, this.host.device);
       this.host.stateCache.invalidate();
       assertLive();
       gl.bindTexture(textureTarget(gl, texture), handle);
@@ -1277,6 +1282,22 @@ export class WebGL2TextureRegistry {
     const gl = this.host.gl;
     const target = textureTarget(gl, texture);
     const internalFormat = texture.dimension === "2d-array" && texture.colorSpace === "linear" ? gl.RGBA8 : rgba8TextureInternalFormat(gl, texture);
+    if (texture.dimension === "cube") {
+      for (const { face, mipLevels } of texture.fallbackCubeFaces) {
+        const faceTarget = cubeFaceTarget(gl, face);
+        for (const [levelIndex, level] of mipLevels.entries()) {
+          assertLive();
+          gl.texImage2D(faceTarget, levelIndex, internalFormat, level.width, level.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, texturePixelUploadData(level.data, "rgba8"));
+          assertLive();
+        }
+      }
+      this.setLevelRange(target, texture.mipLevelCount, assertLive);
+      for (const parameter of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) {
+        gl.texParameteri(target, parameter, gl.CLAMP_TO_EDGE);
+        assertLive();
+      }
+      return;
+    }
     for (const [levelIndex, level] of fallbackLevels.entries()) {
       assertLive();
       if (texture.dimension === "2d-array") gl.texImage3D(target, levelIndex, internalFormat, level.width, level.height, texture.layers, 0, gl.RGBA, gl.UNSIGNED_BYTE, texturePixelUploadData(level.data, "rgba8"));
