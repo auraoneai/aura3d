@@ -123,7 +123,33 @@ async function open(page: Page, server: ExampleDevServer, name: string, url: str
   void scale;
   const navigation = await page.goto(`${server.origin}${url}`, { waitUntil: "domcontentloaded" });
   expect(navigation?.ok(), `Bunker Zero route returned HTTP ${navigation?.status()} at ${url}`).toBe(true);
-  await page.waitForFunction(`(${READY}) || document.getElementById("render-error")`, undefined, { timeout: 420_000, polling: 500 });
+  try {
+    await page.waitForFunction(`(${READY}) || document.getElementById("render-error")`, undefined, { timeout: 420_000, polling: 500 });
+  } catch (error) {
+    const startup = await page.evaluate(() => {
+      const liveWindow = window as LiveAppWindow;
+      const app = liveWindow.__AURA3D_LIVE_APPS__?.all()[0];
+      const diagnostics = app?.diagnostics();
+      const loading = app?.loading;
+      return {
+        visibility: document.visibilityState,
+        loadingLabel: document.querySelector(".a3g-loading-label")?.textContent,
+        canvas: Boolean(document.querySelector("#app canvas")),
+        backend: diagnostics?.backend,
+        drawCalls: diagnostics?.drawCalls,
+        errors: diagnostics?.errors.slice(0, 5),
+        pendingPrograms: diagnostics?.renderer?.pendingProgramDraws?.count,
+        hdriStatus: diagnostics?.renderer?.environment?.hdriStatus,
+        assets: loading && {
+          loaded: loading.itemsLoaded,
+          total: loading.itemsTotal,
+          failed: loading.itemsFailed
+        }
+      };
+    }).catch(() => null);
+    log(`BZ_STARTUP ${name} ${JSON.stringify(startup)}`);
+    throw error;
+  }
   const startupError = await page.locator("#render-error").allTextContents();
   expect(startupError, `Bunker Zero startup: ${startupError.join("\n")}`).toEqual([]);
   // the onboarding card (C27) pauses a first visit; close it so before and after builds both run the sim
@@ -171,13 +197,18 @@ test.describe("bunker zero audit-fix", () => {
   test.beforeAll(async () => { server = await startExampleDevServer(); });
   test.afterAll(async () => { await server.close(); });
 
-  test("bz-desktop-hdri @f1", async ({ page }) => {
+  for (const backend of ["auto", "webgl2"] as const) test(`bz-desktop-hdri ${backend} @f1 @f1-${backend}`, async ({ page }) => {
+    const name = `desktop-hdri-${backend}`;
     const hdrResponse = page.waitForResponse((response) =>
       new URL(response.url()).pathname === "/hdri/hangar_interior_1k.hdr" && response.ok(),
-      { timeout: 420_000 });
+      { timeout: 420_000 }).then(async (response) => {
+      const header = (await response.body()).subarray(0, 10).toString();
+      log(`BZ_HDRI_HTTP ${name} ${response.status()} ${header}`);
+      expect(header).toBe("#?RADIANCE");
+    });
     // Exercise the live HDRI load without the separate gameplay shader/texture prewarm sweep.
-    const [response] = await Promise.all([hdrResponse, open(page, server, "desktop-hdri", `${APP}?warm=0`, DESKTOP)]);
-    expect((await response.body()).subarray(0, 10).toString()).toBe("#?RADIANCE");
+    const route = backend === "auto" ? `${APP}?warm=0` : `${APP}?warm=0&backend=${backend}`;
+    await Promise.all([hdrResponse, open(page, server, name, route, DESKTOP)]);
     await page.waitForFunction(() => {
       const liveWindow = window as LiveAppWindow;
       const environment = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
@@ -185,10 +216,12 @@ test.describe("bunker zero audit-fix", () => {
     }, undefined, { timeout: 180_000 });
     const diagnostics = await page.evaluate(() => {
       const liveWindow = window as LiveAppWindow;
-      return liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics().renderer?.environment;
+      const diagnostics = liveWindow.__AURA3D_LIVE_APPS__?.all()[0]?.diagnostics();
+      return { backend: diagnostics?.backend, ...diagnostics?.renderer?.environment };
     });
+    if (backend === "webgl2") expect(diagnostics.backend).toBe(backend);
     log(`BZ_HDRI_RESULT ${JSON.stringify(diagnostics)}`);
-    await grab(page, "desktop-hdri", "probe-ready");
+    await grab(page, name, "probe-ready");
   });
 
   // ---- steady-state luma (LIGHT-03, RH-03, C24, RP-05) -----------------------------------------------------------
