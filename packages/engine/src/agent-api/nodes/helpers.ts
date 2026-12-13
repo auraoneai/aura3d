@@ -95,7 +95,7 @@ export function vertexNormals(options: AdvancedOptions<VertexNormalHelperOptions
   return advanced(buildVertexNormalHelper({ positions: options.positions, normals: options.normals, length: options.length, transform: options.transform }), options);
 }
 export function tangents(options: AdvancedOptions<TangentHelperOptions>): AuraNodeBuilder<AuraLineNode> {
-  return advanced(buildTangentHelper({ positions: options.positions, tangents: options.tangents, length: options.length, transform: options.transform }), options);
+  return advanced(buildTangentHelper({ positions: options.positions, tangents: options.tangents, bitangentNormals: options.bitangentNormals, length: options.length, transform: options.transform }), options);
 }
 
 export interface AuraDynamicHelperOptions {

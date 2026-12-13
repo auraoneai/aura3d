@@ -22,6 +22,7 @@ import { StereoOutput } from "../../../packages/addons/src/effects/StereoOutputs
 import { OutlineOutput } from "../../../packages/addons/src/effects/OutlineOutput";
 import { Geometry, Material, MaterialInstance, MockRenderDevice, Renderer, UnlitMaterial, computePerspectiveCameraFrame } from "../../../packages/rendering/src";
 import type { RenderTarget, RendererInput } from "../../../packages/rendering/src";
+import { authoredTangentFrame } from "../../../packages/rendering/src/materials/authoredTangent";
 
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
 const translatedScale = [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 5, 1] as const;
@@ -109,6 +110,24 @@ describe("live scene helpers", () => {
     expect(tangent.to[1] - tangent.from[1]).toBeCloseTo(1 / Math.sqrt(5));
     expect(buildVertexNormalHelper({ positions: [], normals: [] })).toEqual([]);
     expect(() => buildVertexNormalHelper({ positions: [[0, 0, 0]], normals: [] })).toThrow(/equal/);
+  });
+
+  it("R187-783 keeps the tangent fixed when mirrored UVs flip the bitangent", () => {
+    const normal = [0, 0, 1] as const;
+    // For a +Z XY triangle, reflecting V leaves its U axis unchanged.
+    const tangents = [[1, 0, 0, 1], [1, 0, 0, -1]] as const;
+    const options = { positions: [[0, 0, 0], [0, 0, 0]] as const, tangents, length: 1 };
+    const plain = buildTangentHelper(options);
+    const framed = buildTangentHelper({ ...options, bitangentNormals: [normal, normal] });
+    expect(framed.slice(0, 2)).toEqual(plain);
+    expect(plain.map(({ to }) => to)).toEqual([[1, 0, 0], [1, 0, 0]]);
+    expect(framed.slice(2).map(({ to }) => to)).toEqual([[0, 1, 0], [0, -1, 0]]);
+    for (const [i, tangent] of tangents.entries()) {
+      const frame = authoredTangentFrame(normal, tangent);
+      expect(framed[i]!.to).toEqual(frame.tangent);
+      expect(framed[i + 2]!.to).toEqual(frame.bitangent.map((component) => component || 0));
+    }
+    expect(helpers.tangents({ ...options, bitangentNormals: [normal, normal] }).toJSON().positions).toHaveLength(8);
   });
 
   it("mounts and removes live helpers through the real runtime node registry", async () => {

@@ -81,6 +81,8 @@ export type DebugTangent = DebugVec3 | readonly [number, number, number, number]
 export interface TangentHelperOptions {
   readonly positions: readonly DebugVec3[];
   readonly tangents: readonly DebugTangent[];
+  /** Supply local vertex normals to also draw sign(w) × cross(N, T) for each tangent. */
+  readonly bitangentNormals?: readonly DebugVec3[];
   readonly length?: number;
   readonly color?: DebugColor;
   /** Local-to-world matrix; tangents use its linear part. */
@@ -296,7 +298,22 @@ export function buildVertexNormalHelper(options: VertexNormalHelperOptions): rea
   return vectors(options.positions, options.normals, options.length, options.color, "Vertex normal", options.transform, true);
 }
 export function buildTangentHelper(options: TangentHelperOptions): readonly DebugRenderLine[] {
-  return vectors(options.positions, options.tangents, options.length, options.color, "Tangent", options.transform, false);
+  const { positions, tangents, length, color, transform, bitangentNormals } = options;
+  if (bitangentNormals) bounded(positions.length * 2, MAX_LINES, "Tangent frame count");
+  const tangentLines = vectors(positions, tangents, length, color, "Tangent", transform, false);
+  if (!bitangentNormals) return tangentLines;
+  const normalLines = vectors(positions, bitangentNormals, length, color, "Bitangent normal", transform, true);
+  if (tangentLines.length !== positions.length || normalLines.length !== positions.length) {
+    throw new RangeError("Bitangent construction requires a non-zero tangent and normal at every vertex.");
+  }
+  const bitangentLines = tangentLines.map(({ from, to, color: tint }, i) => {
+    const normal = normalLines[i]!;
+    const n = unit(add(normal.to, mul(normal.from, -1)), "Bitangent normal");
+    const t = unit(add(to, mul(from, -1)), "Bitangent tangent");
+    const b = unit(cross(n, t), "Bitangent direction");
+    return line(from, add(from, mul(b, (length ?? 0.2) * ((tangents[i]![3] ?? 1) < 0 ? -1 : 1))), tint);
+  });
+  return [...tangentLines, ...bitangentLines];
 }
 
 function vectors(positions: readonly DebugVec3[], values: readonly (readonly number[])[], rawLength: number | undefined, rawColor: DebugColor | undefined, label: string, transform: DebugHelperMatrix | undefined, normal: boolean): readonly DebugRenderLine[] {
