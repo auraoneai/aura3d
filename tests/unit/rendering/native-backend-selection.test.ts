@@ -1395,8 +1395,8 @@ describe("portable float32 texture sampling", () => {
         f.draw(f.uniforms(Sampler.fromGLTF({ minFilter, magFilter: 9728 })));
       }
       expect(f.samplers).toHaveLength(3);
-      expect(f.samplers[0].descriptor).toMatchObject({ minFilter: "nearest", magFilter: "nearest", lodMaxClamp: 0 });
-      expect(f.samplers[1].descriptor).toMatchObject({ minFilter: "linear", magFilter: "nearest", lodMaxClamp: 0 });
+      expect(f.samplers[0].descriptor).toMatchObject({ minFilter: "nearest", magFilter: "nearest", mipmapFilter: "nearest", lodMaxClamp: 0.25 });
+      expect(f.samplers[1].descriptor).toMatchObject({ minFilter: "linear", magFilter: "nearest", mipmapFilter: "nearest", lodMaxClamp: 0.25 });
       expect(f.samplers[2].descriptor).toMatchObject({ minFilter: "nearest", magFilter: "nearest", mipmapFilter: "nearest" });
       expect(f.samplers[2].descriptor.lodMaxClamp).toBeUndefined();
     } finally {

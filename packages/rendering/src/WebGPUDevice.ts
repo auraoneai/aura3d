@@ -13026,7 +13026,9 @@ function webgpuSamplerDescriptor(sampler: Sampler): WebGPUSamplerDescriptorLike 
   const descriptor: WebGPUSamplerDescriptorLike = {
     minFilter,
     magFilter,
-    ...(mipmapFilter ? { mipmapFilter } : { lodMaxClamp: 0 }),
+    // Nearest mip selection at a fractional LOD stays on mip 0 while
+    // allowing Vulkan to choose minFilter when samples are minified.
+    ...(mipmapFilter ? { mipmapFilter } : { mipmapFilter: "nearest", lodMaxClamp: 0.25 }),
     addressModeU: sampler.addressU,
     addressModeV: sampler.addressV,
     ...(sampler.addressW ? { addressModeW: sampler.addressW } : {})
