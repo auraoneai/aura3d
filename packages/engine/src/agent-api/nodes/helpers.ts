@@ -19,6 +19,8 @@ import {
 } from "@aura3d/debug/helpers";
 import type { DebugRenderLine } from "@aura3d/debug";
 import type { PositionalEmitter } from "@aura3d/audio";
+import type { AnimationClip } from "@aura3d/animation";
+import { Matrix4, Vector3 } from "@aura3d/math/three";
 import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, pointLightGlyph, pointLightWireSphere, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
 import { boxOf, cameraOf, lightOf, live, skeletonOf, type AuraLiveHelperOptions } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
@@ -70,6 +72,57 @@ function advanced(lines: readonly DebugRenderLine[], options: AuraHelperBaseOpti
 /** A sampled animation path; supply current points again to `helpers.dynamic` for live updates. */
 export function animationPath(options: AdvancedOptions<AnimationPathHelperOptions>): AuraNodeBuilder<AuraLineNode> {
   return advanced(buildAnimationPathHelper({ points: options.points, closed: options.closed }), options);
+}
+
+export function animationPathOf(
+  app: Pick<AuraApp, "nodes" | "canvas" | "camera">,
+  target: string,
+  clip: AnimationClip,
+  options: AuraLiveHelperOptions & { readonly track?: string; readonly divisions?: number; readonly keySize?: number; readonly color?: AuraColor } = {}
+) {
+  const { divisions = 100, keySize = 6, color = "#ffff00" } = options;
+  if (!Number.isInteger(divisions) || divisions < 1 || divisions > 4096 || !Number.isFinite(keySize) || keySize <= 0) {
+    throw new RangeError("helpers.animationPathOf requires 1..4096 divisions and a positive finite keySize");
+  }
+  const track = clip.tracks.find((candidate) => candidate.valueType === "vector3" &&
+    (options.track ? candidate.target === options.track : candidate.target === `${target}.position` || candidate.target === `${target}.translation`));
+  if (!track) throw new Error(`helpers.animationPathOf could not find a position track for '${target}'`);
+  const point = (t: number) => {
+    const value = track.sample(t);
+    if (!Array.isArray(value) || value.length !== 3 || !value.every(Number.isFinite)) throw new RangeError("Invalid animation path sample");
+    return [value[0], value[1], value[2]] as AuraVec3;
+  };
+  const samples = Array.from({ length: divisions + 1 }, (_, i) => point(clip.duration * i / divisions));
+  const keys = track.keyframes.map(({ time }) => point(time));
+  const vp = new Matrix4(), inverse = new Matrix4();
+  return live(app, () => {
+    const node = app.nodes.get(target);
+    if (!node) return segments({ positions: [] });
+    let parent: AuraRuntimeNodeHandle | undefined;
+    node.traverseAncestors?.((ancestor) => { parent = ancestor; return false; });
+    const world = (local: AuraVec3): AuraVec3 => parent?.localToWorld?.(local) ?? local;
+    const positions: AuraVec3[] = [];
+    const path = samples.map(world);
+    for (let i = 1; i < path.length; ++i) positions.push(path[i - 1]!, path[i]!);
+    const canvas = app.canvas, matrix = app.camera?.evidence().viewProjection;
+    if (canvas && matrix && canvas.width > 0 && canvas.height > 0) {
+      vp.fromArray(matrix);
+      if (vp.determinant() !== 0) {
+        inverse.copy(vp).invert();
+        const dx = keySize / (canvas.clientWidth || canvas.width);
+        const dy = keySize / (canvas.clientHeight || canvas.height);
+        for (const key of keys) {
+          const [x, y, z] = new Vector3(...world(key)).applyMatrix4(vp).toArray();
+          const fromClip = (a: number, b: number): AuraVec3 => {
+            const p = new Vector3(a, b, z).applyMatrix4(inverse);
+            return [p.x, p.y, p.z];
+          };
+          positions.push(fromClip(x - dx, y), fromClip(x + dx, y), fromClip(x, y - dy), fromClip(x, y + dy));
+        }
+      }
+    }
+    return segments({ positions, material: { color } });
+  }, options);
 }
 export function audioOrientation(options: AdvancedOptions<AudioOrientationHelperOptions>): AuraNodeBuilder<AuraLineNode> {
   return advanced(buildAudioOrientationHelper({ origin: options.origin, direction: options.direction, up: options.up, length: options.length }), options);
@@ -816,6 +869,7 @@ export const helpers = {
   pointLight,
   skeleton,
   animationPath,
+  animationPathOf,
   audioOrientation,
   probe,
   probeGrid,

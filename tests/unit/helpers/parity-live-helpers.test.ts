@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Matrix4 } from "@aura3d/math/three";
 import { PositionalEmitter } from "@aura3d/audio";
+import { AnimationClip, AnimationMixer, VectorKeyframeTrack } from "@aura3d/animation";
 import { clipping, group, helpers, lights, lines, primitives, raycastFirst, scene } from "../../../packages/engine/src/agent-api/index.js";
 import type { AuraApp, AuraLineNode, AuraRuntimeNodeHandle, AuraVec3 } from "../../../packages/engine/src/agent-api/nodes/types.js";
 import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
@@ -61,6 +62,50 @@ const bounds = (positions: readonly AuraVec3[]) => {
 };
 
 describe("live helpers: in-place updates and resource lifetime", () => {
+  it("R187-774 samples 100 segments and four pixel-sized keys without moving the target", () => {
+    const h = harness(scene().add(group("parent", [
+      primitives.box({ position: [0, 0.1, 0] }).runtime({ id: "box" })
+    ]).runtime({ id: "parent" })));
+    const box = h.registry.require("box"), parent = h.registry.require("parent");
+    const clip = new AnimationClip({ name: "move", tracks: [VectorKeyframeTrack("box.position", [0, 1, 2, 3], [
+      [-0.25, 0, 0], [0, 0, 0], [0.125, 0, 0], [0.25, 0, 0]
+    ])] });
+    const app = { ...h.app, canvas: { width: 200, height: 100 }, camera: { evidence: () => ({
+      viewProjection: new Matrix4().toArray()
+    }) } } as unknown as typeof h.app;
+    const mixer = new AnimationMixer({ setAnimationValue: (_target, value) => {
+      const [x, y, z] = value as AuraVec3;
+      box.setPosition(x, y, z);
+    } });
+    const action = mixer.play(clip);
+    const helper = helpers.animationPathOf(app, "box", clip);
+    try {
+      for (const x of [0.25, -0.125]) {
+        parent.setTransform({ position: [x, 0, 0], scale: [2, 1, 1] });
+        mixer.update(0.5);
+        const time = action.time, position = box.position;
+        helper.update();
+        expect(helper.segmentCount).toBe(108);
+        const keyPositions = [-0.25, 0, 0.125, 0.25];
+        for (let i = 0; i < 200; i++) {
+          const t = Math.ceil(i / 2) * 3 / 100;
+          const interval = Math.min(Math.floor(t), 2);
+          const value = keyPositions[interval]! + (keyPositions[interval + 1]! - keyPositions[interval]!) * (t - interval);
+          const p = helper.positions[i]!;
+          expect(Math.hypot((p[0] - (x + 2 * value)) * 100, p[1] * 50)).toBeLessThan(1);
+        }
+        for (const [i, key] of [-0.5, 0, 0.25, 0.5].entries()) {
+          const p = helper.positions.slice(200 + i * 4, 204 + i * 4);
+          expect((p[1]![0] - p[0]![0]) * 100).toBeCloseTo(6);
+          expect((p[3]![1] - p[2]![1]) * 50).toBeCloseTo(6);
+          expect((p[0]![0] + p[1]![0]) / 2).toBeCloseTo(x + key);
+        }
+        expect(box.position).toEqual(position);
+        expect(action.time).toBe(time);
+      }
+    } finally { helper.dispose(); }
+  });
+
   it("R187-794 draws a double-sided blend face without writing depth and tracks clipping edits", () => {
     const surface = helpers.planeSurface({ normal: [0, 2, 0], constant: -6 }).toJSON();
     const face = surface.children[1];
