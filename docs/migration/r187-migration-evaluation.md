@@ -44,7 +44,7 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `32adf335099f2425f328f549db9dee368028dd1c` (batch 17).
+Measured Aura3D commit: `3fcaf0b002fc80ae0af9a6d2e18ecf2a180238b2` (batch 18).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
@@ -232,7 +232,18 @@ constructors. M1, bundle and run totals did not change.
 
 ### Batch 17: boolean tuning controls
 
+Evaluated `32adf335099f2425f328f549db9dee368028dd1c`.
+
 `webgl_animation_multiple` and `misc_controls_trackball` use native
 tuning switches instead of lil-gui. Labels and boolean callback values
 are retained. Both still import stats.js; M1, bundle and run totals did
 not change.
+
+### Batch 18: plane defaults and chained colors
+
+A one-argument `PlaneGeometry` keeps the source's independent default
+height of 1. Chained color methods in `webgl_camera_logarithmicdepthbuffer`
+and `webgl_lights_hemisphere` keep their mutable Color receiver instead
+of being called on hex strings. The final assignment may still require
+conversion to an Aura color option. M1, bundle and run totals did not
+change.
