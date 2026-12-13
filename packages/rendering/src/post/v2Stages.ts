@@ -2206,7 +2206,7 @@ export function prepareP3DisplayTail(pipeline: PostPipelineOptions, token?: Post
     let copy: NativePostEffect;
     if (effect.kind === "pixelation") copy = { kind: "pixelation", size: effect.size };
     else if (effect.kind === "glitch") copy = { kind: "glitch", intensity: effect.intensity, seed: effect.seed };
-    else if (effect.kind === "afterimage") copy = { kind: "afterimage", decay: effect.decay };
+    else if (effect.kind === "afterimage") copy = { kind: "afterimage", decay: effect.decay, historyCutoff: effect.historyCutoff };
     else return undefined;
     validateNativePostEffect(copy);
     effects.push(Object.freeze(copy));
@@ -2446,6 +2446,7 @@ export function runV2LdrTail(
           g.uniform1f(g.getUniformLocation(nativeProg, "u_frame"), frameContext?.frameId ?? state.frameIndex);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_progress"), "progress" in effect ? effect.progress : 0);
           g.uniform1f(g.getUniformLocation(nativeProg, "u_decay"), "decay" in effect ? effect.decay : 0);
+          g.uniform1f(g.getUniformLocation(nativeProg, "u_historyCutoff"), effect.kind === "afterimage" ? effect.historyCutoff ?? 0 : 0);
           g.uniform1i(g.getUniformLocation(nativeProg, "u_hasHistory"), history?.read ? 1 : 0);
           g.uniform1i(g.getUniformLocation(nativeProg, "u_hasMask"), mask ? 1 : 0);
           g.uniform1i(g.getUniformLocation(nativeProg, "u_invertMask"), mask?.invert ? 1 : 0);

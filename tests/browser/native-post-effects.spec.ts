@@ -42,9 +42,9 @@ test("native effects alter pixels, honor masks and alpha, and isolate afterimage
         source: {}, items: [], scopeId: scope, viewId, frameId, cameraCut,
         sceneDepth: { texture: null, available: false, linearize: { near: 0.1, far: 100, orthographic: false } }
       });
-      const render = (pixels: Uint8Array, effects: readonly unknown[], viewId = "main", frameId = 1, cut = false): Uint8Array => {
+      const render = (pixels: Uint8Array, effects: readonly unknown[], viewId = "main", frameId = 1, cut = false, dither = true): Uint8Array => {
         device.writeRenderTargetPixels(source, pixels);
-        runV2LdrTail(host, source, { ...base, nativeEffects: effects }, output, context(viewId, frameId, cut));
+        runV2LdrTail(host, source, { ...base, dither, nativeEffects: effects }, output, context(viewId, frameId, cut));
         device.setRenderTarget(output);
         return device.readPixels(0, 0, width, height);
       };
@@ -79,12 +79,26 @@ test("native effects alter pixels, honor masks and alpha, and isolate afterimage
       const cut = render(black, afterimage, "trail", 3, true);
       const unchangedBlack = render(black, [], "plain", 2);
       const alpha = trail[3];
+      const pulse = new Uint8Array(width * height * 4);
+      const opaqueBlack = new Uint8Array(pulse.length);
+      for (let i = 0; i < pulse.length; i += 4) {
+        pulse.set((i / 4) % width < width / 2 ? [224, 32, 0, 255] : [31, 0, 0, 255], i);
+        opaqueBlack[i + 3] = 255;
+      }
+      const cutoff = [{ kind: "afterimage", decay: 0.9, historyCutoff: 32 / 255 }];
+      render(pulse, cutoff, "cutoff", 1, false, false);
+      const frames = Array.from({ length: 10 }, (_, i) => {
+        const sample = render(opaqueBlack, cutoff, "cutoff", i + 2, false, false);
+        return [sample[0], sample[1], sample[width * 2]];
+      });
+      const cutoffIsolated = render(opaqueBlack, cutoff, "cutoff-other", 11, false, false)[0];
+      const cutoffReset = render(opaqueBlack, cutoff, "cutoff", 12, true, false)[0];
       let invalid = "";
       try { render(image, [{ kind: "transition", texture: null, progress: 0.5 }]); }
       catch (error) { invalid = error instanceof Error ? error.message : String(error); }
       disposeNativePostEffects(host);
       mask.dispose(); aux.dispose(); source.dispose(); output.dispose(); device.dispose();
-      return { deltas, maskedLeft, maskedRight, trailDelta: changed(trail, unchangedBlack), isolatedDelta: changed(isolated, unchangedBlack), cutDelta: changed(cut, unchangedBlack), alpha, invalid };
+      return { deltas, maskedLeft, maskedRight, trailDelta: changed(trail, unchangedBlack), isolatedDelta: changed(isolated, unchangedBlack), cutDelta: changed(cut, unchangedBlack), alpha, invalid, frames, cutoffIsolated, cutoffReset };
     });
     for (const [name, pixels] of result.deltas) expect(pixels, name).toBeGreaterThan(10);
     expect(result.maskedLeft).toBeGreaterThan(20);
@@ -95,6 +109,13 @@ test("native effects alter pixels, honor masks and alpha, and isolate afterimage
     expect(result.alpha).toBeGreaterThan(0);
     expect(result.alpha).toBeLessThan(200);
     expect(result.invalid).toContain("POSTPROCESS_INPUT_UNAVAILABLE:transition:texture");
+    result.frames.forEach(([bright, atCutoff, belowCutoff], index) => {
+      expect(Math.abs(bright! - 224 * 0.9 ** (index + 1))).toBeLessThanOrEqual(2);
+      expect(atCutoff).toBe(0);
+      expect(belowCutoff).toBe(0);
+    });
+    expect(result.cutoffIsolated).toBe(0);
+    expect(result.cutoffReset).toBe(0);
   } finally {
     await server.close();
   }

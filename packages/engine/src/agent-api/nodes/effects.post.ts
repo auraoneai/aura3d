@@ -102,7 +102,12 @@ export interface AuraGlitchOptions extends AuraNativePostBaseOptions { readonly 
 export interface AuraTransitionOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly progress?: number }
 export interface AuraLensDirtOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly intensity?: number }
 export interface AuraPostMaskOptions extends AuraNativePostBaseOptions { readonly texture: AuraTextureRef; readonly invert?: boolean; readonly opacity?: number }
-export interface AuraAfterimageOptions extends AuraNativePostBaseOptions { readonly decay?: number }
+export interface AuraAfterimageOptions extends AuraNativePostBaseOptions {
+  /** Per-frame history multiplier, applied with premultiplied-alpha weighting. Defaults to 0.85. */
+  readonly decay?: number;
+  /** Drop history channels at or below this display-space value before decay. Zero disables the cutoff. */
+  readonly historyCutoff?: number;
+}
 
 function nativePostNumber(value: number | undefined, fallback: number, field: string, min: number, max: number): number {
   const resolved = value ?? fallback;
@@ -165,7 +170,8 @@ export const postEffectBuilders = {
   },
   clearMask: (options: AuraNativePostBaseOptions = {}) => nativePostNode("clear-mask", options, {}),
   afterimage: (options: AuraAfterimageOptions = {}) => nativePostNode("afterimage", options, {
-    decay: nativePostNumber(options.decay, 0.85, "decay", 0, 1)
+    decay: nativePostNumber(options.decay, 0.85, "decay", 0, 1),
+    ...(options.historyCutoff === undefined ? {} : { historyCutoff: nativePostNumber(options.historyCutoff, 0, "historyCutoff", 0, 1) })
   }),
   bloom: (options: BloomBuilderOptions = {}) => {
     const antiBlowout = options.antiBlowout ?? true;

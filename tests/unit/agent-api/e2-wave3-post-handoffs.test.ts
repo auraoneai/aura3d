@@ -15,6 +15,18 @@ import { QUALITY_TIERS } from "@aura3d/rendering/contracts";
 const tier = QUALITY_TIERS.high;
 const camera = { near: 0.1, far: 100, mode: "perspective" };
 
+describe("R187-709 afterimage controls", () => {
+  it("lowers the authored cutoff without changing the default decay or history behavior", () => {
+    const authored = effects.afterimage({ decay: 0.9, historyCutoff: 32 / 255 });
+    const snapshot = scene().add(authored).add(effects.afterimage()).toJSON();
+    expect(createRootPostPipeline(snapshot, camera, undefined, tier).options.nativeEffects).toEqual([
+      { kind: "afterimage", decay: 0.9, historyCutoff: 32 / 255 },
+      { kind: "afterimage", decay: 0.85 }
+    ]);
+    expect(() => effects.afterimage({ historyCutoff: 2 })).toThrow(/historyCutoff/);
+  });
+});
+
 type Grade = { contrast: number; saturation: number };
 
 function cumulusScene(withAuthoredGrade: boolean) {

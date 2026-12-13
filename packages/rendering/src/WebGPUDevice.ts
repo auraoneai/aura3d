@@ -12865,6 +12865,7 @@ function nativeEffectUniforms(
   data.setUint32(48, mask ? 1 : 0, true);
   data.setUint32(52, mask?.invert ? 1 : 0, true);
   data.setFloat32(56, mask?.opacity ?? 0, true);
+  data.setFloat32(60, effect.kind === "afterimage" ? effect.historyCutoff ?? 0 : 0, true);
   return new Uint8Array(data.buffer);
 }
 

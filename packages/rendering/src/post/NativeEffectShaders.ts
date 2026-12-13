@@ -9,7 +9,7 @@ export type NativePostEffect =
   | { readonly kind: "lens-dirt"; readonly texture: Texture; readonly intensity: number }
   | { readonly kind: "mask"; readonly texture: Texture; readonly invert: boolean; readonly opacity: number }
   | { readonly kind: "clear-mask" }
-  | { readonly kind: "afterimage"; readonly decay: number };
+  | { readonly kind: "afterimage"; readonly decay: number; readonly historyCutoff?: number };
 
 /** Reject malformed effects before acquiring a target or sampling an unrelated texture. */
 export function validateNativePostEffect(effect: NativePostEffect): void {
@@ -24,7 +24,10 @@ export function validateNativePostEffect(effect: NativePostEffect): void {
     case "transition": finite(effect.progress, "progress", 0, 1); break;
     case "lens-dirt": finite(effect.intensity, "intensity", 0, 1); break;
     case "mask": finite(effect.opacity, "opacity", 0, 1); if (typeof effect.invert !== "boolean") throw new Error("POSTPROCESS_FIELD_INVALID:mask:invert"); break;
-    case "afterimage": finite(effect.decay, "decay", 0, 1); break;
+    case "afterimage":
+      finite(effect.decay, "decay", 0, 1);
+      if (effect.historyCutoff !== undefined) finite(effect.historyCutoff, "historyCutoff", 0, 1);
+      break;
     case "clear-mask": return;
     default: throw new Error(`POSTPROCESS_EFFECT_UNSUPPORTED:${String((effect as { kind?: unknown }).kind)}`);
   }
@@ -49,6 +52,7 @@ uniform float u_seed;
 uniform float u_frame;
 uniform float u_progress;
 uniform float u_decay;
+uniform float u_historyCutoff;
 uniform int u_hasHistory;
 uniform int u_hasMask;
 uniform int u_invertMask;
@@ -92,6 +96,10 @@ void main() {
     result.rgb = original.rgb + dirt * light * u_intensity;
   } else if (u_kind == 7 && u_hasHistory != 0) {
     vec4 old = texture(u_aux, v_uv);
+    if (u_historyCutoff > 0.0) {
+      old.rgb = mix(vec3(0.0), old.rgb, greaterThan(old.rgb, vec3(u_historyCutoff)));
+      if (all(equal(old.rgb, vec3(0.0)))) old.a = 0.0;
+    }
     float oldAlpha = old.a * u_decay;
     float alpha = max(original.a, oldAlpha);
     vec3 premul = max(original.rgb * original.a, old.rgb * oldAlpha);

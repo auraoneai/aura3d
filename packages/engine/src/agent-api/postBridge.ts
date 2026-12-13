@@ -1015,7 +1015,7 @@ export const POST_EFFECT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "lens-dirt": ["texture", "intensity"],
   mask: ["texture", "invert", "opacity"],
   "clear-mask": [],
-  afterimage: ["decay"],
+  afterimage: ["decay", "historyCutoff"],
   // GU47 E-E (WP-5): `targets` names the nodes whose silhouettes get ink
   // (compiled to renderer match keys by `nodes/outlineTargets.ts`).
   outline: ["color", "width", "threshold", "targets"]
@@ -1136,7 +1136,10 @@ function lowerNativePostEffects(nodes: readonly AuraEffectNode[]): NativePostEff
         effects.push({ kind: node.effect, texture: texture(node), invert: node.invert ?? false, opacity: bounded(node, "opacity", 1, 0, 1) });
         break;
       case "clear-mask": effects.push({ kind: node.effect }); break;
-      case "afterimage": effects.push({ kind: node.effect, decay: bounded(node, "decay", 0.85, 0, 1) }); break;
+      case "afterimage": effects.push({
+        kind: node.effect, decay: bounded(node, "decay", 0.85, 0, 1),
+        ...(node.historyCutoff === undefined ? {} : { historyCutoff: bounded(node, "historyCutoff", 0, 0, 1) })
+      }); break;
     }
   }
   return effects;

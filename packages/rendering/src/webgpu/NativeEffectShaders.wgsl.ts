@@ -4,7 +4,7 @@ struct Params {
   resolution: vec2<f32>, kind: u32, size: f32,
   angle: f32, strength: f32, intensity: f32, seed: f32,
   frame: f32, progress: f32, decay: f32, hasHistory: u32,
-  hasMask: u32, invertMask: u32, maskOpacity: f32, _pad: f32,
+  hasMask: u32, invertMask: u32, maskOpacity: f32, historyCutoff: f32,
 };
 @group(0) @binding(0) var colorTex: texture_2d<f32>;
 @group(0) @binding(1) var auxTex: texture_2d<f32>;
@@ -46,7 +46,11 @@ fn random1(x: f32) -> f32 { return fract(sin(x * 12.9898 + params.seed * 78.233)
     let light = max(max(original.r, original.g), original.b);
     result = vec4<f32>(original.rgb + dirt * light * params.intensity, original.a);
   } else if (params.kind == 7u && params.hasHistory != 0u) {
-    let old = textureSample(auxTex, linearSampler, uv);
+    var old = textureSample(auxTex, linearSampler, uv);
+    if (params.historyCutoff > 0.0) {
+      let kept = select(vec3<f32>(0.0), old.rgb, old.rgb > vec3<f32>(params.historyCutoff));
+      old = vec4<f32>(kept, select(0.0, old.a, any(kept > vec3<f32>(0.0))));
+    }
     let oldAlpha = old.a * params.decay;
     let alpha = max(original.a, oldAlpha);
     let premul = max(original.rgb * original.a, old.rgb * oldAlpha);

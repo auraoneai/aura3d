@@ -354,6 +354,17 @@ describe("WebGL P3 encoded display tails", () => {
     }
   );
 
+  it("binds the authored cutoff after P3 admission and disables it when omitted", () => {
+    const f = fixture();
+    try {
+      f.run({ outputColorSpace: "display-p3", nativeEffects: [{ kind: "afterimage", decay: 0.9, historyCutoff: 0.25 }] }, 1);
+      f.run({ outputColorSpace: "display-p3", nativeEffects: afterimage }, 2);
+      const uniforms = f.state.draws.filter(draw => draw.uniforms.get("u_kind") === 7).map(draw => draw.uniforms);
+      expect(uniforms.map(draw => draw.get("u_historyCutoff"))).toEqual([0.25, 0]);
+      expect(uniforms.map(draw => draw.get("u_decay"))).toEqual([0.9, 0.8]);
+    } finally { f.device.dispose(); }
+  });
+
   it("invalidates afterimage history across P3 and sRGB while retaining it within each gamut", () => {
     const f = fixture();
     try {
