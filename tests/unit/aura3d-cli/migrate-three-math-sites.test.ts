@@ -98,6 +98,15 @@ function frame() { renderer.render(world, camera); }`);
     expect(code).toContain("const color = new Color(0x334455)");
   });
 
+  it("keeps the mutable class when an option expression chains a Color method", () => {
+    const code = emit(`import * as THREE from "three";
+target.color = new THREE.Color() /* tint */ .setHSL(0.6, 1, 0.5);
+`);
+    expect(code).toMatch(/new Color\(\) (?:\/\*[^\n]*?\*\/ )?\/\* tint \*\/ \.setHSL/);
+    expect(code).toMatch(/import \{ Color \} from "@aura3d\/math\/three"/);
+    expect(syntaxErrors(code)).toEqual([]);
+  });
+
   it("math classes still take class arguments: a Plane built from a Vector3 stays a class", () => {
     const code = emit(`import * as THREE from "three";\nconst p = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);\n`);
     expect(code).toMatch(/new Plane\(new Vector3\(0, 1, 0\)(?: \/\*[^*]*\*\/)?, 0\)/);

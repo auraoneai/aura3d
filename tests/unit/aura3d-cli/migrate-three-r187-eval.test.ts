@@ -4,6 +4,14 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it("uses Three's independent default plane height and always flags the axis difference", () => {
+    const { code } = emitMigratedSource(`import * as THREE from "three";
+const wide = new THREE.PlaneGeometry(width());
+const unit = new THREE.PlaneGeometry();`);
+    expect(code).toContain("primitives.plane({ size: [width(), 1, 1] })");
+    expect(code).toContain("primitives.plane() /* a3d: three's PlaneGeometry faces +Z");
+  });
+
   it("ports literal boolean settings as labeled switches and notifies handlers with booleans", () => {
     const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
 const params = { enabled: false };

@@ -58,7 +58,7 @@ Verdicts come straight from `mappings.ts`. `exact` means the target behaves the 
 | 6 | `Group` / `Object3D` | `group(...)` | approximate | Children move into the group |
 | 7 | `BoxGeometry` | `primitives.box({ size: [w, h, d] })` | approximate | Segment counts live in `params` |
 | 8 | `SphereGeometry` | `primitives.sphere` | approximate | Aura spheres are unit diameter: radius maps to `size: r * 2` |
-| 9 | `PlaneGeometry` | `primitives.plane` | approximate | three's plane faces +Z; Aura's lies in XZ. For vertex displacement, build the grid with `geometry.dynamic` |
+| 9 | `PlaneGeometry` | `primitives.plane` | approximate | Omitted height defaults to 1, independently of width. Three's plane faces +Z; Aura's lies in XZ. For vertex displacement, build the grid with `geometry.dynamic` |
 | 10 | `CylinderGeometry` | `primitives.cylinder` | approximate | Unit cylinder; radii and height map through `size` |
 | 11 | `BufferGeometry` / attributes | `geometry.dynamic(spec)` | approximate | Typed-array attributes and indices |
 | — | `Line2` / `LineSegments2` | `lines.fat` / `lines.segments` | manual | Use an ordered polyline for `Line2` and independent endpoint pairs for `LineSegments2`. Rename `linewidth` to `width` and carry over `worldUnits`, colors and dash settings. |

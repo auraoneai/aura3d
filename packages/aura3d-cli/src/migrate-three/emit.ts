@@ -249,11 +249,11 @@ function mapGeometryArgs(construct: string, target: string): EmitArgs {
         return { call: `${target}({ size: [${times2(xy)}, ${h ?? "1"}, ${times2(xy)}]${p ? `, params: ${p.call}` : ""} })` };
       }
       case "PlaneGeometry": {
-        if (a.length === 0) return { call: `${target}()` };
         const [w, h] = a;
         const p = specPairs(construct, [["widthSegments", n(2)], ["heightSegments", n(3)]]);
         return {
-          call: `${target}({ size: [${w ?? "1"}, 1, ${h ?? w ?? "1"}]${p ? `, params: ${p.call}` : ""} })`,
+          call: a.length === 0 ? `${target}()` :
+            `${target}({ size: [${w ?? "1"}, 1, ${h ?? "1"}]${p ? `, params: ${p.call}` : ""} })`,
           comment: "a3d: three's PlaneGeometry faces +Z (XY); Aura's plane lies in XZ — rotate the node -90° about X for an XY wall"
         };
       }
@@ -600,7 +600,9 @@ function primitiveOptionContexts(source: string, construct: string, needle: stri
   if (!keys) return [];
   const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`(?:\\.(?:${keys.assign})\\s*=(?!=)|\\b(?:${keys.key})\\s*:)\\s*${escaped}`, "g");
-  return [...source.matchAll(re)].map((m) => m[0]);
+  return [...source.matchAll(re)]
+    .filter((m) => !/^\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*(?:\.|\?\.|\[|\()/.test(source.slice(m.index + m[0].length)))
+    .map((m) => m[0]);
 }
 
 const EMIT_ARGS: Readonly<Record<string, EmitArgs>> = {
