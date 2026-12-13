@@ -46,6 +46,8 @@ export interface NativeSceneAsset {
 export class SceneLoader implements AssetLoader<NativeSceneAsset> {
   readonly type = "scene";
 
+  static get clips(): typeof clips { return clips; }
+
   canLoad(request: AssetLoadRequest): boolean {
     return /\.scene\.json(?:\?.*)?$/i.test(request.url);
   }
@@ -139,13 +141,14 @@ function parseClip(value: unknown): AnimationClip {
     if (!type) throw new Error("Unsupported animation track type");
     const arity = track.values.length / track.times.length;
     const valueType = type === "vector3" && arity !== 3 ? "number-array" : type;
-    if (!Number.isInteger(arity) || arity < 1) throw new Error("Invalid animation track stride");
+    const discrete = valueType === "boolean" || valueType === "string";
+    if (!Number.isInteger(arity) || arity < 1 || (discrete && arity !== 1)) throw new Error("Invalid animation track stride");
     const mode = track.interpolation ?? (type === "boolean" || type === "string" ? 2300 : 2301);
     if (mode !== 2300 && mode !== 2301 && mode !== 2302) throw new Error("Unsupported animation interpolation");
     const values: readonly unknown[] = track.values;
     const target = track.name.startsWith(".") ? track.name.slice(1) : track.name;
     return new AnimationTrack({
-      target, valueType, valueSize: arity,
+      target, valueType, valueSize: discrete ? 0 : arity,
       keyframes: (track.times as unknown[]).map((frame, index) => {
         if (typeof frame !== "number" || !Number.isFinite(frame)) throw new Error("Invalid animation frame time");
         const sample = values.slice(index * arity, (index + 1) * arity);

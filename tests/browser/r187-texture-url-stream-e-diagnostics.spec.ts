@@ -134,3 +134,79 @@ test("R187-477 and R187-495 sample source URL textures in WebGL2 and release the
   }
   await testInfo.attach("R187-477-495-source-samples", { body: JSON.stringify(result), contentType: "application/json" });
 });
+
+test("R187-460 uploads only new displayed video frames and cancels its subscription", async ({ page }, testInfo) => {
+  await page.goto(`${server.origin}/tests/browser/rendering-webgpu-harness.html`, { waitUntil: "domcontentloaded" });
+  const result = await page.evaluate(async origin => {
+    const { texture } = await import(origin + "/packages/engine/src/public/index.ts");
+    const source = document.createElement("canvas");
+    source.width = source.height = 8;
+    const painter = source.getContext("2d")!;
+    const paint = (color: string) => { painter.fillStyle = color; painter.fillRect(0, 0, 8, 8); };
+    paint("#ff0000");
+    const stream = source.captureStream(15);
+    const video = document.createElement("video");
+    video.muted = true;
+    video.srcObject = stream;
+    const nextFrame = () => new Promise<void>((resolve, reject) => {
+      const callback = video.requestVideoFrameCallback(() => { clearTimeout(timeout); resolve(); });
+      const timeout = setTimeout(() => {
+        video.cancelVideoFrameCallback(callback);
+        reject(new Error("Timed out waiting for a displayed video frame"));
+      }, 5000);
+    });
+    let cancelled = 0;
+    const cancel = video.cancelVideoFrameCallback.bind(video);
+    video.cancelVideoFrameCallback = id => { cancelled++; cancel(id); };
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (!gl) throw new Error("WebGL2 unavailable");
+    const native = gl.createTexture();
+    const framebuffer = gl.createFramebuffer();
+    let handle: ReturnType<typeof texture.video> | undefined;
+    try {
+      await video.play();
+      await nextFrame();
+      handle = texture.video({ video, colorSpace: "linear" });
+      const backing = handle!.texture;
+      let revision = -1, uploads = 0;
+      const bind = () => {
+        backing.pollContentRevision?.();
+        if (backing.revision === revision) return;
+        gl.bindTexture(gl.TEXTURE_2D, native);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        revision = backing.revision;
+        uploads++;
+      };
+      const read = () => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, native, 0);
+        const pixel = new Uint8Array(4);
+        gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        if (gl.getError() !== gl.NO_ERROR) throw new Error("Video upload failed");
+        return [...pixel];
+      };
+      bind();
+      const red = read();
+      paint("#00ff00");
+      await nextFrame();
+      bind(); bind();
+      const green = read();
+      video.pause();
+      const before = uploads;
+      await new Promise(resolve => setTimeout(resolve, 50));
+      bind();
+      handle!.dispose(); handle!.dispose();
+      return { red, green, before, uploads, cancelled };
+    } finally {
+      handle?.dispose();
+      gl.deleteFramebuffer(framebuffer); gl.deleteTexture(native);
+      video.pause(); video.srcObject = null; stream.getTracks().forEach(track => track.stop());
+    }
+  }, server.origin);
+  expect(result.red[0]).toBeGreaterThanOrEqual(231);
+  expect(result.red[1]).toBeLessThanOrEqual(24);
+  expect(result.green[1]).toBeGreaterThanOrEqual(231);
+  expect(result.green[0]).toBeLessThanOrEqual(24);
+  expect(result).toMatchObject({ before: 2, uploads: 2, cancelled: 1 });
+  await testInfo.attach("R187-460-source-samples", { body: JSON.stringify(result), contentType: "application/json" });
+});

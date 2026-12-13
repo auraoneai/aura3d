@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { LoadContext } from "../../../packages/assets/src/LoadContext";
-import { clips } from "../../../packages/assets/src/SceneLoader";
+import { SceneLoader } from "../../../packages/assets/src/SceneLoader";
 
 it("R187-480 imports a two-clip URL with frame time, paths and interpolation intact", async () => {
   const document = [
@@ -15,6 +15,7 @@ it("R187-480 imports a two-clip URL with frame time, paths and interpolation int
   const fetchFixture = vi.fn(() => Promise.resolve(Response.json(document)));
   vi.stubGlobal("fetch", fetchFixture);
   try {
+    const { clips } = SceneLoader;
     const [step, swing] = await clips.load("poses.json", new LoadContext({ baseUrl: "https://fixture.invalid/animation/" }));
     expect(fetchFixture.mock.calls).toHaveLength(1);
     expect(fetchFixture).toHaveBeenCalledWith("https://fixture.invalid/animation/poses.json", expect.anything());

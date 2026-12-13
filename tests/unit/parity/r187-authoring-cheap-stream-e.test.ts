@@ -34,7 +34,8 @@ it("R187-391 maps ordered paths without changing their unit steps and samples in
       expect(Math.hypot(...curve[i]!.map((v, axis) => v - curve[i - 1]![axis]!))).toBeCloseTo(1, 10);
     }
   }
-  const random = seededRandom(23);
+  seededRandom(23);
+  const random = () => seededRandom();
   for (let i = 0; i < 100; i++) {
     const [x, y, z] = randomPointInTriangle([0, 0, 3], [2, 0, 3], [0, 4, 3], random);
     expect(x >= 0 && y >= 0 && x / 2 + y / 4 <= 1).toBe(true);
