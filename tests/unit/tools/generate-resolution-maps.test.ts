@@ -218,7 +218,10 @@ describe("generate-resolution-maps", () => {
     expect(aura.entries["./lighting"]).toEqual({ source: "packages/rendering/src/lighting/index.ts", conditions: true });
     expect(buildPackageExports(aura)["./lighting"]).toEqual({
       types: "./dist/rendering/lighting/index.d.ts",
-      browser: "./dist/rendering/lighting/index.js",
+      "aura3d-physics-on-demand": "./dist/rendering/lighting/index.js",
+      "aura3d-no-tla": "./dist/rendering/lighting/index.js",
+      "aura3d-physics-eager": "./dist/rendering/lighting/index.js",
+      browser: "./dist/browser/lighting.js",
       import: "./dist/rendering/lighting/index.js",
       default: "./dist/rendering/lighting/index.js"
     });

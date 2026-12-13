@@ -54,6 +54,7 @@ export type AuraWorkspaceExportEntry =
 
 export interface AuraExportsFile {
   readonly package: string;
+  readonly packBrowser?: boolean;
   readonly entries: Record<string, AuraEntry>;
   readonly deprecated?: Record<string, AuraDeprecatedEntry>;
   readonly paths: readonly AuraPathRow[];
@@ -125,11 +126,22 @@ export function buildPackageExports(aura: AuraExportsFile): Record<string, unkno
       throw new Error(`entry ${subpath} has an invalid CommonJS target`);
     }
     if (entry.browserTypes && !entry.browser) throw new Error(`entry ${subpath}: browserTypes needs a browser source`);
-    if (entry.conditions || entry.browser || entry.require) {
+    if (aura.packBrowser || entry.conditions || entry.browser || entry.require) {
       const browserJs = entry.browser ? distTarget(entry.browser, "js") : dist;
-      const browser = entry.browserTypes ? { types: distTarget(entry.browser!, "d.ts"), default: browserJs } : browserJs;
+      const physicsConditions = aura.packBrowser ? {
+        "aura3d-physics-on-demand": browserJs,
+        "aura3d-no-tla": browserJs,
+        "aura3d-physics-eager": browserJs,
+      } : {};
+      const browserTarget = aura.packBrowser
+        ? `./dist/browser/${subpath === "." ? "engine" : subpath.slice(2).replaceAll("/", "-")}.js`
+        : browserJs;
+      const browser = entry.browserTypes
+        ? { types: distTarget(entry.browser!, "d.ts"), ...physicsConditions, default: browserTarget }
+        : browserTarget;
       out[subpath] = {
-        ...(entry.browserTypes ? { browser, types: dts } : { types: dts, browser }),
+        ...(entry.browserTypes ? { browser, types: dts }
+          : { ...(entry.conditions || entry.browser || entry.require ? { types: dts } : {}), ...physicsConditions, browser }),
         import: dist,
         ...(entry.require ? { require: entry.require } : {}),
         default: dist
