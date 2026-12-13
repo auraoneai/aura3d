@@ -1354,7 +1354,7 @@ export async function createProductionRuntimeSceneRenderer(
         // A resolved authored image background replaces the compiled/legacy
         // source's environmentBackground; unset → the frame flows unchanged.
         if (!background) return input;
-        const source = { ...input.source, environmentBackground: background };
+        const source = { ...input.source, environmentBackground: background, environmentProbeBackground: false };
         inheritCompiledBatchFrame(input.source, source);
         inheritBuiltinGlyphFrame(input.source, source);
         return { ...input, source };

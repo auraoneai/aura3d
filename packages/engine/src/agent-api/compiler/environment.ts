@@ -441,13 +441,13 @@ function resolveBackgroundOption(
   const opt = node.background;
   if (opt === false) return false;
   if (opt === true || opt === undefined) {
-    return { visible: opt === undefined ? defaultVisible : true, blurriness: 0, intensity: 1, rotation: 0 };
+    return { visible: opt === undefined ? defaultVisible : true, blurriness: 0, intensity: 1 };
   }
   return {
     visible: opt.visible ?? defaultVisible,
     blurriness: opt.blurriness ?? 0,
     intensity: opt.intensity ?? 1,
-    rotation: opt.rotation ?? 0
+    ...(opt.rotation !== undefined ? { rotation: opt.rotation } : {})
   };
 }
 

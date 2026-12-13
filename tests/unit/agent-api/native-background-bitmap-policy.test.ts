@@ -52,7 +52,7 @@ describe("native background bitmap policy and ownership", () => {
     };
     const request = { securityContext: "app-session", allowedOrigins: ["https://assets.example"] };
     const warn = vi.fn();
-    const background = createProductionRuntimeBackgroundImage(snapshot({ texture: asset, intensity: 0.75 }), warn, { request, maxDimension: 512 })!;
+    const background = createProductionRuntimeBackgroundImage(snapshot({ texture: asset, intensity: 0.75, rotation: Math.PI / 2 }), warn, { request, maxDimension: 512 })!;
     expect(seam.plans).toHaveLength(1);
     expect(seam.plans[0]).toMatchObject({ input: asset, request, maxDimension: 512 });
     expect(background.current()).toBeUndefined();
@@ -60,7 +60,7 @@ describe("native background bitmap policy and ownership", () => {
     seam.jobs[0]!.resolve(bitmap);
     await flush();
     const output = background.current();
-    expect(output).toMatchObject({ projection: "equirect", intensity: 0.75 });
+    expect(output).toMatchObject({ projection: "equirect", intensity: 0.75, rotation: 0.25 });
     expect(output?.texture.texture?.source).toBe(bitmap);
     background.dispose();
     background.dispose();

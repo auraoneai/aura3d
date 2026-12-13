@@ -381,6 +381,10 @@ const sky = await app.loading!.track("/sky/", texture.loadCube(faces, { app, col
 Failure behaviour: a wrong number of URLs is rejected before anything is fetched. When one face fails to load, or the faces differ in size, the promise rejects, one error event names the failing URL, and the faces that did load are released.
 
 To show six images as the scene background, `scene().background({ cube: { faces: [...] } })` already takes URLs directly and needs no loader call.
+Use `cube.rotation` in radians for a yaw around +Y. The same units apply to `rotation` on an equirectangular background.
+Once the image loads, it takes precedence over the visible environment backdrop. The environment continues to light the scene.
+When using the probe itself as the backdrop, its `background.intensity` and `background.blurriness` control only the image behind the scene.
+Set `background.rotation` in radians to rotate that image independently, or omit it to follow the lighting rotation.
 
 ### Verified
 

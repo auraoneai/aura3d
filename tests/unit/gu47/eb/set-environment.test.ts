@@ -21,7 +21,8 @@ import { StubLightingRuntime } from "../../../../packages/engine/src/contracts/l
 import { resolveEnvironment } from "../../../../packages/engine/src/contracts/environment";
 import { resolveQrFlags } from "../../../../packages/engine/src/contracts/flags";
 import type { AuraAssetRef, AuraSceneNode, AuraSceneSnapshot } from "../../../../packages/engine/src/agent-api/nodes/types";
-import type { CollectedLight } from "@aura3d/rendering";
+import type { CollectedLight, RenderSource } from "@aura3d/rendering";
+import { resolvePrd02EnvironmentBackground, resolvePrd02EnvironmentLighting } from "../../../../packages/rendering/src/renderer/Background";
 
 const FLAGS = resolveQrFlags({ options: ["compiler", "lighting"] });
 
@@ -121,6 +122,24 @@ describe("GU47 E-B setEnvironment crossfade state", () => {
 });
 
 describe("GU47 E-B runtime environment reaches the frame", () => {
+  it("renders the probe background with independent brightness, blur, and rotation", async () => {
+    const owner = registryLike();
+    const snapshot = snapshotWith([{
+      kind: "environment", environment: "neutral", intensity: 1,
+      rotation: Math.PI, background: { visible: true, intensity: 0, blurriness: 0.65, rotation: 0 }
+    }]);
+    const compiled = await mount(snapshot, owner);
+    try {
+      const source = updateCompiledScene(compiled, snapshot, owner as never, 0) as RenderSource;
+      expect(resolvePrd02EnvironmentBackground(source)).toMatchObject({
+        projection: "cubemap", intensity: 0, blurriness: 0.65, rotation: 0
+      });
+      expect(resolvePrd02EnvironmentLighting(source)?.environmentMapRotation).toBe(0.5);
+    } finally {
+      compiled.dispose();
+    }
+  });
+
   it("setEnvironmentRotation puts the yaw on the render source every frame", async () => {
     const owner = registryLike();
     const snapshot = snapshotWith([{ kind: "environment", environment: "hdri", name: "sky", intensity: 1, texture: hdr("/hdri/venice_sunset_1k.hdr"), background: true }]);
@@ -130,6 +149,7 @@ describe("GU47 E-B runtime environment reaches the frame", () => {
     new Prd02LightingRuntime(FLAGS, owner).setEnvironmentRotation(Math.PI / 2);
     const after = updateCompiledScene(compiled, snapshot, owner as never, 1000 / 60) as FrameSource;
     expect(after.environmentProbeRotation).toBeCloseTo(Math.PI / 2, 9);
+    expect(resolvePrd02EnvironmentBackground(after as RenderSource)?.rotation).toBe(0.25);
     compiled.dispose();
   });
 

@@ -654,7 +654,7 @@ describe("E3 parity gap: numeric binds per environment kind + probe background f
     const resolution = explicitEnvironmentResolution(hdriEnv as never, null)!;
     expect(resolution.diffuseIntensity).toBe(1);
     expect(resolution.specularIntensity).toBe(1);
-    expect(resolution.background).toEqual({ visible: true, blurriness: 0, intensity: 1, rotation: 0 });
+    expect(resolution.background).toEqual({ visible: true, blurriness: 0, intensity: 1 });
     expect(prd02ProbeBindIntensities(lighting, resolution, true)).toEqual({ diffuseIntensity: 1, specularIntensity: 1 });
 
     const probe = buildNeutralRoomLegacyProbe();

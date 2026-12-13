@@ -2191,6 +2191,8 @@ function updateCompiledSceneReal(
           environmentProbeAmbient?: { readonly color: readonly [number, number, number]; readonly intensity: number } | null;
           environmentProbeHemisphere?: AuraEnvironmentSourceResolution["hemisphere"];
           environmentProbeBackground?: boolean;
+          environmentProbeBackgroundOptions?: Exclude<AuraEnvironmentSourceResolution["background"], false>;
+          environmentProbeRotation?: number;
         };
         // E3 stage-2b (step 3): capture the stage-2a knob object BEFORE it
         // is discarded below — under the conjunction it, not the resolution,
@@ -2203,10 +2205,12 @@ function updateCompiledSceneReal(
         // procedural object would early-return `collectEnvironmentLighting`.
         probed.environmentLighting = undefined;
         probed.environmentProbe = impl.environmentProbe;
+        if (resolution.rotation !== 0) probed.environmentProbeRotation ??= resolution.rotation;
         // The resolution decides whether the probe is also the background: the
         // neutral-room floor (`background: false`) lights the scene but must not
         // paint a grey room over the authored `scene().background(colour)`.
         probed.environmentProbeBackground = resolution.background !== false && resolution.background.visible;
+        if (resolution.background !== false) probed.environmentProbeBackgroundOptions = resolution.background;
         const probeIntensities = prd02ProbeBindIntensities(knobLighting, resolution, ctx.flags.on("A3D_QR_COMPILER"));
         probed.environmentProbeDiffuseIntensity = probeIntensities.diffuseIntensity * environmentScale;
         probed.environmentProbeSpecularIntensity = probeIntensities.specularIntensity * environmentScale;
