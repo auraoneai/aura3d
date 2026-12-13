@@ -14,7 +14,7 @@ describe("R187-477 KTX2 texture URLs", () => {
     });
     vi.stubGlobal("fetch", fetchFixture);
     const registry = createAssetDecoderRegistry({
-      basePath: "https://fixture.invalid/nested/codecs/",
+      basePath: "/nested/codecs/",
       capabilities: { astc: false, bptc: true, etc2: false, s3tc: true, s3tcSrgb: true },
       maxTextureSize: 8, workerCount: 1
     });

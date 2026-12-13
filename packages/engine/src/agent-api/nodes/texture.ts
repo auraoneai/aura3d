@@ -799,8 +799,8 @@ async function loadKtx2Texture(
     ensureTextureOwnerActive(signal);
     const colorSpace = options.colorSpace ?? decoded.colorSpace ?? "linear";
     const compressed = decoded.format !== undefined && isCompressedTextureFormat(decoded.format);
-    const useFallback = compressed && (colorSpace !== decoded.colorSpace || options.flipY === true);
-    if (useFallback && !decoded.fallbackMipLevels?.length) throw new Error("KTX2 color space or orientation override requires RGBA fallback levels");
+    const useFallback = compressed && colorSpace !== decoded.colorSpace;
+    if (useFallback && !decoded.fallbackMipLevels?.length) throw new Error("KTX2 color space override requires RGBA fallback levels");
     const mipLevels = useFallback ? decoded.fallbackMipLevels : decoded.mipLevels;
     if (!mipLevels?.length) throw new Error("KTX2 registry did not provide mip levels");
     return new TextureHandle(new Texture({

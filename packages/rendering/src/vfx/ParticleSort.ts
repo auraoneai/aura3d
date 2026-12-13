@@ -8,6 +8,40 @@ export interface SortableBatch {
   readonly changed?: boolean;
 }
 
+export class RadixSortScratch {
+  keys = new Uint32Array(0);
+  order = new Uint32Array(0);
+  work = new Uint32Array(0);
+  readonly counts = new Uint32Array(256);
+}
+
+/** Stable unsigned-key permutation. With shared scratch, the output is valid until the next call. */
+export function radixSort<T>(
+  values: readonly T[],
+  key: (value: T, index: number) => number,
+  direction: "ascending" | "descending" = "ascending",
+  scratch = new RadixSortScratch()
+): Uint32Array {
+  const n = values.length;
+  if (scratch.keys.length < n) {
+    scratch.keys = new Uint32Array(n);
+    scratch.order = new Uint32Array(n);
+    scratch.work = new Uint32Array(n);
+  }
+  for (let i = 0; i < n; i++) {
+    const value = key(values[i]!, i);
+    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+      throw new RangeError("radixSort keys must be uint32 values");
+    }
+    scratch.keys[i] = direction === "descending" ? 0xffffffff - value : value;
+    scratch.order[i] = i;
+  }
+  for (const shift of [0, 8, 16, 24] as const) {
+    radixPass(scratch.keys, scratch.order, scratch.work, scratch.counts, n, shift);
+  }
+  return scratch.order.subarray(0, n);
+}
+
 export class ParticleSort {
   private keys = new Uint16Array(0);
   private order = new Uint32Array(0);
@@ -60,12 +94,12 @@ export class ParticleSort {
 }
 
 function radixPass(
-  keys: Uint16Array,
+  keys: Uint16Array | Uint32Array,
   order: Uint32Array,
   scratch: Uint32Array,
   counts: Uint32Array,
   n: number,
-  shift: 0 | 8
+  shift: 0 | 8 | 16 | 24
 ): void {
   counts.fill(0);
   for (let i = 0; i < n; i++) counts[(keys[order[i]] >> shift) & 0xff]++;
