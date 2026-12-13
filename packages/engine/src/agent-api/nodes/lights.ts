@@ -7,6 +7,7 @@ import { distance } from "../SpatialAnchoring.js";
 import { createLensFlareNode } from "./lensFlare.js";
 import { assertAuraColorOption } from "../color.js";
 import { ignoredOptionsNote } from "./optionDiagnostics.js";
+import { sunLight, sunPosition } from "./lights.sun.js";
 
 /** Validate every colour option of a light at its API entry (throws COLOR_INVALID naming `where`); contributes no fields. */
 function checkedColors(where: string, options: { readonly color?: unknown; readonly skyColor?: unknown; readonly groundColor?: unknown }): Record<string, never> {
@@ -60,6 +61,21 @@ function validateTwoSided(value: boolean | undefined): void {
 }
 
 export const lights = {
+  /**
+   * r187 parity: three's `SunLight`. A directional key light placed along the same sun vector the sky draws its disc
+   * at, so the cast shadow points away from the visible sun. Pass one `sun` object to both, or an `hour` and
+   * `lights.sunPosition(hour)` to the sky. Below the horizon the light goes dark and drops its shadow. Default shadow:
+   * two camera-fitted cascades with blended splits; an explicit `shadow` replaces it.
+   *
+   * @example
+   * import { lights, scene, sky } from "@aura3d/engine";
+   *
+   * const sun = lights.sunPosition(16.5);
+   * scene().add(sky.preetham({ sun })).add(lights.sun({ sun, intensity: 3 }));
+   */
+  sun: sunLight,
+  /** The day-night ephemeris sun position at `hour`, in the `{ elevationDeg, azimuthDeg }` form skies read. */
+  sunPosition,
   /**
    * threejs-parity AD-15 (P2): three's `Lensflare` — additive flare sprites
    * placed along the line from `position`/`light` through the screen centre.
