@@ -1,3 +1,5 @@
+import { srgbToLinear } from "@aura3d/math";
+
 export type ArchitectureLightingPreset =
   | "sunrise"
   | "morning"
@@ -185,13 +187,24 @@ function directionForTimeOfDay(timeOfDayHours: number): ArchitectureVector3 {
 }
 
 function kelvinToRgb(kelvin: number): ArchitectureRgb {
+  const [r, g, b] = kelvinToSrgb(kelvin);
+  return [roundColor(r), roundColor(g), roundColor(b)];
+}
+
+/** Tanner Helland's approximation in linear sRGB, clamped to 1000–40000 K. */
+export function colorFromKelvin(kelvin: number): ArchitectureRgb {
+  const [r, g, b] = kelvinToSrgb(clamp(kelvin, 1000, 40000));
+  return [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b)];
+}
+
+function kelvinToSrgb(kelvin: number): ArchitectureRgb {
   const temp = kelvin / 100;
   const red = temp <= 66 ? 255 : clamp(329.698727446 * Math.pow(temp - 60, -0.1332047592), 0, 255);
   const green = temp <= 66
     ? clamp(99.4708025861 * Math.log(temp) - 161.1195681661, 0, 255)
     : clamp(288.1221695283 * Math.pow(temp - 60, -0.0755148492), 0, 255);
   const blue = temp >= 66 ? 255 : temp <= 19 ? 0 : clamp(138.5177312231 * Math.log(temp - 10) - 305.0447927307, 0, 255);
-  return [roundColor(red / 255), roundColor(green / 255), roundColor(blue / 255)];
+  return [red / 255, green / 255, blue / 255];
 }
 
 function hashLighting(

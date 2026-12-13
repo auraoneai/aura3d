@@ -1,7 +1,7 @@
-import { AnimationClip, type SerializedAnimationClip } from "@aura3d/animation";
+import { AnimationClip, AnimationTrack, type AnimationValue, type SerializedAnimationClip, type TrackValueType } from "@aura3d/animation";
 import { Renderable, Scene } from "@aura3d/scene";
 import { mergeAssetRequestOptions, redactAssetMessage, redactAssetUrl, type AssetLoadRequest, type AssetLoader } from "./AssetLoader";
-import type { LoadContext } from "./LoadContext";
+import { LoadContext } from "./LoadContext";
 import { fetchBytes } from "./LoaderFetch";
 
 /**
@@ -93,6 +93,73 @@ export class SceneLoader implements AssetLoader<NativeSceneAsset> {
   }
 
   dispose(asset: NativeSceneAsset): void { asset.scene.dispose(); }
+}
+
+const trackTypes: ReadonlyMap<string, TrackValueType> = new Map([
+  ["number", "scalar"], ["vector", "vector3"], ["quaternion", "quaternion"],
+  ["color", "color"], ["bool", "boolean"], ["string", "string"]
+]);
+
+/** Parse native clip JSON or r187 AnimationClip documents, individually or as an array. */
+export const clips = {
+  parse(document: unknown): AnimationClip[] {
+    return (Array.isArray(document) ? document : [document]).map(parseClip);
+  },
+  async load(url: string, context = new LoadContext()): Promise<AnimationClip[]> {
+    context.throwIfAborted(url);
+    const resolved = context.resolve(url);
+    const request = context.requestOptionsFor(resolved);
+    const bytes = await fetchBytes(resolved, context.signal, undefined, {
+      ...request, maxBytes: request.maxBytes ?? 64 * 1024 * 1024
+    });
+    context.throwIfAborted(resolved);
+    try {
+      return clips.parse(JSON.parse(new TextDecoder().decode(bytes)));
+    } catch {
+      throw new Error(`Invalid animation clip JSON for ${redactAssetUrl(resolved)}`);
+    }
+  }
+};
+
+function parseClip(value: unknown): AnimationClip {
+  if (!isRecord(value) || typeof value.name !== "string" || !Array.isArray(value.tracks)) {
+    throw new Error("Animation clip requires a name and tracks array");
+  }
+  if (Array.isArray(value.events) || value.tracks.some(track => isRecord(track) && "keyframes" in track)) {
+    return AnimationClip.fromJSON(value as SerializedAnimationClip);
+  }
+  const fps = value.fps ?? 1;
+  if (typeof fps !== "number" || !Number.isFinite(fps) || fps <= 0) throw new Error("Invalid animation frame rate");
+  const tracks = value.tracks.map((track: unknown) => {
+    if (!isRecord(track) || typeof track.name !== "string" || typeof track.type !== "string" ||
+        !Array.isArray(track.times) || !Array.isArray(track.values) || track.times.length === 0) {
+      throw new Error("Invalid animation track");
+    }
+    const type = trackTypes.get(track.type.toLowerCase());
+    if (!type) throw new Error("Unsupported animation track type");
+    const arity = track.values.length / track.times.length;
+    const valueType = type === "vector3" && arity !== 3 ? "number-array" : type;
+    if (!Number.isInteger(arity) || arity < 1) throw new Error("Invalid animation track stride");
+    const mode = track.interpolation ?? (type === "boolean" || type === "string" ? 2300 : 2301);
+    if (mode !== 2300 && mode !== 2301 && mode !== 2302) throw new Error("Unsupported animation interpolation");
+    const values: readonly unknown[] = track.values;
+    const target = track.name.startsWith(".") ? track.name.slice(1) : track.name;
+    return new AnimationTrack({
+      target, valueType, valueSize: arity,
+      keyframes: (track.times as unknown[]).map((frame, index) => {
+        if (typeof frame !== "number" || !Number.isFinite(frame)) throw new Error("Invalid animation frame time");
+        const sample = values.slice(index * arity, (index + 1) * arity);
+        return {
+          time: frame / fps,
+          value: (valueType === "scalar" || valueType === "boolean" || valueType === "string" ? sample[0] : sample) as AnimationValue,
+          interpolation: mode === 2300 ? "step" : mode === 2301 ? "linear" : "smooth"
+        };
+      })
+    });
+  });
+  const duration = value.duration;
+  if (duration !== undefined && (typeof duration !== "number" || !Number.isFinite(duration))) throw new Error("Invalid animation duration");
+  return new AnimationClip({ name: value.name, tracks, duration: typeof duration === "number" && duration >= 0 ? duration : undefined });
 }
 
 function validateScene(value: unknown): void {

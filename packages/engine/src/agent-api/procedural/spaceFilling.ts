@@ -1,6 +1,26 @@
 import { defineAuraCustomGeometry } from "../RootGeometry.js";
 import type { ProceduralGeometry, ProceduralVec2, ProceduralVec3 } from "./types.js";
 
+/** Embed a native XY curve in the XY or XZ plane without changing traversal order. */
+export function orientPlanarCurve(points: readonly ProceduralVec2[], plane: "xy" | "xz" = "xy"): ProceduralVec3[] {
+  return points.map(([x, y]) => plane === "xz" ? [x, 0, y] : [x, y, 0]);
+}
+
+/** Place each output axis from a signed source axis (1 = X, 2 = Y, 3 = Z). */
+export function orientSpatialCurve(
+  points: readonly ProceduralVec3[],
+  axes: readonly [number, number, number]
+): ProceduralVec3[] {
+  const indices = axes.map(axis => Math.abs(axis) - 1);
+  if (indices.some(index => !Number.isInteger(index) || index < 0 || index > 2) || new Set(indices).size !== 3) {
+    throw new RangeError("Curve axes must be a signed permutation of [1, 2, 3]");
+  }
+  const [x, y, z] = indices as [number, number, number];
+  return points.map(point => [
+    Math.sign(axes[0]) * point[x], Math.sign(axes[1]) * point[y], Math.sign(axes[2]) * point[z]
+  ]);
+}
+
 // Space-filling curves, a uniform random point in a triangle, and a box drawn as a grid of lines
 // (three.js r187 parity: examples/jsm/utils/GeometryUtils.js and examples/jsm/geometries/BoxLineGeometry.js).
 

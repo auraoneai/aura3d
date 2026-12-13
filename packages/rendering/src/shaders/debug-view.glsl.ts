@@ -1,3 +1,32 @@
+import type { RenderItem } from "../contracts/renderItem";
+import type { ShaderChunk, ShaderFeature } from "../contracts/program";
+import type { UniformValue } from "../RenderDevice";
+
+/** Indexed UV coordinates and labels for a planar overlay. Coordinates are never wrapped. */
+export function debugUVLayout(
+  channels: Readonly<Record<number, ArrayLike<number>>>,
+  indices: ArrayLike<number>,
+  channel = 0
+) {
+  const uv = channels[channel];
+  if (!uv || uv.length % 2 !== 0) throw new RangeError("UV channel must contain complete coordinate pairs");
+  if (indices.length % 3 !== 0) throw new RangeError("UV layout requires indexed triangles");
+  const vertices = Array.from({ length: uv.length / 2 }, (_, id) => {
+    const u = uv[id * 2]!, v = uv[id * 2 + 1]!;
+    if (!Number.isFinite(u) || !Number.isFinite(v)) throw new RangeError("UV coordinates must be finite");
+    return { id, uv: [u, v] as const };
+  });
+  const faces = Array.from({ length: indices.length / 3 }, (_, id) => {
+    const ids = [indices[id * 3]!, indices[id * 3 + 1]!, indices[id * 3 + 2]!] as const;
+    if (ids.some(index => !Number.isInteger(index) || index < 0 || index >= vertices.length)) {
+      throw new RangeError("UV layout index out of bounds");
+    }
+    const [a, b, c] = ids.map(index => vertices[index]!.uv);
+    return { id, vertices: ids, center: [(a![0] + b![0] + c![0]) / 3, (a![1] + b![1] + c![1]) / 3] as const };
+  });
+  return { vertices, faces };
+}
+
 /**
  * `prd05.debugView` — C-02 chunk + feature for the look-dev debug views
  * that lane 04's material-channel debug (`prd04.debugView`, C-15) does not
@@ -35,10 +64,6 @@
  * `v_worldPosition`, `u_baseColorMap`, `u_occlusionMap`) inside programs
  * that declare them.
  */
-import type { RenderItem } from "../contracts/renderItem";
-import type { ShaderChunk, ShaderFeature } from "../contracts/program";
-import type { UniformValue } from "../RenderDevice";
-
 /** `u_prd05DebugView` value → channel define suffix. */
 export const PRD05_DEBUG_VIEW_CHANNELS = [
   "TEXEL_DENSITY", "MIP_LEVEL", "FACET", "LOD_LEVEL",

@@ -121,6 +121,8 @@ interface VideoLikeSource {
   readonly height?: number;
   readonly readyState?: number;
   readonly currentTime?: number;
+  requestVideoFrameCallback?(callback: VideoFrameRequestCallback): number;
+  cancelVideoFrameCallback?(handle: number): void;
 }
 
 let nextTextureHandleId = 1;
@@ -412,6 +414,28 @@ function requireFormatData(label: string, info: TextureFormatInfo, data: ArrayBu
 
 /** threejs-parity ST-03: mark the texture dirty when the video frame advances. */
 function attachVideoSourcePolling(texture: Texture): void {
+  const video = texture.source as VideoLikeSource | null;
+  if (video?.requestVideoFrameCallback && video.cancelVideoFrameCallback) {
+    let handle: number | undefined;
+    let presented = 0;
+    let uploaded = 0;
+    const onFrame: VideoFrameRequestCallback = () => {
+      if (texture.disposed) return;
+      presented++;
+      handle = video.requestVideoFrameCallback!(onFrame);
+    };
+    handle = video.requestVideoFrameCallback(onFrame);
+    texture.pollContentRevision = () => {
+      if (presented !== uploaded) {
+        uploaded = presented;
+        texture.recordContentChange();
+      }
+    };
+    texture.onDispose(() => {
+      if (handle !== undefined) video.cancelVideoFrameCallback!(handle);
+    });
+    return;
+  }
   let lastTime = Number.NaN;
   let lastReadyState = -1;
   texture.pollContentRevision = () => {
@@ -917,7 +941,8 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
 
   /**
    * `new THREE.VideoTexture(video)` — per-frame upload: the device polls the
-   * source each bind and re-uploads when `currentTime` advanced (ST-03). Like
+   * source each bind and re-uploads after a decoded frame, falling back to
+   * `currentTime` polling when frame callbacks are unavailable. Like
    * three's VideoTexture, mipmaps are off and filtering is linear.
    */
   video(options: AuraTextureVideoOptions): TextureHandle {
