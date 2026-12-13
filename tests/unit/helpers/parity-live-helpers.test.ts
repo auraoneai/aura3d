@@ -323,6 +323,39 @@ describe("live helpers: in-place updates and resource lifetime", () => {
     for (const helper of [spot, point, hemi, sun, panel]) helper.dispose();
   });
 
+  it("R187-795 shares a four-by-two sphere between static and moving lights and clears it when hidden", () => {
+    const h = harness(scene().add(lights.point({ position: [0, 0, 0] }).runtime({ id: "bulb" })));
+    const helper = helpers.lightOf(h.app, "bulb", { size: 1, pointShape: "wire-sphere" });
+    const snapshot = helpers.pointLight({ sphereSize: 1, pointShape: "wire-sphere" }).toJSON().positions;
+    expect(helper.segmentCount).toBe(12);
+    expect(helper.positions).toEqual(snapshot);
+    const unique = new Set(helper.positions.map((p) => p.join(",")));
+    expect(unique).toEqual(new Set(["1,0,0", "-1,0,0", "0,1,0", "0,-1,0", "0,0,1", "0,0,-1"]));
+    const bulb = h.registry.require("bulb");
+    bulb.setPosition(3, 2, -4);
+    h.frame([helper.handle]);
+    expect(helper.positions.map(([x, y, z]) => [x - 3, y - 2, z + 4])).toEqual(snapshot);
+    bulb.setVisible(false);
+    h.frame([helper.handle]);
+    expect(helper.segmentCount).toBe(0);
+    helper.dispose();
+  });
+
+  it("R187-798 shows unlimited spot length with the migration preset and tracks the apex", () => {
+    const angle = Math.PI / 8;
+    const h = harness(scene().add(lights.spot({ position: [0, 2, 0], target: [0, 0, 0], distance: 0, angle }).runtime({ id: "torch" })));
+    const helper = helpers.lightOf(h.app, "torch", { unlimitedSpotLength: "three" });
+    expect(helper.positions[72]).toEqual([0, 2, 0]);
+    expect(helper.positions[73]).toEqual([0, -998, 0]);
+    const radius = 1000 * Math.tan(angle);
+    expect(Math.abs(bounds(helper.positions).max[0]! - radius)).toBeLessThanOrEqual(1e-5);
+    h.registry.require("torch").setPosition(0, 3, 0);
+    h.frame([helper.handle]);
+    expect(helper.positions[72]).toEqual([0, 3, 0]);
+    expect(helper.positions[73]).toEqual([0, -997, 0]);
+    helper.dispose();
+  });
+
   it("lightOf rejects a target that is not a light without failing the frame", () => {
     const h = harness(scene().add(primitives.box().runtime({ id: "crate" })));
     const helper = helpers.lightOf(h.app, "crate");

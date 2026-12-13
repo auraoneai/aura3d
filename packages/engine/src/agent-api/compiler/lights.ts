@@ -841,6 +841,7 @@ interface LightTargets {
   range?: number;
   direction?: AuraVec3;
   position?: AuraVec3;
+  spotAngle?: number;
 }
 
 /** Per-handle runtime light state: queued patches, running blends and the values shown last frame. */
@@ -1222,7 +1223,7 @@ export function updateRuntimeLight(
   const direction = state.direction
     ? evaluateLightChannel(state.direction, timeSeconds, shown.direction ?? aimed, nlerpDirection)
     : aimed;
-  state.shown = { color, intensity, range, direction, position };
+  state.shown = { color, intensity, range, direction, position, spotAngle: primary.kind === "spot" ? primary.spotAngle : undefined };
   state.lastVersion = handle.version;
 
   const visible = effectiveVisible;

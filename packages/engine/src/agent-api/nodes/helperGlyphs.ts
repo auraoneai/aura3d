@@ -85,6 +85,18 @@ export function pointLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, radiu
   ring(sink, position, [0, 1, 0], [0, 0, 1], radius, segments, color);
 }
 
+/** Four equatorial edges and four spokes from each pole. */
+export function pointLightWireSphere<C>(sink: GlyphSink<C>, position: AuraVec3, radius: number, color: C): void {
+  const equator: AuraVec3[] = [[-radius, 0, 0], [0, 0, radius], [radius, 0, 0], [0, 0, -radius]];
+  const top = add(position, [0, radius, 0]), bottom = add(position, [0, -radius, 0]);
+  for (let i = 0; i < equator.length; i += 1) {
+    const point = add(position, equator[i]!);
+    seg(sink, point, add(position, equator[(i + 1) % equator.length]!), color);
+    seg(sink, top, point, color);
+    seg(sink, point, bottom, color);
+  }
+}
+
 /** A cone from `position` along `direction`: four edges and the end circle (three's `SpotLightHelper`). */
 export function spotLightGlyph<C>(sink: GlyphSink<C>, position: AuraVec3, direction: AuraVec3, angle: number, distance: number, color: C, segments = 32): void {
   const { right, up } = glyphBasis(direction);

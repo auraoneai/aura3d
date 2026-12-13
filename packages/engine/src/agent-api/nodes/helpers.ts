@@ -18,7 +18,7 @@ import {
   type VertexNormalHelperOptions
 } from "@aura3d/debug/helpers";
 import type { DebugRenderLine } from "@aura3d/debug";
-import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
+import { audioConeGlyph, cameraGlyphOf, createGlyphSink, glyphNormalize, hemisphereLightGlyph, planeGlyph, pointLightGlyph, pointLightWireSphere, type CameraGlyphMatrix, type CameraGlyphPose } from "./helperGlyphs.js";
 import { boxOf, cameraOf, lightOf, live, skeletonOf } from "./liveHelpers.js";
 import { createViewGizmoController, viewGizmo } from "./viewGizmo.js";
 import { group } from "./groups.js";
@@ -420,21 +420,14 @@ export function directionalLight(options: AuraHelperBaseOptions & {
 export function pointLight(options: AuraHelperBaseOptions & {
   readonly sphereSize?: number;
   readonly color?: AuraColor;
+  readonly pointShape?: "rings" | "wire-sphere";
 } = {}): AuraNodeBuilder<AuraLineNode> {
   const r = options.sphereSize ?? 0.5;
   const color = options.color ?? "#ffffff";
   if (!Number.isFinite(r) || r <= 0) throw new Error("helpers.pointLight sphereSize must be a positive finite number");
-  const s: Seg = { positions: [], colors: [] };
-  const seg = 24;
-  for (const project of [
-    (a: number): AuraVec3 => v(Math.cos(a) * r, Math.sin(a) * r, 0),
-    (a: number): AuraVec3 => v(Math.cos(a) * r, 0, Math.sin(a) * r),
-    (a: number): AuraVec3 => v(0, Math.cos(a) * r, Math.sin(a) * r)
-  ] as const) {
-    for (let i = 0; i < seg; i += 1) {
-      push(s, project((i / seg) * Math.PI * 2), project(((i + 1) / seg) * Math.PI * 2), color);
-    }
-  }
+  const s = createGlyphSink<AuraColor>();
+  const glyph = options.pointShape === "wire-sphere" ? pointLightWireSphere : pointLightGlyph;
+  glyph(s, [0, 0, 0], r, color);
   return build("pointLight", s, options);
 }
 

@@ -160,6 +160,7 @@ export interface LiveLightState {
   readonly color?: readonly [number, number, number];
   readonly intensity?: number;
   readonly range?: number;
+  readonly spotAngle?: number;
   readonly direction?: AuraVec3;
   readonly position?: AuraVec3;
 }

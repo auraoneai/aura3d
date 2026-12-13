@@ -17,7 +17,7 @@ import {
 } from "../../contracts/liveLines.js";
 import { AuraNodeBuilder } from "./builder.js";
 import {
-  boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph,
+  boxGlyph, cameraGlyphOf, createGlyphSink, directionalLightGlyph, glyphNormalize, hemisphereLightGlyph, pointLightGlyph, pointLightWireSphere,
   rectLightGlyph, skeletonGlyph, spotLightGlyph, type CameraGlyphMatrix, type CameraGlyphPose, type GlyphSink
 } from "./helperGlyphs.js";
 import { normalizeLinePositions, validateLineStrokeOptions } from "./lines.js";
@@ -553,6 +553,9 @@ export interface AuraLightHelperOptions extends AuraLiveHelperOptions {
    * sphere, the half-extent of a hemisphere light's octahedron. Default 1 (0.5 for a point light).
    */
   readonly size?: number;
+  readonly pointShape?: "rings" | "wire-sphere";
+  /** Length for a spot light whose range is zero; use "three" for the 1000-unit migration preset. */
+  readonly unlimitedSpotLength?: number | "three";
 }
 
 function rotateByQuat(v: AuraVec3, q: readonly [number, number, number, number]): AuraVec3 {
@@ -597,6 +600,8 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
   const resolve = resolveTarget(app, target, "helpers.lightOf");
   const override = options.color === undefined ? undefined : linear(options.color);
   if (options.size !== undefined && !(Number.isFinite(options.size) && options.size > 0)) throw new RangeError("helpers.lightOf size must be a positive finite number.");
+  const unlimitedSpotLength = options.unlimitedSpotLength === "three" ? 1000 : options.unlimitedSpotLength ?? 10;
+  if (!Number.isFinite(unlimitedSpotLength) || unlimitedSpotLength <= 0) throw new RangeError("helpers.lightOf unlimitedSpotLength must be a positive finite number.");
   return mountLive(app, "helpers.lightOf", options, true, () => {
     const handle = resolve();
     if (!handle) return EMPTY;
@@ -619,11 +624,11 @@ export function lightOf(app: LiveApp, target: Target, options: AuraLightHelperOp
         break;
       }
       case "point":
-        pointLightGlyph(sink, position, options.size ?? 0.5, color);
+        (options.pointShape === "wire-sphere" ? pointLightWireSphere : pointLightGlyph)(sink, position, options.size ?? 0.5, color);
         break;
       case "spot": {
         const range = state?.range ?? spec.distance ?? 0;
-        spotLightGlyph(sink, position, direction, Math.min(Math.max(spec.angle ?? Math.PI / 6, 0.001), Math.PI / 2 - 0.001), range > 0 ? range : 10, color);
+        spotLightGlyph(sink, position, direction, state?.spotAngle ?? Math.min(Math.max(spec.angle ?? Math.PI / 6, 0.001), Math.PI / 2 - 0.001), range > 0 ? range : unlimitedSpotLength, color);
         break;
       }
       case "rect":
