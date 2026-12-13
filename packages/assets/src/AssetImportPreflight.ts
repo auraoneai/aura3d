@@ -186,9 +186,14 @@ function inspectPreflightHeader(route: string, declaredFormat?: string, prefix?:
   const result = (status: NonNullable<HeaderResult["headerCheck"]>["status"], detail: string): HeaderResult =>
     ({ headerCheck: { status, detail } });
   if (route === "usd") {
-    const magic = new TextDecoder().decode(bytes.subarray(0, 8));
-    if (magic === "PXR-USDC") return result("incompatible", "Convert the binary USD crate layer to USDA before loading.");
-    if (magic.startsWith("#usda ")) return result("recognized", "Read the USDA text layer header.");
+    const text = new TextDecoder().decode(bytes);
+    if (text.startsWith("PXR-USDC")) return result("incompatible", "Convert the binary USD crate layer to USDA before loading.");
+    if (/^\s*#usda\s+1\.0(?:\s|$)/.test(text)) return result("recognized", "Read the USDA 1.0 text layer header.");
+    if (/^\s*#usda(?:\s|$)/.test(text)) {
+      return /^\s*#usda(?:\s+(?:1\.?)?)?$/.test(text)
+        ? result("incomplete", "Supply the complete USDA 1.0 text layer header.")
+        : result("incompatible", "Expected a USDA 1.0 text layer header.");
+    }
   }
   if (route !== "gltf" && route !== "glb") return result("unavailable", "This parser route has no header inspection.");
 

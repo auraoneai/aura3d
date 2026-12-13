@@ -254,4 +254,11 @@ describe("asset import preflight", () => {
     expect(() => createAssetImportPreflightReport(" ")).toThrow(/URL/);
     expect(() => createAssetImportPreflightReport("model.glb", { fileBytes: -1 })).toThrow(/fileBytes/);
   });
+
+  it.each([
+    ["\n#usda\t1.0\n", "recognized"], ["#usda 2.0\n", "incompatible"], ["#usda 1.", "incomplete"]
+  ])("checks the USDA header and version in %j", (prefix, status) => {
+    expect(createAssetImportPreflightReport("asset.usda", { headerBytes: new TextEncoder().encode(prefix) }))
+      .toMatchObject({ headerCheck: { status } });
+  });
 });
