@@ -44,15 +44,15 @@ and version, retains every emitted module and successful bundle, and writes
 
 ## Results
 
-Measured Aura3D commit: `cd800f516ca2eba5371c5c4422b92fde043c36cf` (batch 3).
+Measured Aura3D commit: `8237dbb7151791275ccd798c31137ff132bd0bd7` (batch 4).
 [Summary](./r187-evaluation-summary.json) ·
 [All 100 per-port receipts](./r187-evaluation-results.jsonl) (one JSON object per line).
 
 | Counting scope | Exact | Approximate (max 100) | None (max 20) | Pending (max 0) |
 | --- | ---: | ---: | ---: | ---: |
-| Existing M1 counter | 37 | 173 (+73) | 42 (+22) | 0 |
-| Expanded mapping table (including generated rows) | 37 | 177 (+77) | 42 (+22) | 0 |
-| Occurrences in the 100 port reports | 175 | 2,004 (+1,904) | 282 (+262) | 0 |
+| Existing M1 counter | 37 | 174 (+74) | 42 (+22) | 0 |
+| Expanded mapping table (including generated rows) | 37 | 178 (+78) | 42 (+22) | 0 |
+| Occurrences in the 100 port reports | 175 | 2,006 (+1,906) | 281 (+261) | 0 |
 
 M1 counts table rows, not occurrences. The corpus totals count repeat
 occurrences in different call sites and programs; they are reported separately
@@ -61,11 +61,11 @@ does not imply that each applicable capability has a verified route.
 
 | Gate | Passed | Failed or blocked |
 | --- | ---: | --- |
-| Browser bundle | 11 | 89 failed: 87 retained Three.js package imports and two could not resolve Node built-ins from the assets package's browser source graph |
+| Browser bundle | 12 | 88 failed: 86 retained Three.js package imports and two could not resolve Node built-ins from the assets package's browser source graph |
 | Entry syntax | 100 | 0 |
-| Browser execution | Not measured | All 100 blocked before ACR: 89 failed their bundle; the other 11 had unresolved JavaScript names |
+| Browser execution | Not measured | All 100 blocked before ACR: 88 failed their bundle; the other 12 had unresolved JavaScript names |
 
-The 11 bundled entries are not runnable as emitted. For example,
+The 12 bundled entries are not runnable as emitted. For example,
 `webgl_geometry_cube` still references `THREE.TextureLoader`, `THREE.Mesh`
 and `THREE.WebGLRenderer` at annotated manual migration points after the
 Three.js import was removed. No browser job was requested because no port
@@ -104,6 +104,8 @@ build failures remain. M1 is still 173 approximate / 42 none / 0 pending;
 
 ### Batch 3: explicit Timer updates
 
+Evaluated `cd800f516ca2eba5371c5c4422b92fde043c36cf`.
+
 Of 25 `Timer` constructors, 11 now emit a manually stepped Aura frame loop
 with stable delta/elapsed reads, including the common document-visibility
 reset pattern. The other 14 remain unresolved; the transform excludes
@@ -111,3 +113,11 @@ reassignable bindings. The reports now also count rewritten method sites
 that the original constructor-only scanner did not count. M1 is still 173
 approximate / 42 none / 0 pending; 11 bundles pass, 89 fail, and none is
 eligible for ACR.
+
+### Batch 4: FXAA pass
+
+`webgl_postprocessing_fxaa` now bundles with the native
+`effects.antiAlias({ mode: "fxaa" })` node. It still has free renderer
+and composer bindings; moving the effect into a scene, and preserving the
+source's side-by-side rendering, are manual steps. The new approximate
+row raises M1 from 173 to 174 approximate; it is not an exact replacement.
