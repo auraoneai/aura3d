@@ -3,7 +3,7 @@ import type { MigrateRow } from "./emit.js";
 import { applyMigrationEdits } from "./syntax.js";
 
 const SPEC = /^(?:three\/addons|three\/examples\/jsm)\/libs\/lil-gui\.module\.min\.js$/;
-const NOTE = "Uses a native tuning overlay for sliders and switches; overlay layout and controls differ from lil-gui.";
+const NOTE = "Uses a native tuning overlay for sliders and choices; overlay layout and controls differ from lil-gui.";
 
 export function migrateTuneGui(source: string) {
   if (!source.includes("/libs/lil-gui.module.min.js")) return;
@@ -52,19 +52,52 @@ export function migrateTuneGui(source: string) {
     if (!ts.isPropertyAccessExpression(access) || access.questionDotToken || access.name.text !== method) return;
     return { receiver: access.expression, args: node.arguments };
   };
-  const isBooleanProperty = (target: ts.Identifier, key: string): boolean => {
+  const objectInitializer = (target: ts.Identifier): ts.ObjectLiteralExpression | undefined => {
     const declarations = identifiers.filter((id) => id.text === target.text &&
       ts.isVariableDeclaration(id.parent) && id.parent.name === id);
     const model = declarations[0]?.parent;
     if (declarations.length !== 1 || !model || !ts.isVariableDeclaration(model) ||
         !ts.isVariableDeclarationList(model.parent) || !(model.parent.flags & ts.NodeFlags.Const) ||
-        !model.initializer || !ts.isObjectLiteralExpression(model.initializer)) return false;
+        !model.initializer || !ts.isObjectLiteralExpression(model.initializer)) return;
+    return model.initializer;
+  };
+  const propertyInitializer = (target: ts.Identifier, key: string): ts.Expression | undefined => {
+    const object = objectInitializer(target);
+    if (!object) return;
     let value: ts.Expression | undefined;
-    for (const prop of model.initializer.properties) {
-      if (!ts.isPropertyAssignment(prop) || (!ts.isIdentifier(prop.name) && !ts.isStringLiteral(prop.name))) return false;
+    for (const prop of object.properties) {
+      if (!ts.isPropertyAssignment(prop) || (!ts.isIdentifier(prop.name) && !ts.isStringLiteral(prop.name))) return;
       if (prop.name.text === key) value = prop.initializer;
     }
-    return value?.kind === ts.SyntaxKind.TrueKeyword || value?.kind === ts.SyntaxKind.FalseKeyword;
+    return value;
+  };
+  const stringChoices = (options: ts.Expression, initial: ts.Expression | undefined): string | undefined => {
+    if (ts.isArrayLiteralExpression(options)) {
+      if (!initial || !ts.isStringLiteral(initial) || !options.elements.every(ts.isStringLiteral)) return;
+      const values = options.elements.map((option) => option.text);
+      if (values.length < 2 || new Set(values).size !== values.length || !values.includes(initial.text)) return;
+      return options.getText(file);
+    }
+    const keys = asCall(options, "keys");
+    const input = keys?.args[0];
+    if (!keys || !ts.isIdentifier(keys.receiver) || keys.receiver.text !== "Object" ||
+        keys.args.length !== 1 || !input || !ts.isIdentifier(input) ||
+        identifiers.some((id) => id.text === "Object" &&
+          !(ts.isPropertyAccessExpression(id.parent) && id.parent.expression === id))) return;
+    const object = objectInitializer(input);
+    if (!object || !object.properties.every((prop) => ts.isPropertyAssignment(prop) &&
+        (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) && prop.name.text !== "__proto__")) return;
+    const names = new Set(object.properties.map((prop) => (prop.name as ts.Identifier | ts.StringLiteral).text));
+    if (names.size < 2 || !initial) return;
+    if (ts.isStringLiteral(initial)) return names.has(initial.text) ? options.getText(file) : undefined;
+    if (!ts.isElementAccessExpression(initial) || initial.questionDotToken ||
+        !ts.isNumericLiteral(initial.argumentExpression)) return;
+    const initialKeys = asCall(initial.expression, "keys");
+    const initialInput = initialKeys?.args[0];
+    if (!initialKeys || !ts.isIdentifier(initialKeys.receiver) || initialKeys.receiver.text !== "Object" ||
+        initialKeys.args.length !== 1 || !initialInput || !ts.isIdentifier(initialInput) || initialInput.text !== input.text) return;
+    const index = Number(initial.argumentExpression.text);
+    return Number.isInteger(index) && index >= 0 && index < names.size ? options.getText(file) : undefined;
   };
   const safeCallback = (node: ts.Expression): boolean => {
     if (ts.isIdentifier(node) || ts.isArrowFunction(node)) return true;
@@ -107,27 +140,31 @@ export function migrateTuneGui(source: string) {
     const caption = asCall(controller, "name");
     const add = asCall(caption?.receiver ?? controller, "add");
     if (!add || !ts.isIdentifier(add.receiver) || add.receiver.text !== panel.text ||
-        ![2, 4, 5].includes(add.args.length)) break;
+        ![2, 3, 4, 5].includes(add.args.length)) break;
     const [target, key, min, max, step] = add.args;
     if (!ts.isIdentifier(target!) || !ts.isStringLiteral(key!) || key.text in Object.prototype || keys.has(key.text)) return;
     const range = min && max ? [numeric(min), numeric(max)] : undefined;
+    const initial = !range ? propertyInitializer(target, key.text) : undefined;
+    const choices = min && !max ? stringChoices(min, initial) : undefined;
     const increment = step ? numeric(step) : range ? (range[1]! - range[0]!) / 1000 : 0;
     if (range ? !range.every(Number.isFinite) || range[0]! >= range[1]! || !Number.isFinite(increment) || increment <= 0 :
-        !isBooleanProperty(target, key.text)) return;
+        min ? !choices : initial?.kind !== ts.SyntaxKind.TrueKeyword && initial?.kind !== ts.SyntaxKind.FalseKeyword) return;
     const title = caption?.args[0];
     if (caption && (caption.args.length !== 1 || !title || !ts.isStringLiteral(title))) return;
     const callback = onChange?.args[0];
     if ((onChange && onChange.args.length !== 1) || (callback && !safeCallback(callback))) return;
     keys.add(key.text);
     const ref = fresh(`a3d_tuneModel_${schema.length}`);
+    const choiceRef = choices && fresh(`a3d_tuneChoices_${schema.length}`);
     const listener = callback && fresh(`a3d_tuneListener_${schema.length}`);
     const label = JSON.stringify(key.text);
     const options = range ? `value: ${ref}[${label}], min: ${range[0]}, max: ${range[1]}, step: ${increment}` :
+      choices ? `value: ${ref}[${label}], options: ${choiceRef}` :
       `value: ${ref}[${label}] ? "On" : "Off", options: ["Off", "On"]`;
     schema.push(`[${label}]: { ${options}${title && ts.isStringLiteral(title) ? `, label: ${JSON.stringify(title.text)}` : ""} }`);
-    const value = range ? `${change}.value` : `${change}.value === "On"`;
+    const value = range || choices ? `${change}.value` : `${change}.value === "On"`;
     handlers.push(`case ${label}: ${ref}[${label}] = ${value};${listener ? ` ${listener}(${value});` : ""} break;`);
-    edits.push({ node, replacement: `const ${ref} = ${target.text};${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` });
+    edits.push({ node, replacement: `const ${ref} = ${target.text};${choices ? ` const ${choiceRef} = ${choices};` : ""}${callback ? ` const ${listener} = ${callback.getText(file)};` : ""}` });
     handled.add(add.receiver);
     record(node, "GUI.add");
   }

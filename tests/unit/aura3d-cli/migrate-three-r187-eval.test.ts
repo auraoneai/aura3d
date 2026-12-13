@@ -4,6 +4,31 @@ import { emitMigratedSource } from "../../../packages/aura3d-cli/src/migrate-thr
 import { createFrameLoop } from "../../../packages/engine/src/agent-api/FrameLoop";
 
 describe("r187 migration evaluation regressions", () => {
+  it.each([
+    { choice: '["Moon", "Sun"]', initial: '"Moon"' },
+    { choice: "Object.keys(lux)", initial: "Object.keys(lux)[0]" },
+  ])("ports string choices from $choice without coercing callback values", ({ choice, initial }) => {
+    const source = `import { GUI } from "three/addons/libs/lil-gui.module.min.js";
+const lux = { Moon: 0.0001, Sun: 50000 };
+const params = { lighting: ${initial} };
+const gui = new GUI();
+gui.add(params, "lighting", ${choice}).name("Lighting").onChange(record);
+check(params);`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).not.toContain("lil-gui.module");
+    expect(rows.find(({ construct }) => construct === "GUI.add")?.mapping).toBe("approximate");
+    const record = vi.fn();
+    const check = (params: { lighting: string }) => expect(params.lighting).toBe("Sun");
+    const overlay = ({ schema, onChange }: { schema: unknown; onChange: (event: unknown) => void }) => {
+      expect(schema).toEqual({ lighting: { value: "Moon", options: ["Moon", "Sun"], label: "Lighting" } });
+      return { open: () => onChange({ key: "lighting", value: "Sun" }) };
+    };
+    new Function("a3d_tuneOverlay", "record", "check", code.replace(/^import .*\n/, ""))(overlay, record, check);
+    expect(record).toHaveBeenCalledWith("Sun");
+    expect(emitMigratedSource(source.replace(choice + ").name", '["Other", "Else"]).name')).code)
+      .toContain('from "three/addons/libs/lil-gui.module.min.js"');
+  });
+
   it("ports boolean settings declared between panel construction and the first controller", () => {
     const { code, rows } = emitMigratedSource(`import { GUI } from "three/addons/libs/lil-gui.module.min.js";
 const gui = new GUI();
