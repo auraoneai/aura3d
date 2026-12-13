@@ -44,6 +44,15 @@ export interface SelectionBoxEvent extends SelectionBoxMarquee {
   readonly originalEvent?: PointerEvent;
 }
 export type SelectionBoxListener = (event: SelectionBoxEvent) => void;
+/** Options for `SelectionBox.showMarquee`, the visible rectangle (three's `SelectionHelper`). */
+export interface SelectionBoxMarqueeViewOptions {
+  /** Class name for styling, three's `selectBox` by default. */
+  readonly className?: string;
+  /** Inline styles applied on creation; the view always sets position, pointer-events and geometry. */
+  readonly style?: Readonly<Record<string, string>>;
+  /** Document that owns the rectangle. Defaults to the connected element's document. */
+  readonly document?: Pick<Document, "createElement" | "body">;
+}
 
 interface SelectionBoxConnection {
   readonly element: HTMLElement;
@@ -138,6 +147,44 @@ export class SelectionBox {
       throw error;
     }
     return () => { if (this.connection === connection) this.disconnect(); };
+  }
+
+  /**
+   * Draw the marquee as a fixed-position, pointer-transparent DOM rectangle in client pixels while a gesture
+   * is active (three's `SelectionHelper`). The rectangle is removed on release, cancellation, blur,
+   * disconnect and when the returned disposer is called.
+   *
+   * @example
+   * const selection = new SelectionBox(camera, scene);
+   * selection.connect(canvas);
+   * const hide = selection.showMarquee({ style: { border: "1px solid #55aaff", background: "rgba(80,160,255,.15)" } });
+   */
+  showMarquee(options: SelectionBoxMarqueeViewOptions = {}): () => void {
+    let view: HTMLElement | undefined;
+    const remove = (): void => { view?.remove(); view = undefined; };
+    const place = (marquee: SelectionBoxMarquee): void => {
+      if (!view) {
+        const owner = options.document ?? this.connection?.element.ownerDocument;
+        if (!owner?.body) return;
+        view = owner.createElement("div");
+        view.className = options.className ?? "selectBox";
+        for (const [name, value] of Object.entries(options.style ?? {})) view.style.setProperty(name, value);
+        view.style.position = "fixed";
+        view.style.pointerEvents = "none";
+        view.style.boxSizing = "border-box";
+        owner.body.appendChild(view);
+      }
+      const left = Math.min(marquee.start.x, marquee.end.x), top = Math.min(marquee.start.y, marquee.end.y);
+      view.style.left = `${left}px`;
+      view.style.top = `${top}px`;
+      view.style.width = `${Math.abs(marquee.end.x - marquee.start.x)}px`;
+      view.style.height = `${Math.abs(marquee.end.y - marquee.start.y)}px`;
+    };
+    const unsubscribe = this.subscribe((event) => {
+      if (event.type === "marqueestart" || event.type === "marqueemove") place(event);
+      else remove();
+    });
+    return () => { unsubscribe(); remove(); };
   }
 
   /** Cancel any active marquee and remove this connection's listeners and capture lease. */

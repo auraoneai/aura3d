@@ -1,5 +1,6 @@
 import { Vector3 } from "../Vector3.js";
 import { CurveBase } from "./CurveBase.js";
+import { NURBSUtils } from "./NURBSUtils.js";
 
 /** A Cartesian control point and its rational weight, not a preweighted point. */
 export interface RationalControlPoint {
@@ -245,6 +246,8 @@ export function evaluateRational(
  * right-hand derivatives, except at the range end, which uses the left.
  */
 export class NURBSCurve extends CurveBase<Vector3> {
+  /** Knot-span, basis, basis-derivative, homogeneous-point and rational-derivative helpers (three's `NURBSUtils`), in knot units. */
+  static readonly utils = NURBSUtils;
   readonly isNURBSCurve = true as const;
   readonly degree: number;
   readonly knots: readonly number[];
