@@ -1,5 +1,9 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { build } from "esbuild";
 import { describe, expect, it } from "vitest";
+import type { RecastModule } from "../../../packages/navigation-recast/src/index.js";
 
 describe("optional Recast navigation boundary", () => {
   it("enters the engine only as an optional peer and stays out of recommended runtime dependencies", () => {
@@ -28,5 +32,31 @@ describe("optional Recast navigation boundary", () => {
     const manifest = JSON.parse(readFileSync("packages/navigation-recast/package.json", "utf8"));
     expect(manifest.dependencies).toEqual({ "recast-navigation": "0.43.1" });
     expect(manifest.sideEffects).toBe(false);
+  });
+
+  it("bundles without Recast installed and defers the missing peer error to explicit use", async () => {
+    const entry = mkdtempSync(join(tmpdir(), "aura3d-recast-optional-"));
+    try {
+      const result = await build({
+        stdin: {
+          contents: readFileSync("packages/navigation-recast/src/index.ts", "utf8"),
+          resolveDir: entry,
+          loader: "ts"
+        },
+        platform: "browser",
+        format: "esm",
+        bundle: true,
+        write: false
+      });
+      const script = Buffer.from(result.outputFiles[0]!.text).toString("base64");
+      const { createRecastNavigation } = await import(/* @vite-ignore */ `data:text/javascript;base64,${script}`) as
+        typeof import("../../../packages/navigation-recast/src/index.js");
+      await expect(createRecastNavigation()).rejects.toThrow(/peer unavailable.*recast-navigation/);
+      await expect(createRecastNavigation({
+        moduleLoader: async () => ({ init: async () => {} }) as RecastModule
+      })).rejects.toThrow(/generators unavailable.*recast-navigation\/generators/);
+    } finally {
+      rmSync(entry, { recursive: true, force: true });
+    }
   });
 });

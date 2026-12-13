@@ -283,19 +283,12 @@ async function verifyNavigationAssetHash(asset: NavigationAssetRef, bytes: Uint8
  * resolving to a no-op navigator. The root `navigation` builder must surface this
  * in diagnostics rather than reporting a successful bake.
  */
-/*
- * Literal lazy imports: the engine stays out of every bundle until navigation
- * is actually called, and bundlers (vite dev, rollup build) can statically
- * resolve the specifier against the installed `recast-navigation` dependency.
- * An earlier variable-indirection broke exactly that: bundlers left a native
- * runtime `import(variable)` behind, which browsers reject as an unresolvable
- * bare specifier even with the engine installed. Absence still fails closed
- * at call time through the errors below (never as a silent no-op navigator).
- */
-export async function createRecastNavigation(options: RecastNavigationOptions = {}): Promise<RecastNavigation> {
+export async function createRecastNavigation({ moduleLoader, generatorLoader }: RecastNavigationOptions = {}): Promise<RecastNavigation> {
   let module: RecastModule;
   try {
-    module = await (options.moduleLoader ?? (() => import("recast-navigation")))();
+    // A literal import lets bundlers resolve installed peers. Its direct
+    // try/catch boundary also lets esbuild defer a missing peer to call time.
+    module = moduleLoader ? await moduleLoader() : await import("recast-navigation");
     await module.init();
   } catch (error) {
     throw new Error(
@@ -306,7 +299,7 @@ export async function createRecastNavigation(options: RecastNavigationOptions = 
   }
   let generators: RecastGenerators;
   try {
-    generators = await (options.generatorLoader ?? (() => import("recast-navigation/generators")))();
+    generators = generatorLoader ? await generatorLoader() : await import("recast-navigation/generators");
   } catch (error) {
     throw new Error(
       "Recast navigation generators unavailable: \"recast-navigation/generators\" could not be loaded. " +
