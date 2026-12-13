@@ -210,6 +210,28 @@ describe("locomotion transitions are inertialized", () => {
     return createLocomotionKit({ idleClip: "idle", walkClip: "walk", runClip: "run", transitionHalfLife });
   }
 
+  it("replays identical state transitions with less than 1 cm of planted-foot drift (623)", () => {
+    function replay() {
+      const ground = createHeightFieldGround(() => ({ height: 0 }));
+      const leg = { side: "left" as const, hip: [0, 0.8, 0] as const, knee: [0, 0.42, 0.15] as const, ankle: [0, 0.035, 0] as const };
+      const rig = createFootIkRig({ legs: [leg], raycaster: ground });
+      const locomotion = createLocomotionKit({ idleClip: "idle", walkClip: "walk", runClip: "run", footIkRig: rig });
+      return [0, 0, 1, 1, 5, 5, 1, 1, 0, 0].map((speed, tick) => {
+        const { state, stateTransition } = locomotion.sample(speed, 1 / 60);
+        const slip = tick * 0.007;
+        const result = locomotion.footIk!.solveFootPlacement({ legs: [{ ...leg, contact: true, ankle: [slip, 0.035, 0] }] });
+        const foot = result.feet[0]!;
+        expect(foot.locked).toBe(true);
+        expect(foot.reached).toBe(true);
+        expect(Math.hypot(foot.ankle[0], foot.ankle[1] - 0.035, foot.ankle[2])).toBeLessThan(0.01);
+        return { state, stateTransition, ankle: foot.ankle };
+      });
+    }
+    const baseline = replay();
+    expect(baseline.map((frame) => frame.state)).toEqual(["idle", "idle", "walk", "walk", "run", "run", "walk", "walk", "idle", "idle"]);
+    for (let repeat = 1; repeat < 10; repeat++) expect(replay()).toEqual(baseline);
+  });
+
   it("exposes an inertialized state blend on transitions (critically-damped decay)", () => {
     const locomotion = kit();
     locomotion.sample(0);
