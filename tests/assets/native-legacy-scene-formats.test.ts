@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { deflateRawSync, deflateSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LoadContext } from "../../packages/assets/src/LoadContext";
 import { FormatRegistry, createGLTFFormatAdapter } from "../../packages/assets/src/FormatRegistry";
 import { AMFLoader, KMZLoader, LDrawLoader, TDSLoader, VRMLLoader, parse3DS, parseAMF, parseKMZ, parseLDraw, parseVRML } from "../../packages/assets/src/loaders/LegacySceneLoaders";
@@ -147,6 +147,25 @@ describe("bounded legacy scene imports",()=>{
   const corrupt=Buffer.from(bytes);corrupt[45]^=1;await expect(parseKMZ(corrupt)).rejects.toThrow();
   const missingAlias=zip([["doc.kml",Buffer.from(kml)],["models/model.dae",Buffer.from(dae)]]);await expect(parseKMZ(missingAlias)).rejects.toThrow(/RESOURCE_MAP/);
   await expect(parseKMZ(zip([["doc.kml",Buffer.from(kml.replace("models/model.dae","https://evil.test/a.dae"))],["models/model.dae",Buffer.from(dae)] ]))).rejects.toThrow(/PATH/);
+ });
+ it("loads the same textured bounds with and without a KML wrapper (R187-568)",async()=>{
+  const model:[string,Buffer]=["models/model.dae",Buffer.from(dae)];
+  const wrapped=zip([["doc.kml",Buffer.from(kml)],model,["images/red.png",png()]],true);
+  const bare=zip([model,["models/original.png",png()]],true);
+  const fetch=vi.spyOn(globalThis,"fetch");
+  const loader=new KMZLoader();
+  try {
+   const first=await loader.load({url:dataUrl(wrapped),type:"kmz"},new LoadContext());
+   const second=await loader.load({url:dataUrl(bare),type:"kmz"},new LoadContext());
+   expect(first.meshes).toHaveLength(1);
+   expect(second.meshes[0]?.positions).toEqual(first.meshes[0]?.positions);
+   expect(first.images).toHaveLength(1);
+   expect(second.images.map(({uri,data})=>({uri,data}))).toEqual(first.images.map(({uri,data})=>({uri,data})));
+   expect(fetch.mock.calls.every(([input])=>String(input).startsWith("data:"))).toBe(true);
+   loader.dispose(first);
+   loader.dispose(second);
+   await expect(parseKMZ(zip([model,["models/other.dae",Buffer.from(dae)]]))).rejects.toThrow(/exactly one embedded Collada model/);
+  } finally {fetch.mockRestore();}
  });
  it("honors cancellation and supports explicit format registry leases",async()=>{
   const controller=new AbortController();controller.abort();

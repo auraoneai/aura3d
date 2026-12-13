@@ -507,12 +507,26 @@ function archivePath(base: string, raw: string): string {
   return parts.join("/");
 }
 
-export interface KMZImport { readonly kmlPath: string; readonly modelPath: string; readonly diagnostics: readonly string[]; readonly modelSource: string; readonly resources: ReadonlyMap<string, Uint8Array>; readonly aliases: ReadonlyMap<string, string> }
+export interface KMZImport {
+  /** Empty when the archive has a single Collada model and no KML document. */
+  readonly kmlPath: string;
+  readonly modelPath: string;
+  readonly diagnostics: readonly string[];
+  readonly modelSource: string;
+  readonly resources: ReadonlyMap<string, Uint8Array>;
+  readonly aliases: ReadonlyMap<string, string>;
+}
 /** A single KML Model is resolved strictly inside its verified KMZ package. */
 export async function parseKMZ(input: ArrayBuffer | Uint8Array, options: LegacySceneOptions = {}): Promise<KMZImport> {
   checkAbort(options.signal); const bound=limits(options), bytes=inputBytes(input,bound.maxFileBytes);
   const entries=await read3MFPackageEntries(bytes,{...options,maxArchiveBytes:Math.min(bound.maxFileBytes,options.maxArchiveBytes??bound.maxFileBytes),maxEntryBytes:Math.min(bound.maxFileBytes,options.maxEntryBytes??bound.maxFileBytes),maxExpandedBytes:Math.min(bound.maxDependencyBytes,options.maxExpandedBytes??bound.maxDependencyBytes),maxEntries:Math.min(options.maxEntries??2048,2048),maxCompressionRatio:Math.min(options.maxCompressionRatio??1000,1000)});
   const kmls=[...entries.keys()].filter((name)=>/\.kml$/i.test(name));
+  if(kmls.length===0){
+    const models=[...entries.keys()].filter((name)=>/\.dae$/i.test(name));
+    if(models.length!==1)throw new Error("KMZ_MODEL: expected exactly one embedded Collada model without a KML document");
+    const modelPath=models[0]!;
+    return {kmlPath:"",modelPath,modelSource:utf8(entries.get(modelPath)!),diagnostics:[],resources:entries,aliases:new Map()};
+  }
   if(kmls.length!==1)throw new Error("KMZ_DOCUMENT: expected exactly one KML document");
   const kmlPath=kmls[0]!, root=xml(utf8(entries.get(kmlPath)!),options);
   if(local(root)!=="kml")throw new Error("KMZ_DOCUMENT: expected kml root");

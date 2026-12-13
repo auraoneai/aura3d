@@ -154,7 +154,7 @@ export class AnimationMixer {
   private inertialTransition: { from: AnimationAction; to: AnimationAction; elapsed: number; halfLife: number } | undefined;
   private readonly options: AnimationMixerOptions;
   private readonly root: AnimationActionRoot | undefined;
-  private readonly actionCache = new Map<AnimationClip, Map<AnimationActionRoot | typeof SHARED_ROOT, AnimationAction>>();
+  private readonly actionCache = new Map<AnimationClip, Map<AnimationActionRoot | typeof SHARED_ROOT, Map<AnimationBlendMode, AnimationAction>>>();
   private readonly rootBindings = new Map<AnimationActionRoot, Map<string, RootBinding>>();
   /**
    * Seconds this mixer has advanced, scaled by `timeScale`. `action.startAt(time)` is measured
@@ -178,7 +178,7 @@ export class AnimationMixer {
 
   /**
    * Returns the action that plays `clip` on `root` (default: the mixer's root or target), creating
-   * and registering it on first use. The same clip and root always give the same action, so state
+   * and registering it on first use. The same clip, root and blend mode give the same action, so state
    * such as weight and loop mode persists. A clip name is looked up in `root.animations`.
    * The action starts stopped: call `play()`. A clip made with `makeClipAdditive` gets an
    * additive action unless `blendMode` says otherwise.
@@ -197,16 +197,22 @@ export class AnimationMixer {
     const resolved = this.resolveClip(clip, root);
     if (!resolved) throw new Error(`AnimationMixer.clipAction: no clip named "${String(clip)}" on the root's animations.`);
     const key = this.rootKey(root);
+    const mode = blendMode ?? (isClipAdditive(resolved) ? "additive" : "normal");
     let byRoot = this.actionCache.get(resolved);
-    const cached = byRoot?.get(key);
+    let byMode = byRoot?.get(key);
+    const cached = byMode?.get(mode);
     if (cached) return cached;
     const action = new AnimationAction(resolved);
-    action.blendMode = blendMode ?? (isClipAdditive(resolved) ? "additive" : "normal");
+    action.blendMode = mode;
     if (!byRoot) {
       byRoot = new Map();
       this.actionCache.set(resolved, byRoot);
     }
-    byRoot.set(key, action);
+    if (!byMode) {
+      byMode = new Map();
+      byRoot.set(key, byMode);
+    }
+    byMode.set(mode, action);
     this.actions.push(action);
     actionOwnership.set(action, { mixer: this, root: key === SHARED_ROOT ? undefined : root });
     this.warnedEmptyUpdate = false;
@@ -214,7 +220,7 @@ export class AnimationMixer {
   }
 
   /**
-   * The action `clipAction(clip, root)` would return, or `undefined` when it was never created.
+   * The action `clipAction(clip, root, blendMode)` would return, or `undefined` when it was never created.
    *
    * @example
    * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
@@ -224,9 +230,11 @@ export class AnimationMixer {
    * declare const armNode: { name: string };
    * mixer.existingAction(waveClip, armNode)?.stop();
    */
-  existingAction(clip: AnimationClip | string, root?: AnimationActionRoot): AnimationAction | undefined {
+  existingAction(clip: AnimationClip | string, root?: AnimationActionRoot, blendMode?: AnimationBlendMode): AnimationAction | undefined {
     const resolved = this.resolveClip(clip, root);
-    return resolved ? this.actionCache.get(resolved)?.get(this.rootKey(root)) : undefined;
+    if (!resolved) return undefined;
+    const mode = blendMode ?? (isClipAdditive(resolved) ? "additive" : "normal");
+    return this.actionCache.get(resolved)?.get(this.rootKey(root))?.get(mode);
   }
 
   /**
@@ -291,7 +299,9 @@ export class AnimationMixer {
     this.assertAlive();
     const byRoot = this.actionCache.get(clip);
     if (!byRoot) return;
-    for (const action of byRoot.values()) this.forgetAction(action);
+    for (const byMode of byRoot.values()) {
+      for (const action of byMode.values()) this.forgetAction(action);
+    }
     this.actionCache.delete(clip);
     this.releaseIdleRoots();
   }
@@ -311,9 +321,9 @@ export class AnimationMixer {
     this.assertAlive();
     const key = this.rootKey(root);
     for (const [clip, byRoot] of this.actionCache) {
-      const action = byRoot.get(key);
-      if (!action) continue;
-      this.forgetAction(action);
+      const byMode = byRoot.get(key);
+      if (!byMode) continue;
+      for (const action of byMode.values()) this.forgetAction(action);
       byRoot.delete(key);
       if (byRoot.size === 0) this.actionCache.delete(clip);
     }
@@ -328,7 +338,7 @@ export class AnimationMixer {
   }
 
   /**
-   * Stops and forgets the one action for `clip` on `root`.
+   * Stops and forgets the action for `clip` on `root` in the specified or default blend mode.
    *
    * @example
    * import { AnimationClip, AnimationMixer } from "@aura3d/engine/animation";
@@ -338,14 +348,17 @@ export class AnimationMixer {
    * declare const armNode: { name: string };
    * mixer.uncacheAction(waveClip, armNode);
    */
-  uncacheAction(clip: AnimationClip, root?: AnimationActionRoot): void {
+  uncacheAction(clip: AnimationClip, root?: AnimationActionRoot, blendMode?: AnimationBlendMode): void {
     this.assertAlive();
     const byRoot = this.actionCache.get(clip);
     const key = this.rootKey(root);
-    const action = byRoot?.get(key);
-    if (!byRoot || !action) return;
+    const byMode = byRoot?.get(key);
+    const mode = blendMode ?? (isClipAdditive(clip) ? "additive" : "normal");
+    const action = byMode?.get(mode);
+    if (!byRoot || !byMode || !action) return;
     this.forgetAction(action);
-    byRoot.delete(key);
+    byMode.delete(mode);
+    if (byMode.size === 0) byRoot.delete(key);
     if (byRoot.size === 0) this.actionCache.delete(clip);
     this.releaseIdleRoots();
   }

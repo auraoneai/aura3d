@@ -5,6 +5,7 @@ import { cloneAnimationValue, smoothKeyframeTangent, type AnimationValue, type K
 import { isClipAdditive, makeClipAdditive, type AdditiveReference } from "./pose/makeClipAdditive.js";
 import { flattenJSON } from "./clipHelpers.js";
 import { splitTimedBezier, type TrackInterpolant } from "./trackInterpolants.js";
+import { optimizeTrack } from "./trackEditing.js";
 
 export { isClipAdditive, makeClipAdditive, type AdditiveReference };
 
@@ -14,8 +15,11 @@ export function arraySlice<T>(array: ArrayLike<T>, from: number, to: number): T[
   return Array.prototype.slice.call(array, from, to) as T[];
 }
 
-export function convertArray<T>(array: ArrayLike<T> | readonly T[]): readonly T[] | ArrayLike<T> {
-  return Array.isArray(array) ? array : Array.from(array);
+export function convertArray<T, A extends ArrayLike<T>>(array: ArrayLike<T>, type: new (values: ArrayLike<T>) => A, forceClone?: boolean): A;
+export function convertArray<T>(array: ArrayLike<T>): readonly T[] | ArrayLike<T>;
+export function convertArray<T>(array: ArrayLike<T>, type?: new (values: ArrayLike<T>) => ArrayLike<T>, forceClone = false): ArrayLike<T> {
+  if (type === undefined || type === Array) return Array.isArray(array) && !forceClone ? array : Array.from(array);
+  return !forceClone && array.constructor === type ? array : new type(array);
 }
 
 export function isTypedArray(object: unknown): boolean {
@@ -44,8 +48,8 @@ export function sortedArray<T extends ArrayLike<number> | readonly number[]>(val
 
 /**
  * Frame-based subclip keeps keys inside `[startFrame, endFrame)`, drops tracks left
- * empty, and shifts every kept keyframe (and clip event) by `-startFrame/fps`
- * so the subclip starts at 0.
+ * empty, and re-bases all tracks and events to the earliest retained key.
+ * Events before that key are outside the resulting clip.
  */
 export function subclip(sourceClip: AnimationClip, name: string, startFrame: number, endFrame: number, fps = 30): AnimationClip {
   if (!(sourceClip instanceof AnimationClip)) {
@@ -59,28 +63,35 @@ export function subclip(sourceClip: AnimationClip, name: string, startFrame: num
   }
   const startTime = startFrame / fps;
   const endTime = endFrame / fps;
+  let origin = Infinity;
+  for (const track of sourceClip.tracks) {
+    const first = track.keyframes.find((key) => key.time >= startTime && key.time < endTime);
+    if (first) origin = Math.min(origin, first.time);
+  }
+  if (!Number.isFinite(origin)) origin = startTime;
   const tracks = sourceClip.tracks.flatMap((track) => {
     const keyframes = track.keyframes.flatMap((keyframe, index) => {
       if (keyframe.time < startTime || keyframe.time >= endTime) return [];
       return [{
         ...keyframe,
-        time: keyframe.time - startTime,
+        time: keyframe.time - origin,
         ...(index > 0 && track.keyframes[index - 1]!.interpolation === "smooth" ? { inTangent: smoothKeyframeTangent(track.keyframes, index, "in") } : {}),
         ...(keyframe.interpolation === "smooth" ? { outTangent: smoothKeyframeTangent(track.keyframes, index, "out") } : {})
       }];
     });
+    const interpolant: TrackInterpolant = ({ time, endings }) => track.sample(time + origin, endings);
     return keyframes.length === 0 ? [] : [new AnimationTrack({
       target: track.target,
       valueType: track.valueType,
       valueSize: track.valueSize,
       keyframes,
-      ...(track.interpolant !== undefined ? { interpolant: track.interpolant } : {})
+      ...(track.interpolant !== undefined ? { interpolant } : {})
     })];
   });
 
   const events: AnimationEventMarker[] = sourceClip.events
-    .filter((event) => event.time >= startTime && event.time < endTime)
-    .map((event) => ({ ...event, time: event.time - startTime }));
+    .filter((event) => event.time >= origin && event.time < endTime)
+    .map((event) => ({ ...event, time: event.time - origin }));
 
   const duration = Math.max(0, ...tracks.map((track) => track.duration), ...events.map((event) => event.time));
   return new AnimationClip({ name, duration, tracks, events });
@@ -173,32 +184,15 @@ export function trimClip(sourceClip: AnimationClip, start: number, end: number, 
   return new AnimationClip({ name, duration: end - start, tracks, events });
 }
 
-function valuesEqual(a: AnimationValue, b: AnimationValue): boolean {
-  return Array.isArray(a) && Array.isArray(b)
-    ? a.length === b.length && a.every((item, index) => item === b[index])
-    : a === b;
-}
-
 /**
- * Remove interior keyframes
- * whose value equals both neighbors are redundant under linear/step
- * interpolation. Curved tracks and authored tangents are always preserved:
- * removing even a constant-valued key can change neighboring curves. The first and
- * last keys are always kept. Returns a new clip.
+ * Removes redundant interior keys from linear/step tracks. Custom interpolants,
+ * curved tracks and authored tangents are preserved. Returns a new clip.
  */
 export function optimize(clip: AnimationClip): AnimationClip {
   if (!(clip instanceof AnimationClip)) {
     throw new Error("AnimationUtils.optimize: clip must be an AnimationClip.");
   }
-  const tracks = clip.tracks.map((track) => {
-    const keyframes = track.keyframes;
-    if (keyframes.length <= 2 || keyframes.some((key) => key.interpolation === "smooth" || key.interpolation === "cubicspline" || key.interpolation === "bezier" || key.inTangent !== undefined || key.outTangent !== undefined)) {
-      return track;
-    }
-    const kept = keyframes.filter((key, i) => i === 0 || i === keyframes.length - 1 ||
-      !valuesEqual(key.value, keyframes[i - 1]!.value) || !valuesEqual(key.value, keyframes[i + 1]!.value));
-    return new AnimationTrack({ target: track.target, valueType: track.valueType, valueSize: track.valueSize, keyframes: kept, ...(track.interpolant !== undefined ? { interpolant: track.interpolant } : {}) });
-  });
+  const tracks = clip.tracks.map((track) => optimizeTrack(track));
   return new AnimationClip({
     name: clip.name,
     duration: clip.duration,
