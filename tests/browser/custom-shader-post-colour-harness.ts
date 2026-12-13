@@ -67,6 +67,8 @@ async function render(spec: string): Promise<Capture> {
     scene: sceneFor(id)
   });
   await app.ready();
+  // Compare color after the built-in PBR shaders have completed compilation.
+  if (id.startsWith("pbr")) await app.precompile?.({ timeoutMs: 30_000 });
   for (let i = 0; i < 6; i += 1) app.step(1 / 60);
   const blob = (await app.capture?.({ type: "png-blob" })) as Blob;
   const bitmap = await createImageBitmap(blob);

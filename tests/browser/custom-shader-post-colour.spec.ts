@@ -42,7 +42,9 @@ test.describe("material.custom colour is identical with and without post effects
     for (const id of ["bloom", "grade", "vignette0", "fxaa", "bloom-grade"]) {
       expect(near(captures[id]!.centre, captures.baseline!.centre, 6), `${id} centre ${captures[id]!.centre} vs baseline ${captures.baseline!.centre}`).toBe(true);
     }
-    // Built-in lit materials already match with a no-op bloom; the fix must not move them.
+    expect(captures["pbr-baseline"]!.drawCalls).toBeGreaterThan(0);
+    expect(captures["pbr-bloom"]!.drawCalls).toBeGreaterThan(0);
+    expect(captures["pbr-bloom"]!.postprocessEnabled).toBe(true);
     expect(near(captures["pbr-bloom"]!.centre, captures["pbr-baseline"]!.centre, 6), `pbr bloom ${captures["pbr-bloom"]!.centre} vs ${captures["pbr-baseline"]!.centre}`).toBe(true);
   });
 });
