@@ -101,6 +101,10 @@ Authored PBR primitives multiply `roughness` by the green channel of
 An omitted map leaves its scalar unchanged. `texTransforms.metallicRoughness`
 sets the shared UV transform for both channels of the packed texture.
 
+Imported glTF normal and clearcoat normal maps use their authored minification,
+magnification, and wrap modes. The loader requests anisotropy for trilinear
+samplers with linear magnification.
+
 For sampled, CPU-backed 2D RGBA8 textures, the native WebGPU source path can
 generate missing mip levels when mip generation is enabled. Supplied levels
 and explicit overrides take precedence. sRGB color is filtered in linear

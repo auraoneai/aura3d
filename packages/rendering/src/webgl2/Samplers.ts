@@ -269,7 +269,8 @@ export class WebGL2SamplerRegistry {
       );
       this.host.counters.samplerParameterUploadCount += 2;
     }
-    if (sampler.maxAnisotropy > 1 && this.host.anisotropicFilteringExtension) {
+    if (effectiveMin === "linear-mipmap-linear" && effectiveMag === "linear" &&
+        sampler.maxAnisotropy > 1 && this.host.anisotropicFilteringExtension) {
       this.host.gl.samplerParameterf(
         handle,
         this.host.anisotropicFilteringExtension.TEXTURE_MAX_ANISOTROPY_EXT,

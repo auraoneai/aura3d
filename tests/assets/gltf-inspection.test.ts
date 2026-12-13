@@ -302,7 +302,7 @@ describe("glTF asset inspection", () => {
     }
   });
 
-  it("preserves glossy clearcoat roughness and authored normal strength while smoothing nearest normal-map samplers", async () => {
+  it("preserves glossy clearcoat roughness and the authored normal strength and filters", async () => {
     const asset = await new GLTFLoader().load(
       { url: createGlossyClearcoatNormalGltfUrl(), type: "gltf" },
       new LoadContext()
@@ -323,8 +323,9 @@ describe("glTF asset inspection", () => {
       expect(material?.getParameter("u_clearcoatRoughnessFactor")).toBe(0);
       expect(normalTexture).toMatchObject({
         sampler: {
-          minFilter: "linear-mipmap-linear",
-          magFilter: "linear",
+          minFilter: "nearest-mipmap-linear",
+          magFilter: "nearest",
+          maxAnisotropy: 1,
           addressU: "repeat",
           addressV: "repeat"
         }

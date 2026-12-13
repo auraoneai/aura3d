@@ -2249,7 +2249,7 @@ async function createMaterial(
         ? createTextureBinding(asset, material.baseColorTexture, "srgb", getTexture, "u_baseColorTexture")
         : Promise.resolve(undefined),
       material.normalTexture
-        ? createTextureBinding(asset, material.normalTexture, "linear", getTexture, "u_normalTexture", createNormalSampler(asset, material))
+        ? createTextureBinding(asset, material.normalTexture, "linear", getTexture, "u_normalTexture")
         : Promise.resolve(undefined),
       material.metallicRoughnessTexture
         ? createTextureBinding(asset, material.metallicRoughnessTexture, "linear", getTexture, "u_metallicRoughnessTexture")
@@ -2270,7 +2270,7 @@ async function createMaterial(
         ? createTextureBinding(asset, material.clearcoat.texture, "linear", getTexture, "u_clearcoatTexture")
         : Promise.resolve(undefined),
       material.clearcoat?.normalTexture
-        ? createTextureBinding(asset, material.clearcoat.normalTexture, "linear", getTexture, "u_clearcoatNormalTexture", createNormalSamplerForInfo(asset, material.clearcoat.normalTexture))
+        ? createTextureBinding(asset, material.clearcoat.normalTexture, "linear", getTexture, "u_clearcoatNormalTexture")
         : Promise.resolve(undefined),
       material.sheen?.colorTexture
         ? createTextureBinding(asset, material.sheen.colorTexture, "srgb", getTexture, "u_sheenColorTexture")
@@ -2413,7 +2413,7 @@ async function createMaterial(
       baseColorSampler: createSampler(material.baseColorTexture ? asset.textures[material.baseColorTexture.texture] : undefined),
       baseColorTextureTransform: material.baseColorTexture?.transform,
       normalTexture,
-      normalSampler: createNormalSampler(asset, material),
+      normalSampler: createSamplerForInfo(asset, material.normalTexture),
       normalTextureTransform: material.normalTexture?.transform,
       normalScale: renderNormalScale(asset, material),
       metallicRoughnessTexture,
@@ -2638,36 +2638,9 @@ function renderNormalScale(asset: GLTFAsset, material: GLTFMaterialAsset): numbe
   return renderNormalMapScale(asset, material.normalTexture);
 }
 
-function createNormalSampler(asset: GLTFAsset, material: GLTFMaterialAsset): Sampler {
-  const texture = material.normalTexture ? asset.textures[material.normalTexture.texture] : undefined;
-  return createNormalMapSampler(texture);
-}
-
-function createNormalSamplerForInfo(asset: GLTFAsset, info: GLTFResolvedTextureInfo | undefined): Sampler {
-  const texture = info ? asset.textures[info.texture] : undefined;
-  return createNormalMapSampler(texture);
-}
-
 function renderNormalMapScale(asset: GLTFAsset, info: (GLTFResolvedTextureInfo & { readonly scale: number }) | undefined): number | undefined {
   if (!info) return undefined;
   return info.scale;
-}
-
-function createNormalMapSampler(texture: GLTFTextureAsset | undefined): Sampler {
-  const sampler = createSampler(texture);
-  if (!usesNearestSampler(texture)) return sampler;
-  return new Sampler({
-    minFilter: "linear-mipmap-linear",
-    magFilter: "linear",
-    addressU: sampler.addressU,
-    addressV: sampler.addressV,
-    maxAnisotropy: sampler.maxAnisotropy
-  });
-}
-
-function usesNearestSampler(texture: GLTFTextureAsset | undefined): boolean {
-  const sampler = createSampler(texture);
-  return sampler.magFilter === "nearest" || sampler.minFilter.startsWith("nearest");
 }
 
 function pbrExtensionScalarOptions(material: GLTFMaterialAsset, qr?: GLTFTransmissionQrContext): {
@@ -2769,7 +2742,7 @@ async function pbrExtensionTextureOptions(
     } : {}),
     ...(clearcoatNormalTexture ? {
       clearcoatNormalTexture: await getTexture(clearcoatNormalTexture, "linear", "normal"),
-      clearcoatNormalSampler: createNormalSamplerForInfo(asset, clearcoatNormalTexture),
+      clearcoatNormalSampler: createSamplerForInfo(asset, clearcoatNormalTexture),
       clearcoatNormalTextureTransform: clearcoatNormalTexture.transform,
       clearcoatNormalScale: renderNormalMapScale(asset, clearcoatNormalTexture)
     } : {}),
@@ -3084,7 +3057,7 @@ function createSampler(texture: GLTFTextureAsset | undefined): Sampler {
         magFilter: descriptor.magFilter,
         addressU: descriptor.addressU,
         addressV: descriptor.addressV,
-        maxAnisotropy: 8
+        maxAnisotropy: descriptor.minFilter === "linear-mipmap-linear" && descriptor.magFilter === "linear" ? 8 : 1
       }
     : {
         minFilter: "linear-mipmap-linear",
@@ -3096,8 +3069,8 @@ function createSampler(texture: GLTFTextureAsset | undefined): Sampler {
   return new Sampler(samplerDescriptor);
 }
 
-function createSamplerForInfo(asset: GLTFAsset, info: GLTFResolvedTextureInfo): Sampler {
-  return createSampler(asset.textures[info.texture]);
+function createSamplerForInfo(asset: GLTFAsset, info: GLTFResolvedTextureInfo | undefined): Sampler {
+  return createSampler(info ? asset.textures[info.texture] : undefined);
 }
 
 function createFallbackTexture(label: string, colorSpace: GLTFTextureColorSpace, fallback: GLTFTextureFallback = "factor"): Texture {
