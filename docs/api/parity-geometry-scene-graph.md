@@ -847,6 +847,10 @@ The flat shape is 3 by 4 units with the hole cut out. An extrusion adds a bevel 
 makes the solid slightly larger than the outline (0.1 on each side); `bevelEnabled: false` keeps the
 exact outline.
 
+To sweep the outline along a 3D curve, provide either `params.path` or `params.extrudePath`.
+`params.steps` controls sampling along the sweep, and `params.curveSegments` controls sampling
+along curves in the outline. The outline defaults to 12 segments per curve.
+
 How sub-paths are sorted:
 
 - Direction decides. A sub-path drawn clockwise (with y up) is an outline and one drawn
@@ -890,4 +894,3 @@ const z = CubicBezier(0.5, 0, 0, 8, 8);     // 4: start, two controls, end
   to self-intersecting or overlapping sub-paths, which three.js's SVG loader handles separately.
 - The triangulator behind `primitives.shape` stops with an error on very complex input (more than
   4096 holes, or beyond its work budget) instead of returning a partial result.
-

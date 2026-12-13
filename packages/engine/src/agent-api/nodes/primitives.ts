@@ -1,6 +1,6 @@
 // PRD-15 Phase 3 carve-out (CONTRACTS.md §3.2) — verbatim move from agent-api/index.ts; 0 changed logic lines.
 
-import type { AuraPrimitiveOptions, AuraPrimitiveNode } from "./types.js";
+import type { AuraPrimitiveOptions, AuraPrimitiveNode, AuraPrimitiveParams } from "./types.js";
 import { AuraNodeBuilder } from "./builder.js";
 import { AuraRuntimeError } from "../../contracts/runtimeError.js";
 import { ignoredOptionsNote, materialIgnoredOptions } from "./optionDiagnostics.js";
@@ -69,6 +69,15 @@ export interface PrimitiveOptionGuard {
   readonly options: unknown;
 }
 
+function canonicalExtrusionParams(params: AuraPrimitiveParams | undefined): AuraPrimitiveParams | undefined {
+  if (params?.path == null) return params;
+  if (params.extrudePath != null) {
+    throw new AuraRuntimeError("invalid-primitive-params", "primitives.extrude: pass either params.path or params.extrudePath.");
+  }
+  const { path, ...rest } = params;
+  return { ...rest, extrudePath: path };
+}
+
 export function primitive(primitiveName: AuraPrimitiveNode["primitive"], options: AuraPrimitiveOptions = {}, guard?: PrimitiveOptionGuard): AuraNodeBuilder<AuraPrimitiveNode> {
   assertValidPivot(options.pivot);
   const pivot = options.pivot === undefined ? undefined : [...options.pivot] as [number, number, number];
@@ -113,7 +122,7 @@ export function primitive(primitiveName: AuraPrimitiveNode["primitive"], options
     geometry: options.geometry,
     // threejs-parity SG-03 (L2): per-kind generator params (radius, segments,
     // theta/phi ranges, path/points/shape, bevel, p/q, detail, variant...).
-    params: options.params,
+    params: primitiveName === "extrude" ? canonicalExtrusionParams(options.params) : options.params,
     text3D: options.text3D,
     lod: options.lod
   });
@@ -336,6 +345,7 @@ export const primitives = {
    * A flat outline pushed out along +Z into a solid. `params.shape` is required (a list of `[x, y]` points or a
    * shape object) and `params.depth` is the thickness (default 1). Edges are bevelled by default, which grows the
    * outline by 0.1 and the depth by 0.2 on each side; pass `bevelEnabled: false` for exact dimensions.
+   * Use `params.path` or `params.extrudePath` to sweep a profile along a curve, and `params.curveSegments` to sample a curved outline.
    *
    * @example
    * ```ts

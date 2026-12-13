@@ -124,4 +124,38 @@ describe("linear extrusion through typed scenes", () => {
     expect(swept.bounds.min[2]).toBeCloseTo(0);
     expect(swept.bounds.max[2]).toBeCloseTo(3);
   });
+
+  it("produces the same curved mesh and material groups for both path aliases", () => {
+    const path = { getPoint: (t: number) => ({ x: 4 * t * t, y: 0, z: 12 * t }) };
+    const outline = { extractPoints: (segments: number) => {
+      const points = Array.from({ length: segments }, (_, i) => {
+        const angle = i * 2 * Math.PI / segments;
+        return [Math.cos(angle), Math.sin(angle)];
+      });
+      return { shape: points };
+    } };
+    const base = { shape: outline, steps: 8, bevelEnabled: false, curveSegments: 16 };
+    const byPath = scenePrimitive({ ...base, path });
+    expect(byPath.params).toEqual({ ...base, extrudePath: path });
+    const original = sceneMesh({ ...base, extrudePath: path });
+    expect(sceneMesh({ ...base, path })).toEqual(original);
+    expect(original.groups?.map(group => group.materialIndex)).toEqual([0, 1]);
+    expect(original.positions.length).toBeGreaterThan(sceneMesh({ ...base, curveSegments: 8, path }).positions.length);
+    expect(original.bounds.max[2]).toBeGreaterThan(11);
+
+    // Older snapshots and low-level callers can still carry the authored spelling.
+    const snapshot = { ...byPath, params: { ...base, path } };
+    expect(qrPrimitiveMeshFor(snapshot, { core: true, primitiveSegments: "full" })).toEqual(original);
+    const geometry = createProductionPrimitiveGeometry(snapshot);
+    try {
+      expect(geometry.bounds).toEqual(original.bounds);
+      expect(geometry.groups).toEqual(original.groups);
+      expect(geometry.vertexBuffer.getAttribute(10, "uv")).toEqual(Array.from(original.uvs!.slice(20, 22)));
+    } finally {
+      geometry.dispose();
+    }
+    expect(() => scenePrimitive({ ...base, path, extrudePath: path })).toThrow(/either.*path.*extrudePath/);
+    expect(() => createProductionPrimitiveGeometry({ ...snapshot, params: { ...base, path, extrudePath: path } }))
+      .toThrow(/either.*path.*extrudePath/);
+  });
 });

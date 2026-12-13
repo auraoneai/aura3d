@@ -63,6 +63,7 @@ export interface AuraParityPrimitiveParams extends AuraPrimitiveTessellation {
   readonly extrudePath?: unknown;
   readonly points?: readonly (readonly number[])[];
   readonly shape?: unknown;
+  readonly curveSegments?: number;
   readonly extrusionMode?: "linear";
   readonly depth?: number;
   readonly steps?: number;
@@ -391,11 +392,12 @@ export function createPrimitiveGeometry(
         throw new Error('createPrimitiveGeometry: "extrude" requires params.shape');
       }
       const linear = params.extrusionMode === "linear";
-      if (linear && params.path != null) {
-        throw new RangeError("Linear extrusion does not support path sweeps or bevel settings.");
+      if (params.path != null && params.extrudePath != null) {
+        throw new RangeError("Extrusion accepts either path or extrudePath.");
       }
       return parityMeshToGeometry(extrudeParityMesh({
         shape: params.shape,
+        curveSegments: params.curveSegments,
         extrusionMode: params.extrusionMode,
         steps: linear ? params.steps : Math.max(1, Math.floor(params.steps ?? 1)),
         depth: params?.depth ?? 1,
@@ -404,7 +406,7 @@ export function createPrimitiveGeometry(
         bevelSize: params?.bevelSize,
         bevelOffset: params?.bevelOffset,
         bevelSegments: linear ? params.bevelSegments : Math.max(0, Math.floor(params.bevelSegments ?? 3)),
-        extrudePath: params?.extrudePath
+        extrudePath: params.extrudePath ?? params.path
       }));
     }
     case "shape": {

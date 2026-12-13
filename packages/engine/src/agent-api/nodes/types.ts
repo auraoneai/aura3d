@@ -685,12 +685,14 @@ export interface AuraPrimitiveParams {
   readonly variant?: "tetrahedron" | "octahedron" | "icosahedron" | "dodecahedron";
   /** tube/extrude path — a frozen `Curve` (M/Curves.ts) or an explicit point list. */
   readonly path?: unknown;
-  /** extrude path override (three's `extrudePath`). */
+  /** Alternate spelling for an extrusion path (three's `extrudePath`); specify only one. */
   readonly extrudePath?: unknown;
   /** lathe profile / shape outline points. */
   readonly points?: readonly AuraVec3[];
   /** `shape` kind outline — a frozen `Shape` (L3) or point list. */
   readonly shape?: unknown;
+  /** Segments per curve when sampling an extruded outline. Defaults to 12. */
+  readonly curveSegments?: number;
   /** Straight extrusion without bevel settings or a path sweep; `bevelEnabled: false` is allowed. Omit for existing behavior. */
   readonly extrusionMode?: "linear";
   readonly depth?: number;
