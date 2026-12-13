@@ -698,6 +698,40 @@ describe("asset dependency graph and ownership", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it("round-trips shader stages as UTF-8 and never publishes an aborted body (589)", async () => {
+    const shaders = new Map([
+      ["glsl", "// café\r\nvoid main() {}\r\n"], ["wgsl", "// 雪\nfn shade() {}\n"],
+      ["vert", "// 🌅\nvoid main() { gl_Position = vec4(0.); }\n"],
+      ["frag", "// α\nvoid main() { gl_FragColor = vec4(1.); }\n"]
+    ]);
+    const abort = new AbortController();
+    let onRequest!: () => void;
+    const requested = new Promise<void>(resolve => { onRequest = resolve; });
+    vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
+      const suffix = String(input).split(".").at(-1)!;
+      if (!String(input).endsWith("abort.wgsl")) return Promise.resolve(new Response(shaders.get(suffix)));
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
+        onRequest();
+      });
+    });
+    try {
+      const manager = new AssetManager();
+      manager.register(new ShaderLoader());
+      for (const [suffix, source] of shaders) {
+        const url = `https://assets.example.test/exact.${suffix}`;
+        const shader = await manager.load(url);
+        expect(shader.value).toEqual({ url, source });
+        await shader.release();
+      }
+      const pending = manager.load("https://assets.example.test/abort.wgsl", { signal: abort.signal });
+      await requested;
+      abort.abort(new Error("aborted shader body"));
+      await expect(pending).rejects.toThrow(/abort/i);
+      expect(manager.cache.snapshot().totalEntries).toBe(0);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("releases every dependency after a parent disposer fails and rejects repeated release", async () => {
     const disposed: string[] = [];
     const manager = new AssetManager();

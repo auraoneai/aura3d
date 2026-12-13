@@ -4,6 +4,7 @@ import { OrthographicCamera, PerspectiveCamera } from "@aura3d/scene";
 import { Geometry } from "../../../packages/rendering/src/Geometry";
 import { Renderer } from "../../../packages/rendering/src/Renderer";
 import { UnlitMaterial } from "../../../packages/rendering/src/UnlitMaterial";
+import { multiplyMat4 } from "../../../packages/scene/src/MathTypes";
 
 const leftTile = { fullWidth: 800, fullHeight: 400, x: 0, y: 0, width: 400, height: 400 };
 const rightTile = { ...leftTile, x: 400 };
@@ -28,6 +29,31 @@ function expectIdentityProduct(matrix: ArrayLike<number>, inverse: ArrayLike<num
 }
 
 describe("perspective full-image tile aspect", () => {
+  it("round-trips 100 points after resize and matches adjacent tile boundary rays (634)", () => {
+    const left = new PerspectiveCamera({ near: 0.2, far: 80, viewOffset: leftTile });
+    const right = new PerspectiveCamera({ near: 0.2, far: 80, viewOffset: rightTile });
+    for (const camera of [left, right]) {
+      camera.transform.setPosition(1, -2, 3);
+      camera.resize(400, 400);
+      camera.updateCameraMatrices();
+    }
+    const inverse = (camera: PerspectiveCamera) => multiplyMat4(camera.transform.worldMatrix, camera.projectionMatrixInverse);
+    const leftInverse = inverse(left), rightInverse = inverse(right);
+    for (let i = 0; i < 100; i++) {
+      const point = [-2 + (i % 10) * 0.2, -3 + Math.floor(i / 10) * 0.2, 2 - i / 4] as const;
+      const restored = project(leftInverse, ...project(left.viewProjectionMatrix, ...point));
+      expect(Math.hypot(...restored.map((value, axis) => value - point[axis]!))).toBeLessThan(1e-4);
+    }
+    const ray = (matrix: ArrayLike<number>, x: number, y: number) => {
+      const [wx, wy, wz] = project(matrix, x, y, 0.5);
+      return new Vector3(wx - 1, wy + 2, wz - 3).normalize();
+    };
+    for (const y of [-1, -0.5, 0, 0.5, 1]) {
+      const a = ray(leftInverse, 1, y), b = ray(rightInverse, -1, y);
+      expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(1e-5);
+    }
+  });
+
   it("uses the full image at construction and keeps the separately authored aspect", () => {
     const camera = new PerspectiveCamera({ fovYRadians: Math.PI / 2, aspect: 0.75, near: 1, far: 20, viewOffset: leftTile });
     expect(camera.aspect).toBe(0.75);
