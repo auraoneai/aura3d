@@ -63,6 +63,7 @@ export interface ProductionRadianceHDR {
   readonly rgbe: Uint8Array;
   readonly header: string;
   readonly format: "32-bit_rle_rgbe";
+  readonly exposure: number;
 }
 
 export interface ProductionPbrHdrPipeline {
@@ -122,31 +123,38 @@ const CUBE_TEXTURE_FACES: readonly TextureCubeFace[] = ["px", "nx", "py", "ny", 
 
 export function parseProductionRadianceHDR(buffer: ArrayBuffer | Uint8Array): ProductionRadianceHDR {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  const headerProbe = new TextDecoder("ascii").decode(bytes.slice(0, Math.min(bytes.length, 4096)));
-  const resolutionMatch = /(^|\n)-Y\s+(\d+)\s+\+X\s+(\d+)\s*\n/.exec(headerProbe);
+  const headerProbe = new TextDecoder("ascii").decode(bytes.subarray(0, 65536));
+  const resolutionMatch = /(?:^|\n)\r?\n([+-])Y[ \t]+(\d+)[ \t]+([+-])X[ \t]+(\d+)[ \t]*\r?\n/.exec(headerProbe);
   if (!/^#\?RADIANCE/m.test(headerProbe) && !/^#\?RGBE/m.test(headerProbe)) {
     throw new Error("Production HDR parser requires a Radiance/RGBE header.");
   }
-  if (!/FORMAT=32-bit_rle_rgbe/.test(headerProbe)) {
-    throw new Error("Production HDR parser requires FORMAT=32-bit_rle_rgbe.");
-  }
-  if (!resolutionMatch || resolutionMatch.index === undefined) {
-    throw new Error("Production HDR parser could not find -Y +X resolution.");
+  if (!resolutionMatch) {
+    throw new Error("Production HDR parser could not find Y/X resolution in the header.");
   }
   const height = Number(resolutionMatch[2]);
-  const width = Number(resolutionMatch[3]);
+  const width = Number(resolutionMatch[4]);
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width <= 0 || height <= 0 ||
       width * height > 16_777_216) {
     throw new Error("Production HDR parser found invalid or over-limit dimensions.");
   }
   const dataOffset = resolutionMatch.index + resolutionMatch[0].length;
-  const rgbe = decodeRadianceRle(bytes.subarray(dataOffset), width, height);
+  const header = headerProbe.slice(0, dataOffset);
+  if (!/^FORMAT=32-bit_rle_rgbe\r?$/m.test(header)) {
+    throw new Error("Production HDR parser requires FORMAT=32-bit_rle_rgbe.");
+  }
+  let exposure = 1;
+  for (const match of header.matchAll(/^EXPOSURE\s*=\s*(\S+)[ \t]*\r?$/gm)) {
+    const value = Number(match[1]);
+    if (Number.isFinite(value) && value > 0) exposure = value;
+  }
+  const rgbe = decodeRadianceRle(bytes.subarray(dataOffset), width, height, resolutionMatch[3] === "-", resolutionMatch[1] === "+");
   return {
     width,
     height,
     rgbe,
-    header: headerProbe.slice(0, dataOffset),
-    format: "32-bit_rle_rgbe"
+    header,
+    format: "32-bit_rle_rgbe",
+    exposure
   };
 }
 
@@ -158,7 +166,8 @@ export function createProductionPbrHdrPipelineFromRadiance(
   const rgbeSource: RgbeEnvironmentMapSource = {
     width: radiance.width,
     height: radiance.height,
-    data: radiance.rgbe
+    data: radiance.rgbe,
+    exposure: radiance.exposure
   };
   const linear = decodeRgbeEnvironmentMap(rgbeSource);
   return {
@@ -498,8 +507,16 @@ function environmentToneMappingOperator(operator: ProductionToneMappingOperator)
   return operator === "linear" ? "linear" : "reinhard";
 }
 
-function decodeRadianceRle(data: Uint8Array, width: number, height: number): Uint8Array {
+function decodeRadianceRle(data: Uint8Array, width: number, height: number, flipX: boolean, flipY: boolean): Uint8Array {
   const output = new Uint8Array(width * height * 4);
+  const write = (scanline: Uint8Array, y: number): void => {
+    const row = (flipY ? height - 1 - y : y) * width * 4;
+    if (!flipX) output.set(scanline, row);
+    else for (let x = 0; x < width; x++) {
+      const start = (width - 1 - x) * 4;
+      output.set(scanline.subarray(start, start + 4), row + x * 4);
+    }
+  };
   let offset = 0;
   for (let y = 0; y < height; y += 1) {
     if (offset + 4 > data.length) {
@@ -554,13 +571,13 @@ function decodeRadianceRle(data: Uint8Array, width: number, height: number): Uin
           }
         }
       }
-      output.set(scanline, y * width * 4);
+      write(scanline, y);
     } else {
       const byteLength = width * 4;
       if (offset + byteLength > data.length) {
         throw new Error(`Production HDR scanline ${y} is truncated.`);
       }
-      output.set(data.subarray(offset, offset + byteLength), y * byteLength);
+      write(data.subarray(offset, offset + byteLength), y);
       offset += byteLength;
     }
   }

@@ -3052,7 +3052,14 @@ export interface AuraTextureCompressedOptions { readonly mipmaps: readonly { rea
 export interface AuraTextureDepthOptions { readonly width: number; readonly height: number; }
 export interface AuraTextureCubeOptions { readonly faces: readonly unknown[]; readonly colorSpace?: AuraTextureColorSpace; }
 export interface AuraTextureDataArrayOptions extends Omit<AuraTextureDataOptions, "width" | "height" | "data"> { readonly width: number; readonly height: number; readonly depth: number; readonly data: Uint8Array | Float32Array | Uint16Array | Uint32Array | Int8Array | Int16Array | Int32Array; }
-export interface AuraTextureLoadOptions { readonly colorSpace?: AuraTextureColorSpace; readonly flipY?: boolean; readonly anisotropy?: number; readonly app?: AuraApp; }
+export interface AuraTextureLoadOptions {
+  readonly colorSpace?: AuraTextureColorSpace;
+  readonly flipY?: boolean;
+  readonly anisotropy?: number;
+  readonly app?: AuraApp;
+  /** Radiance HDR storage precision; defaults to half. */
+  readonly hdrPrecision?: "half" | "float";
+}
 
 // ── SH-02 custom material (L1) ─────────────────────────────────────────────
 

@@ -23,6 +23,7 @@ export interface RgbeEnvironmentMapSource {
   readonly width: number;
   readonly height: number;
   readonly data: Uint8Array | Uint8ClampedArray;
+  readonly exposure?: number;
 }
 
 export interface LinearHdrEnvironmentMapSource {
@@ -125,7 +126,7 @@ export function decodeRgbeEnvironmentMap(source: RgbeEnvironmentMapSource): Line
       data[outputOffset + 3] = 1;
       continue;
     }
-    const scale = Math.pow(2, exponent - 128) / 256;
+    const scale = Math.pow(2, exponent - 128) / 256 * (source.exposure ?? 1);
     data[outputOffset] = (source.data[sourceOffset] ?? 0) * scale;
     data[outputOffset + 1] = (source.data[sourceOffset + 1] ?? 0) * scale;
     data[outputOffset + 2] = (source.data[sourceOffset + 2] ?? 0) * scale;

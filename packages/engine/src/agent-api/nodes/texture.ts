@@ -1130,23 +1130,24 @@ export const texture = /* @__PURE__ */ lazyNamespace(() => ({
       // AD-03/ST-07: EXR URLs decode through the real OpenEXR pipeline and
       // land as data textures — three's `EXRLoader` output shape (linear
       // HDR, flipY false, no mips).
-      // Radiance `.hdr` URLs decode to a linear half-float data texture, three's `HDRLoader` output shape.
+      // Radiance defaults to three's half-float output; full-float sampling is nearest unless the caller supplies a sampler.
       if (/\.hdr(?:[?#].*)?$/i.test(url)) {
         const decoded = await awaitOwnedTextureWork(loadHdrTextureData(url, signal, (event) => progress({
           url, item: url, loaded: event.loaded, total: event.total ?? event.loaded
-        })), signal);
+        }), undefined, options.hdrPrecision), signal);
         ensureTextureOwnerActive(signal);
+        const half = decoded.data instanceof Uint16Array;
         const handle = new TextureHandle(new Texture({
           width: decoded.width,
           height: decoded.height,
           data: decoded.data,
-          format: "rgba16f",
+          format: half ? "rgba16f" : "rgba32f",
           dynamic: false,
           colorSpace: options.colorSpace ?? "linear",
           flipY: false,
           generateMipmaps: false,
           label: `texture.load:${redactAssetUrl(url)}`
-        }), { anisotropy: options.anisotropy ?? 1, minFilter: "linear", magFilter: "linear" });
+        }), { anisotropy: options.anisotropy ?? 1, minFilter: half ? "linear" : "nearest", magFilter: half ? "linear" : "nearest" });
         if (signal?.aborted) {
           handle.dispose();
           throw textureOwnerClosed();

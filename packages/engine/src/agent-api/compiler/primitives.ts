@@ -692,7 +692,7 @@ export async function decodeProductionEnvironmentImage(buffer: ArrayBuffer, form
     return { width: image.width, height: image.height, data };
   }
   const radiance = parseProductionRadianceHDR(buffer);
-  return decodeRgbeEnvironmentMap({ width: radiance.width, height: radiance.height, data: radiance.rgbe });
+  return decodeRgbeEnvironmentMap({ width: radiance.width, height: radiance.height, data: radiance.rgbe, exposure: radiance.exposure });
 }
 
 async function loadProductionEnvironmentBytes(source: ProductionEnvironmentAsset, options: ProductionEnvironmentRequestOptions): Promise<ArrayBuffer> {

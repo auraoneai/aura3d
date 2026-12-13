@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test } from "vitest";
 import { createAuraApp, defineAuraAssets, environments, scene, texture, type AuraEnvironmentNode } from "../../../packages/engine/src";
 import { auraTextureRefTexture } from "../../../packages/engine/src/agent-api/nodes/texture";
 import { decodeHdrTextureData, hdrFloatToHalf } from "../../../packages/engine/src/agent-api/loadHdrTexture";
+import { decodeRadianceHDR } from "../../../packages/assets/src/loaders/HDRLoader";
+import { decodeProductionEnvironmentImage } from "../../../packages/engine/src/agent-api/compiler/primitives";
 
 /** IEEE 754 binary16 to a number, written independently of the encoder under test. */
 function halfToFloat(half: number): number {
@@ -21,8 +23,8 @@ function rgbe(r: number, g: number, b: number): [number, number, number, number]
 }
 
 /** A flat (not run-length encoded) Radiance file. Rows are given top row first, as the file stores them. */
-function radianceFile(width: number, rows: readonly (readonly [number, number, number])[][]): Uint8Array {
-  const header = new TextEncoder().encode(`#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y ${rows.length} +X ${width}\n`);
+function radianceFile(width: number, rows: readonly (readonly [number, number, number])[][], axes = ["-Y", "+X"], exposure?: number): Uint8Array {
+  const header = new TextEncoder().encode(`#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n${exposure === undefined ? "" : `EXPOSURE=${exposure}\n`}\n${axes[0]} ${rows.length} ${axes[1]} ${width}\n`);
   const pixels = new Uint8Array(width * rows.length * 4);
   rows.flat().forEach((pixel, index) => pixels.set(rgbe(pixel[0], pixel[1], pixel[2]), index * 4));
   const file = new Uint8Array(header.length + pixels.length);
@@ -108,6 +110,28 @@ describe("texture.load of a .hdr URL", () => {
     await expect(texture.load("/hdri/missing.hdr")).rejects.toThrow();
     serve(new TextEncoder().encode("<!doctype html>"));
     await expect(texture.load("/hdri/spa-fallback.hdr")).rejects.toThrow(/Radiance|RGBE/);
+  });
+
+  test.each([["-Y", "+X"], ["-Y", "-X"], ["+Y", "+X"], ["+Y", "-X"]])("R187-597 shares exposure and orientation for %s %s", async (y, x) => {
+    const top = x === "+X" ? TOP_ROW : [...TOP_ROW].reverse();
+    const bottom = x === "+X" ? BOTTOM_ROW : [...BOTTOM_ROW].reverse();
+    const bytes = radianceFile(2, y === "-Y" ? [top, bottom] : [bottom, top], [y, x], 1.5);
+    serve(bytes);
+    const hdr = await decodeProductionEnvironmentImage(Uint8Array.from(bytes).buffer, "hdr");
+    const topDown = [1.5, .75, .375, 1, 6, 3, 1.5, 1, 0, 0, 0, 1, .1875, .1875, .1875, 1];
+    expect([...hdr.data]).toEqual(topDown);
+    expect([...decodeRadianceHDR(bytes).data]).toEqual(topDown.filter((_, i) => i % 4 !== 3));
+    const bottomUp = [...topDown.slice(8), ...topDown.slice(0, 8)];
+    for (const hdrPrecision of ["half", "float"] as const) {
+      const textureRef = await texture.load("/hdri/oriented.hdr", { hdrPrecision });
+      try {
+        const backing = auraTextureRefTexture(textureRef)!;
+        expect(backing.format).toBe(hdrPrecision === "half" ? "rgba16f" : "rgba32f");
+        expect(Array.from(backing.data as Uint16Array | Float32Array, hdrPrecision === "half" ? halfToFloat : n => n)).toEqual(bottomUp);
+      } finally {
+        textureRef.dispose();
+      }
+    }
   });
 });
 
