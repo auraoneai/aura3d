@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { AnimationClip, QuaternionKeyframeTrack, Skeleton, VectorKeyframeTrack, poseSkeletonFromClip, retargetClip } from "@aura3d/animation";
+import type { RenderItem } from "@aura3d/rendering";
+import { lineNodeHandler } from "../../../packages/engine/src/agent-api/compiler/lines.js";
 import { intersectLineNode } from "../../../packages/engine/src/agent-api/SceneQueryGraphPrimitives.js";
 import { lineSegmentPairs } from "../../../packages/engine/src/agent-api/LineSegmentPairs.js";
 import { computeLineDistances, lines } from "../../../packages/engine/src/agent-api/nodes/lines.js";
+import type { SceneCompileContext } from "../../../packages/engine/src/contracts/compiler.js";
+import { resolveQrFlags } from "../../../packages/engine/src/contracts/flags.js";
 
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
@@ -66,5 +70,29 @@ describe("r187 rig and line acceptance", () => {
     expect(hitAt(10, 2).map(hit => hit.index)).toEqual([1]);
     expect(hitAt(6.5, 0)).toEqual([]);
     expect(() => lines.segments({ points: positions.slice(0, 3) })).toThrow(/even/);
+  });
+
+  it("R187-426 recalculates the rendered dash distances after transform and geometry edits", () => {
+    const node = lines.line({ points: [[0, 0, 0], [3, 0, 0], [3, 4, 0]], dashed: true, gapSize: 1 }).toJSON() as never;
+    const ctx = {
+      flags: resolveQrFlags({ options: "A3D_PARITY_LINES" }), canvas: { width: 16, height: 16 }
+    } as unknown as SceneCompileContext;
+    const items: RenderItem[] = [];
+    const out = { feature() {}, addItems(next: readonly RenderItem[]) { items.push(...next); } } as never;
+    const distances = (handle?: object) => {
+      items.length = 0;
+      lineNodeHandler.update!(node, handle as never, ctx, out, 0);
+      const buffer = items[0]!.geometry.vertexBuffer;
+      return [0, 2, 4, 6].map(index => buffer.getAttribute(index, "lineDistance")[0]);
+    };
+    lineNodeHandler.compile(node, ctx, out);
+    try {
+      expect(distances()).toEqual([0, 3, 3, 7]);
+      expect(distances({ scale: 2 })).toEqual([0, 6, 6, 14]);
+      const geometry = { kind: "aura-custom-geometry", topology: "lines", positions: [0, 0, 0, 5, 0, 0, 5, 12, 0] };
+      expect(distances({ scale: 2, __parityL2Geometry: geometry })).toEqual([0, 10, 10, 34]);
+    } finally {
+      lineNodeHandler.dispose!(node);
+    }
   });
 });
