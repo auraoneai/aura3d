@@ -149,6 +149,33 @@ describe("raycast: mounted handles", () => {
 });
 
 describe("raycast: positions changed at run time", () => {
+  it.each(["line", "loop", "segments", "fat"] as const)("uses the indexed draw order for a mounted %s line", (mode) => {
+    const app = createAuraApp(null, {
+      autoStart: false,
+      scene: scene().add(lines[mode]({ points: [], runtime: game.runtimeNode("wire") }))
+    });
+    try {
+      const handle = app.nodes.require("wire");
+      handle.setGeometry!({
+        positions: [[-2, 0, -5], [2, 0, -5], [2, 4, -5], [-2, 4, -5]],
+        indices: new Uint16Array([3, 2, 1, 0])
+      });
+      const cast = (x: number, y: number) => raycastFirst(
+        { origin: [x, y, 0], direction: [0, 0, -1] },
+        { handles: [handle], mode: "mesh", lineThreshold: 0.05 }
+      );
+      expect(cast(0, 4)?.index).toBe(0);
+      expect(cast(0, 0)?.index).toBe(mode === "segments" ? 1 : 2);
+      expect(cast(2, 2)?.index).toBe(mode === "segments" ? undefined : 1);
+      expect(cast(-2, 2)?.index).toBe(mode === "loop" ? 3 : undefined);
+      handle.updateAttribute!("position", { offset: 3, array: [-2, 6, -5] });
+      expect(cast(0, 4)).toBeUndefined();
+      expect(cast(0, 5)?.index).toBe(0);
+    } finally {
+      app.dispose();
+    }
+  });
+
   const build = () => createAuraApp(null, {
     autoStart: false,
     scene: scene()

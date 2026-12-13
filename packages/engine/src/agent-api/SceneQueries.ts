@@ -24,7 +24,7 @@
 import type { AuraPrimitiveNode, AuraRuntimeNodeHandle, AuraSceneNode, AuraVec3 } from "./nodes/types.js";
 import type { PlacedBounds } from "./SpatialAnchoring.js";
 import { eulerToQuaternion, identityMat4Into, localMatrixOf, multiplyMat4Into } from "./sceneGraph.js";
-import { normalizeGeometryAttributes } from "./RootGeometry.js";
+import { normalizeGeometryAttributes, type AuraCustomGeometrySpec } from "./RootGeometry.js";
 import { hasPositionQueryCertificate } from "./compiler/customMaterial.js";
 import { createProductionPrimitiveGeometry, productionPrimitiveCullMode, resolveProductionPrimitiveScalars } from "./compiler/primitives.js";
 import { materialQuerySide } from "./compiler/materialRenderState.js";
@@ -33,7 +33,7 @@ import { batchedStateForNode } from "./nodes/batchedState.js";
 import { runtimeNodeQueryState } from "./app/runtimeNodes.js";
 import { forgetSceneQueryTree, sceneQueryTriangleCandidates } from "./SceneQueryBVH.js";
 import { MaterialInstance, type Geometry, type RenderItem } from "@aura3d/rendering";
-import { flatXyz, intersectLineNode, intersectPointsNode, intersectSpriteNode, type GraphPrimitiveHit, type SpriteQueryCamera } from "./SceneQueryGraphPrimitives.js";
+import { intersectLineNode, intersectPointsNode, intersectSpriteNode, type GraphPrimitiveHit, type SpriteQueryCamera } from "./SceneQueryGraphPrimitives.js";
 
 export interface SceneRay {
   readonly origin: AuraVec3;
@@ -626,14 +626,15 @@ function spriteQueryCamera(camera: SceneRaycastCamera): SpriteQueryCamera | unde
 /** Line, points and sprite hits for one node; an empty list for every other kind. */
 function queryGraphPrimitive(
   node: AuraSceneNode, world: Float32Array, origin: AuraVec3, direction: AuraVec3, near: number, far: number,
-  query: GraphPrimitiveQuery, nodeId: string | undefined, positions?: ArrayLike<number>
+  query: GraphPrimitiveQuery, nodeId: string | undefined, geometry?: AuraCustomGeometrySpec
 ): SceneQueryHit[] {
   if (!isAffineMatrix(world)) return [];
   let found: GraphPrimitiveHit[] = [];
   if (node.kind === "line" && query.lineThreshold !== undefined) {
-    found = intersectLineNode(positions ? { line: node.line, positions: positions as Float32Array } : node, world, origin, direction, near, far, query.lineThreshold);
+    const line = geometry ? { line: node.line, positions: geometry.positions } : node;
+    found = intersectLineNode(line, world, origin, direction, near, far, query.lineThreshold, geometry?.indices);
   } else if (node.kind === "points" && query.pointsThreshold !== undefined) {
-    found = intersectPointsNode(positions ? { positions: positions as Float32Array } : node, world, origin, direction, near, far, query.pointsThreshold);
+    found = intersectPointsNode(geometry ?? node, world, origin, direction, near, far, query.pointsThreshold);
   } else if (node.kind === "sprite" && query.spriteCamera !== undefined) {
     found = intersectSpriteNode(node, world, origin, direction, near, far, query.spriteCamera);
   }
@@ -702,9 +703,7 @@ function raycastWithOptions(ray: SceneRay, options: SceneRaycastOptions): readon
     if (!state) continue;
     if (state.node.kind === "line" || state.node.kind === "points" || state.node.kind === "sprite") {
       if (!graphQuery || (mask !== undefined && ((state.node.layers ?? 1) & mask) === 0)) continue;
-      // Positions replaced at run time (handle.setGeometry / updateAttribute) are the ones drawn, so query those.
-      const live = state.node.kind === "sprite" ? undefined : state.geometry?.positions;
-      hits.push(...queryGraphPrimitive(state.node, state.worldMatrix, ray.origin, direction, near, far, graphQuery, handle.id, live ? flatXyz(live) : undefined));
+      hits.push(...queryGraphPrimitive(state.node, state.worldMatrix, ray.origin, direction, near, far, graphQuery, handle.id, state.geometry));
       continue;
     }
     const itemLayers = options.mode === "mesh" && (state.node.kind === "model" || state.node.kind === "primitive") && state.renderItems !== undefined;

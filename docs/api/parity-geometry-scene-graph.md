@@ -681,6 +681,7 @@ is never reused after a member is deleted.
 Pass node handles instead of authored nodes to query a running app at its current transforms. A hidden
 node, or a node under a hidden parent, is skipped. A line or points handle is tested against its
 current positions, including ones replaced with `setGeometry` or written with `updateAttribute`.
+For indexed line geometry, raycasts follow the index buffer and report the hit segment in draw order.
 
 ```ts
 import { createAuraApp, lines, points, raycast, scene } from "@aura3d/engine";

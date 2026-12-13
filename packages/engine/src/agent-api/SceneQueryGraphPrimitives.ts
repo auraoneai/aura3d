@@ -113,16 +113,19 @@ export function lineSegmentPairs(mode: AuraLineNode["line"], vertexCount: number
  */
 export function intersectLineNode(
   node: Pick<AuraLineNode, "line" | "positions">, world: ArrayLike<number>, origin: AuraVec3, direction: AuraVec3,
-  near: number, far: number, threshold: number
+  near: number, far: number, threshold: number, indices?: ArrayLike<number>
 ): GraphPrimitiveHit[] {
   const positions = flatXyz(node.positions);
   const count = Math.floor(positions.length / 3);
   const at = (index: number): AuraVec3 => transformPoint(world, [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!]);
   const hits: GraphPrimitiveHit[] = [];
-  const pairs = lineSegmentPairs(node.line, count);
+  const pairs = lineSegmentPairs(node.line, indices?.length ?? count);
   for (let index = 0; index < pairs.length; index += 1) {
     const [i, j] = pairs[index]!;
-    const closest = closestRaySegment(origin, direction, at(i), at(j));
+    const start = indices ? indices[i]! : i;
+    const end = indices ? indices[j]! : j;
+    if (!Number.isInteger(start) || start < 0 || start >= count || !Number.isInteger(end) || end < 0 || end >= count) continue;
+    const closest = closestRaySegment(origin, direction, at(start), at(end));
     if (closest.distance > threshold || closest.t < near || closest.t > far) continue;
     hits.push({
       point: along(origin, direction, closest.t), distance: closest.t, normal: backward(direction),
