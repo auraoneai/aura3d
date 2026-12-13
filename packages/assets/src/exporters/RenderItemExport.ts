@@ -17,6 +17,8 @@ export interface RenderItemExportOptions {
    * those formats have no instancing, and their writers would otherwise write a single copy.
    */
   readonly instances?: "keep" | "expand";
+  /** Bake instance RGBA multipliers into vertex colors when expanding, for formats such as PLY. */
+  readonly bakeInstanceColors?: boolean;
 }
 
 // Vertex semantics that have a glTF attribute name. Camera-facing line
@@ -49,6 +51,24 @@ function matrixOf(value: ArrayLike<number> | undefined, path: string): number[] 
 
 function isIdentity(matrix: readonly number[]): boolean {
   return matrix.every((value, index) => value === IDENTITY[index]);
+}
+
+function tintMesh(mesh: AuraExportMesh, tint: readonly number[]): AuraExportMesh {
+  return {
+    ...mesh,
+    primitives: mesh.primitives.map(primitive => {
+      const source = primitive.attributes.COLOR_0;
+      const position = primitive.attributes.POSITION!;
+      const values = new Float32Array(position.values.length / position.itemSize * 4);
+      for (let vertex = 0; vertex < values.length / 4; vertex++) {
+        for (let component = 0; component < 4; component++) {
+          const color = source && component < source.itemSize ? source.values[vertex * source.itemSize + component]! : 1;
+          values[vertex * 4 + component] = color * tint[component]!;
+        }
+      }
+      return { ...primitive, attributes: { ...primitive.attributes, COLOR_0: { itemSize: 4, values } } };
+    })
+  };
 }
 
 /** Read one attribute of every vertex as the values the shader sees. */
@@ -184,6 +204,7 @@ export function sceneFromRenderItems(items: Iterable<RenderItem>, options: Rende
   const nodes: AuraExportNode[] = [];
   const meshes: AuraExportMesh[] = [];
   const materials: AuraExportMaterial[] = [];
+  const replacedMeshes = new Set<number>();
   const materialIndex = new Map<Material, number>();
   // A mesh is one geometry, draw range and material; morph targets make it unique to its item.
   const meshIndex = new Map<Geometry, Map<string, number>>();
@@ -237,10 +258,19 @@ export function sceneFromRenderItems(items: Iterable<RenderItem>, options: Rende
         transforms.set(local && !isIdentity(local) ? multiply(one, local) : one, instance * 16);
       }
       if (options.instances === "expand") {
-        if (item.instanceColors) warn("INSTANCE_COLOR_LOST", `${path}.instanceColors`, "Per-instance colours are not kept when instances are expanded into separate nodes.");
+        const colors = options.bakeInstanceColors && item.instanceColors && item.instanceColors.length >= count * 4 ? item.instanceColors : undefined;
+        if (item.instanceColors && !colors) warn("INSTANCE_COLOR_LOST", `${path}.instanceColors`, "Per-instance colours are not kept when instances are expanded into separate nodes.");
+        if (colors && count > 0) replacedMeshes.add(mesh);
         for (let instance = 0; instance < count; instance += 1) {
           const world = multiply(model, transforms.subarray(instance * 16, instance * 16 + 16));
-          nodes.push({ ...(name ? { name: `${name}-${instance}` } : {}), ...(isIdentity(world) ? {} : { matrix: world }), mesh });
+          let instanceMesh = mesh;
+          if (colors) {
+            const tint = Array.from({ length: 4 }, (_, component) => colors[instance * 4 + component]!);
+            if (!tint.every(Number.isFinite)) throw new RangeError(`${path}.instanceColors must be finite`);
+            instanceMesh = meshes.length;
+            meshes.push(tintMesh(meshes[mesh]!, tint));
+          }
+          nodes.push({ ...(name ? { name: `${name}-${instance}` } : {}), ...(isIdentity(world) ? {} : { matrix: world }), mesh: instanceMesh });
         }
         continue;
       }
@@ -248,6 +278,18 @@ export function sceneFromRenderItems(items: Iterable<RenderItem>, options: Rende
       instances = { transforms, ...(colors ? { colors } : {}) };
     } else if (local && !isIdentity(local)) matrix = multiply(model, local);
     nodes.push({ ...(name ? { name } : {}), ...(isIdentity(matrix) ? {} : { matrix }), mesh, ...(instances ? { instances } : {}) });
+  }
+  if (replacedMeshes.size > 0) {
+    const used = new Set(nodes.map(node => node.mesh));
+    const remap = new Map<number, number>();
+    let write = 0;
+    for (const [index, mesh] of meshes.entries()) {
+      if (replacedMeshes.has(index) && !used.has(index)) continue;
+      remap.set(index, write);
+      meshes[write++] = mesh;
+    }
+    meshes.length = write;
+    for (const [index, node] of nodes.entries()) nodes[index] = { ...node, mesh: remap.get(node.mesh!)! };
   }
   return {
     nodes, roots: nodes.map((_, node) => node), meshes, materials, sourceWarnings,
