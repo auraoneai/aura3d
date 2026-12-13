@@ -41,6 +41,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { loadValidatedReleasePlan } from "../release/exact-release-plan.mjs";
 import { checkR187Esbuild } from "./r187-esbuild";
 
@@ -231,7 +232,25 @@ export interface DistUrlViolation {
   readonly reason: "typescript-source" | "missing-worker";
 }
 
-const NEW_URL_RE = /new\s+URL\(\s*(["'`])([^"'`]+)\1\s*,\s*import\.meta\.url/g;
+function distUrlSpecifiers(path: string): string[] {
+  const content = readFileSync(path, "utf8");
+  if (!content.includes("import.meta")) return [];
+  const source = ts.createSourceFile(path, content, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+  const specifiers: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "URL") {
+      const [specifier, base] = node.arguments ?? [];
+      if (specifier && ts.isStringLiteralLike(specifier) && base && ts.isPropertyAccessExpression(base)
+          && base.name.text === "url" && ts.isMetaProperty(base.expression)
+          && base.expression.keywordToken === ts.SyntaxKind.ImportKeyword && base.expression.name.text === "meta") {
+        specifiers.push(specifier.text);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return specifiers;
+}
 
 /**
  * T0-20 dist URL rule: every `new URL("<rel>", import.meta.url)` inside the
@@ -251,8 +270,7 @@ export function findDistUrlViolations(distDir: string): readonly DistUrlViolatio
       }
       if (!/\.(js|mjs|cjs)$/.test(entry.name)) continue;
       const file = relative(distDir, path).split(sep).join("/");
-      for (const match of readFileSync(path, "utf8").matchAll(NEW_URL_RE)) {
-        const specifier = match[2]!;
+      for (const specifier of distUrlSpecifiers(path)) {
         if (/\.[mc]?tsx?$/.test(specifier)) {
           violations.push({ file, specifier, reason: "typescript-source" });
         } else if (/^\.{1,2}\//.test(specifier) && /\.worker\.[mc]?js$/.test(specifier) && !existsSync(join(dirname(path), specifier))) {

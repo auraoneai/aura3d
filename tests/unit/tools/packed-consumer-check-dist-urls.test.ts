@@ -22,7 +22,7 @@ describe("packed consumer check dist URL rule (T0-20)", () => {
     ]);
   });
 
-  it("passes the emitted shape: .js URL with the worker beside it", () => {
+  it("passes an emitted worker URL and ignores documentation examples", () => {
     expect(findDistUrlViolations(join(FIXTURES, "emitted"))).toEqual([]);
   });
 });

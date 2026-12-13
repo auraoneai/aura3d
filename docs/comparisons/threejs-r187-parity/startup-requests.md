@@ -28,6 +28,10 @@ The prebundle coalesces this shared plumbing into the core chunk; actual dynamic
 targets still resolve to lazy chunks. The packed graph inventory is
 `dist/browser/graph.json`.
 
+The packed-consumer worker URL check examines JavaScript expressions, not
+documentation examples copied into the browser bundle. It still rejects
+TypeScript targets and missing relative worker files.
+
 ### Earlier split-point inventory
 
 Paths below are emitted module names, relative to the old `dist/`; targets are
