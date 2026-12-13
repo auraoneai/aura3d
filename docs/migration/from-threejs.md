@@ -113,6 +113,8 @@ Slider bounds and step can also be supplied with literal `.min()`, `.max()`, and
 
 For a single viewport-sized, antialiased WebGL renderer with a simple perspective camera and one basic-material box, the codemod can move scene construction, resize and the animation loop together to `createAuraApp`. Per-frame rotation increments use a runtime node handle; a canvas map assigned by a synchronous setup function becomes a live texture before the app mounts. Apps with additional renderer calls, unsupported material mutations or a custom resize handler still need a manual port.
 
+When this lifecycle rewrite recognizes a Stats.js panel appended to the body and updated once per frame (or bracketing the render call), it drops the Stats.js import and uses `diagnostics: { overlay: true }`. Aura reports its own frame metrics; the old panel selection and manually timed spans are not reproduced.
+
 ### Off-center orthographic cameras
 
 For a manual port with explicit bounds, import `OrthographicCamera` from `@aura3d/engine/renderer` and pass

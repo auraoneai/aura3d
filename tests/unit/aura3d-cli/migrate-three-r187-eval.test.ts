@@ -56,6 +56,49 @@ markDirty();`;
   });
 
   it.each([
+    { panel: "view.render(world, eye); meter.update();", methods: ["stats.update"] },
+    { panel: "meter.begin(); view.render(world, eye); meter.end();", methods: ["stats.begin", "stats.end"] },
+  ])("uses native diagnostics for a renderer-owned Stats panel ($methods)", ({ panel, methods }) => {
+    const source = `import * as THREE from "three";
+import Stats from "three/addons/libs/stats.module.js";
+let eye, world, view, cube, surface;
+let meter;
+init();
+function init() {
+  eye = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 2000);
+  eye.position.z = 500;
+  world = new THREE.Scene();
+  surface = new THREE.MeshBasicMaterial();
+  cube = new THREE.Mesh(new THREE.BoxGeometry(), surface);
+  world.add(cube);
+  view = new THREE.WebGLRenderer({ antialias: true });
+  view.setPixelRatio(window.devicePixelRatio);
+  view.setSize(window.innerWidth, window.innerHeight);
+  view.setAnimationLoop(tick);
+  document.body.appendChild(view.domElement);
+  meter = new Stats();
+  document.body.appendChild(meter.dom);
+  window.addEventListener("resize", resize);
+}
+function resize() {
+  eye.aspect = window.innerWidth / window.innerHeight;
+  eye.updateProjectionMatrix();
+  view.setSize(window.innerWidth, window.innerHeight);
+}
+function tick() {
+  cube.rotation.x += 0.01;
+  ${panel}
+}`;
+    const { code, rows } = emitMigratedSource(source);
+    expect(code).toContain("diagnostics: { overlay: true }");
+    expect(code).not.toMatch(/stats\.module|\bmeter\b/);
+    expect(rows.filter((row) => row.mapping === "approximate").map((row) => row.construct))
+      .toEqual(expect.arrayContaining(['import "three/addons/libs/stats.module.js"', "Stats", "stats.dom", ...methods]));
+    expect(emitMigratedSource(source.replace("meter = new Stats();", "meter = new Stats(); meter.showPanel(1);")).code)
+      .toContain("stats.module.js");
+  });
+
+  it.each([
     { choice: '["Moon", "Sun"]', initial: '"Moon"' },
     { choice: "Object.keys(lux)", initial: "Object.keys(lux)[0]" },
   ])("ports string choices from $choice without coercing callback values", ({ choice, initial }) => {

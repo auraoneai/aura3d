@@ -62,7 +62,25 @@ export function migrateAppLifecycle(source: string) {
   if (setups.length !== 1 || !setup?.name || fn(setup.name.text) !== setup ||
       identifiers.filter((id) => id.text === setup.name!.text).length !== 2 ||
       !file.statements.some((s) => { const e = expr(s); return e && call(e, setup.name!.text, 0); })) return;
-  const body = setup.body!.statements;
+  const statsImport = file.statements.find((node): node is ts.ImportDeclaration => ts.isImportDeclaration(node) &&
+    ts.isStringLiteral(node.moduleSpecifier) && /^(?:three\/addons|three\/examples\/jsm)\/libs\/stats\.module\.js$/.test(node.moduleSpecifier.text));
+  const statsFactory = statsImport?.importClause?.name;
+  const statsInit = statsFactory && setup.body!.statements.find((st) => {
+    const a = assignment(st);
+    return a && simple(a.left) && ts.isNewExpression(a.right) && a.right.expression.getText(file) === statsFactory.text &&
+      !a.right.arguments?.length && !a.right.typeArguments;
+  });
+  const statsAssignment = statsInit && assignment(statsInit);
+  const statsName = statsAssignment && path(statsAssignment.left);
+  const statsAppend = statsName && setup.body!.statements[setup.body!.statements.indexOf(statsInit!) + 1];
+  const statsAppendExpr = statsAppend && expr(statsAppend);
+  const statsDom = statsAppendExpr && call(statsAppendExpr, "document.body.appendChild", 1)?.arguments[0];
+  const stats = statsImport && statsFactory && statsInit && statsAssignment && statsName && statsAppend &&
+    statsDom && path(statsDom) === `${statsName}.dom` &&
+    !statsImport.importClause?.isTypeOnly && !statsImport.importClause?.namedBindings &&
+    identifiers.filter((id) => id.text === statsFactory.text).length === 2 ?
+    { import: statsImport, init: statsInit, append: statsAppend, name: statsName } : undefined;
+  const body = setup.body!.statements.filter((st) => st !== stats?.init && st !== stats?.append);
   if (body.length !== 12) return;
   const [cam, eye, world, mat, mesh, attach, renderer, ratio, size, loop, insert, resize] = body;
   const [c, p, s, m, b, r] = [cam, eye, world, mat, mesh, renderer].map((node) => assignment(node));
@@ -115,11 +133,23 @@ export function migrateAppLifecycle(source: string) {
       !project || !call(project, `${camera}.updateProjectionMatrix`, 0) || !resizeTo ||
       !ts.isCallExpression(resizeTo) || path(resizeTo.expression) !== `${render}.setSize` || resizeTo.arguments.length !== 2 ||
       path(resizeTo.arguments[0]!) !== "window.innerWidth" || path(resizeTo.arguments[1]!) !== "window.innerHeight") return;
-  const renderStatement = onFrame.body.statements.at(-1);
+  const statements = [...onFrame.body.statements];
+  const statsFrames: ts.Statement[] = [];
+  if (stats) {
+    const hasStatsCall = (st: ts.Statement | undefined, method: string) => {
+      const e = expr(st);
+      return e && call(e, `${stats.name}.${method}`, 0);
+    };
+    if (hasStatsCall(statements.at(-1), "update")) statsFrames.push(statements.pop()!);
+    else if (hasStatsCall(statements.at(-1), "end") && hasStatsCall(statements.at(-3), "begin")) {
+      statsFrames.push(statements.pop()!, ...statements.splice(statements.length - 2, 1));
+    } else return;
+  }
+  const renderStatement = statements.at(-1);
   const draw = expr(renderStatement);
   const frameRender = draw && call(draw, `${render}.render`, 2);
   if (!frameRender || path(frameRender.arguments[0]!) !== scene || path(frameRender.arguments[1]!) !== camera) return;
-  const rotations = onFrame.body.statements.slice(0, -1).map((st) => assignment(st, ts.SyntaxKind.PlusEqualsToken));
+  const rotations = statements.slice(0, -1).map((st) => assignment(st, ts.SyntaxKind.PlusEqualsToken));
   const axes = ["x", "y", "z"];
   if (rotations.some((a) => !a || !number(a.right) || !axes.some((axis) => path(a.left) === `${meshName}.rotation.${axis}`))) return;
 
@@ -129,6 +159,11 @@ export function migrateAppLifecycle(source: string) {
   const decls = file.statements.filter(ts.isVariableStatement).flatMap((st) =>
     st.declarationList.flags & ts.NodeFlags.Let ? [...st.declarationList.declarations] : []);
   if (!tracked.every((name) => decls.filter((d) => ts.isIdentifier(d.name) && d.name.text === name && !d.initializer && !d.type).length === 1)) return;
+  const statsDecls = stats ? decls.filter((d) => ts.isIdentifier(d.name) && d.name.text === stats.name &&
+    !d.initializer && !d.type && ts.isVariableDeclarationList(d.parent) && d.parent.declarations.length === 1) : [];
+  const statsDecl = statsDecls[0];
+  if (stats && (statsDecls.length !== 1 ||
+      identifiers.filter((id) => id.text === stats.name).length !== statsFrames.length + 3)) return;
   const occupied = new Set(identifiers.map((id) => id.text));
   const fresh = (base: string) => {
     let name = `a3d_${base}`;
@@ -184,19 +219,31 @@ export function migrateAppLifecycle(source: string) {
   add(ratio!, `const ${pixelName} = window.devicePixelRatio;`, "renderer.setPixelRatio");
   add(size!, "", "renderer.setSize");
   add(loop!, "", "renderer.setAnimationLoop");
-  const mount = `${material} = ${materialApi}.basic({ ${matOpts} }); ${scene}.add(${primitiveApi}.box(${dimensions}).material(${material}).runtime({ id: ${JSON.stringify(meshName)} })); ${render} = ${boot}(${host}, { scene: ${scene}, pixelRatio: ${pixelName}, resize: true }); ${meshName} = ${render}.nodes.require(${JSON.stringify(meshName)}); ${render}.onFrame(${animate.text});`;
+  const diagnostics = stats ? ", diagnostics: { overlay: true }" : "";
+  const mount = `${material} = ${materialApi}.basic({ ${matOpts} }); ${scene}.add(${primitiveApi}.box(${dimensions}).material(${material}).runtime({ id: ${JSON.stringify(meshName)} })); ${render} = ${boot}(${host}, { scene: ${scene}, pixelRatio: ${pixelName}, resize: true${diagnostics} }); ${meshName} = ${render}.nodes.require(${JSON.stringify(meshName)}); ${render}.onFrame(${animate.text});`;
   add(insert!, `document.body.appendChild(${host}); ${write ? `queueMicrotask(() => { ${mount} });` : mount}`);
   add(resize!, "");
   add(onResize, "");
   for (const [i, rotate] of rotations.entries()) {
     const axis = axes.indexOf(path(rotate!.left).split(".").at(-1)!);
-    add(onFrame.body.statements[i]!, `${angles}[${axis}] += ${text(rotate!.right)};`);
+    add(statements[i]!, `${angles}[${axis}] += ${text(rotate!.right)};`);
   }
   add(renderStatement!, rotations.length ? `${meshName}.setRotation(${angles}[0], ${angles}[1], ${angles}[2]);` : "", "renderer.render");
   if (write) {
     const canvas = (write.right as ts.NewExpression).arguments![0]!;
     add(write, `${tex} = ${textureApi}.canvas({ canvas: ${text(canvas)}, colorSpace: "linear" })`, "CanvasTexture");
     for (const id of outside) if (id.parent !== write.left) add(id.parent, tex);
+  }
+  if (stats && statsDecl) {
+    const note = "Uses the app's native diagnostics overlay and frame metrics; Stats.js panels and manual timings differ.";
+    add(stats.import, "", `import ${text(stats.import.moduleSpecifier)}`, note);
+    add(statsDecl.parent.parent, "");
+    add(stats.init, "", "Stats", note);
+    add(stats.append, "", "stats.dom", note);
+    for (const frame of statsFrames) {
+      const metric = path((expr(frame) as ts.CallExpression).expression).split(".").at(-1);
+      add(frame, "", `stats.${metric}`, note);
+    }
   }
   return { source: applyMigrationEdits(file, edits), rows };
 }
