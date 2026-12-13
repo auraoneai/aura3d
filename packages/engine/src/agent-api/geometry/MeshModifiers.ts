@@ -53,8 +53,10 @@ export interface AuraMeshModifierResult {
  * const lowDetail = simplifyAuraMesh(terrain, options).geometry;
  */
 export interface AuraMeshSimplifyOptions {
-  /** Stop at or above this many triangles; edge collapses may not hit the exact count. */
+  /** Stop at or above this many triangles. A nonempty mesh always retains at least one triangle. */
   readonly targetTriangleCount: number;
+  /** Preserve the positions and connectivity of vertices on open boundaries. */
+  readonly lockBoundary?: boolean;
   /** Optional maximum distance between the collapsed endpoints in object units. */
   readonly maxEdgeLength?: number;
   /** Upper bound on accepted collapses, default 10,000. */
@@ -439,7 +441,7 @@ function finish(mesh: Mesh, compact = false): AuraMeshModifierResult {
  */
 export function simplifyAuraMesh(source: AuraCustomGeometrySpec, options: AuraMeshSimplifyOptions): AuraMeshModifierResult {
   const mesh = readMesh(source);
-  if (!Number.isInteger(options.targetTriangleCount) || options.targetTriangleCount < 1) throw new Error("targetTriangleCount must be a positive integer.");
+  if (!Number.isInteger(options.targetTriangleCount) || options.targetTriangleCount < 0) throw new Error("targetTriangleCount must be a non-negative integer.");
   if (options.maxEdgeLength !== undefined && (!Number.isFinite(options.maxEdgeLength) || options.maxEdgeLength <= 0)) throw new Error("maxEdgeLength must be positive and finite.");
   const limit = options.maxOperations ?? 10000;
   if (!Number.isInteger(limit) || limit < 0 || limit > 100000) throw new Error("maxOperations must be an integer between 0 and 100000.");
@@ -462,6 +464,7 @@ export function simplifyAuraMesh(source: AuraCustomGeometrySpec, options: AuraMe
     for (const edge of candidates) {
       if (nonManifold.has(edge.a) || nonManifold.has(edge.b)) continue;
       const boundaryA = boundaryDegree.get(edge.a) ?? 0, boundaryB = boundaryDegree.get(edge.b) ?? 0;
+      if (options.lockBoundary && (boundaryA > 0 || boundaryB > 0)) continue;
       // Collapsing an interior chord joining boundary vertices pinches or joins
       // boundary loops even when the ordinary common-neighbor test passes.
       if ((edge.faces.length === 2 && boundaryA > 0 && boundaryB > 0) ||

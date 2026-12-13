@@ -2,11 +2,28 @@ import { describe, expect, it } from "vitest";
 import { createPrimitiveGeometry, wireframeParityMesh } from "@aura3d/rendering";
 import {
   convertAuraTriangleTopology, createMeshSurfaceSampler, dequantizeAuraGeometry,
-  quantizeAuraGeometry, splitAuraMeshEdges, tessellateAuraMesh, weldAuraGeometry
+  quantizeAuraGeometry, simplifyAuraMesh, splitAuraMeshEdges, tessellateAuraMesh, weldAuraGeometry
 } from "../../../packages/engine/src/public/geometry-tools";
 import { mergeAuraGeometries } from "../../../packages/engine/src/agent-api/RootGeometry";
 
 describe("R187 geometry stream E", () => {
+  it("R187-399: simplifies a grid by half and reports an unreachable locked boundary", () => {
+    const positions = Array.from({ length: 9 }, (_, i) => [i % 3, Math.floor(i / 3), 0]).flat();
+    const indices = [0, 1, 3, 4].flatMap(i => [i, i + 1, i + 4, i, i + 4, i + 3]);
+    const grid = { kind: "aura-custom-geometry" as const, positions, indices };
+    const reduced = simplifyAuraMesh(grid, { targetTriangleCount: 4 });
+    expect(reduced.stats).toMatchObject({ inputTriangles: 8, outputTriangles: 4 });
+    const budget = simplifyAuraMesh(grid, { targetTriangleCount: 4, maxOperations: 0 });
+    expect(budget.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ code: "operation-limit" })]));
+    const lockedGrid = simplifyAuraMesh(grid, { targetTriangleCount: 4, lockBoundary: true });
+    expect(lockedGrid.stats.outputTriangles).toBe(8);
+    const triangle = { kind: grid.kind, positions: [0, 0, 0, 1, 0, 0, 0, 1, 0] };
+    const locked = simplifyAuraMesh(triangle, { targetTriangleCount: 0, lockBoundary: true });
+    expect(locked.stats.outputTriangles).toBe(1);
+    expect(locked.geometry.positions).toEqual(Float32Array.from(triangle.positions));
+    expect(locked.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ code: "target-unreachable" })]));
+  });
+
   it("R187-374: converts a 64 by 8 closed knot without changing counts or seam normals", () => {
     const closedKnot = {
       getPoint(t: number) {
