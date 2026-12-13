@@ -178,6 +178,30 @@ ${other}
       expect(rows.find((row) => row.construct === "Timer")?.mapping).toBe("none");
     }
   });
+
+  it("starts an assignment-initialized timer at init, not at declaration", () => {
+    const { code } = emitMigratedSource(`import * as THREE from "three";
+let timer, other;
+function init() {
+  timer = new THREE.Timer();
+}
+function frame() {
+  timer.update();
+  return [timer.getDelta(), timer.getElapsed()];
+}
+check(init, frame);`);
+    expect(code).not.toContain("new THREE.Timer");
+    let ms = 100;
+    const check = (init: () => void, frame: () => number[]) => {
+      ms = 1000;
+      init();
+      ms += 125;
+      expect(frame()).toEqual([0.125, 0.125]);
+    };
+    new Function("a3d_createFrameLoop", "globalThis", "check", code.replace(/^import .*\n/, ""))(
+      createFrameLoop, { performance: { now: () => ms } }, check,
+    );
+  });
   it("uses unshadowed factory bindings in the cube example's scene, camera and material declarations", () => {
     const { code } = emitMigratedSource(`
 import * as THREE from "three";

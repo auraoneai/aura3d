@@ -45,18 +45,33 @@ export function migrateTimers(source: string) {
         !ts.isIdentifier(access.expression) || access.expression.text !== "THREE") continue;
     const ctor = access.parent;
     if (!ts.isNewExpression(ctor) || ctor.expression !== access || ctor.arguments?.length || ctor.typeArguments) continue;
-    const decl = ctor.parent;
-    if (!ts.isVariableDeclaration(decl) || decl.initializer !== ctor || !ts.isIdentifier(decl.name)) continue;
+    const parent = ctor.parent;
+    const assigned = ts.isBinaryExpression(parent) && parent.right === ctor &&
+      parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier(parent.left) &&
+      ts.isExpressionStatement(parent.parent);
+    const declared = ts.isVariableDeclaration(parent) && parent.initializer === ctor && ts.isIdentifier(parent.name);
+    if (!assigned && !declared) continue;
+    const binding = ts.isBinaryExpression(parent) ? parent.left : parent.name;
+    if (!ts.isIdentifier(binding)) continue;
+    const name = binding.text;
+    const references = identifiers.get(name) ?? [];
+    const declarations = references.filter((id) => ts.isVariableDeclaration(id.parent) && id.parent.name === id);
+    const declaration = declarations[0];
+    if (declarations.length !== 1 || !declaration || !ts.isVariableDeclaration(declaration.parent)) continue;
+    const decl = declaration.parent;
     const list = decl.parent;
-    if (!ts.isVariableDeclarationList(list) || !(list.flags & ts.NodeFlags.Const) || list.declarations.length !== 1 ||
+    if (!ts.isVariableDeclarationList(list) || !(list.flags & (assigned ? ts.NodeFlags.Let : ts.NodeFlags.Const)) ||
+        (assigned ? !!decl.initializer : list.declarations.length !== 1) ||
         !ts.isVariableStatement(list.parent) || list.parent.modifiers?.length || decl.type) continue;
-    const name = decl.name.text;
+    const anchor = assigned ? parent.parent : list.parent;
+    if (assigned && (!ts.isSourceFile(list.parent.parent) || anchor.getStart(file) < list.parent.end ||
+        (!ts.isBlock(anchor.parent) && !ts.isSourceFile(anchor.parent)) ||
+        edits.some(({ node }) => node === list.parent))) continue;
     const methods = new Map<ts.CallExpression, string>();
     let visibility: ts.CallExpression | undefined;
-    const references = identifiers.get(name) ?? [];
     const safe = references.every((id) => {
-      if (id === decl.name) return true;
-      if (id.getStart(file) < decl.end) return false;
+      if (id === declaration || id === binding) return true;
+      if (id.getStart(file) < anchor.end) return false;
       const lookup = id.parent;
       if (!ts.isPropertyAccessExpression(lookup) || lookup.expression !== id || lookup.questionDotToken) return false;
       const call = lookup.parent;
@@ -64,8 +79,7 @@ export function migrateTimers(source: string) {
       const method = lookup.name.text;
       if (method === "connect") {
         if (visibility || call.arguments.length !== 1 || call.arguments[0]?.getText(file) !== "document" ||
-            !ts.isExpressionStatement(call.parent) || call.parent.parent !== list.parent.parent ||
-            call.parent.getStart(file) < list.parent.end) return false;
+            !ts.isExpressionStatement(call.parent) || call.parent.parent !== anchor.parent) return false;
         visibility = call;
       } else if (method === "update") {
         if (call.arguments.length || !ts.isExpressionStatement(call.parent)) return false;
@@ -79,7 +93,13 @@ export function migrateTimers(source: string) {
     const tick = fresh(`${name}Tick`);
     const doc = visibility ? fresh(`${name}Document`) : "";
     const now = "globalThis.performance.now()";
-    edits.push({ node: list.parent, replacement: `const ${name} = ${frameLoop}({ useRaf: false, fixedDt: 0 }); let ${previous} = ${now}; let ${tick} = ${name}.snapshot();${doc ? ` let ${doc};` : ""}` });
+    const create = `${frameLoop}({ useRaf: false, fixedDt: 0 })`;
+    if (assigned) {
+      edits.push({ node: list.parent, replacement: `let ${previous}, ${tick}${doc ? `, ${doc}` : ""}; ${list.parent.getText(file)}` });
+      edits.push({ node: anchor, replacement: `${name} = ${create}; ${previous} = ${now}; ${tick} = ${name}.snapshot();${doc ? ` ${doc} = undefined;` : ""}` });
+    } else {
+      edits.push({ node: list.parent, replacement: `const ${name} = ${create}; let ${previous} = ${now}; let ${tick} = ${name}.snapshot();${doc ? ` let ${doc};` : ""}` });
+    }
     record(ctor, "Timer");
     for (const [call, method] of methods) {
       let replacement: string;
