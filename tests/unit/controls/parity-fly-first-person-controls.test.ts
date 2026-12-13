@@ -47,6 +47,27 @@ describe("FirstPersonControls options", () => {
     expect(target.rotation.x).toBeCloseTo(-0.1, 12);
   });
 
+  it("uses the resized element's viewport and stops turning after pointerleave (643)", () => {
+    let width = 100;
+    const element = Object.assign(new EventTarget(), {
+      getBoundingClientRect: () => ({ left: 20, top: 30, width, height: 100 })
+    });
+    const target = camera();
+    const walk = new FirstPersonControls(target, { element, activeLook: true, lookSpeed: 0.01 });
+    const dispatch = (type: string) => element.dispatchEvent(Object.assign(new Event(type), {
+      pointerId: 1, pointerType: "mouse", clientX: 120, clientY: 80, buttons: 0
+    }));
+    width = 160;
+    walk.handleResize();
+    dispatch("pointermove");
+    walk.update(1);
+    expect(target.rotation.y).toBeCloseTo(-0.2, 8);
+    dispatch("pointerleave");
+    walk.update(1);
+    expect(target.rotation.y).toBeCloseTo(-0.2, 8);
+    walk.dispose();
+  });
+
   it("autoForward walks without a key and stops while the back key is held", () => {
     const target = camera();
     const walk = new FirstPersonControls(target, { moveSpeed: 2, autoForward: true });

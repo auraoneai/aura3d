@@ -222,6 +222,7 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
     };
     element.addEventListener("pointerdown", this.onPointerDown);
     element.addEventListener("pointermove", this.onPointerMove);
+    element.addEventListener("pointerleave", this.onPointerLeave);
     element.addEventListener("pointerup", this.onPointerUp);
     element.addEventListener("pointercancel", this.onPointerCancel);
     element.addEventListener("lostpointercapture", this.onPointerCancel);
@@ -236,6 +237,7 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
   protected override onDisconnect(element: ControlsElementLike): void {
     element.removeEventListener("pointerdown", this.onPointerDown);
     element.removeEventListener("pointermove", this.onPointerMove);
+    element.removeEventListener("pointerleave", this.onPointerLeave);
     element.removeEventListener("pointerup", this.onPointerUp);
     element.removeEventListener("pointercancel", this.onPointerCancel);
     element.removeEventListener("lostpointercapture", this.onPointerCancel);
@@ -282,6 +284,10 @@ export class FlyControls extends Controls<FlyCameraLike, FlyControlsEventType> {
   private readonly onPointerMove = (event: BoundPointerEvent): void => {
     if (this.disposed || !this.state.enabled) return;
     this.boundPointer.move(event, this.pointerSurface);
+  };
+
+  private readonly onPointerLeave = (event: BoundPointerEvent): void => {
+    this.boundPointer.leave(event);
   };
 
   private readonly onPointerUp = (event: BoundPointerEvent): void => {
